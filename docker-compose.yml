@@ -1,0 +1,11 @@
+
+services:
+  typedb:
+    image: typedb/typedb:latest
+    container_name: typedb-flow
+    ports:
+      - "1729:1729"
+      - "1728:8000"
+    volumes:
+      - /Users/robert/repos/rbrt/flow/typedb:/opt/typedb-all-linux-arm64/server/data
+    restart: unless-stopped
