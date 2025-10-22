@@ -1,3 +1,4 @@
+/* eslint-disable no-undef */
 import path from "path"
 import tailwindcss from "@tailwindcss/vite"
 import { defineConfig } from 'vite'
@@ -13,3 +14,7 @@ export default defineConfig({
     },
   },
 })
+
+console.log('VITE CONFIG __dirname:', __dirname);
+console.log('Resolved alias @ ->', path.resolve(__dirname, './src')); // adjust path you think is correct
+

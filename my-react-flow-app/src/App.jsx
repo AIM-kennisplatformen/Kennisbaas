@@ -1,11 +1,9 @@
 import { useState, useCallback, useEffect } from 'react';
-import { ReactFlow, ReactFlowProvider, applyNodeChanges, applyEdgeChanges, addEdge, Position } from '@xyflow/react';
+import { ReactFlow, ReactFlowProvider, applyNodeChanges, applyEdgeChanges, addEdge } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Button } from './components/ui/button';
 import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
-import { useTypeDBData } from './hooks/useTypeDBData';
-import { TypeDBProvider } from './contexts/TypeDBContext';
 
 // Helper function to calculate which handles to connect to
 function getEdgeHandles(sourceX, sourceY, targetX, targetY) {
@@ -31,12 +29,9 @@ function getEdgeHandles(sourceX, sourceY, targetX, targetY) {
   return { sourceHandle, targetHandle };
 }
 
-function FlowContent() {
+function FlowContent({ data }) {
   const [nodes, setNodes] = useState([]);
   const [edges, setEdges] = useState([]);
-  
-  // Use the custom TypeDB data hook
-  const { data, loading, error } = useTypeDBData('Tom Hanks');
   
   // Convert TypeDB data to React Flow nodes and edges when data changes
   useEffect(() => {
@@ -215,15 +210,13 @@ function FlowContent() {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <h1 style={{ margin: 0, fontSize: '20px' }}>TypeDB Graafkijkert</h1>
-          {loading && <span style={{ fontSize: '14px' }}>Loading data from TypeDB...</span>}
-          {error && <span style={{ fontSize: '14px', color: '#ff6b6b' }}>Error: {error}</span>}
-          {!loading && nodes.length > 0 && (
+          {nodes.length > 0 && (
             <span style={{ fontSize: '14px' }}>
               Showing {nodes.length - 1} movies
             </span>
           )}
         </div>
-        {!loading && nodes.length > 0 && (
+        {nodes.length > 0 && (
           <Button onClick={randomizePositions} variant="secondary" disabled={isAnimating}>
             🎲 {isAnimating ? 'Animating...' : 'Randomize Layout'}
           </Button>
@@ -259,13 +252,11 @@ function FlowContent() {
   );
 }
 
-export default function App() {
+export default function App({ data }) {
   return (
-    <TypeDBProvider>
-      <ReactFlowProvider>
-        <FlowContent />
-      </ReactFlowProvider>
-    </TypeDBProvider>
+    <ReactFlowProvider>
+      <FlowContent data={data} />
+    </ReactFlowProvider>
   );
 }
 
