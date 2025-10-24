@@ -119,9 +119,139 @@ async function fetchDataAndRender() {
       ...(wroteResult.success ? wroteResult.data : [])
     ];
     
+    // Get all co-workers who acted in the same movies as Tom Hanks
+    const coworkersActedQuery = `
+      match
+        $tom isa person, has name "${personName}";
+        {
+          (actor: $tom, movie: $m) isa performance;
+        } or {
+          (director: $tom, movie: $m) isa direction;
+        } or {
+          (producer: $tom, movie: $m) isa production;
+        } or {
+          (writer: $tom, movie: $m) isa writing;
+        };
+        
+        $perf (actor: $coworker, movie: $m) isa performance, has role-name $role;
+        not { $coworker is $tom; };
+        
+        $coworker has name $coworker-name;
+        $coworker has born $coworker-born;
+        $m has title $movie-title;
+        
+      fetch {
+        "name": $coworker-name,
+        "born": $coworker-born,
+        "movie": $movie-title,
+        "relationship": "acted",
+        "role": $role
+      };
+    `;
+    
+    // Get all co-workers who directed the same movies
+    const coworkersDirectedQuery = `
+      match
+        $tom isa person, has name "${personName}";
+        {
+          (actor: $tom, movie: $m) isa performance;
+        } or {
+          (director: $tom, movie: $m) isa direction;
+        } or {
+          (producer: $tom, movie: $m) isa production;
+        } or {
+          (writer: $tom, movie: $m) isa writing;
+        };
+        
+        (director: $coworker, movie: $m) isa direction;
+        not { $coworker is $tom; };
+        
+        $coworker has name $coworker-name;
+        $coworker has born $coworker-born;
+        $m has title $movie-title;
+        
+      fetch {
+        "name": $coworker-name,
+        "born": $coworker-born,
+        "movie": $movie-title,
+        "relationship": "directed"
+      };
+    `;
+    
+    // Get all co-workers who produced the same movies
+    const coworkersProducedQuery = `
+      match
+        $tom isa person, has name "${personName}";
+        {
+          (actor: $tom, movie: $m) isa performance;
+        } or {
+          (director: $tom, movie: $m) isa direction;
+        } or {
+          (producer: $tom, movie: $m) isa production;
+        } or {
+          (writer: $tom, movie: $m) isa writing;
+        };
+        
+        (producer: $coworker, movie: $m) isa production;
+        not { $coworker is $tom; };
+        
+        $coworker has name $coworker-name;
+        $coworker has born $coworker-born;
+        $m has title $movie-title;
+        
+      fetch {
+        "name": $coworker-name,
+        "born": $coworker-born,
+        "movie": $movie-title,
+        "relationship": "produced"
+      };
+    `;
+    
+    // Get all co-workers who wrote the same movies
+    const coworkersWroteQuery = `
+      match
+        $tom isa person, has name "${personName}";
+        {
+          (actor: $tom, movie: $m) isa performance;
+        } or {
+          (director: $tom, movie: $m) isa direction;
+        } or {
+          (producer: $tom, movie: $m) isa production;
+        } or {
+          (writer: $tom, movie: $m) isa writing;
+        };
+        
+        (writer: $coworker, movie: $m) isa writing;
+        not { $coworker is $tom; };
+        
+        $coworker has name $coworker-name;
+        $coworker has born $coworker-born;
+        $m has title $movie-title;
+        
+      fetch {
+        "name": $coworker-name,
+        "born": $coworker-born,
+        "movie": $movie-title,
+        "relationship": "wrote"
+      };
+    `;
+    
+    const coworkersActedResult = await executeReadQuery('movies', coworkersActedQuery);
+    const coworkersDirectedResult = await executeReadQuery('movies', coworkersDirectedQuery);
+    const coworkersProducedResult = await executeReadQuery('movies', coworkersProducedQuery);
+    const coworkersWroteResult = await executeReadQuery('movies', coworkersWroteQuery);
+    
+    const coworkers = [
+      ...(coworkersActedResult.success ? coworkersActedResult.data : []),
+      ...(coworkersDirectedResult.success ? coworkersDirectedResult.data : []),
+      ...(coworkersProducedResult.success ? coworkersProducedResult.data : []),
+      ...(coworkersWroteResult.success ? coworkersWroteResult.data : [])
+    ];
+    
     const data = {
       person: personInfo,
-      movies: allMovies
+      movies: allMovies,
+      coworkers: coworkers
     };
     
     console.log('Fetched data:', data);
