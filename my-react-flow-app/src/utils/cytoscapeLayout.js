@@ -1,10 +1,12 @@
 import cytoscape from 'cytoscape';
 import avsdf from 'cytoscape-avsdf';
 import cola from 'cytoscape-cola';
+import fcose from 'cytoscape-fcose';
 
 // Register the layout extensions
 cytoscape.use(avsdf);
 cytoscape.use(cola);
+cytoscape.use(fcose);
 
 /**
  * Convert React Flow nodes and edges to Cytoscape format
@@ -12,14 +14,27 @@ cytoscape.use(cola);
  * @param {Array} edges - React Flow edges
  * @returns {Array} Cytoscape elements array
  */
-function reactFlowToCytoscape(nodes, edges) {
+function reactFlowToCytoscape(nodes, edges, includeNodeSize = false) {
   const cytoscapeElements = [];
   
   // Convert nodes
   nodes.forEach(node => {
+    const nodeData = { id: node.id };
+    
+    // Add node dimensions if requested (for layouts that support it like fcose)
+    if (includeNodeSize) {
+      // Use the width from node data, or default to 160
+      const width = node.data?.width || 160;
+      // Estimate height based on label content (approximate)
+      const height = 80; // Approximate height for our nodes
+      
+      nodeData.width = width;
+      nodeData.height = height;
+    }
+    
     cytoscapeElements.push({
       group: 'nodes',
-      data: { id: node.id },
+      data: nodeData,
       position: { x: node.position.x, y: node.position.y }
     });
   });
@@ -125,6 +140,58 @@ export function applyColaLayout(nodes, edges, options = {}) {
   });
   
   // Run the layout synchronously - all iterations complete before returning
+  layout.run();
+  
+  // Extract new positions
+  const newPositions = {};
+  cy.nodes().forEach(node => {
+    const pos = node.position();
+    newPositions[node.id()] = {
+      x: pos.x,
+      y: pos.y
+    };
+  });
+  
+  return newPositions;
+}
+
+/**
+ * Apply fcose layout using cytoscape.js in headless mode
+ * fCoSE (fast Compound Spring Embedder) is a fast, high-quality layout algorithm
+ * @param {Array} nodes - React Flow nodes
+ * @param {Array} edges - React Flow edges
+ * @param {Object} options - Layout options (optional)
+ * @returns {Object} Map of node IDs to new positions
+ */
+export function applyFcoseLayout(nodes, edges, options = {}) {
+  // Create headless cytoscape instance with node dimensions
+  const cy = cytoscape({
+    headless: true,
+    elements: reactFlowToCytoscape(nodes, edges, true) // Include node sizes
+  });
+  
+  // Run fcose layout with options
+  const layout = cy.layout({
+    name: 'fcose',
+    // Disable animations - layout runs synchronously
+    animate: false,
+    // Default options for fcose
+    quality: options.quality || 'default', // 'draft', 'default', or 'proof'
+    randomize: options.randomize !== undefined ? options.randomize : true,
+    nodeSeparation: options.nodeSeparation || 75,
+    idealEdgeLength: options.idealEdgeLength || 150,
+    edgeElasticity: options.edgeElasticity || 0.45,
+    nestingFactor: options.nestingFactor || 0.1,
+    gravity: options.gravity || 0.25,
+    numIter: options.numIter || 2500,
+    // Enable node dimensions to prevent overlaps
+    nodeDimensionsIncludeLabels: false,
+    uniformNodeDimensions: false,
+    packComponents: true, // Pack connected components
+    ...options
+  });
+  
+  // Run the layout synchronously
   layout.run();
   
   // Extract new positions

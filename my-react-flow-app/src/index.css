@@ -3,7 +3,45 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Font Face Declarations */
+@font-face {
+  font-family: 'Overpass';
+  src: url('/fonts/Overpass-VariableFont.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Overpass';
+  src: url('/fonts/Overpass-Italic-VariableFont.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('/fonts/SourceSerif4-VariableFont.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('/fonts/SourceSerif4-Italic-VariableFont.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+
 @theme inline {
+  /* Font Families */
+  --font-sans: 'Overpass', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-serif: 'Source Serif 4', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+  
+  /* Theme Variables */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -76,6 +114,28 @@
   --sidebar-ring: oklch(0.704 0.04 256.788);
 }
 
+/* Wiki-link styling */
+.wiki-link {
+  color: #2563eb !important;
+  text-decoration: underline !important;
+  text-decoration-thickness: 0.5px !important;
+  text-decoration-color: rgba(37, 99, 235, 0.25) !important;
+  text-underline-offset: 3px !important;
+  font-weight: inherit !important;
+  cursor: pointer !important;
+  font-family: 'Source Serif 4', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif !important;
+  background-color: rgba(37, 99, 235, 0.08) !important;
+  padding: 2px 4px !important;
+  border-radius: 3px !important;
+  display: inline !important;
+}
+
+.wiki-link:hover {
+  color: #1d4ed8 !important;
+  text-decoration-color: rgba(37, 99, 235, 0.4) !important;
+  background-color: rgba(37, 99, 235, 0.12) !important;
+}
+
 .dark {
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);
@@ -114,7 +174,17 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html, body {
+    @apply m-0 p-0;
+    width: 100%;
+    height: 100%;
+  }
   body {
     @apply bg-background text-foreground;
+  }
+  #root {
+    @apply m-0 p-0;
+    width: 100%;
+    height: 100%;
   }
 }

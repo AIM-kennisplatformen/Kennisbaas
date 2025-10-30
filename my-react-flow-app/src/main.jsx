@@ -3,9 +3,9 @@ import { createRoot } from 'react-dom/client'
 import '@xyflow/react/dist/style.css';
 import './index.css'
 import App from './App.jsx'
-import { connect, executeReadQuery } from './database.js'
+import knowledgeGraphData from '../../knowledge-graph/example-data.json'
 
-// Function to execute TypeDB queries at startup
+// Function to load music knowledge graph data
 async function fetchDataAndRender() {
   const root = createRoot(document.getElementById('root'));
   
@@ -20,238 +20,63 @@ async function fetchDataAndRender() {
       backgroundColor: '#f5f5f5'
     }}>
       <div style={{ textAlign: 'center' }}>
-        <h1>Loading TypeDB Data...</h1>
-        <p>Connecting to database and fetching data...</p>
+        <h1>Loading Music Knowledge Graph...</h1>
+        <p>Reading example data...</p>
       </div>
     </div>
   );
   
   try {
-    // Connect to TypeDB
-    const connectionResult = await connect('http://localhost:1728', 'admin', 'password');
+    // Use the imported data
+    const knowledgeGraph = knowledgeGraphData;
     
-    if (!connectionResult.success) {
-      throw new Error(connectionResult.message);
-    }
+    // Transform ALL knowledge graph data for visualization
+    // Create a map of all nuggets for easy lookup
+    const nuggetMap = new Map(knowledgeGraph.nuggets.map(n => [n.id, n]));
     
-    const personName = 'Tom Hanks';
-    
-    // Get person information
-    const personQuery = `
-      match
-        $p isa person, has name $name, has born $born;
-        $name == "${personName}";
-      fetch {
-        "name": $name,
-        "born": $born
+    // Convert all nuggets to nodes format
+    const allNodes = knowledgeGraph.nuggets.map(nugget => {
+      let displayYear = 'N/A';
+      if (nugget.release_year) displayYear = nugget.release_year;
+      else if (nugget.formed_year) displayYear = nugget.formed_year;
+      else if (nugget.birth_year) displayYear = nugget.birth_year;
+      
+      return {
+        id: nugget.id,
+        title: nugget.title,
+        released: displayYear,
+        type: nugget.type || 'nugget',
+        description: nugget.description || ''
       };
-    `;
+    });
     
-    const personResult = await executeReadQuery('movies', personQuery);
-    const personInfo = personResult.success && personResult.data.length > 0 ? personResult.data[0] : null;
-    
-    // Query for movies where person acted
-    const actedQuery = `
-      match
-        $p isa person, has name "${personName}";
-        $perf (actor: $p, movie: $m) isa performance, has role-name $role;
-        $m has title $title, has released $released;
-      fetch {
-        "title": $title,
-        "released": $released,
-        "role": $role,
-        "relationship": "acted"
+    // Convert all relationships to edges format
+    const allEdges = knowledgeGraph.relationships.map(rel => {
+      const sourceEntity = nuggetMap.get(rel.source_id);
+      const targetEntity = nuggetMap.get(rel.target_id);
+      
+      return {
+        id: rel.id,
+        source: rel.source_id,
+        target: rel.target_id,
+        label_forward: rel.label_forward,
+        label_backward: rel.label_backward,
+        description: rel.description || '',
+        // For compatibility with existing visualization
+        sourceTitle: sourceEntity?.title || '',
+        targetTitle: targetEntity?.title || ''
       };
-    `;
+    });
     
-    const actedResult = await executeReadQuery('movies', actedQuery);
-    
-    // Query for movies where person directed
-    const directedQuery = `
-      match
-        $p isa person, has name "${personName}";
-        (director: $p, movie: $m) isa direction;
-        $m has title $title, has released $released;
-      fetch {
-        "title": $title,
-        "released": $released,
-        "relationship": "directed"
-      };
-    `;
-    
-    const directedResult = await executeReadQuery('movies', directedQuery);
-    
-    // Query for movies where person produced
-    const producedQuery = `
-      match
-        $p isa person, has name "${personName}";
-        (producer: $p, movie: $m) isa production;
-        $m has title $title, has released $released;
-      fetch {
-        "title": $title,
-        "released": $released,
-        "relationship": "produced"
-      };
-    `;
-    
-    const producedResult = await executeReadQuery('movies', producedQuery);
-    
-    // Query for movies where person wrote
-    const wroteQuery = `
-      match
-        $p isa person, has name "${personName}";
-        (writer: $p, movie: $m) isa writing;
-        $m has title $title, has released $released;
-      fetch {
-        "title": $title,
-        "released": $released,
-        "relationship": "wrote"
-      };
-    `;
-    
-    const wroteResult = await executeReadQuery('movies', wroteQuery);
-    
-    // Combine all results
-    const allMovies = [
-      ...(actedResult.success ? actedResult.data : []),
-      ...(directedResult.success ? directedResult.data : []),
-      ...(producedResult.success ? producedResult.data : []),
-      ...(wroteResult.success ? wroteResult.data : [])
-    ];
-    
-    // Get all co-workers who acted in the same movies as Tom Hanks
-    const coworkersActedQuery = `
-      match
-        $tom isa person, has name "${personName}";
-        {
-          (actor: $tom, movie: $m) isa performance;
-        } or {
-          (director: $tom, movie: $m) isa direction;
-        } or {
-          (producer: $tom, movie: $m) isa production;
-        } or {
-          (writer: $tom, movie: $m) isa writing;
-        };
-        
-        $perf (actor: $coworker, movie: $m) isa performance, has role-name $role;
-        not { $coworker is $tom; };
-        
-        $coworker has name $coworker-name;
-        $coworker has born $coworker-born;
-        $m has title $movie-title;
-        
-      fetch {
-        "name": $coworker-name,
-        "born": $coworker-born,
-        "movie": $movie-title,
-        "relationship": "acted",
-        "role": $role
-      };
-    `;
-    
-    // Get all co-workers who directed the same movies
-    const coworkersDirectedQuery = `
-      match
-        $tom isa person, has name "${personName}";
-        {
-          (actor: $tom, movie: $m) isa performance;
-        } or {
-          (director: $tom, movie: $m) isa direction;
-        } or {
-          (producer: $tom, movie: $m) isa production;
-        } or {
-          (writer: $tom, movie: $m) isa writing;
-        };
-        
-        (director: $coworker, movie: $m) isa direction;
-        not { $coworker is $tom; };
-        
-        $coworker has name $coworker-name;
-        $coworker has born $coworker-born;
-        $m has title $movie-title;
-        
-      fetch {
-        "name": $coworker-name,
-        "born": $coworker-born,
-        "movie": $movie-title,
-        "relationship": "directed"
-      };
-    `;
-    
-    // Get all co-workers who produced the same movies
-    const coworkersProducedQuery = `
-      match
-        $tom isa person, has name "${personName}";
-        {
-          (actor: $tom, movie: $m) isa performance;
-        } or {
-          (director: $tom, movie: $m) isa direction;
-        } or {
-          (producer: $tom, movie: $m) isa production;
-        } or {
-          (writer: $tom, movie: $m) isa writing;
-        };
-        
-        (producer: $coworker, movie: $m) isa production;
-        not { $coworker is $tom; };
-        
-        $coworker has name $coworker-name;
-        $coworker has born $coworker-born;
-        $m has title $movie-title;
-        
-      fetch {
-        "name": $coworker-name,
-        "born": $coworker-born,
-        "movie": $movie-title,
-        "relationship": "produced"
-      };
-    `;
-    
-    // Get all co-workers who wrote the same movies
-    const coworkersWroteQuery = `
-      match
-        $tom isa person, has name "${personName}";
-        {
-          (actor: $tom, movie: $m) isa performance;
-        } or {
-          (director: $tom, movie: $m) isa direction;
-        } or {
-          (producer: $tom, movie: $m) isa production;
-        } or {
-          (writer: $tom, movie: $m) isa writing;
-        };
-        
-        (writer: $coworker, movie: $m) isa writing;
-        not { $coworker is $tom; };
-        
-        $coworker has name $coworker-name;
-        $coworker has born $coworker-born;
-        $m has title $movie-title;
-        
-      fetch {
-        "name": $coworker-name,
-        "born": $coworker-born,
-        "movie": $movie-title,
-        "relationship": "wrote"
-      };
-    `;
-    
-    const coworkersActedResult = await executeReadQuery('movies', coworkersActedQuery);
-    const coworkersDirectedResult = await executeReadQuery('movies', coworkersDirectedQuery);
-    const coworkersProducedResult = await executeReadQuery('movies', coworkersProducedQuery);
-    const coworkersWroteResult = await executeReadQuery('movies', coworkersWroteQuery);
-    
-    const coworkers = [
-      ...(coworkersActedResult.success ? coworkersActedResult.data : []),
-      ...(coworkersDirectedResult.success ? coworkersDirectedResult.data : []),
-      ...(coworkersProducedResult.success ? coworkersProducedResult.data : []),
-      ...(coworkersWroteResult.success ? coworkersWroteResult.data : [])
-    ];
-    
+    // Structure data for the App component
+    // Since the App expects "person", "movies", "coworkers" format,
+    // we'll adapt it to show all data in a flattened structure
     const data = {
-      person: personInfo,
-      movies: allMovies,
-      coworkers: coworkers
+      allNodes: allNodes,
+      allEdges: allEdges,
+      person: null, // No central person
+      movies: [], // Will be populated by App from allNodes/allEdges
+      coworkers: [] // Will be populated by App from allNodes/allEdges
     };
     
     console.log('Fetched data:', data);

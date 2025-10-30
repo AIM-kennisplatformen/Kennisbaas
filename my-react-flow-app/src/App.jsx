@@ -1,248 +1,203 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
-import { ReactFlow, ReactFlowProvider, applyNodeChanges, applyEdgeChanges, addEdge } from '@xyflow/react';
+import { useState, useCallback, useEffect } from 'react';
+import { ReactFlow, ReactFlowProvider, applyNodeChanges, applyEdgeChanges, addEdge, useReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import './App.css';
 import { Button } from './components/ui/button';
 import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
+import { DetailPanel } from './components/DetailPanel';
+import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
+import { applyFcoseLayout } from './utils/cytoscapeLayout';
 
-// Helper function to calculate which handles to connect to
-function getEdgeHandles(sourceX, sourceY, targetX, targetY) {
-  const dx = targetX - sourceX;
-  const dy = targetY - sourceY;
+// Helper function to calculate which handles to connect to based on shortest distance
+function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80) {
+  // Define handle positions relative to node center
+  const sourceHandles = {
+    top: { x: sourceX, y: sourceY - nodeHeight / 2, name: 'top' },
+    bottom: { x: sourceX, y: sourceY + nodeHeight / 2, name: 'bottom' },
+    left: { x: sourceX - nodeWidth / 2, y: sourceY, name: 'left' },
+    right: { x: sourceX + nodeWidth / 2, y: sourceY, name: 'right' },
+  };
   
-  // Calculate source handle (from Tom Hanks node)
-  let sourceHandle;
-  if (Math.abs(dx) > Math.abs(dy)) {
-    sourceHandle = dx > 0 ? 'right' : 'left';
-  } else {
-    sourceHandle = dy > 0 ? 'bottom' : 'top';
-  }
+  const targetHandles = {
+    top: { x: targetX, y: targetY - nodeHeight / 2, name: 'target-top' },
+    bottom: { x: targetX, y: targetY + nodeHeight / 2, name: 'target-bottom' },
+    left: { x: targetX - nodeWidth / 2, y: targetY, name: 'target-left' },
+    right: { x: targetX + nodeWidth / 2, y: targetY, name: 'target-right' },
+  };
   
-  // Calculate target handle (on movie node) - opposite direction
-  let targetHandle;
-  if (Math.abs(dx) > Math.abs(dy)) {
-    targetHandle = dx > 0 ? 'target-left' : 'target-right';
-  } else {
-    targetHandle = dy > 0 ? 'target-top' : 'target-bottom';
-  }
+  // Find the pair of handles with the shortest distance
+  let minDistance = Infinity;
+  let bestSourceHandle = 'right';
+  let bestTargetHandle = 'target-left';
   
-  return { sourceHandle, targetHandle };
+  Object.values(sourceHandles).forEach(sourceHandle => {
+    Object.values(targetHandles).forEach(targetHandle => {
+      const dx = targetHandle.x - sourceHandle.x;
+      const dy = targetHandle.y - sourceHandle.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      
+      if (distance < minDistance) {
+        minDistance = distance;
+        bestSourceHandle = sourceHandle.name;
+        bestTargetHandle = targetHandle.name;
+      }
+    });
+  });
+  
+  return { sourceHandle: bestSourceHandle, targetHandle: bestTargetHandle };
 }
 
 function FlowContent({ data }) {
   const [nodes, setNodes] = useState([]);
   const [edges, setEdges] = useState([]);
-  const [showCoworkers, setShowCoworkers] = useState(true);
-  const [currentLayout, setCurrentLayout] = useState(null); // Track active layout: 'cola', 'avsdf', 'random', or null
+  const [draggingNodeId, setDraggingNodeId] = useState(null);
+  const [selectedNode, setSelectedNode] = useState(null);
+  const [wikiContent, setWikiContent] = useState('');
+  const { setViewport, getViewport } = useReactFlow();
   
-  // Convert TypeDB data to React Flow nodes and edges when data changes
+  // Convert knowledge graph data to React Flow nodes and edges
   useEffect(() => {
-    if (!data) return;
+    if (!data || !data.allNodes || !data.allEdges) return;
     
     const newNodes = [];
     const newEdges = [];
     
-    // Create person node in the center (centered in 1500x1500 area)
-    const centerX = 750;
-    const centerY = 750;
-    
-    const personNode = {
-      id: 'person',
-      type: 'custom',
-      position: { x: centerX, y: centerY },
-      data: {
-        label: `👤 ${data.person?.name || 'Tom Hanks'}\n(Born: ${data.person?.born || 'N/A'})`,
-        background: '#E8F5E9', // Very light green (matching border #4CAF50)
-        color: '#333',
-        border: '2px solid #4CAF50',
-        borderRadius: '8px',
-        padding: '10px',
-        fontSize: '14px',
-        fontWeight: 'bold',
-        width: 180,
-        boxShadow: '0 6px 12px rgba(0, 0, 0, 0.15)',
+    // Helper function to get emoji and color based on entity type
+    const getEntityStyle = (type) => {
+      switch (type) {
+        case 'musician':
+          return { emoji: '👤', color: '#4CAF50', bgColor: '#E8F5E9' };
+        case 'band':
+          return { emoji: '🎸', color: '#FF5722', bgColor: '#FFEBE9' };
+        case 'song':
+          return { emoji: '🎵', color: '#2196F3', bgColor: '#E3F2FD' };
+        case 'genre':
+          return { emoji: '🎼', color: '#9C27B0', bgColor: '#F3E5F5' };
+        case 'instrument':
+          return { emoji: '🎹', color: '#FF9800', bgColor: '#FFF3E0' };
+        default:
+          return { emoji: '⭐', color: '#607D8B', bgColor: '#ECEFF1' };
       }
     };
-    newNodes.push(personNode);
     
-    // Position movies in a circular layout around the person
-    const movieRadius = 360;
-    const movieAngleStep = (2 * Math.PI) / data.movies.length;
-    
-    // Create a map to store movie IDs by title for connecting coworkers
-    const movieIdMap = {};
-    
-    data.movies.forEach((movie, index) => {
-      const angle = index * movieAngleStep;
-      const x = centerX + movieRadius * Math.cos(angle);
-      const y = centerY + movieRadius * Math.sin(angle);
+    // Create nodes from all entities with placeholder positioning
+    const nodeMap = new Map();
+    data.allNodes.forEach((node) => {
+      const style = getEntityStyle(node.type);
       
-      // Determine color based on relationship type
-      let borderColor = '#2196F3'; // acted (blue)
-      let lightBgColor = '#E3F2FD'; // very light blue
-      let emoji = '📽️';
-      if (movie.relationship === 'directed') {
-        borderColor = '#FF9800'; // directed (orange)
-        lightBgColor = '#FFF3E0'; // very light orange
-        emoji = '🎬';
-      } else if (movie.relationship === 'produced') {
-        borderColor = '#9C27B0'; // produced (purple)
-        lightBgColor = '#F3E5F5'; // very light purple
-        emoji = '🎥';
-      } else if (movie.relationship === 'wrote') {
-        borderColor = '#F44336'; // wrote (red)
-        lightBgColor = '#FFEBEE'; // very light red
-        emoji = '✍️';
-      }
-      
-      const movieId = `movie-${index}`;
-      movieIdMap[movie.title] = movieId;
-      
-      const movieNode = {
-        id: movieId,
+      const reactFlowNode = {
+        id: String(node.id),
         type: 'custom',
-        position: { x, y },
+        position: { x: 0, y: 0 }, // Placeholder - will be set by fCoSE
         data: {
-          label: `${emoji} ${movie.title}\n(${movie.released})${movie.role ? `\nRole: ${movie.role}` : ''}`,
-          background: lightBgColor,
+          label: `${style.emoji} ${node.title}\n${node.released !== 'N/A' ? `(${node.released})` : ''}`,
+          background: style.bgColor,
           color: '#333',
-          border: `2px solid ${borderColor}`,
+          border: `2px solid ${style.color}`,
           borderRadius: '8px',
           padding: '8px',
           fontSize: '12px',
           width: 160,
           whiteSpace: 'pre-wrap',
-          boxShadow: '0 6px 12px rgba(0, 0, 0, 0.15)',
+          boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
         }
       };
-      newNodes.push(movieNode);
-      
-      // Create edge from person to movie with smart handle positioning
-      const { sourceHandle, targetHandle } = getEdgeHandles(
-        centerX, centerY, x, y
-      );
-      
-      const edge = {
-        id: `edge-tom-${index}`,
-        source: 'person',
-        target: movieId,
-        label: movie.relationship,
-        type: 'default',
-        animated: true,
-        sourceHandle,
-        targetHandle,
-        style: { stroke: borderColor, strokeWidth: 2 },
-        labelStyle: {
-          fill: borderColor,
-          fontWeight: 'bold',
-          fontSize: '10px',
-          filter: 'drop-shadow(0 0 4px white) drop-shadow(0 0 8px white) drop-shadow(0 0 12px white)',
-        },
-        labelBgStyle: { fill: 'transparent' },
-      };
-      newEdges.push(edge);
+      newNodes.push(reactFlowNode);
+      nodeMap.set(reactFlowNode.id, reactFlowNode);
     });
     
-    // Add co-workers if available and toggle is enabled
-    if (showCoworkers && data.coworkers && data.coworkers.length > 0) {
-      // Group coworkers by person to get unique people
-      const uniqueCoworkers = {};
-      data.coworkers.forEach(coworker => {
-        if (!uniqueCoworkers[coworker.name]) {
-          uniqueCoworkers[coworker.name] = {
-            name: coworker.name,
-            born: coworker.born,
-            movies: []
-          };
-        }
-        uniqueCoworkers[coworker.name].movies.push({
-          title: coworker.movie,
-          relationship: coworker.relationship,
-          role: coworker.role
-        });
-      });
+    // Create edges from all relationships with smart handle positioning
+    data.allEdges.forEach((edge) => {
+      const sourceNode = nodeMap.get(String(edge.source));
+      const targetNode = nodeMap.get(String(edge.target));
       
-      const coworkerArray = Object.values(uniqueCoworkers);
-      const coworkerRadius = 600;
-      const coworkerAngleStep = (2 * Math.PI) / coworkerArray.length;
-      
-      coworkerArray.forEach((coworker, index) => {
-        const angle = index * coworkerAngleStep;
-        const x = centerX + coworkerRadius * Math.cos(angle);
-        const y = centerY + coworkerRadius * Math.sin(angle);
+      if (sourceNode && targetNode) {
+        const { sourceHandle, targetHandle } = getEdgeHandles(
+          sourceNode.position.x,
+          sourceNode.position.y,
+          targetNode.position.x,
+          targetNode.position.y
+        );
         
-        const coworkerId = `coworker-${index}`;
-        const coworkerNode = {
-          id: coworkerId,
-          type: 'custom',
-          position: { x, y },
-          data: {
-            label: `👥 ${coworker.name}\n(Born: ${coworker.born || 'N/A'})`,
-            background: '#FFF9C4', // Very light yellow
-            color: '#333',
-            border: '2px solid #FBC02D',
-            borderRadius: '8px',
-            padding: '8px',
-            fontSize: '11px',
-            width: 140,
-            whiteSpace: 'pre-wrap',
-            boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
-          }
+        const reactFlowEdge = {
+          id: String(edge.id),
+          source: String(edge.source),
+          target: String(edge.target),
+          label: edge.label_forward,
+          type: 'default',
+          animated: false,
+          sourceHandle,
+          targetHandle,
+          markerEnd: {
+            type: 'arrowclosed',
+            color: '#999',
+          },
+          style: { stroke: '#999', strokeWidth: 1.5 },
+          labelStyle: {
+            fill: '#666',
+            fontSize: '10px',
+            fontWeight: 'normal',
+          },
+          labelBgStyle: { fill: 'white', fillOpacity: 0.8 },
         };
-        newNodes.push(coworkerNode);
-        
-        // Create edges from coworker to their movies
-        coworker.movies.forEach((movie, movieIdx) => {
-          const movieId = movieIdMap[movie.title];
-          if (movieId) {
-            let borderColor = '#2196F3'; // acted (blue)
-            if (movie.relationship === 'directed') {
-              borderColor = '#FF9800'; // directed (orange)
-            } else if (movie.relationship === 'produced') {
-              borderColor = '#9C27B0'; // produced (purple)
-            } else if (movie.relationship === 'wrote') {
-              borderColor = '#F44336'; // wrote (red)
-            }
-            
-            const edge = {
-              id: `edge-coworker-${index}-${movieIdx}`,
-              source: coworkerId,
-              target: movieId,
-              label: movie.relationship,
-              type: 'default',
-              animated: false,
-              style: { stroke: borderColor, strokeWidth: 1, strokeDasharray: '5,5' },
-              labelStyle: {
-                fill: borderColor,
-                fontSize: '9px',
-                filter: 'drop-shadow(0 0 2px white)',
-              },
-              labelBgStyle: { fill: 'transparent' },
-            };
-            newEdges.push(edge);
-          }
-        });
-      });
-    }
+        newEdges.push(reactFlowEdge);
+      }
+    });
     
-    // Update React Flow state
-    setNodes(newNodes);
+    // Apply fCoSE layout to get initial positions
+    const fcosePositions = applyFcoseLayout(newNodes, newEdges, {
+      quality: 'proof',
+      nodeSeparation: 200,
+      idealEdgeLength: 300,
+      nodeRepulsion: 50000,
+      gravity: 0.05,
+      gravityRange: 5.0,
+      numIter: 5000,
+      initialEnergyOnIncremental: 0.3,
+      tile: true,
+      tilingPaddingVertical: 20,
+      tilingPaddingHorizontal: 20
+    });
+    
+    // Apply fCoSE positions to nodes
+    const nodesWithPositions = newNodes.map(node => ({
+      ...node,
+      position: fcosePositions[node.id] || node.position
+    }));
+    
+    // Update React Flow state with positioned nodes
+    setNodes(nodesWithPositions);
     setEdges(newEdges);
     
-  }, [data, showCoworkers]);
+  }, [data]);
+
+  // Load wiki content when a node is selected
+  useEffect(() => {
+    if (selectedNode) {
+      setWikiContent(''); // Clear previous content
+      loadWikiContent(selectedNode).then(content => {
+        setWikiContent(content);
+      });
+    } else {
+      setWikiContent('');
+    }
+  }, [selectedNode]);
 
   // Function to update edge handles based on node positions
   const updateEdgePositions = useCallback((currentNodes, currentEdges) => {
-    const personNode = currentNodes.find(n => n.id === 'person');
-    if (!personNode) return currentEdges;
+    // Create a map for quick node lookup
+    const nodeMap = new Map(currentNodes.map(n => [n.id, n]));
 
     return currentEdges.map((edge) => {
-      const targetNode = currentNodes.find(n => n.id === edge.target);
-      if (!targetNode) return edge;
+      const sourceNode = nodeMap.get(edge.source);
+      const targetNode = nodeMap.get(edge.target);
+      
+      if (!sourceNode || !targetNode) return edge;
 
       const { sourceHandle, targetHandle } = getEdgeHandles(
-        personNode.position.x,
-        personNode.position.y,
+        sourceNode.position.x,
+        sourceNode.position.y,
         targetNode.position.x,
         targetNode.position.y
       );
@@ -254,11 +209,98 @@ function FlowContent({ data }) {
       };
     });
   }, []);
- 
+
+  // Use the custom animation hook
+  const { randomizePositions, applyAvsdfPositions, applyColaPositions, applyFcosePositions, isAnimating } = useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePositions);
+  
   const onNodesChange = useCallback(
     (changes) => {
       setNodes((nodesSnapshot) => {
-        const updatedNodes = applyNodeChanges(changes, nodesSnapshot);
+        let filteredChanges = changes;
+        
+        // Check change types in this batch
+        const hasPositionChanges = changes.some(change => change.type === 'position');
+        const selectChanges = changes.filter(change => change.type === 'select');
+        const deselectChanges = selectChanges.filter(c => !c.selected);
+        
+        // Detect node selection
+        const selectedChange = selectChanges.find(c => c.selected);
+        if (selectedChange) {
+          const newSelectedNode = nodesSnapshot.find(n => n.id === selectedChange.id);
+          if (newSelectedNode) {
+            // Update selected node state
+            setSelectedNode(newSelectedNode);
+            
+            const currentViewport = getViewport();
+            
+            // Center the selected node in the right half of the window
+            const windowWidth = window.innerWidth;
+            const windowHeight = window.innerHeight;
+            
+            // Get node dimensions (from node data or defaults)
+            const nodeWidth = newSelectedNode.data?.width || 160;
+            const nodeHeight = 80; // Approximate height based on typical node content
+            
+            // Calculate the center of the right half
+            // Right half is from windowWidth/2 to windowWidth
+            // Center of right half is at windowWidth * 3/4
+            const targetScreenX = windowWidth * 3 / 4;
+            const targetScreenY = windowHeight / 2;
+            
+            // Calculate the node's center position (position is top-left corner)
+            const nodeCenterX = newSelectedNode.position.x + nodeWidth / 2;
+            const nodeCenterY = newSelectedNode.position.y + nodeHeight / 2;
+            
+            // Calculate required viewport position
+            // Formula in React Flow: screenPos = worldPos * zoom + viewportPos
+            // Therefore: viewportPos = screenPos - (worldPos * zoom)
+            const newViewportX = targetScreenX - (nodeCenterX * currentViewport.zoom);
+            const newViewportY = targetScreenY - (nodeCenterY * currentViewport.zoom);
+            
+            
+            // Apply the viewport change with smooth easing animation
+            setViewport(
+              { x: newViewportX, y: newViewportY, zoom: currentViewport.zoom },
+              { duration: 500, easing: (t) => t * (2 - t) } // ease-out quad for smooth deceleration
+            );
+          }
+        } else {
+          // Check for deselection (all nodes deselected)
+          const hasDeselect = selectChanges.some(c => !c.selected);
+          const allDeselected = !nodesSnapshot.some(n => n.selected);
+          if (hasDeselect && allDeselected) {
+            setSelectedNode(null);
+          }
+        }
+        
+        // Heuristic: If we get many deselect changes at once (typical when drag starts),
+        // and we have selected nodes, it's likely a drag operation starting
+        const isDragStarting = deselectChanges.length > 10 && nodesSnapshot.some(n => n.selected);
+        
+        // It's a drag operation if:
+        // 1. draggingNodeId is already set, OR
+        // 2. We have position + select changes together, OR
+        // 3. We detect drag starting heuristic
+        const isDragOperation = draggingNodeId || (hasPositionChanges && selectChanges.length > 0) || isDragStarting;
+        
+        if (isDragOperation) {
+          // Filter out all selection changes during drag to preserve selection state
+          filteredChanges = changes.filter((change) => change.type !== 'select');
+        } else {
+          // Not dragging - handle normal selection
+          if (selectChanges.length > 0) {
+            const selectChange = selectChanges.find(c => c.selected);
+            if (selectChange) {
+              // Add deselect changes for all other nodes to ensure single selection
+              const deselectOthers = nodesSnapshot
+                .filter(n => n.id !== selectChange.id && n.selected)
+                .map(n => ({ id: n.id, type: 'select', selected: false }));
+              filteredChanges = [...changes, ...deselectOthers];
+            }
+          }
+        }
+        
+        const updatedNodes = applyNodeChanges(filteredChanges, nodesSnapshot);
         
         // Update edge positions when nodes move
         setEdges((edgesSnapshot) => updateEdgePositions(updatedNodes, edgesSnapshot));
@@ -266,7 +308,7 @@ function FlowContent({ data }) {
         return updatedNodes;
       });
     },
-    [updateEdgePositions],
+    [updateEdgePositions, draggingNodeId],
   );
   const onEdgesChange = useCallback(
     (changes) => setEdges((edgesSnapshot) => applyEdgeChanges(changes, edgesSnapshot)),
@@ -277,56 +319,75 @@ function FlowContent({ data }) {
     [],
   );
 
-  // Use the custom animation hook
-  const { randomizePositions, applyAvsdfPositions, applyColaPositions, isAnimating } = useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePositions);
+  // Track when dragging starts
+  const onNodeDragStart = useCallback((event, node) => {
+    setDraggingNodeId(node.id);
+  }, []);
 
-  // Wrapper functions that track which layout was applied
+  // Track when dragging stops
+  const onNodeDragStop = useCallback(() => {
+    setDraggingNodeId(null);
+  }, []);
+
+
+  // Layout button handlers
   const handleColaLayout = useCallback(() => {
-    setCurrentLayout('cola');
     applyColaPositions();
   }, [applyColaPositions]);
 
   const handleAvsdfLayout = useCallback(() => {
-    setCurrentLayout('avsdf');
     applyAvsdfPositions();
   }, [applyAvsdfPositions]);
 
+  const handleFcoseLayout = useCallback(() => {
+    applyFcosePositions();
+  }, [applyFcosePositions]);
+
   const handleRandomLayout = useCallback(() => {
-    setCurrentLayout('random');
     randomizePositions();
   }, [randomizePositions]);
 
-  // Re-apply current layout when showCoworkers changes (but not on initial mount)
-  const isInitialMount = useRef(true);
-  const previousShowCoworkers = useRef(showCoworkers);
-  
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      previousShowCoworkers.current = showCoworkers;
-      return;
-    }
-    
-    // Only re-apply layout if showCoworkers actually changed
-    if (previousShowCoworkers.current !== showCoworkers && currentLayout) {
-      previousShowCoworkers.current = showCoworkers;
+  const handleClosePanel = useCallback(() => {
+    setSelectedNode(null);
+  }, []);
+
+  // Handle wiki link clicks - select node by title
+  const handleWikiLinkClick = useCallback((linkText) => {
+    // Find node with matching title (case-insensitive)
+    const targetNode = nodes.find(node => {
+      const nodeTitle = getNodeTitle(node);
+      return nodeTitle.toLowerCase() === linkText.toLowerCase();
+    });
+
+    if (targetNode && targetNode.id !== selectedNode?.id) {
+      // Programmatically select the node by updating nodes
+      setNodes(currentNodes => {
+        return currentNodes.map(n => ({
+          ...n,
+          selected: n.id === targetNode.id
+        }));
+      });
+      // Trigger the selection which will handle viewport animation
+      setSelectedNode(targetNode);
       
-      // Use setTimeout to ensure nodes are updated first
-      setTimeout(() => {
-        switch (currentLayout) {
-          case 'cola':
-            applyColaPositions();
-            break;
-          case 'avsdf':
-            applyAvsdfPositions();
-            break;
-          case 'random':
-            randomizePositions();
-            break;
-        }
-      }, 50);
+      const currentViewport = getViewport();
+      const windowWidth = window.innerWidth;
+      const windowHeight = window.innerHeight;
+      const nodeWidth = targetNode.data?.width || 160;
+      const nodeHeight = 80;
+      const targetScreenX = windowWidth * 3 / 4;
+      const targetScreenY = windowHeight / 2;
+      const nodeCenterX = targetNode.position.x + nodeWidth / 2;
+      const nodeCenterY = targetNode.position.y + nodeHeight / 2;
+      const newViewportX = targetScreenX - (nodeCenterX * currentViewport.zoom);
+      const newViewportY = targetScreenY - (nodeCenterY * currentViewport.zoom);
+      
+      setViewport(
+        { x: newViewportX, y: newViewportY, zoom: currentViewport.zoom },
+        { duration: 500, easing: (t) => t * (2 - t) }
+      );
     }
-  }, [showCoworkers, currentLayout, applyColaPositions, applyAvsdfPositions, randomizePositions]);
+  }, [nodes, selectedNode, getViewport, setViewport, setNodes]);
 
   return (
     <div style={{
@@ -346,27 +407,18 @@ function FlowContent({ data }) {
         justifyContent: 'space-between'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <h1 style={{ margin: 0, fontSize: '20px' }}>TypeDB Graafkijkert</h1>
+          <h1 style={{ margin: 0, fontSize: '20px' }}>Music Knowledge Graph</h1>
           {nodes.length > 0 && (
             <span style={{ fontSize: '14px' }}>
-              Showing {data.movies?.length || 0} movies
-              {showCoworkers && data.coworkers && data.coworkers.length > 0 &&
-                ` & ${Object.keys(data.coworkers.reduce((acc, c) => ({ ...acc, [c.name]: true }), {})).length} co-workers`
-              }
+              {nodes.length} entities • {edges.length} relationships
             </span>
           )}
         </div>
         {nodes.length > 0 && (
           <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-            {data.coworkers && data.coworkers.length > 0 && (
-              <Button
-                onClick={() => setShowCoworkers(!showCoworkers)}
-                variant={showCoworkers ? "default" : "secondary"}
-                disabled={isAnimating}
-              >
-                👥 {showCoworkers ? 'Hide' : 'Show'} Co-workers
-              </Button>
-            )}
+            <Button onClick={handleFcoseLayout} variant="default" disabled={isAnimating}>
+              ⚡ {isAnimating ? 'Animating...' : 'fCoSE Layout'}
+            </Button>
             <Button onClick={handleColaLayout} variant="default" disabled={isAnimating}>
               🌐 {isAnimating ? 'Animating...' : 'Cola Layout'}
             </Button>
@@ -379,7 +431,21 @@ function FlowContent({ data }) {
           </div>
         )}
       </div>
-      <div style={{ flex: 1 }}>
+      <div style={{ flex: 1, position: 'relative' }}>
+        {/* Detail Panel Overlay */}
+        {selectedNode && (
+          <DetailPanel
+            key={selectedNode.id}
+            nodeTitle={getNodeTitle(selectedNode)}
+            wikiContent={wikiContent}
+            onClose={handleClosePanel}
+            onWikiLinkClick={handleWikiLinkClick}
+            nodeId={selectedNode.id}
+            nodePosition={selectedNode.position}
+            viewport={getViewport()}
+          />
+        )}
+        
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -387,6 +453,9 @@ function FlowContent({ data }) {
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
+          onNodeDragStart={onNodeDragStart}
+          onNodeDragStop={onNodeDragStop}
+          selectNodesOnDrag={false}
           fitView
           attributionPosition="bottom-left"
           proOptions={{ hideAttribution: true }}
@@ -400,12 +469,12 @@ function FlowContent({ data }) {
         display: 'flex',
         gap: '20px'
       }}>
-        <span>👤 Tom Hanks</span>
-        <span>👥 Co-workers</span>
-        <span>📽️ Acted</span>
-        <span>🎬 Directed</span>
-        <span>🎥 Produced</span>
-        <span>✍️ Wrote</span>
+        <span>👤 Musician</span>
+        <span>👥 Collaborators</span>
+        <span>🎸 Bands</span>
+        <span>🎵 Songs</span>
+        <span>🎹 Instruments</span>
+        <span>🎼 Genres</span>
       </div>
     </div>
   );

@@ -1,9 +1,4 @@
-#root {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  text-align: center;
-}
+/* Removed default #root styles - using full viewport layout instead */
 
 .logo {
   height: 6em;
@@ -39,4 +34,9 @@
 
 .read-the-docs {
   color: #888;
+}
+
+/* React Flow specific styles */
+.react-flow__node.selected {
+  z-index: 1000;
 }
