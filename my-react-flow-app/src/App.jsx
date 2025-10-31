@@ -8,22 +8,29 @@ import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { DetailPanel } from './components/DetailPanel';
 import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
 import { applyFcoseLayout } from './utils/cytoscapeLayout';
+import { calculateNodeDistances } from './utils/graphTraversal';
 
 // Helper function to calculate which handles to connect to based on shortest distance
-function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80) {
+function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80, sourceScale = 1, targetScale = 1) {
+  // Apply scale to node dimensions for visual accuracy
+  const scaledSourceWidth = nodeWidth * sourceScale;
+  const scaledSourceHeight = nodeHeight * sourceScale;
+  const scaledTargetWidth = nodeWidth * targetScale;
+  const scaledTargetHeight = nodeHeight * targetScale;
+  
   // Define handle positions relative to node center
   const sourceHandles = {
-    top: { x: sourceX, y: sourceY - nodeHeight / 2, name: 'top' },
-    bottom: { x: sourceX, y: sourceY + nodeHeight / 2, name: 'bottom' },
-    left: { x: sourceX - nodeWidth / 2, y: sourceY, name: 'left' },
-    right: { x: sourceX + nodeWidth / 2, y: sourceY, name: 'right' },
+    top: { x: sourceX, y: sourceY - scaledSourceHeight / 2, name: 'top' },
+    bottom: { x: sourceX, y: sourceY + scaledSourceHeight / 2, name: 'bottom' },
+    left: { x: sourceX - scaledSourceWidth / 2, y: sourceY, name: 'left' },
+    right: { x: sourceX + scaledSourceWidth / 2, y: sourceY, name: 'right' },
   };
   
   const targetHandles = {
-    top: { x: targetX, y: targetY - nodeHeight / 2, name: 'target-top' },
-    bottom: { x: targetX, y: targetY + nodeHeight / 2, name: 'target-bottom' },
-    left: { x: targetX - nodeWidth / 2, y: targetY, name: 'target-left' },
-    right: { x: targetX + nodeWidth / 2, y: targetY, name: 'target-right' },
+    top: { x: targetX, y: targetY - scaledTargetHeight / 2, name: 'target-top' },
+    bottom: { x: targetX, y: targetY + scaledTargetHeight / 2, name: 'target-bottom' },
+    left: { x: targetX - scaledTargetWidth / 2, y: targetY, name: 'target-left' },
+    right: { x: targetX + scaledTargetWidth / 2, y: targetY, name: 'target-right' },
   };
   
   // Find the pair of handles with the shortest distance
@@ -54,7 +61,7 @@ function FlowContent({ data }) {
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
   const [wikiContent, setWikiContent] = useState('');
-  const { setViewport, getViewport } = useReactFlow();
+  const { setViewport, getViewport, updateNodeInternals } = useReactFlow();
   
   // Convert knowledge graph data to React Flow nodes and edges
   useEffect(() => {
@@ -91,7 +98,7 @@ function FlowContent({ data }) {
         type: 'custom',
         position: { x: 0, y: 0 }, // Placeholder - will be set by fCoSE
         data: {
-          label: `${style.emoji} ${node.title}\n${node.released !== 'N/A' ? `(${node.released})` : ''}`,
+          label: `${node.title}\n${node.released !== 'N/A' ? `(${node.released})` : ''}`,
           background: style.bgColor,
           color: '#333',
           border: `2px solid ${style.color}`,
@@ -195,11 +202,14 @@ function FlowContent({ data }) {
       
       if (!sourceNode || !targetNode) return edge;
 
+      // Use fixed width since scaling is done via CSS transform
       const { sourceHandle, targetHandle } = getEdgeHandles(
         sourceNode.position.x,
         sourceNode.position.y,
         targetNode.position.x,
-        targetNode.position.y
+        targetNode.position.y,
+        160, // Fixed width
+        80   // Fixed height
       );
 
       return {
@@ -209,6 +219,141 @@ function FlowContent({ data }) {
       };
     });
   }, []);
+
+  // Update node and edge styling based on selection
+  useEffect(() => {
+    if (selectedNode) {
+      // Calculate distances from selected node
+      const distances = calculateNodeDistances(selectedNode.id, nodes, edges);
+      
+      // Track which nodes will change their scale (for updateNodeInternals)
+      const nodesNeedingUpdate = new Set();
+      
+      // Update nodes with distance information only (no width changes)
+      setNodes(currentNodes => {
+        const updatedNodes = currentNodes.map(node => {
+          const distance = distances.get(node.id) ?? Infinity;
+          const previousDistance = node.data.distance ?? null;
+          
+          // Track if this node's scale will change
+          const wasSelected = previousDistance === 0;
+          const isSelected = distance === 0;
+          if (wasSelected !== isSelected) {
+            nodesNeedingUpdate.add(node.id);
+          }
+          
+          return {
+            ...node,
+            data: {
+              ...node.data,
+              distance,
+            },
+          };
+        });
+        
+        // Update edge styling (positions don't change since we use fixed widths)
+        setEdges(currentEdges => {
+          return currentEdges.map(edge => {
+            const sourceDistance = distances.get(edge.source) ?? Infinity;
+            const targetDistance = distances.get(edge.target) ?? Infinity;
+            
+            // Edge is connected if it connects to the selected node (distance 0)
+            const isConnected = sourceDistance === 0 || targetDistance === 0;
+            
+            // Both nodes are distant (distance > 1)
+            const bothDistant = sourceDistance > 1 && targetDistance > 1;
+            
+            // Determine edge color
+            let strokeColor = '#999'; // default gray
+            if (isConnected) {
+              strokeColor = '#1a73e8'; // blue for connected
+            } else if (bothDistant) {
+              strokeColor = 'var(--distant-edge-color)'; // persimmon/tomato for distant
+            }
+            
+            return {
+              ...edge,
+              animated: isConnected,
+              style: {
+                ...edge.style,
+                stroke: strokeColor,
+                strokeWidth: isConnected ? 2.5 : 1.5,
+              },
+              labelStyle: {
+                ...edge.labelStyle,
+                opacity: bothDistant ? 0 : 1,
+              },
+              labelBgStyle: {
+                ...edge.labelBgStyle,
+                fillOpacity: bothDistant ? 0 : 0.8,
+              },
+            };
+          });
+        });
+        
+        // Update React Flow's internal node measurements after state update
+        setTimeout(() => {
+          nodesNeedingUpdate.forEach(nodeId => {
+            updateNodeInternals(nodeId);
+          });
+        }, 50);
+        
+        return updatedNodes;
+      });
+    } else {
+      // Track which nodes were selected (for updateNodeInternals)
+      const nodesNeedingUpdate = new Set();
+      
+      // Reset all nodes to remove distance data
+      setNodes(currentNodes => {
+        const resetNodes = currentNodes.map(node => {
+          // Track if this node was selected before
+          if (node.data.distance === 0) {
+            nodesNeedingUpdate.add(node.id);
+          }
+          
+          return {
+            ...node,
+            data: {
+              ...node.data,
+              distance: null,
+            },
+          };
+        });
+        
+        // Reset edge styling
+        setEdges(currentEdges => {
+          return currentEdges.map(edge => ({
+            ...edge,
+            animated: false,
+            style: {
+              stroke: '#999',
+              strokeWidth: 1.5,
+            },
+            labelStyle: {
+              fill: '#666',
+              fontSize: '10px',
+              fontWeight: 'normal',
+              opacity: 1,
+            },
+            labelBgStyle: {
+              fill: 'white',
+              fillOpacity: 0.8,
+            },
+          }));
+        });
+        
+        // Update React Flow's internal node measurements after state update
+        setTimeout(() => {
+          nodesNeedingUpdate.forEach(nodeId => {
+            updateNodeInternals(nodeId);
+          });
+        }, 50);
+        
+        return resetNodes;
+      });
+    }
+  }, [selectedNode, updateEdgePositions, updateNodeInternals]);
 
   // Use the custom animation hook
   const { randomizePositions, applyAvsdfPositions, applyColaPositions, applyFcosePositions, isAnimating } = useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePositions);

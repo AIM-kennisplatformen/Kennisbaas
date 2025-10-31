@@ -38,5 +38,14 @@
 
 /* React Flow specific styles */
 .react-flow__node.selected {
-  z-index: 1000;
+  z-index: 1000 !important;
+}
+
+/* Ensure edges animate smoothly */
+.react-flow__edge-path {
+  transition: stroke 300ms ease-out, stroke-width 300ms ease-out;
+}
+
+.react-flow__edge-text {
+  transition: opacity 300ms ease-out;
 }
