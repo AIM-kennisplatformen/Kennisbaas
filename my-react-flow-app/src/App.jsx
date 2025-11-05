@@ -5,8 +5,6 @@ import './App.css';
 import { Button } from './components/ui/button';
 import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
-import { DetailPanel } from './components/DetailPanel';
-import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
 import { applyFcoseLayout } from './utils/cytoscapeLayout';
 import { calculateNodeDistances } from './utils/graphTraversal';
 
@@ -60,7 +58,6 @@ function FlowContent({ data }) {
   const [edges, setEdges] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
-  const [wikiContent, setWikiContent] = useState('');
   const { setViewport, getViewport, updateNodeInternals } = useReactFlow();
   
   // Convert knowledge graph data to React Flow nodes and edges
@@ -178,18 +175,6 @@ function FlowContent({ data }) {
     setEdges(newEdges);
     
   }, [data]);
-
-  // Load wiki content when a node is selected
-  useEffect(() => {
-    if (selectedNode) {
-      setWikiContent(''); // Clear previous content
-      loadWikiContent(selectedNode).then(content => {
-        setWikiContent(content);
-      });
-    } else {
-      setWikiContent('');
-    }
-  }, [selectedNode]);
 
   // Function to update edge handles based on node positions
   const updateEdgePositions = useCallback((currentNodes, currentEdges) => {
@@ -386,10 +371,8 @@ function FlowContent({ data }) {
             const nodeWidth = newSelectedNode.data?.width || 160;
             const nodeHeight = 80; // Approximate height based on typical node content
             
-            // Calculate the center of the right half
-            // Right half is from windowWidth/2 to windowWidth
-            // Center of right half is at windowWidth * 3/4
-            const targetScreenX = windowWidth * 3 / 4;
+            // Center the node in the viewport
+            const targetScreenX = windowWidth / 2;
             const targetScreenY = windowHeight / 2;
             
             // Calculate the node's center position (position is top-left corner)
@@ -492,48 +475,6 @@ function FlowContent({ data }) {
     randomizePositions();
   }, [randomizePositions]);
 
-  const handleClosePanel = useCallback(() => {
-    setSelectedNode(null);
-  }, []);
-
-  // Handle wiki link clicks - select node by title
-  const handleWikiLinkClick = useCallback((linkText) => {
-    // Find node with matching title (case-insensitive)
-    const targetNode = nodes.find(node => {
-      const nodeTitle = getNodeTitle(node);
-      return nodeTitle.toLowerCase() === linkText.toLowerCase();
-    });
-
-    if (targetNode && targetNode.id !== selectedNode?.id) {
-      // Programmatically select the node by updating nodes
-      setNodes(currentNodes => {
-        return currentNodes.map(n => ({
-          ...n,
-          selected: n.id === targetNode.id
-        }));
-      });
-      // Trigger the selection which will handle viewport animation
-      setSelectedNode(targetNode);
-      
-      const currentViewport = getViewport();
-      const windowWidth = window.innerWidth;
-      const windowHeight = window.innerHeight;
-      const nodeWidth = targetNode.data?.width || 160;
-      const nodeHeight = 80;
-      const targetScreenX = windowWidth * 3 / 4;
-      const targetScreenY = windowHeight / 2;
-      const nodeCenterX = targetNode.position.x + nodeWidth / 2;
-      const nodeCenterY = targetNode.position.y + nodeHeight / 2;
-      const newViewportX = targetScreenX - (nodeCenterX * currentViewport.zoom);
-      const newViewportY = targetScreenY - (nodeCenterY * currentViewport.zoom);
-      
-      setViewport(
-        { x: newViewportX, y: newViewportY, zoom: currentViewport.zoom },
-        { duration: 500, easing: (t) => t * (2 - t) }
-      );
-    }
-  }, [nodes, selectedNode, getViewport, setViewport, setNodes]);
-
   return (
     <div style={{
       width: '100vw',
@@ -577,20 +518,6 @@ function FlowContent({ data }) {
         )}
       </div>
       <div style={{ flex: 1, position: 'relative' }}>
-        {/* Detail Panel Overlay */}
-        {selectedNode && (
-          <DetailPanel
-            key={selectedNode.id}
-            nodeTitle={getNodeTitle(selectedNode)}
-            wikiContent={wikiContent}
-            onClose={handleClosePanel}
-            onWikiLinkClick={handleWikiLinkClick}
-            nodeId={selectedNode.id}
-            nodePosition={selectedNode.position}
-            viewport={getViewport()}
-          />
-        )}
-        
         <ReactFlow
           nodes={nodes}
           edges={edges}
