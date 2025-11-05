@@ -1,16 +1,194 @@
-# React + Vite
+Three branches can be of interest:
+* **main** - PoC for DEMAND Kennisbaas
+* **no-wiki** - Same PoC, but without the wiki-part. Possibly more useful for Kennisplatformen/Studio
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## 🎯 Features
 
-Currently, two official plugins are available:
+### Graph Visualization
+- **Interactive Knowledge Graph** displaying musical entities (musicians, bands, songs, genres, instruments)
+- **Custom Node Rendering** with visual categorization and drag handles
+- **Smart Edge Routing** with automatic handle selection for optimal connections
+- **Responsive Layout** that adapts to window size
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+### Layout Algorithms
+- **fCoSE Layout** (default) - Force-directed with collision detection
+- **Cola Layout** - Constraint-based force simulation
+- **AVSDF Layout** - Circular arrangement algorithm
+- **Random Layout** - Scattered positioning for contrast
 
-## React Compiler
+### Advanced Animations
+- **Smooth 60fps Animations** using requestAnimationFrame
+- **Cubic Ease-out** easing for natural deceleration
+- **Sub-pixel Optimization** - animations terminate below 0.5px movement
+- **Viewport Panning** - maintains focus during layout changes
 
-The React Compiler is not enabled on this template. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### Interactive Highlighting
+- **Node Selection** with automatic viewport centering
+- **Distance-based Highlighting** using BFS algorithm
+  - Selected nodes: 1.3x scale, bold text, blue border
+  - Direct neighbors: normal styling
+  - Distant nodes: muted colors
+- **Smart Edge Styling** - animated blue for connected, muted for distant
+- **Drag & Drop** with preserved selection state
 
-## Expanding the ESLint configuration
+## 🏗️ Architecture
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```
+my-react-flow-app/
+├── src/
+│   ├── App.jsx                    # Main application component
+│   ├── components/
+│   │   ├── CustomNode.jsx         # Scalable node component
+│   │   └── ui/button.jsx          # UI components
+│   ├── hooks/
+│   │   └── useFlowAnimation.js    # Animation orchestration
+│   ├── utils/
+│   │   ├── cytoscapeLayout.js     # Layout algorithm wrappers
+│   │   └── graphTraversal.js      # BFS distance calculation
+│   └── database.js                # TypeDB integration
+└── CODEBASE_ANALYSIS.md           # Detailed technical documentation
+```
+
+## 🚀 Getting Started
+
+### Prerequisites
+- Node.js >= 20.19.0
+- npm >= 8.0.0
+
+### Installation
+
+```bash
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
+
+# Build for production
+npm run build
+
+# Preview production build
+npm run preview
+```
+
+### Development
+
+The app runs on `http://localhost:5173` by default.
+
+```bash
+# Lint code
+npm run lint
+```
+
+## 📚 Key Technologies
+
+- **React 19.1.1** - UI framework
+- **@xyflow/react 12.8.5** - Graph visualization library
+- **Cytoscape.js 3.33.1** - Graph layout algorithms
+  - `cytoscape-fcose` - Force-directed layout
+  - `cytoscape-cola` - Constraint-based layout
+  - `cytoscape-avsdf` - Circular layout
+- **Tailwind CSS 4.1.13** - Utility-first styling
+- **TypeDB Driver HTTP 3.5.0** - Database integration
+- **Vite 7.1.7** - Build tool and dev server
+
+## 🎮 Usage
+
+### Layout Controls
+
+Click the layout buttons in the top toolbar to apply different algorithms:
+
+- **⚡ fCoSE Layout** - Optimal for general graphs, prevents overlaps
+- **🌐 Cola Layout** - Best for clustered graphs
+- **🔄 AVSDF Layout** - Creates circular arrangements
+- **🎲 Randomize** - Scatters nodes randomly
+
+### Node Interaction
+
+- **Click** a node to select it and see connected relationships
+- **Drag** nodes to manually adjust positions
+- **Click background** to deselect
+
+### Visual Feedback
+
+**Node States:**
+- 👤 **Musician** - Green background
+- 🎸 **Band** - Orange/red background  
+- 🎵 **Song** - Blue background
+- 🎼 **Genre** - Purple background
+- 🎹 **Instrument** - Yellow background
+
+**Selection Highlighting:**
+- **Selected node** - Scaled 1.3x, bold text, blue border
+- **Neighbors** - Normal appearance
+- **Distant nodes** - Muted tomato colors
+
+**Edge States:**
+- **Connected** - Blue, animated, thicker
+- **Distant** - Tomato color, hidden labels
+- **Normal** - Gray, standard width
+
+## 🔧 Technical Highlights
+
+### Animation System
+- Uses `requestAnimationFrame` for smooth 60fps animations
+- Implements cubic ease-out easing: `1 - Math.pow(1 - progress, 3)`
+- Early termination when movement < 0.5 pixels
+- All layout transitions animated simultaneously
+
+### Distance Calculation
+- Breadth-First Search (BFS) algorithm computes shortest paths
+- Treats graph as undirected for bidirectional highlighting
+- O(V + E) complexity for efficient real-time updates
+
+### Node Scaling
+- CSS transform-based scaling for performance
+- Wrapper dimensions adjust to match scaled content
+- Handle positions remain accurate during scaling
+- Smooth 300ms transitions for all visual changes
+
+### Performance Optimizations
+- Headless Cytoscape (no DOM overhead)
+- Batch state updates minimize re-renders
+- CSS transitions for visual states
+- Memoized callbacks prevent unnecessary renders
+- Smart edge updates only on position changes
+
+## 📖 Documentation
+
+For detailed technical documentation, architecture diagrams, and implementation details, see:
+
+**[CODEBASE_ANALYSIS.md](./CODEBASE_ANALYSIS.md)**
+
+This comprehensive guide includes:
+- Complete architecture overview with Mermaid diagrams
+- Animation system deep-dive
+- Layout algorithm comparisons
+- Node selection & highlighting implementation
+- Component architecture details
+- Performance optimization strategies
+
+## 🤝 Development Notes
+
+### Project Setup
+- Built with Vite for fast development and optimized builds
+- Uses ESLint with React-specific rules
+- Configured with Tailwind CSS v4 via Vite plugin
+- Path aliases configured (`@/` → `src/`)
+
+### Key Files
+- [`App.jsx`](./src/App.jsx) - Main component with React Flow integration
+- [`useFlowAnimation.js`](./src/hooks/useFlowAnimation.js) - Animation hook with 4 layout functions
+- [`CustomNode.jsx`](./src/components/CustomNode.jsx) - Scalable node component
+- [`cytoscapeLayout.js`](./src/utils/cytoscapeLayout.js) - Layout algorithm wrappers
+- [`graphTraversal.js`](./src/utils/graphTraversal.js) - BFS implementation
+
+## 📝 License
+
+This project is part of a larger knowledge graph exploration system.
+
+## 🙏 Acknowledgments
+
+- React Flow team for the excellent graph visualization library
+- Cytoscape.js for powerful layout algorithms
+- The React and Vite communities
