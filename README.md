@@ -5,6 +5,7 @@ PoC door Robert H. voor React, Vite, Tailwind, Shadcn/ui, React Flow en TypeDB
 Three branches can be of interest:
 * **main** - PoC for DEMAND Kennisbaas
 * **no-wiki** - Same PoC, but without the wiki-part. Possibly more useful for Kennisplatformen/Studio
+* **test-backend** - Contains a python backend for testing the studio frontend
 
 ## Main Application
 
