@@ -40,10 +40,6 @@ The main React Flow application featuring an interactive graph visualization int
 
 A collection of sample knowledge graph data in markdown format. Contains wiki-style pages for fictional musicians, bands, albums, instruments, and genres. This data serves as example content for the visualization app, demonstrating how entities and relationships can be structured and displayed. The schema and example data files provide templates for creating additional knowledge graph content.
 
-### demo-webapp/
-
-A TypeScript-based demo web application built with React and Vite. This appears to be an earlier or alternative implementation exploring similar concepts to the main app. It includes its own service layer and component architecture, possibly serving as a testing ground for different approaches to the visualization problem.
-
 ### typedb/
 
 TypeDB integration scripts and schema files for a movie database. Contains JSON data files for nodes and relations, a TypeQL schema definition, and a loader script to populate a TypeDB instance. This demonstrates how graph data can be stored in and queried from a graph database, providing a more scalable backend option for the knowledge graph visualization.
