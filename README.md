@@ -2,6 +2,10 @@
 
 PoC door Robert H. voor React, Vite, Tailwind, Shadcn/ui, React Flow en TypeDB
 
+Three branches can be of interest:
+* **main** - PoC for DEMAND Kennisbaas
+* **no-wiki** - Same PoC, but without the wiki-part. Possibly more useful for Kennisplatformen/Studio
+
 ## Main Application
 
 The primary application is located in the [`my-react-flow-app`](my-react-flow-app/) directory. This is an interactive knowledge graph visualization tool built with React Flow.

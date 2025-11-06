@@ -1,6 +1,4 @@
-Three branches can be of interest:
-* **main** - PoC for DEMAND Kennisbaas
-* **no-wiki** - Same PoC, but without the wiki-part. Possibly more useful for Kennisplatformen/Studio
+
 
 ## 🎯 Features
 
