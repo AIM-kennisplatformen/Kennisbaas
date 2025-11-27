@@ -6,9 +6,11 @@ import { Button } from './components/ui/button';
 import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { DetailPanel } from './components/DetailPanel';
+import { FloatingButtonBar } from './components/FloatingButtonBar';
 import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
 import { applyFcoseLayout } from './utils/cytoscapeLayout';
 import { calculateNodeDistances } from './utils/graphTraversal';
+import { KnowledgeGraphProvider, useKnowledgeGraph } from './contexts/KnowledgeGraphContext';
 
 // Helper function to calculate which handles to connect to based on shortest distance
 function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80, sourceScale = 1, targetScale = 1) {
@@ -55,6 +57,117 @@ function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nod
   return { sourceHandle: bestSourceHandle, targetHandle: bestTargetHandle };
 }
 
+// Helper function to calculate viewport for selected node and its neighbors
+function calculateViewportForSelection(selectedNode, allNodes, allEdges, currentViewport, windowWidth, windowHeight) {
+  const NODE_WIDTH = 160;
+  const NODE_HEIGHT = 80;
+  const MARGIN = 40; // Margin from edges of the graph area
+  
+  // Find immediate neighbors (distance 1)
+  const neighborIds = new Set();
+  allEdges.forEach(edge => {
+    if (edge.source === selectedNode.id) {
+      neighborIds.add(edge.target);
+    } else if (edge.target === selectedNode.id) {
+      neighborIds.add(edge.source);
+    }
+  });
+  
+  // Get all nodes in the bounding box (selected + neighbors)
+  const boundingBoxNodes = allNodes.filter(
+    node => node.id === selectedNode.id || neighborIds.has(node.id)
+  );
+  
+  if (boundingBoxNodes.length === 0) {
+    return currentViewport;
+  }
+  
+  // Calculate bounding box of selected node and neighbors
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  boundingBoxNodes.forEach(node => {
+    const nodeLeft = node.position.x;
+    const nodeRight = node.position.x + NODE_WIDTH;
+    const nodeTop = node.position.y;
+    const nodeBottom = node.position.y + NODE_HEIGHT;
+    
+    minX = Math.min(minX, nodeLeft);
+    minY = Math.min(minY, nodeTop);
+    maxX = Math.max(maxX, nodeRight);
+    maxY = Math.max(maxY, nodeBottom);
+  });
+  
+  // Bounding box dimensions in world coordinates
+  const bbWidth = maxX - minX;
+  const bbHeight = maxY - minY;
+  const bbCenterX = (minX + maxX) / 2;
+  const bbCenterY = (minY + maxY) / 2;
+  
+  // Calculate the graph area (right half of window)
+  const graphAreaLeft = windowWidth / 2;
+  const graphAreaWidth = windowWidth / 2;
+  const graphAreaHeight = windowHeight;
+  
+  // Check if there are nodes outside the bounding box in each direction
+  let hasNodesLeft = false, hasNodesRight = false, hasNodesTop = false, hasNodesBottom = false;
+  allNodes.forEach(node => {
+    if (boundingBoxNodes.some(bn => bn.id === node.id)) return; // Skip nodes in bounding box
+    
+    const nodeCenterX = node.position.x + NODE_WIDTH / 2;
+    const nodeCenterY = node.position.y + NODE_HEIGHT / 2;
+    
+    if (nodeCenterX < minX) hasNodesLeft = true;
+    if (nodeCenterX > maxX) hasNodesRight = true;
+    if (nodeCenterY < minY) hasNodesTop = true;
+    if (nodeCenterY > maxY) hasNodesBottom = true;
+  });
+  
+  // Calculate required zoom to fit bounding box in graph area (with margin)
+  const availableWidth = graphAreaWidth - 2 * MARGIN;
+  const availableHeight = graphAreaHeight - 2 * MARGIN;
+  
+  const zoomToFitWidth = availableWidth / bbWidth;
+  const zoomToFitHeight = availableHeight / bbHeight;
+  const zoomToFit = Math.min(zoomToFitWidth, zoomToFitHeight);
+  
+  // Only zoom out if needed, never zoom in
+  const newZoom = Math.min(currentViewport.zoom, zoomToFit);
+  
+  // Calculate bounding box size in screen coordinates at new zoom
+  const bbScreenWidth = bbWidth * newZoom;
+  const bbScreenHeight = bbHeight * newZoom;
+  
+  // Default: center the bounding box in the graph area
+  let targetScreenX = graphAreaLeft + graphAreaWidth / 2;
+  let targetScreenY = graphAreaHeight / 2;
+  
+  // Adjust position based on whether there are nodes outside the bounding box
+  // If no nodes to the right but nodes to the left, align to right edge
+  if (!hasNodesRight && hasNodesLeft) {
+    targetScreenX = graphAreaLeft + graphAreaWidth - MARGIN - bbScreenWidth / 2;
+  }
+  // If no nodes to the left but nodes to the right, align to left edge
+  else if (!hasNodesLeft && hasNodesRight) {
+    targetScreenX = graphAreaLeft + MARGIN + bbScreenWidth / 2;
+  }
+  
+  // If no nodes below but nodes above, align to bottom edge
+  if (!hasNodesBottom && hasNodesTop) {
+    targetScreenY = graphAreaHeight - MARGIN - bbScreenHeight / 2;
+  }
+  // If no nodes above but nodes below, align to top edge
+  else if (!hasNodesTop && hasNodesBottom) {
+    targetScreenY = MARGIN + bbScreenHeight / 2;
+  }
+  
+  // Calculate viewport position
+  // Formula: screenPos = worldPos * zoom + viewportPos
+  // Therefore: viewportPos = screenPos - (worldPos * zoom)
+  const newViewportX = targetScreenX - (bbCenterX * newZoom);
+  const newViewportY = targetScreenY - (bbCenterY * newZoom);
+  
+  return { x: newViewportX, y: newViewportY, zoom: newZoom };
+}
+
 function FlowContent({ data }) {
   const [nodes, setNodes] = useState([]);
   const [edges, setEdges] = useState([]);
@@ -62,10 +175,15 @@ function FlowContent({ data }) {
   const [selectedNode, setSelectedNode] = useState(null);
   const [wikiContent, setWikiContent] = useState('');
   const { setViewport, getViewport, updateNodeInternals } = useReactFlow();
+  const { entities } = useKnowledgeGraph();
   
   // Convert knowledge graph data to React Flow nodes and edges
   useEffect(() => {
-    if (!data || !data.allNodes || !data.allEdges) return;
+    // Use entities from context instead of raw data props for nodes
+    // But we still need edges from data props as they aren't in context yet (or we could add them)
+    // For now, let's use the entities from context which might be updated
+    
+    if (!entities || entities.length === 0 || !data || !data.allEdges) return;
     
     const newNodes = [];
     const newEdges = [];
@@ -90,17 +208,24 @@ function FlowContent({ data }) {
     
     // Create nodes from all entities with placeholder positioning
     const nodeMap = new Map();
-    data.allNodes.forEach((node) => {
+    
+    // Use entities from context
+    entities.forEach((node) => {
       const style = getEntityStyle(node.type);
+      
+      // Check if node already exists in current state to preserve position
+      const existingNode = nodes.find(n => n.id === String(node.id));
+      const position = existingNode ? existingNode.position : { x: 0, y: 0 };
       
       const reactFlowNode = {
         id: String(node.id),
         type: 'custom',
-        position: { x: 0, y: 0 }, // Placeholder - will be set by fCoSE
+        position: position,
         data: {
           label: `${node.title}\n${node.released !== 'N/A' ? `(${node.released})` : ''}`,
           background: style.bgColor,
           color: '#333',
+          entityColor: style.color, // Entity type color for distant node text
           border: `2px solid ${style.color}`,
           borderRadius: '8px',
           padding: '8px',
@@ -152,32 +277,40 @@ function FlowContent({ data }) {
       }
     });
     
-    // Apply fCoSE layout to get initial positions
-    const fcosePositions = applyFcoseLayout(newNodes, newEdges, {
-      quality: 'proof',
-      nodeSeparation: 200,
-      idealEdgeLength: 300,
-      nodeRepulsion: 50000,
-      gravity: 0.05,
-      gravityRange: 5.0,
-      numIter: 5000,
-      initialEnergyOnIncremental: 0.3,
-      tile: true,
-      tilingPaddingVertical: 20,
-      tilingPaddingHorizontal: 20
-    });
+    // Only run layout if nodes don't have positions (initial load)
+    const needsLayout = newNodes.some(n => n.position.x === 0 && n.position.y === 0);
     
-    // Apply fCoSE positions to nodes
-    const nodesWithPositions = newNodes.map(node => ({
-      ...node,
-      position: fcosePositions[node.id] || node.position
-    }));
+    if (needsLayout) {
+      // Apply fCoSE layout to get initial positions
+      const fcosePositions = applyFcoseLayout(newNodes, newEdges, {
+        quality: 'proof',
+        nodeSeparation: 200,
+        idealEdgeLength: 300,
+        nodeRepulsion: 50000,
+        gravity: 0.05,
+        gravityRange: 5.0,
+        numIter: 5000,
+        initialEnergyOnIncremental: 0.3,
+        tile: true,
+        tilingPaddingVertical: 20,
+        tilingPaddingHorizontal: 20
+      });
+      
+      // Apply fCoSE positions to nodes
+      const nodesWithPositions = newNodes.map(node => ({
+        ...node,
+        position: fcosePositions[node.id] || node.position
+      }));
+      
+      setNodes(nodesWithPositions);
+    } else {
+      // Just update nodes (e.g. label changes) but keep positions
+      setNodes(newNodes);
+    }
     
-    // Update React Flow state with positioned nodes
-    setNodes(nodesWithPositions);
     setEdges(newEdges);
     
-  }, [data]);
+  }, [data, entities]);
 
   // Load wiki content when a node is selected
   useEffect(() => {
@@ -273,7 +406,7 @@ function FlowContent({ data }) {
             
             return {
               ...edge,
-              animated: isConnected,
+              animated: false,
               style: {
                 ...edge.style,
                 stroke: strokeColor,
@@ -291,25 +424,28 @@ function FlowContent({ data }) {
           });
         });
         
-        // Update React Flow's internal node measurements after state update
+        return updatedNodes;
+      });
+      
+      // Update React Flow's internal node measurements after state update
+      // This is done outside setNodes to avoid closure issues with updateNodeInternals
+      if (nodesNeedingUpdate.size > 0 && typeof updateNodeInternals === 'function') {
         setTimeout(() => {
           nodesNeedingUpdate.forEach(nodeId => {
             updateNodeInternals(nodeId);
           });
         }, 50);
-        
-        return updatedNodes;
-      });
+      }
     } else {
       // Track which nodes were selected (for updateNodeInternals)
-      const nodesNeedingUpdate = new Set();
+      let nodesNeedingUpdate = [];
       
       // Reset all nodes to remove distance data
       setNodes(currentNodes => {
         const resetNodes = currentNodes.map(node => {
           // Track if this node was selected before
           if (node.data.distance === 0) {
-            nodesNeedingUpdate.add(node.id);
+            nodesNeedingUpdate.push(node.id);
           }
           
           return {
@@ -343,15 +479,18 @@ function FlowContent({ data }) {
           }));
         });
         
-        // Update React Flow's internal node measurements after state update
+        return resetNodes;
+      });
+      
+      // Update React Flow's internal node measurements after state update
+      // This is done outside setNodes to avoid closure issues with updateNodeInternals
+      if (nodesNeedingUpdate.length > 0 && typeof updateNodeInternals === 'function') {
         setTimeout(() => {
           nodesNeedingUpdate.forEach(nodeId => {
             updateNodeInternals(nodeId);
           });
         }, 50);
-        
-        return resetNodes;
-      });
+      }
     }
   }, [selectedNode, updateEdgePositions, updateNodeInternals]);
 
@@ -377,35 +516,22 @@ function FlowContent({ data }) {
             setSelectedNode(newSelectedNode);
             
             const currentViewport = getViewport();
-            
-            // Center the selected node in the right half of the window
             const windowWidth = window.innerWidth;
             const windowHeight = window.innerHeight;
             
-            // Get node dimensions (from node data or defaults)
-            const nodeWidth = newSelectedNode.data?.width || 160;
-            const nodeHeight = 80; // Approximate height based on typical node content
-            
-            // Calculate the center of the right half
-            // Right half is from windowWidth/2 to windowWidth
-            // Center of right half is at windowWidth * 3/4
-            const targetScreenX = windowWidth * 3 / 4;
-            const targetScreenY = windowHeight / 2;
-            
-            // Calculate the node's center position (position is top-left corner)
-            const nodeCenterX = newSelectedNode.position.x + nodeWidth / 2;
-            const nodeCenterY = newSelectedNode.position.y + nodeHeight / 2;
-            
-            // Calculate required viewport position
-            // Formula in React Flow: screenPos = worldPos * zoom + viewportPos
-            // Therefore: viewportPos = screenPos - (worldPos * zoom)
-            const newViewportX = targetScreenX - (nodeCenterX * currentViewport.zoom);
-            const newViewportY = targetScreenY - (nodeCenterY * currentViewport.zoom);
-            
+            // Calculate viewport to show selected node and its neighbors
+            const newViewport = calculateViewportForSelection(
+              newSelectedNode,
+              nodesSnapshot,
+              edges,
+              currentViewport,
+              windowWidth,
+              windowHeight
+            );
             
             // Apply the viewport change with smooth easing animation
             setViewport(
-              { x: newViewportX, y: newViewportY, zoom: currentViewport.zoom },
+              newViewport,
               { duration: 500, easing: (t) => t * (2 - t) } // ease-out quad for smooth deceleration
             );
           }
@@ -496,6 +622,19 @@ function FlowContent({ data }) {
     setSelectedNode(null);
   }, []);
 
+  // Handle fit map button click - deselect nodes and hide panel
+  const handleFitMap = useCallback(() => {
+    // Deselect all nodes
+    setNodes(currentNodes =>
+      currentNodes.map(node => ({
+        ...node,
+        selected: false
+      }))
+    );
+    // Hide the editor panel
+    setSelectedNode(null);
+  }, [setNodes]);
+
   // Handle wiki link clicks - select node by title
   const handleWikiLinkClick = useCallback((linkText) => {
     // Find node with matching title (case-insensitive)
@@ -518,21 +657,23 @@ function FlowContent({ data }) {
       const currentViewport = getViewport();
       const windowWidth = window.innerWidth;
       const windowHeight = window.innerHeight;
-      const nodeWidth = targetNode.data?.width || 160;
-      const nodeHeight = 80;
-      const targetScreenX = windowWidth * 3 / 4;
-      const targetScreenY = windowHeight / 2;
-      const nodeCenterX = targetNode.position.x + nodeWidth / 2;
-      const nodeCenterY = targetNode.position.y + nodeHeight / 2;
-      const newViewportX = targetScreenX - (nodeCenterX * currentViewport.zoom);
-      const newViewportY = targetScreenY - (nodeCenterY * currentViewport.zoom);
+      
+      // Calculate viewport to show selected node and its neighbors
+      const newViewport = calculateViewportForSelection(
+        targetNode,
+        nodes,
+        edges,
+        currentViewport,
+        windowWidth,
+        windowHeight
+      );
       
       setViewport(
-        { x: newViewportX, y: newViewportY, zoom: currentViewport.zoom },
+        newViewport,
         { duration: 500, easing: (t) => t * (2 - t) }
       );
     }
-  }, [nodes, selectedNode, getViewport, setViewport, setNodes]);
+  }, [nodes, edges, selectedNode, getViewport, setViewport, setNodes]);
 
   return (
     <div style={{
@@ -542,11 +683,12 @@ function FlowContent({ data }) {
       flexDirection: 'column',
       backgroundColor: '#f5f5f5',
     }}>
+      {/* Header - hidden but preserved for future use */}
       <div style={{
         padding: '10px',
         background: '#333',
         color: 'white',
-        display: 'flex',
+        display: 'none', // Hidden
         alignItems: 'center',
         gap: '10px',
         justifyContent: 'space-between'
@@ -591,6 +733,16 @@ function FlowContent({ data }) {
           />
         )}
         
+        {/* Floating Button Bar - positioned over the graph area (right half) */}
+        <FloatingButtonBar
+          onFcoseLayout={handleFcoseLayout}
+          onColaLayout={handleColaLayout}
+          onAvsdfLayout={handleAvsdfLayout}
+          onRandomLayout={handleRandomLayout}
+          onFitMap={handleFitMap}
+          isAnimating={isAnimating}
+        />
+        
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -606,12 +758,13 @@ function FlowContent({ data }) {
           proOptions={{ hideAttribution: true }}
         />
       </div>
+      {/* Footer - hidden but preserved for future use */}
       <div style={{
         padding: '10px',
         background: '#333',
         color: 'white',
         fontSize: '12px',
-        display: 'flex',
+        display: 'none', // Hidden
         gap: '20px'
       }}>
         <span>👤 Musician</span>
@@ -626,10 +779,38 @@ function FlowContent({ data }) {
 }
 
 export default function App({ data }) {
+  // Transform data structure to match what KnowledgeGraphProvider expects
+  // The provider expects { nuggets: [], relationships: [] }
+  // The incoming data seems to be { allNodes: [], allEdges: [] } based on FlowContent usage
+  // Let's check example-data.json structure again.
+  // Ah, example-data.json has { nuggets: [], relationships: [] }
+  // But FlowContent was using data.allNodes.
+  // It seems main.jsx might be transforming it or passing it differently.
+  // Let's assume data passed to App matches example-data.json structure for the Provider,
+  // but we need to adapt it if it's different.
+  
+  // Looking at FlowContent, it uses data.allNodes.
+  // Let's normalize the data for the provider.
+  
+  const providerData = {
+    nuggets: data.nuggets || data.allNodes || [],
+    relationships: data.relationships || data.allEdges || []
+  };
+
+  // We also need to ensure FlowContent receives the right structure for edges
+  // FlowContent uses data.allEdges
+  const flowContentData = {
+    ...data,
+    allNodes: providerData.nuggets,
+    allEdges: providerData.relationships
+  };
+
   return (
-    <ReactFlowProvider>
-      <FlowContent data={data} />
-    </ReactFlowProvider>
+    <KnowledgeGraphProvider initialData={providerData}>
+      <ReactFlowProvider>
+        <FlowContent data={flowContentData} />
+      </ReactFlowProvider>
+    </KnowledgeGraphProvider>
   );
 }
 

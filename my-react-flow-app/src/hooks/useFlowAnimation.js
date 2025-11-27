@@ -3,6 +3,57 @@ import { useReactFlow } from '@xyflow/react';
 import { applyAvsdfLayout, applyColaLayout, applyFcoseLayout } from '../utils/cytoscapeLayout';
 
 /**
+ * Calculate the viewport needed to fit all nodes with given positions
+ * @param {Array} positions - Array of {x, y} positions
+ * @param {number} viewportWidth - Width of the viewport container
+ * @param {number} viewportHeight - Height of the viewport container
+ * @param {number} padding - Padding around the nodes (as a fraction, e.g., 0.1 = 10%)
+ * @param {number} nodeWidth - Width of each node
+ * @param {number} nodeHeight - Height of each node
+ * @returns {Object} - { x, y, zoom } viewport settings
+ */
+function calculateFitViewport(positions, viewportWidth, viewportHeight, padding = 0.1, nodeWidth = 160, nodeHeight = 80) {
+  if (!positions || positions.length === 0) {
+    return { x: 0, y: 0, zoom: 1 };
+  }
+
+  // Calculate bounding box of all node positions
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  positions.forEach(pos => {
+    if (pos) {
+      minX = Math.min(minX, pos.x);
+      minY = Math.min(minY, pos.y);
+      maxX = Math.max(maxX, pos.x + nodeWidth);
+      maxY = Math.max(maxY, pos.y + nodeHeight);
+    }
+  });
+
+  // Add padding
+  const paddingX = (maxX - minX) * padding;
+  const paddingY = (maxY - minY) * padding;
+  minX -= paddingX;
+  minY -= paddingY;
+  maxX += paddingX;
+  maxY += paddingY;
+
+  const contentWidth = maxX - minX;
+  const contentHeight = maxY - minY;
+
+  // Calculate zoom to fit
+  const zoomX = viewportWidth / contentWidth;
+  const zoomY = viewportHeight / contentHeight;
+  const zoom = Math.min(zoomX, zoomY, 1); // Don't zoom in beyond 1
+
+  // Calculate viewport position to center the content
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  const x = viewportWidth / 2 - centerX * zoom;
+  const y = viewportHeight / 2 - centerY * zoom;
+
+  return { x, y, zoom };
+}
+
+/**
  * Custom hook to handle node position animations in React Flow
  * @param {Array} nodes - Current nodes array
  * @param {Array} edges - Current edges array
@@ -34,9 +85,11 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
       y: Math.random() * 1500,
     }));
     
-    // Get the person node index and store initial viewport center
-    const personIndex = nodes.findIndex(n => n.id === 'person');
+    // Store initial viewport and calculate target viewport for fitView
     const initialViewport = getViewport();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
     
     const duration = 1000; // Animation duration in milliseconds
     const startTime = Date.now();
@@ -82,19 +135,12 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
         return updatedNodes;
       });
       
-      // Pan viewport to keep person node at same viewport position
-      if (personIndex !== -1) {
-        // Calculate how much the person node has moved in world coordinates
-        const deltaX = (targetPositions[personIndex].x - startPositions[personIndex].x) * eased;
-        const deltaY = (targetPositions[personIndex].y - startPositions[personIndex].y) * eased;
-        
-        // Adjust viewport position by the same delta to compensate for node movement
-        setViewport({
-          x: initialViewport.x - deltaX * initialViewport.zoom,
-          y: initialViewport.y - deltaY * initialViewport.zoom,
-          zoom: initialViewport.zoom
-        }, { duration: 0 });
-      }
+      // Animate viewport to fit all nodes
+      setViewport({
+        x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
+        y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
+        zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased
+      }, { duration: 0 });
       
       // Continue animation if not complete and still has visible movement
       if (progress < 1 && !isEffectivelyComplete) {
@@ -129,9 +175,11 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
     // Convert to array format matching nodes order
     const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
     
-    // Get the person node index and store initial viewport center
-    const personIndex = nodes.findIndex(n => n.id === 'person');
+    // Store initial viewport and calculate target viewport for fitView
     const initialViewport = getViewport();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
     
     const duration = 1000; // Animation duration in milliseconds
     const startTime = Date.now();
@@ -177,19 +225,12 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
         return updatedNodes;
       });
       
-      // Pan viewport to keep person node at same viewport position
-      if (personIndex !== -1) {
-        // Calculate how much the person node has moved in world coordinates
-        const deltaX = (targetPositions[personIndex].x - startPositions[personIndex].x) * eased;
-        const deltaY = (targetPositions[personIndex].y - startPositions[personIndex].y) * eased;
-        
-        // Adjust viewport position by the same delta to compensate for node movement
-        setViewport({
-          x: initialViewport.x - deltaX * initialViewport.zoom,
-          y: initialViewport.y - deltaY * initialViewport.zoom,
-          zoom: initialViewport.zoom
-        }, { duration: 0 });
-      }
+      // Animate viewport to fit all nodes
+      setViewport({
+        x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
+        y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
+        zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased
+      }, { duration: 0 });
       
       // Continue animation if not complete and still has visible movement
       if (progress < 1 && !isEffectivelyComplete) {
@@ -229,9 +270,11 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
     // Convert to array format matching nodes order
     const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
     
-    // Get the person node index and store initial viewport center
-    const personIndex = nodes.findIndex(n => n.id === 'person');
+    // Store initial viewport and calculate target viewport for fitView
     const initialViewport = getViewport();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
     
     const duration = 1000; // Animation duration in milliseconds
     const startTime = Date.now();
@@ -277,19 +320,12 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
         return updatedNodes;
       });
       
-      // Pan viewport to keep person node at same viewport position
-      if (personIndex !== -1) {
-        // Calculate how much the person node has moved in world coordinates
-        const deltaX = (targetPositions[personIndex].x - startPositions[personIndex].x) * eased;
-        const deltaY = (targetPositions[personIndex].y - startPositions[personIndex].y) * eased;
-        
-        // Adjust viewport position by the same delta to compensate for node movement
-        setViewport({
-          x: initialViewport.x - deltaX * initialViewport.zoom,
-          y: initialViewport.y - deltaY * initialViewport.zoom,
-          zoom: initialViewport.zoom
-        }, { duration: 0 });
-      }
+      // Animate viewport to fit all nodes
+      setViewport({
+        x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
+        y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
+        zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased
+      }, { duration: 0 });
       
       // Continue animation if not complete and still has visible movement
       if (progress < 1 && !isEffectivelyComplete) {
@@ -336,9 +372,11 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
     // Convert to array format matching nodes order
     const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
     
-    // Get the person node index and store initial viewport center
-    const personIndex = nodes.findIndex(n => n.id === 'person');
+    // Store initial viewport and calculate target viewport for fitView
     const initialViewport = getViewport();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
     
     const duration = 1000; // Animation duration in milliseconds
     const startTime = Date.now();
@@ -384,19 +422,12 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
         return updatedNodes;
       });
       
-      // Pan viewport to keep person node at same viewport position
-      if (personIndex !== -1) {
-        // Calculate how much the person node has moved in world coordinates
-        const deltaX = (targetPositions[personIndex].x - startPositions[personIndex].x) * eased;
-        const deltaY = (targetPositions[personIndex].y - startPositions[personIndex].y) * eased;
-        
-        // Adjust viewport position by the same delta to compensate for node movement
-        setViewport({
-          x: initialViewport.x - deltaX * initialViewport.zoom,
-          y: initialViewport.y - deltaY * initialViewport.zoom,
-          zoom: initialViewport.zoom
-        }, { duration: 0 });
-      }
+      // Animate viewport to fit all nodes
+      setViewport({
+        x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
+        y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
+        zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased
+      }, { duration: 0 });
       
       // Continue animation if not complete and still has visible movement
       if (progress < 1 && !isEffectivelyComplete) {

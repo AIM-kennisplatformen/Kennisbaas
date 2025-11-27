@@ -15,6 +15,7 @@ import { $getNearestNodeFromDOMNode } from 'lexical';
 import { ClickableLinkPlugin } from '@lexical/react/LexicalClickableLinkPlugin';
 import { WikiLinkNode, $isWikiLinkNode } from '../nodes/WikiLinkNode';
 import { WIKI_LINK } from '../transformers/WikiLinkTransformer';
+import { WikiLinkColorPlugin } from '../plugins/WikiLinkColorPlugin';
 
 // Plugin to initialize editor state from markdown
 function InitializeMarkdownPlugin({ markdown, transformers }) {
@@ -55,17 +56,37 @@ function LinkClickPlugin({ onLinkClick }) {
     if (!onLinkClick) return;
 
     const handleClick = (event) => {
-      const target = event.target;
+      let target = event.target;
       
       // Check for both <a> tags and wiki-link spans
-      const isLink = target.tagName === 'A';
-      const isWikiLink = target.classList.contains('wiki-link') || target.hasAttribute('data-wiki-target');
+      // Also check parent elements since WikiLinkNode is now an ElementNode
+      // and the click might be on the child TextNode's span
+      let isLink = target.tagName === 'A';
+      let isWikiLink = target.classList.contains('wiki-link') || target.hasAttribute('data-wiki-target');
+      
+      // If not found, check parent element (for ElementNode children)
+      if (!isLink && !isWikiLink && target.parentElement) {
+        const parent = target.parentElement;
+        isLink = parent.tagName === 'A';
+        isWikiLink = parent.classList.contains('wiki-link') || parent.hasAttribute('data-wiki-target');
+        if (isLink || isWikiLink) {
+          target = parent;
+        }
+      }
       
       if (isLink || isWikiLink) {
         event.preventDefault();
         
         editor.read(() => {
-          const node = $getNearestNodeFromDOMNode(target);
+          let node = $getNearestNodeFromDOMNode(target);
+          
+          // If we got a TextNode, check if its parent is a WikiLinkNode
+          if (node && !$isWikiLinkNode(node) && !$isLinkNode(node)) {
+            const parent = node.getParent();
+            if (parent && $isWikiLinkNode(parent)) {
+              node = parent;
+            }
+          }
           
           if ($isWikiLinkNode(node)) {
             // For wiki-links, use the target property
@@ -115,7 +136,7 @@ const editorTheme = {
 // Combine transformers with wiki-link support
 const TRANSFORMERS_WITH_WIKI = [...TRANSFORMERS, WIKI_LINK];
 
-export function MarkdownEditor({ markdown = '', onChange, onLinkClick }) {
+export function MarkdownEditor({ markdown = '', onChange, onLinkClick, entities = [] }) {
   const initialConfig = {
     namespace: 'MarkdownEditor',
     theme: editorTheme,
@@ -158,6 +179,7 @@ export function MarkdownEditor({ markdown = '', onChange, onLinkClick }) {
         {onChange && <OnChangeMarkdownPlugin onChange={onChange} transformers={TRANSFORMERS_WITH_WIKI} />}
         <ClickableLinkPlugin />
         {onLinkClick && <LinkClickPlugin onLinkClick={onLinkClick} />}
+        <WikiLinkColorPlugin entities={entities} />
       </div>
     </LexicalComposer>
   );

@@ -34,8 +34,14 @@ export function CustomNode({ data, isConnectable, selected }) {
   const zIndex = isSelected ? 1000 : 'auto';
   
   // Distant node styling - using CSS variables
-  const textColor = isDistant ? 'var(--distant-node-text-color)' : (data.color || '#000');
+  // Distant nodes use entity type color for text, no border
+  const textColor = isDistant ? (data.entityColor || data.color || '#000') : (data.color || '#000');
   const background = isDistant ? 'var(--distant-node-background-color)' : nodeBackground;
+  
+  // Border styling - distant nodes have no border, others keep their colored border
+  const borderStyle = isDistant
+    ? 'none'
+    : (data.border || '1px solid #000');
 
   return (
     <div
@@ -122,7 +128,7 @@ export function CustomNode({ data, isConnectable, selected }) {
           color: textColor,
           border: selected
             ? '3px solid #1a73e8'
-            : data.border || '1px solid #000',
+            : borderStyle,
           borderRadius: data.borderRadius || '3px',
           fontSize: data.fontSize || '12px',
           fontWeight,

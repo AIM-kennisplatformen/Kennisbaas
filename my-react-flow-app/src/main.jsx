@@ -41,7 +41,9 @@ async function fetchDataAndRender() {
       else if (nugget.formed_year) displayYear = nugget.formed_year;
       else if (nugget.birth_year) displayYear = nugget.birth_year;
       
+      // Preserve all original properties while ensuring required fields exist
       return {
+        ...nugget, // Spread all original properties
         id: nugget.id,
         title: nugget.title,
         released: displayYear,

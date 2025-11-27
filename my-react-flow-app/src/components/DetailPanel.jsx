@@ -1,10 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { MarkdownEditor } from './MarkdownEditor';
+import { AttributeForm } from './AttributeForm';
+import { useKnowledgeGraph } from '../contexts/KnowledgeGraphContext';
 
 export function DetailPanel({ nodeTitle, wikiContent, onClose, onWikiLinkClick, nodeId, nodePosition, viewport }) {
   const [isAnimating, setIsAnimating] = useState(true);
   const panelRef = useRef(null);
+  const { entities, getEntityById, updateEntity } = useKnowledgeGraph();
+  const entity = getEntityById(nodeId);
   
   // Reset animation when node changes - start immediately
   useEffect(() => {
@@ -13,7 +17,7 @@ export function DetailPanel({ nodeTitle, wikiContent, onClose, onWikiLinkClick, 
     return () => clearTimeout(timer);
   }, [nodeId]);
 
-  if (!nodeTitle) return null;
+  if (!nodeTitle || !entity) return null;
 
   // Calculate initial position based on node's screen position BEFORE viewport animation
   const getInitialStyle = () => {
@@ -45,34 +49,49 @@ export function DetailPanel({ nodeTitle, wikiContent, onClose, onWikiLinkClick, 
 
   const initialStyle = getInitialStyle();
 
+  const handleAttributeUpdate = (field, value) => {
+    updateEntity(nodeId, { [field]: value });
+  };
+
   return (
-    <div 
+    <div
       ref={panelRef}
       className="absolute left-8 top-8 bottom-8 w-[calc(50%-4rem)] bg-white border border-gray-200 rounded-lg shadow-lg flex flex-col overflow-hidden z-10 transition-all duration-500 ease-out"
       style={initialStyle}
     >
-      {/* Header */}
-      <div className="px-4 pb-4 pt-6 flex items-center justify-between">
-        <h1 className="text-7xl font-serif font-normal text-gray-900 mt-4">{nodeTitle}</h1>
+      {/* Header - Spans full width */}
+      <div className="px-8 pb-4 pt-8 flex items-center justify-between border-b border-gray-100">
+        <h1 className="text-6xl font-serif font-normal text-gray-900 mt-2">{nodeTitle}</h1>
+        <button
+          onClick={onClose}
+          className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+          aria-label="Close panel"
+        >
+          <X className="w-6 h-6 text-gray-500" />
+        </button>
       </div>
 
-      {/* Editor */}
-      <div className="flex-1 overflow-auto">
-        {wikiContent ? (
-          <MarkdownEditor markdown={wikiContent} onLinkClick={onWikiLinkClick} />
-        ) : (
-          <div className="p-4 text-gray-500">
-            Loading wiki content...
-          </div>
-        )}
+      {/* Content Area - Two Columns */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Left Column: Attribute Form (33%) */}
+        <div className="w-1/3 p-4 border-r border-gray-100 overflow-y-auto">
+          <AttributeForm
+            entity={entity}
+            onUpdate={handleAttributeUpdate}
+          />
+        </div>
+
+        {/* Right Column: Wiki Editor (67%) */}
+        <div className="w-2/3 overflow-auto bg-white">
+          {wikiContent ? (
+            <MarkdownEditor markdown={wikiContent} onLinkClick={onWikiLinkClick} entities={entities} />
+          ) : (
+            <div className="p-8 text-gray-500 italic">
+              Loading wiki content...
+            </div>
+          )}
+        </div>
       </div>
-      <button
-        onClick={onClose}
-        className="p-1 hover:bg-gray-200 rounded transition-colors absolute top-4 right-4"
-        aria-label="Close panel"
-      >
-        <X className="w-5 h-5 text-gray-600" />
-      </button>
     </div>
   );
 }

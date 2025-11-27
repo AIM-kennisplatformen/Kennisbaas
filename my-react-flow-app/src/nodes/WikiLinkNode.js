@@ -1,17 +1,20 @@
-import { TextNode, $applyNodeReplacement } from 'lexical';
+import { ElementNode, $applyNodeReplacement, TextNode, $createTextNode } from 'lexical';
 
-export class WikiLinkNode extends TextNode {
+export class WikiLinkNode extends ElementNode {
   /** The target page name (what to navigate to) */
   __target;
   
   /** The display text (what user sees). If null, uses __target */
   __displayText;
+  
+  /** The entity type for color-coding (set by transform) */
+  __entityType;
 
-  constructor(target, displayText = null, text, key) {
-    // TextNode expects text content
-    super(text || displayText || target, key);
+  constructor(target, displayText = null, entityType = null, key) {
+    super(key);
     this.__target = target;
     this.__displayText = displayText;
+    this.__entityType = entityType;
   }
 
   static getType() {
@@ -22,30 +25,58 @@ export class WikiLinkNode extends TextNode {
     return new WikiLinkNode(
       node.__target,
       node.__displayText,
-      node.__text,
+      node.__entityType,
       node.__key
     );
   }
 
-  createDOM(config) {
-    // Get the span element from TextNode parent
-    const element = super.createDOM(config);
-    // Add wiki-link class and attributes to make it look and act like a link
+  createDOM() {
+    const element = document.createElement('span');
     element.classList.add('wiki-link');
     element.setAttribute('data-wiki-target', this.__target);
     element.setAttribute('role', 'link');
     element.setAttribute('tabindex', '0');
+    
+    // Set entity type as data attribute for CSS styling
+    if (this.__entityType) {
+      element.setAttribute('data-entity-type', this.__entityType);
+    }
+    
     return element;
   }
 
-  updateDOM(prevNode, dom, config) {
-    const isUpdated = super.updateDOM(prevNode, dom, config);
-    
+  updateDOM(prevNode, dom) {
     if (prevNode.__target !== this.__target) {
       dom.setAttribute('data-wiki-target', this.__target);
     }
     
-    return isUpdated;
+    // Update entity type data attribute
+    if (prevNode.__entityType !== this.__entityType) {
+      if (this.__entityType) {
+        dom.setAttribute('data-entity-type', this.__entityType);
+      } else {
+        dom.removeAttribute('data-entity-type');
+      }
+    }
+    
+    return false;
+  }
+
+  // ElementNode methods for inline behavior (like LinkNode)
+  isInline() {
+    return true;
+  }
+
+  canInsertTextBefore() {
+    return false;
+  }
+
+  canInsertTextAfter() {
+    return false;
+  }
+
+  canBeEmpty() {
+    return false;
   }
 
   // Getters
@@ -55,6 +86,10 @@ export class WikiLinkNode extends TextNode {
 
   getDisplayText() {
     return this.__displayText;
+  }
+
+  getEntityType() {
+    return this.__entityType;
   }
 
   // Setters (return new node following Lexical immutability)
@@ -70,6 +105,12 @@ export class WikiLinkNode extends TextNode {
     return self;
   }
 
+  setEntityType(entityType) {
+    const self = this.getWritable();
+    self.__entityType = entityType;
+    return self;
+  }
+
   // Serialization for persistence
   exportJSON() {
     return {
@@ -78,6 +119,7 @@ export class WikiLinkNode extends TextNode {
       version: 1,
       target: this.__target,
       displayText: this.__displayText,
+      entityType: this.__entityType,
     };
   }
 
@@ -86,30 +128,23 @@ export class WikiLinkNode extends TextNode {
       serializedNode.target,
       serializedNode.displayText
     );
-    node.setFormat(serializedNode.format);
-    node.setDetail(serializedNode.detail);
-    node.setMode(serializedNode.mode);
-    node.setStyle(serializedNode.style);
+    if (serializedNode.entityType) {
+      node.setEntityType(serializedNode.entityType);
+    }
     return node;
-  }
-
-  // Make it non-editable inline
-  isSegmented() {
-    return false;
-  }
-
-  // Override to maintain single node when editing
-  isToken() {
-    return true;
   }
 }
 
 // Helper factory function
 export function $createWikiLinkNode(target, displayText = null) {
   const text = displayText || target;
-  return $applyNodeReplacement(
-    new WikiLinkNode(target, displayText, text)
+  const node = $applyNodeReplacement(
+    new WikiLinkNode(target, displayText, null)
   );
+  // Add the display text as a child TextNode
+  const textNode = $createTextNode(text);
+  node.append(textNode);
+  return node;
 }
 
 // Type guard
