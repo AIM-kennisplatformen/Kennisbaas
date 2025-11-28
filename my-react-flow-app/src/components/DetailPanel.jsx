@@ -4,9 +4,21 @@ import { MarkdownEditor } from './MarkdownEditor';
 import { AttributeForm } from './AttributeForm';
 import { useKnowledgeGraph } from '../contexts/KnowledgeGraphContext';
 
-export function DetailPanel({ nodeTitle, wikiContent, onClose, onWikiLinkClick, nodeId, nodePosition, viewport }) {
+export function DetailPanel({
+  nodeTitle,
+  wikiContent,
+  onClose,
+  onWikiLinkClick,
+  nodeId,
+  nodePosition,
+  viewport,
+  fieldToHighlight,
+  onHighlightComplete
+}) {
   const [isAnimating, setIsAnimating] = useState(true);
+  const [highlightedField, setHighlightedField] = useState(null);
   const panelRef = useRef(null);
+  const fieldRefs = useRef({});
   const { entities, getEntityById, updateEntity } = useKnowledgeGraph();
   const entity = getEntityById(nodeId);
   
@@ -16,6 +28,34 @@ export function DetailPanel({ nodeTitle, wikiContent, onClose, onWikiLinkClick, 
     const timer = setTimeout(() => setIsAnimating(false), 50);
     return () => clearTimeout(timer);
   }, [nodeId]);
+
+  // Handle field highlighting when a todo item is clicked
+  useEffect(() => {
+    if (fieldToHighlight && fieldRefs.current[fieldToHighlight]) {
+      const element = fieldRefs.current[fieldToHighlight];
+      
+      // Set the highlighted field for visual feedback
+      setHighlightedField(fieldToHighlight);
+      
+      // Focus the element
+      if (element.focus) {
+        element.focus();
+      }
+      
+      // Scroll into view if needed
+      if (element.scrollIntoView) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      
+      // Clear highlight after animation
+      const timer = setTimeout(() => {
+        setHighlightedField(null);
+        onHighlightComplete?.();
+      }, 1500);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [fieldToHighlight, onHighlightComplete]);
 
   if (!nodeTitle || !entity) return null;
 
@@ -29,7 +69,7 @@ export function DetailPanel({ nodeTitle, wikiContent, onClose, onWikiLinkClick, 
     const nodeScreenY = (nodePosition.y + 40) * viewport.zoom + viewport.y; // +40 for node height/2
     
     // Calculate panel's normal center position (before transform)
-    const finalPanelLeft = 32; // left-8 = 2rem = 32px
+    const finalPanelLeft = 24; // left-6 = 1.5rem = 24px
     const finalPanelTop = 32; // top-8 = 2rem = 32px
     const finalPanelWidth = window.innerWidth / 2 - 64; // 50% - 4rem
     const finalPanelHeight = window.innerHeight - 64; // bottom-8 to top-8
@@ -56,7 +96,7 @@ export function DetailPanel({ nodeTitle, wikiContent, onClose, onWikiLinkClick, 
   return (
     <div
       ref={panelRef}
-      className="absolute left-8 top-8 bottom-8 w-[calc(50%-4rem)] bg-white border border-gray-200 rounded-lg shadow-lg flex flex-col overflow-hidden z-10 transition-all duration-500 ease-out"
+      className="absolute left-6 top-8 bottom-8 w-[calc(50%-3.5rem)] bg-white border border-gray-200 rounded-lg shadow-lg flex flex-col overflow-hidden z-10 transition-all duration-500 ease-out"
       style={initialStyle}
     >
       {/* Header - Spans full width */}
@@ -78,6 +118,8 @@ export function DetailPanel({ nodeTitle, wikiContent, onClose, onWikiLinkClick, 
           <AttributeForm
             entity={entity}
             onUpdate={handleAttributeUpdate}
+            highlightedField={highlightedField}
+            fieldRefs={fieldRefs}
           />
         </div>
 

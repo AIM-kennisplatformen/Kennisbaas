@@ -7,6 +7,7 @@ import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
+import { TodoDrawer } from './components/TodoDrawer';
 import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
 import { applyFcoseLayout } from './utils/cytoscapeLayout';
 import { calculateNodeDistances } from './utils/graphTraversal';
@@ -174,6 +175,7 @@ function FlowContent({ data }) {
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
   const [wikiContent, setWikiContent] = useState('');
+  const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const { setViewport, getViewport, updateNodeInternals } = useReactFlow();
   const { entities } = useKnowledgeGraph();
   
@@ -675,6 +677,46 @@ function FlowContent({ data }) {
     }
   }, [nodes, edges, selectedNode, getViewport, setViewport, setNodes]);
 
+  // Handle todo item clicks - select node and highlight field
+  const handleTodoSelect = useCallback((nodeId, fieldName) => {
+    const targetNode = nodes.find(n => n.id === String(nodeId));
+    if (targetNode) {
+      // Select the node
+      setNodes(currentNodes =>
+        currentNodes.map(n => ({
+          ...n,
+          selected: n.id === targetNode.id
+        }))
+      );
+      setSelectedNode(targetNode);
+      setFieldToHighlight(fieldName);
+      
+      const currentViewport = getViewport();
+      const windowWidth = window.innerWidth;
+      const windowHeight = window.innerHeight;
+      
+      // Calculate viewport to show selected node and its neighbors
+      const newViewport = calculateViewportForSelection(
+        targetNode,
+        nodes,
+        edges,
+        currentViewport,
+        windowWidth,
+        windowHeight
+      );
+      
+      setViewport(
+        newViewport,
+        { duration: 500, easing: (t) => t * (2 - t) }
+      );
+    }
+  }, [nodes, edges, getViewport, setViewport, setNodes]);
+
+  // Clear field highlight after animation completes
+  const handleHighlightComplete = useCallback(() => {
+    setFieldToHighlight(null);
+  }, []);
+
   return (
     <div style={{
       width: '100vw',
@@ -719,6 +761,9 @@ function FlowContent({ data }) {
         )}
       </div>
       <div style={{ flex: 1, position: 'relative' }}>
+        {/* Todo Drawer - always rendered when there are unfinished nodes */}
+        <TodoDrawer onSelectNode={handleTodoSelect} />
+        
         {/* Detail Panel Overlay */}
         {selectedNode && (
           <DetailPanel
@@ -730,6 +775,8 @@ function FlowContent({ data }) {
             nodeId={selectedNode.id}
             nodePosition={selectedNode.position}
             viewport={getViewport()}
+            fieldToHighlight={fieldToHighlight}
+            onHighlightComplete={handleHighlightComplete}
           />
         )}
         

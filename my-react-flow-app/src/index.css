@@ -219,6 +219,23 @@
   --sidebar-ring: oklch(0.551 0.027 264.364);
 }
 
+/* Field highlight animation for todo item navigation */
+@keyframes field-highlight-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(59, 130, 246, 0.3);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+  }
+}
+
+.animate-field-highlight {
+  animation: field-highlight-pulse 1.5s ease-out;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
