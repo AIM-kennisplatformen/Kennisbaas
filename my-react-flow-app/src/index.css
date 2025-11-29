@@ -36,10 +36,27 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'Shantell Sans';
+  src: url('/fonts/ShantellSans-VariableFont.woff2') format('woff2');
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Shantell Sans';
+  src: url('/fonts/ShantellSans-Italic-VariableFont.woff2') format('woff2');
+  font-weight: 300 800;
+  font-style: italic;
+  font-display: swap;
+}
+
 @theme inline {
   /* Font Families */
   --font-sans: 'Overpass', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   --font-serif: 'Source Serif 4', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+  --font-handwritten: 'Shantell Sans', 'Comic Sans MS', cursive;
   
   /* Theme Variables */
   --radius-sm: calc(var(--radius) - 4px);
@@ -133,7 +150,7 @@
   text-underline-offset: 3px !important;
   font-weight: inherit !important;
   cursor: pointer !important;
-  font-family: 'Source Serif 4', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif !important;
+  font-family: inherit !important;
   padding: 2px 4px !important;
   border-radius: 3px !important;
   display: inline !important;

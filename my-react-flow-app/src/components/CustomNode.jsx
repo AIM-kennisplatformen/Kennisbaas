@@ -165,6 +165,7 @@ export function CustomNode({ data, isConnectable, selected }) {
               background,
               borderTopRightRadius: data.borderRadius || '3px',
               borderBottomRightRadius: data.borderRadius || '3px',
+              fontFamily: data.isUnfinished ? 'var(--font-handwritten)' : 'inherit',
             }}
           >
             {data.label}

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { MarkdownEditor } from './MarkdownEditor';
 import { AttributeForm } from './AttributeForm';
 import { useKnowledgeGraph } from '../contexts/KnowledgeGraphContext';
+import { isNodeUnfinished } from '../utils/nodeValidation';
 
 export function DetailPanel({
   nodeTitle,
@@ -101,7 +102,12 @@ export function DetailPanel({
     >
       {/* Header - Spans full width */}
       <div className="px-8 pb-4 pt-8 flex items-center justify-between border-b border-gray-100">
-        <h1 className="text-6xl font-serif font-normal text-gray-900 mt-2">{nodeTitle}</h1>
+        <h1
+          className="text-6xl font-normal text-gray-900 mt-2"
+          style={{ fontFamily: isNodeUnfinished(entity) ? 'var(--font-handwritten)' : 'var(--font-serif)' }}
+        >
+          {nodeTitle}
+        </h1>
         <button
           onClick={onClose}
           className="p-2 hover:bg-gray-100 rounded-full transition-colors"
@@ -126,7 +132,12 @@ export function DetailPanel({
         {/* Right Column: Wiki Editor (67%) */}
         <div className="w-2/3 overflow-auto bg-white">
           {wikiContent ? (
-            <MarkdownEditor markdown={wikiContent} onLinkClick={onWikiLinkClick} entities={entities} />
+            <MarkdownEditor
+              markdown={wikiContent}
+              onLinkClick={onWikiLinkClick}
+              entities={entities}
+              isUnfinished={isNodeUnfinished(entity)}
+            />
           ) : (
             <div className="p-8 text-gray-500 italic">
               Loading wiki content...

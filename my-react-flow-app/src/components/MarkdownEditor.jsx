@@ -113,30 +113,34 @@ function LinkClickPlugin({ onLinkClick }) {
   return null;
 }
 
-const editorTheme = {
-  paragraph: 'mb-2 font-serif leading-[1.8]',
+// Create a theme factory that adjusts fonts based on unfinished state
+// Using [font-family:inherit] to properly inherit from parent when unfinished
+const createEditorTheme = (isUnfinished) => ({
+  paragraph: `mb-2 leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   heading: {
-    h1: 'text-3xl font-sans font-bold mb-4 mt-6',
-    h2: 'text-2xl font-sans font-bold mb-3 mt-5',
-    h3: 'text-xl font-sans font-bold mb-2 mt-4',
+    h1: `text-3xl font-bold mb-4 mt-6 ${isUnfinished ? '[font-family:inherit]' : 'font-sans'}`,
+    h2: `text-2xl font-bold mb-3 mt-5 ${isUnfinished ? '[font-family:inherit]' : 'font-sans'}`,
+    h3: `text-xl font-bold mb-2 mt-4 ${isUnfinished ? '[font-family:inherit]' : 'font-sans'}`,
   },
   list: {
-    ul: 'list-disc ml-4 mb-2 font-serif leading-[1.8]',
-    ol: 'list-decimal ml-4 mb-2 font-serif leading-[1.8]',
+    ul: `list-disc ml-4 mb-2 leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
+    ol: `list-decimal ml-4 mb-2 leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   },
-  link: 'text-blue-600 hover:underline font-serif',
+  link: `text-blue-600 hover:underline ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   text: {
     bold: 'font-bold',
     italic: 'italic',
     code: 'bg-gray-100 px-1 py-0.5 rounded font-mono text-sm',
   },
   code: 'bg-gray-100 p-4 rounded font-mono text-sm block my-2',
-};
+});
 
 // Combine transformers with wiki-link support
 const TRANSFORMERS_WITH_WIKI = [...TRANSFORMERS, WIKI_LINK];
 
-export function MarkdownEditor({ markdown = '', onChange, onLinkClick, entities = [] }) {
+export function MarkdownEditor({ markdown = '', onChange, onLinkClick, entities = [], isUnfinished = false }) {
+  const editorTheme = createEditorTheme(isUnfinished);
+  
   const initialConfig = {
     namespace: 'MarkdownEditor',
     theme: editorTheme,
@@ -157,12 +161,16 @@ export function MarkdownEditor({ markdown = '', onChange, onLinkClick, entities 
   };
 
   return (
-    <LexicalComposer initialConfig={initialConfig}>
+    <LexicalComposer key={isUnfinished ? 'unfinished' : 'finished'} initialConfig={initialConfig}>
       <div className="relative h-full flex flex-col">
         <RichTextPlugin
           contentEditable={
             <ContentEditable
-              className="outline-none h-full overflow-auto p-4 prose max-w-none text-left font-serif leading-[1.8]"
+              className="outline-none h-full overflow-auto p-4 prose max-w-none text-left leading-[1.8]"
+              style={{
+                fontFamily: isUnfinished ? 'var(--font-handwritten)' : 'var(--font-serif)',
+                fontWeight: isUnfinished ? 300 : 'inherit'
+              }}
               aria-placeholder="Enter markdown text..."
             />
           }

@@ -89,3 +89,14 @@ export function getUnfinishedNodes(entities) {
 export function getUnfinishedCount(entities) {
   return getUnfinishedNodes(entities).length;
 }
+
+/**
+ * Checks if a single entity is unfinished (has any validation issues).
+ * @param {Object} entity - The entity to check
+ * @returns {boolean} True if the entity is unfinished, false otherwise
+ */
+export function isNodeUnfinished(entity) {
+  if (!entity) return false;
+  const issues = validateNode(entity);
+  return issues.length > 0;
+}

@@ -11,6 +11,7 @@ import { TodoDrawer } from './components/TodoDrawer';
 import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
 import { applyFcoseLayout } from './utils/cytoscapeLayout';
 import { calculateNodeDistances } from './utils/graphTraversal';
+import { isNodeUnfinished } from './utils/nodeValidation';
 import { KnowledgeGraphProvider, useKnowledgeGraph } from './contexts/KnowledgeGraphContext';
 
 // Helper function to calculate which handles to connect to based on shortest distance
@@ -235,6 +236,7 @@ function FlowContent({ data }) {
           width: 160,
           whiteSpace: 'pre-wrap',
           boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
+          isUnfinished: isNodeUnfinished(node), // Flag for handwritten font styling
         }
       };
       newNodes.push(reactFlowNode);
