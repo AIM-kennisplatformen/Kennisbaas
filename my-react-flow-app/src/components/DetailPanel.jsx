@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { useAtom, useAtomValue } from 'jotai';
 import { MarkdownEditor } from './MarkdownEditor';
 import { AttributeForm } from './AttributeForm';
-import { useKnowledgeGraph } from '../contexts/KnowledgeGraphContext';
+import { entityAtomFamily, allEntitiesAtom } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished } from '../utils/nodeValidation';
 
 export function DetailPanel({
@@ -20,8 +21,11 @@ export function DetailPanel({
   const [highlightedField, setHighlightedField] = useState(null);
   const panelRef = useRef(null);
   const fieldRefs = useRef({});
-  const { entities, getEntityById, updateEntity } = useKnowledgeGraph();
-  const entity = getEntityById(nodeId);
+
+  // Jotai atoms - subscribe to specific entity for fine-grained updates
+  const [entity, setEntity] = useAtom(entityAtomFamily(parseInt(nodeId)));
+  // All entities needed for MarkdownEditor wiki link resolution
+  const entities = useAtomValue(allEntitiesAtom);
   
   // Reset animation when node changes - start immediately
   useEffect(() => {
@@ -91,7 +95,8 @@ export function DetailPanel({
   const initialStyle = getInitialStyle();
 
   const handleAttributeUpdate = (field, value) => {
-    updateEntity(nodeId, { [field]: value });
+    // Direct update to entity atom - fine-grained reactivity
+    setEntity(prev => prev ? { ...prev, [field]: value } : prev);
   };
 
   return (

@@ -17,16 +17,32 @@ npm run lint     # ESLint check
 
 This is a **React Flow-based Knowledge Graph visualization app** that uses TypeDB as a backend. The architecture separates visualization (React Flow) from layout computation (headless Cytoscape.js).
 
+### State Management (Jotai)
+
+Entity state is managed via Jotai atoms in `src/store/knowledgeGraphAtoms.js`:
+
+- **`entityAtomFamily(id)`** - Per-entity atoms for fine-grained updates. Editing entity #5 only re-renders components subscribed to that entity.
+- **`entityIdsAtom`** - Array of IDs, only changes when entities are added/removed
+- **`allEntitiesAtom`** - Derived atom reconstructing full array (use sparingly)
+- **`unfinishedNodesAtom`** - Derived atom with validation issues for TodoDrawer
+
+**Entity updates:**
+```javascript
+const [entity, setEntity] = useAtom(entityAtomFamily(parseInt(nodeId)));
+setEntity(prev => ({ ...prev, fieldName: newValue }));
+```
+
 ### Core Data Flow
 
-1. **KnowledgeGraphContext** (`src/contexts/KnowledgeGraphContext.jsx`) - Central state for entities and relationships
-2. **App.jsx** - Orchestrates graph state (nodes/edges), selection, and data transformation
+1. **JotaiInitializer** (App.jsx) - Hydrates atoms on app load
+2. **App.jsx** - Orchestrates graph state (nodes/edges), selection, and React Flow integration
 3. **useFlowAnimation** hook - Handles animated layout transitions via requestAnimationFrame
 4. **Cytoscape (headless)** - Computes layouts without DOM rendering, positions fed to React Flow
 
 ### Key Patterns
 
 - **Headless Layout Computation:** Cytoscape.js runs in `utils/cytoscapeLayout.js` purely for position math. React Flow handles all DOM rendering.
+- **Fine-grained Reactivity:** CustomNode subscribes to its own entity atom, DetailPanel to the selected entity. No global re-renders on single entity updates.
 - **Animation System:** `useFlowAnimation.js` interpolates positions with cubic ease-out, terminates at <0.5px movement for snap effect.
 - **Node Scaling:** CSS transforms (`scale(1.3)`) for selected nodes, NOT dimension changes. Maintains handle accuracy.
 - **Wiki Links:** `MarkdownEditor.jsx` (Lexical) parses `[[WikiLinks]]` which trigger graph selection in App.jsx.
@@ -45,17 +61,17 @@ Available in `utils/cytoscapeLayout.js`:
 src/
 ├── App.jsx                       # Main orchestrator
 ├── database.js                   # TypeDB HTTP driver singleton
-├── contexts/
-│   └── KnowledgeGraphContext.jsx # Entity/relationship state
+├── store/
+│   └── knowledgeGraphAtoms.js    # Jotai atoms for entity state
 ├── components/
-│   ├── CustomNode.jsx            # Scalable node with drag handles
-│   ├── DetailPanel.jsx           # Slide-out wiki viewer
+│   ├── CustomNode.jsx            # Scalable node with drag handles (subscribes to own entity)
+│   ├── DetailPanel.jsx           # Slide-out wiki viewer (subscribes to selected entity)
 │   ├── MarkdownEditor.jsx        # Lexical editor with WikiLink support
 │   ├── TodoDrawer.jsx            # Incomplete nodes tracker
 │   └── ui/                       # shadcn/ui components (Radix-based)
 ├── hooks/
 │   ├── useFlowAnimation.js       # Animation loop & layout transitions
-│   └── useUnfinishedNodes.js     # Tracks nodes missing required fields
+│   └── useUnfinishedNodes.js     # Uses unfinishedNodesAtom
 ├── utils/
 │   ├── cytoscapeLayout.js        # Layout algorithm adapters
 │   ├── graphTraversal.js         # BFS for node distance calculation
@@ -72,6 +88,7 @@ src/
 ## Tech Stack
 
 - **React 19.1** + **Vite 7.1**
+- **Jotai** (state management with fine-grained reactivity)
 - **@xyflow/react 12.8** (React Flow)
 - **Cytoscape.js 3.33** (headless) + fcose/cola/avsdf extensions
 - **Lexical 0.37** (rich text editor)
@@ -87,4 +104,3 @@ src/
 
 - **Edge routing:** `getEdgeHandles()` in App.jsx calculates optimal handle pairs based on shortest distance between scaled node boundaries
 - **Viewport calculation:** `calculateViewportForSelection()` computes bounding box of selected node + neighbors for auto-panning
-- **Entity updates:** Use `useKnowledgeGraph().updateEntity(id, updates)` to modify entity data

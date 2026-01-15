@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { ReactFlow, ReactFlowProvider, applyNodeChanges, applyEdgeChanges, addEdge, useReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './App.css';
+import { Provider, useSetAtom, useAtomValue } from 'jotai';
 import { Button } from './components/ui/button';
 import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
@@ -12,7 +13,7 @@ import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
 import { applyFcoseLayout } from './utils/cytoscapeLayout';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
-import { KnowledgeGraphProvider, useKnowledgeGraph } from './contexts/KnowledgeGraphContext';
+import { initializeEntitiesAtom, allEntitiesAtom } from './store/knowledgeGraphAtoms';
 
 // Helper function to calculate which handles to connect to based on shortest distance
 function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80, sourceScale = 1, targetScale = 1) {
@@ -178,7 +179,9 @@ function FlowContent({ data }) {
   const [wikiContent, setWikiContent] = useState('');
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const { setViewport, getViewport, updateNodeInternals } = useReactFlow();
-  const { entities } = useKnowledgeGraph();
+
+  // Jotai atoms for entity state
+  const entities = useAtomValue(allEntitiesAtom);
   
   // Convert knowledge graph data to React Flow nodes and edges
   useEffect(() => {
@@ -827,39 +830,39 @@ function FlowContent({ data }) {
   );
 }
 
-export default function App({ data }) {
-  // Transform data structure to match what KnowledgeGraphProvider expects
-  // The provider expects { nuggets: [], relationships: [] }
-  // The incoming data seems to be { allNodes: [], allEdges: [] } based on FlowContent usage
-  // Let's check example-data.json structure again.
-  // Ah, example-data.json has { nuggets: [], relationships: [] }
-  // But FlowContent was using data.allNodes.
-  // It seems main.jsx might be transforming it or passing it differently.
-  // Let's assume data passed to App matches example-data.json structure for the Provider,
-  // but we need to adapt it if it's different.
-  
-  // Looking at FlowContent, it uses data.allNodes.
-  // Let's normalize the data for the provider.
-  
-  const providerData = {
-    nuggets: data.nuggets || data.allNodes || [],
-    relationships: data.relationships || data.allEdges || []
-  };
+// Component to initialize Jotai atoms with data
+function JotaiInitializer({ data, children }) {
+  const initializeEntities = useSetAtom(initializeEntitiesAtom);
 
-  // We also need to ensure FlowContent receives the right structure for edges
-  // FlowContent uses data.allEdges
+  useEffect(() => {
+    // Normalize data structure inside effect to avoid dependency issues
+    const entities = data?.nuggets || data?.allNodes || [];
+    const relationships = data?.relationships || data?.allEdges || [];
+
+    if (entities.length > 0) {
+      initializeEntities({ entities, relationships, edges: relationships });
+    }
+  }, [data, initializeEntities]);
+
+  return children;
+}
+
+export default function App({ data }) {
+  // Normalize data for FlowContent (it uses data.allEdges)
   const flowContentData = {
     ...data,
-    allNodes: providerData.nuggets,
-    allEdges: providerData.relationships
+    allNodes: data.nuggets || data.allNodes || [],
+    allEdges: data.relationships || data.allEdges || []
   };
 
   return (
-    <KnowledgeGraphProvider initialData={providerData}>
-      <ReactFlowProvider>
-        <FlowContent data={flowContentData} />
-      </ReactFlowProvider>
-    </KnowledgeGraphProvider>
+    <Provider>
+      <JotaiInitializer data={data}>
+        <ReactFlowProvider>
+          <FlowContent data={flowContentData} />
+        </ReactFlowProvider>
+      </JotaiInitializer>
+    </Provider>
   );
 }
 

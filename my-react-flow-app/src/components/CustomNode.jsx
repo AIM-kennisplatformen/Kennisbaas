@@ -1,19 +1,31 @@
 import { Handle, Position } from '@xyflow/react';
 import { useRef, useLayoutEffect, useState } from 'react';
+import { useAtomValue } from 'jotai';
+import { entityAtomFamily } from '../store/knowledgeGraphAtoms';
+import { isNodeUnfinished } from '../utils/nodeValidation';
 
-export function CustomNode({ data, isConnectable, selected }) {
+export function CustomNode({ id, data, isConnectable, selected }) {
+  // Subscribe to this specific entity for fine-grained updates
+  const entity = useAtomValue(entityAtomFamily(parseInt(id)));
+
+  // Derive values from entity if available, fallback to data props
+  const label = entity
+    ? `${entity.title}\n${entity.released !== 'N/A' ? `(${entity.released})` : ''}`
+    : data.label;
+  const entityIsUnfinished = entity ? isNodeUnfinished(entity) : data.isUnfinished;
+
   const nodeBackground = data.background || '#fff';
   const distance = data.distance ?? null;
   const contentRef = useRef(null);
   const [contentHeight, setContentHeight] = useState(80); // Default height
-  
+
   // Measure content height on mount and when data changes
   useLayoutEffect(() => {
     if (contentRef.current) {
       const height = contentRef.current.offsetHeight;
       setContentHeight(height);
     }
-  }, [data.label]); // Re-measure if label changes
+  }, [label]); // Re-measure if label changes
   
   // Determine visual state based on distance
   const isSelected = distance === 0;
@@ -165,10 +177,10 @@ export function CustomNode({ data, isConnectable, selected }) {
               background,
               borderTopRightRadius: data.borderRadius || '3px',
               borderBottomRightRadius: data.borderRadius || '3px',
-              fontFamily: data.isUnfinished ? 'var(--font-handwritten)' : 'inherit',
+              fontFamily: entityIsUnfinished ? 'var(--font-handwritten)' : 'inherit',
             }}
           >
-            {data.label}
+            {label}
           </div>
         </div>
       </div>

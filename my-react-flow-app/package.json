@@ -33,6 +33,7 @@
     "cytoscape-avsdf": "^1.0.0",
     "cytoscape-cola": "^2.5.1",
     "cytoscape-fcose": "^2.2.0",
+    "jotai": "^2.16.2",
     "lexical": "^0.37.0",
     "lucide-react": "^0.544.0",
     "react": "^19.1.1",

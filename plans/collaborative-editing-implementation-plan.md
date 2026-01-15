@@ -14,12 +14,27 @@ This plan outlines the implementation of real-time collaborative editing for the
 |-----------|------------|---------|
 | CRDT Library | Y.js | Conflict-free replicated data types |
 | Collaboration Server | Hocuspocus (Tiptap) | WebSocket server with auth, persistence hooks |
+| State Management | Jotai (existing) | Fine-grained reactive atoms, ideal for Y.js sync |
 | Graph Editor | @xyflow/react (existing) | Node/edge visualization and editing |
 | Text Editor | Lexical (existing) | Rich text wiki editing |
 | Lexical-Yjs Binding | @lexical/yjs | Sync Lexical state with Y.js |
 | Database | TypeDB (existing) | Persistent graph storage |
 | LLM Service | Self-hosted Nebius | Edge label generation |
 | Containerization | Docker | Hocuspocus deployment |
+
+### Why Jotai + Y.js Works Well
+
+The existing Jotai architecture is particularly well-suited for Y.js integration:
+
+1. **Fine-grained atom families map to Y.Map entries**: Each `entityAtomFamily(id)` atom corresponds to a single entry in `entitiesMap.get(id)`, enabling surgical updates without re-rendering unrelated components.
+
+2. **No global re-renders**: When a remote user updates Entity #5, only components subscribed to `entityAtomFamily(5)` re-render - not the entire graph.
+
+3. **Store-level access for observers**: Jotai's `createStore()` allows Y.js observers (which run outside React's render cycle) to update atoms directly via `jotaiStore.set()`.
+
+4. **Derived atoms remain reactive**: `allEntitiesAtom` and `unfinishedNodesAtom` automatically recompute when individual entity atoms change, whether the change came from local edits or Y.js sync.
+
+5. **No migration needed**: The existing atom structure (`entityIdsAtom`, `entityAtomFamily`, `edgesDataAtom`) maps directly to the Y.js document structure.
 
 ## Architecture
 
@@ -51,28 +66,52 @@ graph TB
 
 ## Y.js Document Structure
 
+The Y.js document structure maps directly to our Jotai atom architecture. Each Y.Map entry corresponds to a Jotai atom, enabling fine-grained reactivity.
+
 ```javascript
 // Single Y.Doc per knowledge graph
 const ydoc = new Y.Doc()
 
-// Graph structure
-const graphMap = ydoc.getMap('graph')
-// graphMap structure:
+// Entity data - mirrors entityAtomFamily in Jotai
+// Each entry syncs to entityAtomFamily(id) atom
+const entitiesMap = ydoc.getMap('entities')
+// entitiesMap structure:
 // {
-//   nodes: Y.Map<nodeId, { id, type, title, position, attributes }>
-//   edges: Y.Map<edgeId, { id, source, target, label, inverseLabel }>
+//   [entityId]: { id, type, title, position, attributes, ... }
 // }
 
-// Wiki pages - one Y.Text per node
+// Entity index - mirrors entityIdsAtom in Jotai
+// Array of entity IDs, only changes when entities added/removed
+const entityIdsArray = ydoc.getArray('entityIds')
+
+// Edges/relationships - mirrors edgesDataAtom in Jotai
+const edgesMap = ydoc.getMap('edges')
+// edgesMap structure:
+// {
+//   [edgeId]: { id, source, target, label_forward, label_backward }
+// }
+
+// Wiki pages - one Y.Text per entity
 const wikisMap = ydoc.getMap('wikis')
 // wikisMap structure:
 // {
-//   [nodeId]: Y.Text  // Lexical-compatible rich text
+//   [entityId]: Y.Text  // Lexical-compatible rich text
 // }
 
 // Awareness (ephemeral user state)
 // Managed by Hocuspocus - cursors, selections, colors
 ```
+
+### Jotai ↔ Y.js Mapping
+
+| Jotai Atom | Y.js Structure | Sync Direction |
+|------------|----------------|----------------|
+| `entityIdsAtom` | `entityIdsArray` | Bidirectional |
+| `entityAtomFamily(id)` | `entitiesMap.get(id)` | Bidirectional |
+| `edgesDataAtom` | `edgesMap` | Bidirectional |
+| `relationshipsAtom` | `edgesMap` | Bidirectional |
+| `allEntitiesAtom` | (derived) | Y.js → Jotai only |
+| `unfinishedNodesAtom` | (derived) | Y.js → Jotai only |
 
 ---
 
@@ -198,7 +237,10 @@ volumes:
 
 **Create new hook: useYjsProvider.js**
 
+This hook manages the Hocuspocus connection and exposes the Y.Doc for use by other hooks.
+
 ```javascript
+import { useState, useEffect } from 'react'
 import { HocuspocusProvider } from '@hocuspocus/provider'
 import * as Y from 'yjs'
 
@@ -207,7 +249,7 @@ export function useYjsProvider(teamSlug, token) {
   const [ydoc, setYdoc] = useState(null)
   const [connected, setConnected] = useState(false)
   const [users, setUsers] = useState([])
-  
+
   useEffect(() => {
     if (!teamSlug || !token) return
 
@@ -220,63 +262,180 @@ export function useYjsProvider(teamSlug, token) {
       onAuthenticated: () => setConnected(true),
       onAwarenessUpdate: ({ states }) => setUsers(states),
     })
-    
+
     setYdoc(doc)
     setProvider(prov)
-    
+
     return () => prov.destroy()
   }, [teamSlug, token])
-  
+
   return { provider, ydoc, connected, users }
 }
 ```
 
-### 2.2 Graph-Yjs Binding
+### 2.2 Graph-Yjs Binding (Jotai Integration)
 
 **Create new hook: useGraphYjsBinding.js**
 
+This hook synchronizes Y.js state with Jotai atoms. It uses fine-grained updates via `entityAtomFamily` to minimize re-renders.
+
 ```javascript
-export function useGraphYjsBinding(ydoc, setNodes, setEdges) {
+import { useEffect, useCallback } from 'react'
+import { useSetAtom, useAtomValue } from 'jotai'
+import {
+  entityIdsAtom,
+  entityAtomFamily,
+  edgesDataAtom,
+  initializeEntitiesAtom
+} from '../store/knowledgeGraphAtoms'
+
+export function useGraphYjsBinding(ydoc) {
+  const setEntityIds = useSetAtom(entityIdsAtom)
+  const setEdgesData = useSetAtom(edgesDataAtom)
+  const entityIds = useAtomValue(entityIdsAtom)
+
   useEffect(() => {
     if (!ydoc) return
-    
-    const graphMap = ydoc.getMap('graph')
-    const nodesMap = graphMap.get('nodes')
-    const edgesMap = graphMap.get('edges')
-    
-    // Sync Y.js -> React Flow
-    const observeNodes = () => {
-      const nodes = Array.from(nodesMap.values())
-        .map(ynode => ({
-          id: ynode.get('id'),
-          type: 'custom',
-          position: ynode.get('position'),
-          data: {
-            title: ynode.get('title'),
-            type: ynode.get('type'),
-            attributes: ynode.get('attributes'),
-          }
-        }))
-      setNodes(nodes)
+
+    const entitiesMap = ydoc.getMap('entities')
+    const entityIdsArray = ydoc.getArray('entityIds')
+    const edgesMap = ydoc.getMap('edges')
+
+    // ========================================
+    // Y.js -> Jotai sync (remote changes)
+    // ========================================
+
+    // Observe entity ID list changes (additions/removals)
+    const observeEntityIds = () => {
+      const ids = entityIdsArray.toArray()
+      setEntityIds(ids)
     }
-    
-    nodesMap.observe(observeNodes)
+
+    // Observe individual entity changes
+    const observeEntities = (event) => {
+      event.changes.keys.forEach((change, key) => {
+        const entityId = parseInt(key)
+        if (change.action === 'add' || change.action === 'update') {
+          const entityData = entitiesMap.get(key)
+          // Update the specific entity atom (fine-grained)
+          // Note: We need to use store.set() here - see implementation note below
+          updateEntityAtom(entityId, entityData)
+        }
+        // Deletions are handled via entityIdsArray observer
+      })
+    }
+
+    // Observe edge changes
+    const observeEdges = () => {
+      const edges = Array.from(edgesMap.values())
+      setEdgesData(edges)
+    }
+
+    // Subscribe to Y.js changes
+    entityIdsArray.observe(observeEntityIds)
+    entitiesMap.observe(observeEntities)
     edgesMap.observe(observeEdges)
-    
+
+    // Initial sync
+    observeEntityIds()
+    observeEdges()
+
     return () => {
-      nodesMap.unobserve(observeNodes)
+      entityIdsArray.unobserve(observeEntityIds)
+      entitiesMap.unobserve(observeEntities)
       edgesMap.unobserve(observeEdges)
     }
+  }, [ydoc, setEntityIds, setEdgesData])
+
+  // ========================================
+  // Jotai -> Y.js sync (local changes)
+  // ========================================
+
+  const updateEntityInYjs = useCallback((entityId, entityData) => {
+    if (!ydoc) return
+    const entitiesMap = ydoc.getMap('entities')
+    entitiesMap.set(String(entityId), entityData)
   }, [ydoc])
-  
-  // Functions to update Y.js from React Flow
-  const updateNodePosition = (nodeId, position) => { }
-  const createNode = (type, title, position) => { }
-  const deleteNode = (nodeId) => { }
-  const createEdge = (source, target, label) => { }
-  const deleteEdge = (edgeId) => { }
-  
-  return { updateNodePosition, createNode, deleteNode, createEdge, deleteEdge }
+
+  const updateEntityPosition = useCallback((entityId, position) => {
+    if (!ydoc) return
+    const entitiesMap = ydoc.getMap('entities')
+    const entity = entitiesMap.get(String(entityId))
+    if (entity) {
+      entitiesMap.set(String(entityId), { ...entity, position })
+    }
+  }, [ydoc])
+
+  const createEntity = useCallback((entityData) => {
+    if (!ydoc) return
+    const entitiesMap = ydoc.getMap('entities')
+    const entityIdsArray = ydoc.getArray('entityIds')
+
+    ydoc.transact(() => {
+      entitiesMap.set(String(entityData.id), entityData)
+      entityIdsArray.push([entityData.id])
+    })
+  }, [ydoc])
+
+  const deleteEntity = useCallback((entityId) => {
+    if (!ydoc) return
+    const entitiesMap = ydoc.getMap('entities')
+    const entityIdsArray = ydoc.getArray('entityIds')
+
+    ydoc.transact(() => {
+      entitiesMap.delete(String(entityId))
+      // Remove from ID array
+      const idx = entityIdsArray.toArray().indexOf(entityId)
+      if (idx !== -1) {
+        entityIdsArray.delete(idx, 1)
+      }
+    })
+  }, [ydoc])
+
+  const createEdge = useCallback((edgeData) => {
+    if (!ydoc) return
+    const edgesMap = ydoc.getMap('edges')
+    edgesMap.set(String(edgeData.id), edgeData)
+  }, [ydoc])
+
+  const deleteEdge = useCallback((edgeId) => {
+    if (!ydoc) return
+    const edgesMap = ydoc.getMap('edges')
+    edgesMap.delete(String(edgeId))
+  }, [ydoc])
+
+  return {
+    updateEntityInYjs,
+    updateEntityPosition,
+    createEntity,
+    deleteEntity,
+    createEdge,
+    deleteEdge
+  }
+}
+```
+
+**Implementation Note: Updating entityAtomFamily from Y.js observers**
+
+Since Y.js observers run outside React's render cycle, we need access to Jotai's store directly. Create a store reference:
+
+```javascript
+// In App.jsx or a dedicated provider
+import { createStore, Provider } from 'jotai'
+
+export const jotaiStore = createStore()
+
+// In App component:
+<Provider store={jotaiStore}>
+  {/* ... */}
+</Provider>
+
+// In useGraphYjsBinding, import and use:
+import { jotaiStore } from '../App'
+import { entityAtomFamily } from '../store/knowledgeGraphAtoms'
+
+const updateEntityAtom = (entityId, entityData) => {
+  jotaiStore.set(entityAtomFamily(entityId), entityData)
 }
 ```
 
@@ -728,9 +887,11 @@ Format as JSON array: [{"label": "...", "inverse": "..."}]`
 
 ```
 my-react-flow-app/src/
+├── store/
+│   └── knowledgeGraphAtoms.js    # (existing) Jotai atoms - Y.js will sync to these
 ├── hooks/
 │   ├── useYjsProvider.js         # Y.js connection + awareness
-│   ├── useGraphYjsBinding.js     # Sync React Flow ↔ Y.js
+│   ├── useGraphYjsBinding.js     # Sync Jotai atoms ↔ Y.js
 │   ├── useWikiYjsBinding.js      # Sync Lexical ↔ Y.js
 │   └── useBrokenLinkDetection.js # Detect broken wiki links
 ├── components/
@@ -768,13 +929,20 @@ hocuspocus-server/
 
 | File | Changes |
 |------|---------|
-| `App.jsx` | Add AuthScreen, Y.js provider, context menu handlers |
+| `App.jsx` | Add AuthScreen, Y.js provider, export jotaiStore for Y.js observers, context menu handlers |
+| `store/knowledgeGraphAtoms.js` | No changes needed - Y.js syncs to existing atoms |
 | `MarkdownEditor.jsx` | Add CollaborationPlugin, cursor awareness |
 | `DetailPanel.jsx` | Add unlinked relations panel, broken link indicators |
 | `CustomNode.jsx` | Enable connection handles, add user editing indicator |
 | `WikiLinkNode.js` | Add broken link styling, repair affordance |
 | `database.js` | **DEPRECATED** - Replaced by backend API calls |
 | `docker-compose.yml` | Add Backend and Hocuspocus services |
+
+### Removed Files
+
+| File | Reason |
+|------|--------|
+| `contexts/KnowledgeGraphContext.jsx` | Replaced by Jotai atoms in `store/knowledgeGraphAtoms.js` |
 
 ---
 
@@ -797,13 +965,17 @@ hocuspocus-server/
 ### Sprint 3: Frontend Integration
 - [ ] Create AuthScreen component (Login/Team selection)
 - [ ] Implement useYjsProvider hook with JWT support
+- [ ] Export jotaiStore from App.jsx for Y.js observer access
 - [ ] Connect React app to Hocuspocus
 - [ ] Verify multi-team isolation
 
-### Sprint 4: Graph Sync
-- [ ] Implement useGraphYjsBinding
-- [ ] Enable node repositioning via Y.js
-- [ ] Add node creation (context menu + toolbar)
+### Sprint 4: Graph Sync (Jotai Integration)
+- [ ] Implement useGraphYjsBinding with Jotai atom sync
+- [ ] Wire Y.js entitiesMap observers to entityAtomFamily updates
+- [ ] Wire Y.js entityIdsArray observer to entityIdsAtom
+- [ ] Wire Y.js edgesMap observer to edgesDataAtom
+- [ ] Enable node repositioning via Y.js → Jotai sync
+- [ ] Add node creation (context menu + toolbar) via Jotai → Y.js
 - [ ] Add node deletion
 - [ ] Add edge creation with connection handles
 
