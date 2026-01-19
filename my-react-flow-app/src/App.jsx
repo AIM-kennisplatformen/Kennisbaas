@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { ReactFlow, ReactFlowProvider, applyNodeChanges, applyEdgeChanges, addEdge, useReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './App.css';
-import { Provider, useSetAtom, useAtomValue } from 'jotai';
+import { Provider, useAtomValue } from 'jotai';
 import { Button } from './components/ui/button';
 import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
@@ -13,7 +13,9 @@ import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
 import { applyFcoseLayout } from './utils/cytoscapeLayout';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
-import { initializeEntitiesAtom, allEntitiesAtom } from './store/knowledgeGraphAtoms';
+import { allEntitiesAtom } from './store/knowledgeGraphAtoms';
+import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
+import { YjsContext, useYjs } from './contexts/YjsContext';
 
 // Helper function to calculate which handles to connect to based on shortest distance
 function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80, sourceScale = 1, targetScale = 1) {
@@ -180,6 +182,9 @@ function FlowContent({ data }) {
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const { setViewport, getViewport, updateNodeInternals } = useReactFlow();
 
+  // Y.js operations for syncing position updates
+  const { updateEntityPosition, syncAllPositions } = useYjs();
+
   // Jotai atoms for entity state
   const entities = useAtomValue(allEntitiesAtom);
   
@@ -302,14 +307,17 @@ function FlowContent({ data }) {
         tilingPaddingVertical: 20,
         tilingPaddingHorizontal: 20
       });
-      
+
       // Apply fCoSE positions to nodes
       const nodesWithPositions = newNodes.map(node => ({
         ...node,
         position: fcosePositions[node.id] || node.position
       }));
-      
+
       setNodes(nodesWithPositions);
+
+      // Sync computed positions to Y.js for collaborative sync and E2E tests
+      syncAllPositions(nodesWithPositions.map(n => ({ id: n.id, position: n.position })));
     } else {
       // Just update nodes (e.g. label changes) but keep positions
       setNodes(newNodes);
@@ -317,7 +325,7 @@ function FlowContent({ data }) {
     
     setEdges(newEdges);
     
-  }, [data, entities]);
+  }, [data, entities, syncAllPositions]);
 
   // Load wiki content when a node is selected
   useEffect(() => {
@@ -602,10 +610,12 @@ function FlowContent({ data }) {
     setDraggingNodeId(node.id);
   }, []);
 
-  // Track when dragging stops
-  const onNodeDragStop = useCallback(() => {
+  // Track when dragging stops - sync position to Y.js
+  const onNodeDragStop = useCallback((event, node) => {
     setDraggingNodeId(null);
-  }, []);
+    // Sync the final position to Y.js
+    updateEntityPosition(parseInt(node.id), node.position);
+  }, [updateEntityPosition]);
 
 
   // Layout button handlers
@@ -830,24 +840,37 @@ function FlowContent({ data }) {
   );
 }
 
-// Component to initialize Jotai atoms with data
-function JotaiInitializer({ data, children }) {
-  const initializeEntities = useSetAtom(initializeEntitiesAtom);
+/**
+ * Component that initializes Y.js with data and provides Y.js context.
+ * This replaces direct Jotai initialization - now all data flows through Y.js first.
+ *
+ * Data flow:
+ * 1. On mount: data props → Y.js → Jotai (via observers)
+ * 2. On edit: UI → Y.js → Jotai (via observers)
+ */
+function YjsInitializer({ data, children }) {
+  const yjsBinding = useGraphYjsBinding();
+  const { initializeYjs } = yjsBinding;
 
   useEffect(() => {
-    // Normalize data structure inside effect to avoid dependency issues
+    // Normalize data structure
     const entities = data?.nuggets || data?.allNodes || [];
-    const relationships = data?.relationships || data?.allEdges || [];
+    const edges = data?.relationships || data?.allEdges || [];
 
     if (entities.length > 0) {
-      initializeEntities({ entities, relationships, edges: relationships });
+      // Initialize Y.js, which will sync to Jotai via observers
+      initializeYjs({ entities, edges });
     }
-  }, [data, initializeEntities]);
+  }, [data, initializeYjs]);
 
-  return children;
+  return (
+    <YjsContext.Provider value={yjsBinding}>
+      {children}
+    </YjsContext.Provider>
+  );
 }
 
-export default function App({ data }) {
+export default function App({ data, store }) {
   // Normalize data for FlowContent (it uses data.allEdges)
   const flowContentData = {
     ...data,
@@ -856,12 +879,12 @@ export default function App({ data }) {
   };
 
   return (
-    <Provider>
-      <JotaiInitializer data={data}>
+    <Provider store={store}>
+      <YjsInitializer data={data}>
         <ReactFlowProvider>
           <FlowContent data={flowContentData} />
         </ReactFlowProvider>
-      </JotaiInitializer>
+      </YjsInitializer>
     </Provider>
   );
 }

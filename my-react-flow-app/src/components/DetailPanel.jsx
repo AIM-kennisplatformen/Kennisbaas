@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtomValue } from 'jotai';
 import { MarkdownEditor } from './MarkdownEditor';
 import { AttributeForm } from './AttributeForm';
 import { entityAtomFamily, allEntitiesAtom } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished } from '../utils/nodeValidation';
+import { useYjs } from '../contexts/YjsContext';
 
 export function DetailPanel({
   nodeTitle,
@@ -22,8 +23,12 @@ export function DetailPanel({
   const panelRef = useRef(null);
   const fieldRefs = useRef({});
 
-  // Jotai atoms - subscribe to specific entity for fine-grained updates
-  const [entity, setEntity] = useAtom(entityAtomFamily(parseInt(nodeId)));
+  // Y.js operations - writes go through Y.js, which syncs to Jotai
+  const { updateEntityField } = useYjs();
+
+  // Jotai atoms - read-only subscription for fine-grained updates
+  // Writes now go through Y.js (see handleAttributeUpdate below)
+  const entity = useAtomValue(entityAtomFamily(parseInt(nodeId)));
   // All entities needed for MarkdownEditor wiki link resolution
   const entities = useAtomValue(allEntitiesAtom);
   
@@ -95,13 +100,14 @@ export function DetailPanel({
   const initialStyle = getInitialStyle();
 
   const handleAttributeUpdate = (field, value) => {
-    // Direct update to entity atom - fine-grained reactivity
-    setEntity(prev => prev ? { ...prev, [field]: value } : prev);
+    // Update through Y.js - Y.js observers will sync to Jotai
+    updateEntityField(parseInt(nodeId), field, value);
   };
 
   return (
     <div
       ref={panelRef}
+      data-testid="detail-panel"
       className="absolute left-6 top-8 bottom-8 w-[calc(50%-3.5rem)] bg-white border border-gray-200 rounded-lg shadow-lg flex flex-col overflow-hidden z-10 transition-all duration-500 ease-out"
       style={initialStyle}
     >

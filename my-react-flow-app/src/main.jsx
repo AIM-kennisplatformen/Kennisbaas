@@ -1,14 +1,29 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { createStore } from 'jotai'
 import '@xyflow/react/dist/style.css';
 import './index.css'
 import App from './App.jsx'
 import knowledgeGraphData from '../../knowledge-graph/example-data.json'
 
+/**
+ * Jotai store instance - exported for Y.js observer access.
+ *
+ * Y.js observers run outside React's render cycle, so they need
+ * direct access to the store to update atoms. This pattern is
+ * recommended by Jotai for external integrations.
+ *
+ * Usage in Y.js observers:
+ *   import { jotaiStore } from '../main'
+ *   import { entityAtomFamily } from '../store/knowledgeGraphAtoms'
+ *   jotaiStore.set(entityAtomFamily(id), newData)
+ */
+export const jotaiStore = createStore();
+
 // Function to load music knowledge graph data
 async function fetchDataAndRender() {
   const root = createRoot(document.getElementById('root'));
-  
+
   // Show loading state
   root.render(
     <div style={{
@@ -25,22 +40,22 @@ async function fetchDataAndRender() {
       </div>
     </div>
   );
-  
+
   try {
     // Use the imported data
     const knowledgeGraph = knowledgeGraphData;
-    
+
     // Transform ALL knowledge graph data for visualization
     // Create a map of all nuggets for easy lookup
     const nuggetMap = new Map(knowledgeGraph.nuggets.map(n => [n.id, n]));
-    
+
     // Convert all nuggets to nodes format
     const allNodes = knowledgeGraph.nuggets.map(nugget => {
       let displayYear = 'N/A';
       if (nugget.release_year) displayYear = nugget.release_year;
       else if (nugget.formed_year) displayYear = nugget.formed_year;
       else if (nugget.birth_year) displayYear = nugget.birth_year;
-      
+
       // Preserve all original properties while ensuring required fields exist
       return {
         ...nugget, // Spread all original properties
@@ -51,12 +66,12 @@ async function fetchDataAndRender() {
         description: nugget.description || ''
       };
     });
-    
+
     // Convert all relationships to edges format
     const allEdges = knowledgeGraph.relationships.map(rel => {
       const sourceEntity = nuggetMap.get(rel.source_id);
       const targetEntity = nuggetMap.get(rel.target_id);
-      
+
       return {
         id: rel.id,
         source: rel.source_id,
@@ -69,7 +84,7 @@ async function fetchDataAndRender() {
         targetTitle: targetEntity?.title || ''
       };
     });
-    
+
     // Structure data for the App component
     // Since the App expects "person", "movies", "coworkers" format,
     // we'll adapt it to show all data in a flattened structure
@@ -80,19 +95,19 @@ async function fetchDataAndRender() {
       movies: [], // Will be populated by App from allNodes/allEdges
       coworkers: [] // Will be populated by App from allNodes/allEdges
     };
-    
+
     console.log('Fetched data:', data);
-    
-    // Render app with data
+
+    // Render app with data, passing the jotaiStore
     root.render(
       <StrictMode>
-        <App data={data} />
+        <App data={data} store={jotaiStore} />
       </StrictMode>
     );
-    
+
   } catch (error) {
     console.error('Error fetching data:', error);
-    
+
     // Show error state
     root.render(
       <div style={{

@@ -28,7 +28,7 @@ This plan reorganizes the original collaborative editing implementation into **s
 
 ---
 
-## Phase 0: Local Y.js Integration (No Server)
+## Phase 0: Local Y.js Integration (No Server) ✅ COMPLETE
 
 ### Goal
 Integrate Y.js into the React app **without any server**. Y.js state syncs with Jotai atoms locally. This validates the Jotai↔Y.js binding architecture before adding network complexity.

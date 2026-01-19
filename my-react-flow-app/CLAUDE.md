@@ -104,3 +104,154 @@ src/
 
 - **Edge routing:** `getEdgeHandles()` in App.jsx calculates optimal handle pairs based on shortest distance between scaled node boundaries
 - **Viewport calculation:** `calculateViewportForSelection()` computes bounding box of selected node + neighbors for auto-panning
+
+---
+
+## ⚠️ MANDATORY: Test-First Development (BDD-E2E)
+
+> **THIS IS NON-NEGOTIABLE.** Before writing ANY feature code, you MUST first write a failing BDD E2E test that describes the expected behavior. No exceptions. No "I'll add tests later." Tests come FIRST.
+
+### The Iron Rule
+
+```
+1. Write the Gherkin scenario (feature file)
+2. Write step definitions (if new steps needed)
+3. Run test → Watch it FAIL (red)
+4. Write the minimum code to make it pass (green)
+5. Refactor if needed
+6. Commit
+```
+
+**Violating this rule produces technical debt that compounds exponentially. The test suite is the specification. The specification comes before the implementation.**
+
+### E2E Test Commands
+
+```bash
+npm run test:e2e          # Run all BDD tests (headless)
+npm run test:e2e:headed   # Run with visible browser (debugging)
+npm run test:e2e:ui       # Playwright UI mode (interactive)
+npm run test:e2e:debug    # Step-through debugger
+npm run test:e2e:smoke    # Run only @smoke-tagged scenarios
+```
+
+### E2E Test Structure
+
+```
+e2e/
+├── features/              # Gherkin .feature files (scenarios)
+│   ├── graph-rendering.feature
+│   ├── node-dragging.feature
+│   └── entity-editing.feature
+├── steps/                 # Step definitions (Given/When/Then)
+│   ├── common.steps.ts    # Navigation, loading states
+│   ├── graph.steps.ts     # React Flow interactions
+│   └── entity.steps.ts    # Y.js state assertions
+├── fixtures/              # Playwright fixtures
+│   ├── test.ts            # Custom test with createBdd()
+│   └── graph-page.ts      # Page object (dragNode, getYjsEntity)
+├── support/               # Utilities
+│   ├── yjs-helpers.ts     # Y.js state verification
+│   └── react-flow-helpers.ts
+└── .features-gen/         # Auto-generated (gitignored)
+```
+
+### Writing a New Feature Test
+
+1. **Create/extend a `.feature` file:**
+```gherkin
+# e2e/features/my-feature.feature
+Feature: My New Feature
+
+  Scenario: User can do the thing
+    Given I am on the knowledge graph
+    And the graph has loaded
+    When I perform the action
+    Then I should see the expected result
+```
+
+2. **Add step definitions if needed** in `e2e/steps/`:
+```typescript
+// e2e/steps/my-feature.steps.ts
+import { Given, When, Then } from '../fixtures/test';
+
+When('I perform the action', async ({ graphPage }) => {
+  await graphPage.page.click('[data-testid="action-button"]');
+});
+
+Then('I should see the expected result', async ({ graphPage }) => {
+  await expect(graphPage.page.locator('.result')).toBeVisible();
+});
+```
+
+3. **Run tests:**
+```bash
+npm run test:e2e:headed  # Watch it fail, then implement
+```
+
+### Debugging Protocol: The 4-Strike Rule
+
+When tests fail, you MUST continue debugging until:
+- ✅ **All E2E tests pass**, OR
+- ❌ **4 consecutive test runs have failed**
+
+If 4 runs fail, you MUST stop and produce a **Bug Report** with:
+
+```markdown
+## Bug Report: [Test Name]
+
+### Failing Test
+- Feature: `e2e/features/xxx.feature`
+- Scenario: "Scenario name here"
+- Failing step: `Then I should see...`
+
+### Error Message
+<paste exact error>
+
+### Attempted Fixes (4 runs)
+1. **Run 1:** Tried X → Result: still failed because Y
+2. **Run 2:** Tried A → Result: different error B
+3. **Run 3:** Tried C → Result: partial progress, now fails at D
+4. **Run 4:** Tried E → Result: same as run 3
+
+### Findings
+- The component does X when it should do Y
+- State updates correctly but DOM doesn't reflect it
+- Timing issue suspected: element appears after assertion
+
+### Hypotheses
+1. Race condition between Y.js sync and React render
+2. Missing `await` on async operation in step definition
+3. Selector is too brittle, element structure changed
+
+### Recommended Next Steps
+- Add explicit wait for Y.js sync before assertion
+- Investigate React Flow's internal update cycle
+```
+
+**Do NOT silently give up on failing tests. Document everything.**
+
+### Y.js State Verification
+
+Tests can directly inspect Y.js state via `window.ydoc`:
+
+```typescript
+// In step definition
+const entity = await graphPage.getYjsEntity('1');
+expect(entity.title).toBe('Expected Title');
+
+// Or use helpers
+import { expectPositionChanged } from '../support/yjs-helpers';
+await expectPositionChanged(page, entityId, originalPosition);
+```
+
+### Critical: React Flow Drag Testing
+
+Standard Playwright `dragTo()` does NOT work with React Flow. Use the custom `dragNode()` method which uses `page.mouse` API:
+
+```typescript
+// ✅ Correct - uses page.mouse with steps
+await graphPage.dragNode(nodeLocator, 100, 50);
+
+// ❌ Wrong - won't trigger onNodeDragStop
+await nodeLocator.dragTo(targetLocator);
+```
