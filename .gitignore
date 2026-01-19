@@ -159,3 +159,13 @@ grakn-core-*/
 
 # Misc
 *.local
+
+
+# Playwright
+playwright-report/
+playwright/.cache/
+test-results/
+
+# playwright-bdd generated files
+**/e2e/.features-gen/
+**/e2e/.steps-gen/

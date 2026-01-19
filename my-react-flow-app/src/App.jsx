@@ -53,11 +53,16 @@ function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nod
   return { sourceHandle: bestSourceHandle, targetHandle: bestTargetHandle };
 }
 
+// Get current dataset from URL parameter
+const urlParams = new URLSearchParams(window.location.search);
+const currentDataset = urlParams.get('dataset') || 'music';
+
 function FlowContent({ data }) {
   const [nodes, setNodes] = useState([]);
   const [edges, setEdges] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
+  const [layoutMode, setLayoutMode] = useState(null); // null, 'dagre-tb', 'dagre-lr'
   const { setViewport, getViewport, updateNodeInternals } = useReactFlow();
   
   // Convert knowledge graph data to React Flow nodes and edges
@@ -176,7 +181,7 @@ function FlowContent({ data }) {
     
   }, [data]);
 
-  // Function to update edge handles based on node positions
+  // Function to update edge handles based on node positions and current layout mode
   const updateEdgePositions = useCallback((currentNodes, currentEdges) => {
     // Create a map for quick node lookup
     const nodeMap = new Map(currentNodes.map(n => [n.id, n]));
@@ -187,7 +192,22 @@ function FlowContent({ data }) {
       
       if (!sourceNode || !targetNode) return edge;
 
-      // Use fixed width since scaling is done via CSS transform
+      // For dagre layouts, use fixed handles based on direction
+      if (layoutMode === 'dagre-tb') {
+        return {
+          ...edge,
+          sourceHandle: 'bottom',
+          targetHandle: 'target-top',
+        };
+      } else if (layoutMode === 'dagre-lr') {
+        return {
+          ...edge,
+          sourceHandle: 'right',
+          targetHandle: 'target-left',
+        };
+      }
+
+      // For other layouts, use shortest distance calculation
       const { sourceHandle, targetHandle } = getEdgeHandles(
         sourceNode.position.x,
         sourceNode.position.y,
@@ -203,7 +223,7 @@ function FlowContent({ data }) {
         targetHandle,
       };
     });
-  }, []);
+  }, [layoutMode]);
 
   // Update node and edge styling based on selection
   useEffect(() => {
@@ -341,7 +361,7 @@ function FlowContent({ data }) {
   }, [selectedNode, updateEdgePositions, updateNodeInternals]);
 
   // Use the custom animation hook
-  const { randomizePositions, applyAvsdfPositions, applyColaPositions, applyFcosePositions, isAnimating } = useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePositions);
+  const { randomizePositions, applyAvsdfPositions, applyColaPositions, applyFcosePositions, applyDagreTBPositions, applyDagreLRPositions, isAnimating } = useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePositions);
   
   const onNodesChange = useCallback(
     (changes) => {
@@ -460,20 +480,34 @@ function FlowContent({ data }) {
 
   // Layout button handlers
   const handleColaLayout = useCallback(() => {
+    setLayoutMode(null); // Reset layout mode for non-dagre layouts
     applyColaPositions();
   }, [applyColaPositions]);
 
   const handleAvsdfLayout = useCallback(() => {
+    setLayoutMode(null); // Reset layout mode for non-dagre layouts
     applyAvsdfPositions();
   }, [applyAvsdfPositions]);
 
   const handleFcoseLayout = useCallback(() => {
+    setLayoutMode(null); // Reset layout mode for non-dagre layouts
     applyFcosePositions();
   }, [applyFcosePositions]);
 
   const handleRandomLayout = useCallback(() => {
+    setLayoutMode(null); // Reset layout mode for non-dagre layouts
     randomizePositions();
   }, [randomizePositions]);
+
+  const handleDagreTBLayout = useCallback(() => {
+    setLayoutMode('dagre-tb'); // Set layout mode for top-to-bottom dagre
+    applyDagreTBPositions();
+  }, [applyDagreTBPositions]);
+
+  const handleDagreLRLayout = useCallback(() => {
+    setLayoutMode('dagre-lr'); // Set layout mode for left-to-right dagre
+    applyDagreLRPositions();
+  }, [applyDagreLRPositions]);
 
   return (
     <div style={{
@@ -493,12 +527,37 @@ function FlowContent({ data }) {
         justifyContent: 'space-between'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <h1 style={{ margin: 0, fontSize: '20px' }}>Music Knowledge Graph</h1>
+          <h1 style={{ margin: 0, fontSize: '20px' }}>
+            {currentDataset === 'genres' ? '🎼 Genre Evolution' : '🎵 Music Knowledge Graph'}
+          </h1>
           {nodes.length > 0 && (
             <span style={{ fontSize: '14px' }}>
               {nodes.length} entities • {edges.length} relationships
             </span>
           )}
+          <div style={{ marginLeft: '20px', display: 'flex', gap: '8px' }}>
+            <a
+              href="?dataset=music"
+              style={{
+                color: currentDataset === 'music' ? '#fff' : '#888',
+                textDecoration: currentDataset === 'music' ? 'underline' : 'none',
+                fontSize: '12px'
+              }}
+            >
+              Musicians
+            </a>
+            <span style={{ color: '#666' }}>|</span>
+            <a
+              href="?dataset=genres"
+              style={{
+                color: currentDataset === 'genres' ? '#fff' : '#888',
+                textDecoration: currentDataset === 'genres' ? 'underline' : 'none',
+                fontSize: '12px'
+              }}
+            >
+              Genre Evolution
+            </a>
+          </div>
         </div>
         {nodes.length > 0 && (
           <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -510,6 +569,12 @@ function FlowContent({ data }) {
             </Button>
             <Button onClick={handleAvsdfLayout} variant="default" disabled={isAnimating}>
               🔄 {isAnimating ? 'Animating...' : 'AVSDF Layout'}
+            </Button>
+            <Button onClick={handleDagreTBLayout} variant="default" disabled={isAnimating}>
+              🌳 {isAnimating ? 'Animating...' : 'Dagre ↓'}
+            </Button>
+            <Button onClick={handleDagreLRLayout} variant="default" disabled={isAnimating}>
+              🌳 {isAnimating ? 'Animating...' : 'Dagre →'}
             </Button>
             <Button onClick={handleRandomLayout} variant="secondary" disabled={isAnimating}>
               🎲 {isAnimating ? 'Animating...' : 'Randomize Layout'}
@@ -541,12 +606,22 @@ function FlowContent({ data }) {
         display: 'flex',
         gap: '20px'
       }}>
-        <span>👤 Musician</span>
-        <span>👥 Collaborators</span>
-        <span>🎸 Bands</span>
-        <span>🎵 Songs</span>
-        <span>🎹 Instruments</span>
-        <span>🎼 Genres</span>
+        {currentDataset === 'genres' ? (
+          <>
+            <span>🎼 All nodes are musical genres</span>
+            <span>→ &quot;evolved into&quot; / &quot;influenced&quot; relationships</span>
+            <span style={{ marginLeft: 'auto', color: '#888' }}>Try Dagre → for chronological view</span>
+          </>
+        ) : (
+          <>
+            <span>👤 Musician</span>
+            <span>👥 Collaborators</span>
+            <span>🎸 Bands</span>
+            <span>🎵 Songs</span>
+            <span>🎹 Instruments</span>
+            <span>🎼 Genres</span>
+          </>
+        )}
       </div>
     </div>
   );

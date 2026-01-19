@@ -3,7 +3,12 @@ import { createRoot } from 'react-dom/client'
 import '@xyflow/react/dist/style.css';
 import './index.css'
 import App from './App.jsx'
-import knowledgeGraphData from '../../knowledge-graph/example-data.json'
+import musicKnowledgeGraphData from '../../knowledge-graph/example-data.json'
+import genreEvolutionData from '../../knowledge-graph/genre-evolution-data.json'
+
+// Get dataset from URL parameter (e.g., ?dataset=genres)
+const urlParams = new URLSearchParams(window.location.search);
+const datasetParam = urlParams.get('dataset');
 
 // Function to load music knowledge graph data
 async function fetchDataAndRender() {
@@ -27,8 +32,12 @@ async function fetchDataAndRender() {
   );
   
   try {
-    // Use the imported data
-    const knowledgeGraph = knowledgeGraphData;
+    // Select dataset based on URL parameter
+    const isGenreDataset = datasetParam === 'genres';
+    const knowledgeGraph = isGenreDataset ? genreEvolutionData : musicKnowledgeGraphData;
+    const datasetName = isGenreDataset ? 'Genre Evolution' : 'Music Knowledge Graph';
+    
+    console.log(`Loading dataset: ${datasetName}`);
     
     // Transform ALL knowledge graph data for visualization
     // Create a map of all nuggets for easy lookup
@@ -37,7 +46,8 @@ async function fetchDataAndRender() {
     // Convert all nuggets to nodes format
     const allNodes = knowledgeGraph.nuggets.map(nugget => {
       let displayYear = 'N/A';
-      if (nugget.release_year) displayYear = nugget.release_year;
+      if (nugget.emerged_year) displayYear = nugget.emerged_year;
+      else if (nugget.release_year) displayYear = nugget.release_year;
       else if (nugget.formed_year) displayYear = nugget.formed_year;
       else if (nugget.birth_year) displayYear = nugget.birth_year;
       

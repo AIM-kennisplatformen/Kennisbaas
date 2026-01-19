@@ -2,11 +2,13 @@ import cytoscape from 'cytoscape';
 import avsdf from 'cytoscape-avsdf';
 import cola from 'cytoscape-cola';
 import fcose from 'cytoscape-fcose';
+import dagre from 'cytoscape-dagre';
 
 // Register the layout extensions
 cytoscape.use(avsdf);
 cytoscape.use(cola);
 cytoscape.use(fcose);
+cytoscape.use(dagre);
 
 /**
  * Convert React Flow nodes and edges to Cytoscape format
@@ -188,6 +190,62 @@ export function applyFcoseLayout(nodes, edges, options = {}) {
     nodeDimensionsIncludeLabels: false,
     uniformNodeDimensions: false,
     packComponents: true, // Pack connected components
+    ...options
+  });
+  
+  // Run the layout synchronously
+  layout.run();
+  
+  // Extract new positions
+  const newPositions = {};
+  cy.nodes().forEach(node => {
+    const pos = node.position();
+    newPositions[node.id()] = {
+      x: pos.x,
+      y: pos.y
+    };
+  });
+  
+  return newPositions;
+}
+
+/**
+ * Apply dagre layout using cytoscape.js in headless mode
+ * Dagre is a hierarchical layout algorithm for directed graphs
+ * @param {Array} nodes - React Flow nodes
+ * @param {Array} edges - React Flow edges
+ * @param {Object} options - Layout options (optional)
+ * @returns {Object} Map of node IDs to new positions
+ */
+export function applyDagreLayout(nodes, edges, options = {}) {
+  // Create headless cytoscape instance
+  const cy = cytoscape({
+    headless: true,
+    elements: reactFlowToCytoscape(nodes, edges)
+  });
+  
+  // Run dagre layout with options
+  const layout = cy.layout({
+    name: 'dagre',
+    // Disable animations - layout runs synchronously
+    animate: false,
+    // Direction of the layout
+    rankDir: options.rankDir || 'TB', // TB, BT, LR, RL
+    // Alignment of nodes
+    align: options.align || undefined, // UL, UR, DL, DR
+    // Separation between nodes
+    nodeSep: options.nodeSep || 80,
+    edgeSep: options.edgeSep || 10,
+    rankSep: options.rankSep || 150,
+    // Layout ranker algorithm
+    ranker: options.ranker || 'network-simplex', // network-simplex, tight-tree, longest-path
+    // Minimum length of edges
+    minLen: options.minLen || 1,
+    // Edge weight
+    edgeWeight: options.edgeWeight || 1,
+    // Fit to viewport
+    fit: true,
+    padding: options.padding || 30,
     ...options
   });
   

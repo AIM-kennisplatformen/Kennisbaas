@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
-import { applyAvsdfLayout, applyColaLayout, applyFcoseLayout } from '../utils/cytoscapeLayout';
+import { applyAvsdfLayout, applyColaLayout, applyFcoseLayout, applyDagreLayout } from '../utils/cytoscapeLayout';
 
 /**
  * Custom hook to handle node position animations in React Flow
@@ -411,6 +411,218 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
     animationFrameRef.current = requestAnimationFrame(animate);
   }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport]);
 
+  // Function to apply dagre layout (top-to-bottom) with smooth animation
+  const applyDagreTBPositions = useCallback(() => {
+    if (nodes.length === 0) return;
+    
+    // Cancel any ongoing animation
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+    }
+    
+    setIsAnimating(true);
+    
+    // Store start positions
+    const startPositions = nodes.map(node => ({ ...node.position }));
+    
+    // Get target positions from dagre layout using cytoscape (top-to-bottom direction)
+    const newPositions = applyDagreLayout(nodes, edges, {
+      rankDir: 'TB',     // Top to bottom
+      nodeSep: 200,      // Horizontal separation (increased to prevent overlap with 160px wide nodes)
+      rankSep: 150,      // Vertical separation
+      ranker: 'network-simplex'
+    });
+    
+    // Convert to array format matching nodes order
+    const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
+    
+    // Get the person node index and store initial viewport center
+    const personIndex = nodes.findIndex(n => n.id === 'person');
+    const initialViewport = getViewport();
+    
+    const duration = 1000; // Animation duration in milliseconds
+    const startTime = Date.now();
+    
+    // Animation loop using requestAnimationFrame
+    const animate = () => {
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      
+      // Easing function (ease-out cubic for smooth deceleration)
+      const eased = 1 - Math.pow(1 - progress, 3);
+      
+      // Check if remaining movement is negligible (sub-pixel)
+      let maxRemainingMovement = 0;
+      for (let i = 0; i < startPositions.length; i++) {
+        if (startPositions[i] && targetPositions[i]) {
+          const remainingX = Math.abs((targetPositions[i].x - startPositions[i].x) * (1 - eased));
+          const remainingY = Math.abs((targetPositions[i].y - startPositions[i].y) * (1 - eased));
+          maxRemainingMovement = Math.max(maxRemainingMovement, remainingX, remainingY);
+        }
+      }
+      
+      // If all nodes have essentially stopped moving (< 0.5 pixels), end animation early
+      const isEffectivelyComplete = maxRemainingMovement < 0.5;
+      
+      // Update all node positions at once
+      setNodes((currentNodes) => {
+        const updatedNodes = currentNodes.map((node, index) => {
+          if (!startPositions[index] || !targetPositions[index]) return node;
+          
+          return {
+            ...node,
+            position: {
+              x: isEffectivelyComplete ? targetPositions[index].x : startPositions[index].x + (targetPositions[index].x - startPositions[index].x) * eased,
+              y: isEffectivelyComplete ? targetPositions[index].y : startPositions[index].y + (targetPositions[index].y - startPositions[index].y) * eased,
+            },
+          };
+        });
+        
+        // Update edge positions for TB dagre layout (use top/bottom handles only)
+        setEdges((currentEdges) => {
+          return currentEdges.map(edge => ({
+            ...edge,
+            sourceHandle: 'bottom',
+            targetHandle: 'target-top'
+          }));
+        });
+        
+        return updatedNodes;
+      });
+      
+      // Pan viewport to keep person node at same viewport position
+      if (personIndex !== -1) {
+        // Calculate how much the person node has moved in world coordinates
+        const deltaX = (targetPositions[personIndex].x - startPositions[personIndex].x) * eased;
+        const deltaY = (targetPositions[personIndex].y - startPositions[personIndex].y) * eased;
+        
+        // Adjust viewport position by the same delta to compensate for node movement
+        setViewport({
+          x: initialViewport.x - deltaX * initialViewport.zoom,
+          y: initialViewport.y - deltaY * initialViewport.zoom,
+          zoom: initialViewport.zoom
+        }, { duration: 0 });
+      }
+      
+      // Continue animation if not complete and still has visible movement
+      if (progress < 1 && !isEffectivelyComplete) {
+        animationFrameRef.current = requestAnimationFrame(animate);
+      } else {
+        animationFrameRef.current = null;
+        setIsAnimating(false);
+      }
+    };
+    
+    // Start the animation
+    animationFrameRef.current = requestAnimationFrame(animate);
+  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport]);
+
+  // Function to apply dagre layout (left-to-right) with smooth animation
+  const applyDagreLRPositions = useCallback(() => {
+    if (nodes.length === 0) return;
+    
+    // Cancel any ongoing animation
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+    }
+    
+    setIsAnimating(true);
+    
+    // Store start positions
+    const startPositions = nodes.map(node => ({ ...node.position }));
+    
+    // Get target positions from dagre layout using cytoscape (left-to-right direction)
+    const newPositions = applyDagreLayout(nodes, edges, {
+      rankDir: 'LR',     // Left to right
+      nodeSep: 80,       // Vertical separation
+      rankSep: 200,      // Horizontal separation (wider for LR)
+      ranker: 'network-simplex'
+    });
+    
+    // Convert to array format matching nodes order
+    const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
+    
+    // Get the person node index and store initial viewport center
+    const personIndex = nodes.findIndex(n => n.id === 'person');
+    const initialViewport = getViewport();
+    
+    const duration = 1000; // Animation duration in milliseconds
+    const startTime = Date.now();
+    
+    // Animation loop using requestAnimationFrame
+    const animate = () => {
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      
+      // Easing function (ease-out cubic for smooth deceleration)
+      const eased = 1 - Math.pow(1 - progress, 3);
+      
+      // Check if remaining movement is negligible (sub-pixel)
+      let maxRemainingMovement = 0;
+      for (let i = 0; i < startPositions.length; i++) {
+        if (startPositions[i] && targetPositions[i]) {
+          const remainingX = Math.abs((targetPositions[i].x - startPositions[i].x) * (1 - eased));
+          const remainingY = Math.abs((targetPositions[i].y - startPositions[i].y) * (1 - eased));
+          maxRemainingMovement = Math.max(maxRemainingMovement, remainingX, remainingY);
+        }
+      }
+      
+      // If all nodes have essentially stopped moving (< 0.5 pixels), end animation early
+      const isEffectivelyComplete = maxRemainingMovement < 0.5;
+      
+      // Update all node positions at once
+      setNodes((currentNodes) => {
+        const updatedNodes = currentNodes.map((node, index) => {
+          if (!startPositions[index] || !targetPositions[index]) return node;
+          
+          return {
+            ...node,
+            position: {
+              x: isEffectivelyComplete ? targetPositions[index].x : startPositions[index].x + (targetPositions[index].x - startPositions[index].x) * eased,
+              y: isEffectivelyComplete ? targetPositions[index].y : startPositions[index].y + (targetPositions[index].y - startPositions[index].y) * eased,
+            },
+          };
+        });
+        
+        // Update edge positions for LR dagre layout (use left/right handles only)
+        setEdges((currentEdges) => {
+          return currentEdges.map(edge => ({
+            ...edge,
+            sourceHandle: 'right',
+            targetHandle: 'target-left'
+          }));
+        });
+        
+        return updatedNodes;
+      });
+      
+      // Pan viewport to keep person node at same viewport position
+      if (personIndex !== -1) {
+        // Calculate how much the person node has moved in world coordinates
+        const deltaX = (targetPositions[personIndex].x - startPositions[personIndex].x) * eased;
+        const deltaY = (targetPositions[personIndex].y - startPositions[personIndex].y) * eased;
+        
+        // Adjust viewport position by the same delta to compensate for node movement
+        setViewport({
+          x: initialViewport.x - deltaX * initialViewport.zoom,
+          y: initialViewport.y - deltaY * initialViewport.zoom,
+          zoom: initialViewport.zoom
+        }, { duration: 0 });
+      }
+      
+      // Continue animation if not complete and still has visible movement
+      if (progress < 1 && !isEffectivelyComplete) {
+        animationFrameRef.current = requestAnimationFrame(animate);
+      } else {
+        animationFrameRef.current = null;
+        setIsAnimating(false);
+      }
+    };
+    
+    // Start the animation
+    animationFrameRef.current = requestAnimationFrame(animate);
+  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport]);
+
   // Cleanup animation on unmount
   useEffect(() => {
     return () => {
@@ -434,6 +646,8 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
     applyAvsdfPositions,
     applyColaPositions,
     applyFcosePositions,
+    applyDagreTBPositions,
+    applyDagreLRPositions,
     stopAnimation,
     isAnimating
   };
