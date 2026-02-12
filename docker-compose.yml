@@ -1,4 +1,15 @@
 
+# Docker Compose for Knowledge Graph Collaborative Editing
+#
+# Services:
+# - typedb: Graph database for persistent storage
+# - hocuspocus: Y.js WebSocket server for real-time collaboration
+#
+# Usage:
+#   docker-compose up -d              # Start all services
+#   docker-compose up hocuspocus -d   # Start just Hocuspocus
+#   docker-compose logs -f hocuspocus # View Hocuspocus logs
+
 services:
   typedb:
     image: typedb/typedb:latest
@@ -9,3 +20,21 @@ services:
     volumes:
       - /Users/robert/repos/rbrt/flow/typedb:/opt/typedb-all-linux-arm64/server/data
     restart: unless-stopped
+
+  # Hocuspocus Y.js Collaboration Server (Phase 1)
+  # Provides WebSocket-based Y.js document synchronization
+  hocuspocus:
+    build: ./hocuspocus-server
+    container_name: hocuspocus-collab
+    ports:
+      - "1234:1234"
+    environment:
+      - PORT=1234
+      - NODE_ENV=development
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:1234/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s

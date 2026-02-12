@@ -7,7 +7,8 @@
       "description": "Guitarist and founding member of The Neon Collective, known for blending traditional guitar techniques with electronic production",
       "birth_year": 1992,
       "birth_place": "Portland, Oregon",
-      "active_years": "2015-present"
+      "active_years": "2015-present",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 2,
@@ -16,7 +17,8 @@
       "description": "Drummer and founder of The Neon Collective, pioneering the fusion of live percussion with electronic music",
       "birth_year": 1990,
       "birth_place": "Brooklyn, New York",
-      "active_years": "2014-present"
+      "active_years": "2014-present",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 3,
@@ -25,7 +27,8 @@
       "description": "Pianist and vocalist with Crimson Echo, bringing classical sophistication to rock music",
       "birth_year": 1988,
       "birth_place": "San Francisco, California",
-      "active_years": "2010-present"
+      "active_years": "2010-present",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 4,
@@ -34,7 +37,8 @@
       "description": "Guitarist with Crimson Echo, known for emotionally raw and dynamic playing",
       "birth_year": 1993,
       "birth_place": "Austin, Texas",
-      "active_years": "2013-present"
+      "active_years": "2013-present",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 5,
@@ -43,7 +47,8 @@
       "description": "Bass guitarist and composer, former member of Stellar Drift",
       "birth_year": 1991,
       "birth_place": "Seattle, Washington",
-      "active_years": "2012-present"
+      "active_years": "2012-present",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 6,
@@ -52,7 +57,8 @@
       "description": "Master saxophonist with The Midnight Society, dedicated to making jazz accessible",
       "birth_year": 1975,
       "birth_place": "New Orleans, Louisiana",
-      "active_years": "1995-present"
+      "active_years": "1995-present",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 7,
@@ -61,7 +67,8 @@
       "description": "Pianist and composer known for atmospheric soundscapes and emotional depth",
       "birth_year": 1994,
       "birth_place": "Minneapolis, Minnesota",
-      "active_years": "2016-present"
+      "active_years": "2016-present",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 8,
@@ -70,7 +77,8 @@
       "description": "Guitarist emphasizing raw emotion and authenticity over technical perfection",
       "birth_year": 1995,
       "birth_place": null,
-      "active_years": "2017-present"
+      "active_years": "2017-present",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 9,
@@ -79,7 +87,8 @@
       "description": "Saxophonist and emerging composer, bringing contemporary sensibility to jazz traditions",
       "birth_year": null,
       "birth_place": "Miami, Florida",
-      "active_years": "2019-present"
+      "active_years": "2019-present",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 10,
@@ -88,7 +97,8 @@
       "description": "Drummer focusing on groove and feel, emphasizing musical service over technical display",
       "birth_year": 1989,
       "birth_place": "Chicago, Illinois",
-      "active_years": "2011-present"
+      "active_years": "2011-present",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 11,
@@ -97,13 +107,15 @@
       "description": "Pianist exploring the intersection of acoustic and electronic sounds",
       "birth_year": 1996,
       "birth_place": "Los Angeles, California",
-      "active_years": "2018-present"
+      "active_years": "2018-present",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 12,
       "type": "nugget",
       "title": "Dylan Cross",
-      "description": "Guitarist who came to the instrument later in life, bringing mature perspective to his playing"
+      "description": "Guitarist who came to the instrument later in life, bringing mature perspective to his playing",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 13,
@@ -112,7 +124,8 @@
       "description": "Haunting electronic composition that became The Neon Collective's breakthrough track",
       "release_year": 2018,
       "duration": 312,
-      "album": "Neon Nights"
+      "album": "Neon Nights",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 14,
@@ -121,7 +134,8 @@
       "description": "Pulsing electronic anthem demonstrating that synthesized sounds can convey genuine emotion",
       "release_year": 2019,
       "duration": 285,
-      "album": "Pulse"
+      "album": "Pulse",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 15,
@@ -130,7 +144,8 @@
       "description": "Powerful rock composition featuring Aria Chen's stunning vocal performance",
       "release_year": 2020,
       "duration": 267,
-      "album": "Tempest"
+      "album": "Tempest",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 16,
@@ -139,7 +154,8 @@
       "description": "Jazz-influenced rock piece capturing the atmosphere of urban nightscapes",
       "release_year": 2021,
       "duration": 294,
-      "album": "Urban Stories"
+      "album": "Urban Stories",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 17,
@@ -148,7 +164,8 @@
       "description": "Introspective jazz composition exploring themes of memory and transition",
       "release_year": 2020,
       "duration": 342,
-      "album": "Passages"
+      "album": "Passages",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 18,
@@ -157,7 +174,8 @@
       "description": "Sophisticated jazz composition balancing structure with improvisational freedom",
       "release_year": 2019,
       "duration": 378,
-      "album": "Nocturnes"
+      "album": "Nocturnes",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 19,
@@ -166,13 +184,15 @@
       "description": "Atmospheric electronic piece evoking the surreal beauty of neon-lit streets",
       "release_year": 2021,
       "duration": 298,
-      "album": "Luminescence"
+      "album": "Luminescence",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 20,
       "type": "nugget",
       "title": "Wildfire",
-      "description": "Raw, intense rock performance capturing themes of destruction and renewal"
+      "description": "Raw, intense rock performance capturing themes of destruction and renewal",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 21,
@@ -181,7 +201,8 @@
       "description": "Evocative rock composition exploring the bittersweet nature of memory",
       "release_year": 2021,
       "duration": 318,
-      "album": "Atmosphere"
+      "album": "Atmosphere",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 22,
@@ -190,7 +211,8 @@
       "description": "Electronic composition marking Nina Santos's debut as a composer",
       "release_year": null,
       "duration": 276,
-      "album": "Constellations"
+      "album": "Constellations",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 23,
@@ -200,7 +222,8 @@
       "formed_year": 2015,
       "origin": "Portland, Oregon",
       "members_count": 4,
-      "status": "active"
+      "status": "active",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 24,
@@ -210,7 +233,8 @@
       "formed_year": 2013,
       "origin": "San Francisco, California",
       "members_count": 5,
-      "status": "active"
+      "status": "active",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 25,
@@ -220,7 +244,8 @@
       "formed_year": null,
       "origin": "Seattle, Washington",
       "members_count": 4,
-      "status": "active"
+      "status": "active",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 26,
@@ -230,7 +255,8 @@
       "formed_year": 2011,
       "origin": "New Orleans, Louisiana",
       "members_count": 6,
-      "status": "active"
+      "status": "active",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 27,
@@ -240,7 +266,8 @@
       "emerged_decade": "1950s",
       "origins": "United States, United Kingdom",
       "characteristics": "Electric guitars, driving rhythms, verse-chorus structures, emphasis on authenticity",
-      "popularity_peak": "1970s-1990s"
+      "popularity_peak": "1970s-1990s",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 28,
@@ -250,7 +277,8 @@
       "emerged_decade": "1900s",
       "origins": "New Orleans, Louisiana, USA",
       "characteristics": "Improvisation, complex harmonies, swing rhythms, call-and-response patterns",
-      "popularity_peak": "1920s-1960s"
+      "popularity_peak": "1920s-1960s",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 29,
@@ -261,7 +289,8 @@
       "origins": "Germany, United States, United Kingdom",
       "parent_genre": "Experimental",
       "characteristics": "Synthesized sounds, electronic rhythms, studio-as-instrument approach, wide sonic palette",
-      "popularity_peak": "2000s-present"
+      "popularity_peak": "2000s-present",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 30,
@@ -272,7 +301,8 @@
       "origin_region": "Spain",
       "first_appeared": "16th century",
       "range": "E2-E6 (standard tuning)",
-      "difficulty": "intermediate"
+      "difficulty": "intermediate",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 31,
@@ -283,7 +313,8 @@
       "origin_region": "Italy",
       "first_appeared": "1700",
       "range": "A0-C8",
-      "difficulty": "intermediate"
+      "difficulty": "intermediate",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 32,
@@ -293,7 +324,8 @@
       "category": "percussion",
       "origin_region": "Ancient (global)",
       "first_appeared": "Prehistoric",
-      "difficulty": "intermediate"
+      "difficulty": "intermediate",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 33,
@@ -304,7 +336,8 @@
       "origin_region": "United States",
       "first_appeared": "1950s",
       "range": "E1-G4 (standard tuning)",
-      "difficulty": "intermediate"
+      "difficulty": "intermediate",
+      "position": { "x": 0, "y": 0 }
     },
     {
       "id": 34,
@@ -315,7 +348,8 @@
       "origin_region": "Belgium",
       "first_appeared": "1840s",
       "range": "Bb2-F6 (tenor)",
-      "difficulty": "advanced"
+      "difficulty": "advanced",
+      "position": { "x": 0, "y": 0 }
     }
   ],
   "relationships": [
