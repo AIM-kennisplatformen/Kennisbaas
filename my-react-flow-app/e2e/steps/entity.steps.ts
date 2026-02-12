@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
-import { getYjsEntity, expectEntityExists } from '../support/yjs-helpers';
+import { getYjsEntity, getYjsEntityByTitle, expectEntityExists } from '../support/yjs-helpers';
 
 /**
  * Entity-specific Step Definitions
@@ -64,3 +64,27 @@ Then('Y.js entities map should not be empty', async ({ page }) => {
   });
   expect(count).toBeGreaterThan(0);
 });
+
+// ─────────────────────────────────────────────────
+// Title-based steps (lookup by name instead of ID)
+// ─────────────────────────────────────────────────
+
+Then('Y.js should have node titled {string}', async ({ page }, title: string) => {
+  const entity = await getYjsEntityByTitle(page, title);
+  expect(entity).not.toBeNull();
+});
+
+Then('Y.js node titled {string} should have type {string}', async ({ page }, title: string, entityType: string) => {
+  const entity = await getYjsEntityByTitle(page, title);
+  expect(entity).not.toBeNull();
+  expect(entity!.type).toBe(entityType);
+});
+
+Then(
+  'Y.js node titled {string} should have field {string} with value {string}',
+  async ({ page }, title: string, fieldName: string, expectedValue: string) => {
+    const entity = await getYjsEntityByTitle(page, title);
+    expect(entity).not.toBeNull();
+    expect(String(entity![fieldName])).toBe(expectedValue);
+  }
+);

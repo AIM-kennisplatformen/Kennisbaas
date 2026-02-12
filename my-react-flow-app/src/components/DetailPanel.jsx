@@ -108,7 +108,7 @@ export function DetailPanel({
     <div
       ref={panelRef}
       data-testid="detail-panel"
-      className="absolute left-6 top-8 bottom-8 w-[calc(50%-3.5rem)] bg-white border border-gray-200 rounded-lg shadow-lg flex flex-col overflow-hidden z-10 transition-all duration-500 ease-out"
+      className="@container absolute left-6 top-8 bottom-8 w-[calc(50%-3.5rem)] bg-white border border-gray-200 rounded-lg shadow-lg flex flex-col overflow-hidden z-10 transition-all duration-500 ease-out"
       style={initialStyle}
     >
       {/* Header - Spans full width */}
@@ -128,10 +128,10 @@ export function DetailPanel({
         </button>
       </div>
 
-      {/* Content Area - Two Columns */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left Column: Attribute Form (33%) */}
-        <div className="w-1/3 p-4 border-r border-gray-100 overflow-y-auto">
+      {/* Content Area - Vertical by default, horizontal at 336px+ (21rem, where 1/3 > 7rem) */}
+      <div className="flex flex-1 overflow-hidden flex-col @[336px]:flex-row">
+        {/* Attribute Form - Bottom (max 25% height) by default, left column (33%) at 336px+ */}
+        <div className="order-2 max-h-[25%] w-full p-4 border-t border-gray-100 overflow-y-auto shrink-0 @[336px]:order-1 @[336px]:max-h-none @[336px]:w-1/3 @[336px]:border-t-0 @[336px]:border-r">
           <AttributeForm
             entity={entity}
             onUpdate={handleAttributeUpdate}
@@ -140,8 +140,8 @@ export function DetailPanel({
           />
         </div>
 
-        {/* Right Column: Wiki Editor (67%) */}
-        <div className="w-2/3 overflow-auto bg-white">
+        {/* Wiki Editor - Top (flex-1) by default, right column (67%) at 336px+ */}
+        <div className="order-1 flex-1 overflow-auto bg-white @[336px]:order-2 @[336px]:w-2/3">
           {wikiContent ? (
             <MarkdownEditor
               markdown={wikiContent}

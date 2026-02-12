@@ -13,15 +13,17 @@ Feature: Node Dragging
   Scenario: Drag node updates Y.js position
     When I drag the node titled "Luna Rivers" by 100, 50 pixels
     And I wait for the graph to stabilize
-    Then Y.js entity "1" should have position updated
+    Then Y.js node titled "Luna Rivers" should have position updated
 
   Scenario: Drag node maintains visibility
     When I drag the node titled "Luna Rivers" by 200, 100 pixels
     Then the node titled "Luna Rivers" should be visible
 
-  Scenario: Multiple drags update positions correctly
-    When I drag the node titled "Luna Rivers" by 50, 0 pixels
-    And I wait for the graph to stabilize
-    When I drag the node titled "Luna Rivers" by 50, 0 pixels
-    And I wait for the graph to stabilize
-    Then Y.js entity "1" should have position updated
+Scenario: Multiple drags update positions cumulatively
+  Given I note the position of node titled "Luna Rivers"
+  When I drag the node titled "Luna Rivers" by 50, 0 pixels
+  And I wait for the graph to stabilize
+  Then Y.js node titled "Luna Rivers" should have moved by approximately 50, 0 pixels
+  When I drag the node titled "Luna Rivers" by 50, 0 pixels
+  And I wait for the graph to stabilize
+  Then Y.js node titled "Luna Rivers" should have moved by approximately 100, 0 pixels from start

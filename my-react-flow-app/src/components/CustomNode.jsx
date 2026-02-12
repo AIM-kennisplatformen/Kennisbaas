@@ -155,6 +155,7 @@ export function CustomNode({ id, data, isConnectable, selected }) {
         <div className="flex h-full">
           {/* First child: Drag Handle - fixed width */}
           <div
+            data-testid="node-drag-handle"
             className="group/handle flex items-center justify-center cursor-move hover:brightness-[0.85] transition-[filter] duration-200 w-6 shrink-0"
             style={{
               background,

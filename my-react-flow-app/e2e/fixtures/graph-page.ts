@@ -90,7 +90,12 @@ export class GraphPage {
    */
   async clickNodeByTitle(title: string): Promise<void> {
     const node = this.getNodeByTitle(title);
-    await node.click();
+    try {
+      await node.click();
+    } catch (error) {
+      // If the detail panel overlays the node, force the click
+      await node.click({ force: true });
+    }
   }
 
   /**
@@ -100,7 +105,7 @@ export class GraphPage {
    * because it doesn't properly trigger the drag events that React Flow listens for.
    *
    * This method uses the low-level `page.mouse` API to:
-   * 1. Move to the node center
+   * 1. Move to the drag handle area (left side of node, NOT the .nodrag content area)
    * 2. Press mouse down
    * 3. Move incrementally (with steps) to trigger drag events
    * 4. Release mouse
@@ -108,33 +113,82 @@ export class GraphPage {
    * The `steps` parameter is crucial - React Flow needs intermediate move events
    * to properly track the drag.
    *
+   * Strategy: Target the left edge of the node where the drag handle is located
+   * (24px wide strip). This is more reliable than finding the nested handle element
+   * which may have bounding box issues due to CSS transforms.
+   *
    * @param node - The Locator for the node to drag
    * @param deltaX - Horizontal pixels to drag (positive = right)
    * @param deltaY - Vertical pixels to drag (positive = down)
    */
   async dragNode(node: Locator, deltaX: number, deltaY: number): Promise<void> {
-    const box = await node.boundingBox();
-    if (!box) {
-      throw new Error('Could not get node bounding box for drag operation');
+    // Ensure the node is visible and stable
+    await node.waitFor({ state: 'visible' });
+
+    const handle = node.locator('[data-testid="node-drag-handle"]');
+    await handle.waitFor({ state: 'visible' });
+
+    const handleMetrics = await handle.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const viewport = document.querySelector('.react-flow__viewport');
+      let zoom = 1;
+      let x = 0;
+      let y = 0;
+
+      if (viewport) {
+        const transform = window.getComputedStyle(viewport).transform;
+        const match = transform.match(/matrix\(([^)]+)\)/);
+        if (match) {
+          const values = match[1].split(',').map((v) => parseFloat(v.trim()));
+          zoom = values[0] || 1;
+          x = values[4] || 0;
+          y = values[5] || 0;
+        }
+      }
+
+      return {
+        rect: {
+          x: rect.x,
+          y: rect.y,
+          width: rect.width,
+          height: rect.height,
+        },
+        viewport: { x, y, zoom },
+      };
+    });
+    if (!handleMetrics || handleMetrics.rect.width === 0 || handleMetrics.rect.height === 0) {
+      throw new Error('Could not get drag handle bounding box for drag operation');
     }
 
-    const startX = box.x + box.width / 2;
-    const startY = box.y + box.height / 2;
-    const endX = startX + deltaX;
-    const endY = startY + deltaY;
+    const startX = handleMetrics.rect.x + handleMetrics.rect.width / 2;
+    const startY = handleMetrics.rect.y + handleMetrics.rect.height / 2;
+    const startFlowX = (startX - handleMetrics.viewport.x) / handleMetrics.viewport.zoom;
+    const startFlowY = (startY - handleMetrics.viewport.y) / handleMetrics.viewport.zoom;
+    const endFlowX = startFlowX + deltaX;
+    const endFlowY = startFlowY + deltaY;
+    const endX = endFlowX * handleMetrics.viewport.zoom + handleMetrics.viewport.x;
+    const endY = endFlowY * handleMetrics.viewport.zoom + handleMetrics.viewport.y;
 
-    // Move to center of node
+    // Hover first to trigger any hover effects and ensure events reach the element
     await this.page.mouse.move(startX, startY);
-
+    await this.page.waitForTimeout(50); // Small delay for event processing
+    
     // Press mouse down
     await this.page.mouse.down();
-
+    await this.page.waitForTimeout(50); // Small delay for drag start recognition
+    
     // Move to target position with steps (CRITICAL for React Flow)
     // The steps parameter generates intermediate mousemove events
-    await this.page.mouse.move(endX, endY, { steps: 10 });
-
+    await this.page.mouse.move(endX, endY, { steps: 20 });
+    
+    // Small delay before release to ensure React Flow processes the drag
+    await this.page.waitForTimeout(50);
+    
     // Release mouse
     await this.page.mouse.up();
+    
+    // Wait for React Flow to process the drag stop event and sync to Y.js
+    await this.page.waitForTimeout(100);
   }
 
   /**

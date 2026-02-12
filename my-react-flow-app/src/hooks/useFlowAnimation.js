@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { applyAvsdfLayout, applyColaLayout, applyFcoseLayout } from '../utils/cytoscapeLayout';
+import { useYjs } from '../contexts/YjsContext';
 
 /**
  * Calculate the viewport needed to fit all nodes with given positions
@@ -66,6 +67,9 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
   const { setViewport, getViewport } = useReactFlow();
   const animationFrameRef = useRef(null);
   const [isAnimating, setIsAnimating] = useState(false);
+  
+  // Get syncAllPositions from Y.js context to sync layout results to collaborators
+  const { syncAllPositions } = useYjs();
 
   // Function to randomize node positions with smooth animation
   const randomizePositions = useCallback(() => {
@@ -148,12 +152,18 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
       } else {
         animationFrameRef.current = null;
         setIsAnimating(false);
+        // Sync final positions to Y.js for collaborative sync
+        const finalPositions = nodes.map((node, index) => ({
+          id: node.id,
+          position: targetPositions[index]
+        }));
+        syncAllPositions(finalPositions);
       }
     };
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, setNodes, setEdges, updateEdgePositions, setViewport, getViewport]);
+  }, [nodes, setNodes, setEdges, updateEdgePositions, setViewport, getViewport, syncAllPositions]);
 
   // Function to apply avsdf layout with smooth animation
   const applyAvsdfPositions = useCallback(() => {
@@ -238,12 +248,18 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
       } else {
         animationFrameRef.current = null;
         setIsAnimating(false);
+        // Sync final positions to Y.js for collaborative sync
+        const finalPositions = nodes.map((node, index) => ({
+          id: node.id,
+          position: targetPositions[index]
+        }));
+        syncAllPositions(finalPositions);
       }
     };
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport]);
+  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport, syncAllPositions]);
 
   // Function to apply cola layout with smooth animation
   const applyColaPositions = useCallback(() => {
@@ -333,12 +349,18 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
       } else {
         animationFrameRef.current = null;
         setIsAnimating(false);
+        // Sync final positions to Y.js for collaborative sync
+        const finalPositions = nodes.map((node, index) => ({
+          id: node.id,
+          position: targetPositions[index]
+        }));
+        syncAllPositions(finalPositions);
       }
     };
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport]);
+  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport, syncAllPositions]);
 
   // Function to apply fcose layout with smooth animation
   const applyFcosePositions = useCallback(() => {
@@ -435,12 +457,18 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
       } else {
         animationFrameRef.current = null;
         setIsAnimating(false);
+        // Sync final positions to Y.js for collaborative sync
+        const finalPositions = nodes.map((node, index) => ({
+          id: node.id,
+          position: targetPositions[index]
+        }));
+        syncAllPositions(finalPositions);
       }
     };
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport]);
+  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport, syncAllPositions]);
 
   // Cleanup animation on unmount
   useEffect(() => {

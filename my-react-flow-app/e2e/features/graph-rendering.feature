@@ -22,8 +22,10 @@ Feature: Knowledge Graph Rendering
     When I click on the node titled "Luna Rivers"
     Then the detail panel should be visible
 
-  Scenario: Clicking another node switches detail panel
-    When I click on the node titled "Luna Rivers"
-    Then the detail panel should be visible
-    When I click on the node titled "Max Thunder"
-    Then the detail panel should be visible
+Scenario: Clicking another node switches detail panel
+  When I click on the node titled "Luna Rivers"
+  Then the detail panel should be visible
+  And the detail panel should show "Luna Rivers"
+  When I click on the node titled "Max Thunder"
+  Then the detail panel should be visible
+  And the detail panel should show "Max Thunder"

@@ -51,4 +51,8 @@ export const wikisMap = ydoc.getMap('wikis');
 if (typeof window !== 'undefined') {
   window.ydoc = ydoc;
   window.Y = Y;
+  // Expose provider for test assertions when available
+  if (typeof window.yjsProvider === 'undefined') {
+    window.yjsProvider = null;
+  }
 }

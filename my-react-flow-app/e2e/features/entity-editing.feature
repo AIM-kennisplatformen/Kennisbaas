@@ -13,6 +13,5 @@ Feature: Entity Editing
     Then Y.js entities map should not be empty
 
   Scenario: Entity has expected properties
-    Then Y.js should have entity "1"
-    And Y.js entity "1" should have type "musician"
-    And Y.js entity "1" should have title "Luna Rivers"
+    Then Y.js should have node titled "Luna Rivers"
+    And Y.js node titled "Luna Rivers" should have type "musician"

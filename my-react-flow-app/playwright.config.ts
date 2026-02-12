@@ -29,8 +29,8 @@ export default defineConfig({
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
 
-  /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
+  /* Use 1 worker to avoid race conditions on shared Y.js documents */
+  workers: 1,
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [
@@ -48,13 +48,31 @@ export default defineConfig({
 
     /* Take screenshot on failure */
     screenshot: 'only-on-failure',
+
+    /* Slow down actions for demo mode (DEMO=true npm run test:e2e:demo) */
+    ...(process.env.DEMO && {
+      launchOptions: {
+        slowMo: 500,
+      },
+    }),
   },
 
   /* Configure projects for major browsers */
   projects: [
+    // Regular tests run in parallel (go first so serial tests don't block them)
     {
       name: 'chromium',
+      testIgnore: '**/collaboration.feature.spec.js',
       use: { ...devices['Desktop Chrome'] },
+    },
+    // Serial tests (like collaboration tests) run with 1 worker to avoid conflicts
+    // They depend on chromium completing first to avoid shared Hocuspocus resource contention
+    {
+      name: 'chromium-serial',
+      testMatch: '**/collaboration.feature.spec.js',
+      use: { ...devices['Desktop Chrome'] },
+      fullyParallel: false,
+      dependencies: ['chromium'],
     },
     // Uncomment for cross-browser testing:
     // {
@@ -74,10 +92,19 @@ export default defineConfig({
    * On CI, it always starts fresh. Locally, it reuses an existing server
    * if one is already running (useful for faster iteration).
    */
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000, // 2 minutes to start
-  },
+  webServer: [
+    {
+      command: 'npm run dev',
+      cwd: '../hocuspocus-server',
+      url: 'http://localhost:1235/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60 * 1000, // 1 minute to start
+    },
+    {
+      command: 'npm run dev',
+      url: 'http://localhost:5173',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120 * 1000, // 2 minutes to start
+    },
+  ],
 });

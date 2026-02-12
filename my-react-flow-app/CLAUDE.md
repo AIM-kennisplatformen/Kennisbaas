@@ -129,6 +129,7 @@ src/
 ```bash
 npm run test:e2e          # Run all BDD tests (headless)
 npm run test:e2e:headed   # Run with visible browser (debugging)
+npm run test:e2e:demo     # Run with 500ms slow-mo for demos
 npm run test:e2e:ui       # Playwright UI mode (interactive)
 npm run test:e2e:debug    # Step-through debugger
 npm run test:e2e:smoke    # Run only @smoke-tagged scenarios

@@ -1,7 +1,6 @@
-import { useEffect, useCallback, useRef } from 'react';
+import { useEffect, useCallback, useRef, useMemo } from 'react';
 import { useSetAtom } from 'jotai';
 import { jotaiStore } from '../main';
-import { ydoc, entitiesMap, entityIdsArray, edgesMap } from '../yjs/ydoc';
 import {
   entityIdsAtom,
   entityAtomFamily,
@@ -16,10 +15,12 @@ import {
  * 1. Y.js → Jotai: Y.js observers update Jotai atoms when remote changes arrive
  * 2. Jotai → Y.js: Local edits go through Y.js first, which then triggers Jotai updates
  *
- * This ensures Y.js is always the source of truth, enabling future
+ * This ensures Y.js is always the source of truth, enabling
  * real-time collaboration via Hocuspocus.
+ *
+ * @param {Y.Doc} ydoc - The Y.js document (from useYjsProvider or local ydoc.js)
  */
-export function useGraphYjsBinding() {
+export function useGraphYjsBinding(ydoc) {
   const setEntityIds = useSetAtom(entityIdsAtom);
   const setEdgesData = useSetAtom(edgesDataAtom);
   const setRelationships = useSetAtom(relationshipsAtom);
@@ -27,16 +28,34 @@ export function useGraphYjsBinding() {
   // Track if we're currently syncing from Y.js to prevent loops
   const isSyncingFromYjs = useRef(false);
 
+  // Get Y.js shared types from the document
+  // Memoize to avoid recreating on every render
+  const { entitiesMap, entityIdsArray, edgesMap } = useMemo(() => {
+    if (!ydoc) {
+      return { entitiesMap: null, entityIdsArray: null, edgesMap: null };
+    }
+    return {
+      entitiesMap: ydoc.getMap('entities'),
+      entityIdsArray: ydoc.getArray('entityIds'),
+      edgesMap: ydoc.getMap('edges'),
+    };
+  }, [ydoc]);
+
   // ========================================
   // Y.js → Jotai sync (for remote/initial changes)
   // ========================================
   useEffect(() => {
+    if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
+
     // Observer for entity ID list changes (additions/removals)
     const observeEntityIds = () => {
       isSyncingFromYjs.current = true;
       try {
         const ids = entityIdsArray.toArray();
-        setEntityIds(ids);
+        // Deduplicate IDs to prevent duplicate key warnings in React
+        // This can happen when Y.js sync merges data from server or during React Strict Mode
+        const uniqueIds = [...new Set(ids)];
+        setEntityIds(uniqueIds);
       } finally {
         isSyncingFromYjs.current = false;
       }
@@ -97,7 +116,7 @@ export function useGraphYjsBinding() {
       entitiesMap.unobserve(observeEntities);
       edgesMap.unobserve(observeEdges);
     };
-  }, [setEntityIds, setEdgesData, setRelationships]);
+  }, [ydoc, entitiesMap, entityIdsArray, edgesMap, setEntityIds, setEdgesData, setRelationships]);
 
   // ========================================
   // Jotai → Y.js sync (local changes)
@@ -109,6 +128,8 @@ export function useGraphYjsBinding() {
    * This populates Y.js structures, which then sync to Jotai via observers.
    */
   const initializeYjs = useCallback(({ entities, edges }) => {
+    if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
+
     ydoc.transact(() => {
       // Clear existing data
       entitiesMap.clear();
@@ -128,36 +149,48 @@ export function useGraphYjsBinding() {
         edgesMap.set(String(edge.id), edge);
       }
     });
-  }, []);
+  }, [ydoc, entitiesMap, entityIdsArray, edgesMap]);
 
   /**
    * Update a single entity's data in Y.js.
    * The Y.js observer will sync this to Jotai.
    */
   const updateEntity = useCallback((entityId, entityData) => {
+    if (!entitiesMap) return;
     entitiesMap.set(String(entityId), entityData);
-  }, []);
+  }, [entitiesMap]);
 
   /**
    * Update a single field of an entity.
    * Merges with existing data.
    */
   const updateEntityField = useCallback((entityId, field, value) => {
+    if (!entitiesMap) return;
     const existing = entitiesMap.get(String(entityId));
     if (existing) {
       entitiesMap.set(String(entityId), { ...existing, [field]: value });
     }
-  }, []);
+  }, [entitiesMap]);
 
   /**
    * Update entity position (used during node drag).
    */
   const updateEntityPosition = useCallback((entityId, position) => {
+    if (!entitiesMap) return;
     const existing = entitiesMap.get(String(entityId));
     if (existing) {
+      console.log('[Yjs] updateEntityPosition', {
+        id: entityId,
+        position,
+        existingHasPosition: Boolean(existing?.position),
+      });
       entitiesMap.set(String(entityId), { ...existing, position });
+      console.log('[Yjs] updateEntityPosition set', {
+        id: entityId,
+        position,
+      });
     }
-  }, []);
+  }, [entitiesMap]);
 
   /**
    * Batch update positions for all entities (used after layout computation).
@@ -167,6 +200,7 @@ export function useGraphYjsBinding() {
    * @param {Array<{id: string|number, position: {x: number, y: number}}>} nodePositions
    */
   const syncAllPositions = useCallback((nodePositions) => {
+    if (!ydoc || !entitiesMap) return;
     ydoc.transact(() => {
       for (const { id, position } of nodePositions) {
         const existing = entitiesMap.get(String(id));
@@ -175,22 +209,24 @@ export function useGraphYjsBinding() {
         }
       }
     });
-  }, []);
+  }, [ydoc, entitiesMap]);
 
   /**
    * Create a new entity.
    */
   const createEntity = useCallback((entityData) => {
+    if (!ydoc || !entitiesMap || !entityIdsArray) return;
     ydoc.transact(() => {
       entitiesMap.set(String(entityData.id), entityData);
       entityIdsArray.push([entityData.id]);
     });
-  }, []);
+  }, [ydoc, entitiesMap, entityIdsArray]);
 
   /**
    * Delete an entity.
    */
   const deleteEntity = useCallback((entityId) => {
+    if (!ydoc || !entitiesMap || !entityIdsArray) return;
     ydoc.transact(() => {
       entitiesMap.delete(String(entityId));
       // Remove from ID array
@@ -200,28 +236,31 @@ export function useGraphYjsBinding() {
         entityIdsArray.delete(idx, 1);
       }
     });
-  }, []);
+  }, [ydoc, entitiesMap, entityIdsArray]);
 
   /**
    * Create a new edge.
    */
   const createEdge = useCallback((edgeData) => {
+    if (!edgesMap) return;
     edgesMap.set(String(edgeData.id), edgeData);
-  }, []);
+  }, [edgesMap]);
 
   /**
    * Delete an edge.
    */
   const deleteEdge = useCallback((edgeId) => {
+    if (!edgesMap) return;
     edgesMap.delete(String(edgeId));
-  }, []);
+  }, [edgesMap]);
 
   /**
    * Update an edge's data.
    */
   const updateEdge = useCallback((edgeId, edgeData) => {
+    if (!edgesMap) return;
     edgesMap.set(String(edgeId), edgeData);
-  }, []);
+  }, [edgesMap]);
 
   return {
     // Initialization

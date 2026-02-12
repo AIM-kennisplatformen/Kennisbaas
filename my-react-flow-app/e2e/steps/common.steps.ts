@@ -50,11 +50,45 @@ Then('I should see the page title {string}', async ({ page }, title: string) => 
 });
 
 Then('Y.js should be initialized', async ({ page }) => {
-  const isReady = await page.evaluate(() => {
+  const state = await page.evaluate(() => {
     // @ts-expect-error - window.ydoc is exposed by the app
-    return typeof window.ydoc !== 'undefined';
+    if (typeof window.ydoc === 'undefined') {
+      return { ready: false, reason: 'ydoc undefined' };
+    }
+
+    // @ts-expect-error - accessing Y.js API
+    const entitiesMap = window.ydoc.getMap('entities');
+    const hasEntitiesMap = typeof entitiesMap !== 'undefined';
+
+    return {
+      ready: hasEntitiesMap,
+      reason: hasEntitiesMap ? 'ok' : 'entities map missing',
+    };
   });
-  expect(isReady).toBe(true);
+
+  expect(state.ready).toBe(true);
+});
+
+Then('Y.js should be connected to the server', async ({ page }) => {
+  const isConnected = await page.evaluate(() => {
+    // Prefer explicit provider exposure if available
+    // @ts-expect-error - yjs provider may be exposed for tests
+    if (typeof window.yjsProvider !== 'undefined') {
+      // @ts-expect-error - provider shape is app-defined
+      return window.yjsProvider.synced === true;
+    }
+
+    // Fallback: ensure Y.js has received entities
+    // @ts-expect-error - window.ydoc is exposed by the app
+    if (typeof window.ydoc !== 'undefined') {
+      // @ts-expect-error - accessing Y.js API
+      return window.ydoc.getArray('entityIds').length > 0;
+    }
+
+    return false;
+  });
+
+  expect(isConnected).toBe(true);
 });
 
 Then('Y.js should have at least {int} entities', async ({ page }, count: number) => {
@@ -67,8 +101,8 @@ Then('Y.js should have at least {int} entities', async ({ page }, count: number)
   expect(entityCount).toBeGreaterThanOrEqual(count);
 });
 
-Then('I should not see any console errors', async ({ page }) => {
-  // This would require setting up console message collection
-  // For now, just a placeholder
-  expect(true).toBe(true);
+Then('I should not see any console errors', async ({ graphPage }) => {
+  const errors = (graphPage as unknown as { consoleErrors: string[] }).consoleErrors || [];
+  const significantErrors = errors.filter((message) => !message.includes('ResizeObserver'));
+  expect(significantErrors).toHaveLength(0);
 });

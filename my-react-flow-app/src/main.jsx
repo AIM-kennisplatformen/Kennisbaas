@@ -7,6 +7,15 @@ import App from './App.jsx'
 import knowledgeGraphData from '../../knowledge-graph/example-data.json'
 
 /**
+ * Read team slug from URL query params.
+ * This allows E2E tests to use unique document names for test isolation.
+ */
+function getTeamSlugFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('team') || 'default';
+}
+
+/**
  * Jotai store instance - exported for Y.js observer access.
  *
  * Y.js observers run outside React's render cycle, so they need
@@ -57,13 +66,19 @@ async function fetchDataAndRender() {
       else if (nugget.birth_year) displayYear = nugget.birth_year;
 
       // Preserve all original properties while ensuring required fields exist
+      const randomPosition = {
+        x: Math.random() * 1500,
+        y: Math.random() * 1500,
+      };
+
       return {
         ...nugget, // Spread all original properties
         id: nugget.id,
         title: nugget.title,
         released: displayYear,
         type: nugget.type || 'nugget',
-        description: nugget.description || ''
+        description: nugget.description || '',
+        position: randomPosition,
       };
     });
 
@@ -98,10 +113,14 @@ async function fetchDataAndRender() {
 
     console.log('Fetched data:', data);
 
-    // Render app with data, passing the jotaiStore
+    // Get team slug from URL (allows E2E tests to use unique document names)
+    const teamSlug = getTeamSlugFromUrl();
+    console.log(`[Main] Using team slug: ${teamSlug}`);
+
+    // Render app with data, passing the jotaiStore and teamSlug
     root.render(
       <StrictMode>
-        <App data={data} store={jotaiStore} />
+        <App data={data} store={jotaiStore} teamSlug={teamSlug} />
       </StrictMode>
     );
 

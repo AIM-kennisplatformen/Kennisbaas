@@ -10,11 +10,11 @@ import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
 import { TodoDrawer } from './components/TodoDrawer';
 import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
-import { applyFcoseLayout } from './utils/cytoscapeLayout';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom } from './store/knowledgeGraphAtoms';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
+import { useYjsProvider, ConnectionState } from './hooks/useYjsProvider';
 import { YjsContext, useYjs } from './contexts/YjsContext';
 
 // Helper function to calculate which handles to connect to based on shortest distance
@@ -217,16 +217,17 @@ function FlowContent({ data }) {
       }
     };
     
-    // Create nodes from all entities with placeholder positioning
+    // Create nodes from all entities with positioning from Y.js
     const nodeMap = new Map();
     
     // Use entities from context
     entities.forEach((node) => {
       const style = getEntityStyle(node.type);
       
-      // Check if node already exists in current state to preserve position
+      // Priority: 1. Position from entity (Y.js), 2. Existing local position, 3. Default (0,0)
+      // This ensures remote position changes from Y.js are applied to React Flow nodes
       const existingNode = nodes.find(n => n.id === String(node.id));
-      const position = existingNode ? existingNode.position : { x: 0, y: 0 };
+      const position = node.position || (existingNode ? existingNode.position : { x: 0, y: 0 });
       
       const reactFlowNode = {
         id: String(node.id),
@@ -289,43 +290,10 @@ function FlowContent({ data }) {
       }
     });
     
-    // Only run layout if nodes don't have positions (initial load)
-    const needsLayout = newNodes.some(n => n.position.x === 0 && n.position.y === 0);
-    
-    if (needsLayout) {
-      // Apply fCoSE layout to get initial positions
-      const fcosePositions = applyFcoseLayout(newNodes, newEdges, {
-        quality: 'proof',
-        nodeSeparation: 200,
-        idealEdgeLength: 300,
-        nodeRepulsion: 50000,
-        gravity: 0.05,
-        gravityRange: 5.0,
-        numIter: 5000,
-        initialEnergyOnIncremental: 0.3,
-        tile: true,
-        tilingPaddingVertical: 20,
-        tilingPaddingHorizontal: 20
-      });
-
-      // Apply fCoSE positions to nodes
-      const nodesWithPositions = newNodes.map(node => ({
-        ...node,
-        position: fcosePositions[node.id] || node.position
-      }));
-
-      setNodes(nodesWithPositions);
-
-      // Sync computed positions to Y.js for collaborative sync and E2E tests
-      syncAllPositions(nodesWithPositions.map(n => ({ id: n.id, position: n.position })));
-    } else {
-      // Just update nodes (e.g. label changes) but keep positions
-      setNodes(newNodes);
-    }
-    
+    setNodes(newNodes);
     setEdges(newEdges);
-    
-  }, [data, entities, syncAllPositions]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Intentionally excluding 'nodes' to prevent infinite loop: we read nodes only to preserve existing positions
+}, [data, entities, syncAllPositions]);
 
   // Load wiki content when a node is selected
   useEffect(() => {
@@ -507,6 +475,7 @@ function FlowContent({ data }) {
         }, 50);
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Intentionally excluding 'nodes' and 'edges': we read them for distance calculation but also modify them, which would cause infinite loop
   }, [selectedNode, updateEdgePositions, updateNodeInternals]);
 
   // Use the custom animation hook
@@ -587,6 +556,26 @@ function FlowContent({ data }) {
         }
         
         const updatedNodes = applyNodeChanges(filteredChanges, nodesSnapshot);
+
+        if (hasPositionChanges) {
+          const positionChanges = changes.filter(change => change.type === 'position');
+          positionChanges.forEach(change => {
+            const movedNode = updatedNodes.find(node => node.id === change.id);
+            if (movedNode?.position) {
+              console.log('[Drag] onNodesChange position', {
+                id: movedNode.id,
+                position: movedNode.position,
+              });
+              if (typeof window !== 'undefined') {
+                window.__lastDragUpdate = {
+                  id: String(movedNode.id),
+                  position: movedNode.position,
+                  at: Date.now(),
+                };
+              }
+            }
+          });
+        }
         
         // Update edge positions when nodes move
         setEdges((edgesSnapshot) => updateEdgePositions(updatedNodes, edgesSnapshot));
@@ -594,7 +583,7 @@ function FlowContent({ data }) {
         return updatedNodes;
       });
     },
-    [updateEdgePositions, draggingNodeId],
+    [updateEdgePositions, draggingNodeId, edges, getViewport, setViewport],
   );
   const onEdgesChange = useCallback(
     (changes) => setEdges((edgesSnapshot) => applyEdgeChanges(changes, edgesSnapshot)),
@@ -607,14 +596,48 @@ function FlowContent({ data }) {
 
   // Track when dragging starts
   const onNodeDragStart = useCallback((event, node) => {
+    console.log('[Drag] start', {
+      id: node.id,
+      position: node.position,
+      eventType: event?.type,
+    });
     setDraggingNodeId(node.id);
+  }, []);
+
+  // Track drag progress locally (avoid Y.js writes on every mouse move)
+  const onNodeDrag = useCallback((event, node) => {
+    console.log('[Drag] move', {
+      id: node.id,
+      position: node.position,
+      eventType: event?.type,
+    });
+    if (typeof window !== 'undefined') {
+      window.__lastDragUpdate = {
+        id: String(node.id),
+        position: node.position,
+        at: Date.now(),
+      };
+    }
   }, []);
 
   // Track when dragging stops - sync position to Y.js
   const onNodeDragStop = useCallback((event, node) => {
+    console.log('[Drag] stop', {
+      id: node.id,
+      position: node.position,
+      eventType: event?.type,
+    });
     setDraggingNodeId(null);
     // Sync the final position to Y.js
     updateEntityPosition(parseInt(node.id), node.position);
+    // Expose for E2E verification
+    if (typeof window !== 'undefined') {
+      window.__lastDragUpdate = {
+        id: String(node.id),
+        position: node.position,
+        at: Date.now(),
+      };
+    }
   }, [updateEntityPosition]);
 
 
@@ -813,6 +836,7 @@ function FlowContent({ data }) {
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
           onNodeDragStart={onNodeDragStart}
+          onNodeDrag={onNodeDrag}
           onNodeDragStop={onNodeDragStop}
           selectNodesOnDrag={false}
           fitView
@@ -844,33 +868,104 @@ function FlowContent({ data }) {
  * Component that initializes Y.js with data and provides Y.js context.
  * This replaces direct Jotai initialization - now all data flows through Y.js first.
  *
+ * Phase 1: Uses HocuspocusProvider for WebSocket-based sync.
+ * Server-side seeding: When connected to a server, the server handles seed data.
+ * Local-only mode: Client seeds data if running without a server.
+ *
  * Data flow:
- * 1. On mount: data props → Y.js → Jotai (via observers)
- * 2. On edit: UI → Y.js → Jotai (via observers)
+ * 1. Server connected: Server seeds → Y.js → Jotai (via observers)
+ * 2. Local-only: data props → Y.js → Jotai (via observers)
+ * 3. On edit: UI → Y.js → Jotai (via observers)
+ * 4. Remote edit: Hocuspocus → Y.js → Jotai (via observers)
+ *
+ * @param {Object} props
+ * @param {Object} props.data - Initial data to populate Y.js (only used in local-only mode)
+ * @param {string} props.teamSlug - Team identifier for Y.js room (default: 'default')
+ * @param {boolean} props.localOnly - Skip server connection if true
+ * @param {React.ReactNode} props.children
  */
-function YjsInitializer({ data, children }) {
-  const yjsBinding = useGraphYjsBinding();
+function YjsInitializer({ data, teamSlug = 'default', localOnly = false, children }) {
+  // Use the Y.js provider for WebSocket connection
+  const {
+    ydoc,
+    connectionState,
+    isConnected,
+    isSynced,
+    users,
+    setLocalUser,
+    reconnect,
+    disconnect,
+    serverUrl,
+  } = useYjsProvider({ teamSlug, localOnly });
+
+  // Create the binding between Y.js and Jotai atoms
+  const yjsBinding = useGraphYjsBinding(ydoc);
   const { initializeYjs } = yjsBinding;
 
+  // Initialize Y.js with data ONLY in local-only mode
+  // When connected to a server, the server handles seeding to prevent duplicate keys
   useEffect(() => {
-    // Normalize data structure
+    // If connected to server, server handles seeding - don't seed on client
+    if (!localOnly && (isConnected || isSynced)) {
+      console.log('[YjsInitializer] Connected to server - server handles seed data');
+      return;
+    }
+
+    // Only seed in local-only mode
+    if (!localOnly) {
+      // Still waiting for connection or disconnected - don't seed yet
+      if (connectionState !== ConnectionState.DISCONNECTED) {
+        return;
+      }
+      // If truly disconnected after trying, fall through to local seeding
+      console.log('[YjsInitializer] Disconnected from server - falling back to local seed');
+    }
+
+    // Local-only mode: seed if Y.js is empty
     const entities = data?.nuggets || data?.allNodes || [];
     const edges = data?.relationships || data?.allEdges || [];
 
-    if (entities.length > 0) {
-      // Initialize Y.js, which will sync to Jotai via observers
+    const existingEntityCount = ydoc?.getArray('entityIds')?.length || 0;
+    
+    if (entities.length > 0 && existingEntityCount === 0) {
+      console.log('[YjsInitializer] Local-only mode: Initializing Y.js with', entities.length, 'entities');
       initializeYjs({ entities, edges });
+    } else if (existingEntityCount > 0) {
+      console.log('[YjsInitializer] Y.js already has', existingEntityCount, 'entities, skipping initialization');
     }
-  }, [data, initializeYjs]);
+  }, [data, ydoc, connectionState, localOnly, isConnected, isSynced, initializeYjs]);
+
+  // Log connection state changes
+  useEffect(() => {
+    console.log(`[YjsInitializer] Connection state: ${connectionState}`);
+    if (users.length > 0) {
+      console.log(`[YjsInitializer] Connected users:`, users.map(u => u.name || u.clientId));
+    }
+  }, [connectionState, users]);
+
+  // Extended context value with provider info
+  const contextValue = {
+    ...yjsBinding,
+    // Connection status
+    connectionState,
+    isConnected,
+    isSynced,
+    // Collaboration
+    users,
+    setLocalUser,
+    reconnect,
+    disconnect,
+    serverUrl,
+  };
 
   return (
-    <YjsContext.Provider value={yjsBinding}>
+    <YjsContext.Provider value={contextValue}>
       {children}
     </YjsContext.Provider>
   );
 }
 
-export default function App({ data, store }) {
+export default function App({ data, store, teamSlug = 'default' }) {
   // Normalize data for FlowContent (it uses data.allEdges)
   const flowContentData = {
     ...data,
@@ -880,7 +975,7 @@ export default function App({ data, store }) {
 
   return (
     <Provider store={store}>
-      <YjsInitializer data={data}>
+      <YjsInitializer data={data} teamSlug={teamSlug}>
         <ReactFlowProvider>
           <FlowContent data={flowContentData} />
         </ReactFlowProvider>
@@ -888,4 +983,3 @@ export default function App({ data, store }) {
     </Provider>
   );
 }
-
