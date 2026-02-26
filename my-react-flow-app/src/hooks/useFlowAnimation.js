@@ -843,10 +843,7 @@ export function useFlowAnimation(
 
     // Get target positions from dagre layout using cytoscape (left-to-right direction)
     const newPositions = applyEulerLayout(nodes, edges, {
-      randomize: true,
-      springLength: 250,
-      gravity: -0.8,
-      maxIterations: 4000,
+      //add any options here
     });
 
     // Convert to array format matching nodes order

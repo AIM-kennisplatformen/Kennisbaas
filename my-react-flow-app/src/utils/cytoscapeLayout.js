@@ -289,6 +289,7 @@ export function applyEulerLayout(nodes, edges, options = {}) {
     dragCoeff: 0.04,
     maxIterations: 4000,
     movementThreshold: 0.1,
+    ...options,
   });
   layout.run();
   const newPositions = {};
