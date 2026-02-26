@@ -1,14 +1,16 @@
-import cytoscape from 'cytoscape';
-import avsdf from 'cytoscape-avsdf';
-import cola from 'cytoscape-cola';
-import fcose from 'cytoscape-fcose';
-import dagre from 'cytoscape-dagre';
+import cytoscape from "cytoscape";
+import avsdf from "cytoscape-avsdf";
+import cola from "cytoscape-cola";
+import fcose from "cytoscape-fcose";
+import dagre from "cytoscape-dagre";
+import euler from "cytoscape-euler"; //run npm install cytoscape-euler
 
 // Register the layout extensions
 cytoscape.use(avsdf);
 cytoscape.use(cola);
 cytoscape.use(fcose);
 cytoscape.use(dagre);
+cytoscape.use(euler);
 
 /**
  * Convert React Flow nodes and edges to Cytoscape format
@@ -18,41 +20,41 @@ cytoscape.use(dagre);
  */
 function reactFlowToCytoscape(nodes, edges, includeNodeSize = false) {
   const cytoscapeElements = [];
-  
+
   // Convert nodes
-  nodes.forEach(node => {
+  nodes.forEach((node) => {
     const nodeData = { id: node.id };
-    
+
     // Add node dimensions if requested (for layouts that support it like fcose)
     if (includeNodeSize) {
       // Use the width from node data, or default to 160
       const width = node.data?.width || 160;
       // Estimate height based on label content (approximate)
       const height = 80; // Approximate height for our nodes
-      
+
       nodeData.width = width;
       nodeData.height = height;
     }
-    
+
     cytoscapeElements.push({
-      group: 'nodes',
+      group: "nodes",
       data: nodeData,
-      position: { x: node.position.x, y: node.position.y }
+      position: { x: node.position.x, y: node.position.y },
     });
   });
-  
+
   // Convert edges
-  edges.forEach(edge => {
+  edges.forEach((edge) => {
     cytoscapeElements.push({
-      group: 'edges',
+      group: "edges",
       data: {
         id: edge.id,
         source: edge.source,
-        target: edge.target
-      }
+        target: edge.target,
+      },
     });
   });
-  
+
   return cytoscapeElements;
 }
 
@@ -67,32 +69,32 @@ export function applyAvsdfLayout(nodes, edges, options = {}) {
   // Create headless cytoscape instance
   const cy = cytoscape({
     headless: true,
-    elements: reactFlowToCytoscape(nodes, edges)
+    elements: reactFlowToCytoscape(nodes, edges),
   });
-  
+
   // Run avsdf layout with options
   const layout = cy.layout({
-    name: 'avsdf',
+    name: "avsdf",
     // Default options for avsdf
     nodeSeparation: options.nodeSeparation || 60,
     // Disable animations since we handle them in React
     animate: false,
-    ...options
+    ...options,
   });
-  
+
   // Run the layout synchronously
   layout.run();
-  
+
   // Extract new positions
   const newPositions = {};
-  cy.nodes().forEach(node => {
+  cy.nodes().forEach((node) => {
     const pos = node.position();
     newPositions[node.id()] = {
       x: pos.x,
-      y: pos.y
+      y: pos.y,
     };
   });
-  
+
   return newPositions;
 }
 
@@ -103,9 +105,9 @@ export function applyAvsdfLayout(nodes, edges, options = {}) {
  * @returns {Array} Updated nodes array
  */
 export function updateNodePositions(nodes, newPositions) {
-  return nodes.map(node => ({
+  return nodes.map((node) => ({
     ...node,
-    position: newPositions[node.id] || node.position
+    position: newPositions[node.id] || node.position,
   }));
 }
 
@@ -121,12 +123,12 @@ export function applyColaLayout(nodes, edges, options = {}) {
   // Create headless cytoscape instance
   const cy = cytoscape({
     headless: true,
-    elements: reactFlowToCytoscape(nodes, edges)
+    elements: reactFlowToCytoscape(nodes, edges),
   });
-  
+
   // Run cola layout with options
   const layout = cy.layout({
-    name: 'cola',
+    name: "cola",
     // Disable animations - this makes cola run all iterations synchronously
     animate: false,
     // Default options for cola
@@ -138,22 +140,22 @@ export function applyColaLayout(nodes, edges, options = {}) {
     nodeSpacing: options.nodeSpacing || 50,
     // Convergence parameters
     convergenceThreshold: options.convergenceThreshold || 0.01,
-    ...options
+    ...options,
   });
-  
+
   // Run the layout synchronously - all iterations complete before returning
   layout.run();
-  
+
   // Extract new positions
   const newPositions = {};
-  cy.nodes().forEach(node => {
+  cy.nodes().forEach((node) => {
     const pos = node.position();
     newPositions[node.id()] = {
       x: pos.x,
-      y: pos.y
+      y: pos.y,
     };
   });
-  
+
   return newPositions;
 }
 
@@ -169,16 +171,16 @@ export function applyFcoseLayout(nodes, edges, options = {}) {
   // Create headless cytoscape instance with node dimensions
   const cy = cytoscape({
     headless: true,
-    elements: reactFlowToCytoscape(nodes, edges, true) // Include node sizes
+    elements: reactFlowToCytoscape(nodes, edges, true), // Include node sizes
   });
-  
+
   // Run fcose layout with options
   const layout = cy.layout({
-    name: 'fcose',
+    name: "fcose",
     // Disable animations - layout runs synchronously
     animate: false,
     // Default options for fcose
-    quality: options.quality || 'default', // 'draft', 'default', or 'proof'
+    quality: options.quality || "default", // 'draft', 'default', or 'proof'
     randomize: options.randomize !== undefined ? options.randomize : true,
     nodeSeparation: options.nodeSeparation || 75,
     idealEdgeLength: options.idealEdgeLength || 150,
@@ -190,22 +192,22 @@ export function applyFcoseLayout(nodes, edges, options = {}) {
     nodeDimensionsIncludeLabels: false,
     uniformNodeDimensions: false,
     packComponents: true, // Pack connected components
-    ...options
+    ...options,
   });
-  
+
   // Run the layout synchronously
   layout.run();
-  
+
   // Extract new positions
   const newPositions = {};
-  cy.nodes().forEach(node => {
+  cy.nodes().forEach((node) => {
     const pos = node.position();
     newPositions[node.id()] = {
       x: pos.x,
-      y: pos.y
+      y: pos.y,
     };
   });
-  
+
   return newPositions;
 }
 
@@ -221,16 +223,16 @@ export function applyDagreLayout(nodes, edges, options = {}) {
   // Create headless cytoscape instance
   const cy = cytoscape({
     headless: true,
-    elements: reactFlowToCytoscape(nodes, edges)
+    elements: reactFlowToCytoscape(nodes, edges),
   });
-  
+
   // Run dagre layout with options
   const layout = cy.layout({
-    name: 'dagre',
+    name: "dagre",
     // Disable animations - layout runs synchronously
     animate: false,
     // Direction of the layout
-    rankDir: options.rankDir || 'TB', // TB, BT, LR, RL
+    rankDir: options.rankDir || "TB", // TB, BT, LR, RL
     // Alignment of nodes
     align: options.align || undefined, // UL, UR, DL, DR
     // Separation between nodes
@@ -238,7 +240,7 @@ export function applyDagreLayout(nodes, edges, options = {}) {
     edgeSep: options.edgeSep || 10,
     rankSep: options.rankSep || 150,
     // Layout ranker algorithm
-    ranker: options.ranker || 'network-simplex', // network-simplex, tight-tree, longest-path
+    ranker: options.ranker || "network-simplex", // network-simplex, tight-tree, longest-path
     // Minimum length of edges
     minLen: options.minLen || 1,
     // Edge weight
@@ -246,21 +248,57 @@ export function applyDagreLayout(nodes, edges, options = {}) {
     // Fit to viewport
     fit: true,
     padding: options.padding || 30,
-    ...options
+    ...options,
   });
-  
+
   // Run the layout synchronously
   layout.run();
-  
+
   // Extract new positions
   const newPositions = {};
-  cy.nodes().forEach(node => {
+  cy.nodes().forEach((node) => {
     const pos = node.position();
     newPositions[node.id()] = {
       x: pos.x,
-      y: pos.y
+      y: pos.y,
     };
   });
-  
+
+  return newPositions;
+}
+
+export function applyEulerLayout(nodes, edges, options = {}) {
+  const cy = cytoscape({
+    headless: true,
+    elements: reactFlowToCytoscape(nodes, edges, true),
+  });
+
+  const layout = cy.layout({
+    //Generative AI used to finetune settings for readable result.
+    name: "euler",
+    animate: false,
+    randomize: true,
+    springLength: 220,
+
+    springCoeff: 0.00008,
+
+    mass: (node) => 1 + node.degree() * 0.3,
+
+    gravity: -2.5,
+    pull: 0.0002,
+    dragCoeff: 0.04,
+    maxIterations: 4000,
+    movementThreshold: 0.1,
+  });
+  layout.run();
+  const newPositions = {};
+  cy.nodes().forEach((node) => {
+    const pos = node.position();
+    newPositions[node.id()] = {
+      x: pos.x * 1.8,
+      y: pos.y * 1.3,
+    };
+  });
+
   return newPositions;
 }
