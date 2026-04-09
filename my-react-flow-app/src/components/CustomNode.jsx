@@ -1,176 +1,143 @@
+import { memo, useState, useRef, useEffect, useCallback } from 'react';
 import { Handle, Position } from '@xyflow/react';
-import { useRef, useLayoutEffect, useState } from 'react';
+import { getEntityColor } from '../utils/colorUtils';
+import { useKnowledgeGraph } from '../contexts/KnowledgeGraphContext';
 
-export function CustomNode({ data, isConnectable, selected }) {
-  const nodeBackground = data.background || '#fff';
+const handleBaseClass =
+  '!w-2.5 !h-2.5 !border-0 !rounded-full transition-all duration-200 !opacity-0 group-hover:!opacity-100';
+
+const sourceHandleClass = `${handleBaseClass} !bg-sky-400/70 hover:!bg-sky-400 hover:!shadow-[0_0_10px_rgba(56,189,248,0.6)]`;
+const targetHandleClass = `${handleBaseClass} !bg-violet-400/70 hover:!bg-violet-400 hover:!shadow-[0_0_10px_rgba(167,139,250,0.6)]`;
+
+export const CustomNode = memo(function CustomNode({ id, data, selected }) {
+  const { updateEntity, getEntityById } = useKnowledgeGraph();
+  const entity = getEntityById(id);
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState('');
+  const inputRef = useRef(null);
+
   const distance = data.distance ?? null;
-  const contentRef = useRef(null);
-  const [contentHeight, setContentHeight] = useState(80); // Default height
-  
-  // Measure content height on mount and when data changes
-  useLayoutEffect(() => {
-    if (contentRef.current) {
-      const height = contentRef.current.offsetHeight;
-      setContentHeight(height);
-    }
-  }, [data.label]); // Re-measure if label changes
-  
-  // Determine visual state based on distance
-  const isSelected = distance === 0;
+  const isSelected = distance === 0 || selected;
+  const isNeighbor = distance === 1;
   const isDistant = distance !== null && distance > 1;
-  
-  // Calculate scaling - 130% for selected nodes
-  const scale = isSelected ? 1.3 : 1.0;
-  
-  // Base dimensions (inner content size)
-  const baseWidth = data.width || 160;
-  
-  // Wrapper dimensions match the visual size after scaling
-  const wrapperWidth = baseWidth * scale;
-  const wrapperHeight = contentHeight * scale;
-  
-  // Calculate styling
-  const fontWeight = isSelected ? 'bold' : (data.fontWeight || 'normal');
-  const zIndex = isSelected ? 1000 : 'auto';
-  
-  // Distant node styling - using CSS variables
-  // Distant nodes use entity type color for text, no border
-  const textColor = isDistant ? (data.entityColor || data.color || '#000') : (data.color || '#000');
-  const background = isDistant ? 'var(--distant-node-background-color)' : nodeBackground;
-  
-  // Border styling - distant nodes have no border, others keep their colored border
-  const borderStyle = isDistant
-    ? 'none'
-    : (data.border || '1px solid #000');
+
+  const entityType = entity?.type || 'nugget';
+  const entityColor = getEntityColor(entityType);
+  const title = entity?.title || data.label || 'Untitled';
+
+  const startEditing = useCallback(() => {
+    setEditValue(title);
+    setIsEditing(true);
+  }, [title]);
+
+  const commitEdit = useCallback(() => {
+    const trimmed = editValue.trim();
+    if (trimmed && trimmed !== title) {
+      updateEntity(id, { title: trimmed });
+    }
+    setIsEditing(false);
+  }, [editValue, title, id, updateEntity]);
+
+  const cancelEdit = useCallback(() => {
+    setIsEditing(false);
+  }, []);
+
+  const handleKeyDown = useCallback((e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitEdit();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      cancelEdit();
+    }
+  }, [commitEdit, cancelEdit]);
+
+  useEffect(() => {
+    if (isEditing && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [isEditing]);
+
+  useEffect(() => {
+    const handleRename = (e) => {
+      if (e.detail?.nodeId === id) startEditing();
+    };
+    window.addEventListener('graph:rename-node', handleRename);
+    return () => window.removeEventListener('graph:rename-node', handleRename);
+  }, [id, startEditing]);
 
   return (
     <div
-      className="custom-node-wrapper"
-      style={{
-        width: wrapperWidth,
-        height: wrapperHeight,
-        position: 'relative',
-        transition: 'width 300ms ease-out, height 300ms ease-out',
-        zIndex,
+      className={`
+        group relative transition-all duration-200 ease-out
+        ${isDistant ? 'opacity-30' : 'opacity-100'}
+      `}
+      role="group"
+      aria-label={`${entityType}: ${title}`}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        startEditing();
       }}
     >
-      {/* Handles on all four sides - attached to wrapper */}
-      <Handle
-        type="source"
-        position={Position.Top}
-        id="top"
-        isConnectable={isConnectable}
-        className="opacity-0 pointer-events-none"
-      />
-      <Handle
-        type="source"
-        position={Position.Right}
-        id="right"
-        isConnectable={isConnectable}
-        className="opacity-0 pointer-events-none"
-      />
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        id="bottom"
-        isConnectable={isConnectable}
-        className="opacity-0 pointer-events-none"
-      />
-      <Handle
-        type="source"
-        position={Position.Left}
-        id="left"
-        isConnectable={isConnectable}
-        className="opacity-0 pointer-events-none"
-      />
-      
-      {/* Target handles on all sides */}
-      <Handle
-        type="target"
-        position={Position.Top}
-        id="target-top"
-        isConnectable={isConnectable}
-        className="opacity-0 pointer-events-none"
-      />
-      <Handle
-        type="target"
-        position={Position.Right}
-        id="target-right"
-        isConnectable={isConnectable}
-        className="opacity-0 pointer-events-none"
-      />
-      <Handle
-        type="target"
-        position={Position.Bottom}
-        id="target-bottom"
-        isConnectable={isConnectable}
-        className="opacity-0 pointer-events-none"
-      />
-      <Handle
-        type="target"
-        position={Position.Left}
-        id="target-left"
-        isConnectable={isConnectable}
-        className="opacity-0 pointer-events-none"
-      />
+      <Handle type="source" position={Position.Top} id="top" className={sourceHandleClass} />
+      <Handle type="source" position={Position.Right} id="right" className={sourceHandleClass} />
+      <Handle type="source" position={Position.Bottom} id="bottom" className={sourceHandleClass} />
+      <Handle type="source" position={Position.Left} id="left" className={sourceHandleClass} />
 
-      {/* Inner content div - centered and scaled */}
+      <Handle type="target" position={Position.Top} id="target-top" className={targetHandleClass} />
+      <Handle type="target" position={Position.Right} id="target-right" className={targetHandleClass} />
+      <Handle type="target" position={Position.Bottom} id="target-bottom" className={targetHandleClass} />
+      <Handle type="target" position={Position.Left} id="target-left" className={targetHandleClass} />
+
       <div
-        ref={contentRef}
-        className="custom-node"
-        style={{
-          position: 'absolute',
-          top: '50%',
-          left: '50%',
-          transform: `translate(-50%, -50%) scale(${scale})`,
-          transformOrigin: 'center center',
-          width: baseWidth,
-          color: textColor,
-          border: selected
-            ? '3px solid #1a73e8'
-            : borderStyle,
-          borderRadius: data.borderRadius || '3px',
-          fontSize: data.fontSize || '12px',
-          fontWeight,
-          whiteSpace: data.whiteSpace || 'normal',
-          boxShadow: selected
-            ? '0 0 0 2px rgba(26, 115, 232, 0.2), 0 4px 12px rgba(0, 0, 0, 0.15)'
-            : data.boxShadow || 'none',
-          transition: 'color 300ms ease-out, font-weight 300ms ease-out, transform 300ms ease-out',
-        }}
+        className={`
+          relative rounded-xl px-3.5 py-2.5 min-w-[140px] max-w-[220px]
+          transition-all duration-200 ease-out cursor-pointer select-none
+          ${isSelected
+            ? 'bg-[#f7f3ed]/95 dark:bg-[#2b2926]/92 shadow-lg shadow-primary/10 ring-2 ring-primary/30 scale-105'
+            : isNeighbor
+              ? 'bg-[#f7f3ed]/92 dark:bg-[#2b2926]/88 shadow-md'
+              : isDistant
+                ? 'bg-[#ece5db]/55 dark:bg-[#24211e]/55 shadow-none'
+                : 'bg-[#f7f3ed]/92 dark:bg-[#2b2926]/88 shadow-sm hover:shadow-md hover:-translate-y-px'
+          }
+        `}
       >
-        {/* Flexbox container with drag handle and content */}
-        <div className="flex h-full">
-          {/* First child: Drag Handle - fixed width */}
-          <div
-            className="group/handle flex items-center justify-center cursor-move hover:brightness-[0.85] transition-[filter] duration-200 w-6 shrink-0"
-            style={{
-              background,
-              borderTopLeftRadius: data.borderRadius || '3px',
-              borderBottomLeftRadius: data.borderRadius || '3px',
-            }}
-          >
-            <div className="flex flex-col gap-0.5">
-              <div className="w-[3px] h-[3px] bg-black/30 rounded-full transition-[width] duration-500 ease-in-out group-hover/handle:w-[15px]" />
-              <div className="w-[3px] h-[3px] bg-black/30 rounded-full transition-[width] duration-500 ease-in-out group-hover/handle:w-[15px]" />
-              <div className="w-[3px] h-[3px] bg-black/30 rounded-full transition-[width] duration-500 ease-in-out group-hover/handle:w-[15px]" />
-            </div>
-          </div>
+        <div
+          className="absolute top-0 left-3 right-3 h-[2px] rounded-full opacity-80"
+          style={{ backgroundColor: entityColor }}
+        />
 
-          {/* Second child: Content - takes remaining space */}
-          <div
-            className="nodrag text-left flex-1 cursor-default"
-            style={{
-              padding: data.padding || '10px',
-              background,
-              borderTopRightRadius: data.borderRadius || '3px',
-              borderBottomRightRadius: data.borderRadius || '3px',
-            }}
+        <div className="mt-1">
+          {isEditing ? (
+            <input
+              ref={inputRef}
+              value={editValue}
+              onChange={(e) => setEditValue(e.target.value)}
+              onBlur={commitEdit}
+              onKeyDown={handleKeyDown}
+              aria-label={`Rename ${title}`}
+              className="nodrag nopan w-full bg-transparent border-b-2 border-primary/60 py-0.5 px-0 text-[13px] font-semibold tracking-[-0.015em] text-foreground outline-none"
+              style={{ caretColor: entityColor }}
+            />
+          ) : (
+            <p className={`truncate text-[13px] font-semibold leading-snug tracking-[-0.015em] ${isDistant ? 'text-muted-foreground' : 'text-foreground'}`}>
+              {title}
+            </p>
+          )}
+        </div>
+
+        <div className="mt-1.5">
+          <span
+            className="inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-[0.12em] text-white/90"
+            style={{ backgroundColor: entityColor }}
           >
-            {data.label}
-          </div>
+            {entityType}
+          </span>
         </div>
       </div>
     </div>
   );
-}
+});

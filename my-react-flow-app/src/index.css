@@ -118,110 +118,131 @@
   --distant-node-background-color: rgb(240, 240, 240);
   --distant-node-border-color: rgb(200, 200, 200);
   --distant-edge-color: rgb(230, 230, 230);
+  --scrollbar-track: #ede9e3;
+  --scrollbar-thumb: #b7aea3;
+  --scrollbar-thumb-hover: #9f9588;
 }
 
 /* Wiki-link styling - base styles */
 .wiki-link {
-  /* Default blue color (fallback when no entity type) */
-  color: #2563eb;
-  background-color: rgba(37, 99, 235, 0.08);
-  text-decoration-color: rgba(37, 99, 235, 0.25);
-  
+  --wiki-link-color: #2563eb;
+  --wiki-link-tint: rgba(37, 99, 235, 0.12);
+  --wiki-link-line: rgba(37, 99, 235, 0.28);
+
+  color: var(--wiki-link-color);
+  background-image: linear-gradient(
+    to top,
+    var(--wiki-link-tint) 0%,
+    var(--wiki-link-tint) 30%,
+    transparent 30%,
+    transparent 100%
+  );
+  box-shadow: inset 0 -1px 0 0 var(--wiki-link-line);
+
   /* Non-color styles with !important to ensure consistency */
-  text-decoration: underline !important;
-  text-decoration-thickness: 0.5px !important;
-  text-underline-offset: 3px !important;
+  text-decoration: none !important;
   font-weight: inherit !important;
   cursor: pointer !important;
   font-family: 'Source Serif 4', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif !important;
-  padding: 2px 4px !important;
-  border-radius: 3px !important;
+  padding: 0 0.08em !important;
+  border-radius: 2px !important;
   display: inline !important;
+  transition:
+    color 150ms ease,
+    box-shadow 150ms ease,
+    background-size 150ms ease,
+    filter 150ms ease;
 }
 
 .wiki-link:hover {
-  filter: brightness(0.85);
+  filter: brightness(1.03);
+  box-shadow: inset 0 -2px 0 0 var(--wiki-link-line);
 }
 
 /* Entity type color overrides - musician (green) */
 .wiki-link[data-entity-type="musician"] {
-  color: #4CAF50;
-  background-color: rgba(76, 175, 80, 0.12);
-  text-decoration-color: rgba(76, 175, 80, 0.35);
+  --wiki-link-color: #4CAF50;
+  --wiki-link-tint: rgba(76, 175, 80, 0.12);
+  --wiki-link-line: rgba(76, 175, 80, 0.34);
 }
 
 /* Entity type color overrides - band (orange-red) */
 .wiki-link[data-entity-type="band"] {
-  color: #FF5722;
-  background-color: rgba(255, 87, 34, 0.12);
-  text-decoration-color: rgba(255, 87, 34, 0.35);
+  --wiki-link-color: #FF5722;
+  --wiki-link-tint: rgba(255, 87, 34, 0.12);
+  --wiki-link-line: rgba(255, 87, 34, 0.34);
 }
 
 /* Entity type color overrides - song (blue) */
 .wiki-link[data-entity-type="song"] {
-  color: #2196F3;
-  background-color: rgba(33, 150, 243, 0.12);
-  text-decoration-color: rgba(33, 150, 243, 0.35);
+  --wiki-link-color: #2196F3;
+  --wiki-link-tint: rgba(33, 150, 243, 0.12);
+  --wiki-link-line: rgba(33, 150, 243, 0.34);
 }
 
 /* Entity type color overrides - genre (purple) */
 .wiki-link[data-entity-type="genre"] {
-  color: #9C27B0;
-  background-color: rgba(156, 39, 176, 0.12);
-  text-decoration-color: rgba(156, 39, 176, 0.35);
+  --wiki-link-color: #9C27B0;
+  --wiki-link-tint: rgba(156, 39, 176, 0.12);
+  --wiki-link-line: rgba(156, 39, 176, 0.34);
 }
 
 /* Entity type color overrides - instrument (orange) */
 .wiki-link[data-entity-type="instrument"] {
-  color: #FF9800;
-  background-color: rgba(255, 152, 0, 0.12);
-  text-decoration-color: rgba(255, 152, 0, 0.35);
+  --wiki-link-color: #FF9800;
+  --wiki-link-tint: rgba(255, 152, 0, 0.12);
+  --wiki-link-line: rgba(255, 152, 0, 0.34);
 }
 
 /* Entity type color overrides - nugget (gray-blue) */
 .wiki-link[data-entity-type="nugget"] {
-  color: #607D8B;
-  background-color: rgba(96, 125, 139, 0.12);
-  text-decoration-color: rgba(96, 125, 139, 0.35);
+  --wiki-link-color: #607D8B;
+  --wiki-link-tint: rgba(96, 125, 139, 0.12);
+  --wiki-link-line: rgba(96, 125, 139, 0.34);
 }
 
 .dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
+  --background: oklch(0.11 0.02 264);
+  --foreground: oklch(0.95 0.005 250);
+  --card: oklch(0.17 0.025 264);
+  --card-foreground: oklch(0.95 0.005 250);
+  --popover: oklch(0.17 0.025 264);
+  --popover-foreground: oklch(0.95 0.005 250);
+  --primary: oklch(0.72 0.15 250);
+  --primary-foreground: oklch(0.13 0.03 264);
+  --secondary: oklch(0.22 0.03 260);
+  --secondary-foreground: oklch(0.95 0.005 250);
+  --muted: oklch(0.22 0.03 260);
+  --muted-foreground: oklch(0.65 0.03 257);
+  --accent: oklch(0.22 0.03 260);
+  --accent-foreground: oklch(0.95 0.005 250);
+  --destructive: oklch(0.65 0.2 22);
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.72 0.15 250);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --sidebar: oklch(0.15 0.025 264);
+  --sidebar-foreground: oklch(0.95 0.005 250);
+  --sidebar-primary: oklch(0.72 0.15 250);
+  --sidebar-primary-foreground: oklch(0.95 0.005 250);
+  --sidebar-accent: oklch(0.22 0.03 260);
+  --sidebar-accent-foreground: oklch(0.95 0.005 250);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.72 0.15 250);
+  --scrollbar-track: #262420;
+  --scrollbar-thumb: #5a5550;
+  --scrollbar-thumb-hover: #706a64;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
   html, body {
     @apply m-0 p-0;
@@ -235,5 +256,28 @@
     @apply m-0 p-0;
     width: 100%;
     height: 100%;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+    border: 2px solid var(--scrollbar-track);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: var(--scrollbar-track);
   }
 }

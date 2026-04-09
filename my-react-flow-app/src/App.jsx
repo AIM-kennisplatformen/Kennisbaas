@@ -1,816 +1,583 @@
-import { useState, useCallback, useEffect } from 'react';
-import { ReactFlow, ReactFlowProvider, applyNodeChanges, applyEdgeChanges, addEdge, useReactFlow } from '@xyflow/react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  Background,
+} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './App.css';
-import { Button } from './components/ui/button';
 import { CustomNode } from './components/CustomNode';
+import { CustomEdge } from './components/CustomEdge';
+import { ConnectionDialog } from './components/ConnectionDialog';
+import { CreateNodeDialog } from './components/CreateNodeDialog';
+import { GraphContextMenu } from './components/GraphContextMenu';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
-import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
+import { loadWikiContent } from './utils/wikiLoader';
 import { applyFcoseLayout } from './utils/cytoscapeLayout';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { KnowledgeGraphProvider, useKnowledgeGraph } from './contexts/KnowledgeGraphContext';
+import { getEntityColor } from './utils/colorUtils';
 
-// Helper function to calculate which handles to connect to based on shortest distance
-function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80, sourceScale = 1, targetScale = 1) {
-  // Apply scale to node dimensions for visual accuracy
-  const scaledSourceWidth = nodeWidth * sourceScale;
-  const scaledSourceHeight = nodeHeight * sourceScale;
-  const scaledTargetWidth = nodeWidth * targetScale;
-  const scaledTargetHeight = nodeHeight * targetScale;
-  
-  // Define handle positions relative to node center
-  const sourceHandles = {
-    top: { x: sourceX, y: sourceY - scaledSourceHeight / 2, name: 'top' },
-    bottom: { x: sourceX, y: sourceY + scaledSourceHeight / 2, name: 'bottom' },
-    left: { x: sourceX - scaledSourceWidth / 2, y: sourceY, name: 'left' },
-    right: { x: sourceX + scaledSourceWidth / 2, y: sourceY, name: 'right' },
-  };
-  
-  const targetHandles = {
-    top: { x: targetX, y: targetY - scaledTargetHeight / 2, name: 'target-top' },
-    bottom: { x: targetX, y: targetY + scaledTargetHeight / 2, name: 'target-bottom' },
-    left: { x: targetX - scaledTargetWidth / 2, y: targetY, name: 'target-left' },
-    right: { x: targetX + scaledTargetWidth / 2, y: targetY, name: 'target-right' },
-  };
-  
-  // Find the pair of handles with the shortest distance
-  let minDistance = Infinity;
-  let bestSourceHandle = 'right';
-  let bestTargetHandle = 'target-left';
-  
-  Object.values(sourceHandles).forEach(sourceHandle => {
-    Object.values(targetHandles).forEach(targetHandle => {
-      const dx = targetHandle.x - sourceHandle.x;
-      const dy = targetHandle.y - sourceHandle.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-      
-      if (distance < minDistance) {
-        minDistance = distance;
-        bestSourceHandle = sourceHandle.name;
-        bestTargetHandle = targetHandle.name;
-      }
-    });
-  });
-  
-  return { sourceHandle: bestSourceHandle, targetHandle: bestTargetHandle };
+const nodeTypes = { custom: CustomNode };
+const edgeTypes = { custom: CustomEdge };
+const DEMAND_LOGO_EXPANDED_STORAGE_KEY = 'knowledge-graph:demand-logo-expanded';
+
+function getStoredDemandLogoExpanded() {
+  if (typeof window === 'undefined') return true;
+  const saved = window.localStorage.getItem(DEMAND_LOGO_EXPANDED_STORAGE_KEY);
+  return saved === null ? true : saved === 'true';
 }
 
-// Helper function to calculate viewport for selected node and its neighbors
-function calculateViewportForSelection(selectedNode, allNodes, allEdges, currentViewport, windowWidth, windowHeight) {
-  const NODE_WIDTH = 160;
-  const NODE_HEIGHT = 80;
-  const MARGIN = 40; // Margin from edges of the graph area
-  
-  // Find immediate neighbors (distance 1)
-  const neighborIds = new Set();
-  allEdges.forEach(edge => {
-    if (edge.source === selectedNode.id) {
-      neighborIds.add(edge.target);
-    } else if (edge.target === selectedNode.id) {
-      neighborIds.add(edge.source);
-    }
-  });
-  
-  // Get all nodes in the bounding box (selected + neighbors)
-  const boundingBoxNodes = allNodes.filter(
-    node => node.id === selectedNode.id || neighborIds.has(node.id)
-  );
-  
-  if (boundingBoxNodes.length === 0) {
-    return currentViewport;
-  }
-  
-  // Calculate bounding box of selected node and neighbors
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  boundingBoxNodes.forEach(node => {
-    const nodeLeft = node.position.x;
-    const nodeRight = node.position.x + NODE_WIDTH;
-    const nodeTop = node.position.y;
-    const nodeBottom = node.position.y + NODE_HEIGHT;
-    
-    minX = Math.min(minX, nodeLeft);
-    minY = Math.min(minY, nodeTop);
-    maxX = Math.max(maxX, nodeRight);
-    maxY = Math.max(maxY, nodeBottom);
-  });
-  
-  // Bounding box dimensions in world coordinates
-  const bbWidth = maxX - minX;
-  const bbHeight = maxY - minY;
-  const bbCenterX = (minX + maxX) / 2;
-  const bbCenterY = (minY + maxY) / 2;
-  
-  // Calculate the graph area (right half of window)
-  const graphAreaLeft = windowWidth / 2;
-  const graphAreaWidth = windowWidth / 2;
-  const graphAreaHeight = windowHeight;
-  
-  // Check if there are nodes outside the bounding box in each direction
-  let hasNodesLeft = false, hasNodesRight = false, hasNodesTop = false, hasNodesBottom = false;
-  allNodes.forEach(node => {
-    if (boundingBoxNodes.some(bn => bn.id === node.id)) return; // Skip nodes in bounding box
-    
-    const nodeCenterX = node.position.x + NODE_WIDTH / 2;
-    const nodeCenterY = node.position.y + NODE_HEIGHT / 2;
-    
-    if (nodeCenterX < minX) hasNodesLeft = true;
-    if (nodeCenterX > maxX) hasNodesRight = true;
-    if (nodeCenterY < minY) hasNodesTop = true;
-    if (nodeCenterY > maxY) hasNodesBottom = true;
-  });
-  
-  // Calculate required zoom to fit bounding box in graph area (with margin)
-  const availableWidth = graphAreaWidth - 2 * MARGIN;
-  const availableHeight = graphAreaHeight - 2 * MARGIN;
-  
-  const zoomToFitWidth = availableWidth / bbWidth;
-  const zoomToFitHeight = availableHeight / bbHeight;
-  const zoomToFit = Math.min(zoomToFitWidth, zoomToFitHeight);
-  
-  // Only zoom out if needed, never zoom in
-  const newZoom = Math.min(currentViewport.zoom, zoomToFit);
-  
-  // Calculate bounding box size in screen coordinates at new zoom
-  const bbScreenWidth = bbWidth * newZoom;
-  const bbScreenHeight = bbHeight * newZoom;
-  
-  // Default: center the bounding box in the graph area
-  let targetScreenX = graphAreaLeft + graphAreaWidth / 2;
-  let targetScreenY = graphAreaHeight / 2;
-  
-  // Adjust position based on whether there are nodes outside the bounding box
-  // If no nodes to the right but nodes to the left, align to right edge
-  if (!hasNodesRight && hasNodesLeft) {
-    targetScreenX = graphAreaLeft + graphAreaWidth - MARGIN - bbScreenWidth / 2;
-  }
-  // If no nodes to the left but nodes to the right, align to left edge
-  else if (!hasNodesLeft && hasNodesRight) {
-    targetScreenX = graphAreaLeft + MARGIN + bbScreenWidth / 2;
-  }
-  
-  // If no nodes below but nodes above, align to bottom edge
-  if (!hasNodesBottom && hasNodesTop) {
-    targetScreenY = graphAreaHeight - MARGIN - bbScreenHeight / 2;
-  }
-  // If no nodes above but nodes below, align to top edge
-  else if (!hasNodesTop && hasNodesBottom) {
-    targetScreenY = MARGIN + bbScreenHeight / 2;
-  }
-  
-  // Calculate viewport position
-  // Formula: screenPos = worldPos * zoom + viewportPos
-  // Therefore: viewportPos = screenPos - (worldPos * zoom)
-  const newViewportX = targetScreenX - (bbCenterX * newZoom);
-  const newViewportY = targetScreenY - (bbCenterY * newZoom);
-  
-  return { x: newViewportX, y: newViewportY, zoom: newZoom };
-}
 
-function FlowContent({ data }) {
-  const [nodes, setNodes] = useState([]);
-  const [edges, setEdges] = useState([]);
-  const [draggingNodeId, setDraggingNodeId] = useState(null);
-  const [selectedNode, setSelectedNode] = useState(null);
+function FlowContent() {
+  const {
+    entities,
+    relationships,
+    getEntityById,
+    addEntity,
+    updateEntity,
+    deleteEntity,
+    addRelationship,
+    reconnectRelationship,
+  } = useKnowledgeGraph();
+
+  const [nodePositions, setNodePositions] = useState({});
+  const [selectedNodeId, setSelectedNodeId] = useState(null);
   const [wikiContent, setWikiContent] = useState('');
-  const { setViewport, getViewport, updateNodeInternals } = useReactFlow();
-  const { entities } = useKnowledgeGraph();
-  
-  // Convert knowledge graph data to React Flow nodes and edges
-  useEffect(() => {
-    // Use entities from context instead of raw data props for nodes
-    // But we still need edges from data props as they aren't in context yet (or we could add them)
-    // For now, let's use the entities from context which might be updated
-    
-    if (!entities || entities.length === 0 || !data || !data.allEdges) return;
-    
-    const newNodes = [];
-    const newEdges = [];
-    
-    // Helper function to get emoji and color based on entity type
-    const getEntityStyle = (type) => {
-      switch (type) {
-        case 'musician':
-          return { emoji: '👤', color: '#4CAF50', bgColor: '#E8F5E9' };
-        case 'band':
-          return { emoji: '🎸', color: '#FF5722', bgColor: '#FFEBE9' };
-        case 'song':
-          return { emoji: '🎵', color: '#2196F3', bgColor: '#E3F2FD' };
-        case 'genre':
-          return { emoji: '🎼', color: '#9C27B0', bgColor: '#F3E5F5' };
-        case 'instrument':
-          return { emoji: '🎹', color: '#FF9800', bgColor: '#FFF3E0' };
-        default:
-          return { emoji: '⭐', color: '#607D8B', bgColor: '#ECEFF1' };
-      }
-    };
-    
-    // Create nodes from all entities with placeholder positioning
-    const nodeMap = new Map();
-    
-    // Use entities from context
-    entities.forEach((node) => {
-      const style = getEntityStyle(node.type);
-      
-      // Check if node already exists in current state to preserve position
-      const existingNode = nodes.find(n => n.id === String(node.id));
-      const position = existingNode ? existingNode.position : { x: 0, y: 0 };
-      
-      const reactFlowNode = {
-        id: String(node.id),
-        type: 'custom',
-        position: position,
-        data: {
-          label: `${node.title}\n${node.released !== 'N/A' ? `(${node.released})` : ''}`,
-          background: style.bgColor,
-          color: '#333',
-          entityColor: style.color, // Entity type color for distant node text
-          border: `2px solid ${style.color}`,
-          borderRadius: '8px',
-          padding: '8px',
-          fontSize: '12px',
-          width: 160,
-          whiteSpace: 'pre-wrap',
-          boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
-        }
-      };
-      newNodes.push(reactFlowNode);
-      nodeMap.set(reactFlowNode.id, reactFlowNode);
-    });
-    
-    // Create edges from all relationships with smart handle positioning
-    data.allEdges.forEach((edge) => {
-      const sourceNode = nodeMap.get(String(edge.source));
-      const targetNode = nodeMap.get(String(edge.target));
-      
-      if (sourceNode && targetNode) {
-        const { sourceHandle, targetHandle } = getEdgeHandles(
-          sourceNode.position.x,
-          sourceNode.position.y,
-          targetNode.position.x,
-          targetNode.position.y
-        );
-        
-        const reactFlowEdge = {
-          id: String(edge.id),
-          source: String(edge.source),
-          target: String(edge.target),
-          label: edge.label_forward,
-          type: 'default',
-          animated: false,
-          sourceHandle,
-          targetHandle,
-          markerEnd: {
-            type: 'arrowclosed',
-            color: '#999',
-          },
-          style: { stroke: '#999', strokeWidth: 1.5 },
-          labelStyle: {
-            fill: '#666',
-            fontSize: '10px',
-            fontWeight: 'normal',
-          },
-          labelBgStyle: { fill: 'white', fillOpacity: 0.8 },
-        };
-        newEdges.push(reactFlowEdge);
-      }
-    });
-    
-    // Only run layout if nodes don't have positions (initial load)
-    const needsLayout = newNodes.some(n => n.position.x === 0 && n.position.y === 0);
-    
-    if (needsLayout) {
-      // Apply fCoSE layout to get initial positions
-      const fcosePositions = applyFcoseLayout(newNodes, newEdges, {
-        quality: 'proof',
-        nodeSeparation: 200,
-        idealEdgeLength: 300,
-        nodeRepulsion: 50000,
-        gravity: 0.05,
-        gravityRange: 5.0,
-        numIter: 5000,
-        initialEnergyOnIncremental: 0.3,
-        tile: true,
-        tilingPaddingVertical: 20,
-        tilingPaddingHorizontal: 20
-      });
-      
-      // Apply fCoSE positions to nodes
-      const nodesWithPositions = newNodes.map(node => ({
-        ...node,
-        position: fcosePositions[node.id] || node.position
-      }));
-      
-      setNodes(nodesWithPositions);
-    } else {
-      // Just update nodes (e.g. label changes) but keep positions
-      setNodes(newNodes);
-    }
-    
-    setEdges(newEdges);
-    
-  }, [data, entities]);
 
-  // Load wiki content when a node is selected
+  const selectedEntity = selectedNodeId ? getEntityById(selectedNodeId) : null;
+  const selectedEntityTitle = selectedEntity?.title || null;
+
+  // Connection dialog state
+  const [pendingConnection, setPendingConnection] = useState(null);
+  const [connectionDialogOpen, setConnectionDialogOpen] = useState(false);
+
+  // Create node dialog state
+  const [createNodeOpen, setCreateNodeOpen] = useState(false);
+  const [createNodePosition, setCreateNodePosition] = useState({ x: 0, y: 0 });
+  const [createNodeSourceId, setCreateNodeSourceId] = useState(null);
+
+  // Context menu state
+  const [contextMenu, setContextMenu] = useState(null);
+
+  // Dark/light mode
+  const [colorMode, setColorMode] = useState(() => {
+    return 'dark';
+  });
+  const [demandLogoExpanded, setDemandLogoExpanded] = useState(getStoredDemandLogoExpanded);
+
+  const connectingNodeRef = useRef(null);
+  const draggingNodeRef = useRef(null);
+
+  const { screenToFlowPosition, setViewport, getViewport, fitView } = useReactFlow();
+
   useEffect(() => {
-    if (selectedNode) {
-      setWikiContent(''); // Clear previous content
-      loadWikiContent(selectedNode).then(content => {
-        setWikiContent(content);
-      });
+    if (colorMode === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [colorMode]);
+
+  useEffect(() => {
+    window.localStorage.setItem(DEMAND_LOGO_EXPANDED_STORAGE_KEY, String(demandLogoExpanded));
+  }, [demandLogoExpanded]);
+
+  const toggleColorMode = useCallback(() => {
+    setColorMode(prev => prev === 'dark' ? 'light' : 'dark');
+  }, []);
+
+  // --- Project nodes from entities + positions ---
+  const nodes = useMemo(() => {
+    return entities.map((entity) => {
+      const pos = nodePositions[String(entity.id)] || { x: 0, y: 0 };
+      return {
+        id: String(entity.id),
+        type: 'custom',
+        position: pos,
+        data: {
+          label: entity.title,
+          title: entity.title,
+          entityType: entity.type,
+          entityColor: getEntityColor(entity.type),
+          distance: null,
+        },
+      };
+    });
+  }, [entities, nodePositions]);
+
+  // --- Project edges from relationships ---
+  // No handle computation here: CustomEdge uses floating edges (useInternalNode)
+  const edges = useMemo(() => {
+    return relationships.map((rel) => ({
+      id: `rel-${rel.id}`,
+      source: String(rel.sourceId),
+      target: String(rel.targetId),
+      type: 'custom',
+      reconnectable: true,
+      data: {
+        relationshipId: rel.id,
+        labelForward: rel.labelForward,
+        label: rel.labelForward,
+        labelBackward: rel.labelBackward,
+        description: rel.description,
+      },
+      markerEnd: {
+        type: 'arrowclosed',
+        color: 'var(--color-muted-foreground)',
+        width: 16,
+        height: 16,
+      },
+    }));
+  }, [relationships]);
+
+  // BFS distances only depend on graph topology + selection, NOT positions.
+  // Memoized separately so styling memos stay stable during drag.
+  const distances = useMemo(() => {
+    if (!selectedNodeId) return null;
+    const nodeStubs = entities.map(e => ({ id: String(e.id) }));
+    const edgeStubs = relationships.map(r => ({ source: String(r.sourceId), target: String(r.targetId) }));
+    return calculateNodeDistances(selectedNodeId, nodeStubs, edgeStubs);
+  }, [selectedNodeId, entities, relationships]);
+
+  // --- Apply distance-based styling when node is selected ---
+  const styledNodes = useMemo(() => {
+    if (!distances) return nodes;
+    return nodes.map(node => ({
+      ...node,
+      data: { ...node.data, distance: distances.get(node.id) ?? Infinity },
+    }));
+  }, [nodes, distances]);
+
+  const styledEdges = useMemo(() => {
+    if (!distances) return edges;
+    return edges.map(edge => {
+      const srcDist = distances.get(edge.source) ?? Infinity;
+      const tgtDist = distances.get(edge.target) ?? Infinity;
+      const isHighlighted = srcDist === 0 || tgtDist === 0;
+      const isDistant = srcDist > 1 && tgtDist > 1;
+      return {
+        ...edge,
+        data: { ...edge.data, isHighlighted, isDistant },
+        markerEnd: {
+          ...edge.markerEnd,
+          color: isHighlighted ? 'var(--color-primary)' : 'var(--color-muted-foreground)',
+        },
+      };
+    });
+  }, [edges, distances]);
+
+  // --- Initial layout ---
+  useEffect(() => {
+    if (entities.length === 0) return;
+    const needsLayout = Object.keys(nodePositions).length === 0;
+    if (!needsLayout) return;
+
+    const tempNodes = entities.map(e => ({ id: String(e.id), position: { x: 0, y: 0 } }));
+    const tempEdges = relationships.map(r => ({
+      id: `rel-${r.id}`, source: String(r.sourceId), target: String(r.targetId),
+    }));
+    const positions = applyFcoseLayout(tempNodes, tempEdges, {
+      quality: 'proof', nodeSeparation: 200, idealEdgeLength: 300,
+      nodeRepulsion: 50000, gravity: 0.05, gravityRange: 5.0, numIter: 5000,
+    });
+    setNodePositions(positions);
+  }, [entities, relationships]);
+
+  // --- Wiki loading ---
+  useEffect(() => {
+    if (selectedEntity) {
+      setWikiContent('');
+      loadWikiContent(selectedEntity).then(setWikiContent);
     } else {
       setWikiContent('');
     }
-  }, [selectedNode]);
+  }, [selectedNodeId, selectedEntityTitle]);
 
-  // Function to update edge handles based on node positions
-  const updateEdgePositions = useCallback((currentNodes, currentEdges) => {
-    // Create a map for quick node lookup
-    const nodeMap = new Map(currentNodes.map(n => [n.id, n]));
+  // --- Flow animation hook ---
+  const { randomizePositions, applyAvsdfPositions, applyColaPositions, applyFcosePositions, isAnimating } =
+    useFlowAnimation(styledNodes, styledEdges, setNodePositions);
 
-    return currentEdges.map((edge) => {
-      const sourceNode = nodeMap.get(edge.source);
-      const targetNode = nodeMap.get(edge.target);
-      
-      if (!sourceNode || !targetNode) return edge;
+  // --- Handlers ---
 
-      // Use fixed width since scaling is done via CSS transform
-      const { sourceHandle, targetHandle } = getEdgeHandles(
-        sourceNode.position.x,
-        sourceNode.position.y,
-        targetNode.position.x,
-        targetNode.position.y,
-        160, // Fixed width
-        80   // Fixed height
-      );
-
-      return {
-        ...edge,
-        sourceHandle,
-        targetHandle,
-      };
-    });
-  }, []);
-
-  // Update node and edge styling based on selection
-  useEffect(() => {
-    if (selectedNode) {
-      // Calculate distances from selected node
-      const distances = calculateNodeDistances(selectedNode.id, nodes, edges);
-      
-      // Track which nodes will change their scale (for updateNodeInternals)
-      const nodesNeedingUpdate = new Set();
-      
-      // Update nodes with distance information only (no width changes)
-      setNodes(currentNodes => {
-        const updatedNodes = currentNodes.map(node => {
-          const distance = distances.get(node.id) ?? Infinity;
-          const previousDistance = node.data.distance ?? null;
-          
-          // Track if this node's scale will change
-          const wasSelected = previousDistance === 0;
-          const isSelected = distance === 0;
-          if (wasSelected !== isSelected) {
-            nodesNeedingUpdate.add(node.id);
-          }
-          
-          return {
-            ...node,
-            data: {
-              ...node.data,
-              distance,
-            },
-          };
-        });
-        
-        // Update edge styling (positions don't change since we use fixed widths)
-        setEdges(currentEdges => {
-          return currentEdges.map(edge => {
-            const sourceDistance = distances.get(edge.source) ?? Infinity;
-            const targetDistance = distances.get(edge.target) ?? Infinity;
-            
-            // Edge is connected if it connects to the selected node (distance 0)
-            const isConnected = sourceDistance === 0 || targetDistance === 0;
-            
-            // Both nodes are distant (distance > 1)
-            const bothDistant = sourceDistance > 1 && targetDistance > 1;
-            
-            // Determine edge color
-            let strokeColor = '#999'; // default gray
-            if (isConnected) {
-              strokeColor = '#1a73e8'; // blue for connected
-            } else if (bothDistant) {
-              strokeColor = 'var(--distant-edge-color)'; // persimmon/tomato for distant
-            }
-            
-            return {
-              ...edge,
-              animated: false,
-              style: {
-                ...edge.style,
-                stroke: strokeColor,
-                strokeWidth: isConnected ? 2.5 : 1.5,
-              },
-              labelStyle: {
-                ...edge.labelStyle,
-                opacity: bothDistant ? 0 : 1,
-              },
-              labelBgStyle: {
-                ...edge.labelBgStyle,
-                fillOpacity: bothDistant ? 0 : 0.8,
-              },
-            };
-          });
-        });
-        
-        return updatedNodes;
+  const onNodesChange = useCallback((changes) => {
+    const positionChanges = changes.filter(c => c.type === 'position' && c.position);
+    if (positionChanges.length > 0) {
+      setNodePositions(prev => {
+        const next = { ...prev };
+        positionChanges.forEach(c => { next[c.id] = c.position; });
+        return next;
       });
-      
-      // Update React Flow's internal node measurements after state update
-      // This is done outside setNodes to avoid closure issues with updateNodeInternals
-      if (nodesNeedingUpdate.size > 0 && typeof updateNodeInternals === 'function') {
-        setTimeout(() => {
-          nodesNeedingUpdate.forEach(nodeId => {
-            updateNodeInternals(nodeId);
-          });
-        }, 50);
-      }
-    } else {
-      // Track which nodes were selected (for updateNodeInternals)
-      let nodesNeedingUpdate = [];
-      
-      // Reset all nodes to remove distance data
-      setNodes(currentNodes => {
-        const resetNodes = currentNodes.map(node => {
-          // Track if this node was selected before
-          if (node.data.distance === 0) {
-            nodesNeedingUpdate.push(node.id);
-          }
-          
-          return {
-            ...node,
-            data: {
-              ...node.data,
-              distance: null,
-            },
-          };
-        });
-        
-        // Reset edge styling
-        setEdges(currentEdges => {
-          return currentEdges.map(edge => ({
-            ...edge,
-            animated: false,
-            style: {
-              stroke: '#999',
-              strokeWidth: 1.5,
-            },
-            labelStyle: {
-              fill: '#666',
-              fontSize: '10px',
-              fontWeight: 'normal',
-              opacity: 1,
-            },
-            labelBgStyle: {
-              fill: 'white',
-              fillOpacity: 0.8,
-            },
-          }));
-        });
-        
-        return resetNodes;
-      });
-      
-      // Update React Flow's internal node measurements after state update
-      // This is done outside setNodes to avoid closure issues with updateNodeInternals
-      if (nodesNeedingUpdate.length > 0 && typeof updateNodeInternals === 'function') {
-        setTimeout(() => {
-          nodesNeedingUpdate.forEach(nodeId => {
-            updateNodeInternals(nodeId);
-          });
-        }, 50);
+    }
+
+    const selectChanges = changes.filter(c => c.type === 'select');
+    const isDragSelectionNoise =
+      draggingNodeRef.current !== null || (positionChanges.length > 0 && selectChanges.length > 0);
+
+    if (selectChanges.length > 0 && !isDragSelectionNoise) {
+      const selected = selectChanges.find(c => c.selected);
+      if (selected) {
+        setSelectedNodeId(selected.id);
+      } else if (selectChanges.some(c => !c.selected)) {
+        setSelectedNodeId(null);
       }
     }
-  }, [selectedNode, updateEdgePositions, updateNodeInternals]);
+  }, []);
 
-  // Use the custom animation hook
-  const { randomizePositions, applyAvsdfPositions, applyColaPositions, applyFcosePositions, isAnimating } = useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePositions);
-  
-  const onNodesChange = useCallback(
-    (changes) => {
-      setNodes((nodesSnapshot) => {
-        let filteredChanges = changes;
-        
-        // Check change types in this batch
-        const hasPositionChanges = changes.some(change => change.type === 'position');
-        const selectChanges = changes.filter(change => change.type === 'select');
-        const deselectChanges = selectChanges.filter(c => !c.selected);
-        
-        // Detect node selection
-        const selectedChange = selectChanges.find(c => c.selected);
-        if (selectedChange) {
-          const newSelectedNode = nodesSnapshot.find(n => n.id === selectedChange.id);
-          if (newSelectedNode) {
-            // Update selected node state
-            setSelectedNode(newSelectedNode);
-            
-            const currentViewport = getViewport();
-            const windowWidth = window.innerWidth;
-            const windowHeight = window.innerHeight;
-            
-            // Calculate viewport to show selected node and its neighbors
-            const newViewport = calculateViewportForSelection(
-              newSelectedNode,
-              nodesSnapshot,
-              edges,
-              currentViewport,
-              windowWidth,
-              windowHeight
-            );
-            
-            // Apply the viewport change with smooth easing animation
-            setViewport(
-              newViewport,
-              { duration: 500, easing: (t) => t * (2 - t) } // ease-out quad for smooth deceleration
-            );
-          }
-        } else {
-          // Check for deselection (all nodes deselected)
-          const hasDeselect = selectChanges.some(c => !c.selected);
-          const allDeselected = !nodesSnapshot.some(n => n.selected);
-          if (hasDeselect && allDeselected) {
-            setSelectedNode(null);
-          }
-        }
-        
-        // Heuristic: If we get many deselect changes at once (typical when drag starts),
-        // and we have selected nodes, it's likely a drag operation starting
-        const isDragStarting = deselectChanges.length > 10 && nodesSnapshot.some(n => n.selected);
-        
-        // It's a drag operation if:
-        // 1. draggingNodeId is already set, OR
-        // 2. We have position + select changes together, OR
-        // 3. We detect drag starting heuristic
-        const isDragOperation = draggingNodeId || (hasPositionChanges && selectChanges.length > 0) || isDragStarting;
-        
-        if (isDragOperation) {
-          // Filter out all selection changes during drag to preserve selection state
-          filteredChanges = changes.filter((change) => change.type !== 'select');
-        } else {
-          // Not dragging - handle normal selection
-          if (selectChanges.length > 0) {
-            const selectChange = selectChanges.find(c => c.selected);
-            if (selectChange) {
-              // Add deselect changes for all other nodes to ensure single selection
-              const deselectOthers = nodesSnapshot
-                .filter(n => n.id !== selectChange.id && n.selected)
-                .map(n => ({ id: n.id, type: 'select', selected: false }));
-              filteredChanges = [...changes, ...deselectOthers];
-            }
-          }
-        }
-        
-        const updatedNodes = applyNodeChanges(filteredChanges, nodesSnapshot);
-        
-        // Update edge positions when nodes move
-        setEdges((edgesSnapshot) => updateEdgePositions(updatedNodes, edgesSnapshot));
-        
-        return updatedNodes;
+  const onEdgesChange = useCallback(() => {}, []);
+
+  const onConnect = useCallback((params) => {
+    const sourceEntity = getEntityById(params.source);
+    const targetEntity = getEntityById(params.target);
+    if (sourceEntity && targetEntity) {
+      setPendingConnection({
+        sourceId: params.source, targetId: params.target,
+        sourceEntity, targetEntity,
       });
-    },
-    [updateEdgePositions, draggingNodeId],
-  );
-  const onEdgesChange = useCallback(
-    (changes) => setEdges((edgesSnapshot) => applyEdgeChanges(changes, edgesSnapshot)),
-    [],
-  );
-  const onConnect = useCallback(
-    (params) => setEdges((edgesSnapshot) => addEdge(params, edgesSnapshot)),
-    [],
-  );
+      setConnectionDialogOpen(true);
+    }
+  }, [getEntityById]);
 
-  // Track when dragging starts
-  const onNodeDragStart = useCallback((event, node) => {
-    setDraggingNodeId(node.id);
+  const onConnectStart = useCallback((_, { nodeId }) => {
+    connectingNodeRef.current = nodeId;
   }, []);
 
-  // Track when dragging stops
+  const onNodeDragStart = useCallback((_, node) => {
+    draggingNodeRef.current = node.id;
+  }, []);
+
   const onNodeDragStop = useCallback(() => {
-    setDraggingNodeId(null);
+    draggingNodeRef.current = null;
   }, []);
 
+  const onConnectEnd = useCallback((event) => {
+    const sourceId = connectingNodeRef.current;
+    connectingNodeRef.current = null;
 
-  // Layout button handlers
-  const handleColaLayout = useCallback(() => {
-    applyColaPositions();
-  }, [applyColaPositions]);
+    if (!sourceId) return;
 
-  const handleAvsdfLayout = useCallback(() => {
-    applyAvsdfPositions();
-  }, [applyAvsdfPositions]);
+    const targetIsPane = event.target?.classList?.contains('react-flow__pane');
+    if (!targetIsPane) return;
 
-  const handleFcoseLayout = useCallback(() => {
-    applyFcosePositions();
-  }, [applyFcosePositions]);
+    const position = screenToFlowPosition({
+      x: event.clientX,
+      y: event.clientY,
+    });
 
-  const handleRandomLayout = useCallback(() => {
-    randomizePositions();
-  }, [randomizePositions]);
+    setCreateNodePosition(position);
+    setCreateNodeSourceId(sourceId);
+    setCreateNodeOpen(true);
+  }, [screenToFlowPosition]);
+
+  const onReconnect = useCallback((oldEdge, newConnection) => {
+    const relId = oldEdge.data?.relationshipId;
+    if (!relId) return;
+    reconnectRelationship(relId, {
+      newSourceId: newConnection.source,
+      newTargetId: newConnection.target,
+    });
+  }, [reconnectRelationship]);
+
+  const handleConnectionConfirm = useCallback(({ labelForward, labelBackward, description }) => {
+    if (pendingConnection) {
+      addRelationship({
+        sourceId: pendingConnection.sourceId,
+        targetId: pendingConnection.targetId,
+        labelForward, labelBackward, description,
+      });
+    }
+    setPendingConnection(null);
+    setConnectionDialogOpen(false);
+  }, [pendingConnection, addRelationship]);
+
+  const handleConnectionCancel = useCallback(() => {
+    setPendingConnection(null);
+    setConnectionDialogOpen(false);
+  }, []);
+
+  // --- Create node handler ---
+  const handleCreateNodeConfirm = useCallback(({ title, type }) => {
+    const newEntity = addEntity({ title, type });
+    if (!newEntity) return;
+
+    const newId = String(newEntity.id);
+
+    setNodePositions(prev => ({
+      ...prev,
+      [newId]: createNodePosition,
+    }));
+
+    if (createNodeSourceId) {
+      const sourceEntity = getEntityById(createNodeSourceId);
+      if (sourceEntity) {
+        setTimeout(() => {
+          setPendingConnection({
+            sourceId: createNodeSourceId,
+            targetId: newId,
+            sourceEntity,
+            targetEntity: newEntity,
+          });
+          setConnectionDialogOpen(true);
+        }, 100);
+      }
+    }
+
+    setCreateNodeOpen(false);
+    setCreateNodeSourceId(null);
+    setSelectedNodeId(newId);
+  }, [addEntity, createNodePosition, createNodeSourceId, getEntityById]);
+
+  const handleCreateNodeCancel = useCallback(() => {
+    setCreateNodeOpen(false);
+    setCreateNodeSourceId(null);
+  }, []);
+
+  // --- Context menu handlers ---
+  const onNodeContextMenu = useCallback((event, node) => {
+    event.preventDefault();
+    const entity = getEntityById(node.id);
+    setContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      type: 'node',
+      nodeId: node.id,
+      entity,
+    });
+  }, [getEntityById]);
+
+  const onPaneContextMenu = useCallback((event) => {
+    event.preventDefault();
+    const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    setContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      type: 'canvas',
+      flowPosition: position,
+    });
+  }, [screenToFlowPosition]);
+
+  const closeContextMenu = useCallback(() => {
+    setContextMenu(null);
+  }, []);
+
+  const onPaneClick = useCallback(() => {
+    setSelectedNodeId(null);
+    closeContextMenu();
+  }, [closeContextMenu]);
+
+  const handleContextRename = useCallback(() => {
+    if (contextMenu?.nodeId) {
+      window.dispatchEvent(new CustomEvent('graph:rename-node', {
+        detail: { nodeId: contextMenu.nodeId },
+      }));
+    }
+    closeContextMenu();
+  }, [contextMenu, closeContextMenu]);
+
+  const handleContextDelete = useCallback(() => {
+    if (contextMenu?.nodeId) {
+      deleteEntity(contextMenu.nodeId);
+      if (selectedNodeId === contextMenu.nodeId) {
+        setSelectedNodeId(null);
+      }
+    }
+    closeContextMenu();
+  }, [contextMenu, deleteEntity, selectedNodeId, closeContextMenu]);
+
+  const handleContextChangeType = useCallback((newType) => {
+    if (contextMenu?.nodeId) {
+      updateEntity(contextMenu.nodeId, { type: newType });
+    }
+  }, [contextMenu, updateEntity]);
+
+  const handleContextCreateNode = useCallback(() => {
+    if (contextMenu?.type === 'canvas') {
+      setCreateNodePosition(contextMenu.flowPosition);
+      setCreateNodeSourceId(null);
+      setCreateNodeOpen(true);
+    } else if (contextMenu?.type === 'node') {
+      const nodePos = nodePositions[contextMenu.nodeId] || { x: 0, y: 0 };
+      setCreateNodePosition({ x: nodePos.x + 250, y: nodePos.y });
+      setCreateNodeSourceId(contextMenu.nodeId);
+      setCreateNodeOpen(true);
+    }
+    closeContextMenu();
+  }, [contextMenu, nodePositions, closeContextMenu]);
+
+  const handleContextDuplicate = useCallback(() => {
+    if (contextMenu?.entity) {
+      const { title, type, description } = contextMenu.entity;
+      const newEntity = addEntity({
+        title: `${title} (copy)`,
+        type,
+        description,
+      });
+      if (newEntity) {
+        const nodePos = nodePositions[contextMenu.nodeId] || { x: 0, y: 0 };
+        setNodePositions(prev => ({
+          ...prev,
+          [String(newEntity.id)]: { x: nodePos.x + 30, y: nodePos.y + 50 },
+        }));
+        setSelectedNodeId(String(newEntity.id));
+      }
+    }
+    closeContextMenu();
+  }, [contextMenu, addEntity, nodePositions, closeContextMenu]);
 
   const handleClosePanel = useCallback(() => {
-    setSelectedNode(null);
+    setSelectedNodeId(null);
   }, []);
 
-  // Handle fit map button click - deselect nodes and hide panel
   const handleFitMap = useCallback(() => {
-    // Deselect all nodes
-    setNodes(currentNodes =>
-      currentNodes.map(node => ({
-        ...node,
-        selected: false
-      }))
-    );
-    // Hide the editor panel
-    setSelectedNode(null);
-  }, [setNodes]);
+    setSelectedNodeId(null);
+  }, []);
 
-  // Handle wiki link clicks - select node by title
   const handleWikiLinkClick = useCallback((linkText) => {
-    // Find node with matching title (case-insensitive)
-    const targetNode = nodes.find(node => {
-      const nodeTitle = getNodeTitle(node);
-      return nodeTitle.toLowerCase() === linkText.toLowerCase();
-    });
-
-    if (targetNode && targetNode.id !== selectedNode?.id) {
-      // Programmatically select the node by updating nodes
-      setNodes(currentNodes => {
-        return currentNodes.map(n => ({
-          ...n,
-          selected: n.id === targetNode.id
-        }));
-      });
-      // Trigger the selection which will handle viewport animation
-      setSelectedNode(targetNode);
-      
-      const currentViewport = getViewport();
-      const windowWidth = window.innerWidth;
-      const windowHeight = window.innerHeight;
-      
-      // Calculate viewport to show selected node and its neighbors
-      const newViewport = calculateViewportForSelection(
-        targetNode,
-        nodes,
-        edges,
-        currentViewport,
-        windowWidth,
-        windowHeight
-      );
-      
-      setViewport(
-        newViewport,
-        { duration: 500, easing: (t) => t * (2 - t) }
-      );
+    const target = entities.find(e => e.title.toLowerCase() === linkText.toLowerCase());
+    if (target && String(target.id) !== selectedNodeId) {
+      setSelectedNodeId(String(target.id));
     }
-  }, [nodes, edges, selectedNode, getViewport, setViewport, setNodes]);
+  }, [entities, selectedNodeId]);
+
+  const onMoveStart = useCallback(() => {
+    if (contextMenu) setContextMenu(null);
+  }, [contextMenu]);
 
   return (
-    <div style={{
-      width: '100vw',
-      height: '100vh',
-      display: 'flex',
-      flexDirection: 'column',
-      backgroundColor: '#f5f5f5',
-    }}>
-      {/* Header - hidden but preserved for future use */}
-      <div style={{
-        padding: '10px',
-        background: '#333',
-        color: 'white',
-        display: 'none', // Hidden
-        alignItems: 'center',
-        gap: '10px',
-        justifyContent: 'space-between'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <h1 style={{ margin: 0, fontSize: '20px' }}>Music Knowledge Graph</h1>
-          {nodes.length > 0 && (
-            <span style={{ fontSize: '14px' }}>
-              {nodes.length} entities • {edges.length} relationships
-            </span>
-          )}
-        </div>
-        {nodes.length > 0 && (
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-            <Button onClick={handleFcoseLayout} variant="default" disabled={isAnimating}>
-              ⚡ {isAnimating ? 'Animating...' : 'fCoSE Layout'}
-            </Button>
-            <Button onClick={handleColaLayout} variant="default" disabled={isAnimating}>
-              🌐 {isAnimating ? 'Animating...' : 'Cola Layout'}
-            </Button>
-            <Button onClick={handleAvsdfLayout} variant="default" disabled={isAnimating}>
-              🔄 {isAnimating ? 'Animating...' : 'AVSDF Layout'}
-            </Button>
-            <Button onClick={handleRandomLayout} variant="secondary" disabled={isAnimating}>
-              🎲 {isAnimating ? 'Animating...' : 'Randomize Layout'}
-            </Button>
-          </div>
-        )}
-      </div>
-      <div style={{ flex: 1, position: 'relative' }}>
-        {/* Detail Panel Overlay */}
-        {selectedNode && (
+    <div className="w-screen h-screen flex flex-col bg-background">
+      <div className="flex-1 relative">
+        {/* Inspector Panel */}
+        {selectedEntity && (
           <DetailPanel
-            key={selectedNode.id}
-            nodeTitle={getNodeTitle(selectedNode)}
+            key={selectedNodeId}
+            nodeTitle={selectedEntity.title}
             wikiContent={wikiContent}
             onClose={handleClosePanel}
             onWikiLinkClick={handleWikiLinkClick}
-            nodeId={selectedNode.id}
-            nodePosition={selectedNode.position}
+            nodeId={selectedNodeId}
+            nodePosition={nodePositions[selectedNodeId]}
             viewport={getViewport()}
           />
         )}
-        
-        {/* Floating Button Bar - positioned over the graph area (right half) */}
+
+        <button
+          type="button"
+          onClick={() => setDemandLogoExpanded(prev => !prev)}
+          className="absolute right-8 top-7 z-[5] select-none rounded-md transition-opacity hover:opacity-100"
+          aria-label={demandLogoExpanded ? 'Hide Demand logo' : 'Show Demand logo'}
+          title={demandLogoExpanded ? 'Hide Demand logo' : 'Show Demand logo'}
+        >
+          <img
+            src="/brand/demand-logo.png"
+            alt="Demand"
+            className={`h-auto transition-all duration-200 ${
+              demandLogoExpanded
+                ? 'w-[148px] opacity-[0.18] saturate-[0.94] dark:opacity-[0.16] dark:grayscale dark:invert dark:sepia-[0.1] dark:brightness-[0.86] dark:contrast-[0.92]'
+                : 'w-[34px] opacity-[0.11] saturate-[0.78] dark:opacity-[0.12] dark:grayscale dark:invert dark:sepia-[0.1] dark:brightness-[0.82] dark:contrast-[0.9]'
+            }`}
+          />
+        </button>
+
+        {/* Floating Controls */}
         <FloatingButtonBar
-          onFcoseLayout={handleFcoseLayout}
-          onColaLayout={handleColaLayout}
-          onAvsdfLayout={handleAvsdfLayout}
-          onRandomLayout={handleRandomLayout}
+          onFcoseLayout={applyFcosePositions}
+          onColaLayout={applyColaPositions}
+          onAvsdfLayout={applyAvsdfPositions}
+          onRandomLayout={randomizePositions}
           onFitMap={handleFitMap}
           isAnimating={isAnimating}
+          colorMode={colorMode}
+          onToggleColorMode={toggleColorMode}
         />
-        
+
+        {/* Canvas */}
         <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={{ custom: CustomNode }}
+          nodes={styledNodes}
+          edges={styledEdges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
+          onConnectStart={onConnectStart}
+          onConnectEnd={onConnectEnd}
+          onReconnect={onReconnect}
           onNodeDragStart={onNodeDragStart}
           onNodeDragStop={onNodeDragStop}
+          onPaneClick={onPaneClick}
+          onNodeContextMenu={onNodeContextMenu}
+          onPaneContextMenu={onPaneContextMenu}
+          onMoveStart={onMoveStart}
           selectNodesOnDrag={false}
+          connectionLineType="bezier"
+          connectionLineStyle={{
+            stroke: 'var(--color-primary)',
+            strokeWidth: 2,
+            strokeDasharray: '6 3',
+            opacity: 0.6,
+          }}
           fitView
-          attributionPosition="bottom-left"
+          colorMode={colorMode}
           proOptions={{ hideAttribution: true }}
+          defaultEdgeOptions={{ type: 'custom' }}
+        >
+          <Background
+            variant="dots"
+            gap={24}
+            size={1}
+            color="var(--color-muted-foreground)"
+            style={{ opacity: 0.15 }}
+          />
+        </ReactFlow>
+
+        {/* Context Menu */}
+        {contextMenu && (
+          <GraphContextMenu
+            x={contextMenu.x}
+            y={contextMenu.y}
+            type={contextMenu.type}
+            entity={contextMenu.entity}
+            onClose={closeContextMenu}
+            onRename={handleContextRename}
+            onDelete={handleContextDelete}
+            onChangeType={handleContextChangeType}
+            onCreateNode={handleContextCreateNode}
+            onDuplicate={handleContextDuplicate}
+          />
+        )}
+
+        {/* Connection Dialog */}
+        <ConnectionDialog
+          open={connectionDialogOpen}
+          onOpenChange={setConnectionDialogOpen}
+          sourceEntity={pendingConnection?.sourceEntity}
+          targetEntity={pendingConnection?.targetEntity}
+          onConfirm={handleConnectionConfirm}
+          onCancel={handleConnectionCancel}
         />
-      </div>
-      {/* Footer - hidden but preserved for future use */}
-      <div style={{
-        padding: '10px',
-        background: '#333',
-        color: 'white',
-        fontSize: '12px',
-        display: 'none', // Hidden
-        gap: '20px'
-      }}>
-        <span>👤 Musician</span>
-        <span>👥 Collaborators</span>
-        <span>🎸 Bands</span>
-        <span>🎵 Songs</span>
-        <span>🎹 Instruments</span>
-        <span>🎼 Genres</span>
+
+        {/* Create Node Dialog */}
+        <CreateNodeDialog
+          open={createNodeOpen}
+          onOpenChange={setCreateNodeOpen}
+          onConfirm={handleCreateNodeConfirm}
+          onCancel={handleCreateNodeCancel}
+          sourceEntity={createNodeSourceId ? getEntityById(createNodeSourceId) : null}
+        />
       </div>
     </div>
   );
 }
 
-export default function App({ data }) {
-  // Transform data structure to match what KnowledgeGraphProvider expects
-  // The provider expects { nuggets: [], relationships: [] }
-  // The incoming data seems to be { allNodes: [], allEdges: [] } based on FlowContent usage
-  // Let's check example-data.json structure again.
-  // Ah, example-data.json has { nuggets: [], relationships: [] }
-  // But FlowContent was using data.allNodes.
-  // It seems main.jsx might be transforming it or passing it differently.
-  // Let's assume data passed to App matches example-data.json structure for the Provider,
-  // but we need to adapt it if it's different.
-  
-  // Looking at FlowContent, it uses data.allNodes.
-  // Let's normalize the data for the provider.
-  
-  const providerData = {
-    nuggets: data.nuggets || data.allNodes || [],
-    relationships: data.relationships || data.allEdges || []
-  };
-
-  // We also need to ensure FlowContent receives the right structure for edges
-  // FlowContent uses data.allEdges
-  const flowContentData = {
-    ...data,
-    allNodes: providerData.nuggets,
-    allEdges: providerData.relationships
-  };
-
+export default function App({ initialData }) {
   return (
-    <KnowledgeGraphProvider initialData={providerData}>
+    <KnowledgeGraphProvider initialData={initialData}>
       <ReactFlowProvider>
-        <FlowContent data={flowContentData} />
+        <FlowContent />
       </ReactFlowProvider>
     </KnowledgeGraphProvider>
   );
 }
-

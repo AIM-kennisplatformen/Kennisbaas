@@ -2,22 +2,11 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { applyAvsdfLayout, applyColaLayout, applyFcoseLayout } from '../utils/cytoscapeLayout';
 
-/**
- * Calculate the viewport needed to fit all nodes with given positions
- * @param {Array} positions - Array of {x, y} positions
- * @param {number} viewportWidth - Width of the viewport container
- * @param {number} viewportHeight - Height of the viewport container
- * @param {number} padding - Padding around the nodes (as a fraction, e.g., 0.1 = 10%)
- * @param {number} nodeWidth - Width of each node
- * @param {number} nodeHeight - Height of each node
- * @returns {Object} - { x, y, zoom } viewport settings
- */
 function calculateFitViewport(positions, viewportWidth, viewportHeight, padding = 0.1, nodeWidth = 160, nodeHeight = 80) {
   if (!positions || positions.length === 0) {
     return { x: 0, y: 0, zoom: 1 };
   }
 
-  // Calculate bounding box of all node positions
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   positions.forEach(pos => {
     if (pos) {
@@ -28,7 +17,6 @@ function calculateFitViewport(positions, viewportWidth, viewportHeight, padding 
     }
   });
 
-  // Add padding
   const paddingX = (maxX - minX) * padding;
   const paddingY = (maxY - minY) * padding;
   minX -= paddingX;
@@ -39,12 +27,10 @@ function calculateFitViewport(positions, viewportWidth, viewportHeight, padding 
   const contentWidth = maxX - minX;
   const contentHeight = maxY - minY;
 
-  // Calculate zoom to fit
   const zoomX = viewportWidth / contentWidth;
   const zoomY = viewportHeight / contentHeight;
-  const zoom = Math.min(zoomX, zoomY, 1); // Don't zoom in beyond 1
+  const zoom = Math.min(zoomX, zoomY, 1);
 
-  // Calculate viewport position to center the content
   const centerX = (minX + maxX) / 2;
   const centerY = (minY + maxY) / 2;
   const x = viewportWidth / 2 - centerX * zoom;
@@ -54,395 +40,123 @@ function calculateFitViewport(positions, viewportWidth, viewportHeight, padding 
 }
 
 /**
- * Custom hook to handle node position animations in React Flow
- * @param {Array} nodes - Current nodes array
- * @param {Array} edges - Current edges array
- * @param {Function} setNodes - Function to update nodes
- * @param {Function} setEdges - Function to update edges
- * @param {Function} updateEdgePositions - Function to update edge positions based on node positions
- * @returns {Object} - Animation controls and state
+ * Animation hook that works with position-based state management.
+ * @param {Array} nodes - Current React Flow nodes (for reading IDs and positions)
+ * @param {Array} edges - Current edges (for layout algorithms)
+ * @param {Function} setNodePositions - Updates position map: setNodePositions(prev => ({ ...prev, ...newPositions }))
  */
-export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePositions) {
+export function useFlowAnimation(nodes, edges, setNodePositions) {
   const { setViewport, getViewport } = useReactFlow();
   const animationFrameRef = useRef(null);
   const [isAnimating, setIsAnimating] = useState(false);
 
-  // Function to randomize node positions with smooth animation
+  const animateToPositions = useCallback((targetPositionMap) => {
+    if (nodes.length === 0) return;
+
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+    }
+
+    setIsAnimating(true);
+
+    const startPositionMap = {};
+    nodes.forEach(n => {
+      startPositionMap[n.id] = { ...n.position };
+    });
+
+    const targetPositions = nodes.map(n => targetPositionMap[n.id] || n.position);
+
+    const initialViewport = getViewport();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
+
+    const duration = 1000;
+    const startTime = Date.now();
+
+    const animate = () => {
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+
+      let maxRemaining = 0;
+      const newPositions = {};
+
+      nodes.forEach(n => {
+        const start = startPositionMap[n.id];
+        const target = targetPositionMap[n.id];
+        if (!start || !target) return;
+
+        const remainingX = Math.abs((target.x - start.x) * (1 - eased));
+        const remainingY = Math.abs((target.y - start.y) * (1 - eased));
+        maxRemaining = Math.max(maxRemaining, remainingX, remainingY);
+
+        const done = maxRemaining < 0.5 && progress > 0.5;
+        newPositions[n.id] = {
+          x: done ? target.x : start.x + (target.x - start.x) * eased,
+          y: done ? target.y : start.y + (target.y - start.y) * eased,
+        };
+      });
+
+      setNodePositions(prev => ({ ...prev, ...newPositions }));
+
+      setViewport({
+        x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
+        y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
+        zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased,
+      }, { duration: 0 });
+
+      if (progress < 1 && maxRemaining >= 0.5) {
+        animationFrameRef.current = requestAnimationFrame(animate);
+      } else {
+        const finalPositions = {};
+        nodes.forEach(n => {
+          if (targetPositionMap[n.id]) {
+            finalPositions[n.id] = targetPositionMap[n.id];
+          }
+        });
+        setNodePositions(prev => ({ ...prev, ...finalPositions }));
+        animationFrameRef.current = null;
+        setIsAnimating(false);
+      }
+    };
+
+    animationFrameRef.current = requestAnimationFrame(animate);
+  }, [nodes, setNodePositions, setViewport, getViewport]);
+
   const randomizePositions = useCallback(() => {
-    if (nodes.length === 0) return;
-    
-    // Cancel any ongoing animation
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-    }
-    
-    setIsAnimating(true);
-    
-    // Store start positions and generate random target positions
-    const startPositions = nodes.map(node => ({ ...node.position }));
-    const targetPositions = nodes.map(() => ({
-      x: Math.random() * 1500,
-      y: Math.random() * 1500,
-    }));
-    
-    // Store initial viewport and calculate target viewport for fitView
-    const initialViewport = getViewport();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
-    
-    const duration = 1000; // Animation duration in milliseconds
-    const startTime = Date.now();
-    
-    // Animation loop using requestAnimationFrame
-    const animate = () => {
-      const elapsed = Date.now() - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      
-      // Easing function (ease-out cubic for smooth deceleration)
-      const eased = 1 - Math.pow(1 - progress, 3);
-      
-      // Check if remaining movement is negligible (sub-pixel)
-      let maxRemainingMovement = 0;
-      for (let i = 0; i < startPositions.length; i++) {
-        if (startPositions[i] && targetPositions[i]) {
-          const remainingX = Math.abs((targetPositions[i].x - startPositions[i].x) * (1 - eased));
-          const remainingY = Math.abs((targetPositions[i].y - startPositions[i].y) * (1 - eased));
-          maxRemainingMovement = Math.max(maxRemainingMovement, remainingX, remainingY);
-        }
-      }
-      
-      // If all nodes have essentially stopped moving (< 0.5 pixels), end animation early
-      const isEffectivelyComplete = maxRemainingMovement < 0.5;
-      
-      // Update all node positions at once
-      setNodes((currentNodes) => {
-        const updatedNodes = currentNodes.map((node, index) => {
-          if (!startPositions[index] || !targetPositions[index]) return node;
-          
-          return {
-            ...node,
-            position: {
-              x: isEffectivelyComplete ? targetPositions[index].x : startPositions[index].x + (targetPositions[index].x - startPositions[index].x) * eased,
-              y: isEffectivelyComplete ? targetPositions[index].y : startPositions[index].y + (targetPositions[index].y - startPositions[index].y) * eased,
-            },
-          };
-        });
-        
-        // Update edge positions based on new node positions
-        setEdges((currentEdges) => updateEdgePositions(updatedNodes, currentEdges));
-        
-        return updatedNodes;
-      });
-      
-      // Animate viewport to fit all nodes
-      setViewport({
-        x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
-        y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
-        zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased
-      }, { duration: 0 });
-      
-      // Continue animation if not complete and still has visible movement
-      if (progress < 1 && !isEffectivelyComplete) {
-        animationFrameRef.current = requestAnimationFrame(animate);
-      } else {
-        animationFrameRef.current = null;
-        setIsAnimating(false);
-      }
-    };
-    
-    // Start the animation
-    animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, setNodes, setEdges, updateEdgePositions, setViewport, getViewport]);
+    const targetMap = {};
+    nodes.forEach(n => {
+      targetMap[n.id] = { x: Math.random() * 1500, y: Math.random() * 1500 };
+    });
+    animateToPositions(targetMap);
+  }, [nodes, animateToPositions]);
 
-  // Function to apply avsdf layout with smooth animation
   const applyAvsdfPositions = useCallback(() => {
-    if (nodes.length === 0) return;
-    
-    // Cancel any ongoing animation
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-    }
-    
-    setIsAnimating(true);
-    
-    // Store start positions
-    const startPositions = nodes.map(node => ({ ...node.position }));
-    
-    // Get target positions from avsdf layout using cytoscape
-    const newPositions = applyAvsdfLayout(nodes, edges, { nodeSeparation: 120 });
-    
-    // Convert to array format matching nodes order
-    const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
-    
-    // Store initial viewport and calculate target viewport for fitView
-    const initialViewport = getViewport();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
-    
-    const duration = 1000; // Animation duration in milliseconds
-    const startTime = Date.now();
-    
-    // Animation loop using requestAnimationFrame
-    const animate = () => {
-      const elapsed = Date.now() - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      
-      // Easing function (ease-out cubic for smooth deceleration)
-      const eased = 1 - Math.pow(1 - progress, 3);
-      
-      // Check if remaining movement is negligible (sub-pixel)
-      let maxRemainingMovement = 0;
-      for (let i = 0; i < startPositions.length; i++) {
-        if (startPositions[i] && targetPositions[i]) {
-          const remainingX = Math.abs((targetPositions[i].x - startPositions[i].x) * (1 - eased));
-          const remainingY = Math.abs((targetPositions[i].y - startPositions[i].y) * (1 - eased));
-          maxRemainingMovement = Math.max(maxRemainingMovement, remainingX, remainingY);
-        }
-      }
-      
-      // If all nodes have essentially stopped moving (< 0.5 pixels), end animation early
-      const isEffectivelyComplete = maxRemainingMovement < 0.5;
-      
-      // Update all node positions at once
-      setNodes((currentNodes) => {
-        const updatedNodes = currentNodes.map((node, index) => {
-          if (!startPositions[index] || !targetPositions[index]) return node;
-          
-          return {
-            ...node,
-            position: {
-              x: isEffectivelyComplete ? targetPositions[index].x : startPositions[index].x + (targetPositions[index].x - startPositions[index].x) * eased,
-              y: isEffectivelyComplete ? targetPositions[index].y : startPositions[index].y + (targetPositions[index].y - startPositions[index].y) * eased,
-            },
-          };
-        });
-        
-        // Update edge positions based on new node positions
-        setEdges((currentEdges) => updateEdgePositions(updatedNodes, currentEdges));
-        
-        return updatedNodes;
-      });
-      
-      // Animate viewport to fit all nodes
-      setViewport({
-        x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
-        y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
-        zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased
-      }, { duration: 0 });
-      
-      // Continue animation if not complete and still has visible movement
-      if (progress < 1 && !isEffectivelyComplete) {
-        animationFrameRef.current = requestAnimationFrame(animate);
-      } else {
-        animationFrameRef.current = null;
-        setIsAnimating(false);
-      }
-    };
-    
-    // Start the animation
-    animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport]);
+    const targetMap = applyAvsdfLayout(nodes, edges, { nodeSeparation: 120 });
+    animateToPositions(targetMap);
+  }, [nodes, edges, animateToPositions]);
 
-  // Function to apply cola layout with smooth animation
   const applyColaPositions = useCallback(() => {
-    if (nodes.length === 0) return;
-    
-    // Cancel any ongoing animation
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-    }
-    
-    setIsAnimating(true);
-    
-    // Store start positions
-    const startPositions = nodes.map(node => ({ ...node.position }));
-    
-    // Get target positions from cola layout using cytoscape
-    // Cola will run all iterations synchronously because animate is false
-    const newPositions = applyColaLayout(nodes, edges, {
-      edgeLength: 150,
-      nodeSpacing: 90,
-      maxSimulationTime: 4000
+    const targetMap = applyColaLayout(nodes, edges, {
+      edgeLength: 150, nodeSpacing: 90, maxSimulationTime: 4000,
     });
-    
-    // Convert to array format matching nodes order
-    const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
-    
-    // Store initial viewport and calculate target viewport for fitView
-    const initialViewport = getViewport();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
-    
-    const duration = 1000; // Animation duration in milliseconds
-    const startTime = Date.now();
-    
-    // Animation loop using requestAnimationFrame
-    const animate = () => {
-      const elapsed = Date.now() - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      
-      // Easing function (ease-out cubic for smooth deceleration)
-      const eased = 1 - Math.pow(1 - progress, 3);
-      
-      // Check if remaining movement is negligible (sub-pixel)
-      let maxRemainingMovement = 0;
-      for (let i = 0; i < startPositions.length; i++) {
-        if (startPositions[i] && targetPositions[i]) {
-          const remainingX = Math.abs((targetPositions[i].x - startPositions[i].x) * (1 - eased));
-          const remainingY = Math.abs((targetPositions[i].y - startPositions[i].y) * (1 - eased));
-          maxRemainingMovement = Math.max(maxRemainingMovement, remainingX, remainingY);
-        }
-      }
-      
-      // If all nodes have essentially stopped moving (< 0.5 pixels), end animation early
-      const isEffectivelyComplete = maxRemainingMovement < 0.5;
-      
-      // Update all node positions at once
-      setNodes((currentNodes) => {
-        const updatedNodes = currentNodes.map((node, index) => {
-          if (!startPositions[index] || !targetPositions[index]) return node;
-          
-          return {
-            ...node,
-            position: {
-              x: isEffectivelyComplete ? targetPositions[index].x : startPositions[index].x + (targetPositions[index].x - startPositions[index].x) * eased,
-              y: isEffectivelyComplete ? targetPositions[index].y : startPositions[index].y + (targetPositions[index].y - startPositions[index].y) * eased,
-            },
-          };
-        });
-        
-        // Update edge positions based on new node positions
-        setEdges((currentEdges) => updateEdgePositions(updatedNodes, currentEdges));
-        
-        return updatedNodes;
-      });
-      
-      // Animate viewport to fit all nodes
-      setViewport({
-        x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
-        y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
-        zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased
-      }, { duration: 0 });
-      
-      // Continue animation if not complete and still has visible movement
-      if (progress < 1 && !isEffectivelyComplete) {
-        animationFrameRef.current = requestAnimationFrame(animate);
-      } else {
-        animationFrameRef.current = null;
-        setIsAnimating(false);
-      }
-    };
-    
-    // Start the animation
-    animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport]);
+    animateToPositions(targetMap);
+  }, [nodes, edges, animateToPositions]);
 
-  // Function to apply fcose layout with smooth animation
   const applyFcosePositions = useCallback(() => {
-    if (nodes.length === 0) return;
-    
-    // Cancel any ongoing animation
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-    }
-    
-    setIsAnimating(true);
-    
-    // Store start positions
-    const startPositions = nodes.map(node => ({ ...node.position }));
-    
-    // Get target positions from fcose layout using cytoscape
-    const newPositions = applyFcoseLayout(nodes, edges, {
-      quality: 'proof', // Highest quality for better node placement
-      nodeSeparation: 200, // Increased minimum separation
-      idealEdgeLength: 300, // Longer ideal edge length
-      nodeRepulsion: 50000, // Much stronger repulsion to prevent overlaps
-      gravity: 0.05, // Very low gravity to allow maximum spreading
-      gravityRange: 5.0, // Larger gravity range
-      numIter: 5000, // Many more iterations for convergence
-      initialEnergyOnIncremental: 0.3, // Lower initial energy
-      tile: true, // Use tiling to prevent overlaps
-      tilingPaddingVertical: 20,
-      tilingPaddingHorizontal: 20
+    const targetMap = applyFcoseLayout(nodes, edges, {
+      quality: 'proof',
+      nodeSeparation: 200,
+      idealEdgeLength: 300,
+      nodeRepulsion: 50000,
+      gravity: 0.05,
+      gravityRange: 5.0,
+      numIter: 5000,
     });
-    
-    // Convert to array format matching nodes order
-    const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
-    
-    // Store initial viewport and calculate target viewport for fitView
-    const initialViewport = getViewport();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
-    
-    const duration = 1000; // Animation duration in milliseconds
-    const startTime = Date.now();
-    
-    // Animation loop using requestAnimationFrame
-    const animate = () => {
-      const elapsed = Date.now() - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      
-      // Easing function (ease-out cubic for smooth deceleration)
-      const eased = 1 - Math.pow(1 - progress, 3);
-      
-      // Check if remaining movement is negligible (sub-pixel)
-      let maxRemainingMovement = 0;
-      for (let i = 0; i < startPositions.length; i++) {
-        if (startPositions[i] && targetPositions[i]) {
-          const remainingX = Math.abs((targetPositions[i].x - startPositions[i].x) * (1 - eased));
-          const remainingY = Math.abs((targetPositions[i].y - startPositions[i].y) * (1 - eased));
-          maxRemainingMovement = Math.max(maxRemainingMovement, remainingX, remainingY);
-        }
-      }
-      
-      // If all nodes have essentially stopped moving (< 0.5 pixels), end animation early
-      const isEffectivelyComplete = maxRemainingMovement < 0.5;
-      
-      // Update all node positions at once
-      setNodes((currentNodes) => {
-        const updatedNodes = currentNodes.map((node, index) => {
-          if (!startPositions[index] || !targetPositions[index]) return node;
-          
-          return {
-            ...node,
-            position: {
-              x: isEffectivelyComplete ? targetPositions[index].x : startPositions[index].x + (targetPositions[index].x - startPositions[index].x) * eased,
-              y: isEffectivelyComplete ? targetPositions[index].y : startPositions[index].y + (targetPositions[index].y - startPositions[index].y) * eased,
-            },
-          };
-        });
-        
-        // Update edge positions based on new node positions
-        setEdges((currentEdges) => updateEdgePositions(updatedNodes, currentEdges));
-        
-        return updatedNodes;
-      });
-      
-      // Animate viewport to fit all nodes
-      setViewport({
-        x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
-        y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
-        zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased
-      }, { duration: 0 });
-      
-      // Continue animation if not complete and still has visible movement
-      if (progress < 1 && !isEffectivelyComplete) {
-        animationFrameRef.current = requestAnimationFrame(animate);
-      } else {
-        animationFrameRef.current = null;
-        setIsAnimating(false);
-      }
-    };
-    
-    // Start the animation
-    animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport]);
+    animateToPositions(targetMap);
+  }, [nodes, edges, animateToPositions]);
 
-  // Cleanup animation on unmount
   useEffect(() => {
     return () => {
       if (animationFrameRef.current) {
@@ -451,21 +165,11 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
     };
   }, []);
 
-  // Function to stop any ongoing animation
-  const stopAnimation = useCallback(() => {
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-      setIsAnimating(false);
-    }
-  }, []);
-
   return {
     randomizePositions,
     applyAvsdfPositions,
     applyColaPositions,
     applyFcosePositions,
-    stopAnimation,
-    isAnimating
+    isAnimating,
   };
 }

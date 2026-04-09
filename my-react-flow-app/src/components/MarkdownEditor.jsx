@@ -114,15 +114,15 @@ function LinkClickPlugin({ onLinkClick }) {
 }
 
 const editorTheme = {
-  paragraph: 'mb-2 font-serif leading-[1.8]',
+  paragraph: 'mb-2.5 font-serif text-[1.02rem] leading-[1.88] tracking-[-0.003em] text-foreground/95',
   heading: {
-    h1: 'text-3xl font-sans font-bold mb-4 mt-6',
-    h2: 'text-2xl font-sans font-bold mb-3 mt-5',
-    h3: 'text-xl font-sans font-bold mb-2 mt-4',
+    h1: 'mt-7 mb-4 font-serif text-[2.15rem] font-semibold leading-tight tracking-[-0.03em] text-foreground',
+    h2: 'mt-6 mb-3 font-serif text-[1.75rem] font-semibold leading-tight tracking-[-0.025em] text-foreground',
+    h3: 'mt-5 mb-2 font-sans text-[1.2rem] font-semibold leading-snug tracking-[-0.02em] text-foreground',
   },
   list: {
-    ul: 'list-disc ml-4 mb-2 font-serif leading-[1.8]',
-    ol: 'list-decimal ml-4 mb-2 font-serif leading-[1.8]',
+    ul: 'mb-2.5 ml-5 list-disc font-serif text-[1.02rem] leading-[1.84] text-foreground/95',
+    ol: 'mb-2.5 ml-5 list-decimal font-serif text-[1.02rem] leading-[1.84] text-foreground/95',
   },
   link: 'text-blue-600 hover:underline font-serif',
   text: {
@@ -162,7 +162,7 @@ export function MarkdownEditor({ markdown = '', onChange, onLinkClick, entities 
         <RichTextPlugin
           contentEditable={
             <ContentEditable
-              className="outline-none h-full overflow-auto p-4 prose max-w-none text-left font-serif leading-[1.8]"
+              className="h-full max-w-none overflow-auto px-6 pb-6 pt-2 text-left font-serif antialiased outline-none"
               aria-placeholder="Enter markdown text..."
             />
           }
