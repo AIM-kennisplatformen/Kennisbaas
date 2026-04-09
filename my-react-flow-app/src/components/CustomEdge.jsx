@@ -49,6 +49,45 @@ function getLabelSide(edgeId) {
   return hash % 2 === 0 ? 1 : -1;
 }
 
+function estimateLabelMetrics(text) {
+  return {
+    width: Math.min(128, Math.max(68, String(text || '').length * 6.8 + 32)),
+    height: 28,
+  };
+}
+
+function getExpandedNodeBounds(node, paddingX, paddingY) {
+  const { x, y, w, h } = getNodeCenter(node);
+
+  return {
+    left: x - w / 2 - paddingX,
+    right: x + w / 2 + paddingX,
+    top: y - h / 2 - paddingY,
+    bottom: y + h / 2 + paddingY,
+  };
+}
+
+function isPointInsideBounds(point, bounds) {
+  return (
+    point.x >= bounds.left &&
+    point.x <= bounds.right &&
+    point.y >= bounds.top &&
+    point.y <= bounds.bottom
+  );
+}
+
+function pushPointOutsideBounds(point, bounds, margin = 6) {
+  const candidates = [
+    { distance: Math.abs(point.x - bounds.left), point: { x: bounds.left - margin, y: point.y } },
+    { distance: Math.abs(bounds.right - point.x), point: { x: bounds.right + margin, y: point.y } },
+    { distance: Math.abs(point.y - bounds.top), point: { x: point.x, y: bounds.top - margin } },
+    { distance: Math.abs(bounds.bottom - point.y), point: { x: point.x, y: bounds.bottom + margin } },
+  ];
+
+  candidates.sort((a, b) => a.distance - b.distance);
+  return candidates[0].point;
+}
+
 export const CustomEdge = memo(function CustomEdge({
   id,
   source,
@@ -94,9 +133,47 @@ export const CustomEdge = memo(function CustomEdge({
   const edgeDy = targetIntersection.y - sourceIntersection.y;
   const edgeLength = Math.hypot(edgeDx, edgeDy);
   const labelSide = getLabelSide(data?.relationshipId || id);
-  const labelOffsetDistance = (selected || isHighlighted ? 16 : 12) * labelSide;
-  const labelOffsetX = edgeLength > 0 ? (-edgeDy / edgeLength) * labelOffsetDistance : 0;
-  const labelOffsetY = edgeLength > 0 ? (edgeDx / edgeLength) * labelOffsetDistance : 0;
+  const labelMetrics = estimateLabelMetrics(isEditing ? editValue || label : label);
+  const normal = edgeLength > 0
+    ? { x: -edgeDy / edgeLength, y: edgeDx / edgeLength }
+    : { x: 0, y: -1 };
+  const labelOffsetDistance = selected || isHighlighted ? 16 : 12;
+  const preferredPoint = {
+    x: labelX + normal.x * labelOffsetDistance * labelSide,
+    y: labelY + normal.y * labelOffsetDistance * labelSide,
+  };
+  const alternatePoint = {
+    x: labelX - normal.x * labelOffsetDistance * labelSide,
+    y: labelY - normal.y * labelOffsetDistance * labelSide,
+  };
+  const avoidanceBounds = [
+    getExpandedNodeBounds(sourceNode, labelMetrics.width / 2 + 18, labelMetrics.height / 2 + 12),
+    getExpandedNodeBounds(targetNode, labelMetrics.width / 2 + 18, labelMetrics.height / 2 + 12),
+  ];
+  const overlapsNodeZone = (point) => avoidanceBounds.some((bounds) => isPointInsideBounds(point, bounds));
+  const resolvePointAwayFromNodes = (point) => {
+    let nextPoint = point;
+
+    for (let i = 0; i < 4; i += 1) {
+      let moved = false;
+
+      avoidanceBounds.forEach((bounds) => {
+        if (isPointInsideBounds(nextPoint, bounds)) {
+          nextPoint = pushPointOutsideBounds(nextPoint, bounds);
+          moved = true;
+        }
+      });
+
+      if (!moved) break;
+    }
+
+    return nextPoint;
+  };
+  const labelPoint = overlapsNodeZone(preferredPoint)
+    ? overlapsNodeZone(alternatePoint)
+      ? resolvePointAwayFromNodes(preferredPoint)
+      : alternatePoint
+    : preferredPoint;
   const labelOpacity = isDistant
     ? 0
     : selected || isHighlighted
@@ -169,7 +246,7 @@ export const CustomEdge = memo(function CustomEdge({
             `}
             style={{
               opacity: labelOpacity,
-              transform: `translate(-50%, -50%) translate(${labelX + labelOffsetX}px, ${labelY + labelOffsetY}px) scale(${labelScale})`,
+              transform: `translate(-50%, -50%) translate(${labelPoint.x}px, ${labelPoint.y}px) scale(${labelScale})`,
             }}
             onDoubleClick={(e) => {
               e.stopPropagation();
