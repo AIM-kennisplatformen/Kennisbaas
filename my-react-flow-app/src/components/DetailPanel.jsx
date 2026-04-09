@@ -6,6 +6,7 @@ import { AttributeForm } from './AttributeForm';
 import { entityAtomFamily, allEntitiesAtom } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished } from '../utils/nodeValidation';
 import { useYjs } from '../contexts/YjsContext';
+import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 
 export function DetailPanel({
   nodeTitle,
@@ -25,10 +26,11 @@ export function DetailPanel({
 
   // Y.js operations - writes go through Y.js, which syncs to Jotai
   const { updateEntityField } = useYjs();
+  const { schema } = useSchemaDiscovery();
 
   // Jotai atoms - read-only subscription for fine-grained updates
   // Writes now go through Y.js (see handleAttributeUpdate below)
-  const entity = useAtomValue(entityAtomFamily(parseInt(nodeId)));
+  const entity = useAtomValue(entityAtomFamily(String(nodeId)));
   // All entities needed for MarkdownEditor wiki link resolution
   const entities = useAtomValue(allEntitiesAtom);
   
@@ -101,7 +103,7 @@ export function DetailPanel({
 
   const handleAttributeUpdate = (field, value) => {
     // Update through Y.js - Y.js observers will sync to Jotai
-    updateEntityField(parseInt(nodeId), field, value);
+    updateEntityField(String(nodeId), field, value);
   };
 
   return (
@@ -115,7 +117,7 @@ export function DetailPanel({
       <div className="px-8 pb-4 pt-8 flex items-center justify-between border-b border-gray-100">
         <h1
           className="text-6xl font-normal text-gray-900 mt-2"
-          style={{ fontFamily: isNodeUnfinished(entity) ? 'var(--font-handwritten)' : 'var(--font-serif)' }}
+          style={{ fontFamily: isNodeUnfinished(entity, schema) ? 'var(--font-handwritten)' : 'var(--font-serif)' }}
         >
           {nodeTitle}
         </h1>
@@ -142,18 +144,14 @@ export function DetailPanel({
 
         {/* Wiki Editor - Top (flex-1) by default, right column (67%) at 336px+ */}
         <div className="order-1 flex-1 overflow-auto bg-white @[336px]:order-2 @[336px]:w-2/3">
-          {wikiContent ? (
-            <MarkdownEditor
-              markdown={wikiContent}
-              onLinkClick={onWikiLinkClick}
-              entities={entities}
-              isUnfinished={isNodeUnfinished(entity)}
-            />
-          ) : (
-            <div className="p-8 text-gray-500 italic">
-              Loading wiki content...
-            </div>
-          )}
+          <MarkdownEditor
+            key={nodeId}
+            entityId={nodeId}
+            markdown={wikiContent}
+            onWikiLinkClick={onWikiLinkClick}
+            entities={entities}
+            isUnfinished={isNodeUnfinished(entity, schema)}
+          />
         </div>
       </div>
     </div>

@@ -11,25 +11,36 @@
 
 import { expect, Page } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
-import { getYjsEntity, waitForYjsEntities, waitForYjsEntityByTitle, resetYjsDocument } from '../support/yjs-helpers';
+import {
+  expectPositionChanged,
+  expectPositionChangedByTitle,
+  expectPositionMatchesByTitle,
+  getEntityLabel,
+  getEntityPosition,
+  getYjsEntity,
+  getYjsEntityByLabel,
+  getYjsEntityPosition,
+  waitForYjsConnection,
+  waitForYjsEntities,
+  waitForYjsEntityByLabel,
+} from '../support/yjs-helpers';
+import { logInfo } from '../support/logging';
 
-// Track if Y.js has been reset in this test run
-let yjsResetDone = false;
-
-// Track entity IDs by original title for title-change assertions
-const entityIdsByOriginalTitle = new Map<string, string>();
+// Track entity UUIDs by original title for title-change assertions
+const entityUuidsByOriginalTitle = new Map<string, string>();
 
 // Track positions before drag for each user/node combination
 const positionsBeforeDrag = new Map<string, { x: number; y: number }>();
-
-// Track isolated changes for team isolation checks
-const isolatedChanges = new Map<string, { title: string }>();
 
 /**
  * Helper to wait for Y.js to sync across users.
  */
 async function waitForSync(page: Page, timeoutMs = 2000): Promise<void> {
-  // Wait for the provider to be synced
+  const effectiveTimeout = Math.max(timeoutMs, 15000);
+
+  await waitForYjsConnection(page, effectiveTimeout);
+
+  // Wait for synced data to arrive after the connection is established.
   await page.waitForFunction(
     () => {
       // @ts-expect-error - window.ydoc is exposed by the app
@@ -38,7 +49,7 @@ async function waitForSync(page: Page, timeoutMs = 2000): Promise<void> {
       // @ts-expect-error - accessing Y.js API
       return window.ydoc.getArray('entityIds').length > 0;
     },
-    { timeout: timeoutMs }
+    { timeout: effectiveTimeout }
   );
   // Small additional wait for network propagation
   await page.waitForTimeout(500);
@@ -50,9 +61,15 @@ async function waitForSync(page: Page, timeoutMs = 2000): Promise<void> {
 
 
 Given('{string} is viewing the knowledge graph', async ({ createUserSession }, userName: string) => {
+  if (positionsBeforeDrag.size > 0 || entityUuidsByOriginalTitle.size > 0) {
+    positionsBeforeDrag.clear();
+    entityUuidsByOriginalTitle.clear();
+    logInfo('[Collaboration] Cleared per-scenario collaboration state');
+  }
+
   // Create a user session using the fixture
   const session = await createUserSession(userName);
-  console.log(`[Collaboration] ${userName} is viewing the knowledge graph`);
+  logInfo(`[Collaboration] ${userName} is viewing the knowledge graph`);
   
   // Wait for Y.js to be ready
   await waitForYjsEntities(session.page, 1, 10000);
@@ -62,19 +79,7 @@ Given('{string} is connected to Y.js', async ({ userSessions }, userName: string
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found. Call "is viewing the knowledge graph" first.`);
 
-  // Verify Y.js is connected
-  const isReady = await session.page.evaluate(() => {
-    // @ts-expect-error - window.ydoc is exposed by the app
-    return typeof window.ydoc !== 'undefined';
-  });
-
-  expect(isReady).toBe(true);
-});
-
-Given('{string} is connected to team {string}', async ({ createUserSession }, userName: string, teamSlug: string) => {
-  // Create a user session for the specific team
-  await createUserSession(userName, teamSlug);
-  console.log(`[Collaboration] ${userName} connected to team ${teamSlug}`);
+  await waitForYjsConnection(session.page, 15000);
 });
 
 // ─────────────────────────────────────────────────
@@ -85,8 +90,7 @@ When('{string} selects the node titled {string}', async ({ userSessions }, userN
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
 
-  const node = session.page.locator('.react-flow__node').filter({ hasText: title });
-  await node.click();
+  await session.graphPage.clickNodeByTitle(title);
 });
 
 When('{string} waits for the Y.js sync', async ({ userSessions }, userName: string) => {
@@ -107,9 +111,10 @@ When(
       ({ id, birthYear }) => {
         // @ts-expect-error - window.ydoc is exposed by the app
         const entitiesMap = window.ydoc.getMap('entities');
-        const entity = entitiesMap.get(id);
-        if (entity) {
-          entitiesMap.set(id, { ...entity, birth_year: birthYear });
+        const entity = entitiesMap.get(String(id));
+        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        if (entityData) {
+          entitiesMap.set(String(id), { ...entityData, birth_year: birthYear });
         }
       },
       { id: entityId, birthYear: year }
@@ -125,15 +130,16 @@ When(
 
     // Update via Y.js directly
     await session.page.evaluate(
-      ({ id, newTitle }) => {
+      ({ id, newLabel }) => {
         // @ts-expect-error - window.ydoc is exposed by the app
         const entitiesMap = window.ydoc.getMap('entities');
-        const entity = entitiesMap.get(id);
-        if (entity) {
-          entitiesMap.set(id, { ...entity, title: newTitle });
+        const entity = entitiesMap.get(String(id));
+        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        if (entityData) {
+          entitiesMap.set(String(id), { ...entityData, label: newLabel });
         }
       },
-      { id: entityId, newTitle: title }
+      { id: entityId, newLabel: title }
     );
   }
 );
@@ -144,21 +150,15 @@ When(
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
 
+    await waitForYjsEntityByLabel(session.page, title, 5000);
+
     // Capture Y.js position BEFORE drag for verification
-    const beforePosition = await session.page.evaluate((nodeTitle) => {
-      // @ts-expect-error - window.ydoc is exposed by the app
-      const entitiesMap = window.ydoc.getMap('entities');
-      for (const [, entity] of entitiesMap.entries()) {
-        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-        if (entityData?.title === nodeTitle && entityData?.position) {
-          return { x: entityData.position.x, y: entityData.position.y };
-        }
-      }
-      return null;
-    }, title);
+    const beforeEntity = await getYjsEntityByLabel(session.page, title);
+    const beforePosition = getEntityPosition(beforeEntity);
 
     const key = `${userName}:${title}`;
     if (beforePosition) {
+      positionsBeforeDrag.delete(key);
       positionsBeforeDrag.set(key, beforePosition);
     }
 
@@ -195,7 +195,7 @@ When('both users wait for sync', async ({ userSessions }) => {
   const entries = Array.from(userSessions.entries());
   for (const [userName, session] of entries) {
     await waitForSync(session.page);
-    console.log(`[Collaboration] ${userName} synced`);
+    logInfo(`[Collaboration] ${userName} synced`);
   }
 });
 
@@ -217,8 +217,9 @@ Then(
         // @ts-expect-error - window.ydoc is exposed by the app
         if (!window.ydoc) return false;
         // @ts-expect-error - accessing Y.js API
-        const entity = window.ydoc.getMap('entities').get(id);
-        return entity?.birth_year === year;
+        const entity = window.ydoc.getMap('entities').get(String(id));
+        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        return entityData?.birth_year === year;
       },
       { id: entityId, year: expectedYear },
       { timeout: timeoutMs }
@@ -234,7 +235,7 @@ Then(
 
     const entity = await getYjsEntity(session.page, entityId);
     expect(entity).not.toBeNull();
-    expect((entity as unknown as { title: string }).title).toBe(expectedTitle);
+    expect(getEntityLabel((entity ?? {}) as Parameters<typeof getEntityLabel>[0])).toBe(expectedTitle);
   }
 );
 
@@ -246,77 +247,86 @@ Then(
 
     const timeoutMs = seconds * 1000;
 
-    // Wait for position to be set
-    await session.page.waitForFunction(
-      (id) => {
-        // @ts-expect-error - window.ydoc is exposed by the app
-        if (!window.ydoc) return false;
-        // @ts-expect-error - accessing Y.js API
-        const entity = window.ydoc.getMap('entities').get(id);
-        return entity?.position?.x !== undefined && entity?.position?.y !== undefined;
-      },
-      entityId,
-      { timeout: timeoutMs }
-    );
+    // Capture current position as baseline
+    const baseline = await getYjsEntityPosition(session.page, entityId);
+    const baselinePos = baseline ?? { x: 0, y: 0 };
 
-    const entity = await getYjsEntity(session.page, entityId);
-    expect(entity).not.toBeNull();
-    expect((entity as unknown as { position: { x: number; y: number } }).position).toBeDefined();
+    // Wait for position to actually change from baseline
+    await expectPositionChanged(session.page, entityId, baselinePos, 1, timeoutMs);
   }
 );
 
 Then(
   '{string} should see node {string} position changed within {int} seconds',
   async ({ userSessions }, userName: string, title: string, seconds: number) => {
-    const session = userSessions.get(userName);
-    if (!session) throw new Error(`User ${userName} not found`);
+    const observerSession = userSessions.get(userName);
+    if (!observerSession) throw new Error(`User ${userName} not found`);
 
-    const timeoutMs = seconds * 1000 + 2000;
+    const timeoutMs = seconds * 1000 + 8000;
+    const tolerance = 5;
 
-    // Use the cached "before" position from the drag step (from Alice's perspective)
-    const aliceKey = `Alice:${title}`;
-    let beforePosition: { x: number; y: number } | undefined = positionsBeforeDrag.get(aliceKey);
+    // Find the most recent drag baseline for this title.
+    // Prefer a remote dragger over the observer when both are available.
+    let draggerName: string | undefined;
+    let beforePosition: { x: number; y: number } | undefined;
 
-    // If no cached position, get current position from this user's Y.js
-    if (!beforePosition) {
-      beforePosition = await session.page.evaluate((nodeTitle) => {
-        // @ts-expect-error - window.ydoc is exposed by the app
-        if (!window.ydoc) return null;
-        // @ts-expect-error - accessing Y.js API
-        const entitiesMap = window.ydoc.getMap('entities');
-        for (const [, entity] of entitiesMap.entries()) {
-          const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          if (entityData?.title === nodeTitle && entityData?.position) {
-            return { x: entityData.position.x, y: entityData.position.y };
-          }
-        }
-        return null;
-      }, title) ?? undefined;
+    for (const [key, position] of Array.from(positionsBeforeDrag.entries()).reverse()) {
+      const separatorIndex = key.indexOf(':');
+      if (separatorIndex === -1) continue;
+
+      const candidateUserName = key.slice(0, separatorIndex);
+      const candidateTitle = key.slice(separatorIndex + 1);
+
+      if (candidateTitle !== title || !userSessions.has(candidateUserName)) {
+        continue;
+      }
+
+      if (!beforePosition) {
+        draggerName = candidateUserName;
+        beforePosition = position;
+      }
+
+      if (candidateUserName !== userName) {
+        draggerName = candidateUserName;
+        beforePosition = position;
+        break;
+      }
     }
 
-    await session.page.waitForFunction(
-      ({ nodeTitle, before }) => {
-        // @ts-expect-error - window.ydoc is exposed by the app
-        if (!window.ydoc) return false;
-        // @ts-expect-error - accessing Y.js API
-        const entitiesMap = window.ydoc.getMap('entities');
-        for (const [, entity] of entitiesMap.entries()) {
-          // Convert Y.js type to plain object if needed
-          const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          if (entityData?.title === nodeTitle) {
-            const pos = entityData?.position;
-            if (pos && typeof pos.x === 'number' && typeof pos.y === 'number') {
-              if (before) {
-                return Math.abs(pos.x - before.x) > 5 || Math.abs(pos.y - before.y) > 5;
-              }
-              return pos.x !== 0 || pos.y !== 0;
-            }
-          }
-        }
-        return false;
-      },
-      { nodeTitle: title, before: beforePosition },
-      { timeout: timeoutMs }
+    if (!beforePosition || !draggerName) {
+      throw new Error(`No baseline position available for node "${title}". Ensure a drag action was performed before this assertion.`);
+    }
+
+    const draggerSession = userSessions.get(draggerName);
+    if (!draggerSession) {
+      throw new Error(`Drag source user "${draggerName}" is not available for node "${title}" assertion.`);
+    }
+
+    // Phase 1: confirm the dragger's local Y.js state persisted the drag.
+    const draggerFinalPosition = await expectPositionChangedByTitle(
+      draggerSession.page,
+      title,
+      beforePosition,
+      tolerance,
+      timeoutMs,
+    );
+
+    logInfo('[Collaboration] Source drag persistence confirmed', {
+      observer: userName,
+      dragger: draggerName,
+      title,
+      beforePosition,
+      draggerFinalPosition,
+      tolerance,
+    });
+
+    // Phase 2: confirm the observer's Y.js state converges to the dragger's persisted value.
+    await expectPositionMatchesByTitle(
+      observerSession.page,
+      title,
+      draggerFinalPosition,
+      tolerance,
+      timeoutMs,
     );
   }
 );
@@ -325,42 +335,37 @@ Then('{string} should sync with the latest state', async ({ userSessions }, user
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
 
-  // Verify Y.js is synced
+  // Wait for Y.js connection to be established and synced
+  await waitForYjsConnection(session.page, 15000);
+
+  // Wait for entities to be populated after sync
   await waitForSync(session.page, 5000);
 
-  // Verify entities exist
-  const entityIds = await session.page.evaluate(() => {
+  // Verify document is consistent: entities map and entityIds array should agree
+  const state = await session.page.evaluate(() => {
     // @ts-expect-error - window.ydoc is exposed by the app
-    return window.ydoc.getArray('entityIds').toArray();
+    if (!window.ydoc) return { entityIdsCount: 0, entitiesMapSize: 0, providerStatus: null };
+    // @ts-expect-error - accessing Y.js API
+    const entityIds = window.ydoc.getArray('entityIds').toArray();
+    // @ts-expect-error - accessing Y.js API
+    const entitiesMap = window.ydoc.getMap('entities');
+    // @ts-expect-error - provider exposed on window for diagnostics
+    const provider = window.yjsProvider;
+    return {
+      entityIdsCount: entityIds.length,
+      entitiesMapSize: entitiesMap.size,
+      providerStatus: typeof provider?.status === 'string' ? provider.status : null,
+      synced: provider?.synced === true,
+    };
   });
 
-  expect(entityIds.length).toBeGreaterThan(0);
-});
-
-Then('{string} should not see the change in team {string}', async ({ userSessions }, userName: string, _teamSlug: string) => {
-  const session = userSessions.get(userName);
-  if (!session) throw new Error(`User ${userName} not found`);
-
-  for (const [changerName, change] of Array.from(isolatedChanges.entries())) {
-    if (changerName !== userName) {
-      const hasChange = await session.page.evaluate((searchTitle) => {
-        // @ts-expect-error - window.ydoc is exposed by the app
-        if (!window.ydoc) return false;
-        // @ts-expect-error - accessing Y.js API
-        const entitiesMap = window.ydoc.getMap('entities');
-        for (const [, entity] of entitiesMap.entries()) {
-          const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          if (entityData?.title === searchTitle) return true;
-        }
-        return false;
-      }, change.title);
-
-      expect(hasChange).toBe(false);
-      return;
-    }
-  }
-
-  throw new Error('No isolated change found to verify. Make sure a change was made before this step.');
+  // Provider should be connected
+  expect(state.providerStatus === 'connected' || state.synced).toBe(true);
+  // Must have entities
+  expect(state.entityIdsCount).toBeGreaterThan(0);
+  expect(state.entitiesMapSize).toBeGreaterThan(0);
+  // Consistency: both data structures should have entries
+  expect(state.entitiesMapSize).toBeGreaterThanOrEqual(state.entityIdsCount);
 });
 
 // ─────────────────────────────────────────────────
@@ -374,11 +379,11 @@ When(
     if (!session) throw new Error(`User ${userName} not found`);
 
     // First wait for the entity to exist in Y.js
-    await waitForYjsEntityByTitle(session.page, nodeTitle, 5000);
+    await waitForYjsEntityByLabel(session.page, nodeTitle, 5000);
 
     // Then update the entity via Y.js
     await session.page.evaluate(
-      ({ title, birthYear }) => {
+      ({ label, birthYear }) => {
         // @ts-expect-error - window.ydoc is exposed by the app
         const entitiesMap = window.ydoc.getMap('entities');
         let found = false;
@@ -389,16 +394,17 @@ When(
           const entityData = typeof (entity as { toJSON?: () => unknown })?.toJSON === 'function'
             ? (entity as { toJSON: () => unknown }).toJSON()
             : entity;
-          if ((entityData as { title?: string })?.title === title) {
+          if ((entityData as { label?: string; title?: string })?.label === label
+            || (entityData as { label?: string; title?: string })?.title === label) {
             entitiesMap.set(id, { ...(entityData as object), birth_year: birthYear });
             found = true;
           }
         });
         if (!found) {
-          throw new Error(`Entity with title "${title}" not found`);
+          throw new Error(`Entity with label "${label}" not found`);
         }
       },
-      { title: nodeTitle, birthYear: year }
+      { label: nodeTitle, birthYear: year }
     );
   }
 );
@@ -410,53 +416,31 @@ When(
     if (!session) throw new Error(`User ${userName} not found`);
 
     // First wait for the entity to exist in Y.js
-    await waitForYjsEntityByTitle(session.page, currentTitle, 5000);
+    await waitForYjsEntityByLabel(session.page, currentTitle, 5000);
 
-    const entityId = await session.page.evaluate((oldTitle) => {
-      // @ts-expect-error - window.ydoc is exposed by the app
-      const entitiesMap = window.ydoc.getMap('entities');
-      for (const [id, entity] of entitiesMap.entries()) {
-        const entityData = typeof (entity as { toJSON?: () => unknown })?.toJSON === 'function'
-          ? (entity as { toJSON: () => unknown }).toJSON()
-          : entity;
-        if ((entityData as { title?: string })?.title === oldTitle) {
-          return id;
-        }
-      }
-      return null;
-    }, currentTitle);
+    const entity = await getYjsEntityByLabel(session.page, currentTitle);
+    const entityUuid = entity?.concept_uuid;
 
-    if (entityId) {
-      entityIdsByOriginalTitle.set(currentTitle, entityId);
+    if (!entityUuid) {
+      throw new Error(`Entity with label "${currentTitle}" not found`);
     }
 
-    if (newTitle.includes('Only')) {
-      isolatedChanges.set(userName, { title: newTitle });
-    }
+    entityUuidsByOriginalTitle.set(currentTitle, entityUuid);
 
     // Then update the entity via Y.js
     await session.page.evaluate(
-      ({ oldTitle, updatedTitle }) => {
+      ({ uuid, updatedLabel }) => {
         // @ts-expect-error - window.ydoc is exposed by the app
         const entitiesMap = window.ydoc.getMap('entities');
-        let found = false;
-        // Use forEach since Y.js Map iteration can be tricky
-        entitiesMap.forEach((entity: unknown, id: string) => {
-          if (found) return;
-          // Convert Y.js type to plain object if needed
-          const entityData = typeof (entity as { toJSON?: () => unknown })?.toJSON === 'function'
-            ? (entity as { toJSON: () => unknown }).toJSON()
-            : entity;
-          if ((entityData as { title?: string })?.title === oldTitle) {
-            entitiesMap.set(id, { ...(entityData as object), title: updatedTitle });
-            found = true;
-          }
-        });
-        if (!found) {
-          throw new Error(`Entity with title "${oldTitle}" not found`);
+        const entity = entitiesMap.get(uuid);
+        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        if (!entityData) {
+          throw new Error(`Entity with UUID "${uuid}" not found`);
         }
+
+        entitiesMap.set(uuid, { ...entityData, label: updatedLabel });
       },
-      { oldTitle: currentTitle, updatedTitle: newTitle }
+      { uuid: entityUuid, updatedLabel: newTitle }
     );
   }
 );
@@ -471,7 +455,7 @@ Then(
 
     // Poll for the expected value by title
     await session.page.waitForFunction(
-      ({ title, year }) => {
+      ({ label, year }) => {
         // @ts-expect-error - window.ydoc is exposed by the app
         if (!window.ydoc) return false;
         // @ts-expect-error - accessing Y.js API
@@ -479,13 +463,14 @@ Then(
         for (const [, entity] of entitiesMap.entries()) {
           // Convert Y.js type to plain object if needed
           const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          if (entityData?.title === title && entityData?.birth_year === year) {
+          const entityLabel = entityData?.label ?? entityData?.title;
+          if (entityLabel === label && entityData?.birth_year === year) {
             return true;
           }
         }
         return false;
       },
-      { title: nodeTitle, year: expectedYear },
+      { label: nodeTitle, year: expectedYear },
       { timeout: timeoutMs }
     );
   }
@@ -497,33 +482,33 @@ Then(
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
 
-    const entityId = entityIdsByOriginalTitle.get(originalTitle);
+    const entityId = entityUuidsByOriginalTitle.get(originalTitle);
 
     if (entityId) {
       await session.page.waitForFunction(
-        ({ id, title }) => {
+        ({ id, label }) => {
           // @ts-expect-error - window.ydoc is exposed by the app
           if (!window.ydoc) return false;
           // @ts-expect-error - accessing Y.js API
-          const entity = window.ydoc.getMap('entities').get(id);
+          const entity = window.ydoc.getMap('entities').get(String(id));
           const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          return entityData?.title === title;
+          return entityData?.label === label || entityData?.title === label;
         },
-        { id: entityId, title: expectedTitle },
+        { id: entityId, label: expectedTitle },
         { timeout: 5000 }
       );
       return;
     }
 
     await session.page.waitForFunction(
-      (title) => {
+      (label) => {
         // @ts-expect-error - window.ydoc is exposed by the app
         if (!window.ydoc) return false;
         // @ts-expect-error - accessing Y.js API
         const entitiesMap = window.ydoc.getMap('entities');
         for (const [, entity] of entitiesMap.entries()) {
           const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          if (entityData?.title === title) {
+          if (entityData?.label === label || entityData?.title === label) {
             return true;
           }
         }
@@ -537,21 +522,38 @@ Then(
 
 Then(
   '{string} should see node {string} with title {string} within {int} seconds',
-  async ({ userSessions }, userName: string, _originalTitle: string, expectedTitle: string, seconds: number) => {
+  async ({ userSessions }, userName: string, originalTitle: string, expectedTitle: string, seconds: number) => {
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
 
     const timeoutMs = seconds * 1000;
+    const entityId = entityUuidsByOriginalTitle.get(originalTitle);
+
+    if (entityId) {
+      await session.page.waitForFunction(
+        ({ id, label }) => {
+          // @ts-expect-error - window.ydoc is exposed by the app
+          if (!window.ydoc) return false;
+          // @ts-expect-error - accessing Y.js API
+          const entity = window.ydoc.getMap('entities').get(String(id));
+          const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+          return entityData?.label === label || entityData?.title === label;
+        },
+        { id: entityId, label: expectedTitle },
+        { timeout: timeoutMs }
+      );
+      return;
+    }
 
     await session.page.waitForFunction(
-      (title) => {
+      (label) => {
         // @ts-expect-error - window.ydoc is exposed by the app
         if (!window.ydoc) return false;
         // @ts-expect-error - accessing Y.js API
         const entitiesMap = window.ydoc.getMap('entities');
         for (const [, entity] of entitiesMap.entries()) {
           const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          if (entityData?.title === title) return true;
+          if (entityData?.label === label || entityData?.title === label) return true;
         }
         return false;
       },

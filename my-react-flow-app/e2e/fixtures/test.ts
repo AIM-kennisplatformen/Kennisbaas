@@ -2,6 +2,7 @@ import { test as base, createBdd } from 'playwright-bdd';
 import { BrowserContext, Page, Browser, chromium } from '@playwright/test';
 import { randomUUID } from 'crypto';
 import { GraphPage } from './graph-page';
+import { logError, logInfo, logWarn, shouldForwardBrowserConsole } from '../support/logging';
 
 /**
  * User session for collaboration testing.
@@ -14,6 +15,8 @@ export interface UserSession {
   page: Page;
   graphPage: GraphPage;
   teamSlug: string;
+  consoleErrors: string[];
+  pageErrors: string[];
 }
 
 interface GraphStepState {
@@ -57,11 +60,23 @@ export const test = base.extend<{
     const consoleErrors: string[] = [];
 
     page.on('console', (msg) => {
+      const type = msg.type();
       const message = msg.text();
-      if (msg.type() === 'error') {
+      if (type === 'error') {
         consoleErrors.push(message);
       }
-      console.log(`[Browser console] ${msg.type()}: ${message}`);
+
+      if (!shouldForwardBrowserConsole(type)) {
+        return;
+      }
+
+      if (type === 'error') {
+        logError(`[Browser console] ${type}: ${message}`);
+      } else if (type === 'warning') {
+        logWarn(`[Browser console] ${type}: ${message}`);
+      } else {
+        logInfo(`[Browser console] ${type}: ${message}`);
+      }
     });
 
     const graphPage = new GraphPage(page);
@@ -99,7 +114,7 @@ export const test = base.extend<{
     // Generate a unique test ID for this test run
     // This ensures each test gets a fresh Y.js document (no state pollution between tests)
     const testId = randomUUID();
-    console.log(`[Fixture] Test run ID: ${testId}`);
+    logInfo(`[Fixture] Test run ID: ${testId}`);
     
     // Screen dimensions for DEMO mode window positioning
     // Default to 1920x1080, will be split in half for two users
@@ -136,7 +151,7 @@ export const test = base.extend<{
           storageState: undefined,
         });
         
-        console.log(`[Fixture] DEMO mode: ${userName} browser at x=${xPosition}, size=${halfWidth}x${screenHeight}`);
+        logInfo(`[Fixture] DEMO mode: ${userName} browser at x=${xPosition}, size=${halfWidth}x${screenHeight}`);
       } else {
         // Normal mode: use shared browser, create isolated context
         context = await browser.newContext({
@@ -147,20 +162,58 @@ export const test = base.extend<{
 
       const page = await context.newPage();
       const graphPage = new GraphPage(page);
+      const consoleErrors: string[] = [];
+      const pageErrors: string[] = [];
+
+      page.on('console', (msg) => {
+        const type = msg.type();
+        const message = msg.text();
+
+        if (type === 'error') {
+          consoleErrors.push(message);
+        }
+
+        if (!shouldForwardBrowserConsole(type)) {
+          return;
+        }
+
+        if (type === 'error') {
+          logError(`[Browser console] ${type}: ${message}`);
+        } else if (type === 'warning') {
+          logWarn(`[Browser console] ${type}: ${message}`);
+        } else {
+          logInfo(`[Browser console] ${type}: ${message}`);
+        }
+      });
+
+      page.on('pageerror', (error) => {
+        const message = error instanceof Error ? error.message : String(error);
+        pageErrors.push(message);
+        logError(`[Browser pageerror] ${message}`);
+      });
 
       // Use unique test ID as team slug to ensure fresh Y.js document per test
       // This avoids state pollution from previous test runs
       const effectiveTeamSlug = teamSlug === 'default' ? testId : `${teamSlug}-${testId}`;
       const url = `/team/${encodeURIComponent(effectiveTeamSlug)}`;
       await page.goto(url);
+      await graphPage.authenticateIfNeeded(userName, effectiveTeamSlug);
 
       // Wait for the graph to load
       await graphPage.waitForGraphLoaded();
 
-      const session: UserSession = { browser: userBrowser, context, page, graphPage, teamSlug: effectiveTeamSlug };
+      const session: UserSession = {
+        browser: userBrowser,
+        context,
+        page,
+        graphPage,
+        teamSlug: effectiveTeamSlug,
+        consoleErrors,
+        pageErrors,
+      };
       userSessions.set(userName, session);
 
-      console.log(`[Fixture] Created session for user: ${userName} (team: ${effectiveTeamSlug})`);
+      logInfo(`[Fixture] Created session for user: ${userName} (team: ${effectiveTeamSlug})`);
       return session;
     };
 

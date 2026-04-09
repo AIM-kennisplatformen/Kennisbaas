@@ -352,7 +352,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
   }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions]);
 
   // Function to apply fcose layout with smooth animation
-  const applyFcosePositions = useCallback(() => {
+  const applyFcosePositions = useCallback((options = {}) => {
     if (nodes.length === 0) return;
     
     // Cancel any ongoing animation
@@ -449,6 +449,12 @@ export function useFlowAnimation(nodes, edges, setNodes) {
           position: targetPositions[index]
         }));
         syncAllPositions(finalPositions);
+        if (typeof options.onComplete === 'function') {
+          options.onComplete({
+            finalPositions,
+            source: options.source ?? 'fcose',
+          });
+        }
       }
     };
     

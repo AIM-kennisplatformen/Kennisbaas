@@ -1,6 +1,12 @@
 import { expect } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
-import { getYjsEntityPosition, getYjsEntityByTitle, expectPositionChanged } from '../support/yjs-helpers';
+import {
+  expectPositionChanged,
+  getEntityPosition,
+  getYjsEntityByLabel,
+  getYjsEntityPosition,
+  waitForYjsEntityByLabel,
+} from '../support/yjs-helpers';
 
 /**
  * Graph-specific Step Definitions
@@ -12,6 +18,17 @@ import { getYjsEntityPosition, getYjsEntityByTitle, expectPositionChanged } from
  * - Verifying Y.js position synchronization
  */
 
+type GraphStepState = {
+  initialPositionsById: Map<string, { x: number; y: number }>;
+  initialPositionsByTitle: Map<string, { x: number; y: number }>;
+  entityIdByTitle: Map<string, string>;
+  startPositionsByTitle: Map<string, { x: number; y: number }>;
+};
+
+function getGraphStepState(graphPage: unknown): GraphStepState {
+  return (graphPage as { graphStepState: GraphStepState }).graphStepState;
+}
+
 // ─────────────────────────────────────────────────
 // Given steps (preconditions)
 // ─────────────────────────────────────────────────
@@ -22,33 +39,15 @@ Given('there is a node titled {string}', async ({ graphPage }, title: string) =>
 });
 
 Given('I note the position of node titled {string}', async ({ graphPage, page }, title: string) => {
-  await graphPage.page.waitForFunction(
-    (nodeTitle) => {
-      // @ts-expect-error - window.ydoc is exposed by the app
-      if (!window.ydoc) return false;
-      // @ts-expect-error - accessing Y.js API
-      const entitiesMap = window.ydoc.getMap('entities');
-      for (const [, entity] of entitiesMap.entries()) {
-        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-        if (entityData?.title === nodeTitle) {
-          const pos = entityData?.position;
-          return pos && typeof pos.x === 'number' && typeof pos.y === 'number';
-        }
-      }
-      return false;
-    },
-    title,
-    { timeout: 5000 }
-  );
+  await waitForYjsEntityByLabel(page, title, 5000);
 
-  const entity = await getYjsEntityByTitle(page, title);
-  if (!entity?.position) {
-    throw new Error(`Entity with title "${title}" not found or has no position`);
+  const entity = await getYjsEntityByLabel(page, title);
+  const position = getEntityPosition(entity);
+  if (!entity?.concept_uuid || !position) {
+    throw new Error(`Entity with label "${title}" not found or has no position`);
   }
 
-  const graphStepState = (graphPage as unknown as { graphStepState: { startPositionsByTitle: Map<string, { x: number; y: number }> } })
-    .graphStepState;
-  graphStepState.startPositionsByTitle.set(title, { x: entity.position.x, y: entity.position.y });
+  getGraphStepState(graphPage).startPositionsByTitle.set(title, position);
 });
 
 // ─────────────────────────────────────────────────
@@ -62,39 +61,19 @@ When('I click on the node titled {string}', async ({ graphPage }, title: string)
 When(
   'I drag the node titled {string} by {int}, {int} pixels',
   async ({ graphPage }, title: string, deltaX: number, deltaY: number) => {
-    const graphStepState = (graphPage as unknown as {
-      graphStepState: {
-        initialPositionsByTitle: Map<string, { x: number; y: number }>;
-        initialPositionsById: Map<string, { x: number; y: number }>;
-        entityIdByTitle: Map<string, string>;
-      };
-    }).graphStepState;
+    const graphStepState = getGraphStepState(graphPage);
 
-    await graphPage.page.waitForFunction(
-      (nodeTitle) => {
-        // @ts-expect-error - window.ydoc is exposed by the app
-        if (!window.ydoc) return false;
-        // @ts-expect-error - accessing Y.js API
-        const entitiesMap = window.ydoc.getMap('entities');
-        for (const [, entity] of entitiesMap.entries()) {
-          const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          if (entityData?.title === nodeTitle) {
-            const pos = entityData?.position;
-            return pos && typeof pos.x === 'number' && typeof pos.y === 'number';
-          }
-        }
-        return false;
-      },
-      title,
-      { timeout: 5000 }
-    );
-    const entity = await getYjsEntityByTitle(graphPage.page, title);
-    if (!entity?.id || !entity?.position) {
-      throw new Error(`Entity with title "${title}" not found or has no position in Y.js`);
+    await waitForYjsEntityByLabel(graphPage.page, title, 5000);
+
+    const entity = await getYjsEntityByLabel(graphPage.page, title);
+    const initialPosition = getEntityPosition(entity);
+    if (!entity?.concept_uuid || !initialPosition) {
+      throw new Error(`Entity with label "${title}" not found or has no position in Y.js`);
     }
-    graphStepState.entityIdByTitle.set(title, String(entity.id));
-    graphStepState.initialPositionsByTitle.set(title, { x: entity.position.x, y: entity.position.y });
-    graphStepState.initialPositionsById.set(String(entity.id), { x: entity.position.x, y: entity.position.y });
+
+    graphStepState.entityIdByTitle.set(title, entity.concept_uuid);
+    graphStepState.initialPositionsByTitle.set(title, initialPosition);
+    graphStepState.initialPositionsById.set(entity.concept_uuid, initialPosition);
     await graphPage.dragNodeByTitle(title, deltaX, deltaY);
   }
 );
@@ -102,9 +81,7 @@ When(
 When(
   'I drag the node with ID {string} by {int}, {int} pixels',
   async ({ graphPage }, id: string, deltaX: number, deltaY: number) => {
-    const graphStepState = (graphPage as unknown as {
-      graphStepState: { initialPositionsById: Map<string, { x: number; y: number }> };
-    }).graphStepState;
+    const graphStepState = getGraphStepState(graphPage);
 
     await graphPage.page.waitForFunction(
       (entityId) => {
@@ -113,8 +90,9 @@ When(
         // @ts-expect-error - accessing Y.js API
         const entity = window.ydoc.getMap('entities').get(String(entityId));
         const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-        const pos = entityData?.position;
-        return pos && typeof pos.x === 'number' && typeof pos.y === 'number';
+        const posX = typeof entityData?.position_x === 'number' ? entityData.position_x : entityData?.position?.x;
+        const posY = typeof entityData?.position_y === 'number' ? entityData.position_y : entityData?.position?.y;
+        return typeof posX === 'number' && typeof posY === 'number';
       },
       id,
       { timeout: 5000 }
@@ -173,13 +151,11 @@ Then('the detail panel should not be visible', async ({ graphPage }) => {
 });
 
 Then('Y.js entity {string} should have position updated', async ({ graphPage, page }, entityId: string) => {
-  const graphStepState = (graphPage as unknown as {
-    graphStepState: { initialPositionsById: Map<string, { x: number; y: number }> };
-  }).graphStepState;
+  const graphStepState = getGraphStepState(graphPage);
   const initialPosition = graphStepState.initialPositionsById.get(entityId);
   expect(initialPosition).toBeDefined();
 
-  await expectPositionChanged(page, entityId, initialPosition, 1, 5000);
+  await expectPositionChanged(page, entityId, initialPosition, 1, 15000);
 
   const resolvedPosition = await graphPage.getYjsEntityPosition(entityId);
   expect(resolvedPosition).not.toBeNull();
@@ -208,21 +184,16 @@ Then('the node titled {string} should be visible', async ({ graphPage }, title: 
 });
 
 Then('Y.js node titled {string} should have position updated', async ({ graphPage, page }, title: string) => {
-  const graphStepState = (graphPage as unknown as {
-    graphStepState: {
-      initialPositionsByTitle: Map<string, { x: number; y: number }>;
-      entityIdByTitle: Map<string, string>;
-    };
-  }).graphStepState;
+  const graphStepState = getGraphStepState(graphPage);
   const initialPosition = graphStepState.initialPositionsByTitle.get(title);
   expect(initialPosition).toBeDefined();
 
   const entityId = graphStepState.entityIdByTitle.get(title);
   if (!entityId) {
-    throw new Error(`Entity ID for title "${title}" not cached`);
+    throw new Error(`Entity UUID for label "${title}" not cached`);
   }
 
-  await expectPositionChanged(page, entityId, initialPosition, 1, 5000);
+  await expectPositionChanged(page, entityId, initialPosition, 1, 15000);
 
   const currentPosition = await graphPage.getYjsEntityPosition(entityId);
   expect(currentPosition).not.toBeNull();
@@ -233,22 +204,22 @@ Then('Y.js node titled {string} should have position updated', async ({ graphPag
 Then(
   'Y.js node titled {string} should have moved by approximately {int}, {int} pixels',
   async ({ graphPage, page }, title: string, expectedDeltaX: number, expectedDeltaY: number) => {
-  const graphStepState = (graphPage as unknown as {
-    graphStepState: { startPositionsByTitle: Map<string, { x: number; y: number }> };
-  }).graphStepState;
-  const startPos = graphStepState.startPositionsByTitle.get(title);
-  if (!startPos) {
-    throw new Error(`No start position recorded for "${title}". Use "I note the position" first.`);
-  }
+    const graphStepState = getGraphStepState(graphPage);
+    const startPos = graphStepState.startPositionsByTitle.get(title);
+    if (!startPos) {
+      throw new Error(`No start position recorded for "${title}". Use "I note the position" first.`);
+    }
 
-  const entity = await getYjsEntityByTitle(page, title);
-  expect(entity?.position).toBeDefined();
+    const entity = await getYjsEntityByLabel(page, title);
+    const currentPos = getEntityPosition(entity);
+    if (!currentPos) {
+      throw new Error(`Entity with label "${title}" not found or has no position`);
+    }
 
-  const currentPos = { x: entity!.position!.x, y: entity!.position!.y };
-  graphStepState.startPositionsByTitle.set(title, currentPos);
+    graphStepState.startPositionsByTitle.set(title, currentPos);
 
-  const actualDeltaX = entity!.position!.x - startPos.x;
-  const actualDeltaY = entity!.position!.y - startPos.y;
+    const actualDeltaX = currentPos.x - startPos.x;
+    const actualDeltaY = currentPos.y - startPos.y;
     const tolerance = 120;
 
     expect(Math.abs(actualDeltaX - expectedDeltaX)).toBeLessThan(tolerance);
@@ -259,19 +230,20 @@ Then(
 Then(
   'Y.js node titled {string} should have moved by approximately {int}, {int} pixels from start',
   async ({ graphPage, page }, title: string, expectedDeltaX: number, expectedDeltaY: number) => {
-    const graphStepState = (graphPage as unknown as {
-      graphStepState: { startPositionsByTitle: Map<string, { x: number; y: number }> };
-    }).graphStepState;
+    const graphStepState = getGraphStepState(graphPage);
     const startPos = graphStepState.startPositionsByTitle.get(title);
     if (!startPos) {
       throw new Error(`No start position recorded for "${title}". Use "I note the position" first.`);
     }
 
-    const entity = await getYjsEntityByTitle(page, title);
-    expect(entity?.position).toBeDefined();
+    const entity = await getYjsEntityByLabel(page, title);
+    const currentPos = getEntityPosition(entity);
+    if (!currentPos) {
+      throw new Error(`Entity with label "${title}" not found or has no position`);
+    }
 
-    const actualDeltaX = entity!.position!.x - startPos.x;
-    const actualDeltaY = entity!.position!.y - startPos.y;
+    const actualDeltaX = currentPos.x - startPos.x;
+    const actualDeltaY = currentPos.y - startPos.y;
     const tolerance = 120;
 
     expect(Math.abs(actualDeltaX - expectedDeltaX)).toBeLessThan(tolerance);

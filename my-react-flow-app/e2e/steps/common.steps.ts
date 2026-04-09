@@ -1,6 +1,11 @@
 import { expect } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
-import { waitForYjs, waitForYjsEntities } from '../support/yjs-helpers';
+import {
+  formatYjsReadinessSnapshot,
+  waitForYjsConnection,
+  waitForYjsEntities,
+  waitForYjsReady,
+} from '../support/yjs-helpers';
 
 /**
  * Common Step Definitions
@@ -20,12 +25,12 @@ Given('I am on the knowledge graph', async ({ graphPage }) => {
 
 Given('the graph has loaded', async ({ graphPage, page }) => {
   await graphPage.waitForGraphLoaded();
-  // Also wait for Y.js to be ready
-  await waitForYjs(page);
+  // Also wait for Y.js data hydration so subsequent assertions do not race initial sync.
+  await waitForYjsReady(page, { timeout: 15000, minEntities: 1 });
 });
 
 Given('Y.js has entities loaded', async ({ page }) => {
-  await waitForYjsEntities(page, 1);
+  await waitForYjsReady(page, { timeout: 15000, minEntities: 1 });
 });
 
 // ─────────────────────────────────────────────────
@@ -36,9 +41,12 @@ When('I wait for {int} seconds', async ({ page }, seconds: number) => {
   await page.waitForTimeout(seconds * 1000);
 });
 
-When('I wait for the graph to stabilize', async ({ page }) => {
-  // Wait for any animations to complete
-  await page.waitForTimeout(1000);
+When('I wait for the graph to stabilize', async ({ graphPage, page }) => {
+  await graphPage.waitForGraphLoaded();
+  await waitForYjsReady(page, { timeout: 15000, minEntities: 1 });
+
+  // Give suite-loaded runs extra time for drag-stop persistence to settle into Y.js.
+  await page.waitForTimeout(1500);
 });
 
 // ─────────────────────────────────────────────────
@@ -50,55 +58,23 @@ Then('I should see the page title {string}', async ({ page }, title: string) => 
 });
 
 Then('Y.js should be initialized', async ({ page }) => {
-  const state = await page.evaluate(() => {
-    // @ts-expect-error - window.ydoc is exposed by the app
-    if (typeof window.ydoc === 'undefined') {
-      return { ready: false, reason: 'ydoc undefined' };
-    }
+  const state = await waitForYjsReady(page, { timeout: 15000 });
+  const message = formatYjsReadinessSnapshot(state);
 
-    // @ts-expect-error - accessing Y.js API
-    const entitiesMap = window.ydoc.getMap('entities');
-    const hasEntitiesMap = typeof entitiesMap !== 'undefined';
-
-    return {
-      ready: hasEntitiesMap,
-      reason: hasEntitiesMap ? 'ok' : 'entities map missing',
-    };
-  });
-
-  expect(state.ready).toBe(true);
+  expect(state.ydocPresent, message).toBe(true);
+  expect(state.hasEntitiesMap, message).toBe(true);
 });
 
 Then('Y.js should be connected to the server', async ({ page }) => {
-  const isConnected = await page.evaluate(() => {
-    // Prefer explicit provider exposure if available
-    // @ts-expect-error - yjs provider may be exposed for tests
-    if (typeof window.yjsProvider !== 'undefined') {
-      // @ts-expect-error - provider shape is app-defined
-      return window.yjsProvider.synced === true;
-    }
-
-    // Fallback: ensure Y.js has received entities
-    // @ts-expect-error - window.ydoc is exposed by the app
-    if (typeof window.ydoc !== 'undefined') {
-      // @ts-expect-error - accessing Y.js API
-      return window.ydoc.getArray('entityIds').length > 0;
-    }
-
-    return false;
-  });
-
-  expect(isConnected).toBe(true);
+  await waitForYjsConnection(page, 15000);
 });
 
 Then('Y.js should have at least {int} entities', async ({ page }, count: number) => {
-  const entityCount = await page.evaluate(() => {
-    // @ts-expect-error - window.ydoc is exposed by the app
-    if (!window.ydoc) return 0;
-    // @ts-expect-error - accessing Y.js API
-    return window.ydoc.getArray('entityIds').length;
-  });
-  expect(entityCount).toBeGreaterThanOrEqual(count);
+  const state = await waitForYjsEntities(page, count, 15000);
+  const message = formatYjsReadinessSnapshot(state);
+
+  expect(state.entityIdsCount, message).toBeGreaterThanOrEqual(count);
+  expect(state.entitiesMapSize, message).toBeGreaterThanOrEqual(count);
 });
 
 Then('I should not see any console errors', async ({ graphPage }) => {

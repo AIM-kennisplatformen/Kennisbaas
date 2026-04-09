@@ -1,508 +1,514 @@
+import { randomUUID } from 'crypto';
+
 import { expect, Page } from '@playwright/test';
-import * as Y from 'yjs';
+
 import { Given, When, Then } from '../fixtures/test';
-import { apiGetBinary, apiPutBinary } from '../support/api-helpers';
+import type { UserSession } from '../fixtures/test';
 import {
-  composeDown,
-  composePs,
-  composeRestart,
-  composeStop,
-  composeUp,
-} from '../support/docker-helpers';
-import { waitForYjsEntities } from '../support/yjs-helpers';
+  apiGetConceptTypes,
+  apiGetJson,
+  apiGetStructuredGraph,
+  apiPostStructuredGraph,
+} from '../support/api-helpers';
+import type { StructuredGraphPayload } from '../support/api-helpers';
+import { composePs, composeStart } from '../support/docker-helpers';
+import { logInfo } from '../support/logging';
+import {
+  getYjsEntityByLabel,
+  waitForYjsConnection,
+  waitForYjsEntities,
+  waitForYjsEntityByLabel,
+} from '../support/yjs-helpers';
+import type { YjsEntity } from '../support/yjs-helpers';
 
 const DOCKER_COMPOSE_CWD = '..';
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const HOCUSPOCUS_HEALTH_URL = 'http://localhost:1235';
+const EXPECTED_COMPOSE_SERVICES = ['typedb', 'backend', 'hocuspocus', 'frontend'] as const;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-// Track the last mutation title for persistence flush verification
-let lastMutationTitle: string | undefined;
-let simulateLocalOnlyMutation = false;
+type ApiState = {
+  teamSlug?: string;
+  responseStatus?: number;
+  responseBody?: Buffer;
+  responseHeaders?: Record<string, string>;
+  error?: string;
+};
 
-function describeSessions(
-  userSessions: Map<string, { teamSlug?: string }>,
-): string {
-  const parts: string[] = [];
-  userSessions.forEach((session, userName) => {
-    parts.push(`${userName}:${session.teamSlug ?? 'no-team'}`);
-  });
-  return parts.length > 0 ? parts.join(', ') : '<none>';
+type ConceptTypeResponse = {
+  type_name: string;
+  display?: {
+    icon?: string;
+    color?: string;
+    bg_color?: string;
+  } | null;
+  attributes?: Array<Record<string, unknown>>;
+};
+
+type ConceptTypesResponse = {
+  concept_types: ConceptTypeResponse[];
+  arrow_types: Array<Record<string, unknown>>;
+  base_attributes: Array<Record<string, unknown>>;
+};
+
+type GraphConcept = Record<string, unknown> & {
+  concept_uuid: string;
+  label: string;
+  type_name: string;
+  position_x: number;
+  position_y: number;
+};
+
+type GraphArrow = Record<string, unknown> & {
+  arrow_uuid: string;
+  source_concept_uuid: string;
+  target_concept_uuid: string;
+};
+
+type StructuredGraphResponse = {
+  concepts: GraphConcept[];
+  arrows: GraphArrow[];
+};
+
+let lastJsonResponse: unknown;
+
+function resetScenarioState(apiState: ApiState): void {
+  apiState.teamSlug = undefined;
+  apiState.responseStatus = undefined;
+  apiState.responseBody = undefined;
+  apiState.responseHeaders = undefined;
+  apiState.error = undefined;
+  lastJsonResponse = undefined;
 }
 
-/**
- * Wait until the Hocuspocus persistence extension has flushed the current
- * Y.Doc state to the backend.  We poll `GET /teams/{slug}/ydoc` until the
- * endpoint returns a non-empty response, confirming the backend has received
- * at least one persistence write.
- *
- * This is necessary because even with `debounce: 0`, the persistence extension
- * fires an *async* HTTP PUT that may not have completed by the time the test
- * step continues.
- */
-/**
- * Force the LOCAL Hocuspocus server to persist the current Y.Doc state
- * to the backend via the /flush endpoint.  This is far more reliable than
- * waiting for the debounced onStoreDocument callback because it bypasses
- * the debounce entirely and performs the store synchronously.
- */
-async function waitForPersistenceFlush(
-  teamSlug: string | undefined,
-  timeoutMs = 10_000,
-  intervalMs = 500,
-): Promise<void> {
-  console.log(
-    `[phase2][diag] waitForPersistenceFlush team=${teamSlug ?? '<none>'} ` +
-    `lastMutationTitle=${lastMutationTitle ?? '<none>'}`,
-  );
+function getMissingComposeServices(output: string): string[] {
+  return EXPECTED_COMPOSE_SERVICES.filter((serviceName) => !output.includes(serviceName));
+}
 
-  if (!teamSlug) {
-    await new Promise((r) => setTimeout(r, 3000));
-    return;
+function assertComposeServicesRunning(): void {
+  let output = composePs(DOCKER_COMPOSE_CWD);
+  const missingServices = getMissingComposeServices(output);
+
+  if (missingServices.length > 0) {
+    logInfo(
+      `[phase2][diag] Missing docker-compose services detected: ${missingServices.join(', ')}. Restoring them now.`,
+    );
+    composeStart([...missingServices], DOCKER_COMPOSE_CWD);
+    output = composePs(DOCKER_COMPOSE_CWD);
   }
 
-  const docName = `team-${teamSlug}`;
-  let flushUrl = `${HOCUSPOCUS_HEALTH_URL}/flush/${encodeURIComponent(docName)}`;
-  const expectedTitle = lastMutationTitle;
-  if (lastMutationTitle) {
-    flushUrl += `?waitFor=${encodeURIComponent(lastMutationTitle)}`;
+  expect(getMissingComposeServices(output)).toEqual([]);
+}
+
+function resolveTeamSlug(requestedTeamSlug: string, effectiveTeamSlug?: string): string {
+  if (!effectiveTeamSlug) {
+    return requestedTeamSlug;
   }
 
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      const res = await fetch(flushUrl, { method: 'POST' });
-      if (res.ok) {
-        const body = await res.json();
-        console.log(`[phase2] Flush OK for ${docName} (${body.bytes} bytes, ${body.entities} entities, ${body.entityIds} ids)`);
+  if (
+    effectiveTeamSlug === requestedTeamSlug
+    || effectiveTeamSlug.startsWith(`${requestedTeamSlug}-`)
+  ) {
+    return effectiveTeamSlug;
+  }
 
-        if (expectedTitle) {
-          const persisted = await backendHasTitle(teamSlug, expectedTitle);
-          if (!persisted) {
-            console.log(`[phase2] Flush persisted payload does not contain "${expectedTitle}" yet for ${docName}; retrying...`);
-            await new Promise((r) => setTimeout(r, intervalMs));
-            continue;
-          }
-          console.log(`[phase2] Flush confirmed backend contains "${expectedTitle}" for ${docName}`);
-        }
+  return requestedTeamSlug;
+}
 
-        return;
+function getActiveSession(userSessions: Map<string, UserSession>): UserSession {
+  const activeSession = userSessions.values().next().value;
+  if (!activeSession) {
+    throw new Error('No active user session is available for this step');
+  }
+  return activeSession;
+}
+
+function getActivePage(userSessions: Map<string, UserSession>, fallbackPage: Page): Page {
+  return userSessions.values().next().value?.page ?? fallbackPage;
+}
+
+function getActiveTeamSlug(apiState: ApiState, userSessions: Map<string, UserSession>): string {
+  const activeSession = userSessions.values().next().value;
+  if (activeSession?.teamSlug) {
+    return activeSession.teamSlug;
+  }
+  if (apiState.teamSlug) {
+    return apiState.teamSlug;
+  }
+  throw new Error('No active team slug is available for this step');
+}
+
+function storeJsonResponse<T>(
+  apiState: ApiState,
+  response: {
+    status: number;
+    headers: Record<string, string>;
+    body: Buffer;
+    json: T;
+  },
+): void {
+  apiState.responseStatus = response.status;
+  apiState.responseHeaders = response.headers;
+  apiState.responseBody = response.body;
+  apiState.error = undefined;
+  lastJsonResponse = response.json;
+}
+
+function getJsonResponse<T>(): T {
+  if (typeof lastJsonResponse === 'undefined') {
+    throw new Error('No JSON response has been captured for the current scenario');
+  }
+  return lastJsonResponse as T;
+}
+
+function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value);
+}
+
+function getGraphConceptLabels(graph: StructuredGraphResponse): string[] {
+  return graph.concepts
+    .map((concept) => {
+      if (typeof concept.label === 'string') {
+        return concept.label;
       }
-      const errBody = await res.text();
-      console.log(`[phase2] Flush returned ${res.status}: ${errBody}`);
-    } catch (err) {
-      console.log(`[phase2] Flush fetch error: ${(err as Error).message}`);
-    }
-    await new Promise((r) => setTimeout(r, intervalMs));
-  }
-
-  console.warn(`[phase2] Flush not confirmed within ${timeoutMs}ms for ${docName}`);
+      const legacyTitle = concept.title;
+      return typeof legacyTitle === 'string' ? legacyTitle : null;
+    })
+    .filter((label): label is string => Boolean(label));
 }
 
-async function backendHasTitle(teamSlug: string, title: string): Promise<boolean> {
-  try {
-    const response = await fetch(`${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/ydoc`);
-    if (!response.ok) return false;
-
-    const update = new Uint8Array(await response.arrayBuffer());
-    const doc = new Y.Doc();
-    Y.applyUpdate(doc, update);
-    const entitiesMap = doc.getMap('entities');
-
-    let found = false;
-    entitiesMap.forEach((entity) => {
-      const entityAny = entity as any;
-      const data = typeof entityAny?.toJSON === 'function' ? entityAny.toJSON() : entityAny;
-      if (data?.title === title) {
-        found = true;
-      }
-    });
-
-    if (found) {
-      doc.destroy();
-      return true;
-    }
-
-    doc.destroy();
-    return false;
-  } catch {
-    return false;
-  }
+function assertConceptShape(concept: GraphConcept): void {
+  expect(isUuid(concept.concept_uuid)).toBe(true);
+  expect(typeof concept.label).toBe('string');
+  expect(concept.label.length).toBeGreaterThan(0);
+  expect(typeof concept.type_name).toBe('string');
+  expect(concept.type_name.length).toBeGreaterThan(0);
+  expect(typeof concept.position_x).toBe('number');
+  expect(typeof concept.position_y).toBe('number');
 }
 
-/**
- * After a docker-compose restart, the LOCAL Hocuspocus may have re-seeded
- * the document with stale data (because the backend was briefly unavailable).
- * This function re-applies the persisted state from the backend to the
- * LOCAL Hocuspocus's in-memory document.
- */
-async function reloadDocumentFromBackend(teamSlug: string): Promise<void> {
+function assertArrowShape(arrow: GraphArrow): void {
+  expect(isUuid(arrow.arrow_uuid)).toBe(true);
+  expect(isUuid(arrow.source_concept_uuid)).toBe(true);
+  expect(isUuid(arrow.target_concept_uuid)).toBe(true);
+}
+
+async function waitForPersistenceFlush(teamSlug: string, timeoutMs = 10_000, intervalMs = 500): Promise<void> {
   const docName = `team-${teamSlug}`;
-  const url = `${HOCUSPOCUS_HEALTH_URL}/reload-from-backend/${encodeURIComponent(docName)}`;
-  const timeoutMs = 12_000;
-  const intervalMs = 300;
+  const flushUrl = `${HOCUSPOCUS_HEALTH_URL}/flush/${encodeURIComponent(docName)}`;
   const start = Date.now();
   let lastError = 'unknown error';
 
   while (Date.now() - start < timeoutMs) {
     try {
-      const res = await fetch(url, { method: 'POST' });
-      if (res.ok) {
-        const body = await res.json();
-        console.log(`[phase2] Reloaded from backend: ${body.bytes} bytes, ${body.entities} entities for ${docName}`);
+      const response = await fetch(flushUrl, { method: 'POST' });
+      if (response.ok) {
+        const body = await response.json();
+        logInfo(
+          `[phase2][diag] Flush OK for ${docName}: ${body.entities} entities, ${body.entityIds} ids, ${body.bytes} bytes`,
+        );
         return;
       }
-
-      const errText = await res.text().catch(() => '');
-      lastError = `HTTP ${res.status}: ${errText}`;
-    } catch (err) {
-      lastError = (err as Error).message;
+      lastError = `HTTP ${response.status}: ${await response.text().catch(() => '')}`;
+    } catch (error) {
+      lastError = (error as Error).message;
     }
 
-    await new Promise((r) => setTimeout(r, intervalMs));
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
 
-  throw new Error(`[phase2] Reload from backend failed for ${docName}: ${lastError}`);
+  throw new Error(`Persistence flush failed for ${docName}: ${lastError}`);
 }
 
-function buildTeamSlug(base: string, testId?: string): string {
-  return testId ? `${base}-${testId}` : base;
+async function waitForStructuredGraphPersistence(
+  teamSlug: string,
+  options: { expectedLabel?: string; minConceptCount?: number } = {},
+): Promise<void> {
+  const { expectedLabel, minConceptCount = 1 } = options;
+
+  await waitForPersistenceFlush(teamSlug);
+
+  await expect.poll(
+    async () => {
+      try {
+        const response = await apiGetStructuredGraph(BACKEND_URL, teamSlug);
+        const labels = getGraphConceptLabels(response.json as StructuredGraphResponse);
+        return response.status === 200
+          && response.json.concepts.length >= minConceptCount
+          && (!expectedLabel || labels.includes(expectedLabel));
+      } catch {
+        return false;
+      }
+    },
+    {
+      timeout: 10_000,
+      intervals: [250, 500, 1000, 2000],
+    },
+  ).toBe(true);
 }
 
-function getTeamFromFirstSession(userSessions: Map<string, { teamSlug: string }>): string | undefined {
-  const first = userSessions.values().next();
-  return first?.value?.teamSlug;
-}
+async function getYjsEntities(page: Page): Promise<Array<Partial<YjsEntity> & { title?: string }>> {
+  return await page.evaluate(() => {
+    // @ts-expect-error - window.ydoc is exposed by the app
+    if (!window.ydoc) return [];
 
-/**
- * Get the active page for Y.js operations.
- * Persistence scenarios use `createUserSession` (e.g. "Alice is viewing the
- * knowledge graph"), which creates a session page that has `window.ydoc` set.
- * The default Playwright `page` fixture is a blank page in those scenarios.
- * This helper returns the first session's page when available, falling back
- * to the default page for non-session tests.
- */
-function getActivePage(userSessions: Map<string, { page: Page }>, fallbackPage: Page): Page {
-  const first = userSessions.values().next();
-  return first?.value?.page ?? fallbackPage;
-}
+    // @ts-expect-error - accessing Y.js API
+    const entitiesMap = window.ydoc.getMap('entities');
+    const entities: Array<Record<string, unknown>> = [];
 
-async function disconnectActiveProvider(page: Page): Promise<void> {
-  const result = await page.evaluate(() => {
-    // @ts-expect-error - exposed for debugging by the app
-    const provider = window.yjsProvider;
-    if (!provider || typeof provider.disconnect !== 'function') {
-      return { disconnected: false, reason: 'no-provider' };
+    for (const [, entity] of entitiesMap.entries()) {
+      entities.push(typeof entity?.toJSON === 'function' ? entity.toJSON() : entity);
     }
 
-    provider.disconnect();
-    return { disconnected: true, reason: 'manual-disconnect' };
+    return entities;
   });
-
-  console.log(
-    `[phase2][diag] disconnect-provider disconnected=${result.disconnected} ` +
-    `reason=${result.reason}`,
-  );
-  await page.waitForTimeout(250);
 }
 
-// ─────────────────────────────────────────────────
-// API state helpers
-// ─────────────────────────────────────────────────
+async function renameYjsEntityLabel(
+  session: UserSession,
+  currentLabel: string,
+  nextLabel: string,
+): Promise<void> {
+  await waitForYjsEntityByLabel(session.page, currentLabel, 10_000);
 
-Given('the API test uses team slug {string}', async ({ apiState }, teamSlug: string) => {
-  apiState.teamSlug = teamSlug;
-});
+  const entity = await getYjsEntityByLabel(session.page, currentLabel);
+  const conceptUuid = entity?.concept_uuid;
 
-// ─────────────────────────────────────────────────
-// Service management (docker-compose)
-// ─────────────────────────────────────────────────
-
-Given('docker-compose services are running', async () => {
-  // Scenario isolation: never carry mutation wait targets between scenarios.
-  lastMutationTitle = undefined;
-  simulateLocalOnlyMutation = false;
-  composeUp([], DOCKER_COMPOSE_CWD);
-});
-
-When('I restart all docker-compose services', async ({ userSessions }) => {
-  const teamSlug = getTeamFromFirstSession(userSessions);
-  console.log(
-    `[phase2][diag] restart-all selectedTeam=${teamSlug ?? '<none>'} ` +
-    `sessions=${describeSessions(userSessions)} ` +
-    `lastMutationTitle=${lastMutationTitle ?? '<none>'} ` +
-    `simulateLocalOnly=${simulateLocalOnlyMutation}`,
-  );
-  if (simulateLocalOnlyMutation) {
-    console.log('[phase2] Skipping forced persistence flush for simulated local-only changes');
-  } else {
-    await waitForPersistenceFlush(teamSlug);
+  if (!conceptUuid) {
+    throw new Error(`Entity with label "${currentLabel}" did not expose a concept_uuid`);
   }
-  composeRestart([], DOCKER_COMPOSE_CWD);
-  // After restart, the LOCAL Hocuspocus may have re-seeded the document
-  // with stale data (because the backend was temporarily unavailable during
-  // the restart).  Re-apply the persisted state from the backend.
-  if (teamSlug && !simulateLocalOnlyMutation) {
-    await reloadDocumentFromBackend(teamSlug);
-  }
-});
 
-When('I restart the hocuspocus service', async ({ userSessions }) => {
-  const teamSlug = getTeamFromFirstSession(userSessions);
-  console.log(
-    `[phase2][diag] restart-hocuspocus selectedTeam=${teamSlug ?? '<none>'} ` +
-    `sessions=${describeSessions(userSessions)} ` +
-    `lastMutationTitle=${lastMutationTitle ?? '<none>'} ` +
-    `simulateLocalOnly=${simulateLocalOnlyMutation}`,
-  );
-  if (simulateLocalOnlyMutation) {
-    console.log('[phase2] Skipping forced persistence flush for simulated local-only changes');
-  } else {
-    await waitForPersistenceFlush(teamSlug);
-  }
-  composeRestart(['hocuspocus'], DOCKER_COMPOSE_CWD);
-  if (teamSlug && !simulateLocalOnlyMutation) {
-    await reloadDocumentFromBackend(teamSlug);
-  }
-});
-
-When('I stop the hocuspocus service', async ({ page, userSessions }) => {
-  simulateLocalOnlyMutation = true;
-  console.log(
-    '[phase2][diag] docker-compose hocuspocus stop does not stop the Playwright-local Hocuspocus server; disconnecting the active browser session to simulate local-only edits',
-  );
-  const activePage = getActivePage(userSessions, page);
-  await disconnectActiveProvider(activePage);
-  composeStop(['hocuspocus'], DOCKER_COMPOSE_CWD);
-});
-
-When('I stop all docker-compose services', async () => {
-  composeDown(DOCKER_COMPOSE_CWD);
-});
-
-Then('docker-compose should list service {string}', async (_fixtures, serviceName: string) => {
-  const output = composePs(DOCKER_COMPOSE_CWD);
-  expect(output).toContain(serviceName);
-});
-
-// ─────────────────────────────────────────────────
-// API interactions
-// ─────────────────────────────────────────────────
-
-When('I request GET \\/teams\\/ydoc for team {string}', async ({ apiState }, teamBase: string) => {
-  apiState.error = undefined;
-  const teamSlug = buildTeamSlug(teamBase, apiState.teamSlug);
-  apiState.teamSlug = apiState.teamSlug ?? teamBase;
-  try {
-    const response = await apiGetBinary(`${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/ydoc`);
-    apiState.responseStatus = response.status;
-    apiState.responseBody = response.body;
-    apiState.responseHeaders = response.headers;
-  } catch (error) {
-    apiState.error = (error as Error).message;
-  }
-});
-
-When('I request GET \\/teams\\/ydoc for the active collaboration team', async ({ apiState, userSessions }) => {
-  apiState.error = undefined;
-  const teamSlug = getTeamFromFirstSession(userSessions);
-  if (!teamSlug) {
-    apiState.error = 'No active user session team found';
-    return;
-  }
-  apiState.teamSlug = teamSlug;
-  try {
-    const response = await apiGetBinary(`${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/ydoc`);
-    apiState.responseStatus = response.status;
-    apiState.responseBody = response.body;
-    apiState.responseHeaders = response.headers;
-  } catch (error) {
-    apiState.error = (error as Error).message;
-  }
-});
-
-When('I request GET \\/docs from FastAPI', async ({ apiState }) => {
-  apiState.error = undefined;
-  try {
-    const response = await apiGetBinary(`${BACKEND_URL}/docs`);
-    apiState.responseStatus = response.status;
-    apiState.responseBody = response.body;
-    apiState.responseHeaders = response.headers;
-  } catch (error) {
-    apiState.error = (error as Error).message;
-  }
-});
-
-When('I request PUT \\/teams\\/ydoc for team {string} with bytes {string}', async ({ apiState }, teamBase: string, hexPayload: string) => {
-  apiState.error = undefined;
-  const teamSlug = buildTeamSlug(teamBase, apiState.teamSlug);
-  const payload = Buffer.from(hexPayload, 'hex');
-  try {
-    const response = await apiPutBinary(`${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/ydoc`, payload);
-    apiState.responseStatus = response.status;
-    apiState.responseBody = response.body;
-    apiState.responseHeaders = response.headers;
-  } catch (error) {
-    apiState.error = (error as Error).message;
-  }
-});
-
-Then('the API response status should be {int}', async ({ apiState }, statusCode: number) => {
-  expect(apiState.responseStatus).toBe(statusCode);
-});
-
-Then('the API response header {string} should contain {string}', async ({ apiState }, header: string, value: string) => {
-  expect(apiState.responseHeaders?.[header.toLowerCase()] ?? '').toContain(value);
-});
-
-Then('the API response body should be empty', async ({ apiState }) => {
-  expect(apiState.responseBody?.length ?? 0).toBe(0);
-});
-
-Then('the API response body should be non-empty', async ({ apiState }) => {
-  expect(apiState.responseBody?.length ?? 0).toBeGreaterThan(0);
-});
-
-Then('an API error should be captured', async ({ apiState }) => {
-  expect(apiState.error).toBeTruthy();
-});
-
-Then('the API response body should contain text {string}', async ({ apiState }, text: string) => {
-  const body = apiState.responseBody?.toString('utf-8') ?? '';
-  expect(body).toContain(text);
-});
-
-// ─────────────────────────────────────────────────
-// Persistence assertions using Y.js state
-// ─────────────────────────────────────────────────
-
-Then('Y.js should contain node titled {string} after reload', async ({ page, userSessions }, title: string) => {
-  const activePage = getActivePage(userSessions, page);
-  const teamSlug = getTeamFromFirstSession(userSessions);
-  await activePage.reload();
-  // Reload once more from backend after the browser reconnects, because the
-  // doc can be re-created during page reload lifecycle.
-  if (teamSlug) {
-    await reloadDocumentFromBackend(teamSlug);
-    await activePage.waitForTimeout(500);
-  }
-  await waitForYjsEntities(activePage, 1, 15000);
-  const result = await activePage.evaluate((nodeTitle) => {
-    // @ts-expect-error - window.ydoc is exposed by the app
-    if (!window.ydoc) return { exists: false, titles: [], reason: 'no ydoc' };
-    // @ts-expect-error - accessing Y.js API
-    const entitiesMap = window.ydoc.getMap('entities');
-    const titles: string[] = [];
-    let found = false;
-    for (const [, entity] of entitiesMap.entries()) {
-      const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-      if (entityData?.title) titles.push(entityData.title);
-      if (entityData?.title === nodeTitle) found = true;
-    }
-    return { exists: found, titles, total: entitiesMap.size };
-  }, title);
-  console.log(`[phase2] After reload: looking for "${title}" — found=${result.exists}, total=${result.total}, sample titles: ${result.titles.slice(0, 5).join(', ')}`);
-  expect(result.exists).toBe(true);
-});
-
-Then('Y.js should not contain node titled {string} after reload', async ({ page, userSessions }, title: string) => {
-  const activePage = getActivePage(userSessions, page);
-  await activePage.reload();
-  await waitForYjsEntities(activePage, 1, 15000);
-  const exists = await activePage.evaluate((nodeTitle) => {
-    // @ts-expect-error - window.ydoc is exposed by the app
-    if (!window.ydoc) return false;
-    // @ts-expect-error - accessing Y.js API
-    const entitiesMap = window.ydoc.getMap('entities');
-    for (const [, entity] of entitiesMap.entries()) {
-      const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-      if (entityData?.title === nodeTitle) return true;
-    }
-    return false;
-  }, title);
-  expect(exists).toBe(false);
-});
-
-// ─────────────────────────────────────────────────
-// Local Y.js edits for persistence tests
-// ─────────────────────────────────────────────────
-
-When('I create a Y.js entity titled {string}', async ({ userSessions }, title: string) => {
-  lastMutationTitle = simulateLocalOnlyMutation ? undefined : title;
-  const teamSlug = getTeamFromFirstSession(userSessions);
-  console.log(
-    `[phase2][diag] create-mutation title=${title} selectedTeam=${teamSlug ?? '<none>'} ` +
-    `sessions=${describeSessions(userSessions)} ` +
-    `simulateLocalOnly=${simulateLocalOnlyMutation}`,
-  );
-
-  if (simulateLocalOnlyMutation) {
-    const activePage = getActivePage(userSessions, Array.from(userSessions.values())[0]?.page as Page);
-    const result = await activePage.evaluate((nodeTitle) => {
+  await session.page.evaluate(
+    ({ uuid, label }) => {
       // @ts-expect-error - window.ydoc is exposed by the app
-      if (!window.ydoc) throw new Error('window.ydoc is not available');
-
-      // @ts-expect-error - accessing Y.js API exposed by the app
       const entitiesMap = window.ydoc.getMap('entities');
-      // @ts-expect-error - accessing Y.js API exposed by the app
-      const entityIds = window.ydoc.getArray('entityIds');
-      const id = Date.now() + Math.floor(Math.random() * 1000);
-      const entity = {
-        id,
-        title: nodeTitle,
-        type: 'nugget',
-        description: 'E2E local-only entity',
-        position: { x: 100 + Math.random() * 200, y: 100 + Math.random() * 200 },
-      };
+      const entity = entitiesMap.get(uuid);
+      const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
 
-      // @ts-expect-error - accessing Y.js API exposed by the app
-      window.ydoc.transact(() => {
-        entitiesMap.set(String(id), entity);
-        entityIds.push([id]);
-      });
+      if (!entityData) {
+        throw new Error(`Entity with concept_uuid "${uuid}" not found`);
+      }
 
-      return { id, entities: entitiesMap.size };
-    }, title);
+      entitiesMap.set(uuid, { ...entityData, label });
+    },
+    { uuid: conceptUuid, label: nextLabel },
+  );
 
-    console.log(`[phase2] Created entity "${title}" locally only (${result.entities} entities, id=${result.id})`);
-    return;
-  }
+  await waitForYjsEntityByLabel(session.page, nextLabel, 10_000);
+}
 
-  if (!teamSlug) throw new Error('No active user session for server-side mutation');
-
-  const docName = `team-${teamSlug}`;
-  const mutateUrl = `${HOCUSPOCUS_HEALTH_URL}/mutate/${encodeURIComponent(docName)}`;
-  const res = await fetch(mutateUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'create', title }),
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Server-side create failed: ${res.status} ${body}`);
-  }
-  const result = await res.json();
-  console.log(`[phase2] Created entity "${title}" server-side (${result.entities} entities)`);
+Given('docker-compose services are running', async ({ apiState }) => {
+  resetScenarioState(apiState as ApiState);
+  assertComposeServicesRunning();
 });
 
-When('I rename the Y.js entity titled {string} to {string}', async ({ userSessions }, currentTitle: string, newTitle: string) => {
-  lastMutationTitle = newTitle;
-  const teamSlug = getTeamFromFirstSession(userSessions);
-  console.log(
-    `[phase2][diag] rename-mutation from=${currentTitle} to=${newTitle} selectedTeam=${teamSlug ?? '<none>'} ` +
-    `sessions=${describeSessions(userSessions)}`,
-  );
-  if (!teamSlug) throw new Error('No active user session for server-side mutation');
-
-  const docName = `team-${teamSlug}`;
-  const mutateUrl = `${HOCUSPOCUS_HEALTH_URL}/mutate/${encodeURIComponent(docName)}`;
-  const res = await fetch(mutateUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'rename', currentTitle, newTitle }),
+Given('a team {string} exists with seeded data', async ({ apiState, createUserSession }, teamSlug: string) => {
+  const session = await createUserSession('Seeder', teamSlug);
+  await waitForYjsConnection(session.page, 15_000);
+  await waitForYjsEntities(session.page, 30, 15_000);
+  await waitForStructuredGraphPersistence(session.teamSlug, {
+    minConceptCount: 30,
+    expectedLabel: 'Luna Rivers',
   });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Server-side rename failed: ${res.status} ${body}`);
+  apiState.teamSlug = session.teamSlug;
+});
+
+Given(
+  'the user edits the label of node {string} to {string}',
+  async ({ userSessions }, currentLabel: string, nextLabel: string) => {
+    const session = getActiveSession(userSessions);
+    await renameYjsEntityLabel(session, currentLabel, nextLabel);
+  },
+);
+
+When(/^I call GET \/health$/, async ({ apiState }) => {
+  const response = await apiGetJson<Record<string, unknown>>(`${BACKEND_URL}/health`);
+  storeJsonResponse(apiState as ApiState, response);
+});
+
+When(/^I call GET \/schema\/concept-types$/, async ({ apiState }) => {
+  const response = await apiGetConceptTypes<ConceptTypesResponse>(BACKEND_URL);
+  storeJsonResponse(apiState as ApiState, response);
+});
+
+When(/^I call GET \/teams\/([^/]+)\/graph$/, async ({ apiState }, requestedTeamSlug: string) => {
+  const resolvedTeamSlug = resolveTeamSlug(requestedTeamSlug, apiState.teamSlug);
+  apiState.teamSlug = resolvedTeamSlug;
+  const response = await apiGetStructuredGraph(BACKEND_URL, resolvedTeamSlug);
+  storeJsonResponse(apiState as ApiState, response);
+});
+
+When(
+  'I upsert a concept with type_name {string} and label {string}',
+  async ({ apiState, userSessions }, typeName: string, label: string) => {
+    const teamSlug = getActiveTeamSlug(apiState as ApiState, userSessions);
+    const current = await apiGetStructuredGraph(BACKEND_URL, teamSlug);
+
+    const newConcept: GraphConcept = {
+      concept_uuid: randomUUID(),
+      type_name: typeName,
+      label,
+      description: 'Added by phase 2 API E2E test',
+      position_x: 640,
+      position_y: 320,
+      attributes: {},
+    };
+
+    const payload: StructuredGraphPayload = {
+      concepts: [...current.json.concepts, newConcept],
+      arrows: current.json.arrows,
+    };
+
+    const response = await apiPostStructuredGraph(BACKEND_URL, teamSlug, payload);
+    storeJsonResponse(apiState as ApiState, response);
+  },
+);
+
+When('I wait for the persistence debounce', async ({ apiState, userSessions }) => {
+  const teamSlug = getActiveTeamSlug(apiState as ApiState, userSessions);
+  await waitForStructuredGraphPersistence(teamSlug, { minConceptCount: 1 });
+});
+
+When('I wait for persistence', async ({ apiState, userSessions }) => {
+  const teamSlug = getActiveTeamSlug(apiState as ApiState, userSessions);
+  await waitForStructuredGraphPersistence(teamSlug, { minConceptCount: 1 });
+});
+
+When('the page is reloaded', async ({ page, userSessions }) => {
+  const activePage = getActivePage(userSessions, page);
+  const activeSession = userSessions.values().next().value;
+
+  await activePage.reload({ waitUntil: 'domcontentloaded' });
+  if (activeSession) {
+    await activeSession.graphPage.waitForGraphLoaded();
   }
-  console.log(`[phase2] Renamed "${currentTitle}" → "${newTitle}" server-side`);
+  await waitForYjsConnection(activePage, 15_000);
+  await waitForYjsEntities(activePage, 1, 15_000);
+});
+
+Then('the response status is {int}', async ({ apiState }, statusCode: number) => {
+  expect(apiState.responseStatus).toBe(statusCode);
+  expect(apiState.error).toBeUndefined();
+});
+
+Then('the response contains {string} {string}', async ({}, key: string, expectedValue: string) => {
+  const response = getJsonResponse<Record<string, unknown>>();
+  expect(response[key]).toBe(expectedValue);
+});
+
+Then('the response contains concept types with display metadata', async () => {
+  const response = getJsonResponse<ConceptTypesResponse>();
+  expect(Array.isArray(response.concept_types)).toBe(true);
+  expect(response.concept_types.length).toBeGreaterThan(0);
+  expect(
+    response.concept_types.every((conceptType) => Boolean(conceptType.display)),
+  ).toBe(true);
+});
+
+Then('each concept type has a type_name, display icon, color, and bg_color', async () => {
+  const response = getJsonResponse<ConceptTypesResponse>();
+
+  for (const conceptType of response.concept_types) {
+    expect(typeof conceptType.type_name).toBe('string');
+    expect(conceptType.type_name.length).toBeGreaterThan(0);
+    expect(typeof conceptType.display?.icon).toBe('string');
+    expect(typeof conceptType.display?.color).toBe('string');
+    expect(typeof conceptType.display?.bg_color).toBe('string');
+  }
+});
+
+Then('the response contains a {string} array', async ({}, key: string) => {
+  const response = getJsonResponse<Record<string, unknown>>();
+  expect(Array.isArray(response[key])).toBe(true);
+});
+
+Then('each concept has a concept_uuid, label, type_name, position_x, and position_y', async () => {
+  const response = getJsonResponse<StructuredGraphResponse>();
+  expect(response.concepts.length).toBeGreaterThan(0);
+  response.concepts.forEach(assertConceptShape);
+});
+
+Then('the response contains a concept with label {string}', async ({}, expectedLabel: string) => {
+  const response = getJsonResponse<StructuredGraphResponse>();
+  expect(getGraphConceptLabels(response)).toContain(expectedLabel);
+});
+
+Then('the backend response contains concept with label {string}', async ({}, expectedLabel: string) => {
+  const response = getJsonResponse<StructuredGraphResponse>();
+  expect(getGraphConceptLabels(response)).toContain(expectedLabel);
+});
+
+Then('the response concepts include musicians, bands, songs, genres, and instruments', async () => {
+  const response = getJsonResponse<StructuredGraphResponse>();
+  const conceptTypes = new Set(response.concepts.map((concept) => concept.type_name));
+
+  expect(conceptTypes.has('musician')).toBe(true);
+  expect(conceptTypes.has('band')).toBe(true);
+  expect(conceptTypes.has('song')).toBe(true);
+  expect(conceptTypes.has('genre')).toBe(true);
+  expect(conceptTypes.has('instrument')).toBe(true);
+});
+
+Then('each concept has a concept_uuid that is a valid UUID', async () => {
+  const response = getJsonResponse<StructuredGraphResponse>();
+  expect(response.concepts.length).toBeGreaterThan(0);
+  response.concepts.forEach((concept) => {
+    expect(isUuid(concept.concept_uuid)).toBe(true);
+  });
+});
+
+Then('the response arrows have arrow_uuid, source_concept_uuid, and target_concept_uuid', async () => {
+  const response = getJsonResponse<StructuredGraphResponse>();
+  expect(response.arrows.length).toBeGreaterThan(0);
+  response.arrows.forEach(assertArrowShape);
+});
+
+Then('arrow source and target UUIDs reference existing concepts', async () => {
+  const response = getJsonResponse<StructuredGraphResponse>();
+  const conceptUuids = new Set(response.concepts.map((concept) => concept.concept_uuid));
+
+  for (const arrow of response.arrows) {
+    expect(conceptUuids.has(arrow.source_concept_uuid)).toBe(true);
+    expect(conceptUuids.has(arrow.target_concept_uuid)).toBe(true);
+  }
+});
+
+Then('the Y.js document contains at least {int} entities', async ({ page, userSessions }, minimumCount: number) => {
+  const activePage = getActivePage(userSessions, page);
+  await waitForYjsEntities(activePage, minimumCount, 15_000);
+  const entities = await getYjsEntities(activePage);
+  expect(entities.length).toBeGreaterThanOrEqual(minimumCount);
+});
+
+Then('the Y.js entities use UUID-based concept_uuid identifiers', async ({ page, userSessions }) => {
+  const activePage = getActivePage(userSessions, page);
+  const entities = await getYjsEntities(activePage);
+
+  expect(entities.length).toBeGreaterThan(0);
+  entities.forEach((entity) => {
+    expect(isUuid(entity.concept_uuid)).toBe(true);
+  });
+});
+
+Then('each Y.js entity has a label and type_name field', async ({ page, userSessions }) => {
+  const activePage = getActivePage(userSessions, page);
+  const entities = await getYjsEntities(activePage);
+
+  expect(entities.length).toBeGreaterThan(0);
+  entities.forEach((entity) => {
+    expect(typeof entity.label).toBe('string');
+    expect((entity.label ?? '').length).toBeGreaterThan(0);
+    expect(typeof entity.type_name).toBe('string');
+    expect((entity.type_name ?? '').length).toBeGreaterThan(0);
+  });
+});
+
+Then('the Y.js document contains an entity labeled {string}', async ({ page, userSessions }, label: string) => {
+  const activePage = getActivePage(userSessions, page);
+  await waitForYjsEntityByLabel(activePage, label, 15_000);
+  const entity = await getYjsEntityByLabel(activePage, label);
+
+  expect(entity).not.toBeNull();
+  expect(entity?.label).toBe(label);
+  expect(isUuid(entity?.concept_uuid)).toBe(true);
 });

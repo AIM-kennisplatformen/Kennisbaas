@@ -12,46 +12,99 @@
 
 services:
   typedb:
-    image: typedb/typedb:latest
-    container_name: typedb-flow
+    image: typedb/typedb:3.8.0
     ports:
       - "1729:1729"
       - "1728:8000"
     volumes:
-      - /Users/robert/repos/rbrt/flow/typedb:/opt/typedb-all-linux-arm64/server/data
+      - typedb-data:/opt/typedb-server-linux-arm64/server/data
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/127.0.0.1/1729' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   backend:
     build: ./backend
-    container_name: backend-api
     ports:
       - "8000:8000"
+    command: ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       - TYPEDB_HOST=typedb
       - TYPEDB_PORT=1729
       - ALLOWED_ORIGINS=*
+      - JWT_SECRET=dev-secret-key
+      - JWT_EXPIRATION_DAYS=7
     depends_on:
-      - typedb
+      typedb:
+        condition: service_healthy
     restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   # Hocuspocus Y.js Collaboration Server (Phase 1)
-  # Provides WebSocket-based Y.js document synchronization
+  # Provides the single browser-facing Y.js document synchronization server.
   hocuspocus:
-    build: ./hocuspocus-server
-    container_name: hocuspocus-collab
-    # NOTE: No host port mapping — the local Hocuspocus (started by Playwright)
-    # handles browser WebSocket connections on port 1234. Docker Hocuspocus is
-    # only reachable internally via the Docker network (hocuspocus:1234).
+    build:
+      context: .
+      dockerfile: hocuspocus-server/Dockerfile
+    ports:
+      - "1234:1234"
+      - "1235:1235"
     environment:
       - PORT=1234
+      - HEALTH_PORT=1235
       - NODE_ENV=development
       - BACKEND_URL=http://backend:8000
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:1234/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 5s
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:1235/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    build: ./my-react-flow-app
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_HOCUSPOCUS_URL=ws://localhost:1234
+      - VITE_HOCUSPOCUS_STATUS_URL=http://localhost:1235
+      - VITE_BACKEND_URL=http://localhost:8000
+      - CHOKIDAR_USEPOLLING=true
+    volumes:
+      - ./my-react-flow-app:/app
+      - frontend-node_modules:/app/node_modules
+    command: npm run dev -- --host 0.0.0.0 --port 5173
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+      hocuspocus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:5173/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+volumes:
+  typedb-data:
+  frontend-node_modules:

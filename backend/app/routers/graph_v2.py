@@ -1,0 +1,289 @@
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from type_bridge import Database
+
+from app.models.registry import register_schema
+from app.services.graph_service import GraphService
+from app.services.typedb import typedb_service
+
+
+router = APIRouter()
+
+
+class ConceptCreate(BaseModel):
+    concept_uuid: str
+    type_name: str
+    label: str
+    description: str = ""
+    position_x: float = 0.0
+    position_y: float = 0.0
+    attributes: dict[str, Any] = Field(default_factory=dict)
+
+
+class ConceptUpdate(BaseModel):
+    label: Optional[str] = None
+    description: Optional[str] = None
+    position_x: Optional[float] = None
+    position_y: Optional[float] = None
+    attributes: Optional[dict[str, Any]] = None
+
+
+class ArrowCreate(BaseModel):
+    arrow_uuid: str
+    source_concept_uuid: str
+    target_concept_uuid: str
+    label_forward: str = ""
+    label_backward: str = ""
+    description: str = ""
+
+
+class BulkGraphRequest(BaseModel):
+    concepts: list[dict[str, Any]] = Field(default_factory=list)
+    arrows: list[dict[str, Any]] = Field(default_factory=list)
+
+
+def get_team_db(team_slug: str):
+    """Return a TypeBridge database connection scoped to the team's database."""
+
+    try:
+        db_name = typedb_service.ensure_database(team_slug)
+        address = f"{typedb_service.config.host}:{typedb_service.config.port}"
+
+        with Database(address=address, database=db_name) as db:
+            register_schema(db)
+            yield db
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"TypeDB is unavailable for team '{team_slug}': {exc}",
+        ) from exc
+
+
+def get_graph_service(db: Database = Depends(get_team_db)) -> GraphService:
+    return GraphService(db)
+
+
+def _validation_error(exc: Exception) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        detail=str(exc),
+    )
+
+
+def _typedb_error(exc: Exception) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=f"TypeDB operation failed: {exc}",
+    )
+
+
+@router.post("/teams/{team_slug}/concepts")
+async def create_concept(
+    team_slug: str,
+    body: ConceptCreate,
+    service: GraphService = Depends(get_graph_service),
+):
+    """Create a concept entity."""
+
+    try:
+        return service.create_concept(
+            type_name=body.type_name,
+            concept_uuid=body.concept_uuid,
+            label=body.label,
+            description=body.description,
+            position_x=body.position_x,
+            position_y=body.position_y,
+            attributes=body.attributes,
+        )
+    except ValueError as exc:
+        raise _validation_error(exc) from exc
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.get("/teams/{team_slug}/concepts")
+async def list_concepts(
+    team_slug: str,
+    service: GraphService = Depends(get_graph_service),
+):
+    """List all concepts (polymorphic query)."""
+
+    try:
+        return service.get_all_concepts()
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.get("/teams/{team_slug}/concepts/{concept_uuid}")
+async def get_concept(
+    team_slug: str,
+    concept_uuid: str,
+    service: GraphService = Depends(get_graph_service),
+):
+    """Get a single concept by UUID."""
+
+    try:
+        concept = service.get_concept_by_uuid(concept_uuid)
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+    if concept is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Concept '{concept_uuid}' was not found",
+        )
+
+    return concept
+
+
+@router.patch("/teams/{team_slug}/concepts/{concept_uuid}")
+async def update_concept(
+    team_slug: str,
+    concept_uuid: str,
+    body: ConceptUpdate,
+    service: GraphService = Depends(get_graph_service),
+):
+    """Update concept fields."""
+
+    try:
+        concept = service.update_concept(
+            concept_uuid,
+            body.model_dump(exclude_unset=True),
+        )
+    except ValueError as exc:
+        raise _validation_error(exc) from exc
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+    if concept is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Concept '{concept_uuid}' was not found",
+        )
+
+    return concept
+
+
+@router.delete("/teams/{team_slug}/concepts/{concept_uuid}")
+async def delete_concept(
+    team_slug: str,
+    concept_uuid: str,
+    service: GraphService = Depends(get_graph_service),
+):
+    """Delete a concept and cascade-delete connected arrows."""
+
+    try:
+        deleted = service.delete_concept(concept_uuid)
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Concept '{concept_uuid}' was not found",
+        )
+
+    return {"status": "ok", "concept_uuid": concept_uuid}
+
+
+@router.post("/teams/{team_slug}/arrows")
+async def create_arrow(
+    team_slug: str,
+    body: ArrowCreate,
+    service: GraphService = Depends(get_graph_service),
+):
+    """Create an arrow (relation) between concepts."""
+
+    try:
+        return service.create_arrow(
+            arrow_uuid=body.arrow_uuid,
+            source_concept_uuid=body.source_concept_uuid,
+            target_concept_uuid=body.target_concept_uuid,
+            label_forward=body.label_forward,
+            label_backward=body.label_backward,
+            description=body.description,
+        )
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise _validation_error(exc) from exc
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.get("/teams/{team_slug}/arrows")
+async def list_arrows(
+    team_slug: str,
+    service: GraphService = Depends(get_graph_service),
+):
+    """List all arrows."""
+
+    try:
+        return service.get_all_arrows()
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.delete("/teams/{team_slug}/arrows/{arrow_uuid}")
+async def delete_arrow(
+    team_slug: str,
+    arrow_uuid: str,
+    service: GraphService = Depends(get_graph_service),
+):
+    """Delete an arrow."""
+
+    try:
+        deleted = service.delete_arrow(arrow_uuid)
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Arrow '{arrow_uuid}' was not found",
+        )
+
+    return {"status": "ok", "arrow_uuid": arrow_uuid}
+
+
+@router.get("/teams/{team_slug}/graph")
+async def get_full_graph(
+    team_slug: str,
+    service: GraphService = Depends(get_graph_service),
+):
+    """Get full graph (concepts + arrows)."""
+
+    try:
+        return service.get_full_graph()
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.post("/teams/{team_slug}/graph")
+async def upsert_full_graph(
+    team_slug: str,
+    body: BulkGraphRequest,
+    service: GraphService = Depends(get_graph_service),
+):
+    """Full-graph reconciliation via upsert."""
+
+    try:
+        return service.upsert_full_graph(body.concepts, body.arrows)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise _validation_error(exc) from exc
+    except Exception as exc:
+        raise _typedb_error(exc) from exc

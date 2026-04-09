@@ -1,7 +1,9 @@
 import { expect, Page } from '@playwright/test';
-import * as Y from 'yjs';
 import { Given, When, Then, UserSession } from '../fixtures/test';
-import { apiGetBinary } from '../support/api-helpers';
+import { apiGetStructuredGraph } from '../support/api-helpers';
+import type { StructuredGraphPayload } from '../support/api-helpers';
+import { logInfo, logWarn } from '../support/logging';
+import { waitForYjsConnection } from '../support/yjs-helpers';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
 const HOCUSPOCUS_HEALTH_URL = 'http://localhost:1235';
@@ -12,6 +14,78 @@ function getSession(userSessions: Map<string, UserSession>, userName: string) {
     throw new Error(`User ${userName} not found`);
   }
   return session;
+}
+
+async function expectRootEntryScreen(page: Page) {
+  await page.waitForLoadState('domcontentloaded');
+
+  await expect.poll(async () => {
+    const authVisible = await page.getByTestId('auth-screen').isVisible().catch(() => false);
+    const legacyVisible = await page.getByTestId('team-selector').isVisible().catch(() => false);
+
+    if (authVisible) {
+      return 'auth';
+    }
+
+    if (legacyVisible) {
+      return 'legacy';
+    }
+
+    return 'none';
+  }, {
+    timeout: 10000,
+    message: `Root entry UI never appeared. Current URL: ${page.url()}`,
+  }).not.toBe('none');
+}
+
+async function fillRootEntryForm(page: Page, teamSlug: string, displayName = 'Phase3 User') {
+  await page.waitForLoadState('domcontentloaded');
+
+  let authVisible = await page.getByTestId('auth-screen').isVisible().catch(() => false);
+  let authTeamInputVisible = await page.getByTestId('auth-team-input').isVisible().catch(() => false);
+  let teamSelectorVisible = await page.getByTestId('team-name-input').isVisible().catch(() => false);
+  let hasSessionToken = await page.evaluate(() => Boolean(window.sessionStorage.getItem('kg.auth.token')));
+
+  logInfo(
+    `[phase3][diag] fillRootEntryForm before submit ` +
+    `url=${page.url()} authVisible=${authVisible} authTeamInputVisible=${authTeamInputVisible} ` +
+    `teamSelectorVisible=${teamSelectorVisible} hasSessionToken=${hasSessionToken} ` +
+    `displayName=${displayName} teamSlug=${teamSlug}`,
+  );
+
+  if (!authVisible && !teamSelectorVisible && hasSessionToken) {
+    logInfo('[phase3][diag] fillRootEntryForm clearing session token to reach root entry UI');
+    await page.evaluate(() => {
+      window.sessionStorage.removeItem('kg.auth.token');
+    });
+    await page.goto('/');
+    await expectRootEntryScreen(page);
+
+    authVisible = await page.getByTestId('auth-screen').isVisible().catch(() => false);
+    authTeamInputVisible = await page.getByTestId('auth-team-input').isVisible().catch(() => false);
+    teamSelectorVisible = await page.getByTestId('team-name-input').isVisible().catch(() => false);
+    hasSessionToken = await page.evaluate(() => Boolean(window.sessionStorage.getItem('kg.auth.token')));
+
+    logInfo(
+      `[phase3][diag] fillRootEntryForm after clearing session ` +
+      `url=${page.url()} authVisible=${authVisible} authTeamInputVisible=${authTeamInputVisible} ` +
+      `teamSelectorVisible=${teamSelectorVisible} hasSessionToken=${hasSessionToken}`,
+    );
+  }
+
+  if (authVisible) {
+    logInfo('[phase3][diag] fillRootEntryForm using auth-screen branch');
+    await page.getByTestId('auth-name-input').fill(displayName);
+    await page.getByTestId('auth-team-input').fill(teamSlug);
+    await page.getByTestId('auth-submit-button').click();
+    logInfo(`[phase3][diag] fillRootEntryForm after auth submit url=${page.url()}`);
+    return;
+  }
+
+  logInfo('[phase3][diag] fillRootEntryForm using legacy team-selector branch');
+  await page.getByTestId('team-name-input').fill(teamSlug);
+  await page.getByTestId('team-join-button').click();
+  logInfo(`[phase3][diag] fillRootEntryForm after legacy submit url=${page.url()}`);
 }
 
 function getActiveAssertionPage(page: Page, userSessions: Map<string, UserSession>) {
@@ -35,8 +109,8 @@ function resolveEffectiveTeamSlug(
   return requestedTeamSlug;
 }
 
-async function backendDoc(teamSlug: string) {
-  const response = await apiGetBinary(`${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/ydoc`);
+async function backendGraph(teamSlug: string) {
+  const response = await apiGetStructuredGraph(BACKEND_URL, teamSlug);
   return response;
 }
 
@@ -44,7 +118,7 @@ async function flushTeamDocument(teamSlug: string, timeoutMs = 10_000, intervalM
   const docName = `team-${teamSlug}`;
   const flushUrl = `${HOCUSPOCUS_HEALTH_URL}/flush/${encodeURIComponent(docName)}`;
 
-  console.log(`[phase3][diag] Flushing ${docName} to backend via ${flushUrl}`);
+  logInfo(`[phase3][diag] Flushing ${docName} to backend via ${flushUrl}`);
 
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -52,40 +126,33 @@ async function flushTeamDocument(teamSlug: string, timeoutMs = 10_000, intervalM
       const response = await fetch(flushUrl, { method: 'POST' });
       if (response.ok) {
         const body = await response.json();
-        console.log(`[phase3][diag] Flush OK for ${docName}: ${body.bytes} bytes, ${body.entities} entities`);
+        logInfo(`[phase3][diag] Flush OK for ${docName}: ${body.bytes} bytes, ${body.entities} entities`);
         return;
       }
 
-      console.log(`[phase3][diag] Flush returned ${response.status} for ${docName}`);
+      logInfo(`[phase3][diag] Flush returned ${response.status} for ${docName}`);
     } catch (error) {
-      console.log(`[phase3][diag] Flush error for ${docName}: ${(error as Error).message}`);
+      logInfo(`[phase3][diag] Flush error for ${docName}: ${(error as Error).message}`);
     }
 
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
 
-  console.warn(`[phase3][diag] Flush not confirmed within ${timeoutMs}ms for ${docName}`);
+  logWarn(`[phase3][diag] Flush not confirmed within ${timeoutMs}ms for ${docName}`);
 }
 
-function decodeTitles(body: Buffer): string[] {
-  const doc = new Y.Doc();
-  try {
-    Y.applyUpdate(doc, new Uint8Array(body));
-    const entitiesMap = doc.getMap('entities');
-    const titles: string[] = [];
-    entitiesMap.forEach((entity) => {
-      const data = typeof (entity as { toJSON?: () => unknown })?.toJSON === 'function'
-        ? (entity as { toJSON: () => unknown }).toJSON()
-        : entity;
-      const title = (data as { title?: string })?.title;
-      if (title) {
-        titles.push(title);
+function decodeTitles(graph: StructuredGraphPayload): string[] {
+  return graph.concepts
+    .map((concept) => {
+      const label = (concept as { label?: unknown }).label;
+      if (typeof label === 'string') {
+        return label;
       }
-    });
-    return titles;
-  } finally {
-    doc.destroy();
-  }
+
+      const legacyTitle = (concept as { title?: unknown }).title;
+      return typeof legacyTitle === 'string' ? legacyTitle : null;
+    })
+    .filter((title): title is string => Boolean(title));
 }
 
 Given('{string} is viewing team {string} knowledge graph', async ({ createUserSession }, userName: string, teamSlug: string) => {
@@ -112,22 +179,27 @@ When('a user navigates to the root URL', async ({ page }) => {
   await page.goto('/');
 });
 
-Then('they should see the team selector page', async ({ page }) => {
-  await expect(page.getByTestId('team-selector')).toBeVisible();
+Then('they should see the root entry screen', async ({ page }) => {
+  await expectRootEntryScreen(page);
 });
 
 Then('they should see a team name input', async ({ page }) => {
+  const authInput = page.getByTestId('auth-team-input');
+  if (await authInput.isVisible().catch(() => false)) {
+    await expect(authInput).toBeVisible();
+    return;
+  }
+
   await expect(page.getByTestId('team-name-input')).toBeVisible();
 });
 
 Given('a user is on the team selector page', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('team-selector')).toBeVisible();
+  await expectRootEntryScreen(page);
 });
 
-When('they enter team name {string} and submit', async ({ page }, teamSlug: string) => {
-  await page.getByTestId('team-name-input').fill(teamSlug);
-  await page.getByTestId('team-join-button').click();
+When('they complete the entry form for team {string}', async ({ page }, teamSlug: string) => {
+  await fillRootEntryForm(page, teamSlug);
 });
 
 Then('the URL should contain {string}', async ({ page, userSessions }, expectedPath: string) => {
@@ -135,8 +207,9 @@ Then('the URL should contain {string}', async ({ page, userSessions }, expectedP
   await expect(assertionPage).toHaveURL(new RegExp(expectedPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 });
 
-Then('the Y.js room name should be {string} for {string}', async ({ userSessions }, roomName: string, userName: string) => {
+Then('the Y.js room name should contain {string} for {string}', async ({ userSessions }, roomName: string, userName: string) => {
   const session = getSession(userSessions, userName);
+  await waitForYjsConnection(session.page, 15000);
   await expect.poll(async () => {
     return await session.page.evaluate(() => {
       // @ts-expect-error - provider exposed on window for diagnostics
@@ -146,9 +219,11 @@ Then('the Y.js room name should be {string} for {string}', async ({ userSessions
   }).toContain(roomName);
 });
 
-Then('the Y.js provider should connect to room {string}', async ({ page }, roomName: string) => {
+Then('the Y.js provider should connect to a room containing {string}', async ({ page, userSessions }, roomName: string) => {
+  const assertionPage = getActiveAssertionPage(page, userSessions);
+  await waitForYjsConnection(assertionPage, 15000);
   await expect.poll(async () => {
-    return await page.evaluate(() => {
+    return await assertionPage.evaluate(() => {
       // @ts-expect-error - provider exposed on window for diagnostics
       const provider = window.yjsProvider;
       return provider?.configuration?.name ?? provider?.documentName ?? null;
@@ -165,10 +240,21 @@ Then('{string} and {string} should both see the seed data nodes', async ({ userS
   const first = getSession(userSessions, firstUser);
   const second = getSession(userSessions, secondUser);
 
-  await expect(first.page.locator('.react-flow__node').first()).toBeVisible();
-  await expect(second.page.locator('.react-flow__node').first()).toBeVisible();
-  await expect(first.page.locator('.react-flow__node').filter({ hasText: 'Luna Rivers' }).first()).toBeVisible();
-  await expect(second.page.locator('.react-flow__node').filter({ hasText: 'Luna Rivers' }).first()).toBeVisible();
+  // Representative seed entity titles across different types
+  const representativeTitles = ['Luna Rivers', 'Midnight Dreams', 'Rock'];
+
+  for (const session of [first, second]) {
+    // Verify a meaningful number of nodes loaded (seed has 34 entities)
+    const nodeCount = await session.page.locator('.react-flow__node').count();
+    expect(nodeCount).toBeGreaterThanOrEqual(10);
+
+    // Verify representative titles are visible
+    for (const title of representativeTitles) {
+      await expect(
+        session.page.locator('.react-flow__node').filter({ hasText: title }).first()
+      ).toBeVisible();
+    }
+  }
 });
 
 Then('{string} and {string} are on different Y.js rooms', async ({ userSessions }, firstUser: string, secondUser: string) => {
@@ -208,9 +294,23 @@ Then('{string} should not see node {string} in the graph', async ({ userSessions
   await expect(session.page.locator('.react-flow__node').filter({ hasText: title })).toHaveCount(0);
 });
 
-Then('{string} should still see node {string} with original title {string}', async ({ userSessions }, userName: string, _originalTitle: string, expectedTitle: string) => {
+Then('{string} should still see node {string} with original title {string}', async ({ userSessions }, userName: string, nodeIdentifier: string, originalTitle: string) => {
   const session = getSession(userSessions, userName);
-  await expect(session.page.locator('.react-flow__node').filter({ hasText: expectedTitle }).first()).toBeVisible();
+
+  logInfo(
+    `[phase3][diag] verifying isolated node title continuity ` +
+    `user=${userName} nodeIdentifier=${nodeIdentifier} originalTitle=${originalTitle}`,
+  );
+
+  expect(
+    nodeIdentifier,
+    `Cross-team node identity is title-based in this step, so ` +
+    `node "${nodeIdentifier}" must still retain original title "${originalTitle}" for ${userName}`,
+  ).toBe(originalTitle);
+
+  await expect(
+    session.page.locator('.react-flow__node').filter({ hasText: originalTitle }).first(),
+  ).toBeVisible();
 });
 
 When('{string} navigates to the team selector', async ({ userSessions }, userName: string) => {
@@ -218,10 +318,9 @@ When('{string} navigates to the team selector', async ({ userSessions }, userNam
   await session.page.goto('/');
 });
 
-When('{string} enters team name {string} and joins', async ({ userSessions }, userName: string, teamSlug: string) => {
+When('{string} completes the entry form for team {string}', async ({ userSessions }, userName: string, teamSlug: string) => {
   const session = getSession(userSessions, userName);
-  await session.page.getByTestId('team-name-input').fill(teamSlug);
-  await session.page.getByTestId('team-join-button').click();
+  await fillRootEntryForm(session.page, teamSlug, userName);
 });
 
 Then('the backend should have a Y.Doc for team {string}', async ({ userSessions }, teamSlug: string) => {
@@ -229,8 +328,12 @@ Then('the backend should have a Y.Doc for team {string}', async ({ userSessions 
   await flushTeamDocument(effectiveTeamSlug);
 
   await expect.poll(async () => {
-    const response = await backendDoc(effectiveTeamSlug);
-    return { status: response.status, bytes: response.body.byteLength };
+    const response = await backendGraph(effectiveTeamSlug);
+    return {
+      status: response.status,
+      conceptCount: response.json.concepts.length,
+      arrowCount: response.json.arrows.length,
+    };
   }, { timeout: 10000 }).toEqual(expect.objectContaining({ status: 200 }));
 });
 
@@ -239,11 +342,11 @@ Then('the backend Y.Doc for team {string} should contain {string}', async ({ use
   await flushTeamDocument(effectiveTeamSlug);
 
   await expect.poll(async () => {
-    const response = await backendDoc(effectiveTeamSlug);
+    const response = await backendGraph(effectiveTeamSlug);
     if (response.status !== 200) {
       return [];
     }
-    return decodeTitles(response.body);
+    return decodeTitles(response.json);
   }, { timeout: 10000 }).toContain(title);
 });
 
@@ -252,10 +355,10 @@ Then('the backend Y.Doc for team {string} should not contain {string}', async ({
   await flushTeamDocument(effectiveTeamSlug);
 
   await expect.poll(async () => {
-    const response = await backendDoc(effectiveTeamSlug);
+    const response = await backendGraph(effectiveTeamSlug);
     if (response.status !== 200) {
       return [];
     }
-    return decodeTitles(response.body);
+    return decodeTitles(response.json);
   }, { timeout: 10000 }).not.toContain(title);
 });

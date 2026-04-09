@@ -1,5 +1,0 @@
-fastapi>=0.109.0
-uvicorn>=0.27.0
-pydantic-settings>=2.6.0
-typedb-driver>=2.27.0
-httpx>=0.26.0

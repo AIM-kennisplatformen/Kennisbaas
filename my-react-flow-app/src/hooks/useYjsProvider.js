@@ -8,10 +8,10 @@
  * - synced: Whether initial sync is complete
  * - users: Connected users (awareness state)
  *
- * In Phase 1:
- * - No authentication (token is optional)
- * - Room name derived from teamSlug
- * - Falls back to local Y.Doc if server unavailable
+ * Startup flow:
+ * - Checks whether collaboration + persistence startup is healthy
+ * - Connects to Hocuspocus only after startup checks pass
+ * - Does not silently fall back to a local-only document on startup errors
  *
  * In Phase 4+:
  * - JWT token required for authentication
@@ -24,6 +24,7 @@ import * as Y from 'yjs';
 
 // Default WebSocket URL - can be overridden by environment variable
 const HOCUSPOCUS_URL = import.meta.env.VITE_HOCUSPOCUS_URL || 'ws://localhost:1234';
+const HOCUSPOCUS_STATUS_URL = import.meta.env.VITE_HOCUSPOCUS_STATUS_URL || 'http://localhost:1235';
 
 /**
  * Connection state for the Y.js provider.
@@ -34,6 +35,69 @@ export const ConnectionState = {
   CONNECTED: 'connected',
   SYNCED: 'synced',
 };
+
+export const StartupState = {
+  CHECKING: 'checking',
+  CONNECTING: 'connecting',
+  READY: 'ready',
+  SEEDED: 'missing-doc-and-seeded',
+  ERROR: 'error',
+};
+
+export const StartupErrorKind = {
+  COLLABORATION_UNAVAILABLE: 'collaboration-unavailable',
+  SAVED_GRAPH_UNAVAILABLE: 'saved-graph-unavailable',
+  AUTHENTICATION_FAILED: 'authentication-failed',
+};
+
+function createStartupError(kind, reason = null) {
+  return { kind, reason };
+}
+
+function mapCloseReasonToStartupError(reason) {
+  if (reason === 'GRAPH_DATA_UNAVAILABLE') {
+    return createStartupError(StartupErrorKind.SAVED_GRAPH_UNAVAILABLE, reason);
+  }
+
+  return createStartupError(StartupErrorKind.COLLABORATION_UNAVAILABLE, reason);
+}
+
+async function fetchStartupStatus(roomName) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 4000);
+
+  try {
+    const response = await fetch(
+      `${HOCUSPOCUS_STATUS_URL}/startup-status/${encodeURIComponent(roomName)}`,
+      { signal: controller.signal },
+    );
+    const payload = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw createStartupError(
+        StartupErrorKind.SAVED_GRAPH_UNAVAILABLE,
+        payload?.errorCode || `HTTP_${response.status}`,
+      );
+    }
+
+    return payload;
+  } catch (error) {
+    if (error?.kind) {
+      throw error;
+    }
+
+    if (error?.name === 'AbortError') {
+      throw createStartupError(StartupErrorKind.COLLABORATION_UNAVAILABLE, 'STATUS_TIMEOUT');
+    }
+
+    throw createStartupError(
+      StartupErrorKind.COLLABORATION_UNAVAILABLE,
+      error?.message || 'UNKNOWN_STARTUP_ERROR',
+    );
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
 
 /**
  * Hook to manage Y.js provider connection.
@@ -48,15 +112,20 @@ export function useYjsProvider({
   teamSlug = 'default',
   token = null,
   localOnly = false,
-} = {}) {
+  } = {}) {
   // State
   const [connectionState, setConnectionState] = useState(ConnectionState.DISCONNECTED);
+  const [startupState, setStartupState] = useState(StartupState.CHECKING);
+  const [loadState, setLoadState] = useState(null);
   const [users, setUsers] = useState([]);
   const [error, setError] = useState(null);
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
 
   // Refs to keep stable references
   const ydocRef = useRef(null);
   const providerRef = useRef(null);
+  const loadStateRef = useRef(null);
+  const hasCompletedStartupRef = useRef(false);
 
   // Create or get the Y.Doc (stable across re-renders)
   const getYdoc = useCallback(() => {
@@ -75,9 +144,13 @@ export function useYjsProvider({
 
   // Connect to Hocuspocus server
   useEffect(() => {
+    let isCancelled = false;
+
     // Skip if local-only mode
     if (localOnly) {
       getYdoc(); // Still create the Y.Doc for local use
+      setLoadState('local-only');
+      setStartupState(StartupState.READY);
       setConnectionState(ConnectionState.SYNCED);
       return;
     }
@@ -85,76 +158,157 @@ export function useYjsProvider({
     const ydoc = getYdoc();
     const roomName = `team-${teamSlug}`;
 
-    console.log(`[YjsProvider] Connecting to ${HOCUSPOCUS_URL} room: ${roomName}`);
+    hasCompletedStartupRef.current = false;
+    loadStateRef.current = null;
+    setUsers([]);
+    setError(null);
+    setLoadState(null);
+    setStartupState(StartupState.CHECKING);
     setConnectionState(ConnectionState.CONNECTING);
 
-    const provider = new HocuspocusProvider({
-      url: HOCUSPOCUS_URL,
-      name: roomName,
-      document: ydoc,
-      // Pass token for Phase 4+ authentication
-      token: token || undefined,
+    const startProvider = async () => {
+      console.log(`[YjsProvider] Checking startup state for ${roomName}`);
 
-      // Connection callbacks
-      onConnect: () => {
-        console.log(`[YjsProvider] Connected to ${roomName}`);
-        setConnectionState(ConnectionState.CONNECTED);
-        setError(null);
-      },
+      let startupStatus;
+      try {
+        startupStatus = await fetchStartupStatus(roomName);
+      } catch (startupError) {
+        if (isCancelled) return;
 
-      onSynced: ({ state }) => {
-        if (state) {
+        console.error(`[YjsProvider] Startup check failed for ${roomName}`, startupError.reason || startupError.kind);
+        setError(startupError);
+        setStartupState(StartupState.ERROR);
+        setConnectionState(ConnectionState.DISCONNECTED);
+        return;
+      }
+
+      if (isCancelled) return;
+
+      loadStateRef.current = startupStatus.loadState || null;
+      setLoadState(startupStatus.loadState || null);
+      setStartupState(StartupState.CONNECTING);
+
+      console.log(`[YjsProvider] Connecting to ${HOCUSPOCUS_URL} room: ${roomName}`);
+
+      const provider = new HocuspocusProvider({
+        url: HOCUSPOCUS_URL,
+        name: roomName,
+        document: ydoc,
+        // Pass token for Phase 4+ authentication
+        token: token || undefined,
+
+        // Connection callbacks
+        onConnect: () => {
+          if (isCancelled) return;
+          console.log(`[YjsProvider] Connected to ${roomName}`);
+          setConnectionState(ConnectionState.CONNECTED);
+          setError(null);
+        },
+
+        onSynced: ({ state }) => {
+          if (!state || isCancelled) {
+            return;
+          }
+
           console.log(`[YjsProvider] Synced with ${roomName}`);
+          hasCompletedStartupRef.current = true;
           setConnectionState(ConnectionState.SYNCED);
-        }
-      },
+          setStartupState(
+            loadStateRef.current === 'missing'
+              ? StartupState.SEEDED
+              : StartupState.READY,
+          );
+          setError(null);
+        },
 
-      onDisconnect: ({ event }) => {
-        console.log(`[YjsProvider] Disconnected from ${roomName}`, event?.reason);
-        setConnectionState(ConnectionState.DISCONNECTED);
-      },
+        onDisconnect: ({ event }) => {
+          if (isCancelled) return;
 
-      onClose: ({ event }) => {
-        console.log(`[YjsProvider] Connection closed:`, event?.reason);
-        setConnectionState(ConnectionState.DISCONNECTED);
-      },
+          console.log(`[YjsProvider] Disconnected from ${roomName}`, event?.reason);
+          setConnectionState(ConnectionState.DISCONNECTED);
 
-      onAwarenessUpdate: ({ states }) => {
-        // Transform awareness states to user objects
-        const userList = Array.from(states.entries())
-          .map(([clientId, state]) => ({
-            clientId,
-            ...state.user,
-          }))
-          .filter((user) => user.name); // Only users with names set
-        setUsers(userList);
-      },
+          if (!hasCompletedStartupRef.current) {
+            const startupError = mapCloseReasonToStartupError(event?.reason);
+            setError(startupError);
+            setStartupState(StartupState.ERROR);
+          }
+        },
 
-      onAuthenticationFailed: ({ reason }) => {
-        console.error(`[YjsProvider] Authentication failed:`, reason);
-        setError(new Error(`Authentication failed: ${reason}`));
-        setConnectionState(ConnectionState.DISCONNECTED);
-      },
+        onClose: ({ event }) => {
+          if (isCancelled) return;
 
-      // Retry configuration
-      connect: true,
-      preserveConnection: true,
-      broadcast: true,
-    });
+          console.log(`[YjsProvider] Connection closed:`, event?.reason);
+          setConnectionState(ConnectionState.DISCONNECTED);
 
-    providerRef.current = provider;
+          if (!hasCompletedStartupRef.current) {
+            const startupError = mapCloseReasonToStartupError(event?.reason);
+            setError(startupError);
+            setStartupState(StartupState.ERROR);
+          }
+        },
 
-    if (typeof window !== 'undefined') {
-      window.yjsProvider = provider;
-    }
+        onAwarenessUpdate: ({ states }) => {
+          if (isCancelled) return;
+
+          // Transform awareness states to user objects
+          const userList = Array.from(states.entries())
+            .map(([clientId, state]) => ({
+              clientId,
+              ...state.user,
+            }))
+            .filter((user) => user.name); // Only users with names set
+          setUsers(userList);
+        },
+
+        onAuthenticationFailed: ({ reason }) => {
+          if (isCancelled) return;
+
+          console.error(`[YjsProvider] Authentication failed:`, reason);
+          setError(createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, reason));
+          setStartupState(StartupState.ERROR);
+          setConnectionState(ConnectionState.DISCONNECTED);
+        },
+
+        // Retry configuration
+        connect: true,
+        preserveConnection: true,
+        broadcast: true,
+      });
+
+      providerRef.current = provider;
+
+      if (typeof window !== 'undefined') {
+        window.yjsProvider = provider;
+      }
+    };
+
+    startProvider();
 
     // Cleanup on unmount or when teamSlug changes
     return () => {
-      console.log(`[YjsProvider] Destroying provider for ${roomName}`);
-      provider.destroy();
-      providerRef.current = null;
+      isCancelled = true;
+      const provider = providerRef.current;
+      if (provider) {
+        console.log(`[YjsProvider] Destroying provider for ${roomName}`);
+        provider.destroy();
+        providerRef.current = null;
+      }
+
+      if (typeof window !== 'undefined') {
+        window.yjsProvider = null;
+      }
     };
-  }, [teamSlug, token, localOnly, getYdoc]);
+  }, [teamSlug, token, localOnly, getYdoc, connectionAttempt]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.yjsStartup = {
+        startupState,
+        loadState,
+        errorKind: error?.kind ?? null,
+      };
+    }
+  }, [startupState, loadState, error]);
 
   // Set local user awareness (name, color, etc.)
   const setLocalUser = useCallback((userData) => {
@@ -168,9 +322,12 @@ export function useYjsProvider({
   const reconnect = useCallback(() => {
     const provider = providerRef.current;
     if (provider) {
-      setConnectionState(ConnectionState.CONNECTING);
-      provider.connect();
+      provider.destroy();
+      providerRef.current = null;
     }
+    setError(null);
+    setUsers([]);
+    setConnectionAttempt((attempt) => attempt + 1);
   }, []);
 
   // Disconnect
@@ -194,6 +351,10 @@ export function useYjsProvider({
     isConnected: connectionState === ConnectionState.CONNECTED || connectionState === ConnectionState.SYNCED,
     isSynced: connectionState === ConnectionState.SYNCED,
     isConnecting: connectionState === ConnectionState.CONNECTING,
+    startupState,
+    loadState,
+    errorKind: error?.kind ?? null,
+    isReady: startupState === StartupState.READY || startupState === StartupState.SEEDED,
 
     // Connected users
     users,
@@ -208,6 +369,7 @@ export function useYjsProvider({
 
     // Expose URL for debugging
     serverUrl: HOCUSPOCUS_URL,
+    statusUrl: HOCUSPOCUS_STATUS_URL,
   };
 }
 

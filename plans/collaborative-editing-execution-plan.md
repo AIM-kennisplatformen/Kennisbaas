@@ -266,7 +266,7 @@ Support **multiple Y.js rooms** (one per team). Each team has isolated graph dat
 ## Phase 4: Authentication (JWT)
 
 ### Goal
-Add **simple authentication**. Users enter name, receive JWT. Hocuspocus validates JWT before allowing connection. No password - just user identification for presence.
+Add **simple authentication**. Users enter a display name and team, receive a JWT, and then enter the selected team graph. This phase is intentionally **lightweight identity**, not a hard security boundary yet. Hocuspocus validates JWTs before allowing connection so later presence and authorship features have a canonical user identity.
 
 ### Changes
 
@@ -280,26 +280,60 @@ Add **simple authentication**. Users enter name, receive JWT. Hocuspocus validat
 
 **Frontend:**
 1. Create `AuthScreen.jsx` - name input + team selection
-2. Store token in localStorage
+2. Store JWT in sessionStorage; remember last username + team in localStorage for form prefills
 3. Pass token to `HocuspocusProvider`
+
+### Discovery Refinements (2026-03-12)
+
+**Scope / product intent**
+- Phase 4 authentication is for **lightweight identity only**.
+- The immediate goal is collaborator identification for presence and authorship, not strict team authorization.
+- Hocuspocus should reject missing or invalid JWTs, but it does **not** need to enforce that the token's `team_slug` matches the requested room in this phase.
+
+**User flow**
+- If no JWT exists in sessionStorage, show a blocking login dialog before graph access.
+- Login UI should stay minimal: one display-name field, one team field, one submit action.
+- On successful submit, normalize the team to a URL-safe slug, navigate to `/team/{slug}`, then connect the collaborative provider.
+- If a valid JWT already exists in sessionStorage for the current browser tab, skip the dialog and reconnect automatically on reload.
+
+**Storage model**
+- JWT lives in **sessionStorage** only.
+- Remembered `username` and `team` live in **localStorage** so the login dialog can be prefilled later.
+- Logout clears only the JWT/session state; remembered username and team stay available.
+
+**Validation and error handling**
+- Display name is required and trimmed.
+- Team is required, trimmed, and normalized to a URL-safe slug before login and navigation.
+- Invalid login input or failed login requests keep the user on the dialog with a clear inline error.
+- Post-login Hocuspocus connection failures should also surface as inline errors while keeping graph access blocked.
+
+**Token contents / verification**
+- JWT should contain only the canonical `username` and normalized `team_slug` claims for this phase.
+- JWT expiration should be long-lived enough for development convenience (for example 7 days), while sessionStorage naturally limits it to the current browser tab lifecycle.
+- Hocuspocus should delegate JWT verification to FastAPI on each authentication attempt so token logic stays centralized.
 
 ### Acceptance Tests
 
 | Test ID | Test Description | Expected Result |
 |---------|------------------|-----------------|
-| P4-1 | Login with name "Alice", team "alpha" | Receives JWT, redirects to `/team/alpha` |
-| P4-2 | Connect to Hocuspocus with valid token | Connection succeeds |
-| P4-3 | Connect with invalid/missing token | Connection rejected |
-| P4-4 | Token includes username claim | JWT payload contains `username: "Alice"` |
-| P4-5 | Logout clears token | localStorage token removed, redirects to login |
+| P4-1 | Visit app without JWT in sessionStorage | Blocking login dialog is shown before graph access |
+| P4-2 | Login with name "Alice" and team "Alpha Team" | Receives JWT, stores JWT in sessionStorage, stores remembered name/team locally, normalizes team to `alpha-team`, redirects to `/team/alpha-team`, and enters the graph |
+| P4-3 | Reload same browser tab with valid JWT in sessionStorage | Login dialog is skipped and the app reconnects automatically |
+| P4-4 | Submit empty/invalid login input or login request fails | User stays on login dialog, sees inline error, and no Hocuspocus connection is attempted |
+| P4-5 | Connect to Hocuspocus with valid token | Connection succeeds and graph becomes usable |
+| P4-6 | Connect with invalid/missing token | Connection rejected and inline post-login error is shown with no graph access |
+| P4-7 | Token includes identity claims | JWT payload contains canonical `username` and normalized `team_slug` claims |
+| P4-8 | Logout after successful login | sessionStorage JWT removed, remembered username/team remain, and login dialog is shown prefilled |
 
 ### How to Test
 ```bash
-# 1. Open app, should redirect to login
-# 2. Enter name, select team
-# 3. Verify connection succeeds
-# 4. Open DevTools > Application > localStorage
-# 5. Delete token, refresh - should redirect to login
+# 1. Open app with empty sessionStorage - login dialog should block graph access
+# 2. Enter display name and team, submit once, verify route normalizes to /team/{slug}
+# 3. Open DevTools > Application > sessionStorage and localStorage
+# 4. Verify JWT is in sessionStorage and remembered name/team are stored separately in localStorage
+# 5. Reload the same tab - app should skip the dialog and reconnect automatically
+# 6. Remove or corrupt the JWT and refresh - connection should fail or login should be required again
+# 7. Logout - JWT should be cleared while remembered login fields stay prefilled
 ```
 
 ---
@@ -317,15 +351,62 @@ Show **who is online** in each team. Display user avatars with colors. Each user
 3. Set local awareness: `{ user: { name, color } }`
 4. Add presence bar to App header
 
+### Discovery Refinements (2026-03-12)
+
+**Color assignment**
+- Colors are assigned randomly on connect from a curated palette of visually distinct colors.
+- When assigning a color to a new user, the system should avoid colors already in use by other connected users in the same room to keep the palette distinctive.
+- Colors are ephemeral awareness state — they do not persist across sessions and may change on reconnect.
+
+**Awareness payload**
+- The local awareness payload should be `{ user: { name, color } }` where `name` is the display name from auth and `color` is the randomly assigned hex color.
+- No "self" marker or special treatment for the current user — all avatars look the same regardless of whether they represent the local or a remote user.
+
+**Presence bar placement and visual design**
+- The presence bar is a separate component (`UserPresence.jsx`) positioned at the top-left of the graph area, inside the overlay layer of `FlowContent()`.
+- It is NOT integrated into `FloatingButtonBar` — it lives as its own floating element.
+- Avatar style: initials circles showing the first two letters of the display name (e.g., "Al" for Alice), with the user's assigned color as the background.
+- Tooltip on hover shows the full username (matching acceptance test P5-4).
+
+**Overflow behavior**
+- The presence bar displays a maximum of 8 avatar circles.
+- When more than 8 users are connected, a "+N" overflow indicator is shown after the 8th avatar.
+
+**Disconnection behavior**
+- Use the Hocuspocus default awareness timeout (~30 seconds) — no custom timeout configuration needed.
+- When a user disconnects, their avatar should have a subtle fade-out CSS animation before removal (not instant disappearance).
+
+**Duplicate usernames**
+- If two users have the same display name, they will show as two separate initials circles with different random colors. This is considered acceptable — no numeric suffix or other disambiguator is needed.
+
+**Integration points (existing infrastructure)**
+- `useYjsProvider()` already exposes a `users` array and `setLocalUser()` method via `YjsContext`.
+- `YjsInitializer()` in `App.jsx` currently calls `setLocalUser({ name: userName })` — this needs to be extended to include `color`.
+- The `UserPresence` component can consume the users array via `useYjs()` from `YjsContext`.
+- A new collaborator color utility should be created (separate from the existing entity-type `colorUtils.js`).
+
+**Edge cases and failure modes**
+- If the Y.js provider is not connected, the presence bar should either be hidden or show only a "connecting" state.
+- If awareness update fails silently, the presence bar may show stale data — this is acceptable for this phase.
+- Rapid connect/disconnect cycles should not cause visual flicker (the fade-out animation helps here).
+
+**Out of scope for Phase 5**
+- Cursor/selection awareness (Phase 6 concern).
+- User-chosen persistent colors.
+- "Who is editing what" indicators on graph nodes.
+- Connection status indicator (Phase 10 concern).
+
 ### Acceptance Tests
 
 | Test ID | Test Description | Expected Result |
 |---------|------------------|-----------------|
-| P5-1 | Single user logged in | Own avatar appears in presence bar |
-| P5-2 | Second user joins team | Both avatars visible |
-| P5-3 | User disconnects | Avatar disappears within 30 seconds |
-| P5-4 | Hover avatar shows username | Tooltip displays "Alice" |
-| P5-5 | Each user has distinct color | Colors differ between users |
+| P5-1 | Single user logged in | Own avatar (two-letter initials circle with color) appears in presence bar at top-left |
+| P5-2 | Second user joins same team | Both avatars visible in presence bar with distinct colors |
+| P5-3 | User disconnects (close tab) | Avatar fades out and disappears within ~30 seconds |
+| P5-4 | Hover avatar | Tooltip displays full username (e.g., "Alice") |
+| P5-5 | Each user has distinct color | Colors differ between simultaneously connected users |
+| P5-6 | More than 8 users connected | First 8 avatars shown, "+N" overflow indicator for the rest |
+| P5-7 | User reconnects after disconnect | New avatar appears (possibly with different color) |
 
 ### How to Test
 ```bash
@@ -353,6 +434,60 @@ const wikisMap = ydoc.getMap('wikis')  // { [entityId]: Y.XmlFragment }
 2. Modify `MarkdownEditor.jsx` to use `CollaborationPlugin`
 3. Create `useWikiYjsBinding.js` - manages wiki Y.XmlFragments
 4. Add cursor styling (user color)
+
+### Discovery Refinements (2026-03-17)
+
+**Collaboration binding approach**
+- Use Lexical's `CollaborationPlugin` from `@lexical/yjs` directly for the collaborative wiki editor path.
+- Store each entity's wiki content as a `Y.XmlFragment` keyed by entity ID inside `wikisMap` on the shared Y.Doc.
+- Let `CollaborationPlugin` take over editor state management in steady state, with no manual `$convertFromMarkdownString` hydration or markdown serialization loop after collaboration is active.
+- Remove the existing `InitializeMarkdownPlugin` and `OnChangeMarkdownPlugin` from the collaborative editor path.
+
+**Wiki content migration strategy**
+- Use bulk seeding when a team room is first initialized and the Y.Doc's `wikisMap` is empty: seed all entity wiki content from the static markdown files into `Y.XmlFragment` entries in one batch.
+- After that initial seeding pass, the Y.js document becomes the single source of truth for wiki content in that room, and the static markdown files are not consulted again for that room.
+- Retain the existing `WikiLinkTransformer` and markdown-to-Lexical conversion only for the seeding step.
+
+**Read-only coupling and link navigation**
+- Keep the editor editable at all times and remove the `editable: !onLinkClick` coupling.
+- Make wiki links navigable through a hover popup: hovering a `WikiLinkNode` shows a small popup with the linked entity name and an `Open` action.
+- Treat clicks inside a wiki link as normal editing interactions that position the cursor.
+- Replace or refactor the existing `LinkClickPlugin` into a `WikiLinkHoverPlugin` that provides the hover popup instead of click-to-navigate behavior.
+
+**Editor lifecycle on entity switch**
+- When the selected entity changes, remount the entire `LexicalComposer` using `key={entityId}`.
+- Ensure each mount creates a fresh `CollaborationPlugin` instance bound to the correct `Y.XmlFragment` for that entity.
+- Document this as the simple, reliable POC approach, with a future improvement to swap the Y.js binding without remounting for smoother UX.
+
+**Provider and awareness exposure**
+- Expose the raw Hocuspocus `provider` instance and its `awareness` object through `YjsContext`.
+- Have the `CollaborationPlugin` `providerFactory` callback consume those values from context.
+- Use the same awareness channel and identity for collaborative cursors and the presence bar, including the same display name and color, with no separate cursor identity model.
+
+**Collaborative cursor visual design**
+- Render remote cursors as colored vertical caret lines using each collaborator's assigned color.
+- Show a small floating name label above or beside the cursor with the collaborator's display name.
+- Fade the label after a few seconds of inactivity and show it again when activity resumes.
+- Add cursor styling classes in `App.css` or a dedicated `collaborative-cursors.css` stylesheet.
+
+**Preserved and removed editor features**
+- Preserve `WikiLinkNode`, `WikiLinkColorPlugin`, `RichTextPlugin`, and `ClickableLinkPlugin` for non-wiki links.
+- Remove `HistoryPlugin` from the collaborative path because undo/redo should be handled by `Y.UndoManager`.
+- Remove `MarkdownShortcutPlugin` from the collaborative path for now, with the option to re-add it later.
+- Remove `InitializeMarkdownPlugin` and `OnChangeMarkdownPlugin` from the collaborative path.
+- Retain `WikiLinkTransformer` for the bulk seeding step only, and do not use it in the collaborative editor steady state.
+
+**Integration points (existing infrastructure)**
+- Extend `YjsContext`, which already provides `ydoc`, `users`, and `setLocalUser`, so it also exposes `provider` and `awareness`.
+- Reuse the existing `wikisMap` declarations already present in both `ydoc.js` and `useYjsProvider.js`'s `getYjsTypes()`.
+- Add a new `useWikiYjsBinding.js` hook to manage wiki `Y.XmlFragment` access and the bulk seeding flow.
+- Update `DetailPanel` to pass `entityId` into `MarkdownEditor` instead of passing a markdown string.
+
+**Out of scope for Phase 6**
+- Wiki→Graph bidirectional sync remains a Phase 9 concern.
+- Broken link detection remains a Phase 9 concern.
+- A connection status indicator inside the editor remains a Phase 10 concern.
+- Offline editing and conflict resolution remain Phase 10 concerns.
 
 ### Acceptance Tests
 

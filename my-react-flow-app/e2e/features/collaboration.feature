@@ -32,7 +32,7 @@ Feature: Real-time Collaboration
     And "Bob" should see node "Luna Rivers" with title "Luna Updated"
 
   @connection
-Scenario: User reconnects after disconnection
+  Scenario: User reconnects after disconnection
   Given "Alice" is connected to Y.js
   And "Bob" is viewing the knowledge graph
   When "Alice" loses connection briefly
@@ -40,12 +40,3 @@ Scenario: User reconnects after disconnection
   And "Bob" waits for the Y.js sync
   And "Alice" reconnects
   Then "Alice" should see node "Luna Rivers" with title "Luna Reconnect Test" within 5 seconds
-
-  @isolation @skip @phase2
-  Scenario: Different teams have isolated data
-    # This scenario requires Phase 2 team-specific document routing
-    # Currently all users connect to the same 'team-default' document
-    Given "Alice" is connected to team "alpha"
-    And "Charlie" is connected to team "beta"
-    When "Alice" changes the title for node "Luna Rivers" to "Alpha Only"
-    Then "Charlie" should not see the change in team "beta"

@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
+import { assertValidLoggingEnv, isE2EQuiet, isE2EVerbose } from './e2e/support/logging';
+
+assertValidLoggingEnv();
 
 /**
  * BDD Configuration for playwright-bdd.
@@ -95,23 +98,18 @@ export default defineConfig({
   /**
    * Web Server Configuration
    *
-   * This automatically starts the Vite dev server before running tests.
-   * On CI, it always starts fresh. Locally, it reuses an existing server
-   * if one is already running (useful for faster iteration).
+   * Tests use the Docker Compose stack as the single source of truth for the
+   * full application: frontend, backend, Hocuspocus, and TypeDB.
    */
   webServer: [
     {
-      command: 'npm run dev',
-      cwd: '../hocuspocus-server',
-      url: 'http://localhost:1235/health',
-      reuseExistingServer: !process.env.CI,
-      timeout: 60 * 1000, // 1 minute to start
-    },
-    {
-      command: 'npm run dev',
+      command: "docker compose up --build -d --remove-orphans typedb backend hocuspocus frontend && until curl -sf http://localhost:8000/health >/dev/null; do sleep 2; done && until curl -sf http://localhost:1235/health >/dev/null; do sleep 2; done && until curl -sf http://localhost:5173/ >/dev/null; do sleep 2; done && printf '1' > my-react-flow-app/.docker-compose-used && tail -f /dev/null",
+      cwd: '..',
       url: 'http://localhost:5173',
-      reuseExistingServer: !process.env.CI,
-      timeout: 120 * 1000, // 2 minutes to start
+      reuseExistingServer: true,
+      timeout: 180 * 1000, // 3 minutes to start the full Docker-backed stack
+      stdout: isE2EVerbose ? 'pipe' : 'ignore',
+      stderr: isE2EQuiet ? 'ignore' : 'pipe',
     },
   ],
 });

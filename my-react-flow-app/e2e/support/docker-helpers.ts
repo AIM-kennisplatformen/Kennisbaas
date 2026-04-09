@@ -1,5 +1,6 @@
 import { execSync } from 'child_process';
 import { existsSync, writeFileSync, rmSync } from 'fs';
+import { logInfo } from './logging';
 
 type ComposeArgs = {
   args: string[];
@@ -7,6 +8,8 @@ type ComposeArgs = {
 };
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
+const HOCUSPOCUS_HEALTH_URL = process.env.HOCUSPOCUS_HEALTH_URL || 'http://localhost:1235/health';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 const SERVICE_READY_TIMEOUT_MS = 60_000;
 const SERVICE_POLL_INTERVAL_MS = 2_000;
 const DOCKER_USAGE_MARKER = '.docker-compose-used';
@@ -16,43 +19,8 @@ function markDockerComposeUsed(): void {
 }
 
 function runCompose({ args, cwd }: ComposeArgs): string {
-  const command = `docker-compose ${args.join(' ')}`;
+  const command = `docker compose ${args.join(' ')}`;
   return execSync(command, {
-    cwd,
-    stdio: 'pipe',
-    encoding: 'utf-8',
-  });
-}
-
-function getComposeErrorOutput(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-
-  const execError = error as Error & {
-    stdout?: Buffer | string;
-    stderr?: Buffer | string;
-  };
-
-  const stdout = execError.stdout
-    ? Buffer.isBuffer(execError.stdout)
-      ? execError.stdout.toString('utf-8')
-      : execError.stdout
-    : '';
-  const stderr = execError.stderr
-    ? Buffer.isBuffer(execError.stderr)
-      ? execError.stderr.toString('utf-8')
-      : execError.stderr
-    : '';
-
-  return [error.message, stdout, stderr].filter(Boolean).join('\n');
-}
-
-function extractConflictingContainerName(errorOutput: string): string | null {
-  const match = errorOutput.match(/container name "\/([a-zA-Z0-9_.-]+)"/i);
-  return match?.[1] ?? null;
-}
-
-function removeContainer(containerName: string, cwd?: string): string {
-  return execSync(`docker rm -f ${containerName}`, {
     cwd,
     stdio: 'pipe',
     encoding: 'utf-8',
@@ -68,9 +36,9 @@ function sleepSync(ms: number): void {
 }
 
 /**
- * Poll a URL until it returns an HTTP response (any status code).
+ * Poll a URL until it returns a successful HTTP response.
  * Uses `curl` so we stay synchronous without needing async APIs.
- * Throws if the service doesn't respond within the timeout.
+ * Throws if the service doesn't respond with success within the timeout.
  */
 function waitForUrl(
   url: string,
@@ -78,18 +46,18 @@ function waitForUrl(
   intervalMs = SERVICE_POLL_INTERVAL_MS,
 ): void {
   const start = Date.now();
-  console.log(`[docker-helpers] Waiting for ${url} to be ready (timeout: ${timeoutMs}ms)...`);
+  logInfo(`[docker-helpers] Waiting for ${url} to be ready (timeout: ${timeoutMs}ms)...`);
 
   while (Date.now() - start < timeoutMs) {
     try {
       // -s silent, -o /dev/null discard body, -w '%{http_code}' print status code
-      // We consider ANY HTTP response as "ready" (even 500 means the server is up)
+      // -f makes curl fail for non-2xx responses so health endpoints gate readiness.
       execSync(`curl -sf -o /dev/null -w '%{http_code}' "${url}"`, {
         stdio: 'pipe',
         timeout: 5000,
       });
       const elapsed = Date.now() - start;
-      console.log(`[docker-helpers] ${url} is ready (took ${elapsed}ms)`);
+      logInfo(`[docker-helpers] ${url} is ready (took ${elapsed}ms)`);
       return;
     } catch {
       // Service not responding yet — wait and retry
@@ -101,66 +69,37 @@ function waitForUrl(
 }
 
 /**
- * Wait for all docker-compose services to be ready for incoming requests.
- * Checks both the FastAPI backend HTTP server AND that its TypeDB connection
- * is operational (the backend returns 500 when TypeDB is still starting).
+ * Wait for the full Docker Compose application stack to be ready for tests:
+ * frontend, backend, Hocuspocus, and TypeDB-backed persistence.
  */
 function waitForServicesReady(): void {
-  // 1. Wait for the backend HTTP server to be up
-  waitForUrl(`${BACKEND_URL}/docs`);
+  // 1. Wait for the backend and its TypeDB dependency to report healthy.
+  waitForUrl(`${BACKEND_URL}/health`);
 
-  // 2. Wait for the backend→TypeDB connection to work.
-  //    GET /teams/__healthcheck__/ydoc should return 404 (not found) when
-  //    TypeDB is ready, or 500 if TypeDB is still starting.
-  const healthUrl = `${BACKEND_URL}/teams/__healthcheck__/ydoc`;
-  const start = Date.now();
-  const timeout = SERVICE_READY_TIMEOUT_MS;
-  console.log(`[docker-helpers] Verifying TypeDB readiness via ${healthUrl}...`);
+  // 2. Wait for the browser-facing Hocuspocus service to be reachable.
+  waitForUrl(HOCUSPOCUS_HEALTH_URL);
 
-  while (Date.now() - start < timeout) {
-    try {
-      const result = execSync(
-        `curl -s -o /dev/null -w '%{http_code}' "${healthUrl}"`,
-        { stdio: 'pipe', timeout: 5000, encoding: 'utf-8' },
-      ).trim();
-      const statusCode = parseInt(result, 10);
-      // 404 = TypeDB is ready, query ran fine, no data found (expected)
-      // 200 = Also fine (data exists)
-      // 500 = TypeDB not ready yet
-      if (statusCode !== 500) {
-        const elapsed = Date.now() - start;
-        console.log(`[docker-helpers] TypeDB ready (HTTP ${statusCode}, took ${elapsed}ms)`);
-        return;
-      }
-    } catch {
-      // curl failed — service not responding yet
-    }
-    sleepSync(SERVICE_POLL_INTERVAL_MS);
-  }
-
-  console.warn(`[docker-helpers] TypeDB readiness not confirmed within ${timeout}ms`);
+  // 3. Wait for the browser-facing frontend to be reachable.
+  waitForUrl(FRONTEND_URL);
 }
 
 export function composeUp(services: string[] = [], cwd?: string): string {
   markDockerComposeUsed();
-  const args = ['up', '-d', '--force-recreate', ...services];
-  let result: string;
-
-  try {
-    result = runCompose({ args, cwd });
-  } catch (error) {
-    const errorOutput = getComposeErrorOutput(error);
-    const conflictingContainer = extractConflictingContainerName(errorOutput);
-
-    if (!conflictingContainer) {
-      throw error;
-    }
-
-    removeContainer(conflictingContainer, cwd);
-    result = runCompose({ args, cwd });
-  }
+  const args = ['up', '--build', '-d', '--force-recreate', ...services];
+  const result = runCompose({ args, cwd });
 
   // Wait for services to be ready before returning
+  waitForServicesReady();
+
+  return result;
+}
+
+export function composeStart(services: string[] = [], cwd?: string): string {
+  markDockerComposeUsed();
+  const args = ['up', '-d', ...services];
+  const result = runCompose({ args, cwd });
+
+  // Wait for services to be ready before returning.
   waitForServicesReady();
 
   return result;

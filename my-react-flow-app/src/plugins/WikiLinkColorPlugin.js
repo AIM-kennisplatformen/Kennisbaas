@@ -16,11 +16,11 @@ export function WikiLinkColorPlugin({ entities }) {
       return;
     }
 
-    // Create a lookup map for entity titles to types (case-insensitive)
+    // Create a lookup map for entity labels to types (case-insensitive)
     const entityTypeMap = new Map();
     entities.forEach(entity => {
-      if (entity.title) {
-        entityTypeMap.set(entity.title.toLowerCase(), entity.type);
+      if (entity.label) {
+        entityTypeMap.set(entity.label.toLowerCase(), entity.type_name);
       }
     });
 

@@ -1,41 +1,67 @@
-# Phase 2 Automated Tests (Persistence)
+# Phase 2 Automated Tests (Structured Graph Persistence)
 
-This document summarizes the Phase 2 automated BDD coverage added under the `e2e` folder.
+Phase 2 coverage now validates the structured graph persistence model instead of the removed blob-based `/teams/{slug}/ydoc` API.
 
-## Suites
+## Coverage Overview
 
-- **End-to-End suite**: [`e2e/features/phase2-persistence.feature`](e2e/features/phase2-persistence.feature)
-- **API suites**:
-  - [`e2e/features/phase2-api.feature`](e2e/features/phase2-api.feature)
-  - [`e2e/features/phase2-typedb.feature`](e2e/features/phase2-typedb.feature)
+The Phase 2 suites exercise the structured concept/arrow persistence flow from both the browser and the backend API:
 
-All tests are placed under [`e2e`](e2e) as requested.
+- [`e2e/features/phase2-api.feature`](e2e/features/phase2-api.feature) verifies health, schema discovery, full-graph retrieval, and full-graph upsert.
+- [`e2e/features/phase2-persistence.feature`](e2e/features/phase2-persistence.feature) verifies that seeded graph data hydrates into Y.js and survives a reload.
+- [`e2e/features/phase2-typedb.feature`](e2e/features/phase2-typedb.feature) verifies that structured concepts and arrows are readable from TypeDB-backed graph endpoints.
+- [`e2e/steps/phase2.steps.ts`](e2e/steps/phase2.steps.ts) contains the structured API assertions and Y.js shape checks used by all three suites.
 
-## Acceptance Criteria Mapping
+## Structured Persistence Model
 
-| Phase 2 ID | Requirement | Coverage |
-| --- | --- | --- |
-| P2-1 | FastAPI server starts, Swagger UI available | `phase2-api.feature` scenario “FastAPI server starts and Swagger UI is available” |
-| P2-2 | GET /graph/ydoc (empty) returns empty or 404 | `phase2-api.feature` scenario “GET /teams/{team}/ydoc returns 404 when no document stored” |
-| P2-3 | Create entity, restart all containers, data persists | `phase2-persistence.feature` scenario “Create entity and restart all containers” |
-| P2-4 | Two clients sync via Hocuspocus | `phase2-persistence.feature` scenario “Two clients sync via Hocuspocus” |
-| P2-5 | Modify entity, restart Hocuspocus only, data persists | `phase2-persistence.feature` scenario “Modify entity and restart Hocuspocus only” |
-| P2-6 | TypeDB shows entity | `phase2-typedb.feature` scenario “TypeDB persists Y.Doc for a team” |
+The tests now assume the backend persists graph state as structured JSON:
 
-## Edge Cases & Negative Paths
+```json
+{
+  "concepts": [
+    {
+      "concept_uuid": "uuid",
+      "label": "Luna Rivers",
+      "type_name": "musician",
+      "description": "",
+      "position_x": 120,
+      "position_y": 220
+    }
+  ],
+  "arrows": [
+    {
+      "arrow_uuid": "uuid",
+      "source_concept_uuid": "uuid",
+      "target_concept_uuid": "uuid",
+      "label_forward": "plays",
+      "label_backward": "played by"
+    }
+  ]
+}
+```
 
-- **Empty payload rejected**: `phase2-api.feature` scenario “PUT /teams/{team}/ydoc rejects empty payload”.
-- **Backend unavailable**: `phase2-api.feature` scenario “API request fails when backend is stopped”.
-- **Unknown team**: `phase2-typedb.feature` scenario “Unknown team returns 404 from TypeDB”.
-- **Local-only change not persisted**: `phase2-persistence.feature` scenario “Restart all containers should not preserve unsaved local-only changes”.
+Browser assertions still inspect `window.ydoc`, but they now validate schema-aligned entity fields such as `concept_uuid`, `label`, `type_name`, `position_x`, and `position_y`.
 
-## Assumptions
+## Endpoints Under Test
 
-- Docker Compose is available on the test runner and can be invoked by tests.
-- The backend endpoints follow the implementation in [`backend/app/routers/graph.py`](../backend/app/routers/graph.py).
-- The Hocuspocus provider exposes `window.ydoc` and `window.yjsProvider` (already true in [`src/hooks/useYjsProvider.js`](../src/hooks/useYjsProvider.js)).
-- The app reads team slugs from the `?team=` query parameter as in [`src/main.jsx`](../src/main.jsx).
+| Endpoint | What the tests validate |
+| --- | --- |
+| `GET /health` | Backend process is reachable and returns `{ "status": "ok" }`. |
+| `GET /schema/concept-types` | Schema discovery returns concept types with `display.icon`, `display.color`, and `display.bg_color`. |
+| `GET /teams/{slug}/graph` | Full graph retrieval returns `concepts` and `arrows` arrays with structured identifiers and coordinates. |
+| `POST /teams/{slug}/graph` | Bulk upsert reconciles the graph and persists a newly added concept. |
+
+The step definitions also use the Hocuspocus flush endpoint to wait for asynchronous persistence before asserting against backend graph reads.
+
+## Scenario Mapping
+
+| Suite | Scenario focus |
+| --- | --- |
+| [`phase2-api.feature`](e2e/features/phase2-api.feature) | Health, schema metadata, graph retrieval, bulk upsert |
+| [`phase2-persistence.feature`](e2e/features/phase2-persistence.feature) | Seed hydration, reload persistence, backend graph visibility |
+| [`phase2-typedb.feature`](e2e/features/phase2-typedb.feature) | Concept type coverage and arrow referential integrity |
 
 ## Notes
 
-- The API tests hit `/teams/{team}/ydoc` which maps to the Phase 2 FastAPI routes (the execution plan’s `/graph/ydoc` path was superseded by the current router implementation).
+- Structured graph tests no longer parse binary Y.Doc payloads from the backend.
+- Team slugs created through browser sessions may receive a per-test suffix; the step definitions resolve those effective slugs before calling backend graph endpoints.
+- Phase 3 backend-isolation checks continue to use the same `/teams/{slug}/graph` endpoint, so Phase 2 and Phase 3 now validate the same persistence contract.

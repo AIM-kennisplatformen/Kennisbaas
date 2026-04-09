@@ -33,6 +33,22 @@ export class GraphPage {
    */
   async goto(): Promise<void> {
     await this.page.goto('/team/default');
+    await this.authenticateIfNeeded('E2E User', 'default');
+  }
+
+  async authenticateIfNeeded(displayName: string, teamName: string): Promise<void> {
+    const authScreen = this.page.getByTestId('auth-screen');
+    await this.page.waitForLoadState('domcontentloaded');
+
+    const authVisible = await authScreen.isVisible().catch(() => false);
+    if (!authVisible) {
+      return;
+    }
+
+    await authScreen.waitFor({ state: 'visible' });
+    await this.page.getByTestId('auth-name-input').fill(displayName);
+    await this.page.getByTestId('auth-team-input').fill(teamName);
+    await this.page.getByTestId('auth-submit-button').click();
   }
 
   /**
@@ -55,13 +71,20 @@ export class GraphPage {
   }
 
   /**
-   * Get a specific node by its title text.
+   * Get a specific node by its visible label text.
    */
-  getNodeByTitle(title: string): Locator {
+  getNodeByLabel(label: string): Locator {
     // React Flow nodes contain the title text - search within node elements
     return this.page.locator('.react-flow__node').filter({
-      hasText: title,
+      hasText: label,
     });
+  }
+
+  /**
+   * Backward-compatible alias for label-based node lookup.
+   */
+  getNodeByTitle(title: string): Locator {
+    return this.getNodeByLabel(title);
   }
 
   /**
@@ -267,8 +290,21 @@ export class GraphPage {
    * Get position from Y.js entity.
    */
   async getYjsEntityPosition(entityId: string): Promise<{ x: number; y: number } | null> {
-    const entity = await this.getYjsEntity(entityId) as { position?: { x: number; y: number } } | null;
-    return entity?.position ?? null;
+    const entity = await this.getYjsEntity(entityId) as {
+      position_x?: number;
+      position_y?: number;
+      position?: { x?: number; y?: number };
+    } | null;
+
+    if (typeof entity?.position_x === 'number' && typeof entity?.position_y === 'number') {
+      return { x: entity.position_x, y: entity.position_y };
+    }
+
+    if (typeof entity?.position?.x === 'number' && typeof entity?.position?.y === 'number') {
+      return { x: entity.position.x, y: entity.position.y };
+    }
+
+    return null;
   }
 
   /**

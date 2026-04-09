@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow } from '@xyflow/react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import '@xyflow/react/dist/style.css';
@@ -10,15 +10,28 @@ import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
 import { TodoDrawer } from './components/TodoDrawer';
+import { UserPresence } from './components/UserPresence';
 import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
-import { useYjsProvider } from './hooks/useYjsProvider';
+import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
+import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
 import { YjsContext, useYjs } from './contexts/YjsContext';
-import { TeamSelector } from './components/TeamSelector';
-import { getDisplayTeamSlug } from './utils/teamSlug';
+import { useSchemaDiscovery } from './hooks/useSchemaDiscovery';
+import { AuthScreen } from './components/AuthScreen';
+import { pickDistinctColor } from './utils/collaboratorColors';
+import { getDisplayTeamSlug, normalizeTeamSlug } from './utils/teamSlug';
+import {
+  clearStoredAuthToken,
+  getRememberedAuthIdentity,
+  getStoredAuthSession,
+  rememberAuthIdentity,
+  setStoredAuthToken,
+} from './utils/authSession';
+
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 
 // Helper function to calculate which handles to connect to based on shortest distance
 function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80, sourceScale = 1, targetScale = 1) {
@@ -176,16 +189,30 @@ function calculateViewportForSelection(selectedNode, allNodes, allEdges, current
   return { x: newViewportX, y: newViewportY, zoom: newZoom };
 }
 
-function FlowContent({ teamSlug, onSwitchTeam }) {
+function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const [nodes, setNodes] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
   const [wikiContent, setWikiContent] = useState('');
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
+  const hasAutoSeededLayoutRunRef = useRef(false);
   const { setViewport, getViewport, updateNodeInternals } = useReactFlow();
+  const { schema, getEntityStyle } = useSchemaDiscovery();
 
   // Y.js operations for syncing graph updates
-  const { updateEntityPosition, createEdge, deleteEdge } = useYjs();
+  const {
+    updateEntityPosition,
+    createEdge,
+    deleteEdge,
+    provider,
+    ydoc,
+    getWikiXmlFragment,
+    getInitialMarkdown,
+    isSynced,
+    loadState,
+    startupState,
+    isSeededWorkspace,
+  } = useYjs();
 
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
@@ -193,69 +220,93 @@ function FlowContent({ teamSlug, onSwitchTeam }) {
   const normalizedGraphEdges = useMemo(
     () => graphEdges.map((edge) => ({
       ...edge,
-      id: String(edge.id),
-      source: String(edge.source),
-      target: String(edge.target),
+      id: String(edge.arrow_uuid),
+      source: String(edge.source_concept_uuid),
+      target: String(edge.target_concept_uuid),
     })),
     [graphEdges],
   );
+
+  const updateLayoutMetrics = useCallback((updates) => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    window.__layoutMetrics = {
+      ...(window.__layoutMetrics ?? {}),
+      teamSlug,
+      loadState,
+      startupState,
+      isSynced,
+      isSeededWorkspace,
+      nodeCount: nodes.length,
+      ...updates,
+    };
+  }, [isSeededWorkspace, isSynced, loadState, nodes.length, startupState, teamSlug]);
+
+  useEffect(() => {
+    hasAutoSeededLayoutRunRef.current = false;
+
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    window.__layoutMetrics = {
+      teamSlug,
+      loadState: null,
+      startupState: null,
+      isSynced: false,
+      isSeededWorkspace: false,
+      isAnimating: false,
+      nodeCount: 0,
+      lastLayoutSource: null,
+      lastLayoutCompletedSource: null,
+      autoFcoseStartedAt: null,
+      autoFcoseCompletedAt: null,
+    };
+  }, [teamSlug]);
   
   // Convert Y.js-backed entities to React Flow nodes
   useEffect(() => {
-    const newNodes = [];
-    
-    // Helper function to get emoji and color based on entity type
-    const getEntityStyle = (type) => {
-      switch (type) {
-        case 'musician':
-          return { emoji: '👤', color: '#4CAF50', bgColor: '#E8F5E9' };
-        case 'band':
-          return { emoji: '🎸', color: '#FF5722', bgColor: '#FFEBE9' };
-        case 'song':
-          return { emoji: '🎵', color: '#2196F3', bgColor: '#E3F2FD' };
-        case 'genre':
-          return { emoji: '🎼', color: '#9C27B0', bgColor: '#F3E5F5' };
-        case 'instrument':
-          return { emoji: '🎹', color: '#FF9800', bgColor: '#FFF3E0' };
-        default:
-          return { emoji: '⭐', color: '#607D8B', bgColor: '#ECEFF1' };
-      }
-    };
-    
-    // Use entities from context
-    entities.forEach((node) => {
-      const style = getEntityStyle(node.type);
-      
-      // Priority: 1. Position from entity (Y.js), 2. Existing local position, 3. Default (0,0)
-      // This ensures remote position changes from Y.js are applied to React Flow nodes
-      const existingNode = nodes.find(n => n.id === String(node.id));
-      const position = node.position || (existingNode ? existingNode.position : { x: 0, y: 0 });
-      
-      const reactFlowNode = {
-        id: String(node.id),
-        type: 'custom',
-        position: position,
-        data: {
-          label: `${node.title}\n${node.released !== 'N/A' ? `(${node.released})` : ''}`,
-          background: style.bgColor,
-          color: '#333',
-          entityColor: style.color, // Entity type color for distant node text
-          border: `2px solid ${style.color}`,
-          borderRadius: '8px',
-          padding: '8px',
-          fontSize: '12px',
-          width: 160,
-          whiteSpace: 'pre-wrap',
-          boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
-          isUnfinished: isNodeUnfinished(node), // Flag for handwritten font styling
-        }
-      };
-      newNodes.push(reactFlowNode);
+    setNodes((currentNodes) => {
+      const existingNodeMap = new Map(currentNodes.map((node) => [node.id, node]));
+
+      return entities.map((entity) => {
+        const style = getEntityStyle(entity.type_name);
+
+        // Priority: 1. Position from entity (Y.js), 2. Existing local position, 3. Default (0,0)
+        // This ensures remote position changes from Y.js are applied to React Flow nodes
+        const nodeId = String(entity.concept_uuid);
+        const existingNode = existingNodeMap.get(nodeId);
+        const hasStoredPosition = Number.isFinite(entity.position_x) && Number.isFinite(entity.position_y);
+        const position = hasStoredPosition
+          ? { x: entity.position_x, y: entity.position_y }
+          : (existingNode ? existingNode.position : { x: 0, y: 0 });
+
+        return {
+          id: nodeId,
+          type: 'custom',
+          position,
+          data: {
+            label: entity.label || 'Untitled',
+            background: style.bg_color,
+            color: '#333',
+            icon: style.icon,
+            entityType: entity.type_name,
+            entityColor: style.color,
+            border: `2px solid ${style.color}`,
+            borderRadius: '8px',
+            padding: '8px',
+            fontSize: '12px',
+            width: 160,
+            whiteSpace: 'pre-wrap',
+            boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
+            isUnfinished: isNodeUnfinished(entity, schema),
+          },
+        };
+      });
     });
-    
-    setNodes(newNodes);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- Intentionally excluding 'nodes' to preserve existing positions across Y.js-driven re-renders
-}, [entities]);
+  }, [entities, getEntityStyle, schema]);
 
   // Derive rendered edges directly from Y.js/Jotai-backed relationships and current node positions
   const edges = useMemo(() => {
@@ -322,17 +373,53 @@ function FlowContent({ teamSlug, onSwitchTeam }) {
     });
   }, [nodes, normalizedGraphEdges, selectedNode]);
 
-  // Load wiki content when a node is selected
+  const shouldUseCollaborativeWiki = Boolean(
+    selectedNode?.id &&
+    provider &&
+    ydoc &&
+    typeof getWikiXmlFragment === 'function' &&
+    typeof getInitialMarkdown === 'function'
+  );
+
+  // Only load file-based wiki markdown for the legacy fallback path.
+  // Collaborative wiki editing seeds from useWikiYjsBinding().getInitialMarkdown()
+  // and then treats the top-level Y.XmlText wiki root as the source of truth.
   useEffect(() => {
-    if (selectedNode) {
-      setWikiContent(''); // Clear previous content
-      loadWikiContent(selectedNode).then(content => {
-        setWikiContent(content);
-      });
-    } else {
+    if (!selectedNode) {
       setWikiContent('');
+      return undefined;
     }
-  }, [selectedNode]);
+
+    if (shouldUseCollaborativeWiki) {
+      setWikiContent('');
+      return undefined;
+    }
+
+    let isCancelled = false;
+
+    setWikiContent('');
+
+    loadWikiContent(selectedNode)
+      .then((content) => {
+        if (!isCancelled) {
+          setWikiContent(content);
+        }
+      })
+      .catch((error) => {
+        console.warn('[FlowContent] Failed to load legacy wiki content', {
+          nodeId: selectedNode.id,
+          error,
+        });
+
+        if (!isCancelled) {
+          setWikiContent('');
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [getInitialMarkdown, getWikiXmlFragment, provider, selectedNode, shouldUseCollaborativeWiki, ydoc]);
 
   // Update node styling based on selection
   useEffect(() => {
@@ -415,7 +502,11 @@ function FlowContent({ teamSlug, onSwitchTeam }) {
   }, [selectedNode, normalizedGraphEdges, updateNodeInternals]);
 
   // Use the custom animation hook
-  const { randomizePositions, applyAvsdfPositions, applyColaPositions, applyFcosePositions, isAnimating } = useFlowAnimation(nodes, normalizedGraphEdges, setNodes);
+  const { applyFcosePositions, isAnimating } = useFlowAnimation(nodes, normalizedGraphEdges, setNodes);
+
+  useEffect(() => {
+    updateLayoutMetrics({ isAnimating });
+  }, [isAnimating, updateLayoutMetrics]);
   
   const onNodesChange = useCallback(
     (changes) => {
@@ -527,23 +618,20 @@ function FlowContent({ teamSlug, onSwitchTeam }) {
   }, [deleteEdge]);
 
   const onConnect = useCallback((params) => {
-    const sourceEntity = entities.find((entity) => String(entity.id) === String(params.source));
-    const targetEntity = entities.find((entity) => String(entity.id) === String(params.target));
     const edgeId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
       : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
     createEdge({
-      id: edgeId,
-      source: params.source,
-      target: params.target,
+      arrow_uuid: edgeId,
+      type_name: 'generic_arrow',
+      source_concept_uuid: String(params.source),
+      target_concept_uuid: String(params.target),
       label_forward: params.label || '',
       label_backward: '',
       description: '',
-      sourceTitle: sourceEntity?.title || '',
-      targetTitle: targetEntity?.title || '',
     });
-  }, [createEdge, entities]);
+  }, [createEdge]);
 
   // Track when dragging starts
   const onNodeDragStart = useCallback((event, node) => {
@@ -580,7 +668,7 @@ function FlowContent({ teamSlug, onSwitchTeam }) {
     });
     setDraggingNodeId(null);
     // Sync the final position to Y.js
-    updateEntityPosition(parseInt(node.id), node.position);
+    updateEntityPosition(node.id, node.position);
     // Expose for E2E verification
     if (typeof window !== 'undefined') {
       window.__lastDragUpdate = {
@@ -592,22 +680,59 @@ function FlowContent({ teamSlug, onSwitchTeam }) {
   }, [updateEntityPosition]);
 
 
-  // Layout button handlers
-  const handleColaLayout = useCallback(() => {
-    applyColaPositions();
-  }, [applyColaPositions]);
+  const handleFcoseLayout = useCallback((options = {}) => {
+    const source = options.source ?? 'manual';
+    const startUpdates = {
+      lastLayoutSource: source,
+    };
 
-  const handleAvsdfLayout = useCallback(() => {
-    applyAvsdfPositions();
-  }, [applyAvsdfPositions]);
+    if (source === 'auto-seeded') {
+      startUpdates.autoFcoseStartedAt = Date.now();
+      startUpdates.autoFcoseCompletedAt = null;
+    }
 
-  const handleFcoseLayout = useCallback(() => {
-    applyFcosePositions();
-  }, [applyFcosePositions]);
+    updateLayoutMetrics(startUpdates);
 
-  const handleRandomLayout = useCallback(() => {
-    randomizePositions();
-  }, [randomizePositions]);
+    applyFcosePositions({
+      source,
+      onComplete: ({ finalPositions }) => {
+        const completionUpdates = {
+          lastLayoutCompletedSource: source,
+          nodeCount: finalPositions.length,
+        };
+
+        if (source === 'auto-seeded') {
+          completionUpdates.autoFcoseCompletedAt = Date.now();
+        }
+
+        updateLayoutMetrics(completionUpdates);
+        options.onComplete?.({ finalPositions, source });
+      },
+    });
+  }, [applyFcosePositions, updateLayoutMetrics]);
+
+  useEffect(() => {
+    if (
+      hasAutoSeededLayoutRunRef.current
+      || !isSeededWorkspace
+      || !isSynced
+      || isAnimating
+      || entities.length === 0
+      || nodes.length !== entities.length
+      || typeof window === 'undefined'
+    ) {
+      return undefined;
+    }
+
+    hasAutoSeededLayoutRunRef.current = true;
+    const frameId = window.requestAnimationFrame(() => {
+      handleFcoseLayout({ source: 'auto-seeded' });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [entities.length, handleFcoseLayout, isAnimating, isSeededWorkspace, isSynced, nodes.length]);
 
   const handleClosePanel = useCallback(() => {
     setSelectedNode(null);
@@ -732,22 +857,7 @@ function FlowContent({ teamSlug, onSwitchTeam }) {
             </span>
           )}
         </div>
-        {nodes.length > 0 && (
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-            <Button onClick={handleFcoseLayout} variant="default" disabled={isAnimating}>
-              ⚡ {isAnimating ? 'Animating...' : 'fCoSE Layout'}
-            </Button>
-            <Button onClick={handleColaLayout} variant="default" disabled={isAnimating}>
-              🌐 {isAnimating ? 'Animating...' : 'Cola Layout'}
-            </Button>
-            <Button onClick={handleAvsdfLayout} variant="default" disabled={isAnimating}>
-              🔄 {isAnimating ? 'Animating...' : 'AVSDF Layout'}
-            </Button>
-            <Button onClick={handleRandomLayout} variant="secondary" disabled={isAnimating}>
-              🎲 {isAnimating ? 'Animating...' : 'Randomize Layout'}
-            </Button>
-          </div>
-        )}
+        {nodes.length > 0 && null}
       </div>
       <div style={{ flex: 1, position: 'relative' }}>
         {/* Todo Drawer - always rendered when there are unfinished nodes */}
@@ -768,16 +878,15 @@ function FlowContent({ teamSlug, onSwitchTeam }) {
             onHighlightComplete={handleHighlightComplete}
           />
         )}
-        
+
         {/* Floating Button Bar - positioned over the graph area (right half) */}
         <FloatingButtonBar
-          onFcoseLayout={handleFcoseLayout}
-          onColaLayout={handleColaLayout}
-          onAvsdfLayout={handleAvsdfLayout}
-          onRandomLayout={handleRandomLayout}
+          onFcoseLayout={() => handleFcoseLayout({ source: 'cleanup-button' })}
           onFitMap={handleFitMap}
           teamSlug={teamSlug}
           onSwitchTeam={onSwitchTeam}
+          onLogout={onLogout}
+          presence={<UserPresence />}
           isAnimating={isAnimating}
         />
         
@@ -817,23 +926,167 @@ function FlowContent({ teamSlug, onSwitchTeam }) {
   );
 }
 
+function getAuthErrorMessage(error) {
+  if (typeof error === 'string' && error.trim().length > 0) {
+    return error;
+  }
+
+  const reason = typeof error?.reason === 'string' ? error.reason.trim() : '';
+  if (reason.length > 0) {
+    return reason;
+  }
+
+  return 'We could not verify your session. Please log in again.';
+}
+
+async function loginWithBackend(displayName, teamName) {
+  const username = displayName.trim();
+  const teamSlug = normalizeTeamSlug(teamName);
+
+  if (!username) {
+    throw new Error('Display name is required.');
+  }
+
+  if (!teamSlug) {
+    throw new Error('Team is required.');
+  }
+
+  const response = await fetch(`${BACKEND_URL}/auth/login`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      username,
+      team_slug: teamSlug,
+    }),
+  });
+
+  const payload = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(payload?.detail || 'Unable to log in right now.');
+  }
+
+  return {
+    token: payload.token,
+    username: payload.username || username,
+    teamSlug: payload.team_slug || teamSlug,
+  };
+}
+
 function TeamRoom() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const [authSession, setAuthSession] = useState(() => getStoredAuthSession());
+  const [authError, setAuthError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const remembered = getRememberedAuthIdentity();
+
+  const handleSubmit = useCallback(async ({ displayName, teamName }) => {
+    setSubmitting(true);
+    setAuthError('');
+
+    try {
+      const session = await loginWithBackend(displayName, teamName);
+      setStoredAuthToken(session.token);
+      rememberAuthIdentity({ username: session.username, teamSlug: session.teamSlug });
+      setAuthSession(session);
+      navigate(`/team/${encodeURIComponent(session.teamSlug)}`, {
+        replace: session.teamSlug !== slug,
+      });
+    } catch (loginError) {
+      clearStoredAuthToken();
+      setAuthSession(null);
+      setAuthError(getAuthErrorMessage(loginError));
+    } finally {
+      setSubmitting(false);
+    }
+  }, [navigate, slug]);
+
+  const handleLogout = useCallback(() => {
+    clearStoredAuthToken();
+    setAuthSession(null);
+    setAuthError('');
+  }, []);
+
+  const handleAuthFailure = useCallback((error) => {
+    clearStoredAuthToken();
+    setAuthSession(null);
+    setAuthError(getAuthErrorMessage(error));
+  }, []);
 
   if (!slug) {
     return <Navigate to="/" replace />;
   }
 
+  if (!authSession?.token) {
+    return (
+      <AuthScreen
+        initialDisplayName={remembered.username}
+        initialTeamName={remembered.teamSlug || slug}
+        submitting={submitting}
+        error={authError}
+        onSubmit={handleSubmit}
+      />
+    );
+  }
+
   return (
-    <YjsInitializer teamSlug={slug}>
+    <YjsInitializer
+      teamSlug={slug}
+      token={authSession.token}
+      userName={authSession.username}
+      onAuthFailure={handleAuthFailure}
+    >
       <ReactFlowProvider>
         <FlowContent
           teamSlug={getDisplayTeamSlug(slug)}
           onSwitchTeam={() => navigate('/')}
+          onLogout={handleLogout}
         />
       </ReactFlowProvider>
     </YjsInitializer>
+  );
+}
+
+function RootAuthPage() {
+  const navigate = useNavigate();
+  const remembered = getRememberedAuthIdentity();
+  const existingSession = getStoredAuthSession();
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = useCallback(async ({ displayName, teamName }) => {
+    setSubmitting(true);
+    setError('');
+
+    try {
+      const session = await loginWithBackend(displayName, teamName);
+      setStoredAuthToken(session.token);
+      rememberAuthIdentity({ username: session.username, teamSlug: session.teamSlug });
+      navigate(`/team/${encodeURIComponent(session.teamSlug)}`, { replace: true });
+    } catch (loginError) {
+      clearStoredAuthToken();
+      setError(getAuthErrorMessage(loginError));
+    } finally {
+      setSubmitting(false);
+    }
+  }, [navigate]);
+
+  if (existingSession?.teamSlug) {
+    return <Navigate to={`/team/${encodeURIComponent(existingSession.teamSlug)}`} replace />;
+  }
+
+  return (
+    <AuthScreen
+      initialDisplayName={remembered.username}
+      initialTeamName={remembered.teamSlug}
+      submitting={submitting}
+      error={error}
+      onSubmit={handleSubmit}
+    />
   );
 }
 
@@ -845,7 +1098,81 @@ function RootRoute() {
     return <Navigate to={`/team/${encodeURIComponent(teamSlug)}`} replace />;
   }
 
-  return <TeamSelector />;
+  return <RootAuthPage />;
+}
+
+function CollaborationStartupScreen({ startupState, error, onRetry }) {
+  const isLoading = startupState === StartupState.CHECKING || startupState === StartupState.CONNECTING;
+
+  const title = isLoading
+    ? 'Opening your graph…'
+    : error?.kind === StartupErrorKind.SAVED_GRAPH_UNAVAILABLE
+      ? 'We couldn’t load the saved graph right now.'
+      : 'We couldn’t reach the shared graph right now.';
+
+  const message = isLoading
+    ? 'This can take a moment.'
+    : error?.kind === StartupErrorKind.SAVED_GRAPH_UNAVAILABLE
+      ? 'Your graph has not been lost. Please wait a moment and try again or refresh the page.'
+      : 'Please wait a moment and try again or refresh the page.';
+
+  return (
+    <div
+      data-testid={isLoading ? 'collaboration-loading-state' : 'collaboration-error-state'}
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '32px',
+        background: 'linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%)',
+      }}
+    >
+      <div
+        style={{
+          maxWidth: '560px',
+          width: '100%',
+          background: 'rgba(255, 255, 255, 0.95)',
+          border: '1px solid rgba(148, 163, 184, 0.35)',
+          borderRadius: '18px',
+          boxShadow: '0 18px 60px rgba(15, 23, 42, 0.12)',
+          padding: '32px',
+          textAlign: 'center',
+        }}
+      >
+        <div style={{ fontSize: '36px', marginBottom: '12px' }}>
+          {isLoading ? '⏳' : '🌤️'}
+        </div>
+        <h1
+          style={{
+            margin: '0 0 12px',
+            fontSize: '28px',
+            lineHeight: 1.2,
+            color: '#0f172a',
+          }}
+        >
+          {title}
+        </h1>
+        <p
+          style={{
+            margin: 0,
+            fontSize: '16px',
+            lineHeight: 1.6,
+            color: '#334155',
+          }}
+        >
+          {message}
+        </p>
+        {!isLoading && (
+          <div style={{ marginTop: '24px' }}>
+            <Button type="button" onClick={onRetry}>
+              Try again
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -858,22 +1185,33 @@ function RootRoute() {
  * @param {string} props.teamSlug - Team identifier for Y.js room (default: 'default')
  * @param {React.ReactNode} props.children
  */
-function YjsInitializer({ teamSlug = 'default', children }) {
+function YjsInitializer({ teamSlug = 'default', token = null, userName = '', onAuthFailure, children }) {
+  const assignedColorRef = useRef(null);
+  const hasSeededInitialWikisRef = useRef(false);
+
   // Use the Y.js provider for WebSocket connection
   const {
     ydoc,
+    provider,
     connectionState,
+    startupState,
+    loadState,
     isConnected,
     isSynced,
+    error,
+    errorKind,
     users,
     setLocalUser,
     reconnect,
     disconnect,
     serverUrl,
-  } = useYjsProvider({ teamSlug });
+  } = useYjsProvider({ teamSlug, token });
 
   // Create the binding between Y.js and Jotai atoms
   const yjsBinding = useGraphYjsBinding(ydoc);
+  const wikiYjsBinding = useWikiYjsBinding(ydoc);
+  const { entityIdsArray, entitiesMap } = yjsBinding;
+  const { seedWikisIfEmpty } = wikiYjsBinding;
 
   // Log connection state changes
   useEffect(() => {
@@ -883,13 +1221,91 @@ function YjsInitializer({ teamSlug = 'default', children }) {
     }
   }, [connectionState, users]);
 
+  useEffect(() => {
+    assignedColorRef.current = null;
+    hasSeededInitialWikisRef.current = false;
+  }, [teamSlug, userName]);
+
+  useEffect(() => {
+    if (!isSynced || loadState === null || !entityIdsArray || !entitiesMap || hasSeededInitialWikisRef.current) {
+      return undefined;
+    }
+
+    const seedInitialWikis = () => {
+      if (hasSeededInitialWikisRef.current) {
+        return;
+      }
+
+      const entityIds = entityIdsArray.toArray();
+      if (entityIds.length === 0) {
+        return;
+      }
+
+      hasSeededInitialWikisRef.current = true;
+      void seedWikisIfEmpty(entityIds, entitiesMap);
+    };
+
+    seedInitialWikis();
+
+    if (hasSeededInitialWikisRef.current) {
+      return undefined;
+    }
+
+    entityIdsArray.observe(seedInitialWikis);
+
+    return () => {
+      entityIdsArray.unobserve(seedInitialWikis);
+    };
+  }, [entityIdsArray, entitiesMap, isSynced, loadState, seedWikisIfEmpty]);
+
+  useEffect(() => {
+    if (!userName || !(isConnected || isSynced) || !provider?.awareness) {
+      return;
+    }
+
+    if (!assignedColorRef.current) {
+      const awarenessStates = typeof provider.awareness.getStates === 'function'
+        ? Array.from(provider.awareness.getStates().values())
+        : [];
+      const usedColors = awarenessStates
+        .map((state) => state?.user?.color)
+        .filter((color) => typeof color === 'string' && color.length > 0);
+
+      assignedColorRef.current = pickDistinctColor(usedColors);
+    }
+
+    const localUser = provider.awareness.getLocalState()?.user;
+    if (localUser?.name === userName && localUser?.color === assignedColorRef.current) {
+      return;
+    }
+
+    setLocalUser({ name: userName, color: assignedColorRef.current });
+  }, [isConnected, isSynced, provider, setLocalUser, userName]);
+
+  useEffect(() => {
+    if (errorKind === StartupErrorKind.AUTHENTICATION_FAILED && onAuthFailure) {
+      onAuthFailure(error);
+    }
+  }, [error, errorKind, onAuthFailure]);
+
+  const isSeededWorkspace = startupState === StartupState.SEEDED || loadState === 'missing';
+
   // Extended context value with provider info
   const contextValue = {
     ...yjsBinding,
+    ...wikiYjsBinding,
+    // Raw Hocuspocus provider + shared awareness instance for collaboration plugins
+    provider,
+    awareness: provider?.awareness,
     // Connection status
     connectionState,
+    startupState,
+    loadState,
+    isSeededWorkspace,
     isConnected,
     isSynced,
+    error,
+    errorKind,
     // Collaboration
     users,
     setLocalUser,
@@ -900,7 +1316,15 @@ function YjsInitializer({ teamSlug = 'default', children }) {
 
   return (
     <YjsContext.Provider value={contextValue}>
-      {children}
+      {errorKind === StartupErrorKind.AUTHENTICATION_FAILED ? null : startupState === StartupState.ERROR || startupState === StartupState.CHECKING || startupState === StartupState.CONNECTING ? (
+        <CollaborationStartupScreen
+          startupState={startupState}
+          error={error}
+          onRetry={reconnect}
+        />
+      ) : (
+        children
+      )}
     </YjsContext.Provider>
   );
 }

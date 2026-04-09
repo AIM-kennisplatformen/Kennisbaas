@@ -11,6 +11,7 @@
   "dependencies": {
     "@hocuspocus/server": "^2.15.0",
     "dotenv": "^16.4.7",
+    "uuid": "^13.0.0",
     "yjs": "^13.6.29"
   },
   "engines": {

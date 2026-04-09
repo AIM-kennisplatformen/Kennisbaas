@@ -4,6 +4,7 @@
 * error: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
 * why are we seeing lots of connect/disconnects when starting ws connection?
 * 'X' in wiki panel better place
+* users/teams/knowledgebase admin.
 
 
 ----------------

@@ -222,7 +222,7 @@
       "formed_year": 2015,
       "origin": "Portland, Oregon",
       "members_count": 4,
-      "status": "active",
+      "band_status": "active",
       "position": { "x": 0, "y": 0 }
     },
     {
@@ -233,7 +233,7 @@
       "formed_year": 2013,
       "origin": "San Francisco, California",
       "members_count": 5,
-      "status": "active",
+      "band_status": "active",
       "position": { "x": 0, "y": 0 }
     },
     {
@@ -244,7 +244,7 @@
       "formed_year": null,
       "origin": "Seattle, Washington",
       "members_count": 4,
-      "status": "active",
+      "band_status": "active",
       "position": { "x": 0, "y": 0 }
     },
     {
@@ -255,7 +255,7 @@
       "formed_year": 2011,
       "origin": "New Orleans, Louisiana",
       "members_count": 6,
-      "status": "active",
+      "band_status": "active",
       "position": { "x": 0, "y": 0 }
     },
     {
@@ -297,10 +297,10 @@
       "type": "instrument",
       "title": "Guitar",
       "description": "Versatile stringed instrument central to modern popular music",
-      "category": "string",
+      "instrument_category": "string",
       "origin_region": "Spain",
       "first_appeared": "16th century",
-      "range": "E2-E6 (standard tuning)",
+      "instrument_range": "E2-E6 (standard tuning)",
       "difficulty": "intermediate",
       "position": { "x": 0, "y": 0 }
     },
@@ -309,10 +309,10 @@
       "type": "instrument",
       "title": "Piano",
       "description": "Keyboard instrument capable of both melodic and harmonic expression",
-      "category": "keyboard",
+      "instrument_category": "keyboard",
       "origin_region": "Italy",
       "first_appeared": "1700",
-      "range": "A0-C8",
+      "instrument_range": "A0-C8",
       "difficulty": "intermediate",
       "position": { "x": 0, "y": 0 }
     },
@@ -321,7 +321,7 @@
       "type": "instrument",
       "title": "Drums",
       "description": "Percussion instrument providing rhythmic foundation for most contemporary music",
-      "category": "percussion",
+      "instrument_category": "percussion",
       "origin_region": "Ancient (global)",
       "first_appeared": "Prehistoric",
       "difficulty": "intermediate",
@@ -332,10 +332,10 @@
       "type": "instrument",
       "title": "Bass",
       "description": "Low-frequency stringed instrument bridging rhythm and harmony",
-      "category": null,
+      "instrument_category": null,
       "origin_region": "United States",
       "first_appeared": "1950s",
-      "range": "E1-G4 (standard tuning)",
+      "instrument_range": "E1-G4 (standard tuning)",
       "difficulty": "intermediate",
       "position": { "x": 0, "y": 0 }
     },
@@ -344,10 +344,10 @@
       "type": "instrument",
       "title": "Saxophone",
       "description": "Brass-bodied woodwind instrument known for its human-like expressive voice",
-      "category": "wind",
+      "instrument_category": "wind",
       "origin_region": "Belgium",
       "first_appeared": "1840s",
-      "range": "Bb2-F6 (tenor)",
+      "instrument_range": "Bb2-F6 (tenor)",
       "difficulty": "advanced",
       "position": { "x": 0, "y": 0 }
     }

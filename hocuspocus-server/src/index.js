@@ -1,106 +1,148 @@
-/**
- * Minimal Hocuspocus Server - Phase 1
- *
- * This is a minimal Y.js collaboration server with:
- * - WebSocket support for Y.js document sync
- * - CORS enabled for development
- * - No authentication (Phase 4 will add JWT)
- * - No persistence (in-memory only, Phase 2 will add TypeDB)
- * - Server-side seed data initialization (prevents client-side duplicate keys)
- *
- * Data survives only while server is running. Restart = data loss.
- * This is intentional for Phase 1 - we're validating the sync architecture first.
- */
-
 import 'dotenv/config';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import * as Y from 'yjs';
+import { v5 as uuidv5, v7 as uuidv7 } from 'uuid';
 import { Server } from '@hocuspocus/server';
-import { createPersistenceExtension, storeYdoc, fetchYdoc } from './extensions/persistence.js';
+import {
+  createTypeDBSyncExtension,
+  extractGraphFromYDoc,
+  fetchGraphFromBackend,
+  graphHasData,
+  getTeamSlug,
+  persistGraphToBackend,
+  populateYDocFromGraph,
+} from './extensions/typedb-sync.js';
+import { verifyTokenWithBackend } from './extensions/auth.js';
 
-// Get __dirname equivalent for ES modules
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = parseInt(process.env.PORT || '1234', 10);
 const HEALTH_PORT = parseInt(process.env.HEALTH_PORT || String(PORT + 1), 10);
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
+const GENERIC_ARROW_TYPE_NAME = 'generic_arrow';
+const UNKNOWN_CONCEPT_TYPE_NAME = 'unidentified_flying_concept';
+const SEED_CONCEPT_NAMESPACE = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
+const SEED_ARROW_NAMESPACE = '6ba7b811-9dad-11d1-80b4-00c04fd430c8';
+
+let isWebSocketReady = false;
 
 /**
- * Load and transform seed data from knowledge-graph/example-data.json
- * This is the single source of truth for initial data.
+ * Normalize the legacy seed type names to backend schema-aligned type names.
+ */
+function normalizeConceptType(typeName) {
+  if (!typeName || typeName === 'nugget') {
+    return UNKNOWN_CONCEPT_TYPE_NAME;
+  }
+
+  return typeName;
+}
+
+function toFiniteNumber(value, fallback = 0) {
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue) ? numericValue : fallback;
+}
+
+function transformSeedData(knowledgeGraph) {
+  const rawEntities = Array.isArray(knowledgeGraph?.nuggets)
+    ? knowledgeGraph.nuggets
+    : Array.isArray(knowledgeGraph?.entities)
+      ? knowledgeGraph.entities
+      : [];
+
+  const rawEdges = Array.isArray(knowledgeGraph?.relationships)
+    ? knowledgeGraph.relationships
+    : Array.isArray(knowledgeGraph?.edges)
+      ? knowledgeGraph.edges
+      : [];
+
+  const oldIdToUuid = new Map();
+  for (const entity of rawEntities) {
+    oldIdToUuid.set(entity.id, uuidv5(String(entity.id), SEED_CONCEPT_NAMESPACE));
+  }
+
+  const entities = rawEntities.map((entity) => {
+    const {
+      id,
+      title,
+      type,
+      description = '',
+      position,
+      ...domainAttributes
+    } = entity;
+
+    return {
+      concept_uuid: oldIdToUuid.get(id),
+      type_name: normalizeConceptType(type),
+      label: title ?? '',
+      description,
+      position_x: toFiniteNumber(position?.x),
+      position_y: toFiniteNumber(position?.y),
+      ...domainAttributes,
+    };
+  });
+
+  const edges = rawEdges.flatMap((edge) => {
+    const sourceId = edge.source_id ?? edge.source;
+    const targetId = edge.target_id ?? edge.target;
+    const sourceConceptUuid = oldIdToUuid.get(sourceId);
+    const targetConceptUuid = oldIdToUuid.get(targetId);
+
+    if (!sourceConceptUuid || !targetConceptUuid) {
+      console.warn(
+        `[SEED] Skipping edge ${edge.id} because source ${sourceId} or target ${targetId} is missing from the seed graph`,
+      );
+      return [];
+    }
+
+    return [{
+      arrow_uuid: uuidv5(String(edge.id), SEED_ARROW_NAMESPACE),
+      type_name: GENERIC_ARROW_TYPE_NAME,
+      source_concept_uuid: sourceConceptUuid,
+      target_concept_uuid: targetConceptUuid,
+      label_forward: edge.label_forward ?? '',
+      label_backward: edge.label_backward ?? '',
+      description: edge.description ?? '',
+    }];
+  });
+
+  return { entities, edges, oldIdToUuid };
+}
+
+/**
+ * Load and transform seed data from knowledge-graph/example-data.json.
+ * This keeps the source file unchanged and emits schema-aligned graph records.
  */
 function loadSeedData() {
   const seedPath = path.join(__dirname, '../../knowledge-graph/example-data.json');
-  
+
   if (!fs.existsSync(seedPath)) {
     console.warn('[SEED] Seed data file not found:', seedPath);
     return null;
   }
-  
+
   try {
     const rawData = fs.readFileSync(seedPath, 'utf-8');
-    const knowledgeGraph = JSON.parse(rawData);
-    
-    // Transform nuggets to entities format (matching client transformation in main.jsx)
-    const entities = knowledgeGraph.nuggets.map(nugget => {
-      let displayYear = 'N/A';
-      if (nugget.release_year) displayYear = nugget.release_year;
-      else if (nugget.formed_year) displayYear = nugget.formed_year;
-      else if (nugget.birth_year) displayYear = nugget.birth_year;
+    const transformed = transformSeedData(JSON.parse(rawData));
 
-      // Generate random initial position
-      const randomPosition = {
-        x: Math.random() * 1500,
-        y: Math.random() * 1500,
-      };
+    console.log(
+      `[SEED] Loaded ${transformed.entities.length} entities and ${transformed.edges.length} edges from seed data`,
+    );
 
-      return {
-        ...nugget,
-        id: nugget.id,
-        title: nugget.title,
-        released: displayYear,
-        type: nugget.type || 'nugget',
-        description: nugget.description || '',
-        position: randomPosition,
-      };
-    });
-
-    // Transform relationships to edges format
-    const nuggetMap = new Map(knowledgeGraph.nuggets.map(n => [n.id, n]));
-    const edges = knowledgeGraph.relationships.map(rel => {
-      const sourceEntity = nuggetMap.get(rel.source_id);
-      const targetEntity = nuggetMap.get(rel.target_id);
-
-      return {
-        id: rel.id,
-        source: rel.source_id,
-        target: rel.target_id,
-        label_forward: rel.label_forward,
-        label_backward: rel.label_backward,
-        description: rel.description || '',
-        sourceTitle: sourceEntity?.title || '',
-        targetTitle: targetEntity?.title || ''
-      };
-    });
-
-    console.log(`[SEED] Loaded ${entities.length} entities and ${edges.length} edges from seed data`);
-    return { entities, edges };
+    return transformed;
   } catch (error) {
     console.error('[SEED] Error loading seed data:', error);
     return null;
   }
 }
 
-// Load seed data once at startup
 const seedData = loadSeedData();
 
 /**
  * Populate a Y.js document with seed data.
- * This uses the same structure as the client's useGraphYjsBinding.
+ * Uses schema-aligned UUID keys and field names.
  */
 function seedDocument(document) {
   if (!seedData) {
@@ -108,33 +150,106 @@ function seedDocument(document) {
     return;
   }
 
+  populateYDocFromGraph(document, seedData.entities, seedData.edges);
+  console.log(`[SEED] Document seeded with ${seedData.entities.length} entities and ${seedData.edges.length} edges`);
+}
+
+function buildRuntimeConcept(label) {
+  const now = new Date().toISOString();
+
+  return {
+    concept_uuid: uuidv7(),
+    type_name: UNKNOWN_CONCEPT_TYPE_NAME,
+    label,
+    description: 'E2E created entity',
+    position_x: 100 + Math.random() * 200,
+    position_y: 100 + Math.random() * 200,
+    created_at: now,
+    updated_at: now,
+  };
+}
+
+function findConceptByLabel(document, label) {
   const entitiesMap = document.getMap('entities');
-  const entityIdsArray = document.getArray('entityIds');
-  const edgesMap = document.getMap('edges');
 
-  document.transact(() => {
-    // Add entities
-    const ids = [];
-    for (const entity of seedData.entities) {
-      entitiesMap.set(String(entity.id), entity);
-      ids.push(entity.id);
-    }
-    // Push all IDs at once to avoid duplicates
-    entityIdsArray.push(ids);
+  for (const [conceptUuid, conceptValue] of entitiesMap.entries()) {
+    const concept = typeof conceptValue?.toJSON === 'function'
+      ? conceptValue.toJSON()
+      : conceptValue;
 
-    // Add edges
-    for (const edge of seedData.edges) {
-      edgesMap.set(String(edge.id), edge);
+    if (concept?.label === label || concept?.title === label) {
+      return { conceptUuid, concept };
     }
+  }
+
+  return null;
+}
+
+function writeJson(response, statusCode, payload) {
+  response.writeHead(statusCode, {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET,POST,OPTIONS',
+    'access-control-allow-headers': 'Content-Type',
+    'content-type': 'application/json',
   });
+  response.end(JSON.stringify(payload));
+}
 
-  console.log(`[SEED] Document seeded with ${seedData.entities.length} entities`);
+function writeNotReady(response, payload = {}) {
+  writeJson(response, 503, {
+    status: 'starting',
+    errorCode: 'WS_LISTENER_NOT_READY',
+    ...payload,
+  });
 }
 
 const healthServer = http.createServer(async (request, response) => {
+  if (request.method === 'OPTIONS') {
+    response.writeHead(204, {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'GET,POST,OPTIONS',
+      'access-control-allow-headers': 'Content-Type',
+    });
+    response.end();
+    return;
+  }
+
   if (request.url === '/health') {
-    response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ status: 'ok' }));
+    if (!isWebSocketReady) {
+      writeNotReady(response);
+      return;
+    }
+
+    writeJson(response, 200, { status: 'ok' });
+    return;
+  }
+
+  const startupMatch = request.url?.match(/^\/startup-status\/([^?]+)$/);
+  if (startupMatch && request.method === 'GET') {
+    const documentName = decodeURIComponent(startupMatch[1]);
+    const teamSlug = getTeamSlug(documentName);
+
+    if (!isWebSocketReady) {
+      writeNotReady(response, { documentName });
+      return;
+    }
+
+    try {
+      const graph = await fetchGraphFromBackend(teamSlug);
+      writeJson(response, 200, {
+        status: 'ok',
+        documentName,
+        loadState: graphHasData(graph) ? 'loaded' : 'missing',
+      });
+    } catch (error) {
+      console.error(`[STARTUP] Failed to inspect graph state for ${documentName}: ${error.message}`);
+      writeJson(response, 503, {
+        status: 'error',
+        documentName,
+        errorCode: 'STRUCTURED_SYNC_UNAVAILABLE',
+      });
+    }
+
     return;
   }
 
@@ -160,36 +275,33 @@ const healthServer = http.createServer(async (request, response) => {
       doc = server.documents.get(docName);
       if (doc) {
         if (!waitForTitle) break;
-        // Check if the expected title exists in the document
-        const entitiesMap = doc.getMap('entities');
-        let found = false;
-        for (const [, entity] of entitiesMap.entries()) {
-          const data = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          if (data?.title === waitForTitle) { found = true; break; }
-        }
+        const found = Boolean(findConceptByLabel(doc, waitForTitle));
         if (found) break;
       }
       await new Promise(r => setTimeout(r, pollMs));
     }
 
     if (!doc) {
-      response.writeHead(404, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ error: 'Document not found', docName, available: [...server.documents.keys()] }));
+      writeJson(response, 404, { error: 'Document not found', docName, available: [...server.documents.keys()] });
       return;
     }
     try {
-      const update = Y.encodeStateAsUpdate(doc);
-      const entityCount = doc.getMap('entities').size;
+      const graph = extractGraphFromYDoc(doc);
+      const entityCount = graph.concepts.length;
       const entityIds = doc.getArray('entityIds').length;
-      await storeYdoc(teamSlug, update);
+      await persistGraphToBackend(teamSlug, graph);
       const elapsed = Date.now() - startWait;
-      console.log(`[FLUSH] Persisted ${update.byteLength} bytes (${entityCount} entities) for ${docName} (waited ${elapsed}ms)`);
-      response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ status: 'ok', bytes: update.byteLength, entities: entityCount, entityIds, waitedMs: elapsed }));
+      console.log(`[FLUSH] Persisted structured graph (${entityCount} entities, ${graph.arrows.length} edges) for ${docName} (waited ${elapsed}ms)`);
+      writeJson(response, 200, {
+        status: 'ok',
+        entities: entityCount,
+        arrows: graph.arrows.length,
+        entityIds,
+        waitedMs: elapsed,
+      });
     } catch (err) {
       console.error(`[FLUSH] Failed for ${docName}:`, err.message);
-      response.writeHead(500, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ error: err.message }));
+      writeJson(response, 500, { error: err.message });
     }
     return;
   }
@@ -214,8 +326,7 @@ const healthServer = http.createServer(async (request, response) => {
     }
 
     if (!doc) {
-      response.writeHead(404, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ error: 'Document not found or empty', docName, available: [...server.documents.keys()] }));
+      writeJson(response, 404, { error: 'Document not found or empty', docName, available: [...server.documents.keys()] });
       return;
     }
 
@@ -228,113 +339,77 @@ const healthServer = http.createServer(async (request, response) => {
         const entityIds = doc.getArray('entityIds');
 
         if (mutation.action === 'create') {
-          const id = Date.now() + Math.floor(Math.random() * 1000);
-          const entity = {
-            id, title: mutation.title, type: 'nugget',
-            description: 'E2E created entity',
-            position: { x: 100 + Math.random() * 200, y: 100 + Math.random() * 200 },
-          };
+          const entity = buildRuntimeConcept(mutation.title);
           doc.transact(() => {
-            entitiesMap.set(String(id), entity);
-            entityIds.push([id]);
+            entitiesMap.set(entity.concept_uuid, entity);
+            entityIds.push([entity.concept_uuid]);
           });
-          console.log(`[MUTATE] Created entity "${mutation.title}" (id=${id}) in ${docName}`);
-          response.writeHead(200, { 'content-type': 'application/json' });
-          response.end(JSON.stringify({ status: 'ok', action: 'create', id, entities: entitiesMap.size }));
+          console.log(`[MUTATE] Created entity "${mutation.title}" (uuid=${entity.concept_uuid}) in ${docName}`);
+          writeJson(response, 200, {
+            status: 'ok',
+            action: 'create',
+            concept_uuid: entity.concept_uuid,
+            entities: entitiesMap.size,
+          });
         } else if (mutation.action === 'rename') {
-          let found = false;
-          entitiesMap.forEach((entity, id) => {
-            if (found) return;
-            const data = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-            if (data?.title === mutation.currentTitle) {
-              entitiesMap.set(id, { ...data, title: mutation.newTitle });
-              found = true;
-            }
-          });
-          if (!found) {
-            response.writeHead(404, { 'content-type': 'application/json' });
-            response.end(JSON.stringify({ error: `Entity "${mutation.currentTitle}" not found` }));
+          const currentLabel = mutation.currentLabel || mutation.currentTitle;
+          const newLabel = mutation.newLabel || mutation.newTitle;
+          const match = findConceptByLabel(doc, currentLabel);
+
+          if (!match) {
+            writeJson(response, 404, { error: `Entity "${mutation.currentTitle}" not found` });
             return;
           }
-          console.log(`[MUTATE] Renamed "${mutation.currentTitle}" → "${mutation.newTitle}" in ${docName}`);
-          response.writeHead(200, { 'content-type': 'application/json' });
-          response.end(JSON.stringify({ status: 'ok', action: 'rename', entities: entitiesMap.size }));
+
+          entitiesMap.set(match.conceptUuid, {
+            ...match.concept,
+            label: newLabel,
+            updated_at: new Date().toISOString(),
+          });
+
+          console.log(`[MUTATE] Renamed "${currentLabel}" → "${newLabel}" in ${docName}`);
+          writeJson(response, 200, { status: 'ok', action: 'rename', entities: entitiesMap.size });
         } else {
-          response.writeHead(400, { 'content-type': 'application/json' });
-          response.end(JSON.stringify({ error: `Unknown action: ${mutation.action}` }));
+          writeJson(response, 400, { error: `Unknown action: ${mutation.action}` });
         }
       } catch (err) {
-        response.writeHead(500, { 'content-type': 'application/json' });
-        response.end(JSON.stringify({ error: err.message }));
+        writeJson(response, 500, { error: err.message });
       }
     });
     return;
   }
 
-  // POST /reload-from-backend/<documentName> — re-fetch the persisted Y.Doc
-  // from the backend and apply it to the in-memory document. Used after
-  // docker-compose restarts to ensure the LOCAL Hocuspocus has the correct
-  // state (it may have been re-seeded with stale data during the restart).
+  // POST /reload-from-backend/<documentName> — re-fetch the structured graph
+  // from the backend and apply it to the in-memory document.
   const reloadMatch = request.url?.match(/^\/reload-from-backend\/([^?]+)$/);
   if (reloadMatch && request.method === 'POST') {
     const docName = decodeURIComponent(reloadMatch[1]);
     const teamSlug = docName.replace(/^team-/, '') || 'default';
     const doc = server.documents.get(docName);
     if (!doc) {
-      response.writeHead(404, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ error: 'Document not found', docName }));
+      writeJson(response, 404, { error: 'Document not found', docName });
       return;
     }
     try {
-      const update = await fetchYdoc(teamSlug);
-      if (update) {
-        // Materialize backend snapshot into a temporary doc.
-        // We then copy values into the live doc as *new* operations so stale
-        // local operations cannot win via CRDT merge ordering.
-        const persistedDoc = new Y.Doc();
-        Y.applyUpdate(persistedDoc, update);
+      const graph = await fetchGraphFromBackend(teamSlug);
 
-        const persistedEntities = persistedDoc.getMap('entities');
-        const persistedEntityIds = persistedDoc.getArray('entityIds').toArray();
-        const persistedEdges = persistedDoc.getMap('edges');
-
-        doc.transact(() => {
-          const entitiesMap = doc.getMap('entities');
-          const entityIdsArray = doc.getArray('entityIds');
-          const edgesMap = doc.getMap('edges');
-
-          entitiesMap.forEach((_, key) => entitiesMap.delete(key));
-          edgesMap.forEach((_, key) => edgesMap.delete(key));
-          if (entityIdsArray.length > 0) {
-            entityIdsArray.delete(0, entityIdsArray.length);
-          }
-
-          persistedEntities.forEach((value, key) => {
-            const data = typeof value?.toJSON === 'function' ? value.toJSON() : value;
-            entitiesMap.set(key, data);
-          });
-          if (persistedEntityIds.length > 0) {
-            entityIdsArray.push(persistedEntityIds);
-          }
-          persistedEdges.forEach((value, key) => {
-            const data = typeof value?.toJSON === 'function' ? value.toJSON() : value;
-            edgesMap.set(key, data);
-          });
-        });
-
-        persistedDoc.destroy();
-
-        const entityCount = doc.getMap('entities').size;
-        console.log(`[RELOAD] Applied ${update.byteLength} bytes from backend → ${entityCount} entities for ${docName}`);
-        response.writeHead(200, { 'content-type': 'application/json' });
-        response.end(JSON.stringify({ status: 'ok', bytes: update.byteLength, entities: entityCount }));
-      } else {
-        response.writeHead(404, { 'content-type': 'application/json' });
-        response.end(JSON.stringify({ error: 'No data in backend for ' + teamSlug }));
+      if (!graphHasData(graph)) {
+        writeJson(response, 404, { error: 'No data in backend for ' + teamSlug });
+        return;
       }
+
+      populateYDocFromGraph(doc, graph.concepts, graph.arrows);
+
+      console.log(
+        `[RELOAD] Applied structured graph from backend → ${graph.concepts.length} entities, ${graph.arrows.length} edges for ${docName}`,
+      );
+      writeJson(response, 200, {
+        status: 'ok',
+        entities: graph.concepts.length,
+        arrows: graph.arrows.length,
+      });
     } catch (err) {
-      response.writeHead(500, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ error: err.message }));
+      writeJson(response, 500, { error: err.message });
     }
     return;
   }
@@ -346,7 +421,7 @@ const healthServer = http.createServer(async (request, response) => {
 const server = Server.configure({
   name: 'hocuspocus-collab-server',
   port: PORT,
-  extensions: [createPersistenceExtension()],
+  extensions: [createTypeDBSyncExtension()],
 
   /**
    * Debounce for onStoreDocument in milliseconds.
@@ -370,20 +445,30 @@ const server = Server.configure({
   quiet: process.env.NODE_ENV === 'production',
 
   /**
-   * Accept all connections without authentication (Phase 1).
-   * Explicitly defined so that Hocuspocus does not reject tokens
-   * sent by clients — avoids spurious "permission-denied" errors.
-   * Phase 4 will add JWT verification here.
+   * Authenticate collaborative WebSocket connections via the FastAPI backend.
    */
-  async onAuthenticate() {
-    // Accept all connections — no token verification in Phase 1
+  async onAuthenticate({ token, documentName, connection }) {
+    const auth = await verifyTokenWithBackend(token, documentName);
+
+    connection.readOnly = false;
+
+    return {
+      user: {
+        name: auth.username,
+        teamSlug: auth.team_slug,
+      },
+      auth,
+    };
   },
 
   /**
    * Called when a new connection is established.
    */
-  async onConnect({ connection, documentName, requestHeaders }) {
-    console.log(`[CONNECT] Client connected to document: ${documentName}`);
+  async onConnect({ connection, context, documentName, requestHeaders }) {
+    console.log(
+      `[CONNECT] Client connected to document: ${documentName}` +
+      ` as ${context?.user?.name || 'unknown-user'}`,
+    );
 
     // Log headers for debugging (useful for auth in Phase 4)
     if (process.env.DEBUG) {
@@ -391,22 +476,21 @@ const server = Server.configure({
         Object.entries(requestHeaders).filter(([k]) => !k.startsWith('sec-'))
       ));
     }
+
   },
 
   /**
    * Called when a document is loaded.
-   * Seeds the document with initial data if it's empty.
-   * Phase 2 will load from TypeDB here.
+   * The TypeDB sync extension handles backend loading. This hook only seeds
+   * an empty graph so load order stays safe regardless of extension order.
    */
   async onLoadDocument({ documentName, document }) {
     console.log(`[LOAD] Document loaded: ${documentName}`);
 
-    // Check if document is empty (no entities yet)
-    const entityIdsArray = document.getArray('entityIds');
-    const existingCount = entityIdsArray.length;
+    const existingCount = document.getArray('entityIds').length;
 
     if (existingCount === 0 && seedData) {
-      console.log(`[LOAD] Document "${documentName}" is empty, seeding with initial data`);
+      console.log(`[LOAD] No graph data in memory for "${documentName}"; seeding initial data`);
       seedDocument(document);
     } else if (existingCount > 0) {
       console.log(`[LOAD] Document "${documentName}" already has ${existingCount} entities, skipping seed`);
@@ -415,27 +499,16 @@ const server = Server.configure({
     return document;
   },
 
-  /**
-   * Called periodically when the document has changes.
-   * In Phase 1, we don't persist (in-memory only).
-   * Phase 2 will save to TypeDB here.
-   *
-   * The `requestQueue` option could be used to batch saves.
-   */
-  async onStoreDocument({ documentName, document }) {
-    console.log(`[STORE] Document modified: ${documentName} (${document.getMap('entities').size} entities)`);
-
-    // In Phase 2, this hook will:
-    // 1. Encode document as Y.Doc binary
-    // 2. Call PUT /teams/{team_slug}/ydoc on FastAPI
-    // For now, changes are kept in memory only.
-  },
+  // Persistence is handled by createTypeDBSyncExtension() in extensions above.
 
   /**
    * Called when a client disconnects.
    */
-  async onDisconnect({ documentName }) {
-    console.log(`[DISCONNECT] Client disconnected from: ${documentName}`);
+  async onDisconnect({ context, documentName }) {
+    console.log(
+      `[DISCONNECT] Client disconnected from: ${documentName}` +
+      ` as ${context?.user?.name || 'unknown-user'}`,
+    );
   },
 
   /**
@@ -454,30 +527,60 @@ const server = Server.configure({
   },
 });
 
-// Start the server
-server.listen().then(() => {
-  console.log('');
-  console.log('='.repeat(60));
-  console.log('  🚀 Hocuspocus Server - Phase 1 (with Seed Data)');
-  console.log('='.repeat(60));
-  console.log('');
-  console.log(`  WebSocket URL: ws://localhost:${PORT}`);
-  console.log(`  Health Check: http://localhost:${HEALTH_PORT}/health`);
-  console.log('  Auth: None (Phase 4)');
-  console.log(`  Persistence: Enabled via backend ${BACKEND_URL}`);
-  console.log(`  Seed Data: ${seedData ? `${seedData.entities.length} entities` : 'Not loaded'}`);
-  console.log('');
-  console.log('  Expected client connection format:');
-  console.log('    Room name: team-{teamSlug}');
-  console.log('    Example: ws://localhost:1234/team-alpha');
-  console.log('');
-  console.log('='.repeat(60));
-  console.log('');
-});
+const listenForHealthChecks = () =>
+  new Promise((resolve, reject) => {
+    const handleError = (error) => {
+      healthServer.off('listening', handleListening);
+      reject(error);
+    };
 
-healthServer.listen(HEALTH_PORT, () => {
-  console.log(`[HEALTH] Listening on http://localhost:${HEALTH_PORT}/health`);
-});
+    const handleListening = () => {
+      healthServer.off('error', handleError);
+      console.log(`[HEALTH] Listening on http://localhost:${HEALTH_PORT}/health`);
+      resolve();
+    };
+
+    healthServer.once('error', handleError);
+    healthServer.once('listening', handleListening);
+    healthServer.listen(HEALTH_PORT);
+  });
+
+// Start the server
+server.listen()
+  .then(async () => {
+    isWebSocketReady = true;
+    await listenForHealthChecks();
+
+    console.log('');
+    console.log('='.repeat(60));
+    console.log('  🚀 Hocuspocus Server - Phase 4 (Structured TypeDB Sync)');
+    console.log('='.repeat(60));
+    console.log('');
+    console.log(`  WebSocket URL: ws://localhost:${PORT}`);
+    console.log(`  Health Check: http://localhost:${HEALTH_PORT}/health`);
+    console.log('  Auth: FastAPI JWT verification');
+    console.log(`  Persistence: Structured graph sync via ${BACKEND_URL}`);
+    console.log(`  Seed Data: ${seedData ? `${seedData.entities.length} entities / ${seedData.edges.length} edges` : 'Not loaded'}`);
+    console.log('');
+    console.log('  Expected client connection format:');
+    console.log('    Room name: team-{teamSlug}');
+    console.log('    Example: ws://localhost:1234/team-alpha');
+    console.log('');
+    console.log('='.repeat(60));
+    console.log('');
+  })
+  .catch(async (error) => {
+    isWebSocketReady = false;
+    console.error('[STARTUP] Failed to start Hocuspocus server:', error);
+
+    try {
+      await closeHealthServer();
+    } catch (closeError) {
+      console.error('[STARTUP] Failed to close health server after startup error:', closeError);
+    }
+
+    process.exit(1);
+  });
 
 const closeHealthServer = () =>
   new Promise((resolve, reject) => {
@@ -498,6 +601,7 @@ const closeHealthServer = () =>
 // Graceful shutdown
 process.on('SIGINT', async () => {
   console.log('\n[SHUTDOWN] Stopping server...');
+  isWebSocketReady = false;
   await server.destroy();
   await closeHealthServer();
   console.log('[SHUTDOWN] Server stopped.');
@@ -506,6 +610,7 @@ process.on('SIGINT', async () => {
 
 process.on('SIGTERM', async () => {
   console.log('\n[SHUTDOWN] Stopping server...');
+  isWebSocketReady = false;
   await server.destroy();
   await closeHealthServer();
   console.log('[SHUTDOWN] Server stopped.');

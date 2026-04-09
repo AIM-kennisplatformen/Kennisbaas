@@ -1,35 +1,21 @@
 import { useState } from 'react';
 import { ListTodo, ChevronRight, ChevronLeft } from 'lucide-react';
 import { useUnfinishedNodes } from '../hooks/useUnfinishedNodes';
+import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
+import { getLightEntityColor } from '../utils/colorUtils';
 import { cn } from '../lib/utils';
-
-/**
- * Get a lighter, more saturated version of the entity color for text
- * Returns HSL with good lightness and increased saturation
- */
-function getLightEntityColor(type) {
-  const colors = {
-    musician: 'hsl(200, 80%, 65%)',    // vivid blue
-    band: 'hsl(280, 70%, 70%)',        // vivid purple
-    song: 'hsl(140, 70%, 60%)',        // vivid green
-    genre: 'hsl(30, 80%, 65%)',        // vivid orange
-    instrument: 'hsl(340, 70%, 70%)',  // vivid pink
-    nugget: 'hsl(0, 0%, 70%)',         // light gray
-  };
-  return colors[type] || colors.nugget;
-}
 
 /**
  * Individual todo item displaying an entity and its validation issues
  */
-function TodoItem({ entity, issues, onClick }) {
-  const lightColor = getLightEntityColor(entity.type);
+function TodoItem({ entity, issues, onClick, schema }) {
+  const lightColor = getLightEntityColor(entity.type_name, schema);
   
   return (
     <div className="border-b border-gray-700 last:border-b-0">
       {/* Entity Header */}
       <button
-        onClick={() => onClick(entity.id, issues[0]?.field)}
+        onClick={() => onClick(entity.concept_uuid, issues[0]?.field)}
         className="w-full px-4 py-3 text-left hover:bg-gray-700/50 transition-colors flex items-center justify-between gap-2 group"
       >
         <div className="flex-1 min-w-0">
@@ -37,7 +23,7 @@ function TodoItem({ entity, issues, onClick }) {
             className="font-medium truncate"
             style={{ color: lightColor }}
           >
-            {entity.title || 'Untitled'}
+            {entity.label || 'Untitled'}
           </div>
         </div>
         <ChevronRight className="w-4 h-4 text-gray-500 group-hover:text-gray-300 transition-colors flex-shrink-0" />
@@ -48,7 +34,7 @@ function TodoItem({ entity, issues, onClick }) {
         {issues.map((issue, idx) => (
           <li
             key={idx}
-            onClick={() => onClick(entity.id, issue.field)}
+            onClick={() => onClick(entity.concept_uuid, issue.field)}
             className="text-sm pl-3 py-1 rounded cursor-pointer transition-colors border-l-2 border-gray-500 text-gray-300 hover:bg-gray-700/50 hover:text-white"
           >
             {issue.message}
@@ -123,6 +109,7 @@ function TodoTabButton({ count, isOpen, onClick, drawerWidth = 300 }) {
 export function TodoDrawer({ onSelectNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const { unfinishedNodes, count } = useUnfinishedNodes();
+  const { schema } = useSchemaDiscovery();
   
   const handleItemClick = (nodeId, fieldToFocus) => {
     onSelectNode?.(nodeId, fieldToFocus);
@@ -183,9 +170,10 @@ export function TodoDrawer({ onSelectNode }) {
         <div className="flex-1 overflow-y-auto">
           {unfinishedNodes.map(({ entity, issues }) => (
             <TodoItem
-              key={entity.id}
+              key={entity.concept_uuid}
               entity={entity}
               issues={issues}
+              schema={schema}
               onClick={handleItemClick}
             />
           ))}

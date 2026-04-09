@@ -12,21 +12,21 @@ Feature: Phase 3 - Multi-Room Team Isolation
   @p3-1 @routing @smoke
   Scenario: Navigate to a team URL connects to the correct room
     Given "Alice" is viewing team "alpha" knowledge graph
-    Then the Y.js room name should be "team-alpha" for "Alice"
+    Then the Y.js room name should contain "team-alpha" for "Alice"
     And the UI should display team name "alpha"
 
   @p3-1b @routing
   Scenario: Root URL redirects to team selector
     When a user navigates to the root URL
-    Then they should see the team selector page
+    Then they should see the root entry screen
     And they should see a team name input
 
   @p3-1c @routing
   Scenario: Team selector navigates to the correct team
     Given a user is on the team selector page
-    When they enter team name "gamma" and submit
+    When they complete the entry form for team "gamma"
     Then the URL should contain "/team/gamma"
-    And the Y.js provider should connect to room "team-gamma"
+    And the Y.js provider should connect to a room containing "team-gamma"
 
   # ─────────────────────────────────────────────────
   # Data Isolation
@@ -117,7 +117,7 @@ Feature: Phase 3 - Multi-Room Team Isolation
   Scenario: User can switch teams via the team selector
     Given "Alice" is viewing team "alpha" knowledge graph
     When "Alice" navigates to the team selector
-    And "Alice" enters team name "delta" and joins
+    And "Alice" completes the entry form for team "delta"
     Then the URL should contain "/team/delta"
     And the UI should display team name "delta"
 
@@ -128,7 +128,7 @@ Feature: Phase 3 - Multi-Room Team Isolation
   @p3-edge @edge-case
   Scenario: Special characters in team slug are handled
     Given "Alice" is viewing team "my-team-123" knowledge graph
-    Then the Y.js room name should be "team-my-team-123" for "Alice"
+    Then the Y.js room name should contain "team-my-team-123" for "Alice"
     And the UI should display team name "my-team-123"
 
   @p3-regression @regression

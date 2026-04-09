@@ -1,23 +1,22 @@
 @phase2 @typedb @api @serial
-Feature: Phase 2 TypeDB visibility
-
-  As a persistence operator
-  I want data stored in TypeDB via FastAPI
-  So that graph state is durable and queryable
+Feature: TypeDB Structured Storage
 
   Background:
     Given docker-compose services are running
+    And "Alice" is viewing team "test-typedb" knowledge graph
 
-  @p2-6 @visibility
-  Scenario: TypeDB persists Y.Doc for a team
-    Given the API test uses team slug "typedb-visibility"
-    When I request PUT /teams/ydoc for team "typedb-visibility" with bytes "01020304"
-    Then the API response status should be 200
-    When I request GET /teams/ydoc for team "typedb-visibility"
-    Then the API response status should be 200
-    And the API response body should be non-empty
+  @concepts
+  Scenario: Backend stores structured concepts in TypeDB
+    When I wait for persistence
+    And I call GET /teams/test-typedb/graph
+    Then the response status is 200
+    And the response concepts include musicians, bands, songs, genres, and instruments
+    And each concept has a concept_uuid that is a valid UUID
 
-  @negative @typedb
-  Scenario: Unknown team returns 404 from TypeDB
-    When I request GET /teams/ydoc for team "typedb-unknown"
-    Then the API response status should be 404
+  @arrows
+  Scenario: Backend stores arrows in TypeDB
+    When I wait for persistence
+    And I call GET /teams/test-typedb/graph
+    Then the response status is 200
+    And the response arrows have arrow_uuid, source_concept_uuid, and target_concept_uuid
+    And arrow source and target UUIDs reference existing concepts

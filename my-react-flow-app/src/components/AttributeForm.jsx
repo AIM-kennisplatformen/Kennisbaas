@@ -1,12 +1,33 @@
 import { useCallback } from 'react';
-import { getSchemaForType } from '../utils/entitySchema';
-import { getPastelColor } from '../utils/colorUtils';
+import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { FloatingLabelInput } from './FloatingLabelInput';
 import { FloatingLabelSelect } from './FloatingLabelSelect';
 
 export function AttributeForm({ entity, onUpdate, highlightedField, fieldRefs }) {
-  const schema = getSchemaForType(entity.type);
-  const bgColor = getPastelColor(entity.type);
+  const { getSchemaForType, getEntityStyle } = useSchemaDiscovery();
+  const schema = getSchemaForType(entity.type_name);
+  const bgColor = getEntityStyle(entity.type_name).bg_color;
+
+  const normalizeFieldValue = useCallback((field, value) => {
+    const fieldType = field.type ?? field.value_type ?? 'string';
+
+    if (fieldType === 'integer' || fieldType === 'double') {
+      if (value === '') {
+        return value;
+      }
+
+      return Number(value);
+    }
+
+    if (fieldType === 'boolean') {
+      if (typeof value === 'boolean') {
+        return value;
+      }
+      return value === 'true';
+    }
+
+    return value;
+  }, []);
   
   // Create a ref setter function that stores refs in the fieldRefs object
   const setFieldRef = useCallback((fieldName) => (el) => {
@@ -31,17 +52,24 @@ export function AttributeForm({ entity, onUpdate, highlightedField, fieldRefs })
       style={{ backgroundColor: bgColor }}
       className="h-full p-6 space-y-6 overflow-y-auto rounded-lg"
     >
-      {schema.map(field => (
-        field.type === 'select' ? (
+      {schema.map((field) => {
+        const fieldType = field.type ?? field.value_type ?? 'string';
+        const selectOptions = Array.isArray(field.options)
+          ? field.options
+          : fieldType === 'boolean'
+            ? ['true', 'false']
+            : [];
+
+        return selectOptions.length > 0 ? (
           <FloatingLabelSelect
             key={field.name}
             ref={setFieldRef(field.name)}
             label={field.label}
-            value={entity[field.name]}
-            options={field.options}
-            required={field.needed}
+            value={String(entity[field.name] ?? '')}
+            options={selectOptions}
+            required={field.required}
             isHighlighted={highlightedField === field.name}
-            onChange={(value) => onUpdate(field.name, value)}
+            onChange={(value) => onUpdate(field.name, normalizeFieldValue(field, value))}
           />
         ) : (
           <FloatingLabelInput
@@ -49,19 +77,13 @@ export function AttributeForm({ entity, onUpdate, highlightedField, fieldRefs })
             ref={setFieldRef(field.name)}
             label={field.label}
             value={entity[field.name]}
-            type={field.type === 'integer' ? 'number' : 'text'}
-            required={field.needed}
+            type={fieldType === 'integer' || fieldType === 'double' ? 'number' : 'text'}
+            required={field.required}
             isHighlighted={highlightedField === field.name}
-            onChange={(value) => {
-              // Convert to integer if needed
-              const finalValue = field.type === 'integer' && value !== ''
-                ? parseInt(value, 10)
-                : value;
-              onUpdate(field.name, finalValue);
-            }}
+            onChange={(value) => onUpdate(field.name, normalizeFieldValue(field, value))}
           />
-        )
-      ))}
+        );
+      })}
     </div>
   );
 }

@@ -3,16 +3,19 @@ import { useRef, useLayoutEffect, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import { entityAtomFamily } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished } from '../utils/nodeValidation';
+import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 
 export function CustomNode({ id, data, isConnectable, selected }) {
+  const { schema } = useSchemaDiscovery();
+
   // Subscribe to this specific entity for fine-grained updates
-  const entity = useAtomValue(entityAtomFamily(parseInt(id)));
+  const entity = useAtomValue(entityAtomFamily(String(id)));
 
   // Derive values from entity if available, fallback to data props
   const label = entity
-    ? `${entity.title}\n${entity.released !== 'N/A' ? `(${entity.released})` : ''}`
+    ? (entity.label || data.label)
     : data.label;
-  const entityIsUnfinished = entity ? isNodeUnfinished(entity) : data.isUnfinished;
+  const entityIsUnfinished = entity ? isNodeUnfinished(entity, schema) : data.isUnfinished;
 
   const nodeBackground = data.background || '#fff';
   const distance = data.distance ?? null;

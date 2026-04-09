@@ -1,6 +1,13 @@
 import { expect } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
-import { getYjsEntity, getYjsEntityByTitle, expectEntityExists } from '../support/yjs-helpers';
+import {
+  expectEntityExists,
+  getEntityLabel,
+  getEntityPosition,
+  getYjsEntity,
+  getYjsEntityByLabel,
+  type YjsEntity,
+} from '../support/yjs-helpers';
 
 /**
  * Entity-specific Step Definitions
@@ -10,6 +17,28 @@ import { getYjsEntity, getYjsEntityByTitle, expectEntityExists } from '../suppor
  * - Checking entity types
  * - Future: editing entity fields
  */
+
+function getComparableEntityFieldValue(entity: YjsEntity, fieldName: string): unknown {
+  switch (fieldName) {
+    case 'title':
+    case 'label':
+      return getEntityLabel(entity);
+    case 'type':
+    case 'type_name':
+      return entity.type_name;
+    case 'id':
+    case 'concept_uuid':
+      return entity.concept_uuid;
+    case 'position.x':
+    case 'position_x':
+      return getEntityPosition(entity)?.x ?? null;
+    case 'position.y':
+    case 'position_y':
+      return getEntityPosition(entity)?.y ?? null;
+    default:
+      return entity[fieldName];
+  }
+}
 
 // ─────────────────────────────────────────────────
 // Given steps (preconditions)
@@ -23,7 +52,7 @@ Given('entity {string} exists in Y.js', async ({ page }, entityId: string) => {
 Given('entity {string} has type {string}', async ({ page }, entityId: string, entityType: string) => {
   const entity = await getYjsEntity(page, entityId);
   expect(entity).not.toBeNull();
-  expect(entity!.type).toBe(entityType);
+  expect(entity!.type_name).toBe(entityType);
 });
 
 // ─────────────────────────────────────────────────
@@ -37,13 +66,13 @@ Then('Y.js should have entity {string}', async ({ page }, entityId: string) => {
 Then('Y.js entity {string} should have title {string}', async ({ page }, entityId: string, title: string) => {
   const entity = await getYjsEntity(page, entityId);
   expect(entity).not.toBeNull();
-  expect(entity!.title).toBe(title);
+  expect(getEntityLabel(entity!)).toBe(title);
 });
 
 Then('Y.js entity {string} should have type {string}', async ({ page }, entityId: string, entityType: string) => {
   const entity = await getYjsEntity(page, entityId);
   expect(entity).not.toBeNull();
-  expect(entity!.type).toBe(entityType);
+  expect(entity!.type_name).toBe(entityType);
 });
 
 Then(
@@ -51,7 +80,7 @@ Then(
   async ({ page }, entityId: string, fieldName: string, expectedValue: string) => {
     const entity = await getYjsEntity(page, entityId);
     expect(entity).not.toBeNull();
-    expect(String(entity![fieldName])).toBe(expectedValue);
+    expect(String(getComparableEntityFieldValue(entity!, fieldName))).toBe(expectedValue);
   }
 );
 
@@ -70,21 +99,21 @@ Then('Y.js entities map should not be empty', async ({ page }) => {
 // ─────────────────────────────────────────────────
 
 Then('Y.js should have node titled {string}', async ({ page }, title: string) => {
-  const entity = await getYjsEntityByTitle(page, title);
+  const entity = await getYjsEntityByLabel(page, title);
   expect(entity).not.toBeNull();
 });
 
 Then('Y.js node titled {string} should have type {string}', async ({ page }, title: string, entityType: string) => {
-  const entity = await getYjsEntityByTitle(page, title);
+  const entity = await getYjsEntityByLabel(page, title);
   expect(entity).not.toBeNull();
-  expect(entity!.type).toBe(entityType);
+  expect(entity!.type_name).toBe(entityType);
 });
 
 Then(
   'Y.js node titled {string} should have field {string} with value {string}',
   async ({ page }, title: string, fieldName: string, expectedValue: string) => {
-    const entity = await getYjsEntityByTitle(page, title);
+    const entity = await getYjsEntityByLabel(page, title);
     expect(entity).not.toBeNull();
-    expect(String(entity![fieldName])).toBe(expectedValue);
+    expect(String(getComparableEntityFieldValue(entity!, fieldName))).toBe(expectedValue);
   }
 );

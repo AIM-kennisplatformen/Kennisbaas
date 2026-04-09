@@ -1,17 +1,18 @@
 /**
  * Load wiki markdown content for a given node
- * @param {Object} node - The node object with id and title
+ * @param {Object} node - The node object with concept_uuid/label or React Flow id/data.label
  * @returns {Promise<string>} - The markdown content
  */
 export async function loadWikiContent(node) {
-  if (!node || !node.id) {
+  const nodeId = node?.concept_uuid ?? node?.id ?? null;
+  if (!node || !nodeId) {
     return '';
   }
 
   try {
     // Extract the title from the node data label
     // Format: "emoji title\n(year)" or "emoji title"
-    let title = node.data?.label || '';
+    let title = node.label || node.data?.label || '';
     
     // Remove emoji and extra whitespace
     title = title.replace(/^[^\w\s]+\s*/, '').trim();
@@ -20,7 +21,7 @@ export async function loadWikiContent(node) {
     title = title.replace(/\s*\([^)]*\)$/, '').trim();
     
     // Construct the filename: "{id} - {title}.md"
-    const filename = `${node.id} - ${title}.md`;
+    const filename = `${nodeId} - ${title}.md`;
     
     // Path to wiki files (relative to the public folder or using import)
     const wikiPath = `/knowledge-graph/wiki/${encodeURIComponent(filename)}`;
@@ -33,7 +34,16 @@ export async function loadWikiContent(node) {
       console.error(`[Wiki Loader] Failed to load ${wikiPath}: ${response.status}`);
       return `# ${title}\n\n*Wiki page not found*`;
     }
-    
+
+    // Guard against SPA fallback: if the server returned HTML instead of
+    // markdown (e.g. Vite serving index.html for unmatched routes), treat
+    // it as "not found" rather than rendering raw HTML in the editor.
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('text/html')) {
+      console.warn(`[Wiki Loader] Got HTML response for ${wikiPath} (SPA fallback?) — treating as not found`);
+      return '';
+    }
+
     let content = await response.text();
     console.log(`[Wiki Loader] Successfully loaded wiki for: ${title}`);
     
@@ -62,6 +72,10 @@ export async function loadWikiContent(node) {
  * @returns {string} - The clean title
  */
 export function getNodeTitle(node) {
+  if (typeof node?.label === 'string' && node.label.trim().length > 0) {
+    return node.label.trim();
+  }
+
   if (!node?.data?.label) {
     return 'Unknown';
   }

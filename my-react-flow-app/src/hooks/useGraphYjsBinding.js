@@ -8,6 +8,34 @@ import {
   relationshipsAtom
 } from '../store/knowledgeGraphAtoms';
 
+function normalizeEntityRecord(key, entityData) {
+  if (!entityData || typeof entityData !== 'object') {
+    return null;
+  }
+
+  return {
+    ...entityData,
+    concept_uuid: String(entityData.concept_uuid ?? key),
+    label: entityData.label ?? '',
+    type_name: entityData.type_name ?? 'unidentified_flying_concept',
+    position_x: Number(entityData.position_x ?? 0),
+    position_y: Number(entityData.position_y ?? 0),
+  };
+}
+
+function normalizeEdgeRecord(key, edgeData) {
+  if (!edgeData || typeof edgeData !== 'object') {
+    return null;
+  }
+
+  return {
+    ...edgeData,
+    arrow_uuid: String(edgeData.arrow_uuid ?? key),
+    source_concept_uuid: String(edgeData.source_concept_uuid ?? ''),
+    target_concept_uuid: String(edgeData.target_concept_uuid ?? ''),
+  };
+}
+
 /**
  * Hook that establishes bidirectional sync between Y.js and Jotai atoms.
  *
@@ -51,7 +79,7 @@ export function useGraphYjsBinding(ydoc) {
     const observeEntityIds = () => {
       isSyncingFromYjs.current = true;
       try {
-        const ids = entityIdsArray.toArray();
+        const ids = entityIdsArray.toArray().map((id) => String(id));
         // Deduplicate IDs to prevent duplicate key warnings in React
         // This can happen when Y.js sync merges data from server or during React Strict Mode
         const uniqueIds = [...new Set(ids)];
@@ -66,9 +94,9 @@ export function useGraphYjsBinding(ydoc) {
       isSyncingFromYjs.current = true;
       try {
         event.changes.keys.forEach((change, key) => {
-          const entityId = parseInt(key, 10);
+          const entityId = String(key);
           if (change.action === 'add' || change.action === 'update') {
-            const entityData = entitiesMap.get(key);
+            const entityData = normalizeEntityRecord(key, entitiesMap.get(key));
             // Update the specific entity atom directly via store
             jotaiStore.set(entityAtomFamily(entityId), entityData);
           } else if (change.action === 'delete') {
@@ -85,7 +113,9 @@ export function useGraphYjsBinding(ydoc) {
     const observeEdges = () => {
       isSyncingFromYjs.current = true;
       try {
-        const edges = Array.from(edgesMap.values());
+        const edges = Array.from(edgesMap.entries())
+          .map(([key, edge]) => normalizeEdgeRecord(key, edge))
+          .filter(Boolean);
         setEdgesData(edges);
         setRelationships(edges);
       } finally {
@@ -99,17 +129,15 @@ export function useGraphYjsBinding(ydoc) {
     edgesMap.observe(observeEdges);
 
     // Initial sync from Y.js to Jotai (if Y.js already has data)
-    if (entityIdsArray.length > 0) {
-      observeEntityIds();
-      // Also sync individual entities
-      entityIdsArray.toArray().forEach(id => {
-        const entityData = entitiesMap.get(String(id));
-        if (entityData) {
-          jotaiStore.set(entityAtomFamily(id), entityData);
-        }
-      });
-      observeEdges();
-    }
+    observeEntityIds();
+    entityIdsArray.toArray().forEach((id) => {
+      const normalizedId = String(id);
+      const entityData = normalizeEntityRecord(normalizedId, entitiesMap.get(normalizedId));
+      if (entityData) {
+        jotaiStore.set(entityAtomFamily(normalizedId), entityData);
+      }
+    });
+    observeEdges();
 
     return () => {
       entityIdsArray.unobserve(observeEntityIds);
@@ -139,14 +167,16 @@ export function useGraphYjsBinding(ydoc) {
       // Add entities
       const ids = [];
       for (const entity of entities) {
-        entitiesMap.set(String(entity.id), entity);
-        ids.push(entity.id);
+        const conceptUuid = String(entity.concept_uuid);
+        entitiesMap.set(conceptUuid, normalizeEntityRecord(conceptUuid, entity));
+        ids.push(conceptUuid);
       }
       entityIdsArray.push(ids);
 
       // Add edges
       for (const edge of edges) {
-        edgesMap.set(String(edge.id), edge);
+        const arrowUuid = String(edge.arrow_uuid);
+        edgesMap.set(arrowUuid, normalizeEdgeRecord(arrowUuid, edge));
       }
     });
   }, [ydoc, entitiesMap, entityIdsArray, edgesMap]);
@@ -157,7 +187,8 @@ export function useGraphYjsBinding(ydoc) {
    */
   const updateEntity = useCallback((entityId, entityData) => {
     if (!entitiesMap) return;
-    entitiesMap.set(String(entityId), entityData);
+    const normalizedId = String(entityId);
+    entitiesMap.set(normalizedId, normalizeEntityRecord(normalizedId, entityData));
   }, [entitiesMap]);
 
   /**
@@ -166,9 +197,10 @@ export function useGraphYjsBinding(ydoc) {
    */
   const updateEntityField = useCallback((entityId, field, value) => {
     if (!entitiesMap) return;
-    const existing = entitiesMap.get(String(entityId));
+    const normalizedId = String(entityId);
+    const existing = normalizeEntityRecord(normalizedId, entitiesMap.get(normalizedId));
     if (existing) {
-      entitiesMap.set(String(entityId), { ...existing, [field]: value });
+      entitiesMap.set(normalizedId, { ...existing, [field]: value });
     }
   }, [entitiesMap]);
 
@@ -177,16 +209,21 @@ export function useGraphYjsBinding(ydoc) {
    */
   const updateEntityPosition = useCallback((entityId, position) => {
     if (!entitiesMap) return;
-    const existing = entitiesMap.get(String(entityId));
+    const normalizedId = String(entityId);
+    const existing = normalizeEntityRecord(normalizedId, entitiesMap.get(normalizedId));
     if (existing) {
       console.log('[Yjs] updateEntityPosition', {
-        id: entityId,
+        id: normalizedId,
         position,
-        existingHasPosition: Boolean(existing?.position),
+        existingHasPosition: Number.isFinite(existing?.position_x) && Number.isFinite(existing?.position_y),
       });
-      entitiesMap.set(String(entityId), { ...existing, position });
+      entitiesMap.set(normalizedId, {
+        ...existing,
+        position_x: Number(position?.x ?? 0),
+        position_y: Number(position?.y ?? 0),
+      });
       console.log('[Yjs] updateEntityPosition set', {
-        id: entityId,
+        id: normalizedId,
         position,
       });
     }
@@ -203,9 +240,14 @@ export function useGraphYjsBinding(ydoc) {
     if (!ydoc || !entitiesMap) return;
     ydoc.transact(() => {
       for (const { id, position } of nodePositions) {
-        const existing = entitiesMap.get(String(id));
+        const normalizedId = String(id);
+        const existing = normalizeEntityRecord(normalizedId, entitiesMap.get(normalizedId));
         if (existing) {
-          entitiesMap.set(String(id), { ...existing, position });
+          entitiesMap.set(normalizedId, {
+            ...existing,
+            position_x: Number(position?.x ?? 0),
+            position_y: Number(position?.y ?? 0),
+          });
         }
       }
     });
@@ -217,8 +259,9 @@ export function useGraphYjsBinding(ydoc) {
   const createEntity = useCallback((entityData) => {
     if (!ydoc || !entitiesMap || !entityIdsArray) return;
     ydoc.transact(() => {
-      entitiesMap.set(String(entityData.id), entityData);
-      entityIdsArray.push([entityData.id]);
+      const conceptUuid = String(entityData.concept_uuid);
+      entitiesMap.set(conceptUuid, normalizeEntityRecord(conceptUuid, entityData));
+      entityIdsArray.push([conceptUuid]);
     });
   }, [ydoc, entitiesMap, entityIdsArray]);
 
@@ -228,10 +271,11 @@ export function useGraphYjsBinding(ydoc) {
   const deleteEntity = useCallback((entityId) => {
     if (!ydoc || !entitiesMap || !entityIdsArray) return;
     ydoc.transact(() => {
-      entitiesMap.delete(String(entityId));
+      const normalizedId = String(entityId);
+      entitiesMap.delete(normalizedId);
       // Remove from ID array
-      const ids = entityIdsArray.toArray();
-      const idx = ids.indexOf(entityId);
+      const ids = entityIdsArray.toArray().map((id) => String(id));
+      const idx = ids.indexOf(normalizedId);
       if (idx !== -1) {
         entityIdsArray.delete(idx, 1);
       }
@@ -243,7 +287,8 @@ export function useGraphYjsBinding(ydoc) {
    */
   const createEdge = useCallback((edgeData) => {
     if (!edgesMap) return;
-    edgesMap.set(String(edgeData.id), edgeData);
+    const arrowUuid = String(edgeData.arrow_uuid);
+    edgesMap.set(arrowUuid, normalizeEdgeRecord(arrowUuid, edgeData));
   }, [edgesMap]);
 
   /**
@@ -259,7 +304,8 @@ export function useGraphYjsBinding(ydoc) {
    */
   const updateEdge = useCallback((edgeId, edgeData) => {
     if (!edgesMap) return;
-    edgesMap.set(String(edgeId), edgeData);
+    const normalizedId = String(edgeId);
+    edgesMap.set(normalizedId, normalizeEdgeRecord(normalizedId, edgeData));
   }, [edgesMap]);
 
   return {

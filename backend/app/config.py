@@ -7,6 +7,8 @@ class Settings(BaseSettings):
     typedb_port: int = 1729
     typedb_database_prefix: str = ""
     allowed_origins: str = "*"
+    jwt_secret: str = "dev-secret-key"
+    jwt_expiration_days: int = 7
 
     class Config:
         env_file = ".env"
