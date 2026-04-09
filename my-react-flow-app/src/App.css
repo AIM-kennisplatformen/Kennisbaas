@@ -1,8 +1,17 @@
 /* React Flow custom overrides for premium graph editor */
 
+/* Keep nodes above edge labels, while labels stay above lines */
+.react-flow__edgelabel-renderer {
+  z-index: 6 !important;
+}
+
+.react-flow__node {
+  z-index: 10 !important;
+}
+
 /* Node selection z-index */
 .react-flow__node.selected {
-  z-index: 1000 !important;
+  z-index: 20 !important;
 }
 
 /* Smooth edge transitions */

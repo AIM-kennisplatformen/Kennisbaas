@@ -38,6 +38,17 @@ function getEdgePosition(node, intersectionPoint) {
   return dy > 0 ? Position.Bottom : Position.Top;
 }
 
+function getLabelSide(edgeId) {
+  let hash = 0;
+  const value = String(edgeId || '');
+
+  for (let i = 0; i < value.length; i += 1) {
+    hash = (hash * 31 + value.charCodeAt(i)) | 0;
+  }
+
+  return hash % 2 === 0 ? 1 : -1;
+}
+
 export const CustomEdge = memo(function CustomEdge({
   id,
   source,
@@ -79,6 +90,27 @@ export const CustomEdge = memo(function CustomEdge({
     : 'var(--color-muted-foreground)';
   const strokeWidth = isHighlighted ? 2.5 : selected ? 2 : 1.5;
   const strokeOpacity = isDistant ? 0.15 : 1;
+  const edgeDx = targetIntersection.x - sourceIntersection.x;
+  const edgeDy = targetIntersection.y - sourceIntersection.y;
+  const edgeLength = Math.hypot(edgeDx, edgeDy);
+  const labelSide = getLabelSide(data?.relationshipId || id);
+  const labelOffsetDistance = (selected || isHighlighted ? 16 : 12) * labelSide;
+  const labelOffsetX = edgeLength > 0 ? (-edgeDy / edgeLength) * labelOffsetDistance : 0;
+  const labelOffsetY = edgeLength > 0 ? (edgeDx / edgeLength) * labelOffsetDistance : 0;
+  const labelOpacity = isDistant
+    ? 0
+    : selected || isHighlighted
+      ? 1
+      : edgeLength < 140
+        ? 0.52
+        : edgeLength < 220
+          ? 0.72
+          : 0.9;
+  const labelScale = selected || isHighlighted
+    ? 1
+    : edgeLength < 140
+      ? 0.94
+      : 0.975;
 
   const startEditing = useCallback(() => {
     setEditValue(label);
@@ -133,11 +165,11 @@ export const CustomEdge = memo(function CustomEdge({
           <div
             className={`
               absolute pointer-events-auto nodrag nopan
-              transition-opacity duration-200
-              ${isDistant ? 'opacity-0' : 'opacity-100'}
+              transition-[opacity,transform] duration-200
             `}
             style={{
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              opacity: labelOpacity,
+              transform: `translate(-50%, -50%) translate(${labelX + labelOffsetX}px, ${labelY + labelOffsetY}px) scale(${labelScale})`,
             }}
             onDoubleClick={(e) => {
               e.stopPropagation();
@@ -151,17 +183,17 @@ export const CustomEdge = memo(function CustomEdge({
                 onChange={(e) => setEditValue(e.target.value)}
                 onBlur={commitEdit}
                 onKeyDown={handleKeyDown}
-                className="min-w-[60px] rounded-full border border-primary/50 bg-[#f7f3ed]/96 px-2.5 py-0.5 text-center text-xs text-foreground outline-none shadow-lg dark:bg-[#2b2926]/96"
+                className="min-w-[68px] rounded-full border border-primary/45 bg-[#fdfaf4] px-3 py-[0.2rem] text-center text-[11.5px] font-medium text-foreground outline-none shadow-[0_8px_20px_rgba(15,23,42,0.1)] dark:bg-[#342f29] dark:text-[#f2ece2] dark:shadow-[0_10px_26px_rgba(0,0,0,0.34)]"
               />
             ) : (
               <div
                 className={`
-                  rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-none
+                  max-w-[128px] truncate rounded-full px-3 py-[0.2rem] text-[11px] font-semibold leading-none tracking-[0.01em]
                   border cursor-pointer whitespace-nowrap
-                  transition-colors duration-150
+                  transition-[background-color,border-color,color,box-shadow] duration-150
                   ${selected || isHighlighted
-                    ? 'bg-primary/10 text-primary border-primary/30 shadow-sm'
-                    : 'bg-[#f7f3ed]/92 dark:bg-[#2b2926]/92 text-muted-foreground border-[#d8cfc3]/55 dark:border-white/8 hover:bg-[#fbf8f4] dark:hover:bg-[#312d29] hover:border-[#c8bdae]/75 dark:hover:border-white/12 hover:text-foreground'
+                    ? 'bg-[#fffaf2] text-primary border-primary/35 shadow-[0_8px_18px_rgba(15,23,42,0.1)] dark:bg-[#37312c] dark:text-[#f4ddbd] dark:border-primary/30 dark:shadow-[0_10px_24px_rgba(0,0,0,0.34)]'
+                    : 'bg-[#fcf8f1] text-[#667085] border-[#d8cfc3]/88 shadow-[0_6px_16px_rgba(15,23,42,0.08)] dark:bg-[#312c27] dark:text-[#d9d1c5] dark:border-[#8f8578]/22 dark:shadow-[0_10px_24px_rgba(0,0,0,0.3)] hover:bg-[#fffaf4] dark:hover:bg-[#38322d] hover:border-[#c8bdae]/85 dark:hover:border-[#a69a8a]/28 hover:text-foreground dark:hover:text-[#f4ede4]'
                   }
                 `}
               >
