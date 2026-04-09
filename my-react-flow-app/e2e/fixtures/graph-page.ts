@@ -32,7 +32,7 @@ export class GraphPage {
    * Navigate to the app and wait for the graph to load.
    */
   async goto(): Promise<void> {
-    await this.page.goto('/');
+    await this.page.goto('/team/default');
   }
 
   /**
@@ -89,12 +89,36 @@ export class GraphPage {
    * Click on a node by its title.
    */
   async clickNodeByTitle(title: string): Promise<void> {
-    const node = this.getNodeByTitle(title);
+    const node = this.getNodeByTitle(title).first();
+    await node.waitFor({ state: 'attached' });
+
     try {
-      await node.click();
+      await node.click({ timeout: 5000 });
     } catch (error) {
-      // If the detail panel overlays the node, force the click
-      await node.click({ force: true });
+      // Nodes can be mounted outside the current viewport while still being present
+      // in the React Flow canvas. Fall back to dispatching a DOM click directly so
+      // the selection handler still runs and the test remains deterministic.
+      const dispatched = await node.evaluate((el) => {
+        const target = el instanceof HTMLElement ? el : el.closest('.react-flow__node');
+        if (!target) {
+          return false;
+        }
+
+        target.dispatchEvent(
+          new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            button: 0,
+          }),
+        );
+
+        return true;
+      });
+
+      if (!dispatched) {
+        throw error;
+      }
     }
   }
 

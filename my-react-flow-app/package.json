@@ -47,6 +47,7 @@
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-resizable-panels": "^3.0.6",
+    "react-router-dom": "^7.13.1",
     "tailwind-merge": "^3.3.1",
     "tailwindcss": "^4.1.13",
     "typedb-driver-http": "^3.5.0",

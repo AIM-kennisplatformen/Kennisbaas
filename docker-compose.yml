@@ -21,17 +21,34 @@ services:
       - /Users/robert/repos/rbrt/flow/typedb:/opt/typedb-all-linux-arm64/server/data
     restart: unless-stopped
 
+  backend:
+    build: ./backend
+    container_name: backend-api
+    ports:
+      - "8000:8000"
+    environment:
+      - TYPEDB_HOST=typedb
+      - TYPEDB_PORT=1729
+      - ALLOWED_ORIGINS=*
+    depends_on:
+      - typedb
+    restart: unless-stopped
+
   # Hocuspocus Y.js Collaboration Server (Phase 1)
   # Provides WebSocket-based Y.js document synchronization
   hocuspocus:
     build: ./hocuspocus-server
     container_name: hocuspocus-collab
-    ports:
-      - "1234:1234"
+    # NOTE: No host port mapping — the local Hocuspocus (started by Playwright)
+    # handles browser WebSocket connections on port 1234. Docker Hocuspocus is
+    # only reachable internally via the Docker network (hocuspocus:1234).
     environment:
       - PORT=1234
       - NODE_ENV=development
+      - BACKEND_URL=http://backend:8000
     restart: unless-stopped
+    depends_on:
+      - backend
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:1234/"]
       interval: 30s

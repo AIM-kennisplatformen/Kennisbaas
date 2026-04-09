@@ -59,11 +59,9 @@ function calculateFitViewport(positions, viewportWidth, viewportHeight, padding 
  * @param {Array} nodes - Current nodes array
  * @param {Array} edges - Current edges array
  * @param {Function} setNodes - Function to update nodes
- * @param {Function} setEdges - Function to update edges
- * @param {Function} updateEdgePositions - Function to update edge positions based on node positions
  * @returns {Object} - Animation controls and state
  */
-export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePositions) {
+export function useFlowAnimation(nodes, edges, setNodes) {
   const { setViewport, getViewport } = useReactFlow();
   const animationFrameRef = useRef(null);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -133,9 +131,6 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
           };
         });
         
-        // Update edge positions based on new node positions
-        setEdges((currentEdges) => updateEdgePositions(updatedNodes, currentEdges));
-        
         return updatedNodes;
       });
       
@@ -163,7 +158,7 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, setNodes, setEdges, updateEdgePositions, setViewport, getViewport, syncAllPositions]);
+  }, [nodes, setNodes, setViewport, getViewport, syncAllPositions]);
 
   // Function to apply avsdf layout with smooth animation
   const applyAvsdfPositions = useCallback(() => {
@@ -229,9 +224,6 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
           };
         });
         
-        // Update edge positions based on new node positions
-        setEdges((currentEdges) => updateEdgePositions(updatedNodes, currentEdges));
-        
         return updatedNodes;
       });
       
@@ -259,7 +251,7 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport, syncAllPositions]);
+  }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions]);
 
   // Function to apply cola layout with smooth animation
   const applyColaPositions = useCallback(() => {
@@ -330,9 +322,6 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
           };
         });
         
-        // Update edge positions based on new node positions
-        setEdges((currentEdges) => updateEdgePositions(updatedNodes, currentEdges));
-        
         return updatedNodes;
       });
       
@@ -360,7 +349,7 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport, syncAllPositions]);
+  }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions]);
 
   // Function to apply fcose layout with smooth animation
   const applyFcosePositions = useCallback(() => {
@@ -438,9 +427,6 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
           };
         });
         
-        // Update edge positions based on new node positions
-        setEdges((currentEdges) => updateEdgePositions(updatedNodes, currentEdges));
-        
         return updatedNodes;
       });
       
@@ -468,7 +454,7 @@ export function useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePos
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setEdges, updateEdgePositions, setViewport, getViewport, syncAllPositions]);
+  }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions]);
 
   // Cleanup animation on unmount
   useEffect(() => {

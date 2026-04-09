@@ -13,6 +13,7 @@ export interface UserSession {
   context: BrowserContext;
   page: Page;
   graphPage: GraphPage;
+  teamSlug: string;
 }
 
 interface GraphStepState {
@@ -20,6 +21,14 @@ interface GraphStepState {
   initialPositionsByTitle: Map<string, { x: number; y: number }>;
   entityIdByTitle: Map<string, string>;
   startPositionsByTitle: Map<string, { x: number; y: number }>;
+}
+
+export interface ApiTestState {
+  teamSlug?: string;
+  responseStatus?: number;
+  responseBody?: Buffer;
+  responseHeaders?: Record<string, string>;
+  error?: string;
 }
 
 /**
@@ -41,6 +50,7 @@ export const test = base.extend<{
   graphPage: GraphPage;
   userSessions: Map<string, UserSession>;
   createUserSession: (userName: string, teamSlug?: string) => Promise<UserSession>;
+  apiState: ApiTestState;
 }>({
   // Standard single-user graphPage fixture
   graphPage: async ({ page }, use) => {
@@ -141,13 +151,13 @@ export const test = base.extend<{
       // Use unique test ID as team slug to ensure fresh Y.js document per test
       // This avoids state pollution from previous test runs
       const effectiveTeamSlug = teamSlug === 'default' ? testId : `${teamSlug}-${testId}`;
-      const url = `/?team=${encodeURIComponent(effectiveTeamSlug)}`;
+      const url = `/team/${encodeURIComponent(effectiveTeamSlug)}`;
       await page.goto(url);
 
       // Wait for the graph to load
       await graphPage.waitForGraphLoaded();
 
-      const session: UserSession = { browser: userBrowser, context, page, graphPage };
+      const session: UserSession = { browser: userBrowser, context, page, graphPage, teamSlug: effectiveTeamSlug };
       userSessions.set(userName, session);
 
       console.log(`[Fixture] Created session for user: ${userName} (team: ${effectiveTeamSlug})`);
@@ -155,6 +165,11 @@ export const test = base.extend<{
     };
 
     await use(createSession);
+  },
+
+  apiState: async ({}, use) => {
+    const apiState: ApiTestState = {};
+    await use(apiState);
   },
 });
 

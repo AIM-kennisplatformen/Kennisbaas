@@ -1,5 +1,6 @@
-import { useState, useCallback, useEffect } from 'react';
-import { ReactFlow, ReactFlowProvider, applyNodeChanges, applyEdgeChanges, addEdge, useReactFlow } from '@xyflow/react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
+import { ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow } from '@xyflow/react';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import '@xyflow/react/dist/style.css';
 import './App.css';
 import { Provider, useAtomValue } from 'jotai';
@@ -12,10 +13,12 @@ import { TodoDrawer } from './components/TodoDrawer';
 import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
-import { allEntitiesAtom } from './store/knowledgeGraphAtoms';
+import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
-import { useYjsProvider, ConnectionState } from './hooks/useYjsProvider';
+import { useYjsProvider } from './hooks/useYjsProvider';
 import { YjsContext, useYjs } from './contexts/YjsContext';
+import { TeamSelector } from './components/TeamSelector';
+import { getDisplayTeamSlug } from './utils/teamSlug';
 
 // Helper function to calculate which handles to connect to based on shortest distance
 function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80, sourceScale = 1, targetScale = 1) {
@@ -173,31 +176,33 @@ function calculateViewportForSelection(selectedNode, allNodes, allEdges, current
   return { x: newViewportX, y: newViewportY, zoom: newZoom };
 }
 
-function FlowContent({ data }) {
+function FlowContent({ teamSlug, onSwitchTeam }) {
   const [nodes, setNodes] = useState([]);
-  const [edges, setEdges] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
   const [wikiContent, setWikiContent] = useState('');
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const { setViewport, getViewport, updateNodeInternals } = useReactFlow();
 
-  // Y.js operations for syncing position updates
-  const { updateEntityPosition, syncAllPositions } = useYjs();
+  // Y.js operations for syncing graph updates
+  const { updateEntityPosition, createEdge, deleteEdge } = useYjs();
 
-  // Jotai atoms for entity state
+  // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
+  const graphEdges = useAtomValue(edgesDataAtom);
+  const normalizedGraphEdges = useMemo(
+    () => graphEdges.map((edge) => ({
+      ...edge,
+      id: String(edge.id),
+      source: String(edge.source),
+      target: String(edge.target),
+    })),
+    [graphEdges],
+  );
   
-  // Convert knowledge graph data to React Flow nodes and edges
+  // Convert Y.js-backed entities to React Flow nodes
   useEffect(() => {
-    // Use entities from context instead of raw data props for nodes
-    // But we still need edges from data props as they aren't in context yet (or we could add them)
-    // For now, let's use the entities from context which might be updated
-    
-    if (!entities || entities.length === 0 || !data || !data.allEdges) return;
-    
     const newNodes = [];
-    const newEdges = [];
     
     // Helper function to get emoji and color based on entity type
     const getEntityStyle = (type) => {
@@ -216,9 +221,6 @@ function FlowContent({ data }) {
           return { emoji: '⭐', color: '#607D8B', bgColor: '#ECEFF1' };
       }
     };
-    
-    // Create nodes from all entities with positioning from Y.js
-    const nodeMap = new Map();
     
     // Use entities from context
     entities.forEach((node) => {
@@ -249,51 +251,76 @@ function FlowContent({ data }) {
         }
       };
       newNodes.push(reactFlowNode);
-      nodeMap.set(reactFlowNode.id, reactFlowNode);
-    });
-    
-    // Create edges from all relationships with smart handle positioning
-    data.allEdges.forEach((edge) => {
-      const sourceNode = nodeMap.get(String(edge.source));
-      const targetNode = nodeMap.get(String(edge.target));
-      
-      if (sourceNode && targetNode) {
-        const { sourceHandle, targetHandle } = getEdgeHandles(
-          sourceNode.position.x,
-          sourceNode.position.y,
-          targetNode.position.x,
-          targetNode.position.y
-        );
-        
-        const reactFlowEdge = {
-          id: String(edge.id),
-          source: String(edge.source),
-          target: String(edge.target),
-          label: edge.label_forward,
-          type: 'default',
-          animated: false,
-          sourceHandle,
-          targetHandle,
-          markerEnd: {
-            type: 'arrowclosed',
-            color: '#999',
-          },
-          style: { stroke: '#999', strokeWidth: 1.5 },
-          labelStyle: {
-            fill: '#666',
-            fontSize: '10px',
-            fontWeight: 'normal',
-          },
-          labelBgStyle: { fill: 'white', fillOpacity: 0.8 },
-        };
-        newEdges.push(reactFlowEdge);
-      }
     });
     
     setNodes(newNodes);
-    setEdges(newEdges);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- Intentionally excluding 'nodes' to prevent infinite loop: we read nodes only to preserve existing positions
-}, [data, entities, syncAllPositions]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Intentionally excluding 'nodes' to preserve existing positions across Y.js-driven re-renders
+}, [entities]);
+
+  // Derive rendered edges directly from Y.js/Jotai-backed relationships and current node positions
+  const edges = useMemo(() => {
+    const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+    const distances = selectedNode
+      ? calculateNodeDistances(selectedNode.id, nodes, normalizedGraphEdges)
+      : null;
+
+    return normalizedGraphEdges.flatMap((edge) => {
+      const sourceNode = nodeMap.get(edge.source);
+      const targetNode = nodeMap.get(edge.target);
+
+      if (!sourceNode || !targetNode) {
+        return [];
+      }
+
+      const { sourceHandle, targetHandle } = getEdgeHandles(
+        sourceNode.position.x,
+        sourceNode.position.y,
+        targetNode.position.x,
+        targetNode.position.y,
+      );
+
+      const sourceDistance = distances?.get(edge.source) ?? Infinity;
+      const targetDistance = distances?.get(edge.target) ?? Infinity;
+      const isConnected = sourceDistance === 0 || targetDistance === 0;
+      const bothDistant = selectedNode ? sourceDistance > 1 && targetDistance > 1 : false;
+
+      let strokeColor = '#999';
+      if (isConnected) {
+        strokeColor = '#1a73e8';
+      } else if (bothDistant) {
+        strokeColor = 'var(--distant-edge-color)';
+      }
+
+      return [{
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        label: edge.label_forward,
+        type: 'default',
+        animated: false,
+        sourceHandle,
+        targetHandle,
+        markerEnd: {
+          type: 'arrowclosed',
+          color: '#999',
+        },
+        style: {
+          stroke: strokeColor,
+          strokeWidth: isConnected ? 2.5 : 1.5,
+        },
+        labelStyle: {
+          fill: '#666',
+          fontSize: '10px',
+          fontWeight: 'normal',
+          opacity: bothDistant ? 0 : 1,
+        },
+        labelBgStyle: {
+          fill: 'white',
+          fillOpacity: bothDistant ? 0 : 0.8,
+        },
+      }];
+    });
+  }, [nodes, normalizedGraphEdges, selectedNode]);
 
   // Load wiki content when a node is selected
   useEffect(() => {
@@ -307,40 +334,11 @@ function FlowContent({ data }) {
     }
   }, [selectedNode]);
 
-  // Function to update edge handles based on node positions
-  const updateEdgePositions = useCallback((currentNodes, currentEdges) => {
-    // Create a map for quick node lookup
-    const nodeMap = new Map(currentNodes.map(n => [n.id, n]));
-
-    return currentEdges.map((edge) => {
-      const sourceNode = nodeMap.get(edge.source);
-      const targetNode = nodeMap.get(edge.target);
-      
-      if (!sourceNode || !targetNode) return edge;
-
-      // Use fixed width since scaling is done via CSS transform
-      const { sourceHandle, targetHandle } = getEdgeHandles(
-        sourceNode.position.x,
-        sourceNode.position.y,
-        targetNode.position.x,
-        targetNode.position.y,
-        160, // Fixed width
-        80   // Fixed height
-      );
-
-      return {
-        ...edge,
-        sourceHandle,
-        targetHandle,
-      };
-    });
-  }, []);
-
-  // Update node and edge styling based on selection
+  // Update node styling based on selection
   useEffect(() => {
     if (selectedNode) {
       // Calculate distances from selected node
-      const distances = calculateNodeDistances(selectedNode.id, nodes, edges);
+      const distances = calculateNodeDistances(selectedNode.id, nodes, normalizedGraphEdges);
       
       // Track which nodes will change their scale (for updateNodeInternals)
       const nodesNeedingUpdate = new Set();
@@ -366,47 +364,7 @@ function FlowContent({ data }) {
             },
           };
         });
-        
-        // Update edge styling (positions don't change since we use fixed widths)
-        setEdges(currentEdges => {
-          return currentEdges.map(edge => {
-            const sourceDistance = distances.get(edge.source) ?? Infinity;
-            const targetDistance = distances.get(edge.target) ?? Infinity;
-            
-            // Edge is connected if it connects to the selected node (distance 0)
-            const isConnected = sourceDistance === 0 || targetDistance === 0;
-            
-            // Both nodes are distant (distance > 1)
-            const bothDistant = sourceDistance > 1 && targetDistance > 1;
-            
-            // Determine edge color
-            let strokeColor = '#999'; // default gray
-            if (isConnected) {
-              strokeColor = '#1a73e8'; // blue for connected
-            } else if (bothDistant) {
-              strokeColor = 'var(--distant-edge-color)'; // persimmon/tomato for distant
-            }
-            
-            return {
-              ...edge,
-              animated: false,
-              style: {
-                ...edge.style,
-                stroke: strokeColor,
-                strokeWidth: isConnected ? 2.5 : 1.5,
-              },
-              labelStyle: {
-                ...edge.labelStyle,
-                opacity: bothDistant ? 0 : 1,
-              },
-              labelBgStyle: {
-                ...edge.labelBgStyle,
-                fillOpacity: bothDistant ? 0 : 0.8,
-              },
-            };
-          });
-        });
-        
+
         return updatedNodes;
       });
       
@@ -439,29 +397,7 @@ function FlowContent({ data }) {
             },
           };
         });
-        
-        // Reset edge styling
-        setEdges(currentEdges => {
-          return currentEdges.map(edge => ({
-            ...edge,
-            animated: false,
-            style: {
-              stroke: '#999',
-              strokeWidth: 1.5,
-            },
-            labelStyle: {
-              fill: '#666',
-              fontSize: '10px',
-              fontWeight: 'normal',
-              opacity: 1,
-            },
-            labelBgStyle: {
-              fill: 'white',
-              fillOpacity: 0.8,
-            },
-          }));
-        });
-        
+
         return resetNodes;
       });
       
@@ -475,11 +411,11 @@ function FlowContent({ data }) {
         }, 50);
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- Intentionally excluding 'nodes' and 'edges': we read them for distance calculation but also modify them, which would cause infinite loop
-  }, [selectedNode, updateEdgePositions, updateNodeInternals]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Intentionally excluding 'nodes': we read them for distance calculation but also modify them, which would cause infinite loop
+  }, [selectedNode, normalizedGraphEdges, updateNodeInternals]);
 
   // Use the custom animation hook
-  const { randomizePositions, applyAvsdfPositions, applyColaPositions, applyFcosePositions, isAnimating } = useFlowAnimation(nodes, edges, setNodes, setEdges, updateEdgePositions);
+  const { randomizePositions, applyAvsdfPositions, applyColaPositions, applyFcosePositions, isAnimating } = useFlowAnimation(nodes, normalizedGraphEdges, setNodes);
   
   const onNodesChange = useCallback(
     (changes) => {
@@ -507,7 +443,7 @@ function FlowContent({ data }) {
             const newViewport = calculateViewportForSelection(
               newSelectedNode,
               nodesSnapshot,
-              edges,
+              normalizedGraphEdges,
               currentViewport,
               windowWidth,
               windowHeight
@@ -577,22 +513,37 @@ function FlowContent({ data }) {
           });
         }
         
-        // Update edge positions when nodes move
-        setEdges((edgesSnapshot) => updateEdgePositions(updatedNodes, edgesSnapshot));
-        
         return updatedNodes;
       });
     },
-    [updateEdgePositions, draggingNodeId, edges, getViewport, setViewport],
+    [draggingNodeId, normalizedGraphEdges, getViewport, setViewport],
   );
-  const onEdgesChange = useCallback(
-    (changes) => setEdges((edgesSnapshot) => applyEdgeChanges(changes, edgesSnapshot)),
-    [],
-  );
-  const onConnect = useCallback(
-    (params) => setEdges((edgesSnapshot) => addEdge(params, edgesSnapshot)),
-    [],
-  );
+  const onEdgesChange = useCallback((changes) => {
+    changes.forEach((change) => {
+      if (change.type === 'remove') {
+        deleteEdge(change.id);
+      }
+    });
+  }, [deleteEdge]);
+
+  const onConnect = useCallback((params) => {
+    const sourceEntity = entities.find((entity) => String(entity.id) === String(params.source));
+    const targetEntity = entities.find((entity) => String(entity.id) === String(params.target));
+    const edgeId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+
+    createEdge({
+      id: edgeId,
+      source: params.source,
+      target: params.target,
+      label_forward: params.label || '',
+      label_backward: '',
+      description: '',
+      sourceTitle: sourceEntity?.title || '',
+      targetTitle: targetEntity?.title || '',
+    });
+  }, [createEdge, entities]);
 
   // Track when dragging starts
   const onNodeDragStart = useCallback((event, node) => {
@@ -702,7 +653,7 @@ function FlowContent({ data }) {
       const newViewport = calculateViewportForSelection(
         targetNode,
         nodes,
-        edges,
+        normalizedGraphEdges,
         currentViewport,
         windowWidth,
         windowHeight
@@ -713,7 +664,7 @@ function FlowContent({ data }) {
         { duration: 500, easing: (t) => t * (2 - t) }
       );
     }
-  }, [nodes, edges, selectedNode, getViewport, setViewport, setNodes]);
+  }, [nodes, normalizedGraphEdges, selectedNode, getViewport, setViewport, setNodes]);
 
   // Handle todo item clicks - select node and highlight field
   const handleTodoSelect = useCallback((nodeId, fieldName) => {
@@ -737,7 +688,7 @@ function FlowContent({ data }) {
       const newViewport = calculateViewportForSelection(
         targetNode,
         nodes,
-        edges,
+        normalizedGraphEdges,
         currentViewport,
         windowWidth,
         windowHeight
@@ -748,7 +699,7 @@ function FlowContent({ data }) {
         { duration: 500, easing: (t) => t * (2 - t) }
       );
     }
-  }, [nodes, edges, getViewport, setViewport, setNodes]);
+  }, [nodes, normalizedGraphEdges, getViewport, setViewport, setNodes]);
 
   // Clear field highlight after animation completes
   const handleHighlightComplete = useCallback(() => {
@@ -825,6 +776,8 @@ function FlowContent({ data }) {
           onAvsdfLayout={handleAvsdfLayout}
           onRandomLayout={handleRandomLayout}
           onFitMap={handleFitMap}
+          teamSlug={teamSlug}
+          onSwitchTeam={onSwitchTeam}
           isAnimating={isAnimating}
         />
         
@@ -864,27 +817,48 @@ function FlowContent({ data }) {
   );
 }
 
+function TeamRoom() {
+  const { slug } = useParams();
+  const navigate = useNavigate();
+
+  if (!slug) {
+    return <Navigate to="/" replace />;
+  }
+
+  return (
+    <YjsInitializer teamSlug={slug}>
+      <ReactFlowProvider>
+        <FlowContent
+          teamSlug={getDisplayTeamSlug(slug)}
+          onSwitchTeam={() => navigate('/')}
+        />
+      </ReactFlowProvider>
+    </YjsInitializer>
+  );
+}
+
+function RootRoute() {
+  const location = useLocation();
+  const teamSlug = new URLSearchParams(location.search).get('team');
+
+  if (teamSlug) {
+    return <Navigate to={`/team/${encodeURIComponent(teamSlug)}`} replace />;
+  }
+
+  return <TeamSelector />;
+}
+
 /**
  * Component that initializes Y.js with data and provides Y.js context.
  * This replaces direct Jotai initialization - now all data flows through Y.js first.
  *
  * Phase 1: Uses HocuspocusProvider for WebSocket-based sync.
- * Server-side seeding: When connected to a server, the server handles seed data.
- * Local-only mode: Client seeds data if running without a server.
- *
- * Data flow:
- * 1. Server connected: Server seeds → Y.js → Jotai (via observers)
- * 2. Local-only: data props → Y.js → Jotai (via observers)
- * 3. On edit: UI → Y.js → Jotai (via observers)
- * 4. Remote edit: Hocuspocus → Y.js → Jotai (via observers)
  *
  * @param {Object} props
- * @param {Object} props.data - Initial data to populate Y.js (only used in local-only mode)
  * @param {string} props.teamSlug - Team identifier for Y.js room (default: 'default')
- * @param {boolean} props.localOnly - Skip server connection if true
  * @param {React.ReactNode} props.children
  */
-function YjsInitializer({ data, teamSlug = 'default', localOnly = false, children }) {
+function YjsInitializer({ teamSlug = 'default', children }) {
   // Use the Y.js provider for WebSocket connection
   const {
     ydoc,
@@ -896,44 +870,10 @@ function YjsInitializer({ data, teamSlug = 'default', localOnly = false, childre
     reconnect,
     disconnect,
     serverUrl,
-  } = useYjsProvider({ teamSlug, localOnly });
+  } = useYjsProvider({ teamSlug });
 
   // Create the binding between Y.js and Jotai atoms
   const yjsBinding = useGraphYjsBinding(ydoc);
-  const { initializeYjs } = yjsBinding;
-
-  // Initialize Y.js with data ONLY in local-only mode
-  // When connected to a server, the server handles seeding to prevent duplicate keys
-  useEffect(() => {
-    // If connected to server, server handles seeding - don't seed on client
-    if (!localOnly && (isConnected || isSynced)) {
-      console.log('[YjsInitializer] Connected to server - server handles seed data');
-      return;
-    }
-
-    // Only seed in local-only mode
-    if (!localOnly) {
-      // Still waiting for connection or disconnected - don't seed yet
-      if (connectionState !== ConnectionState.DISCONNECTED) {
-        return;
-      }
-      // If truly disconnected after trying, fall through to local seeding
-      console.log('[YjsInitializer] Disconnected from server - falling back to local seed');
-    }
-
-    // Local-only mode: seed if Y.js is empty
-    const entities = data?.nuggets || data?.allNodes || [];
-    const edges = data?.relationships || data?.allEdges || [];
-
-    const existingEntityCount = ydoc?.getArray('entityIds')?.length || 0;
-    
-    if (entities.length > 0 && existingEntityCount === 0) {
-      console.log('[YjsInitializer] Local-only mode: Initializing Y.js with', entities.length, 'entities');
-      initializeYjs({ entities, edges });
-    } else if (existingEntityCount > 0) {
-      console.log('[YjsInitializer] Y.js already has', existingEntityCount, 'entities, skipping initialization');
-    }
-  }, [data, ydoc, connectionState, localOnly, isConnected, isSynced, initializeYjs]);
 
   // Log connection state changes
   useEffect(() => {
@@ -965,21 +905,14 @@ function YjsInitializer({ data, teamSlug = 'default', localOnly = false, childre
   );
 }
 
-export default function App({ data, store, teamSlug = 'default' }) {
-  // Normalize data for FlowContent (it uses data.allEdges)
-  const flowContentData = {
-    ...data,
-    allNodes: data.nuggets || data.allNodes || [],
-    allEdges: data.relationships || data.allEdges || []
-  };
-
+export default function App({ store }) {
   return (
     <Provider store={store}>
-      <YjsInitializer data={data} teamSlug={teamSlug}>
-        <ReactFlowProvider>
-          <FlowContent data={flowContentData} />
-        </ReactFlowProvider>
-      </YjsInitializer>
+      <Routes>
+        <Route path="/" element={<RootRoute />} />
+        <Route path="/team/:slug" element={<TeamRoom />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </Provider>
   );
 }

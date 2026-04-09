@@ -19,6 +19,10 @@ const testDir = defineBddConfig({
  */
 export default defineConfig({
   testDir,
+  globalTeardown: './e2e/global-teardown.ts',
+
+  /* Default test timeout — 60s for persistence tests that restart Docker */
+  timeout: 60_000,
 
   /* Run tests in files in parallel */
   fullyParallel: true,
@@ -33,10 +37,7 @@ export default defineConfig({
   workers: 1,
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: [
-    ['html', { open: 'never' }],
-    ['list'],
-  ],
+  reporter: [['list', { printSteps: false }]],
 
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
@@ -62,7 +63,7 @@ export default defineConfig({
     // Regular tests run in parallel (go first so serial tests don't block them)
     {
       name: 'chromium',
-      testIgnore: '**/collaboration.feature.spec.js',
+      testIgnore: ['**/collaboration.feature.spec.js', '**/phase3-team-isolation.feature.spec.js'],
       use: { ...devices['Desktop Chrome'] },
     },
     // Serial tests (like collaboration tests) run with 1 worker to avoid conflicts
@@ -73,6 +74,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       fullyParallel: false,
       dependencies: ['chromium'],
+    },
+    {
+      name: 'chromium-phase3',
+      testMatch: '**/phase3-team-isolation.feature.spec.js',
+      use: { ...devices['Desktop Chrome'] },
+      fullyParallel: false,
     },
     // Uncomment for cross-browser testing:
     // {

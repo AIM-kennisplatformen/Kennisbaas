@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@hocuspocus/server": "^2.15.0",
-    "dotenv": "^16.4.7"
+    "dotenv": "^16.4.7",
+    "yjs": "^13.6.29"
   },
   "engines": {
     "node": ">=18.0.0"
