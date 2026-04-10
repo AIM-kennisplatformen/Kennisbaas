@@ -155,3 +155,26 @@ grakn-core-*/
 
 # Misc
 *.local
+
+# Playwright
+playwright-report/
+playwright/.cache/
+test-results/
+
+# playwright-bdd generated files
+**/e2e/.features-gen/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+*.egg
+
+# direnv
+.direnv/
+.envrc
