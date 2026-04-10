@@ -50,6 +50,13 @@ class ConceptDescription(String):
     pass
 
 
+class ConceptWikiContent(String):
+    """Full wiki-page markdown content for a concept entity.
+    Supports [[wiki-link]] syntax. May be empty for newly created entities."""
+
+    pass
+
+
 class PositionX(Double):
     """X coordinate in the graph canvas."""
 
@@ -116,6 +123,7 @@ class Concept(Entity):
     concept_uuid: ConceptUuid = Flag(Key)
     label: ConceptLabel
     description: ConceptDescription
+    wiki_content: ConceptWikiContent | None = None
     position_x: PositionX
     position_y: PositionY
     created_at: CreatedAt

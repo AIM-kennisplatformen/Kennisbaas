@@ -15,6 +15,7 @@ from app.models.graph_base import (
     ConceptDescription,
     ConceptLabel,
     ConceptUuid,
+    ConceptWikiContent,
     CreatedAt,
     GenericArrow,
     PositionX,
@@ -35,6 +36,7 @@ logger = logging.getLogger(__name__)
 BASE_CONCEPT_FIELDS = {
     "label": ConceptLabel,
     "description": ConceptDescription,
+    "wiki_content": ConceptWikiContent,
     "position_x": PositionX,
     "position_y": PositionY,
 }
@@ -215,6 +217,7 @@ class GraphService:
         attributes: dict[str, Any] | None,
         created_at: datetime | str | None = None,
         updated_at: datetime | str | None = None,
+        wiki_content: str | None = None,
     ) -> dict[str, Any]:
         """Create a concept using the appropriate concrete TypeBridge class.
 
@@ -238,6 +241,8 @@ class GraphService:
                 "position_x": position_x,
                 "position_y": position_y,
             }
+            if wiki_content is not None:
+                updates["wiki_content"] = wiki_content
             if extra_attributes:
                 updates["attributes"] = extra_attributes
             result = self.update_concept(concept_uuid, updates)
@@ -257,6 +262,8 @@ class GraphService:
             "created_at": CreatedAt(created_at_value),
             "updated_at": UpdatedAt(updated_at_value),
         }
+        if wiki_content is not None:
+            kwargs["wiki_content"] = ConceptWikiContent(wiki_content)
         kwargs.update(self._wrap_attribute_values(concept_cls, extra_attributes))
 
         concept = concept_cls(**kwargs)
@@ -560,12 +567,14 @@ class GraphService:
         for concept_payload in concepts:
             concept_uuid = str(concept_payload["concept_uuid"])
             attributes = dict(concept_payload.get("attributes") or {})
+            wiki_content = concept_payload.get("wiki_content")
             for field_name, value in concept_payload.items():
                 if field_name in {
                     "concept_uuid",
                     "type_name",
                     "label",
                     "description",
+                    "wiki_content",
                     "position_x",
                     "position_y",
                     "attributes",
@@ -585,6 +594,8 @@ class GraphService:
                     "position_x": concept_payload.get("position_x"),
                     "position_y": concept_payload.get("position_y"),
                 }
+                if wiki_content is not None:
+                    updates["wiki_content"] = wiki_content
                 if attributes:
                     updates["attributes"] = attributes
                 self.update_concept(concept_uuid, updates)
@@ -600,6 +611,7 @@ class GraphService:
                     attributes=attributes,
                     created_at=concept_payload.get("created_at"),
                     updated_at=concept_payload.get("updated_at"),
+                    wiki_content=wiki_content,
                 )
 
         for arrow_payload in arrows:
@@ -649,6 +661,50 @@ class GraphService:
                 self.delete_concept(concept.concept_uuid.value)
 
         return self.get_full_graph()
+
+    # ── Wiki Content CRUD ────────────────────────────────────────
+
+    def get_wiki_content(self, concept_uuid: str) -> str | None:
+        """Get wiki_content for a concept. Returns None if concept not found."""
+
+        concept = self._get_concept_entity(concept_uuid)
+        if concept is None:
+            return None
+        wiki = getattr(concept, "wiki_content", None)
+        if wiki is None:
+            return ""
+        return getattr(wiki, "value", "") or ""
+
+    def update_wiki_content(self, concept_uuid: str, wiki_content: str) -> bool:
+        """Update wiki_content on a concept. Returns False if concept not found."""
+
+        concept = self._get_concept_entity(concept_uuid)
+        if concept is None:
+            return False
+
+        concept.wiki_content = ConceptWikiContent(wiki_content)
+        concept.updated_at = UpdatedAt(_utc_now())
+        type(concept).manager(self.db).update(concept)
+        return True
+
+    def bulk_update_wiki_content(
+        self, wikis: list[dict[str, str]]
+    ) -> int:
+        """Bulk update wiki_content for multiple concepts.
+
+        Each entry must have 'concept_uuid' and 'wiki_content' keys.
+        Returns the number of concepts successfully updated.
+        """
+
+        updated = 0
+        for entry in wikis:
+            concept_uuid = entry.get("concept_uuid", "")
+            wiki_content = entry.get("wiki_content", "")
+            if concept_uuid and self.update_wiki_content(concept_uuid, wiki_content):
+                updated += 1
+        return updated
+
+    # ── Private Helpers ──────────────────────────────────────────
 
     def _wrap_attribute_values(
         self,

@@ -1150,35 +1150,13 @@ The changes are:
 
 ---
 
-## 8. Wiki Persistence: Out of Scope
+## 8. Wiki Persistence: Implemented
 
-### 8.1 Why wiki persistence is separate from graph persistence
+Wiki content is now fully persisted to TypeDB as `concept_wiki_content` attributes on concept entities. Each concept can have an optional markdown string (with `[[wiki-link]]` syntax) stored alongside its structured attributes.
 
-The current collaborative wiki implementation has three distinct representations:
+The hocuspocus server handles the round-trip between Y.js collaborative state and TypeDB storage. On `onLoadDocument`, wiki content is fetched from TypeDB and hydrated into Y.js `XmlElement` roots using headless Lexical with `@lexical/yjs` V2 bindings. On `onStoreDocument`, live `Y.XmlElement` wiki roots are serialized back to markdown via headless Lexical and persisted to TypeDB. The frontend lazy-loads wiki content from the backend API (`GET /teams/{slug}/concepts/{uuid}/wiki`) when a user opens a wiki panel.
 
-1. **Static markdown seed files** in `knowledge-graph/wiki/` — used only for initial seeding
-2. **Wiki registry** in `wikisMap` — a lightweight Y.Map that tracks which entities have wiki roots (stores `'registered'` strings, not content)
-3. **Live collaborative wiki content** — stored in separate top-level Yjs XML roots via `ydoc.get('wiki-root-{entityId}', Y.XmlElement)`, managed by Lexical's CollaborationPlugin
-
-The live collaborative wiki content does **not** exist as a string attribute on concept entities, and it does **not** exist inside `wikisMap`. It lives in Yjs XML roots that are part of the same Y.Doc but are structurally independent from the graph entities/edges maps.
-
-### 8.2 What this means for the migration
-
-This migration covers **only graph node/edge structured persistence**:
-- Concept entities with their attributes → TypeDB entities
-- Arrow relations with their attributes → TypeDB relations
-
-The collaborative wiki continues to be persisted through whatever mechanism the Y.Doc uses (currently the blob snapshot persists the entire doc including wiki XML roots).
-
-### 8.3 Future options for wiki persistence
-
-When wiki persistence becomes a priority, the options are:
-
-1. **Snapshot materialization**: On each persistence cycle, serialize each wiki XML root to markdown/HTML and store it as a derived attribute — useful for search and export
-2. **Separate wiki document store**: Persist wiki Yjs state in a dedicated store (not TypeDB) optimized for collaborative document storage
-3. **Hybrid**: Store a derived snapshot in TypeDB for queries, keep Yjs state for collaboration
-
-This is a separate design decision to be made later.
+Seed data in `knowledge-graph/example-data.json` includes `wiki_content` fields for each concept. The static markdown files that previously lived in `knowledge-graph/wiki/` have been removed — all wiki content now originates from `example-data.json` during seeding and from TypeDB during normal operation.
 
 ---
 

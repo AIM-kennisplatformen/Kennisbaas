@@ -16,7 +16,7 @@ All entities in the knowledge graph are "nuggets" - the fundamental building blo
 
 **Optional Attributes:**
 - `description` (string) - Brief summary or tagline
-- `wiki` (string, markdown) - Detailed information page with wiki-link support
+- `wiki_content` (string, markdown) - Detailed information page with wiki-link support, stored in TypeDB as `concept_wiki_content`
 - `position` (object) - Visual position in the graph editor
   - `x` (number) - X coordinate
   - `y` (number) - Y coordinate

@@ -46,6 +46,19 @@ class BulkGraphRequest(BaseModel):
     arrows: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class WikiContentUpdate(BaseModel):
+    wiki_content: str = ""
+
+
+class WikiBulkEntry(BaseModel):
+    concept_uuid: str
+    wiki_content: str = ""
+
+
+class WikiBulkRequest(BaseModel):
+    wikis: list[WikiBulkEntry] = Field(default_factory=list)
+
+
 def get_team_db(team_slug: str):
     """Return a TypeBridge database connection scoped to the team's database."""
 
@@ -253,6 +266,78 @@ async def delete_arrow(
         )
 
     return {"status": "ok", "arrow_uuid": arrow_uuid}
+
+
+# ── Wiki Content Endpoints ───────────────────────────────────────
+
+
+@router.get("/teams/{team_slug}/concepts/{concept_uuid}/wiki")
+async def get_wiki(
+    team_slug: str,
+    concept_uuid: str,
+    service: GraphService = Depends(get_graph_service),
+):
+    """Get wiki content for a single concept."""
+
+    try:
+        wiki_content = service.get_wiki_content(concept_uuid)
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+    if wiki_content is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Concept '{concept_uuid}' was not found",
+        )
+
+    return {"wiki_content": wiki_content}
+
+
+@router.put("/teams/{team_slug}/concepts/{concept_uuid}/wiki")
+async def update_wiki(
+    team_slug: str,
+    concept_uuid: str,
+    body: WikiContentUpdate,
+    service: GraphService = Depends(get_graph_service),
+):
+    """Update wiki content for a single concept."""
+
+    try:
+        updated = service.update_wiki_content(concept_uuid, body.wiki_content)
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+    if not updated:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Concept '{concept_uuid}' was not found",
+        )
+
+    return {"status": "ok", "concept_uuid": concept_uuid}
+
+
+@router.post("/teams/{team_slug}/wiki/bulk")
+async def bulk_update_wiki(
+    team_slug: str,
+    body: WikiBulkRequest,
+    service: GraphService = Depends(get_graph_service),
+):
+    """Bulk-update wiki content for multiple concepts.
+
+    Used by Hocuspocus to persist dirty wiki roots in a single request.
+    """
+
+    try:
+        updated = service.bulk_update_wiki_content(
+            [entry.model_dump() for entry in body.wikis]
+        )
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+    return {"status": "ok", "updated": updated}
+
+
+# ── Full Graph Endpoints ─────────────────────────────────────────
 
 
 @router.get("/teams/{team_slug}/graph")

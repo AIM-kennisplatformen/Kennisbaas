@@ -72,6 +72,9 @@ function getEntityTitle(entity) {
  *
  * @param {Y.Doc | null} inputYdoc - Optional Y.Doc. If omitted, the hook will
  *   try to read `ydoc` from Y.js context.
+ * @param {string | null} inputTeamSlug - Optional team slug. If provided, used
+ *   directly instead of reading from Y.js context (which may be null when this
+ *   hook is called before the YjsContext.Provider renders).
  * @returns {{
  *   getWikiXmlFragment: (entityId: string | number) => Y.XmlElement | null,
  *   seedWikisIfEmpty: (entityIds: Array<string | number>, entitiesMap?: Map<string, object> | object) => Promise<boolean>,
@@ -79,9 +82,10 @@ function getEntityTitle(entity) {
  *   isSeeded: boolean,
  * }}
  */
-export function useWikiYjsBinding(inputYdoc = null) {
+export function useWikiYjsBinding(inputYdoc = null, inputTeamSlug = null) {
   const yjsContext = useOptionalYjsContext();
   const ydoc = inputYdoc ?? yjsContext?.ydoc ?? null;
+  const teamSlug = inputTeamSlug ?? yjsContext?.teamSlug ?? null;
   const seedingPromiseRef = useRef(null);
   const [isSeeded, setIsSeeded] = useState(false);
 
@@ -138,26 +142,25 @@ export function useWikiYjsBinding(inputYdoc = null) {
     return ydoc.get(`wiki-root-${normalizedId}`, Y.XmlElement);
   }, [ydoc, wikisMap]);
 
-  const getInitialMarkdown = useCallback(async (entityId, entitiesSource = null) => {
+  const getInitialMarkdown = useCallback(async (entityId) => {
     const normalizedId = normalizeEntityId(entityId);
 
     if (!normalizedId) {
       return '';
     }
 
-    const entity = getEntityFromSource(normalizedId, entitiesSource, entitiesMap);
-    const title = getEntityTitle(entity);
+    if (!teamSlug) {
+      console.warn('[useWikiYjsBinding] Cannot load wiki content without teamSlug');
+      return '';
+    }
 
-    console.log('[useWikiYjsBinding] Loading initial markdown for wiki collaboration seed', {
+    console.log('[useWikiYjsBinding] Loading initial markdown from backend API', {
       entityId: normalizedId,
-      title,
+      teamSlug,
     });
 
-    return loadWikiContent({
-      concept_uuid: normalizedId,
-      label: title,
-    });
-  }, [entitiesMap]);
+    return loadWikiContent(normalizedId, teamSlug);
+  }, [teamSlug]);
 
     const seedWikisIfEmpty = useCallback(async (entityIds = [], entitiesSource = null) => {
     if (!ydoc || !wikisMap) {

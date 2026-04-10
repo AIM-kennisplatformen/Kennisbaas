@@ -61,13 +61,16 @@ The frontend consumes schema metadata dynamically through the schema discovery h
 
 `colorUtils.js` remains only as a thin presentation helper over schema-provided colors.
 
-## Wiki Scope
+## Wiki Persistence
 
-Collaborative wiki state remains in Y.js and is intentionally out of scope for TypeDB persistence in this phase.
+Wiki content is now persisted to TypeDB alongside graph concepts and arrows.
 
-- Graph concepts and arrows are persisted to TypeDB.
-- Wiki content stays in collaborative Y.js XML roots.
-- The wiki layer remains real-time and team-scoped, but it is not reconciled into TypeDB.
+- Each concept entity has an optional `wiki_content` attribute storing full markdown with `[[wiki-link]]` syntax.
+- On document load, the hocuspocus server hydrates Y.js wiki roots from TypeDB via headless Lexical serialization.
+- On document store, the hocuspocus server serializes live Y.XmlElement wiki roots back to markdown and persists them to TypeDB.
+- The frontend lazy-loads wiki content from the backend API (`GET /teams/{slug}/concepts/{uuid}/wiki`) when a user opens a wiki panel.
+- Wiki content is NOT stored in the Y.js `entitiesMap` — it lives in separate top-level `Y.XmlElement` roots keyed as `wiki-root-{entityId}`.
+- Fresh team databases are seeded with wiki content from `example-data.json`.
 
 ## Health and Operational Checks
 

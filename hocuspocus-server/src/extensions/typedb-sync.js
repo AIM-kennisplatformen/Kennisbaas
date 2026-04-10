@@ -1,3 +1,6 @@
+import * as Y from 'yjs';
+import { markdownToYDoc, yDocToMarkdown } from '../lexical/wiki-serializer.js';
+
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 
 function buildGraphUrl(teamSlug) {
@@ -179,13 +182,201 @@ export async function persistGraphToBackend(teamSlug, graph) {
 }
 
 /**
- * Create the TypeDB sync extension for Hocuspocus.
+ * Fetch wiki content for a single concept from the backend.
+ *
+ * @param {string} teamSlug
+ * @param {string} conceptUuid
+ * @returns {Promise<string>} The wiki_content, or empty string if not found.
  */
-export function createTypeDBSyncExtension() {
+async function fetchWikiContent(teamSlug, conceptUuid) {
+  const url = `${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/concepts/${encodeURIComponent(conceptUuid)}/wiki`;
+
+  let response;
+  try {
+    response = await fetch(url);
+  } catch {
+    return '';
+  }
+
+  if (!response.ok) {
+    return '';
+  }
+
+  try {
+    const payload = await response.json();
+    return typeof payload?.wiki_content === 'string' ? payload.wiki_content : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Fetch wiki content for multiple concepts in parallel.
+ *
+ * @param {string} teamSlug
+ * @param {string[]} conceptUuids
+ * @returns {Promise<Array<{concept_uuid: string, wiki_content: string}>>}
+ *   Only entries with non-empty wiki_content are returned.
+ */
+async function fetchAllWikiContent(teamSlug, conceptUuids) {
+  if (!conceptUuids || conceptUuids.length === 0) {
+    return [];
+  }
+
+  const results = await Promise.allSettled(
+    conceptUuids.map(async (uuid) => {
+      const content = await fetchWikiContent(teamSlug, uuid);
+      return { concept_uuid: uuid, wiki_content: content };
+    }),
+  );
+
+  return results
+    .filter((r) => r.status === 'fulfilled' && r.value.wiki_content)
+    .map((r) => r.value);
+}
+
+/**
+ * Hydrate Y.XmlElement wiki roots from backend wiki content.
+ *
+ * For each concept with non-empty wiki content, imports the markdown into
+ * the Y.Doc using the headless Lexical serializer and registers the entity
+ * in the wikisMap.
+ *
+ * @param {Y.Doc} document     The Hocuspocus shared Y.Doc
+ * @param {string} teamSlug
+ * @param {Array<{concept_uuid: string}>} concepts
+ */
+async function hydrateWikiRoots(document, teamSlug, concepts) {
+  const conceptUuids = concepts.map((c) => String(c.concept_uuid));
+  const wikis = await fetchAllWikiContent(teamSlug, conceptUuids);
+
+  if (wikis.length === 0) {
+    return;
+  }
+
+  const wikisMap = document.getMap('wikis');
+
+  document.transact(() => {
+    for (const { concept_uuid, wiki_content } of wikis) {
+      const rootName = `wiki-root-${concept_uuid}`;
+
+      try {
+        markdownToYDoc(wiki_content, document, rootName);
+        wikisMap.set(concept_uuid, 'registered');
+      } catch (error) {
+        console.error(
+          `[TypeDB Sync] Failed to hydrate wiki for ${concept_uuid}: ${error.message}`,
+        );
+      }
+    }
+  });
+
+  console.log(
+    `[TypeDB Sync] Hydrated ${wikis.length} wiki roots for team "${teamSlug}"`,
+  );
+}
+
+/**
+ * Serialize all wiki roots in the Y.Doc to markdown and persist to the backend.
+ *
+ * Scans the wikisMap for registered entities, reads each Y.XmlElement,
+ * converts to markdown, and bulk-persists non-empty results.
+ *
+ * @param {Y.Doc} document     The Hocuspocus shared Y.Doc
+ * @param {string} teamSlug
+ */
+async function serializeAndPersistWikiRoots(document, teamSlug) {
+  const wikisMap = document.getMap('wikis');
+
+  if (wikisMap.size === 0) {
+    return;
+  }
+
+  const wikis = [];
+
+  for (const [entityId] of wikisMap.entries()) {
+    const rootName = `wiki-root-${entityId}`;
+
+    try {
+      const markdown = yDocToMarkdown(document, rootName);
+
+      // Only persist non-empty wiki content
+      if (markdown) {
+        wikis.push({ concept_uuid: entityId, wiki_content: markdown });
+      }
+    } catch (error) {
+      console.error(
+        `[TypeDB Sync] Failed to serialize wiki for ${entityId}: ${error.message}`,
+      );
+    }
+  }
+
+  if (wikis.length === 0) {
+    return;
+  }
+
+  try {
+    await persistWikiToBackend(teamSlug, wikis);
+    console.log(
+      `[TypeDB Sync] Persisted ${wikis.length} wiki entries for team "${teamSlug}"`,
+    );
+  } catch (error) {
+    console.error(
+      `[TypeDB Sync] Failed to persist wiki content for "${teamSlug}": ${error.message}`,
+    );
+  }
+}
+
+/**
+ * Persist wiki content to the backend via the bulk API.
+ * @param {string} teamSlug
+ * @param {Array<{concept_uuid: string, wiki_content: string}>} wikis
+ */
+export async function persistWikiToBackend(teamSlug, wikis) {
+  if (!wikis || wikis.length === 0) {
+    return;
+  }
+
+  const url = `${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/wiki/bulk`;
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ wikis }),
+    });
+  } catch (error) {
+    throw new Error(`Could not persist wiki content for ${teamSlug}: ${error.message}`);
+  }
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => '');
+    throw new Error(
+      `Failed to persist wiki content for ${teamSlug}: ${response.status} ${response.statusText} ${errorText}`.trim(),
+    );
+  }
+
+  return response;
+}
+
+/**
+ * Create the TypeDB sync extension for Hocuspocus.
+ *
+ * @param {Object} [options]
+ * @param {(documentName: string, teamSlug: string) => Promise<void>} [options.onAfterStore]
+ *   Optional callback invoked after a successful graph store. Used by
+ *   index.js to persist seed wiki content after the first store cycle.
+ */
+export function createTypeDBSyncExtension(options = {}) {
+  const { onAfterStore } = options;
+
   return {
     /**
      * On initial document load: fetch structured data from TypeDB backend.
      * If no data exists (empty graph), seeding is handled by src/index.js.
+     * After loading the graph, hydrate Y.XmlElement wiki roots from backend
+     * wiki content so collaborative editors have content immediately.
      */
     async onLoadDocument({ document, documentName }) {
       const teamSlug = getTeamSlug(documentName);
@@ -198,6 +389,15 @@ export function createTypeDBSyncExtension() {
             `[TypeDB Sync] Loaded ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for team "${teamSlug}"`,
           );
           populateYDocFromGraph(document, graph.concepts, graph.arrows);
+
+          // Hydrate wiki roots from backend wiki content.
+          // This runs in the background so it doesn't block the document load.
+          hydrateWikiRoots(document, teamSlug, graph.concepts).catch((error) => {
+            console.error(
+              `[TypeDB Sync] Wiki hydration failed for team "${teamSlug}": ${error.message}`,
+            );
+          });
+
           return;
         }
 
@@ -210,6 +410,8 @@ export function createTypeDBSyncExtension() {
     /**
      * On store (debounced): full graph reconciliation to TypeDB.
      * Extracts the complete graph from Y.Doc and upserts everything.
+     * After a successful store, fires onAfterStore for wiki seed persistence,
+     * then serializes all wiki roots and bulk-persists to the backend.
      */
     async onStoreDocument({ document, documentName }) {
       const teamSlug = getTeamSlug(documentName);
@@ -222,6 +424,23 @@ export function createTypeDBSyncExtension() {
 
         await persistGraphToBackend(teamSlug, graph);
         console.log(`[TypeDB Sync] Successfully persisted graph for team "${teamSlug}"`);
+
+        if (typeof onAfterStore === 'function') {
+          try {
+            await onAfterStore(documentName, teamSlug);
+          } catch (afterStoreError) {
+            console.error(`[TypeDB Sync] onAfterStore callback error for "${teamSlug}": ${afterStoreError.message}`);
+          }
+        }
+
+        // Serialize and persist all wiki roots that have content.
+        try {
+          await serializeAndPersistWikiRoots(document, teamSlug);
+        } catch (wikiError) {
+          console.error(
+            `[TypeDB Sync] Wiki serialization failed for "${teamSlug}": ${wikiError.message}`,
+          );
+        }
       } catch (error) {
         console.error(`[TypeDB Sync] Error persisting graph for team "${teamSlug}": ${error.message}`);
       }

@@ -381,7 +381,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     typeof getInitialMarkdown === 'function'
   );
 
-  // Only load file-based wiki markdown for the legacy fallback path.
+  // Only load wiki markdown for the legacy fallback path (no collaborative wiki).
+  // Wiki content is fetched from the backend API via loadWikiContent().
   // Collaborative wiki editing seeds from useWikiYjsBinding().getInitialMarkdown()
   // and then treats the top-level Y.XmlText wiki root as the source of truth.
   useEffect(() => {
@@ -399,7 +400,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
 
     setWikiContent('');
 
-    loadWikiContent(selectedNode)
+    const conceptUuid = selectedNode?.concept_uuid ?? selectedNode?.id ?? null;
+    loadWikiContent(conceptUuid, teamSlug)
       .then((content) => {
         if (!isCancelled) {
           setWikiContent(content);
@@ -419,7 +421,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     return () => {
       isCancelled = true;
     };
-  }, [getInitialMarkdown, getWikiXmlFragment, provider, selectedNode, shouldUseCollaborativeWiki, ydoc]);
+  }, [getInitialMarkdown, getWikiXmlFragment, provider, selectedNode, shouldUseCollaborativeWiki, teamSlug, ydoc]);
 
   // Update node styling based on selection
   useEffect(() => {
@@ -1209,7 +1211,7 @@ function YjsInitializer({ teamSlug = 'default', token = null, userName = '', onA
 
   // Create the binding between Y.js and Jotai atoms
   const yjsBinding = useGraphYjsBinding(ydoc);
-  const wikiYjsBinding = useWikiYjsBinding(ydoc);
+  const wikiYjsBinding = useWikiYjsBinding(ydoc, teamSlug);
   const { entityIdsArray, entitiesMap } = yjsBinding;
   const { seedWikisIfEmpty } = wikiYjsBinding;
 
@@ -1294,6 +1296,8 @@ function YjsInitializer({ teamSlug = 'default', token = null, userName = '', onA
   const contextValue = {
     ...yjsBinding,
     ...wikiYjsBinding,
+    // Team identity
+    teamSlug,
     // Raw Hocuspocus provider + shared awareness instance for collaboration plugins
     provider,
     awareness: provider?.awareness,

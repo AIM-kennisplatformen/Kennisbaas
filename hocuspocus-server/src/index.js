@@ -12,6 +12,7 @@ import {
   graphHasData,
   getTeamSlug,
   persistGraphToBackend,
+  persistWikiToBackend,
   populateYDocFromGraph,
 } from './extensions/typedb-sync.js';
 import { verifyTokenWithBackend } from './extensions/auth.js';
@@ -63,18 +64,29 @@ function transformSeedData(knowledgeGraph) {
     oldIdToUuid.set(entity.id, uuidv5(String(entity.id), SEED_CONCEPT_NAMESPACE));
   }
 
+  const wikis = [];
+
   const entities = rawEntities.map((entity) => {
     const {
       id,
       title,
       type,
       description = '',
+      wiki_content,
       position,
       ...domainAttributes
     } = entity;
 
+    const concept_uuid = oldIdToUuid.get(id);
+
+    // Collect wiki content separately — it is NOT stored in Y.js entitiesMap.
+    // It is persisted directly to TypeDB via the wiki bulk API.
+    if (wiki_content) {
+      wikis.push({ concept_uuid, wiki_content });
+    }
+
     return {
-      concept_uuid: oldIdToUuid.get(id),
+      concept_uuid,
       type_name: normalizeConceptType(type),
       label: title ?? '',
       description,
@@ -108,7 +120,7 @@ function transformSeedData(knowledgeGraph) {
     }];
   });
 
-  return { entities, edges, oldIdToUuid };
+  return { entities, edges, wikis, oldIdToUuid };
 }
 
 /**
@@ -128,7 +140,7 @@ function loadSeedData() {
     const transformed = transformSeedData(JSON.parse(rawData));
 
     console.log(
-      `[SEED] Loaded ${transformed.entities.length} entities and ${transformed.edges.length} edges from seed data`,
+      `[SEED] Loaded ${transformed.entities.length} entities, ${transformed.edges.length} edges, and ${transformed.wikis.length} wikis from seed data`,
     );
 
     return transformed;
@@ -141,10 +153,42 @@ function loadSeedData() {
 const seedData = loadSeedData();
 
 /**
+ * Track documents that were freshly seeded and still need wiki content
+ * persisted to the backend. Cleared after the first onStoreDocument
+ * successfully persists wiki content.
+ */
+const documentsNeedingWikiSeed = new Set();
+
+/**
+ * Called by the TypeDB sync extension after each successful graph store.
+ * If the document was freshly seeded, persist seed wiki content to TypeDB
+ * and clear the flag so it only runs once per seeded document.
+ */
+async function handleAfterStore(documentName, teamSlug) {
+  if (!documentsNeedingWikiSeed.has(documentName)) {
+    return;
+  }
+
+  documentsNeedingWikiSeed.delete(documentName);
+
+  if (!seedData?.wikis?.length) {
+    return;
+  }
+
+  try {
+    await persistWikiToBackend(teamSlug, seedData.wikis);
+    console.log(`[SEED WIKI] Persisted ${seedData.wikis.length} wiki entries for team "${teamSlug}"`);
+  } catch (error) {
+    console.error(`[SEED WIKI] Failed to persist wiki content for "${teamSlug}": ${error.message}`);
+  }
+}
+
+/**
  * Populate a Y.js document with seed data.
  * Uses schema-aligned UUID keys and field names.
+ * Wiki content is NOT put into Y.js — it is persisted to TypeDB separately.
  */
-function seedDocument(document) {
+function seedDocument(document, documentName) {
   if (!seedData) {
     console.warn('[SEED] No seed data available');
     return;
@@ -152,6 +196,11 @@ function seedDocument(document) {
 
   populateYDocFromGraph(document, seedData.entities, seedData.edges);
   console.log(`[SEED] Document seeded with ${seedData.entities.length} entities and ${seedData.edges.length} edges`);
+
+  if (seedData.wikis.length > 0) {
+    documentsNeedingWikiSeed.add(documentName);
+    console.log(`[SEED] ${seedData.wikis.length} wiki entries queued for backend persistence after first store`);
+  }
 }
 
 function buildRuntimeConcept(label) {
@@ -421,7 +470,7 @@ const healthServer = http.createServer(async (request, response) => {
 const server = Server.configure({
   name: 'hocuspocus-collab-server',
   port: PORT,
-  extensions: [createTypeDBSyncExtension()],
+  extensions: [createTypeDBSyncExtension({ onAfterStore: handleAfterStore })],
 
   /**
    * Debounce for onStoreDocument in milliseconds.
@@ -491,7 +540,7 @@ const server = Server.configure({
 
     if (existingCount === 0 && seedData) {
       console.log(`[LOAD] No graph data in memory for "${documentName}"; seeding initial data`);
-      seedDocument(document);
+      seedDocument(document, documentName);
     } else if (existingCount > 0) {
       console.log(`[LOAD] Document "${documentName}" already has ${existingCount} entities, skipping seed`);
     }
