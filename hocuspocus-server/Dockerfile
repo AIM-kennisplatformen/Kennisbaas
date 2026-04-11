@@ -14,9 +14,10 @@ RUN npm ci --only=production
 # Copy source code
 COPY hocuspocus-server/src/ ./src/
 
-# Copy shared seed data so ../../knowledge-graph/example-data.json resolves
+# Copy shared seed data so ../../knowledge-graph/<schema>-seed-data.json resolves
 # from /app/src/index.js inside the container.
-COPY knowledge-graph/example-data.json /knowledge-graph/example-data.json
+COPY knowledge-graph/music-seed-data.json /knowledge-graph/music-seed-data.json
+COPY knowledge-graph/culinary-seed-data.json /knowledge-graph/culinary-seed-data.json
 
 # Expose the WebSocket and health-check ports
 EXPOSE 1234 1235

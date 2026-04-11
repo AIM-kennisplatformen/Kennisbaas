@@ -146,7 +146,7 @@ class DishImageUrl(String):
 class Chef(Concept):
     flags = TypeFlags(name="chef")
     display_meta: ClassVar[DisplayMeta] = DisplayMeta(
-        icon="🧑‍🍳", color="#D84315", bg_color="#FBE9E7"
+        icon="🧑‍🍳", color="#B5705A", bg_color="#FAF0EB"
     )
 
     form_attributes: ClassVar[list[str]] = [
@@ -171,7 +171,7 @@ class Chef(Concept):
 class Restaurant(Concept):
     flags = TypeFlags(name="restaurant")
     display_meta: ClassVar[DisplayMeta] = DisplayMeta(
-        icon="🍽️", color="#1565C0", bg_color="#E3F2FD"
+        icon="🍽️", color="#6889A0", bg_color="#EEF3F7"
     )
 
     form_attributes: ClassVar[list[str]] = [
@@ -196,7 +196,7 @@ class Restaurant(Concept):
 class Cuisine(Concept):
     flags = TypeFlags(name="cuisine")
     display_meta: ClassVar[DisplayMeta] = DisplayMeta(
-        icon="🌍", color="#2E7D32", bg_color="#E8F5E9"
+        icon="🌍", color="#6D9972", bg_color="#EFF5F0"
     )
 
     form_attributes: ClassVar[list[str]] = [
@@ -220,7 +220,7 @@ class Cuisine(Concept):
 class Technique(Concept):
     flags = TypeFlags(name="technique")
     display_meta: ClassVar[DisplayMeta] = DisplayMeta(
-        icon="🔪", color="#6A1B9A", bg_color="#F3E5F5"
+        icon="🔪", color="#907AA8", bg_color="#F3EFF7"
     )
 
     form_attributes: ClassVar[list[str]] = [
@@ -244,7 +244,7 @@ class Technique(Concept):
 class Dish(Concept):
     flags = TypeFlags(name="dish")
     display_meta: ClassVar[DisplayMeta] = DisplayMeta(
-        icon="🍲", color="#EF6C00", bg_color="#FFF3E0"
+        icon="🍲", color="#C0874E", bg_color="#FBF3EB"
     )
 
     form_attributes: ClassVar[list[str]] = [

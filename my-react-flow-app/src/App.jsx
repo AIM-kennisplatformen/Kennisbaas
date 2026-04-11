@@ -840,7 +840,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       height: '100vh',
       display: 'flex',
       flexDirection: 'column',
-      backgroundColor: '#f5f5f5',
+      backgroundColor: '#ffffff',
     }}>
       {/* Header - hidden but preserved for future use */}
       <div style={{

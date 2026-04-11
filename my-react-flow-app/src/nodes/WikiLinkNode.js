@@ -10,11 +10,15 @@ export class WikiLinkNode extends ElementNode {
   /** The entity type for color-coding (set by transform) */
   __entityType;
 
+  /** The resolved hex color for this entity type (set by transform) */
+  __color;
+
   constructor(target, displayText = null, entityType = null, key) {
     super(key);
     this.__target = target;
     this.__displayText = displayText;
     this.__entityType = entityType;
+    this.__color = null;
   }
 
   static getType() {
@@ -22,12 +26,14 @@ export class WikiLinkNode extends ElementNode {
   }
 
   static clone(node) {
-    return new WikiLinkNode(
+    const cloned = new WikiLinkNode(
       node.__target,
       node.__displayText,
       node.__entityType,
       node.__key
     );
+    cloned.__color = node.__color;
+    return cloned;
   }
 
   createDOM() {
@@ -40,6 +46,11 @@ export class WikiLinkNode extends ElementNode {
     // Set entity type as data attribute for CSS styling
     if (this.__entityType) {
       element.setAttribute('data-entity-type', this.__entityType);
+    }
+
+    // Apply resolved color as inline styles
+    if (this.__color) {
+      this._applyColorStyles(element, this.__color);
     }
     
     return element;
@@ -58,8 +69,47 @@ export class WikiLinkNode extends ElementNode {
         dom.removeAttribute('data-entity-type');
       }
     }
+
+    // Update inline color styles
+    if (prevNode.__color !== this.__color) {
+      if (this.__color) {
+        this._applyColorStyles(dom, this.__color);
+      } else {
+        dom.style.removeProperty('color');
+        dom.style.removeProperty('background-color');
+        dom.style.removeProperty('text-decoration-color');
+      }
+    }
     
     return false;
+  }
+
+  /**
+   * Apply entity color as inline styles on the DOM element.
+   * Derives background-color (12% opacity) and text-decoration-color (35% opacity)
+   * from the base color.
+   */
+  _applyColorStyles(element, hexColor) {
+    const rgb = this._hexToRgb(hexColor);
+    if (!rgb) return;
+
+    element.style.color = hexColor;
+    element.style.backgroundColor = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.12)`;
+    element.style.textDecorationColor = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`;
+  }
+
+  /**
+   * Convert a hex color string to { r, g, b } object.
+   */
+  _hexToRgb(hex) {
+    if (!hex || typeof hex !== 'string') return null;
+    const clean = hex.replace('#', '');
+    if (clean.length !== 6) return null;
+    return {
+      r: parseInt(clean.slice(0, 2), 16),
+      g: parseInt(clean.slice(2, 4), 16),
+      b: parseInt(clean.slice(4, 6), 16),
+    };
   }
 
   // ElementNode methods for inline behavior (like LinkNode)
@@ -92,6 +142,10 @@ export class WikiLinkNode extends ElementNode {
     return this.__entityType;
   }
 
+  getColor() {
+    return this.__color;
+  }
+
   // Setters (return new node following Lexical immutability)
   setTarget(target) {
     const self = this.getWritable();
@@ -108,6 +162,12 @@ export class WikiLinkNode extends ElementNode {
   setEntityType(entityType) {
     const self = this.getWritable();
     self.__entityType = entityType;
+    return self;
+  }
+
+  setColor(color) {
+    const self = this.getWritable();
+    self.__color = color;
     return self;
   }
 

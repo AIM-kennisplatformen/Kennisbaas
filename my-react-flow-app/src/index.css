@@ -160,47 +160,8 @@
   filter: brightness(0.85);
 }
 
-/* Entity type color overrides - musician (green) */
-.wiki-link[data-entity-type="musician"] {
-  color: #4CAF50;
-  background-color: rgba(76, 175, 80, 0.12);
-  text-decoration-color: rgba(76, 175, 80, 0.35);
-}
-
-/* Entity type color overrides - band (orange-red) */
-.wiki-link[data-entity-type="band"] {
-  color: #FF5722;
-  background-color: rgba(255, 87, 34, 0.12);
-  text-decoration-color: rgba(255, 87, 34, 0.35);
-}
-
-/* Entity type color overrides - song (blue) */
-.wiki-link[data-entity-type="song"] {
-  color: #2196F3;
-  background-color: rgba(33, 150, 243, 0.12);
-  text-decoration-color: rgba(33, 150, 243, 0.35);
-}
-
-/* Entity type color overrides - genre (purple) */
-.wiki-link[data-entity-type="genre"] {
-  color: #9C27B0;
-  background-color: rgba(156, 39, 176, 0.12);
-  text-decoration-color: rgba(156, 39, 176, 0.35);
-}
-
-/* Entity type color overrides - instrument (orange) */
-.wiki-link[data-entity-type="instrument"] {
-  color: #FF9800;
-  background-color: rgba(255, 152, 0, 0.12);
-  text-decoration-color: rgba(255, 152, 0, 0.35);
-}
-
-/* Entity type color overrides - nugget (gray-blue) */
-.wiki-link[data-entity-type="nugget"] {
-  color: #607D8B;
-  background-color: rgba(96, 125, 139, 0.12);
-  text-decoration-color: rgba(96, 125, 139, 0.35);
-}
+/* Entity type colors are now applied dynamically as inline styles
+   by WikiLinkColorPlugin using schema-defined colors. */
 
 .dark {
   --background: oklch(0.129 0.042 264.695);

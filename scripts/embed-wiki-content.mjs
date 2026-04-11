@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * One-time migration script: embed wiki markdown content into example-data.json.
+ * One-time migration script: embed wiki markdown content into music-seed-data.json.
  *
- * For each entity in example-data.json, this script:
+ * For each entity in music-seed-data.json, this script:
  * 1. Looks for a matching wiki file: `knowledge-graph/wiki/{id} - {title}.md`
  * 2. Reads the markdown content
  * 3. Strips the leading `# Title` heading (matching wikiLoader.js logic)
@@ -22,7 +22,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 
 const WIKI_DIR = path.join(ROOT, 'knowledge-graph', 'wiki');
-const DATA_FILE = path.join(ROOT, 'knowledge-graph', 'example-data.json');
+const DATA_FILE = path.join(ROOT, 'knowledge-graph', 'music-seed-data.json');
 const DRY_RUN = process.argv.includes('--dry-run');
 
 function stripLeadingHeading(content) {
@@ -45,7 +45,7 @@ function main() {
   console.log('');
 
   if (!fs.existsSync(DATA_FILE)) {
-    console.error('ERROR: example-data.json not found');
+    console.error('ERROR: music-seed-data.json not found');
     process.exit(1);
   }
 

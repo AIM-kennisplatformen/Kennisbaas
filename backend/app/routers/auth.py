@@ -84,11 +84,11 @@ def login(payload: LoginRequest):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
-
-    db_name = typedb_service.ensure_database(team.team_slug)
-    address = f"{typedb_service.config.host}:{typedb_service.config.port}"
-    with Database(address=address, database=db_name) as db:
-        register_schema(db, team.schema_name)
+    
+        db_name = typedb_service.ensure_database(team.team_slug)
+        address = f"{typedb_service.config.host}:{typedb_service.config.port}"
+        with Database(address=address, database=db_name) as db:
+            register_schema(db, team.schema_name)
 
     token = create_access_token(
         username=username,

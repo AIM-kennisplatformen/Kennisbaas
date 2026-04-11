@@ -124,40 +124,57 @@ function transformSeedData(knowledgeGraph) {
 }
 
 /**
- * Load and transform seed data from knowledge-graph/example-data.json.
- * This keeps the source file unchanged and emits schema-aligned graph records.
+ * Map of schema name → seed file name within the knowledge-graph/ directory.
+ * Every registered schema that ships with seed data should have an entry here.
  */
-function loadSeedData() {
-  const seedPath = path.join(__dirname, '../../knowledge-graph/example-data.json');
+const SEED_FILES = {
+  music: 'music-seed-data.json',
+  culinary: 'culinary-seed-data.json',
+};
 
-  if (!fs.existsSync(seedPath)) {
-    console.warn('[SEED] Seed data file not found:', seedPath);
-    return null;
+/**
+ * Load and transform seed data for every known schema.
+ * Returns a Map<schemaName, transformedSeedData>.
+ */
+function loadAllSeedData() {
+  const seedDir = path.join(__dirname, '../../knowledge-graph');
+  /** @type {Map<string, ReturnType<typeof transformSeedData>>} */
+  const result = new Map();
+
+  for (const [schemaName, filename] of Object.entries(SEED_FILES)) {
+    const seedPath = path.join(seedDir, filename);
+
+    if (!fs.existsSync(seedPath)) {
+      console.warn(`[SEED] Seed data file not found for schema "${schemaName}": ${seedPath}`);
+      continue;
+    }
+
+    try {
+      const rawData = fs.readFileSync(seedPath, 'utf-8');
+      const transformed = transformSeedData(JSON.parse(rawData));
+      result.set(schemaName, transformed);
+
+      console.log(
+        `[SEED] Loaded schema "${schemaName}": ${transformed.entities.length} entities, ${transformed.edges.length} edges, ${transformed.wikis.length} wikis`,
+      );
+    } catch (error) {
+      console.error(`[SEED] Error loading seed data for schema "${schemaName}":`, error);
+    }
   }
 
-  try {
-    const rawData = fs.readFileSync(seedPath, 'utf-8');
-    const transformed = transformSeedData(JSON.parse(rawData));
-
-    console.log(
-      `[SEED] Loaded ${transformed.entities.length} entities, ${transformed.edges.length} edges, and ${transformed.wikis.length} wikis from seed data`,
-    );
-
-    return transformed;
-  } catch (error) {
-    console.error('[SEED] Error loading seed data:', error);
-    return null;
-  }
+  return result;
 }
 
-const seedData = loadSeedData();
+/** @type {Map<string, ReturnType<typeof transformSeedData>>} */
+const seedDataBySchema = loadAllSeedData();
 
 /**
  * Track documents that were freshly seeded and still need wiki content
- * persisted to the backend. Cleared after the first onStoreDocument
+ * persisted to the backend.  Maps documentName → schemaName so the right
+ * wiki dataset is used.  Cleared after the first onStoreDocument
  * successfully persists wiki content.
  */
-const documentsNeedingWikiSeed = new Set();
+const documentsNeedingWikiSeed = new Map();
 
 /**
  * Called by the TypeDB sync extension after each successful graph store.
@@ -165,41 +182,70 @@ const documentsNeedingWikiSeed = new Set();
  * and clear the flag so it only runs once per seeded document.
  */
 async function handleAfterStore(documentName, teamSlug) {
-  if (!documentsNeedingWikiSeed.has(documentName)) {
+  const schemaName = documentsNeedingWikiSeed.get(documentName);
+  if (!schemaName) {
     return;
   }
 
   documentsNeedingWikiSeed.delete(documentName);
 
-  if (!seedData?.wikis?.length) {
+  const seed = seedDataBySchema.get(schemaName);
+  if (!seed?.wikis?.length) {
     return;
   }
 
   try {
-    await persistWikiToBackend(teamSlug, seedData.wikis);
-    console.log(`[SEED WIKI] Persisted ${seedData.wikis.length} wiki entries for team "${teamSlug}"`);
+    await persistWikiToBackend(teamSlug, seed.wikis);
+    console.log(`[SEED WIKI] Persisted ${seed.wikis.length} wiki entries (schema "${schemaName}") for team "${teamSlug}"`);
   } catch (error) {
     console.error(`[SEED WIKI] Failed to persist wiki content for "${teamSlug}": ${error.message}`);
   }
 }
 
 /**
- * Populate a Y.js document with seed data.
+ * Fetch the team's schema name from the backend.
+ * Used as a fallback when the auth context is not available during document load.
+ *
+ * @param {string} teamSlug
+ * @returns {Promise<string|null>}
+ */
+async function fetchTeamSchema(teamSlug) {
+  try {
+    const response = await fetch(
+      `${BACKEND_URL}/schema/teams/${encodeURIComponent(teamSlug)}/concept-types`,
+    );
+    if (!response.ok) return null;
+    const payload = await response.json();
+    return typeof payload?.schema_name === 'string' ? payload.schema_name : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Populate a Y.js document with schema-specific seed data.
  * Uses schema-aligned UUID keys and field names.
  * Wiki content is NOT put into Y.js — it is persisted to TypeDB separately.
+ *
+ * @param {import('yjs').Doc} document
+ * @param {string} documentName
+ * @param {string} schemaName
  */
-function seedDocument(document, documentName) {
-  if (!seedData) {
-    console.warn('[SEED] No seed data available');
+function seedDocument(document, documentName, schemaName) {
+  const seed = seedDataBySchema.get(schemaName);
+  if (!seed) {
+    console.warn(`[SEED] No seed data available for schema "${schemaName}"`);
     return;
   }
 
-  populateYDocFromGraph(document, seedData.entities, seedData.edges);
-  console.log(`[SEED] Document seeded with ${seedData.entities.length} entities and ${seedData.edges.length} edges`);
+  populateYDocFromGraph(document, seed.entities, seed.edges);
+  console.log(
+    `[SEED] Document "${documentName}" seeded with ${seed.entities.length} entities and ${seed.edges.length} edges (schema "${schemaName}")`,
+  );
 
-  if (seedData.wikis.length > 0) {
-    documentsNeedingWikiSeed.add(documentName);
-    console.log(`[SEED] ${seedData.wikis.length} wiki entries queued for backend persistence after first store`);
+  if (seed.wikis.length > 0) {
+    documentsNeedingWikiSeed.set(documentName, schemaName);
+    console.log(`[SEED] ${seed.wikis.length} wiki entries queued for backend persistence after first store`);
   }
 }
 
@@ -532,15 +578,28 @@ const server = Server.configure({
    * Called when a document is loaded.
    * The TypeDB sync extension handles backend loading. This hook only seeds
    * an empty graph so load order stays safe regardless of extension order.
+   *
+   * The team's schema is resolved from the authenticating client's context
+   * (populated by onAuthenticate) so the correct seed dataset is used.
+   * Falls back to a backend query when the context is not available.
    */
-  async onLoadDocument({ documentName, document }) {
+  async onLoadDocument({ documentName, document, context }) {
     console.log(`[LOAD] Document loaded: ${documentName}`);
 
     const existingCount = document.getArray('entityIds').length;
 
-    if (existingCount === 0 && seedData) {
-      console.log(`[LOAD] No graph data in memory for "${documentName}"; seeding initial data`);
-      seedDocument(document, documentName);
+    if (existingCount === 0 && seedDataBySchema.size > 0) {
+      const teamSlug = getTeamSlug(documentName);
+      const schemaName =
+        context?.auth?.schema_name || await fetchTeamSchema(teamSlug);
+
+      if (!schemaName) {
+        console.warn(`[LOAD] Cannot determine schema for "${documentName}"; skipping seed`);
+        return document;
+      }
+
+      console.log(`[LOAD] No graph data in memory for "${documentName}"; seeding with schema "${schemaName}"`);
+      seedDocument(document, documentName, schemaName);
     } else if (existingCount > 0) {
       console.log(`[LOAD] Document "${documentName}" already has ${existingCount} entities, skipping seed`);
     }
@@ -609,7 +668,7 @@ server.listen()
     console.log(`  Health Check: http://localhost:${HEALTH_PORT}/health`);
     console.log('  Auth: FastAPI JWT verification');
     console.log(`  Persistence: Structured graph sync via ${BACKEND_URL}`);
-    console.log(`  Seed Data: ${seedData ? `${seedData.entities.length} entities / ${seedData.edges.length} edges` : 'Not loaded'}`);
+    console.log(`  Seed Data: ${seedDataBySchema.size} schema(s) loaded: [${[...seedDataBySchema.keys()].join(', ')}]`);
     console.log('');
     console.log('  Expected client connection format:');
     console.log('    Room name: team-{teamSlug}');
