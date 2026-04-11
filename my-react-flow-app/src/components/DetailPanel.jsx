@@ -5,6 +5,7 @@ import { MarkdownEditor } from './MarkdownEditor';
 import { AttributeForm } from './AttributeForm';
 import { entityAtomFamily, allEntitiesAtom } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished } from '../utils/nodeValidation';
+import { ensureUniqueLabel } from '../utils/labelUtils';
 import { useYjs } from '../contexts/YjsContext';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 
@@ -102,8 +103,12 @@ export function DetailPanel({
   const initialStyle = getInitialStyle();
 
   const handleAttributeUpdate = (field, value) => {
+    let finalValue = value;
+    if (field === 'label') {
+      finalValue = ensureUniqueLabel(value, entities, String(nodeId));
+    }
     // Update through Y.js - Y.js observers will sync to Jotai
-    updateEntityField(String(nodeId), field, value);
+    updateEntityField(String(nodeId), field, finalValue);
   };
 
   return (

@@ -1,12 +1,26 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { FloatingLabelInput } from './FloatingLabelInput';
 import { FloatingLabelSelect } from './FloatingLabelSelect';
 
 export function AttributeForm({ entity, onUpdate, highlightedField, fieldRefs }) {
-  const { getSchemaForType, getEntityStyle } = useSchemaDiscovery();
-  const schema = getSchemaForType(entity.type_name);
+  const { getSchemaForType, getEntityStyle, getFormAttributes } = useSchemaDiscovery();
+  const allAttributes = getSchemaForType(entity.type_name);
+  const formAttributeNames = getFormAttributes(entity.type_name);
   const bgColor = getEntityStyle(entity.type_name).bg_color;
+
+  // If form_attributes is declared, filter and order fields accordingly.
+  // Otherwise show all attributes (backwards-compatible default).
+  const schema = useMemo(() => {
+    if (!formAttributeNames || !Array.isArray(formAttributeNames)) {
+      return allAttributes;
+    }
+
+    const attrByName = new Map(allAttributes.map((attr) => [attr.name, attr]));
+    return formAttributeNames
+      .map((name) => attrByName.get(name))
+      .filter(Boolean);
+  }, [allAttributes, formAttributeNames]);
 
   const normalizeFieldValue = useCallback((field, value) => {
     const fieldType = field.type ?? field.value_type ?? 'string';

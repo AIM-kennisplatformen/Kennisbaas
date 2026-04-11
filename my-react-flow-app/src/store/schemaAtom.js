@@ -3,16 +3,46 @@ import { loadable } from 'jotai/utils';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 
+export const activeTeamSlugAtom = atom(null);
+
 export const DEFAULT_SCHEMA_STYLE = {
   icon: '🛸',
   color: '#607D8B',
   bg_color: '#ECEFF1',
 };
 
-// Async atom that fetches schema once.
-export const schemaAtom = atom(async () => {
+export const schemaCatalogAtom = atom(async () => {
   try {
-    const res = await fetch(`${BACKEND_URL}/schema/concept-types`);
+    const res = await fetch(`${BACKEND_URL}/schema/catalog`);
+    if (!res.ok) {
+      throw new Error(`Schema catalog fetch failed: ${res.status}`);
+    }
+
+    const payload = await res.json();
+    return payload.schemas || [];
+  } catch (err) {
+    console.error('Failed to fetch schema catalog:', err);
+    throw err;
+  }
+});
+
+export const schemaCatalogLoadableAtom = loadable(schemaCatalogAtom);
+
+// Async atom that fetches the active team's schema.
+export const schemaAtom = atom(async (get) => {
+  const teamSlug = get(activeTeamSlugAtom);
+
+  if (!teamSlug) {
+    return {
+      schema_name: null,
+      concept_types: [],
+      arrow_types: [],
+      base_attributes: [],
+    };
+  }
+
+  try {
+    const res = await fetch(`${BACKEND_URL}/schema/teams/${encodeURIComponent(teamSlug)}/concept-types`);
     if (!res.ok) {
       throw new Error(`Schema fetch failed: ${res.status}`);
     }
@@ -56,6 +86,34 @@ export function getAttributesFromSchema(schema, typeName) {
 
   const conceptType = schema.concept_types?.find((type) => type.type_name === typeName);
   return conceptType?.attributes || [];
+}
+
+/**
+ * Get the form_attributes list for a given type.
+ * Returns the ordered list of field names to show in the form,
+ * or null if not specified (meaning: show all attributes).
+ */
+export function getFormAttributesFromSchema(schema, typeName) {
+  if (!schema || !typeName) {
+    return null;
+  }
+
+  const conceptType = schema.concept_types?.find((type) => type.type_name === typeName);
+  return conceptType?.form_attributes ?? null;
+}
+
+/**
+ * Get the needed_attributes list for a given type.
+ * Returns the list of field names that must be filled for the entity
+ * to count as "finished", or null if not specified.
+ */
+export function getNeededAttributesFromSchema(schema, typeName) {
+  if (!schema || !typeName) {
+    return null;
+  }
+
+  const conceptType = schema.concept_types?.find((type) => type.type_name === typeName);
+  return conceptType?.needed_attributes ?? null;
 }
 
 export function getBaseAttributesFromSchema(schema) {

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, get_args
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 from type_bridge import Boolean, DateTime, Double, Integer, String
 
 from app.models.graph_base import Arrow, Concept
@@ -10,7 +10,10 @@ from app.models.registry import (
     get_all_arrow_classes,
     get_all_concept_classes,
     introspect_concept_type,
+    list_schema_catalog,
+    require_schema_definition,
 )
+from app.services.team_registry import team_registry_service
 
 
 router = APIRouter(prefix="/schema", tags=["schema"])
@@ -38,12 +41,38 @@ ARROW_EXCLUDED_FIELDS = {
 OPTIONAL_ARROW_FIELDS = {"description"}
 
 
+@router.get("/catalog")
+async def get_schema_catalog() -> dict[str, list[dict[str, str]]]:
+    return {"schemas": list_schema_catalog()}
+
+
 @router.get("/concept-types")
-async def get_concept_types() -> dict[str, list[dict[str, Any]]]:
-    """Return the full introspectable schema for the frontend."""
+async def get_concept_types(schema_name: str) -> dict[str, Any]:
+    """Return the full introspectable schema for a specific domain schema."""
+
+    return _build_schema_payload(schema_name)
+
+
+@router.get("/teams/{team_slug}/concept-types")
+async def get_team_concept_types(team_slug: str) -> dict[str, Any]:
+    """Return the introspectable schema allowed for a specific team."""
+
+    try:
+        team = team_registry_service.require_team(team_slug)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+    return _build_schema_payload(team.schema_name)
+
+
+def _build_schema_payload(schema_name: str) -> dict[str, Any]:
+    schema_definition = require_schema_definition(schema_name)
 
     concept_types = []
-    for cls in get_all_concept_classes():
+    for cls in get_all_concept_classes(schema_definition.schema_name):
         type_info = introspect_concept_type(cls)
         type_info["attributes"] = [
             {
@@ -54,9 +83,13 @@ async def get_concept_types() -> dict[str, list[dict[str, Any]]]:
         ]
         concept_types.append(type_info)
 
-    arrow_types = [_introspect_arrow_type(cls) for cls in get_all_arrow_classes()]
+    arrow_types = [
+        _introspect_arrow_type(cls)
+        for cls in get_all_arrow_classes(schema_definition.schema_name)
+    ]
 
     return {
+        "schema_name": schema_definition.schema_name,
         "concept_types": concept_types,
         "arrow_types": arrow_types,
         "base_attributes": _introspect_base_attributes(),
@@ -78,14 +111,19 @@ def _introspect_base_attributes() -> list[dict[str, Any]]:
     for field_name in BASE_ATTRIBUTE_NAMES:
         field_type = annotations[field_name]
         resolved_type, is_optional = _unwrap_optional(field_type)
-        base_attributes.append(
-            {
-                "name": field_name,
-                "value_type": _resolve_value_type(resolved_type),
-                "required": not is_optional,
-                "label": _field_name_to_label(field_name),
-            }
-        )
+        attr_descriptor = {
+            "name": field_name,
+            "value_type": _resolve_value_type(resolved_type),
+            "required": not is_optional,
+            "label": _field_name_to_label(field_name),
+        }
+
+        # Include enum options if the attribute type declares them
+        resolved_options = getattr(resolved_type, "options", None)
+        if resolved_options and isinstance(resolved_options, (list, tuple)):
+            attr_descriptor["options"] = list(resolved_options)
+
+        base_attributes.append(attr_descriptor)
 
     return base_attributes
 

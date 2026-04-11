@@ -7,6 +7,7 @@ from jose import JWTError, jwt
 from jose.exceptions import ExpiredSignatureError
 
 from app.config import get_settings
+from app.models.registry import get_schema_definition, normalize_schema_name
 
 
 ALGORITHM = "HS256"
@@ -31,7 +32,7 @@ def normalize_team_slug(value: str) -> str:
     return slug.strip("-")
 
 
-def create_access_token(username: str, team_slug: str) -> str:
+def create_access_token(username: str, team_slug: str, schema_name: str) -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     expires_at = now + timedelta(days=settings.jwt_expiration_days)
@@ -39,6 +40,7 @@ def create_access_token(username: str, team_slug: str) -> str:
     payload = {
         "username": username,
         "team_slug": team_slug,
+        "schema_name": schema_name,
         "iat": int(now.timestamp()),
         "exp": int(expires_at.timestamp()),
     }
@@ -58,6 +60,7 @@ def decode_access_token(token: str) -> dict[str, str]:
 
     username = normalize_username(str(payload.get("username", "")))
     team_slug = normalize_team_slug(str(payload.get("team_slug", "")))
+    schema_name = normalize_schema_name(str(payload.get("schema_name", "")))
 
     if not username:
         raise TokenValidationError("Token is missing the username claim.", "INVALID_USERNAME_CLAIM")
@@ -65,7 +68,11 @@ def decode_access_token(token: str) -> dict[str, str]:
     if not team_slug:
         raise TokenValidationError("Token is missing the team claim.", "INVALID_TEAM_CLAIM")
 
+    if not schema_name or get_schema_definition(schema_name) is None:
+        raise TokenValidationError("Token is missing the schema claim.", "INVALID_SCHEMA_CLAIM")
+
     return {
         "username": username,
         "team_slug": team_slug,
+        "schema_name": schema_name,
     }

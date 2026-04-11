@@ -1,9 +1,23 @@
-import { getAttributesFromSchema } from '../store/schemaAtom';
+import {
+  getAttributesFromSchema,
+  getNeededAttributesFromSchema,
+} from '../store/schemaAtom';
 
 const DEFAULT_UNIDENTIFIED_TYPE = 'unidentified_flying_concept';
 
 /**
  * Validates a node/entity and returns an array of validation issues.
+ *
+ * Structural checks (always applied):
+ * - type_name must be set and not the generic unidentified placeholder.
+ * - label must be non-empty and free of placeholder markers.
+ *
+ * Schema-driven checks:
+ * - If the schema declares `needed_attributes` for this entity's type,
+ *   each listed field must have a non-empty value.
+ * - If `needed_attributes` is not declared, falls back to checking
+ *   schema-required fields (backwards-compatible).
+ *
  * @param {Object} entity - The entity to validate
  * @param {Object | null} schema - Optional discovered backend schema
  * @returns {Array} Array of issue objects with field, label, message, and severity
@@ -15,7 +29,9 @@ export function validateNode(entity, schema = null) {
 
   const issues = [];
   const entitySchema = getAttributesFromSchema(schema, entity.type_name);
-  
+
+  // ── Structural checks (domain-independent) ────────────────────
+
   // Check type - missing or generic unidentified type is considered incomplete.
   if (!entity.type_name || entity.type_name === DEFAULT_UNIDENTIFIED_TYPE) {
     issues.push({
@@ -25,7 +41,7 @@ export function validateNode(entity, schema = null) {
       severity: 'warning'
     });
   }
-  
+
   // Check label - missing or contains placeholder markers.
   if (!entity.label || entity.label.includes('????')) {
     issues.push({
@@ -35,31 +51,45 @@ export function validateNode(entity, schema = null) {
       severity: 'error'
     });
   }
-  
-  // Check required attributes based on discovered schema.
-  const requiredFields = entitySchema.filter((field) => field.required);
-  requiredFields.forEach(field => {
-    const value = entity[field.name];
-    if (value === null || value === undefined || value === '') {
-      issues.push({
-        field: field.name,
-        label: field.label,
-        message: `${field.label} is required`,
-        severity: 'error'
-      });
+
+  // ── Schema-driven "needed" checks ─────────────────────────────
+
+  const neededNames = getNeededAttributesFromSchema(schema, entity.type_name);
+
+  if (neededNames && Array.isArray(neededNames)) {
+    // Build a lookup for attribute metadata (labels, etc.)
+    const attrByName = new Map(entitySchema.map((a) => [a.name, a]));
+
+    for (const fieldName of neededNames) {
+      const value = entity[fieldName];
+      if (value === null || value === undefined || value === '') {
+        const meta = attrByName.get(fieldName);
+        const fieldLabel = meta?.label ?? fieldName.replace(/_/g, ' ');
+        issues.push({
+          field: fieldName,
+          label: fieldLabel,
+          message: `${fieldLabel} is needed`,
+          severity: 'warning',
+        });
+      }
     }
-  });
-  
-  // Check description - empty or undefined
-  if (!entity.description || entity.description.trim() === '') {
-    issues.push({
-      field: 'description',
-      label: 'Description',
-      message: 'Description is empty',
-      severity: 'warning'
+  } else {
+    // Fallback: check schema-required fields when needed_attributes
+    // is not declared for this type.
+    const requiredFields = entitySchema.filter((field) => field.required);
+    requiredFields.forEach((field) => {
+      const value = entity[field.name];
+      if (value === null || value === undefined || value === '') {
+        issues.push({
+          field: field.name,
+          label: field.label,
+          message: `${field.label} is required`,
+          severity: 'error',
+        });
+      }
     });
   }
-  
+
   return issues;
 }
 

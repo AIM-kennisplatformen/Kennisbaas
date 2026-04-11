@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -8,10 +9,18 @@ from type_bridge import Database
 
 from app.models.registry import register_schema
 from app.services.graph_service import GraphService
+from app.services.team_registry import team_registry_service
 from app.services.typedb import typedb_service
 
 
 router = APIRouter()
+
+
+@dataclass
+class TeamDatabaseContext:
+    team_slug: str
+    schema_name: str
+    db: Database
 
 
 class ConceptCreate(BaseModel):
@@ -60,15 +69,27 @@ class WikiBulkRequest(BaseModel):
 
 
 def get_team_db(team_slug: str):
-    """Return a TypeBridge database connection scoped to the team's database."""
+    """Return a schema-aware TypeBridge database connection for a team."""
 
     try:
-        db_name = typedb_service.ensure_database(team_slug)
+        team = team_registry_service.require_team(team_slug)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+    try:
+        db_name = typedb_service.ensure_database(team.team_slug)
         address = f"{typedb_service.config.host}:{typedb_service.config.port}"
 
         with Database(address=address, database=db_name) as db:
-            register_schema(db)
-            yield db
+            register_schema(db, team.schema_name)
+            yield TeamDatabaseContext(
+                team_slug=team.team_slug,
+                schema_name=team.schema_name,
+                db=db,
+            )
     except HTTPException:
         raise
     except Exception as exc:
@@ -78,8 +99,8 @@ def get_team_db(team_slug: str):
         ) from exc
 
 
-def get_graph_service(db: Database = Depends(get_team_db)) -> GraphService:
-    return GraphService(db)
+def get_graph_service(context: TeamDatabaseContext = Depends(get_team_db)) -> GraphService:
+    return GraphService(context.db, context.schema_name)
 
 
 def _validation_error(exc: Exception) -> HTTPException:

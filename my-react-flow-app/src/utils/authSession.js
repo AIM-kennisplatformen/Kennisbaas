@@ -1,6 +1,7 @@
 export const AUTH_TOKEN_STORAGE_KEY = 'kg.auth.token';
 export const AUTH_USERNAME_STORAGE_KEY = 'kg.auth.username';
 export const AUTH_TEAM_STORAGE_KEY = 'kg.auth.teamSlug';
+export const AUTH_SCHEMA_STORAGE_KEY = 'kg.auth.schemaName';
 
 function isBrowser() {
   return typeof window !== 'undefined';
@@ -51,22 +52,24 @@ export function clearStoredAuthToken() {
 
 export function getRememberedAuthIdentity() {
   if (!isBrowser()) {
-    return { username: '', teamSlug: '' };
+    return { username: '', teamSlug: '', schemaName: '' };
   }
 
   return {
     username: window.localStorage.getItem(AUTH_USERNAME_STORAGE_KEY) || '',
     teamSlug: window.localStorage.getItem(AUTH_TEAM_STORAGE_KEY) || '',
+    schemaName: window.localStorage.getItem(AUTH_SCHEMA_STORAGE_KEY) || '',
   };
 }
 
-export function rememberAuthIdentity({ username, teamSlug }) {
+export function rememberAuthIdentity({ username, teamSlug, schemaName }) {
   if (!isBrowser()) {
     return;
   }
 
   window.localStorage.setItem(AUTH_USERNAME_STORAGE_KEY, username);
   window.localStorage.setItem(AUTH_TEAM_STORAGE_KEY, teamSlug);
+  window.localStorage.setItem(AUTH_SCHEMA_STORAGE_KEY, schemaName || '');
 }
 
 export function getStoredAuthSession() {
@@ -86,9 +89,14 @@ export function getStoredAuthSession() {
     ? payload.team_slug.trim()
     : remembered.teamSlug;
 
+  const schemaName = typeof payload.schema_name === 'string' && payload.schema_name.trim().length > 0
+    ? payload.schema_name.trim()
+    : remembered.schemaName;
+
   return {
     token,
     username,
     teamSlug,
+    schemaName,
   };
 }

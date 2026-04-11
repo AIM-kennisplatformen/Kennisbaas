@@ -159,18 +159,18 @@ export function CustomNode({ id, data, isConnectable, selected }) {
           {/* First child: Drag Handle - fixed width */}
           <div
             data-testid="node-drag-handle"
-            className="group/handle flex items-center justify-center cursor-move hover:brightness-[0.85] transition-[filter] duration-200 w-6 shrink-0"
+            className="group/handle flex items-center justify-center cursor-move hover:brightness-[0.85] transition-[filter] duration-200 w-8 shrink-0"
             style={{
               background,
               borderTopLeftRadius: data.borderRadius || '3px',
               borderBottomLeftRadius: data.borderRadius || '3px',
             }}
           >
-            <div className="flex flex-col gap-0.5">
-              <div className="w-[3px] h-[3px] bg-black/30 rounded-full transition-[width] duration-500 ease-in-out group-hover/handle:w-[15px]" />
-              <div className="w-[3px] h-[3px] bg-black/30 rounded-full transition-[width] duration-500 ease-in-out group-hover/handle:w-[15px]" />
-              <div className="w-[3px] h-[3px] bg-black/30 rounded-full transition-[width] duration-500 ease-in-out group-hover/handle:w-[15px]" />
-            </div>
+            {data.icon ? (
+              <span className="text-sm select-none" style={{ opacity: 0.7 }}>
+                {data.icon}
+              </span>
+            ) : null}
           </div>
 
           {/* Second child: Content - takes remaining space */}

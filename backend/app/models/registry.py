@@ -1,53 +1,120 @@
+from dataclasses import dataclass
 from typing import get_args
 
 from type_bridge import Boolean, DateTime, Double, Integer, SchemaManager, String
 
+from app.models.culinary_domain import Chef, Cuisine, Dish, Restaurant, Technique
 from app.models.graph_base import Arrow, Concept, GenericArrow, UnidentifiedFlyingConcept
 from app.models.music_domain import Band, Genre, Instrument, Musician, Song
 
 
-# All concrete concept types — add new domain types here only
-CONCEPT_TYPES = [Musician, Band, Song, Genre, Instrument, UnidentifiedFlyingConcept]
-ARROW_TYPES = [GenericArrow]
+@dataclass(frozen=True)
+class SchemaDefinition:
+    schema_name: str
+    label: str
+    description: str
+    concept_types: tuple[type[Concept], ...]
+    arrow_types: tuple[type[Arrow], ...]
 
 
-def get_all_concept_classes():
-    """Discover all concrete Concept subclasses."""
+COMMON_CONCEPT_TYPES: tuple[type[Concept], ...] = (UnidentifiedFlyingConcept,)
+COMMON_ARROW_TYPES: tuple[type[Arrow], ...] = (GenericArrow,)
 
-    return CONCEPT_TYPES
+SCHEMA_DEFINITIONS: dict[str, SchemaDefinition] = {
+    "music": SchemaDefinition(
+        schema_name="music",
+        label="Music",
+        description="Musicians, bands, songs, genres, and instruments.",
+        concept_types=(Musician, Band, Song, Genre, Instrument) + COMMON_CONCEPT_TYPES,
+        arrow_types=COMMON_ARROW_TYPES,
+    ),
+    "culinary": SchemaDefinition(
+        schema_name="culinary",
+        label="Culinary",
+        description="Chefs, restaurants, dishes, cuisines, and techniques.",
+        concept_types=(Chef, Restaurant, Cuisine, Technique, Dish) + COMMON_CONCEPT_TYPES,
+        arrow_types=COMMON_ARROW_TYPES,
+    ),
+}
 
 
-def get_all_arrow_classes():
-    """Discover all concrete Arrow subclasses."""
+def normalize_schema_name(schema_name: str | None) -> str | None:
+    if schema_name is None:
+        return None
 
-    return ARROW_TYPES
+    normalized = schema_name.strip().lower()
+    return normalized or None
 
 
-def get_concept_class_by_name(type_name: str):
-    """Look up a concrete concept class by its TypeDB name."""
+def list_schema_catalog() -> list[dict[str, str]]:
+    return [
+        {
+            "schema_name": definition.schema_name,
+            "label": definition.label,
+            "description": definition.description,
+        }
+        for definition in SCHEMA_DEFINITIONS.values()
+    ]
 
-    for cls in CONCEPT_TYPES:
+
+def get_schema_definition(schema_name: str | None) -> SchemaDefinition | None:
+    normalized = normalize_schema_name(schema_name)
+    if normalized is None:
+        return None
+    return SCHEMA_DEFINITIONS.get(normalized)
+
+
+def require_schema_definition(schema_name: str) -> SchemaDefinition:
+    definition = get_schema_definition(schema_name)
+    if definition is None:
+        raise ValueError(f"Unknown schema '{schema_name}'")
+    return definition
+
+
+def get_all_concept_classes(schema_name: str):
+    """Discover all concrete Concept subclasses for a named schema."""
+
+    return list(require_schema_definition(schema_name).concept_types)
+
+
+def get_all_arrow_classes(schema_name: str):
+    """Discover all concrete Arrow subclasses for a named schema."""
+
+    return list(require_schema_definition(schema_name).arrow_types)
+
+
+def get_concept_class_by_name(type_name: str, schema_name: str):
+    """Look up a concrete concept class by its TypeDB name within a schema."""
+
+    for cls in get_all_concept_classes(schema_name):
         if cls.flags.name == type_name:
             return cls
     return None
 
 
-def validate_registry():
-    """Fail fast if any registered type is missing display_meta."""
+def validate_registry(schema_name: str):
+    """Fail fast if any registered concept type is missing display_meta."""
 
-    for cls in CONCEPT_TYPES:
+    for cls in get_all_concept_classes(schema_name):
         if not hasattr(cls, "display_meta"):
             raise ValueError(f"Concept type {cls.__name__} missing display_meta")
 
 
-def register_schema(db):
-    """Register all models with TypeBridge and sync schema."""
+def register_schema(db, schema_name: str):
+    """Register a specific domain schema with TypeBridge and sync it."""
 
-    validate_registry()
+    schema_definition = require_schema_definition(schema_name)
+    validate_registry(schema_name)
     schema = SchemaManager(db)
-    schema.register(Concept, Arrow, *ARROW_TYPES, *CONCEPT_TYPES)
+    schema.register(Concept, Arrow, *schema_definition.arrow_types, *schema_definition.concept_types)
     schema.sync_schema(skip_if_exists=True)
     return schema
+
+
+# Fields that are internal metadata and should be excluded from attribute introspection.
+_INTROSPECTION_SKIP_FIELDS = frozenset(
+    {"flags", "display_meta", "form_attributes", "needed_attributes"}
+)
 
 
 def introspect_concept_type(cls):
@@ -58,6 +125,8 @@ def introspect_concept_type(cls):
             "type_name": "musician",
             "parent": "concept",
             "display": {"icon": "👤", "color": "#4CAF50", "bg_color": "#E8F5E9"},
+            "form_attributes": ["birth_year", "birth_place", ...],
+            "needed_attributes": ["birth_year", "birth_place"],
             "attributes": [
                 {"name": "birth_year", "value_type": "integer", "required": false},
                 ...
@@ -75,30 +144,46 @@ def introspect_concept_type(cls):
 
     attrs = []
     for field_name, field_type in own_annotations.items():
-        if field_name in ("flags", "display_meta"):
+        if field_name in _INTROSPECTION_SKIP_FIELDS:
             continue
 
         resolved_type, is_optional = _unwrap_optional(field_type)
         value_type = _resolve_value_type(resolved_type)
-        attrs.append(
-            {
-                "name": field_name,
-                "value_type": value_type,
-                "required": not is_optional,
-            }
-        )
+        attr_descriptor = {
+            "name": field_name,
+            "value_type": value_type,
+            "required": not is_optional,
+        }
+
+        # Include enum options if the attribute type declares them
+        resolved_options = getattr(resolved_type, "options", None)
+        if resolved_options and isinstance(resolved_options, (list, tuple)):
+            attr_descriptor["options"] = list(resolved_options)
+
+        attrs.append(attr_descriptor)
 
     display = None
     if hasattr(cls, "display_meta"):
         dm = cls.display_meta
         display = {"icon": dm.icon, "color": dm.color, "bg_color": dm.bg_color}
 
-    return {
+    result = {
         "type_name": cls.flags.name,
         "parent": "concept",
         "display": display,
         "attributes": attrs,
     }
+
+    # Include form_attributes and needed_attributes if declared on the class.
+    form_attrs = getattr(cls, "form_attributes", None)
+    if form_attrs and isinstance(form_attrs, (list, tuple)):
+        result["form_attributes"] = list(form_attrs)
+
+    needed_attrs = getattr(cls, "needed_attributes", None)
+    if needed_attrs and isinstance(needed_attrs, (list, tuple)):
+        result["needed_attributes"] = list(needed_attrs)
+
+    return result
 
 
 def _unwrap_optional(field_type):

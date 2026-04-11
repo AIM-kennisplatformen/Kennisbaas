@@ -3,7 +3,7 @@ import { ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow } from '@x
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import '@xyflow/react/dist/style.css';
 import './App.css';
-import { Provider, useAtomValue } from 'jotai';
+import { Provider, useAtomValue, useSetAtom } from 'jotai';
 import { Button } from './components/ui/button';
 import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
@@ -15,6 +15,7 @@ import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
+import { activeTeamSlugAtom, schemaCatalogLoadableAtom } from './store/schemaAtom';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
 import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
@@ -852,7 +853,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         justifyContent: 'space-between'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <h1 style={{ margin: 0, fontSize: '20px' }}>Music Knowledge Graph</h1>
+          <h1 style={{ margin: 0, fontSize: '20px' }}>{teamSlug} | Kennisbaas v0.5</h1>
           {nodes.length > 0 && (
             <span style={{ fontSize: '14px' }}>
               {nodes.length} entities • {edges.length} relationships
@@ -908,22 +909,6 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           proOptions={{ hideAttribution: true }}
         />
       </div>
-      {/* Footer - hidden but preserved for future use */}
-      <div style={{
-        padding: '10px',
-        background: '#333',
-        color: 'white',
-        fontSize: '12px',
-        display: 'none', // Hidden
-        gap: '20px'
-      }}>
-        <span>👤 Musician</span>
-        <span>👥 Collaborators</span>
-        <span>🎸 Bands</span>
-        <span>🎵 Songs</span>
-        <span>🎹 Instruments</span>
-        <span>🎼 Genres</span>
-      </div>
     </div>
   );
 }
@@ -944,6 +929,9 @@ function getAuthErrorMessage(error) {
 async function loginWithBackend(displayName, teamName) {
   const username = displayName.trim();
   const teamSlug = normalizeTeamSlug(teamName);
+  const schemaName = arguments.length > 2 && typeof arguments[2] === 'string'
+    ? arguments[2].trim().toLowerCase()
+    : '';
 
   if (!username) {
     throw new Error('Display name is required.');
@@ -961,6 +949,7 @@ async function loginWithBackend(displayName, teamName) {
     body: JSON.stringify({
       username,
       team_slug: teamSlug,
+      schema_name: schemaName || null,
     }),
   });
 
@@ -974,26 +963,45 @@ async function loginWithBackend(displayName, teamName) {
     token: payload.token,
     username: payload.username || username,
     teamSlug: payload.team_slug || teamSlug,
+    schemaName: payload.schema_name || schemaName,
   };
 }
 
 function TeamRoom() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
+  const schemaCatalogResult = useAtomValue(schemaCatalogLoadableAtom);
   const [authSession, setAuthSession] = useState(() => getStoredAuthSession());
   const [authError, setAuthError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const remembered = getRememberedAuthIdentity();
+  const schemaOptions = useMemo(
+    () => (schemaCatalogResult.state === 'hasData' ? schemaCatalogResult.data : []),
+    [schemaCatalogResult],
+  );
 
-  const handleSubmit = useCallback(async ({ displayName, teamName }) => {
+  useEffect(() => {
+    setActiveTeamSlug(slug || null);
+
+    return () => {
+      setActiveTeamSlug(null);
+    };
+  }, [setActiveTeamSlug, slug]);
+
+  const handleSubmit = useCallback(async ({ displayName, teamName, schemaName }) => {
     setSubmitting(true);
     setAuthError('');
 
     try {
-      const session = await loginWithBackend(displayName, teamName);
+      const session = await loginWithBackend(displayName, teamName, schemaName);
       setStoredAuthToken(session.token);
-      rememberAuthIdentity({ username: session.username, teamSlug: session.teamSlug });
+      rememberAuthIdentity({
+        username: session.username,
+        teamSlug: session.teamSlug,
+        schemaName: session.schemaName,
+      });
       setAuthSession(session);
       navigate(`/team/${encodeURIComponent(session.teamSlug)}`, {
         replace: session.teamSlug !== slug,
@@ -1028,6 +1036,8 @@ function TeamRoom() {
       <AuthScreen
         initialDisplayName={remembered.username}
         initialTeamName={remembered.teamSlug || slug}
+        initialSchemaName={remembered.schemaName}
+        schemaOptions={schemaOptions}
         submitting={submitting}
         error={authError}
         onSubmit={handleSubmit}
@@ -1055,19 +1065,33 @@ function TeamRoom() {
 
 function RootAuthPage() {
   const navigate = useNavigate();
+  const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
+  const schemaCatalogResult = useAtomValue(schemaCatalogLoadableAtom);
   const remembered = getRememberedAuthIdentity();
   const existingSession = getStoredAuthSession();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const schemaOptions = useMemo(
+    () => (schemaCatalogResult.state === 'hasData' ? schemaCatalogResult.data : []),
+    [schemaCatalogResult],
+  );
 
-  const handleSubmit = useCallback(async ({ displayName, teamName }) => {
+  useEffect(() => {
+    setActiveTeamSlug(null);
+  }, [setActiveTeamSlug]);
+
+  const handleSubmit = useCallback(async ({ displayName, teamName, schemaName }) => {
     setSubmitting(true);
     setError('');
 
     try {
-      const session = await loginWithBackend(displayName, teamName);
+      const session = await loginWithBackend(displayName, teamName, schemaName);
       setStoredAuthToken(session.token);
-      rememberAuthIdentity({ username: session.username, teamSlug: session.teamSlug });
+      rememberAuthIdentity({
+        username: session.username,
+        teamSlug: session.teamSlug,
+        schemaName: session.schemaName,
+      });
       navigate(`/team/${encodeURIComponent(session.teamSlug)}`, { replace: true });
     } catch (loginError) {
       clearStoredAuthToken();
@@ -1085,6 +1109,8 @@ function RootAuthPage() {
     <AuthScreen
       initialDisplayName={remembered.username}
       initialTeamName={remembered.teamSlug}
+      initialSchemaName={remembered.schemaName}
+      schemaOptions={schemaOptions}
       submitting={submitting}
       error={error}
       onSubmit={handleSubmit}

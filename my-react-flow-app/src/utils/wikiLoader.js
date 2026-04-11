@@ -54,13 +54,5 @@ export function getNodeTitle(node) {
     return 'Unknown';
   }
 
-  let title = node.data.label;
-
-  // Remove emoji
-  title = title.replace(/^[^\w\s]+\s*/, '').trim();
-
-  // Remove year in parentheses
-  title = title.replace(/\s*\([^)]*\)$/, '').trim();
-
-  return title;
+  return node.data.label.trim();
 }

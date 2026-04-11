@@ -3,6 +3,8 @@ import { useAtomValue } from 'jotai';
 import {
   getAttributesFromSchema,
   getBaseAttributesFromSchema,
+  getFormAttributesFromSchema,
+  getNeededAttributesFromSchema,
   getStyleFromSchema,
   schemaLoadableAtom,
 } from '../store/schemaAtom';
@@ -34,6 +36,14 @@ export function useSchemaDiscovery() {
     return getBaseAttributesFromSchema(schema);
   }, [schema]);
 
+  const getFormAttributes = useCallback((typeName) => {
+    return getFormAttributesFromSchema(schema, typeName);
+  }, [schema]);
+
+  const getNeededAttributes = useCallback((typeName) => {
+    return getNeededAttributesFromSchema(schema, typeName);
+  }, [schema]);
+
   return useMemo(() => ({
     schema,
     loading,
@@ -42,5 +52,7 @@ export function useSchemaDiscovery() {
     getEntityStyle,
     getAvailableTypes,
     getBaseAttributes,
-  }), [error, getAvailableTypes, getBaseAttributes, getEntityStyle, getSchemaForType, loading, schema]);
+    getFormAttributes,
+    getNeededAttributes,
+  }), [error, getAvailableTypes, getBaseAttributes, getEntityStyle, getFormAttributes, getNeededAttributes, getSchemaForType, loading, schema]);
 }

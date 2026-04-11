@@ -49,7 +49,8 @@ class MembersCount(Integer):
 
 
 class BandStatus(String):
-    pass
+    """Current status of the band."""
+    options = ["active", "disbanded", "on hiatus"]
 
 
 class ReleaseYear(Integer):
@@ -101,7 +102,8 @@ class PopularityPeak(String):
 
 
 class InstrumentCategory(String):
-    pass
+    """Family/category of the instrument."""
+    options = ["string", "wind", "brass", "percussion", "keyboard", "electronic"]
 
 
 class OriginRegion(String):
@@ -117,7 +119,8 @@ class InstrumentRange(String):
 
 
 class Difficulty(String):
-    pass
+    """Playing difficulty level."""
+    options = ["beginner", "intermediate", "advanced", "virtuoso"]
 
 
 # ── Concrete Entity Types ────────────────────────────────────────
@@ -128,6 +131,13 @@ class Musician(Concept):
     display_meta: ClassVar[DisplayMeta] = DisplayMeta(
         icon="👤", color="#4CAF50", bg_color="#E8F5E9"
     )
+
+    # Attributes shown in the detail-panel form (order matters)
+    form_attributes: ClassVar[list[str]] = [
+        "birth_year", "death_year", "birth_place", "real_name", "active_years",
+    ]
+    # Subset that must be filled for the entity to count as "finished"
+    needed_attributes: ClassVar[list[str]] = ["birth_year", "birth_place"]
 
     birth_year: BirthYear | None = None
     death_year: DeathYear | None = None
@@ -143,6 +153,11 @@ class Band(Concept):
         icon="🎸", color="#FF5722", bg_color="#FFEBE9"
     )
 
+    form_attributes: ClassVar[list[str]] = [
+        "formed_year", "disbanded_year", "origin", "members_count", "band_status",
+    ]
+    needed_attributes: ClassVar[list[str]] = ["formed_year", "origin"]
+
     formed_year: FormedYear | None = None
     disbanded_year: DisbandedYear | None = None
     origin: Origin | None = None
@@ -156,6 +171,12 @@ class Song(Concept):
     display_meta: ClassVar[DisplayMeta] = DisplayMeta(
         icon="🎵", color="#2196F3", bg_color="#E3F2FD"
     )
+
+    form_attributes: ClassVar[list[str]] = [
+        "release_year", "duration", "album", "composers",
+        "lyrics_excerpt", "recording_location", "chart_position",
+    ]
+    needed_attributes: ClassVar[list[str]] = ["release_year", "album"]
 
     release_year: ReleaseYear | None = None
     duration: Duration | None = None
@@ -172,6 +193,11 @@ class Genre(Concept):
         icon="🎼", color="#9C27B0", bg_color="#F3E5F5"
     )
 
+    form_attributes: ClassVar[list[str]] = [
+        "parent_genre", "emerged_decade", "origins", "characteristics", "popularity_peak",
+    ]
+    needed_attributes: ClassVar[list[str]] = ["parent_genre"]
+
     parent_genre: ParentGenre | None = None
     emerged_decade: EmergedDecade | None = None
     origins: Origins | None = None
@@ -184,6 +210,12 @@ class Instrument(Concept):
     display_meta: ClassVar[DisplayMeta] = DisplayMeta(
         icon="🎹", color="#FF9800", bg_color="#FFF3E0"
     )
+
+    form_attributes: ClassVar[list[str]] = [
+        "instrument_category", "origin_region", "first_appeared",
+        "instrument_range", "difficulty",
+    ]
+    needed_attributes: ClassVar[list[str]] = ["instrument_category"]
 
     instrument_category: InstrumentCategory | None = None
     origin_region: OriginRegion | None = None

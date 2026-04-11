@@ -20,7 +20,7 @@ import App from './App.jsx'
  */
 export const jotaiStore = createStore();
 
-// Function to load music knowledge graph data
+// Function to initialize and render the application
 async function fetchDataAndRender() {
   const root = createRoot(document.getElementById('root'));
 
@@ -35,8 +35,8 @@ async function fetchDataAndRender() {
       backgroundColor: '#f5f5f5'
     }}>
       <div style={{ textAlign: 'center' }}>
-        <h1>Loading Music Knowledge Graph...</h1>
-        <p>Reading example data...</p>
+        <h1>Opening knowledge base…</h1>
+        <p>This may take a moment.</p>
       </div>
     </div>
   );

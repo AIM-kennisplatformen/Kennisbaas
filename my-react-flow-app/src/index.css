@@ -56,7 +56,7 @@
   /* Font Families */
   --font-sans: 'Overpass', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   --font-serif: 'Source Serif 4', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
-  --font-handwritten: 'Shantell Sans', 'Comic Sans MS', cursive;
+  --font-handwritten: 'Courier New', 'Courier', monospace;
   
   /* Theme Variables */
   --radius-sm: calc(var(--radius) - 4px);

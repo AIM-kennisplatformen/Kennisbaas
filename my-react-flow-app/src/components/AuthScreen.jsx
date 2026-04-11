@@ -6,12 +6,15 @@ import { Input } from './ui/input';
 export function AuthScreen({
   initialDisplayName = '',
   initialTeamName = '',
+  initialSchemaName = '',
+  schemaOptions = [],
   submitting = false,
   error = '',
   onSubmit,
 }) {
   const [displayName, setDisplayName] = useState(initialDisplayName);
   const [teamName, setTeamName] = useState(initialTeamName);
+  const [schemaName, setSchemaName] = useState(initialSchemaName);
 
   useEffect(() => {
     setDisplayName(initialDisplayName);
@@ -21,11 +24,15 @@ export function AuthScreen({
     setTeamName(initialTeamName);
   }, [initialTeamName]);
 
+  useEffect(() => {
+    setSchemaName(initialSchemaName);
+  }, [initialSchemaName]);
+
   const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (onSubmit) {
-      await onSubmit({ displayName, teamName });
+      await onSubmit({ displayName, teamName, schemaName });
     }
   };
 
@@ -68,6 +75,29 @@ export function AuthScreen({
               value={teamName}
               onChange={(event) => setTeamName(event.target.value)}
             />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-slate-700" htmlFor="auth-schema-input">
+              Schema
+            </label>
+            <select
+              id="auth-schema-input"
+              data-testid="auth-schema-input"
+              value={schemaName}
+              onChange={(event) => setSchemaName(event.target.value)}
+              className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-slate-400 focus-visible:ring-[3px] focus-visible:ring-slate-200"
+            >
+              <option value="">Use existing team schema</option>
+              {schemaOptions.map((option) => (
+                <option key={option.schema_name} value={option.schema_name}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-slate-500">
+              Required when creating a new knowledge base. Existing teams keep their original schema.
+            </p>
           </div>
 
           {error ? (

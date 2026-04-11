@@ -141,13 +141,14 @@ class GraphService:
     - TypeDB iid: internal-only, never exposed
     """
 
-    def __init__(self, db: Any):
+    def __init__(self, db: Any, schema_name: str):
         self.db = db
+        self.schema_name = schema_name
 
     def _all_concept_entities(self) -> list[Concept]:
         logger.info("GraphService._all_concept_entities: loading concepts via TypeBridge managers")
         concepts: list[Concept] = []
-        for concept_cls in get_all_concept_classes():
+        for concept_cls in get_all_concept_classes(self.schema_name):
             concept_type_name = getattr(concept_cls.flags, "name", concept_cls.__name__)
             logger.debug(
                 "GraphService._all_concept_entities: querying concept class=%s via manager.all()",
@@ -178,7 +179,7 @@ class GraphService:
     def _all_arrow_entities(self) -> list[Arrow]:
         logger.info("GraphService._all_arrow_entities: loading arrows via TypeBridge managers")
         arrows: list[Arrow] = []
-        for arrow_cls in get_all_arrow_classes():
+        for arrow_cls in get_all_arrow_classes(self.schema_name):
             arrow_type_name = getattr(arrow_cls.flags, "name", arrow_cls.__name__)
             logger.debug(
                 "GraphService._all_arrow_entities: querying arrow class=%s via manager.all()",
@@ -225,9 +226,13 @@ class GraphService:
         instead of inserted, preventing duplicate-key violations.
         """
 
-        concept_cls = get_concept_class_by_name(type_name)
+        concept_cls = get_concept_class_by_name(type_name, self.schema_name)
         extra_attributes = dict(attributes or {})
         if concept_cls is None:
+            if type_name and type_name != UnidentifiedFlyingConcept.flags.name:
+                raise ValueError(
+                    f"Concept type '{type_name}' is not allowed for schema '{self.schema_name}'"
+                )
             concept_cls = UnidentifiedFlyingConcept
             extra_attributes = {}
 
@@ -722,14 +727,14 @@ class GraphService:
         return wrapped
 
     def _get_concept_entity(self, concept_uuid: str) -> Concept | None:
-        for concept_cls in get_all_concept_classes():
+        for concept_cls in get_all_concept_classes(self.schema_name):
             concept = concept_cls.manager(self.db).filter(concept_uuid=ConceptUuid(concept_uuid)).first()
             if concept is not None:
                 return concept
         return None
 
     def _get_arrow_entity(self, arrow_uuid: str) -> Arrow | None:
-        for arrow_cls in get_all_arrow_classes():
+        for arrow_cls in get_all_arrow_classes(self.schema_name):
             arrow_type_name = getattr(arrow_cls.flags, "name", arrow_cls.__name__)
             logger.debug(
                 "GraphService._get_arrow_entity: querying arrow class=%s for arrow_uuid=%s",
