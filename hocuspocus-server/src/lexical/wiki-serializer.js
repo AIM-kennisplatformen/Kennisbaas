@@ -198,3 +198,82 @@ export function yDocToMarkdown(ydoc, rootName) {
 
   return markdown;
 }
+
+// ---------------------------------------------------------------------------
+// Wiki-emptiness helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns `true` if the markdown string contains at least one visible
+ * (non-whitespace) character after all markdown formatting is stripped.
+ *
+ * Handles `null`, `undefined`, `''`, whitespace-only, and structure-only
+ * markdown (e.g. `"# \n\n---\n\n"`) correctly — all return `false`.
+ *
+ * @param {string | null | undefined} markdown
+ * @returns {boolean}
+ */
+export function markdownHasVisibleText(markdown) {
+  if (!markdown || typeof markdown !== 'string') {
+    return false;
+  }
+
+  const stripped = markdown
+    // Remove images before links so ![alt](url) doesn't leave "alt"
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    // Remove links but keep their text: [text](url) → text
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    // Remove HTML tags
+    .replace(/<[^>]+>/g, '')
+    // Remove code fences (``` ... ```)
+    .replace(/```[\s\S]*?```/g, '')
+    // Remove inline code backticks but keep their content
+    .replace(/`([^`]*)`/g, '$1')
+    // Remove heading markers
+    .replace(/^#{1,6}\s*/gm, '')
+    // Remove blockquote markers
+    .replace(/^>\s*/gm, '')
+    // Remove horizontal rules (---, ***, ___)
+    .replace(/^[-*_]{3,}\s*$/gm, '')
+    // Remove bold/italic markers (**, __, *, _)
+    .replace(/(\*{1,3}|_{1,3})/g, '')
+    // Remove unordered list markers (-, *, +)
+    .replace(/^[\s]*[-*+]\s+/gm, '')
+    // Remove ordered list markers (1., 2., etc.)
+    .replace(/^[\s]*\d+\.\s+/gm, '')
+    // Remove strikethrough
+    .replace(/~~(.*?)~~/g, '$1');
+
+  return stripped.trim().length > 0;
+}
+
+/**
+ * Returns `true` if the wiki root in the given Y.Doc contains visible text.
+ *
+ * Safe to call at any time — never creates a missing root as a side effect.
+ * Uses `ydoc.share.get()` (read-only lookup) instead of `ydoc.get()`.
+ *
+ * If the root exists and has children, delegates to {@link yDocToMarkdown}
+ * and {@link markdownHasVisibleText} to reuse the Lexical-grounded semantics.
+ *
+ * @param {Y.Doc}  ydoc       The Hocuspocus shared Y.Doc
+ * @param {string} rootName   Root key (e.g. "wiki-root-{uuid}")
+ * @returns {boolean}
+ */
+export function wikiRootHasVisibleText(ydoc, rootName) {
+  const sharedType = ydoc.share.get(rootName);
+
+  // Root doesn't exist at all, or exists but is not an XmlElement
+  if (!sharedType || !(sharedType instanceof Y.XmlElement)) {
+    return false;
+  }
+
+  // Root exists but has no children
+  if (sharedType.length === 0) {
+    return false;
+  }
+
+  // Full Lexical-grounded check: serialize to markdown, then test for visible text
+  const markdown = yDocToMarkdown(ydoc, rootName);
+  return markdownHasVisibleText(markdown);
+}

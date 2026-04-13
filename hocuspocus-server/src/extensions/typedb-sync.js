@@ -1,5 +1,6 @@
 import * as Y from 'yjs';
 import { markdownToYDoc, yDocToMarkdown } from '../lexical/wiki-serializer.js';
+import { markdownHasVisibleText, wikiRootHasVisibleText } from '../lexical/wiki-serializer.js';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 
@@ -62,7 +63,26 @@ export function populateYDocFromGraph(document, concepts = [], arrows = []) {
 
     for (const concept of concepts) {
       const uuid = String(concept.concept_uuid);
-      entitiesMap.set(uuid, concept);
+      const { wiki_content, has_wiki: incomingHasWiki, ...rest } = concept;
+
+      // If wiki_content is present (backend load path), derive from the durable
+      // source of truth.  Otherwise preserve the incoming has_wiki value (seed
+      // path where transformSeedData already computed it).  Default to false.
+      const derivedHasWiki =
+        typeof wiki_content === 'string'
+          ? markdownHasVisibleText(wiki_content)
+          : Boolean(incomingHasWiki);
+
+      const cleaned = { ...rest, has_wiki: derivedHasWiki };
+      console.log('[TypeDB Sync] populateYDocFromGraph wiki projection', {
+        concept_uuid: uuid,
+        label: rest.label ?? null,
+        hadWikiContentField: typeof wiki_content === 'string',
+        wikiContentLength: typeof wiki_content === 'string' ? wiki_content.length : null,
+        incomingHasWiki: incomingHasWiki ?? null,
+        derivedHasWiki: cleaned.has_wiki,
+      });
+      entitiesMap.set(uuid, cleaned);
       entityIdsArray.push([uuid]);
     }
 
@@ -97,6 +117,7 @@ export function extractGraphFromYDoc(document) {
     if (!concept.concept_uuid) {
       concept.concept_uuid = key;
     }
+    delete concept.has_wiki;
 
     concepts.push(concept);
     seenConceptIds.add(key);
@@ -111,6 +132,7 @@ export function extractGraphFromYDoc(document) {
     if (!concept.concept_uuid) {
       concept.concept_uuid = key;
     }
+    delete concept.has_wiki;
 
     concepts.push(concept);
   });
@@ -231,7 +253,7 @@ async function fetchAllWikiContent(teamSlug, conceptUuids) {
   );
 
   return results
-    .filter((r) => r.status === 'fulfilled' && r.value.wiki_content)
+    .filter((r) => r.status === 'fulfilled' && markdownHasVisibleText(r.value.wiki_content))
     .map((r) => r.value);
 }
 
@@ -279,8 +301,13 @@ async function hydrateWikiRoots(document, teamSlug, concepts) {
 /**
  * Serialize all wiki roots in the Y.Doc to markdown and persist to the backend.
  *
- * Scans the wikisMap for registered entities, reads each Y.XmlElement,
- * converts to markdown, and bulk-persists non-empty results.
+ * Scans the wikisMap for registered entities, checks whether a real wiki root
+ * exists in `document.share`, and only serializes + persists entries that have
+ * an actual shared root.  Empty-string results ARE persisted so the backend can
+ * clear wiki content (and set `has_wiki: false`) on reload.
+ *
+ * Registry-only entries (present in wikisMap but without a corresponding
+ * `wiki-root-*` in `document.share`) are skipped entirely.
  *
  * @param {Y.Doc} document     The Hocuspocus shared Y.Doc
  * @param {string} teamSlug
@@ -297,13 +324,20 @@ async function serializeAndPersistWikiRoots(document, teamSlug) {
   for (const [entityId] of wikisMap.entries()) {
     const rootName = `wiki-root-${entityId}`;
 
+    // Only process entries whose actual wiki root exists in the Y.Doc.
+    // Registry-only entries (no shared root) are skipped — they must not
+    // trigger empty-string clears on the backend.
+    const actualRoot = document.share.get(rootName);
+    if (!actualRoot) {
+      continue;
+    }
+
     try {
       const markdown = yDocToMarkdown(document, rootName);
 
-      // Only persist non-empty wiki content
-      if (markdown) {
-        wikis.push({ concept_uuid: entityId, wiki_content: markdown });
-      }
+      // Persist regardless of whether markdown is empty — an empty string
+      // signals that the user cleared all wiki content.
+      wikis.push({ concept_uuid: entityId, wiki_content: markdown });
     } catch (error) {
       console.error(
         `[TypeDB Sync] Failed to serialize wiki for ${entityId}: ${error.message}`,
@@ -317,9 +351,12 @@ async function serializeAndPersistWikiRoots(document, teamSlug) {
 
   try {
     await persistWikiToBackend(teamSlug, wikis);
-    console.log(
-      `[TypeDB Sync] Persisted ${wikis.length} wiki entries for team "${teamSlug}"`,
-    );
+
+    const clearCount = wikis.filter(w => !w.wiki_content).length;
+    const msg = clearCount > 0
+      ? `Persisted ${wikis.length} wiki entries (${clearCount} clear${clearCount !== 1 ? 's' : ''}) for team "${teamSlug}"`
+      : `Persisted ${wikis.length} wiki entries for team "${teamSlug}"`;
+    console.log(`[TypeDB Sync] ${msg}`);
   } catch (error) {
     console.error(
       `[TypeDB Sync] Failed to persist wiki content for "${teamSlug}": ${error.message}`,
@@ -360,6 +397,161 @@ export async function persistWikiToBackend(teamSlug, wikis) {
   return response;
 }
 
+// ---------------------------------------------------------------------------
+// WikiProjectionManager — server-side runtime maintenance of entity.has_wiki
+// ---------------------------------------------------------------------------
+
+const WIKI_PROJECTION_DEBOUNCE_MS = 300;
+const WIKI_ROOT_PREFIX = 'wiki-root-';
+
+/**
+ * Observes Y.Doc mutations and keeps each entity's `has_wiki` boolean in
+ * sync with whether its corresponding wiki root contains visible text.
+ *
+ * Designed to run on the Hocuspocus server so that `has_wiki` is always
+ * authoritative, regardless of which client edited the wiki.
+ */
+class WikiProjectionManager {
+  constructor() {
+    /** @type {Y.Doc | null} */
+    this._document = null;
+    /** @type {NodeJS.Timeout | null} */
+    this._rescanTimer = null;
+    /** @type {(() => void) | null} */
+    this._updateHandler = null;
+  }
+
+  /**
+   * Start observing the document for wiki-root mutations.
+   * @param {Y.Doc} document
+   */
+  attach(document) {
+    this._document = document;
+
+    const existingWikiRoots = [];
+    for (const [name] of document.share.entries()) {
+      if (name.startsWith(WIKI_ROOT_PREFIX)) {
+        existingWikiRoots.push(name);
+      }
+    }
+
+    console.log('[Wiki Projection] attach', {
+      existingWikiRootCount: existingWikiRoots.length,
+      existingWikiRoots,
+      entityCount: document.getMap('entities').size,
+    });
+
+    this._updateHandler = () => {
+      this._scheduleRescan();
+    };
+
+    document.on('update', this._updateHandler);
+    document.on('destroy', () => this.destroy());
+
+    // Kick off an initial rescan so any wiki roots that already exist at
+    // attach-time are evaluated (e.g. after hydrateWikiRoots completes).
+    this._scheduleRescan();
+  }
+
+  /** Debounce rescans so rapid typing doesn't thrash entity writes. */
+  _scheduleRescan() {
+    if (this._rescanTimer) {
+      clearTimeout(this._rescanTimer);
+    }
+
+    this._rescanTimer = setTimeout(() => {
+      this._rescanTimer = null;
+      this._rescanWikiRoots();
+    }, WIKI_PROJECTION_DEBOUNCE_MS);
+  }
+
+  /**
+   * Walk every existing `wiki-root-*` shared type and reconcile the
+   * owning entity's `has_wiki` flag.  Only writes when the value changes.
+   */
+  _rescanWikiRoots() {
+    const document = this._document;
+    if (!document) return;
+
+    const entitiesMap = document.getMap('entities');
+    const wikiRootNames = [];
+
+    for (const [name] of document.share.entries()) {
+      if (name.startsWith(WIKI_ROOT_PREFIX)) {
+        wikiRootNames.push(name);
+      }
+    }
+
+    console.log('[Wiki Projection] rescan start', {
+      wikiRootCount: wikiRootNames.length,
+      entityCount: entitiesMap.size,
+      wikiRootNames,
+    });
+
+    for (const name of wikiRootNames) {
+
+      const entityId = name.slice(WIKI_ROOT_PREFIX.length);
+      if (!entityId) continue;
+
+      const hasWiki = wikiRootHasVisibleText(document, name);
+      const currentEntity = entitiesMap.get(entityId);
+      if (!currentEntity) continue;
+
+      const currentValue = toPlainObject(currentEntity);
+      const currentHasWiki = currentValue.has_wiki;
+      const root = document.share.get(name);
+      const rootString = typeof root?.toString === 'function' ? root.toString() : '';
+
+      console.log('[Wiki Projection] root state', {
+        entityId,
+        rootName: name,
+        label: currentValue.label ?? null,
+        currentHasWiki,
+        derivedHasWiki: hasWiki,
+        rootLength: typeof root?.length === 'number' ? root.length : null,
+        rootStringLength: rootString.length,
+      });
+
+      // Skip downgrading true → false when the root has no children at all
+      // (length === 0).  An empty root means it was just created by the
+      // client-side editor binding and hasn't been populated with content
+      // yet (lazy bootstrap).  A user-cleared root will always have at
+      // least one Lexical paragraph node (length > 0), so the distinction
+      // is reliable.
+      const rootLength = typeof root?.length === 'number' ? root.length : 0;
+      if (!hasWiki && currentHasWiki && rootLength === 0) {
+        console.log(
+          `[Wiki Projection] Skipping ${entityId} true→false (root length 0, likely bootstrapping)`,
+        );
+        continue;
+      }
+
+      // Idempotent — only write when the derived value differs
+      if (currentHasWiki !== hasWiki) {
+        entitiesMap.set(entityId, { ...currentValue, has_wiki: hasWiki });
+        console.log(
+          `[Wiki Projection] Entity ${entityId} has_wiki: ${currentHasWiki} → ${hasWiki}`,
+        );
+      }
+    }
+  }
+
+  /** Tear down listeners and pending timers. */
+  destroy() {
+    if (this._rescanTimer) {
+      clearTimeout(this._rescanTimer);
+      this._rescanTimer = null;
+    }
+
+    if (this._document && this._updateHandler) {
+      this._document.off('update', this._updateHandler);
+    }
+
+    this._document = null;
+    this._updateHandler = null;
+  }
+}
+
 /**
  * Create the TypeDB sync extension for Hocuspocus.
  *
@@ -397,13 +589,19 @@ export function createTypeDBSyncExtension(options = {}) {
               `[TypeDB Sync] Wiki hydration failed for team "${teamSlug}": ${error.message}`,
             );
           });
-
-          return;
+        } else {
+          console.log(`[TypeDB Sync] No structured graph found for team "${teamSlug}"; seed fallback remains enabled`);
         }
-
-        console.log(`[TypeDB Sync] No structured graph found for team "${teamSlug}"; seed fallback remains enabled`);
       } catch (error) {
         console.error(`[TypeDB Sync] Failed to load graph for team "${teamSlug}": ${error.message}`);
+      }
+
+      // Attach the wiki projection manager so that entity.has_wiki stays
+      // in sync with actual wiki-root content for the lifetime of this doc.
+      if (!document.__wikiProjectionManager) {
+        const manager = new WikiProjectionManager();
+        manager.attach(document);
+        document.__wikiProjectionManager = manager;
       }
     },
 

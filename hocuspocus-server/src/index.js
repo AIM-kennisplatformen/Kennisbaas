@@ -16,6 +16,7 @@ import {
   populateYDocFromGraph,
 } from './extensions/typedb-sync.js';
 import { verifyTokenWithBackend } from './extensions/auth.js';
+import { markdownHasVisibleText } from './lexical/wiki-serializer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -81,7 +82,9 @@ function transformSeedData(knowledgeGraph) {
 
     // Collect wiki content separately — it is NOT stored in Y.js entitiesMap.
     // It is persisted directly to TypeDB via the wiki bulk API.
-    if (wiki_content) {
+    const hasVisibleWiki = markdownHasVisibleText(wiki_content);
+
+    if (hasVisibleWiki) {
       wikis.push({ concept_uuid, wiki_content });
     }
 
@@ -92,6 +95,7 @@ function transformSeedData(knowledgeGraph) {
       description,
       position_x: toFiniteNumber(position?.x),
       position_y: toFiniteNumber(position?.y),
+      has_wiki: hasVisibleWiki,
       ...domainAttributes,
     };
   });
@@ -259,6 +263,7 @@ function buildRuntimeConcept(label) {
     description: 'E2E created entity',
     position_x: 100 + Math.random() * 200,
     position_y: 100 + Math.random() * 200,
+    has_wiki: false,
     created_at: now,
     updated_at: now,
   };
