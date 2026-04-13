@@ -17,7 +17,9 @@ from app.models.graph_base import (
     ConceptUuid,
     ConceptWikiContent,
     CreatedAt,
+    FlippedDirection,
     GenericArrow,
+    IsUnplaced,
     PositionX,
     PositionY,
     UnidentifiedFlyingConcept,
@@ -39,6 +41,7 @@ BASE_CONCEPT_FIELDS = {
     "wiki_content": ConceptWikiContent,
     "position_x": PositionX,
     "position_y": PositionY,
+    "is_unplaced": IsUnplaced,
 }
 
 
@@ -94,6 +97,9 @@ def _concept_to_response(concept: Concept) -> dict[str, Any]:
 
     result = concept.to_dict()
     result["type_name"] = type(concept).flags.name
+    # Ensure new boolean fields default to false for backward compatibility
+    if result.get("is_unplaced") is None:
+        result["is_unplaced"] = False
     return result
 
 
@@ -127,6 +133,9 @@ def _arrow_to_response(arrow: Arrow) -> dict[str, Any]:
     result["target_concept_uuid"] = (
         arrow.target.concept_uuid.value if hasattr(arrow.target, "concept_uuid") else str(arrow.target)
     )
+    # Ensure new boolean fields default to false for backward compatibility
+    if result.get("flipped_direction") is None:
+        result["flipped_direction"] = False
     return result
 
 
@@ -219,6 +228,7 @@ class GraphService:
         created_at: datetime | str | None = None,
         updated_at: datetime | str | None = None,
         wiki_content: str | None = None,
+        is_unplaced: bool = False,
     ) -> dict[str, Any]:
         """Create a concept using the appropriate concrete TypeBridge class.
 
@@ -241,11 +251,12 @@ class GraphService:
         if existing is not None:
             # Concept already exists – delegate to update to avoid duplicate key
             updates: dict[str, Any] = {
-                "label": label,
-                "description": description,
-                "position_x": position_x,
-                "position_y": position_y,
-            }
+                    "label": label,
+                    "description": description,
+                    "position_x": position_x,
+                    "position_y": position_y,
+                    "is_unplaced": is_unplaced,
+                }
             if wiki_content is not None:
                 updates["wiki_content"] = wiki_content
             if extra_attributes:
@@ -264,6 +275,7 @@ class GraphService:
             "description": ConceptDescription(description),
             "position_x": PositionX(position_x),
             "position_y": PositionY(position_y),
+            "is_unplaced": IsUnplaced(bool(is_unplaced)),
             "created_at": CreatedAt(created_at_value),
             "updated_at": UpdatedAt(updated_at_value),
         }
@@ -376,6 +388,7 @@ class GraphService:
         description: str,
         created_at: datetime | str | None = None,
         updated_at: datetime | str | None = None,
+        flipped_direction: bool = False,
     ) -> dict[str, Any]:
         """Create a GenericArrow relation between two concepts.
 
@@ -408,6 +421,7 @@ class GraphService:
                 "label_forward": label_forward,
                 "label_backward": label_backward,
                 "description": description,
+                "flipped_direction": flipped_direction,
             })
             assert result is not None, f"update_arrow returned None for existing arrow {arrow_uuid}"
             return result
@@ -423,6 +437,7 @@ class GraphService:
             label_forward=ArrowLabelForward(label_forward),
             label_backward=ArrowLabelBackward(label_backward),
             description=ArrowDescription(description),
+            flipped_direction=FlippedDirection(bool(flipped_direction)),
             created_at=CreatedAt(created_at_value),
             updated_at=UpdatedAt(updated_at_value),
         )
@@ -491,6 +506,7 @@ class GraphService:
             "label_forward": ArrowLabelForward,
             "label_backward": ArrowLabelBackward,
             "description": ArrowDescription,
+            "flipped_direction": FlippedDirection,
         }
 
         for field_name, value in updates.items():
@@ -582,6 +598,7 @@ class GraphService:
                     "wiki_content",
                     "position_x",
                     "position_y",
+                    "is_unplaced",
                     "attributes",
                     "created_at",
                     "updated_at",
@@ -598,6 +615,7 @@ class GraphService:
                     "description": concept_payload.get("description"),
                     "position_x": concept_payload.get("position_x"),
                     "position_y": concept_payload.get("position_y"),
+                    "is_unplaced": concept_payload.get("is_unplaced"),
                 }
                 if wiki_content is not None:
                     updates["wiki_content"] = wiki_content
@@ -617,6 +635,7 @@ class GraphService:
                     created_at=concept_payload.get("created_at"),
                     updated_at=concept_payload.get("updated_at"),
                     wiki_content=wiki_content,
+                    is_unplaced=bool(concept_payload.get("is_unplaced", False)),
                 )
 
         for arrow_payload in arrows:
@@ -643,6 +662,7 @@ class GraphService:
                     "label_forward": arrow_payload.get("label_forward", ""),
                     "label_backward": arrow_payload.get("label_backward", ""),
                     "description": arrow_payload.get("description", ""),
+                    "flipped_direction": arrow_payload.get("flipped_direction", False),
                 })
             else:
                 # Create new arrow
@@ -655,6 +675,7 @@ class GraphService:
                     description=str(arrow_payload.get("description", "")),
                     created_at=arrow_payload.get("created_at"),
                     updated_at=arrow_payload.get("updated_at"),
+                    flipped_direction=bool(arrow_payload.get("flipped_direction", False)),
                 )
 
         for arrow in self._all_arrow_entities():

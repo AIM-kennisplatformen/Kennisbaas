@@ -21,6 +21,7 @@ function normalizeEntityRecord(key, entityData) {
     position_x: Number(entityData.position_x ?? 0),
     position_y: Number(entityData.position_y ?? 0),
     has_wiki: entityData.has_wiki ?? false,
+    is_unplaced: entityData.is_unplaced ?? false,
   };
 }
 
@@ -34,6 +35,7 @@ function normalizeEdgeRecord(key, edgeData) {
     arrow_uuid: String(edgeData.arrow_uuid ?? key),
     source_concept_uuid: String(edgeData.source_concept_uuid ?? ''),
     target_concept_uuid: String(edgeData.target_concept_uuid ?? ''),
+    flipped_direction: edgeData.flipped_direction ?? false,
   };
 }
 

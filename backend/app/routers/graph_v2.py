@@ -30,6 +30,7 @@ class ConceptCreate(BaseModel):
     description: str = ""
     position_x: float = 0.0
     position_y: float = 0.0
+    is_unplaced: bool = False
     attributes: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -38,6 +39,7 @@ class ConceptUpdate(BaseModel):
     description: Optional[str] = None
     position_x: Optional[float] = None
     position_y: Optional[float] = None
+    is_unplaced: Optional[bool] = None
     attributes: Optional[dict[str, Any]] = None
 
 
@@ -48,6 +50,7 @@ class ArrowCreate(BaseModel):
     label_forward: str = ""
     label_backward: str = ""
     description: str = ""
+    flipped_direction: bool = False
 
 
 class BulkGraphRequest(BaseModel):
@@ -133,6 +136,7 @@ async def create_concept(
             description=body.description,
             position_x=body.position_x,
             position_y=body.position_y,
+            is_unplaced=body.is_unplaced,
             attributes=body.attributes,
         )
     except ValueError as exc:
@@ -242,6 +246,7 @@ async def create_arrow(
             label_forward=body.label_forward,
             label_backward=body.label_backward,
             description=body.description,
+            flipped_direction=body.flipped_direction,
         )
     except LookupError as exc:
         raise HTTPException(

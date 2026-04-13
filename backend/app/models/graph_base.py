@@ -101,6 +101,20 @@ class ArrowDescription(String):
     pass
 
 
+class FlippedDirection(Boolean):
+    """Whether an edge visually renders its arrowhead toward the source
+    and displays the inverse label.  Defaults to false."""
+
+    pass
+
+
+class IsUnplaced(Boolean):
+    """Marks nodes created from the wiki editor that have not yet been
+    manually positioned by any user.  Defaults to false."""
+
+    pass
+
+
 # ── Abstract Concept ─────────────────────────────────────────────
 
 
@@ -126,6 +140,7 @@ class Concept(Entity):
     wiki_content: ConceptWikiContent | None = None
     position_x: PositionX
     position_y: PositionY
+    is_unplaced: IsUnplaced | None = None
     created_at: CreatedAt
     updated_at: UpdatedAt
 
@@ -149,6 +164,7 @@ class Arrow(Relation):
     label_forward: ArrowLabelForward
     label_backward: ArrowLabelBackward
     description: ArrowDescription
+    flipped_direction: FlippedDirection | None = None
     created_at: CreatedAt
     updated_at: UpdatedAt
 
