@@ -75,9 +75,9 @@ function TodoTabButton({ count, isOpen, onClick, drawerWidth = 300 }) {
       {/* Top arrow indicating direction */}
       <div className="absolute top-2 left-1/2 -translate-x-1/2">
         {isOpen ? (
-          <ChevronLeft className="w-3 h-3 text-gray-800" />
+          <ChevronLeft className="w-3 h-3 text-white" />
         ) : (
-          <ChevronRight className="w-3 h-3 text-gray-800" />
+          <ChevronRight className="w-3 h-3 text-white" />
         )}
       </div>
       
@@ -94,9 +94,9 @@ function TodoTabButton({ count, isOpen, onClick, drawerWidth = 300 }) {
       {/* Bottom arrow indicating direction */}
       <div className="absolute bottom-2 left-1/2 -translate-x-1/2">
         {isOpen ? (
-          <ChevronLeft className="w-3 h-3 text-gray-800" />
+          <ChevronLeft className="w-3 h-3 text-white" />
         ) : (
-          <ChevronRight className="w-3 h-3 text-gray-800" />
+          <ChevronRight className="w-3 h-3 text-white" />
         )}
       </div>
     </button>
