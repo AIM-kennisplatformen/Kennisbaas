@@ -11,7 +11,7 @@ import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
 import { TodoDrawer } from './components/TodoDrawer';
 import { UserPresence } from './components/UserPresence';
-import { loadWikiContent, getNodeTitle } from './utils/wikiLoader';
+import { getNodeTitle } from './utils/wikiLoader';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
@@ -194,7 +194,6 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const [nodes, setNodes] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
-  const [wikiContent, setWikiContent] = useState('');
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const hasAutoSeededLayoutRunRef = useRef(false);
   const { setViewport, getViewport, updateNodeInternals } = useReactFlow();
@@ -205,10 +204,6 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     updateEntityPosition,
     createEdge,
     deleteEdge,
-    provider,
-    ydoc,
-    getWikiXmlFragment,
-    getInitialMarkdown,
     isSynced,
     loadState,
     startupState,
@@ -336,9 +331,9 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       const isConnected = sourceDistance === 0 || targetDistance === 0;
       const bothDistant = selectedNode ? sourceDistance > 1 && targetDistance > 1 : false;
 
-      let strokeColor = '#999';
+      let strokeColor = '#a8a29e'; // warm gray (stone-400)
       if (isConnected) {
-        strokeColor = '#1a73e8';
+        strokeColor = '#6b5e54'; // warm dark brown — connected edges
       } else if (bothDistant) {
         strokeColor = 'var(--distant-edge-color)';
       }
@@ -354,11 +349,11 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         targetHandle,
         markerEnd: {
           type: 'arrowclosed',
-          color: '#999',
+          color: isConnected ? '#6b5e54' : bothDistant ? '#e6e6e6' : '#a8a29e',
         },
         style: {
           stroke: strokeColor,
-          strokeWidth: isConnected ? 2.5 : 1.5,
+          strokeWidth: isConnected ? 2 : 1.5,
         },
         labelStyle: {
           fill: '#666',
@@ -373,56 +368,6 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       }];
     });
   }, [nodes, normalizedGraphEdges, selectedNode]);
-
-  const shouldUseCollaborativeWiki = Boolean(
-    selectedNode?.id &&
-    provider &&
-    ydoc &&
-    typeof getWikiXmlFragment === 'function' &&
-    typeof getInitialMarkdown === 'function'
-  );
-
-  // Only load wiki markdown for the legacy fallback path (no collaborative wiki).
-  // Wiki content is fetched from the backend API via loadWikiContent().
-  // Collaborative wiki editing seeds from useWikiYjsBinding().getInitialMarkdown()
-  // and then treats the top-level Y.XmlText wiki root as the source of truth.
-  useEffect(() => {
-    if (!selectedNode) {
-      setWikiContent('');
-      return undefined;
-    }
-
-    if (shouldUseCollaborativeWiki) {
-      setWikiContent('');
-      return undefined;
-    }
-
-    let isCancelled = false;
-
-    setWikiContent('');
-
-    const conceptUuid = selectedNode?.concept_uuid ?? selectedNode?.id ?? null;
-    loadWikiContent(conceptUuid, teamSlug)
-      .then((content) => {
-        if (!isCancelled) {
-          setWikiContent(content);
-        }
-      })
-      .catch((error) => {
-        console.warn('[FlowContent] Failed to load legacy wiki content', {
-          nodeId: selectedNode.id,
-          error,
-        });
-
-        if (!isCancelled) {
-          setWikiContent('');
-        }
-      });
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [getInitialMarkdown, getWikiXmlFragment, provider, selectedNode, shouldUseCollaborativeWiki, teamSlug, ydoc]);
 
   // Update node styling based on selection
   useEffect(() => {
@@ -871,7 +816,6 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           <DetailPanel
             key={selectedNode.id}
             nodeTitle={getNodeTitle(selectedNode)}
-            wikiContent={wikiContent}
             onClose={handleClosePanel}
             onWikiLinkClick={handleWikiLinkClick}
             nodeId={selectedNode.id}

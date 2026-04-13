@@ -129,7 +129,11 @@ export function useWikiYjsBinding(inputYdoc = null, inputTeamSlug = null) {
       return null;
     }
 
-    if (!wikisMap.has(normalizedId)) {
+    const rootName = `wiki-root-${normalizedId}`;
+    const existingRootBeforeGet = ydoc.share.get(rootName);
+    const hadRegistryEntry = wikisMap.has(normalizedId);
+
+    if (!hadRegistryEntry) {
       ydoc.transact(() => {
         wikisMap.set(normalizedId, 'registered');
       }, 'wiki:register');
@@ -139,7 +143,18 @@ export function useWikiYjsBinding(inputYdoc = null, inputTeamSlug = null) {
       });
     }
 
-    return ydoc.get(`wiki-root-${normalizedId}`, Y.XmlElement);
+    const wikiRoot = ydoc.get(rootName, Y.XmlElement);
+
+    console.log('[useWikiYjsBinding] getWikiXmlFragment', {
+      entityId: normalizedId,
+      rootName,
+      hadRegistryEntry,
+      rootExistedBeforeGet: Boolean(existingRootBeforeGet),
+      rootLengthAfterGet: typeof wikiRoot?.length === 'number' ? wikiRoot.length : null,
+      rootStringLengthAfterGet: typeof wikiRoot?.toString === 'function' ? wikiRoot.toString().length : null,
+    });
+
+    return wikiRoot;
   }, [ydoc, wikisMap]);
 
   const getInitialMarkdown = useCallback(async (entityId) => {
@@ -159,7 +174,17 @@ export function useWikiYjsBinding(inputYdoc = null, inputTeamSlug = null) {
       teamSlug,
     });
 
-    return loadWikiContent(normalizedId, teamSlug);
+    const markdown = await loadWikiContent(normalizedId, teamSlug);
+
+    console.log('[useWikiYjsBinding] Initial markdown result', {
+      entityId: normalizedId,
+      teamSlug,
+      markdownLength: markdown.length,
+      hasVisibleText: markdown.trim().length > 0,
+      preview: markdown.slice(0, 80),
+    });
+
+    return markdown;
   }, [teamSlug]);
 
     const seedWikisIfEmpty = useCallback(async (entityIds = [], entitiesSource = null) => {

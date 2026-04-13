@@ -2,11 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
-import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
-import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $convertFromMarkdownString, $convertToMarkdownString, TRANSFORMERS } from '@lexical/markdown';
+import { $convertFromMarkdownString, TRANSFORMERS } from '@lexical/markdown';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 import { ListItemNode, ListNode } from '@lexical/list';
 import { CodeNode } from '@lexical/code';
@@ -74,19 +72,6 @@ function replaceEditorContentFromMarkdown(markdown, transformers) {
   if (markdown) {
     $convertFromMarkdownString(markdown, transformers);
   }
-}
-
-// Plugin to initialize editor state from markdown
-function InitializeMarkdownPlugin({ markdown, transformers }) {
-  const [editor] = useLexicalComposerContext();
-
-  useEffect(() => {
-    editor.update(() => {
-      replaceEditorContentFromMarkdown(markdown, transformers);
-    });
-  }, [editor, markdown, transformers]);
-
-  return null;
 }
 
 function setCollaborativeAwarenessState(
@@ -302,9 +287,31 @@ function WikiCollaborationBridge({
         return;
       }
 
+      const rootString = typeof binding.root?.toString === 'function' ? binding.root.toString() : '';
+
+      console.log('[WikiCollaborationBridge] hydrateEditor', {
+        entityId,
+        rootName,
+        isSynced,
+        alreadyHydrated: hasHydratedRef.current,
+        bindingRootLength: typeof binding.root?._length === 'number'
+          ? binding.root._length
+          : (typeof binding.root?.length === 'number' ? binding.root.length : null),
+        bindingRootStringLength: rootString.length,
+        hasInitialEditorState: Boolean(initialEditorState),
+      });
+
       if (binding.root._length > 0) {
+        console.log('[WikiCollaborationBridge] hydrating from existing shared Yjs root', {
+          entityId,
+          rootName,
+        });
         syncYjsStateToLexicalV2__EXPERIMENTAL(binding, provider);
       } else if (initialEditorState) {
+        console.log('[WikiCollaborationBridge] bootstrapping from initial markdown', {
+          entityId,
+          rootName,
+        });
         editor.update(() => {
           initialEditorState();
         }, { tag: 'wiki-collaboration-bootstrap' });
@@ -328,74 +335,6 @@ function WikiCollaborationBridge({
   }, [binding, editor, initialEditorState, provider]);
 
   return <CollaborationCursorLayer binding={binding} />;
-}
-
-// Plugin to handle changes and convert back to markdown
-function OnChangeMarkdownPlugin({ onChange, transformers, ignoredTags = [] }) {
-  const [editor] = useLexicalComposerContext();
-
-  useEffect(() => {
-    return editor.registerUpdateListener(({ editorState, tags }) => {
-      if (ignoredTags.some((tag) => tags?.has(tag))) {
-        return;
-      }
-
-      editorState.read(() => {
-        const markdown = $convertToMarkdownString(transformers);
-        onChange?.(markdown);
-      });
-    });
-  }, [editor, ignoredTags, onChange, transformers]);
-
-  return null;
-}
-
-function RemoteMarkdownSyncPlugin({
-  wikisMap,
-  storageKey,
-  transformers,
-  isLocalWriteRef,
-  lastSyncedMarkdownRef,
-}) {
-  const [editor] = useLexicalComposerContext();
-
-  useEffect(() => {
-    if (!wikisMap || !storageKey) {
-      return undefined;
-    }
-
-    const handleWikiMapChange = (event) => {
-      if (!event.keysChanged.has(storageKey)) {
-        return;
-      }
-
-      const nextValue = wikisMap.get(storageKey);
-      const nextMarkdown = typeof nextValue === 'string' ? nextValue : '';
-
-      if (isLocalWriteRef.current) {
-        isLocalWriteRef.current = false;
-        lastSyncedMarkdownRef.current = nextMarkdown;
-        return;
-      }
-
-      if (nextMarkdown === lastSyncedMarkdownRef.current) {
-        return;
-      }
-
-      lastSyncedMarkdownRef.current = nextMarkdown;
-      editor.update(() => {
-        replaceEditorContentFromMarkdown(nextMarkdown, transformers);
-      }, { tag: 'remote-sync' });
-    };
-
-    wikisMap.observe(handleWikiMapChange);
-
-    return () => {
-      wikisMap.unobserve(handleWikiMapChange);
-    };
-  }, [editor, isLocalWriteRef, lastSyncedMarkdownRef, storageKey, transformers, wikisMap]);
-
-  return null;
 }
 
 // Plugin to handle link clicks
@@ -467,18 +406,56 @@ function LinkClickPlugin({ onLinkClick, interceptWikiLinks = true }) {
   return null;
 }
 
+// Reusable placeholder/loading message style for wiki editor states
+function WikiEditorPlaceholder({ text }) {
+  return (
+    <div className="h-full flex items-start justify-center pointer-events-none px-8 pt-24">
+      <p className="text-gray-400 text-sm italic text-center">
+        {text}
+      </p>
+    </div>
+  );
+}
+
+// Plugin that monitors editor content and shows a placeholder when
+// the text content is whitespace-only (matching has_wiki server logic)
+function WhitespaceAwarePlaceholder({ text = 'Enter wiki text...' }) {
+  const [editor] = useLexicalComposerContext();
+  const [showPlaceholder, setShowPlaceholder] = useState(true);
+
+  useEffect(() => {
+    return editor.registerUpdateListener(({ editorState }) => {
+      editorState.read(() => {
+        const root = $getRoot();
+        const textContent = root.getTextContent();
+        setShowPlaceholder(textContent.trim().length === 0);
+      });
+    });
+  }, [editor]);
+
+  if (!showPlaceholder) return null;
+
+  return (
+    <div className="absolute inset-0 flex items-start justify-center pointer-events-none px-8 pt-24 z-[1]">
+      <p className="text-gray-400 text-sm italic text-center">
+        {text}
+      </p>
+    </div>
+  );
+}
+
 // Create a theme factory that adjusts fonts based on unfinished state
 // Using [font-family:inherit] to properly inherit from parent when unfinished
 const createEditorTheme = (isUnfinished) => ({
-  paragraph: `mb-2 leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
+  paragraph: `mb-2 text-[0.95rem] leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   heading: {
-    h1: `text-3xl font-bold mb-4 mt-6 ${isUnfinished ? '[font-family:inherit]' : 'font-sans'}`,
-    h2: `text-2xl font-bold mb-3 mt-5 ${isUnfinished ? '[font-family:inherit]' : 'font-sans'}`,
-    h3: `text-xl font-bold mb-2 mt-4 ${isUnfinished ? '[font-family:inherit]' : 'font-sans'}`,
+    h1: `text-3xl font-semibold mb-2 mt-8 ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
+    h2: `text-2xl font-semibold mb-1 mt-7 ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
+    h3: `text-xl font-semibold mb-1 mt-6 ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   },
   list: {
-    ul: `list-disc ml-4 mb-2 leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
-    ol: `list-decimal ml-4 mb-2 leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
+    ul: `list-disc ml-4 mb-2 text-[0.95rem] leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
+    ol: `list-decimal ml-4 mb-2 text-[0.95rem] leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   },
   link: `text-blue-600 hover:underline ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   text: {
@@ -491,53 +468,6 @@ const createEditorTheme = (isUnfinished) => ({
 
 // Combine transformers with wiki-link support
 const TRANSFORMERS_WITH_WIKI = [...TRANSFORMERS, WIKI_LINK];
-
-function LegacyMarkdownEditor({ markdown = '', onChange, onLinkClick, entities = [], isUnfinished = false }) {
-  const editorTheme = createEditorTheme(isUnfinished);
-
-  const initialConfig = {
-    namespace: 'MarkdownEditor',
-    theme: editorTheme,
-    onError: (error) => {
-      console.error('Lexical error:', error);
-    },
-    nodes: EDITOR_NODES,
-    editorState: null, // Will be set by InitializeMarkdownPlugin
-    editable: !onLinkClick, // Make read-only when we have link click handler
-  };
-
-  return (
-    <LexicalComposer key={isUnfinished ? 'unfinished' : 'finished'} initialConfig={initialConfig}>
-      <div className="relative h-full flex flex-col">
-        <RichTextPlugin
-          contentEditable={
-            <ContentEditable
-              className="outline-none h-full overflow-auto p-4 prose max-w-none text-left leading-[1.8]"
-              style={{
-                fontFamily: isUnfinished ? 'var(--font-handwritten)' : 'var(--font-serif)',
-                fontWeight: isUnfinished ? 300 : 'inherit'
-              }}
-              aria-placeholder="Enter markdown text..."
-            />
-          }
-          placeholder={
-            <div className="absolute top-4 left-4 text-gray-400 pointer-events-none">
-              Enter markdown text...
-            </div>
-          }
-          ErrorBoundary={LexicalErrorBoundary}
-        />
-        <HistoryPlugin />
-        <MarkdownShortcutPlugin transformers={TRANSFORMERS_WITH_WIKI} />
-        <InitializeMarkdownPlugin markdown={markdown} transformers={TRANSFORMERS_WITH_WIKI} />
-        {onChange && <OnChangeMarkdownPlugin onChange={onChange} transformers={TRANSFORMERS_WITH_WIKI} />}
-        <ClickableLinkPlugin />
-        {onLinkClick && <LinkClickPlugin onLinkClick={onLinkClick} />}
-        <WikiLinkColorPlugin entities={entities} />
-      </div>
-    </LexicalComposer>
-  );
-}
 
 function CollaborativeMarkdownEditor({
   entityId,
@@ -571,12 +501,32 @@ function CollaborativeMarkdownEditor({
 
     setIsReady(false);
 
+    console.log('[CollaborativeMarkdownEditor] bootstrap start', {
+      entityId: normalizedEntityId,
+      rootName,
+      rootExistsBeforeBootstrap: Boolean(ydoc.share.get(rootName)),
+    });
+
     if (typeof getWikiXmlFragment === 'function') {
       getWikiXmlFragment(normalizedEntityId);
     }
 
+    const rootBeforeGet = ydoc.share.get(rootName);
     const wikiRoot = ydoc.get(rootName, Y.XmlElement);
-    if (wikiRoot._length > 0) {
+    const rootString = wikiRoot.toString();
+    // Check if root has content: structural length > 0 AND non-empty string representation
+    const rootHasContent = wikiRoot.length > 0 && rootString.trim() !== '';
+
+    console.log('[CollaborativeMarkdownEditor] bootstrap root inspection', {
+      entityId: normalizedEntityId,
+      rootName,
+      rootExistedBeforeGet: Boolean(rootBeforeGet),
+      rootLength: wikiRoot.length,
+      rootStringLength: rootString.length,
+      rootHasContent,
+    });
+
+    if (rootHasContent) {
       setInitialMarkdown('');
       setIsReady(true);
       return undefined;
@@ -598,6 +548,13 @@ function CollaborativeMarkdownEditor({
       }
 
       if (!cancelled) {
+        console.log('[CollaborativeMarkdownEditor] bootstrap initial markdown resolved', {
+          entityId: normalizedEntityId,
+          rootName,
+          markdownLength: (nextMarkdown ?? '').length,
+          hasVisibleText: (nextMarkdown ?? '').trim().length > 0,
+          preview: (nextMarkdown ?? '').slice(0, 80),
+        });
         setInitialMarkdown(nextMarkdown ?? '');
         setIsReady(true);
       }
@@ -616,20 +573,13 @@ function CollaborativeMarkdownEditor({
 
   if (!normalizedEntityId || !ydoc || !provider || !rootName) {
     return (
-      <LegacyMarkdownEditor
-        markdown={markdown}
-        onLinkClick={onWikiLinkClick}
-        entities={entities}
-        isUnfinished={isUnfinished}
-      />
+      <WikiEditorPlaceholder text="Collaborative editing unavailable. Please check that the server is running and try again." />
     );
   }
 
   if (!isReady) {
     return (
-      <div className="h-full overflow-auto p-4 text-sm italic text-gray-500">
-        Loading collaborative wiki content...
-      </div>
+      <WikiEditorPlaceholder text="Loading wiki text…" />
     );
   }
 
@@ -654,21 +604,18 @@ function CollaborativeMarkdownEditor({
         <RichTextPlugin
           contentEditable={
             <ContentEditable
-              className="outline-none h-full overflow-auto p-4 prose max-w-none text-left leading-[1.8]"
+              className="outline-none h-full overflow-auto pt-4 pb-52 px-8 prose max-w-none text-left leading-[1.8]"
               style={{
                 fontFamily: isUnfinished ? 'var(--font-handwritten)' : 'var(--font-serif)',
                 fontWeight: isUnfinished ? 300 : 'inherit'
               }}
-              aria-placeholder="Enter markdown text..."
+              aria-placeholder="Enter wiki text..."
             />
           }
-          placeholder={
-            <div className="absolute top-4 left-4 text-gray-400 pointer-events-none">
-              Enter markdown text...
-            </div>
-          }
+          placeholder={null}
           ErrorBoundary={LexicalErrorBoundary}
         />
+        <WhitespaceAwarePlaceholder text="Enter wiki text..." />
         <ClickableLinkPlugin />
         {onWikiLinkClick && <LinkClickPlugin onLinkClick={onWikiLinkClick} interceptWikiLinks={false} />}
         <WikiLinkColorPlugin entities={entities} />
@@ -689,40 +636,28 @@ function CollaborativeMarkdownEditor({
 
 export function MarkdownEditor({
   entityId = null,
-  markdown = '',
-  onChange,
-  onLinkClick,
   onWikiLinkClick,
   entities = [],
   isUnfinished = false,
 }) {
   const yjsContext = useOptionalYjsContext();
   const normalizedEntityId = normalizeEntityId(entityId);
-  const resolvedLinkClickHandler = onWikiLinkClick ?? onLinkClick;
-  const shouldUseCollaborativeMode = Boolean(
+  const hasCollaboration = Boolean(
     normalizedEntityId &&
     yjsContext?.provider &&
     yjsContext?.ydoc
   );
 
-  if (shouldUseCollaborativeMode) {
+  if (!hasCollaboration) {
     return (
-      <CollaborativeMarkdownEditor
-        entityId={normalizedEntityId}
-        markdown={markdown}
-        onChange={onChange}
-        onWikiLinkClick={resolvedLinkClickHandler}
-        entities={entities}
-        isUnfinished={isUnfinished}
-      />
+      <WikiEditorPlaceholder text="Collaborative editing unavailable. Please check that the server is running and try again." />
     );
   }
 
   return (
-    <LegacyMarkdownEditor
-      markdown={markdown}
-      onChange={onChange}
-      onLinkClick={resolvedLinkClickHandler}
+    <CollaborativeMarkdownEditor
+      entityId={normalizedEntityId}
+      onWikiLinkClick={onWikiLinkClick}
       entities={entities}
       isUnfinished={isUnfinished}
     />
