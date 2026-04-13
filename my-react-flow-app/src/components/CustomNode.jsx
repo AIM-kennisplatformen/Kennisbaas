@@ -2,7 +2,9 @@ import { memo, useState, useRef, useEffect, useCallback } from 'react';
 import { Handle, Position } from '@xyflow/react';
 import { useAtomValue } from 'jotai';
 import { entityAtomFamily } from '../store/knowledgeGraphAtoms';
+import { isNodeUnfinished } from '../utils/nodeValidation';
 import { getEntityColor } from '../utils/colorUtils';
+import { formatTypeName } from '../utils/labelUtils';
 import { useYjs } from '../contexts/YjsContext';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 
@@ -29,6 +31,7 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
   const entityType = entity?.type_name || 'nugget';
   const entityColor = getEntityColor(entityType, schema);
   const title = entity?.label || data.label || 'Untitled';
+  const unfinished = isNodeUnfinished(entity, schema);
 
   const startEditing = useCallback(() => {
     setEditValue(title);
@@ -75,11 +78,11 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
   return (
     <div
       className={`
-        group relative transition-all duration-200 ease-out
-        ${isDistant ? 'opacity-30' : 'opacity-100'}
+        group relative transition-opacity duration-500 ease-in-out
+        ${isDistant ? 'opacity-30 hover:opacity-100' : 'opacity-100'}
       `}
       role="group"
-      aria-label={`${entityType}: ${title}`}
+      aria-label={`${formatTypeName(entityType)}: ${title}`}
       onDoubleClick={(e) => {
         e.stopPropagation();
         startEditing();
@@ -100,7 +103,7 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
           relative min-w-[140px] max-w-[220px] overflow-hidden rounded-xl
           transition-all duration-200 ease-out cursor-pointer select-none
           ${isSelected
-            ? 'bg-[#f7f3ed]/95 dark:bg-[#2b2926]/92 shadow-lg shadow-primary/10 ring-2 ring-primary/30 scale-105'
+            ? 'bg-[#ebe4da] dark:bg-[#2b2926]/92 scale-110'
             : isNeighbor
               ? 'bg-[#f7f3ed]/92 dark:bg-[#2b2926]/88 shadow-md'
               : isDistant
@@ -108,6 +111,9 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
                 : 'bg-[#f7f3ed]/92 dark:bg-[#2b2926]/88 shadow-sm hover:shadow-md hover:-translate-y-px'
           }
         `}
+        style={isSelected ? {
+          boxShadow: `0 4px 20px ${entityColor}25, 0 1px 6px rgba(0,0,0,0.06)`,
+        } : undefined}
       >
         <div
           className="pointer-events-none absolute left-0 top-0 right-3 h-[2px]"
@@ -119,7 +125,9 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
             className="inline-flex items-center rounded-br-md px-2.5 pb-0.75 pt-1.5 text-[9px] font-semibold uppercase leading-none tracking-[0.16em] text-white/95"
             style={{ backgroundColor: entityColor }}
           >
-            {entityType}
+            <span style={{ wordSpacing: '0.15em' }}>
+              {entityType === 'unidentified_flying_concept' ? 'UFC' : formatTypeName(entityType)}
+            </span>
           </span>
         </div>
 
@@ -133,10 +141,13 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
               onKeyDown={handleKeyDown}
               aria-label={`Rename ${title}`}
               className="nodrag nopan w-full bg-transparent border-b-2 border-primary/60 px-0 py-0.5 text-center text-[13px] font-semibold tracking-[-0.015em] text-foreground outline-none"
-              style={{ caretColor: entityColor }}
+              style={{ caretColor: entityColor, ...(unfinished ? { fontFamily: 'var(--font-handwritten)', fontWeight: 300 } : {}) }}
             />
           ) : (
-            <p className={`w-full truncate text-center text-[13px] font-semibold leading-snug tracking-[-0.015em] ${isDistant ? 'text-muted-foreground' : 'text-foreground'}`}>
+            <p
+              className={`w-full truncate text-center text-[13px] font-semibold leading-snug tracking-[-0.015em] ${isDistant ? 'text-muted-foreground' : 'text-foreground'}`}
+              style={unfinished ? { fontFamily: 'var(--font-handwritten)', fontWeight: 300 } : undefined}
+            >
               {title}
             </p>
           )}

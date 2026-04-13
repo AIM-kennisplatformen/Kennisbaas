@@ -47,6 +47,11 @@
   z-index: 1000 !important;
 }
 
+/* Remove React Flow's default selection box-shadow (gray border) */
+.react-flow {
+  --xy-node-boxshadow-selected: none;
+}
+
 /* Ensure edges animate smoothly */
 .react-flow__edge-path {
   transition: stroke 300ms ease-out, stroke-width 300ms ease-out;
