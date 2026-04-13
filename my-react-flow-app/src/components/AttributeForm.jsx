@@ -1,13 +1,80 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState, useId } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
-import { FloatingLabelInput } from './FloatingLabelInput';
-import { FloatingLabelSelect } from './FloatingLabelSelect';
+import { cn } from '../lib/utils';
+
+function InlineInput({ label, value, onChange, type = 'text', required = false, isHighlighted = false, fieldRef }) {
+  const id = useId();
+  const displayValue = value === null || value === undefined ? '' : String(value);
+
+  return (
+    <span className={cn(
+      'properties-field-pair',
+      isHighlighted && 'animate-field-highlight',
+    )}>
+      <label htmlFor={id} className="properties-label">
+        {label}:
+        {required && <span className="properties-required">*</span>}
+      </label>
+      <input
+        ref={fieldRef}
+        id={id}
+        type={type}
+        value={displayValue}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(
+          'properties-input',
+          isHighlighted && 'ring-2 ring-blue-500 ring-offset-1',
+        )}
+      />
+    </span>
+  );
+}
+
+function InlineSelect({ label, value, onChange, options = [], required = false, isHighlighted = false, fieldRef }) {
+  const id = useId();
+  const displayValue = value === null || value === undefined ? '' : String(value);
+
+  return (
+    <span className={cn(
+      'properties-field-pair',
+      isHighlighted && 'animate-field-highlight',
+    )}>
+      <label htmlFor={id} className="properties-label">
+        {label}:
+        {required && <span className="properties-required">*</span>}
+      </label>
+      <select
+        ref={fieldRef}
+        id={id}
+        value={displayValue}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(
+          'properties-select',
+          isHighlighted && 'ring-2 ring-blue-500 ring-offset-1',
+        )}
+      >
+        <option value="" disabled hidden></option>
+        {options.map((opt) => (
+          <option key={opt} value={opt}>
+            {opt.charAt(0).toUpperCase() + opt.slice(1)}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
 
 export function AttributeForm({ entity, onUpdate, highlightedField, fieldRefs }) {
-  const { getSchemaForType, getEntityStyle, getFormAttributes } = useSchemaDiscovery();
+  const [isExpanded, setIsExpanded] = useState(true);
+  const { getSchemaForType, getFormAttributes, getNeededAttributes } = useSchemaDiscovery();
   const allAttributes = getSchemaForType(entity.type_name);
   const formAttributeNames = getFormAttributes(entity.type_name);
-  const bgColor = getEntityStyle(entity.type_name).bg_color;
+  const neededAttributeNames = getNeededAttributes(entity.type_name);
+  const neededSet = useMemo(
+    () => new Set(Array.isArray(neededAttributeNames) ? neededAttributeNames : []),
+    [neededAttributeNames],
+  );
 
   // If form_attributes is declared, filter and order fields accordingly.
   // Otherwise show all attributes (backwards-compatible default).
@@ -51,53 +118,74 @@ export function AttributeForm({ entity, onUpdate, highlightedField, fieldRefs })
   }, [fieldRefs]);
   
   if (!schema || schema.length === 0) {
-    return (
-      <div
-        style={{ backgroundColor: bgColor }}
-        className="h-full p-6 rounded-lg flex items-center justify-center text-gray-500 italic"
-      >
-        No editable attributes for this entity type.
-      </div>
-    );
+    return null;
   }
 
   return (
-    <div
-      style={{ backgroundColor: bgColor }}
-      className="h-full p-6 space-y-6 overflow-y-auto rounded-lg"
-    >
-      {schema.map((field) => {
-        const fieldType = field.type ?? field.value_type ?? 'string';
-        const selectOptions = Array.isArray(field.options)
-          ? field.options
-          : fieldType === 'boolean'
-            ? ['true', 'false']
-            : [];
+    <div className="properties-panel" style={{ backgroundColor: '#ebe4da' }}>
+      {/* Collapsible title bar */}
+      <button
+        type="button"
+        className="properties-title-bar"
+        style={{ backgroundColor: '#ebe4da' }}
+        onClick={() => setIsExpanded((prev) => !prev)}
+        aria-expanded={isExpanded}
+        aria-controls="properties-body"
+      >
+        <span className="properties-title-text">Data</span>
+        <ChevronDown
+          className={cn(
+            'properties-chevron',
+            !isExpanded && '-rotate-90',
+          )}
+          size={16}
+          strokeWidth={2}
+        />
+      </button>
 
-        return selectOptions.length > 0 ? (
-          <FloatingLabelSelect
-            key={field.name}
-            ref={setFieldRef(field.name)}
-            label={field.label}
-            value={String(entity[field.name] ?? '')}
-            options={selectOptions}
-            required={field.required}
-            isHighlighted={highlightedField === field.name}
-            onChange={(value) => onUpdate(field.name, normalizeFieldValue(field, value))}
-          />
-        ) : (
-          <FloatingLabelInput
-            key={field.name}
-            ref={setFieldRef(field.name)}
-            label={field.label}
-            value={entity[field.name]}
-            type={fieldType === 'integer' || fieldType === 'double' ? 'number' : 'text'}
-            required={field.required}
-            isHighlighted={highlightedField === field.name}
-            onChange={(value) => onUpdate(field.name, normalizeFieldValue(field, value))}
-          />
-        );
-      })}
+      {/* Collapsible form body */}
+      <div
+        id="properties-body"
+        className={cn(
+          'properties-body',
+          !isExpanded && 'properties-body--collapsed',
+        )}
+      >
+        <div className="properties-flow">
+          {schema.map((field) => {
+            const fieldType = field.type ?? field.value_type ?? 'string';
+            const selectOptions = Array.isArray(field.options)
+              ? field.options
+              : fieldType === 'boolean'
+                ? ['true', 'false']
+                : [];
+
+            return selectOptions.length > 0 ? (
+              <InlineSelect
+                key={field.name}
+                fieldRef={setFieldRef(field.name)}
+                label={field.label}
+                value={entity[field.name]}
+                options={selectOptions}
+                required={field.required || neededSet.has(field.name)}
+                isHighlighted={highlightedField === field.name}
+                onChange={(value) => onUpdate(field.name, normalizeFieldValue(field, value))}
+              />
+            ) : (
+              <InlineInput
+                key={field.name}
+                fieldRef={setFieldRef(field.name)}
+                label={field.label}
+                value={entity[field.name]}
+                type={fieldType === 'integer' || fieldType === 'double' ? 'number' : 'text'}
+                required={field.required || neededSet.has(field.name)}
+                isHighlighted={highlightedField === field.name}
+                onChange={(value) => onUpdate(field.name, normalizeFieldValue(field, value))}
+              />
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
