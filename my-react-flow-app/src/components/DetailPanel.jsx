@@ -1,17 +1,17 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { X } from 'lucide-react';
 import { useAtomValue } from 'jotai';
 import { MarkdownEditor } from './MarkdownEditor';
 import { AttributeForm } from './AttributeForm';
 import { entityAtomFamily, allEntitiesAtom } from '../store/knowledgeGraphAtoms';
-import { isNodeUnfinished } from '../utils/nodeValidation';
-import { ensureUniqueLabel } from '../utils/labelUtils';
+import { isNodeUnfinished, validateNode } from '../utils/nodeValidation';
+import { getEntityColor } from '../utils/colorUtils';
+import { ensureUniqueLabel, formatTypeName } from '../utils/labelUtils';
 import { useYjs } from '../contexts/YjsContext';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 
 export function DetailPanel({
   nodeTitle,
-  wikiContent,
   onClose,
   onWikiLinkClick,
   nodeId,
@@ -22,8 +22,17 @@ export function DetailPanel({
 }) {
   const [isAnimating, setIsAnimating] = useState(true);
   const [highlightedField, setHighlightedField] = useState(null);
+  const [panelWidth, setPanelWidth] = useState(null); // null = default width
+  const [isDragging, setIsDragging] = useState(false);
   const panelRef = useRef(null);
   const fieldRefs = useRef({});
+  const dragStartXRef = useRef(0);
+  const dragStartWidthRef = useRef(0);
+
+  // Min/max constraints for panel resize
+  const MIN_PANEL_WIDTH = 320;
+  const getMaxPanelWidth = () => Math.round(window.innerWidth * 0.75);
+  const getDefaultPanelWidth = () => window.innerWidth / 2 - 56; // matches calc(50% - 3.5rem)
 
   // Y.js operations - writes go through Y.js, which syncs to Jotai
   const { updateEntityField } = useYjs();
@@ -34,7 +43,10 @@ export function DetailPanel({
   const entity = useAtomValue(entityAtomFamily(String(nodeId)));
   // All entities needed for MarkdownEditor wiki link resolution
   const entities = useAtomValue(allEntitiesAtom);
-  
+
+  const entityType = entity?.type_name || 'nugget';
+  const entityColor = getEntityColor(entityType, schema);
+
   // Reset animation when node changes - start immediately
   useEffect(() => {
     setIsAnimating(true);
@@ -70,6 +82,45 @@ export function DetailPanel({
     }
   }, [fieldToHighlight, onHighlightComplete]);
 
+  // Drag-to-resize handler
+  const handleResizeMouseDown = useCallback((e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+    dragStartXRef.current = e.clientX;
+    dragStartWidthRef.current = panelRef.current?.offsetWidth || getDefaultPanelWidth();
+
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const maxWidth = getMaxPanelWidth();
+
+    const handleMouseMove = (moveEvent) => {
+      const deltaX = moveEvent.clientX - dragStartXRef.current;
+      const newWidth = Math.min(
+        maxWidth,
+        Math.max(MIN_PANEL_WIDTH, dragStartWidthRef.current + deltaX),
+      );
+      setPanelWidth(newWidth);
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+  }, []);
+
+  // Double-click resize handle to reset to default width
+  const handleResizeDoubleClick = useCallback(() => {
+    setPanelWidth(null);
+  }, []);
+
   if (!nodeTitle || !entity) return null;
 
   // Calculate initial position based on node's screen position BEFORE viewport animation
@@ -84,10 +135,10 @@ export function DetailPanel({
     // Calculate panel's normal center position (before transform)
     const finalPanelLeft = 24; // left-6 = 1.5rem = 24px
     const finalPanelTop = 32; // top-8 = 2rem = 32px
-    const finalPanelWidth = window.innerWidth / 2 - 64; // 50% - 4rem
+    const currentPanelWidth = panelWidth || getDefaultPanelWidth();
     const finalPanelHeight = window.innerHeight - 64; // bottom-8 to top-8
     
-    const panelCenterX = finalPanelLeft + finalPanelWidth / 2;
+    const panelCenterX = finalPanelLeft + currentPanelWidth / 2;
     const panelCenterY = finalPanelTop + finalPanelHeight / 2;
     
     // Calculate translation needed to move panel center to node's current screen position
@@ -115,30 +166,79 @@ export function DetailPanel({
     <div
       ref={panelRef}
       data-testid="detail-panel"
-      className="@container absolute left-6 top-8 bottom-8 w-[calc(50%-3.5rem)] bg-white border border-gray-200 rounded-lg shadow-lg flex flex-col overflow-hidden z-10 transition-all duration-500 ease-out"
-      style={initialStyle}
+      className={`@container absolute left-6 top-8 bottom-8 rounded-lg flex flex-col overflow-hidden z-10 ${isDragging ? '' : 'transition-all duration-500 ease-out'}`}
+      style={{
+        ...initialStyle,
+        width: panelWidth ? `${panelWidth}px` : 'calc(50% - 3.5rem)',
+        backgroundColor: 'rgba(243, 239, 232, 0.92)',
+        boxShadow: '0 8px 30px rgba(0, 0, 0, 0.12), -4px 0 16px rgba(0, 0, 0, 0.06), 4px 0 16px rgba(0, 0, 0, 0.06)',
+      }}
     >
-      {/* Header - Spans full width */}
-      <div className="px-8 pb-4 pt-8 flex items-center justify-between border-b border-gray-100">
+      {/* Header with colored title bar overlay */}
+      <div className="relative px-8 pb-4 pt-8" style={{ backgroundColor: '#ebe4da' }}>
+        {/* Colored line — extends across top, stops before border-radius */}
+        <div
+          className="pointer-events-none absolute left-0 top-0 right-3 h-[2px]"
+          style={{ backgroundColor: entityColor }}
+        />
+        {/* Type badge — overlaps top-left corner */}
+        <span
+          className="absolute left-0 top-0 inline-flex items-center rounded-br-md px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase leading-none tracking-[0.14em] text-white/95"
+          style={{ backgroundColor: entityColor }}
+        >
+          <span style={{ wordSpacing: '0.15em' }}>{formatTypeName(entityType)}</span>
+        </span>
         <h1
-          className="text-6xl font-normal text-gray-900 mt-2"
-          style={{ fontFamily: isNodeUnfinished(entity, schema) ? 'var(--font-handwritten)' : 'var(--font-serif)' }}
+          className="text-4xl font-bold text-gray-900 pr-10"
+          style={{ fontFamily: isNodeUnfinished(entity, schema) ? 'var(--font-handwritten)' : 'var(--font-sans)' }}
         >
           {nodeTitle}
         </h1>
+        {isNodeUnfinished(entity, schema) && (() => {
+          const issues = validateNode(entity, schema);
+          const isUFC = entityType === 'unidentified_flying_concept';
+          const wikiIssue = issues.find(i => i.field === 'has_wiki');
+          const neededLabels = issues
+            .filter(i => i.field !== 'type_name' && i.field !== 'label' && i.field !== 'has_wiki')
+            .map(i => `'${i.label}'`);
+          const listText = neededLabels.length > 1
+            ? neededLabels.slice(0, -1).join(', ') + ' and ' + neededLabels[neededLabels.length - 1]
+            : neededLabels[0];
+          return (
+            <div className="mt-2 text-xs leading-relaxed" style={{ fontFamily: 'var(--font-sans)', color: '#64748E' }}>
+              <div>This concept is not finished yet.</div>
+              {isUFC && <div>What type should it be?</div>}
+              {neededLabels.length > 0 && (
+                <div>{neededLabels.length === 1 ? 'Data field' : 'Data fields'} {listText} {neededLabels.length === 1 ? 'needs' : 'need'} to be filled out.</div>
+              )}
+              {wikiIssue && <div>It does not have a wiki article yet.</div>}
+            </div>
+          );
+        })()}
         <button
           onClick={onClose}
-          className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+          className="absolute top-3 right-3 p-1.5 rounded-full text-gray-400 hover:text-gray-600 transition-all duration-200 hover:scale-110 hover:bg-black/5"
           aria-label="Close panel"
         >
-          <X className="w-6 h-6 text-gray-500" />
+          <X className="w-5 h-5" />
         </button>
       </div>
 
-      {/* Content Area - Vertical by default, horizontal at 336px+ (21rem, where 1/3 > 7rem) */}
-      <div className="flex flex-1 overflow-hidden flex-col @[336px]:flex-row">
-        {/* Attribute Form - Bottom (max 25% height) by default, left column (33%) at 336px+ */}
-        <div className="order-2 max-h-[25%] w-full p-4 border-t border-gray-100 overflow-y-auto shrink-0 @[336px]:order-1 @[336px]:max-h-none @[336px]:w-1/3 @[336px]:border-t-0 @[336px]:border-r">
+      {/* Content area with wiki editor and bottom-anchored properties */}
+      <div className="relative flex-1 overflow-hidden">
+        {/* Wiki Editor - Full height, scrollable */}
+        <div className="h-full overflow-auto" style={{ backgroundColor: 'rgba(247, 243, 237, 0.88)' }}>
+          <MarkdownEditor
+            key={nodeId}
+            entityId={nodeId}
+            onWikiLinkClick={onWikiLinkClick}
+            entities={entities}
+            isUnfinished={isNodeUnfinished(entity, schema)}
+          />
+        </div>
+
+        {/* Properties panel - anchored at bottom */}
+        <div className="absolute bottom-0 left-0 right-0 z-10 px-4">
           <AttributeForm
             entity={entity}
             onUpdate={handleAttributeUpdate}
@@ -146,18 +246,20 @@ export function DetailPanel({
             fieldRefs={fieldRefs}
           />
         </div>
+      </div>
 
-        {/* Wiki Editor - Top (flex-1) by default, right column (67%) at 336px+ */}
-        <div className="order-1 flex-1 overflow-auto bg-white @[336px]:order-2 @[336px]:w-2/3">
-          <MarkdownEditor
-            key={nodeId}
-            entityId={nodeId}
-            markdown={wikiContent}
-            onWikiLinkClick={onWikiLinkClick}
-            entities={entities}
-            isUnfinished={isNodeUnfinished(entity, schema)}
-          />
-        </div>
+      {/* Drag handle — right edge (inside panel boundary) */}
+      <div
+        className="absolute top-0 right-0 bottom-0 w-2 cursor-col-resize z-20 group/resize"
+        onMouseDown={handleResizeMouseDown}
+        onDoubleClick={handleResizeDoubleClick}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize editor panel"
+        tabIndex={0}
+      >
+        {/* Visual indicator — appears on hover */}
+        <div className="absolute top-1/2 -translate-y-1/2 right-0 w-[3px] h-10 rounded-full bg-gray-400/0 group-hover/resize:bg-gray-400/60 transition-colors duration-150" />
       </div>
     </div>
   );
