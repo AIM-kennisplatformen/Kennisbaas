@@ -86,14 +86,20 @@ export class WikiLinkNode extends ElementNode {
 
   /**
    * Apply entity color as inline styles on the DOM element.
-   * Derives background-color (12% opacity) and text-decoration-color (35% opacity)
-   * from the base color.
+   * Uses a darkened variant for text color (55% of original brightness),
+   * light background (12% opacity), and subtle underline (35% opacity).
    */
   _applyColorStyles(element, hexColor) {
     const rgb = this._hexToRgb(hexColor);
     if (!rgb) return;
 
-    element.style.color = hexColor;
+    // Darken the text color by mixing towards black (55% of original brightness)
+    const darkerR = Math.round(rgb.r * 0.55);
+    const darkerG = Math.round(rgb.g * 0.55);
+    const darkerB = Math.round(rgb.b * 0.55);
+    const darkerHex = `#${darkerR.toString(16).padStart(2, '0')}${darkerG.toString(16).padStart(2, '0')}${darkerB.toString(16).padStart(2, '0')}`;
+
+    element.style.color = darkerHex;
     element.style.backgroundColor = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.12)`;
     element.style.textDecorationColor = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`;
   }
