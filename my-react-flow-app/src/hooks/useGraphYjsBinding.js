@@ -20,6 +20,7 @@ function normalizeEntityRecord(key, entityData) {
     type_name: entityData.type_name ?? 'unidentified_flying_concept',
     position_x: Number(entityData.position_x ?? 0),
     position_y: Number(entityData.position_y ?? 0),
+    has_wiki: entityData.has_wiki ?? false,
   };
 }
 

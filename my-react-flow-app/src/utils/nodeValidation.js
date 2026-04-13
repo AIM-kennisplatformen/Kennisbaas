@@ -52,6 +52,16 @@ export function validateNode(entity, schema = null) {
     });
   }
 
+  // Check wiki presence — entity.has_wiki is a server-maintained boolean projection
+  if (!entity.has_wiki) {
+    issues.push({
+      field: 'has_wiki',
+      label: 'Wiki',
+      message: 'Does not have a wiki article yet',
+      severity: 'warning',
+    });
+  }
+
   // ── Schema-driven "needed" checks ─────────────────────────────
 
   const neededNames = getNeededAttributesFromSchema(schema, entity.type_name);
