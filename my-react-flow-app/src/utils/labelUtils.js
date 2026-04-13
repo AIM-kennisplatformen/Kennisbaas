@@ -1,4 +1,14 @@
 /**
+ * Format a type_name for display: replace underscores with spaces.
+ * @param {string} typeName - The raw type_name (e.g. "unidentified_flying_concept")
+ * @returns {string} Formatted name (e.g. "unidentified flying concept")
+ */
+export function formatTypeName(typeName) {
+  if (!typeName) return '';
+  return typeName.replace(/_/g, ' ');
+}
+
+/**
  * Given a desired label and the current set of entities, return a unique label.
  * If the label already exists (case-insensitive), append a sequence number: "Name (2)", "Name (3)", etc.
  *
