@@ -10,6 +10,7 @@ import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
 import { TodoDrawer } from './components/TodoDrawer';
+import { TypeSelectorMenu } from './components/TypeSelectorMenu';
 import { UserPresence } from './components/UserPresence';
 import { getNodeTitle } from './utils/wikiLoader';
 import { calculateNodeDistances } from './utils/graphTraversal';
@@ -196,12 +197,19 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const [selectedNode, setSelectedNode] = useState(null);
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const hasAutoSeededLayoutRunRef = useRef(false);
-  const { setViewport, getViewport, updateNodeInternals } = useReactFlow();
+
+  // Delayed CCN selection: wait briefly before selecting a node as CCN so
+  // double-click can cancel the selection and enter inline edit mode instead.
+  const pendingSelectionRef = useRef(null); // { node, viewport }
+  const pendingSelectionTimerRef = useRef(null);
+  const DOUBLE_CLICK_DELAY = 250; // ms
+  const { setViewport, getViewport, updateNodeInternals, screenToFlowPosition } = useReactFlow();
   const { schema, getEntityStyle } = useSchemaDiscovery();
 
   // Y.js operations for syncing graph updates
   const {
     updateEntityPosition,
+    createEntity,
     createEdge,
     deleteEdge,
     isSynced,
@@ -209,6 +217,13 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     startupState,
     isSeededWorkspace,
   } = useYjs();
+
+  // Type Selector Menu state
+  const [tsmOpen, setTsmOpen] = useState(false);
+  const [tsmPosition, setTsmPosition] = useState({ x: 0, y: 0 });
+  const [tsmMode, setTsmMode] = useState('creation');
+  // Store the flow-space position where the new node should be created
+  const tsmFlowPositionRef = useRef(null);
 
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
@@ -283,8 +298,9 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           id: nodeId,
           type: 'custom',
           position,
+          selected: existingNode?.selected ?? false,
           data: {
-            label: entity.label || 'Untitled',
+            label: entity.label ?? 'Untitled',
             background: style.bg_color,
             color: '#333',
             icon: style.icon,
@@ -466,33 +482,54 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         const selectChanges = changes.filter(change => change.type === 'select');
         const deselectChanges = selectChanges.filter(c => !c.selected);
         
-        // Detect node selection
+        // Detect node selection — delay CCN activation to allow double-click
+        // to cancel it and enter inline-edit mode instead.
         const selectedChange = selectChanges.find(c => c.selected);
         if (selectedChange) {
           const newSelectedNode = nodesSnapshot.find(n => n.id === selectedChange.id);
           if (newSelectedNode) {
-            // Update selected node state
-            setSelectedNode(newSelectedNode);
-            
+            // Cancel any previous pending selection
+            if (pendingSelectionTimerRef.current) {
+              clearTimeout(pendingSelectionTimerRef.current);
+            }
+
+            // Capture viewport data now (inside setNodes callback where we have nodesSnapshot)
             const currentViewport = getViewport();
-            const windowWidth = window.innerWidth;
-            const windowHeight = window.innerHeight;
-            
-            // Calculate viewport to show selected node and its neighbors
-            const newViewport = calculateViewportForSelection(
-              newSelectedNode,
+
+            // Store pending selection
+            pendingSelectionRef.current = {
+              node: newSelectedNode,
               nodesSnapshot,
-              normalizedGraphEdges,
               currentViewport,
-              windowWidth,
-              windowHeight
-            );
-            
-            // Apply the viewport change with smooth easing animation
-            setViewport(
-              newViewport,
-              { duration: 500, easing: (t) => t * (2 - t) } // ease-out quad for smooth deceleration
-            );
+            };
+
+            // Delay the CCN activation to see if a double-click follows
+            pendingSelectionTimerRef.current = setTimeout(() => {
+              const pending = pendingSelectionRef.current;
+              if (pending) {
+                setSelectedNode(pending.node);
+
+                const windowWidth = window.innerWidth;
+                const windowHeight = window.innerHeight;
+
+                const newViewport = calculateViewportForSelection(
+                  pending.node,
+                  pending.nodesSnapshot,
+                  normalizedGraphEdges,
+                  pending.currentViewport,
+                  windowWidth,
+                  windowHeight
+                );
+
+                setViewport(
+                  newViewport,
+                  { duration: 500, easing: (t) => t * (2 - t) }
+                );
+
+                pendingSelectionRef.current = null;
+              }
+              pendingSelectionTimerRef.current = null;
+            }, DOUBLE_CLICK_DELAY);
           }
         } else {
           // Check for deselection (all nodes deselected)
@@ -580,6 +617,105 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       description: '',
     });
   }, [createEdge]);
+
+  // Double-click on a node → enter inline title editing (cancel pending CCN selection)
+  const onNodeDoubleClick = useCallback((_event, node) => {
+    // Cancel the pending CCN selection from the first click
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
+    }
+
+    // Also revert the visual selection state that React Flow applied
+    // (deselect the double-clicked node so it doesn't appear selected)
+    setNodes((ns) => {
+      const prev = selectedNode;
+      // If a previous CCN existed, re-select it; otherwise deselect all
+      return ns.map((n) => ({
+        ...n,
+        selected: prev ? n.id === prev.id : false,
+      }));
+    });
+
+    // Trigger inline editing on the node
+    window.dispatchEvent(
+      new CustomEvent('graph:rename-node', { detail: { nodeId: node.id } })
+    );
+  }, [selectedNode, setNodes]);
+
+  // Clean up pending selection timer on unmount
+  useEffect(() => {
+    return () => {
+      if (pendingSelectionTimerRef.current) {
+        clearTimeout(pendingSelectionTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Double-click on empty canvas → open TSM in creation mode
+  const onPaneDoubleClick = useCallback((event) => {
+    // Only trigger when clicking the pane background, not nodes/edges
+    const target = event.target;
+    if (!target.classList?.contains('react-flow__pane')) return;
+
+    const screenX = event.clientX;
+    const screenY = event.clientY;
+    // Convert screen coords to flow coords for the node position
+    const flowPos = screenToFlowPosition({ x: screenX, y: screenY });
+    tsmFlowPositionRef.current = flowPos;
+    setTsmPosition({ x: screenX, y: screenY });
+    setTsmMode('creation');
+    setTsmOpen(true);
+  }, [screenToFlowPosition]);
+
+  // TSM: user picked a type → create a new entity at the stored position
+  const handleTsmSelect = useCallback((typeName) => {
+    setTsmOpen(false);
+    const flowPos = tsmFlowPositionRef.current ?? { x: 0, y: 0 };
+    const conceptUuid = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `entity-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+
+    createEntity({
+      concept_uuid: conceptUuid,
+      type_name: typeName,
+      label: '',
+      description: '',
+      position_x: flowPos.x,
+      position_y: flowPos.y,
+      has_wiki: false,
+      is_unplaced: false,
+    });
+
+    // Expose for E2E / debugging
+    if (typeof window !== 'undefined') {
+      window.__lastTsmSelection = { typeName, conceptUuid, position: flowPos, at: Date.now() };
+    }
+  }, [createEntity]);
+
+  // TSM: cancelled (change-type mode only)
+  const handleTsmCancel = useCallback(() => {
+    setTsmOpen(false);
+    tsmFlowPositionRef.current = null;
+  }, []);
+
+  // AC-5: Track when a handle drag ends on empty canvas (no connection made).
+  // Exposes the drop position on window.__lastConnectEnd for E2E verification
+  // and future use-cases (e.g. creating a new node at the drop location – story 010).
+  const onConnectEnd = useCallback((event) => {
+    if (typeof window !== 'undefined') {
+      const x = event?.clientX ?? event?.changedTouches?.[0]?.clientX ?? 0;
+      const y = event?.clientY ?? event?.changedTouches?.[0]?.clientY ?? 0;
+      window.__lastConnectEnd = { x, y, at: Date.now() };
+      console.log('[ConnectEnd] Handle drag ended at', { x, y });
+    }
+  }, []);
+
+  // AC-6: Prevent self-connections (same source and target node).
+  const isValidConnection = useCallback((connection) => {
+    return connection.source !== connection.target;
+  }, []);
 
   // Track when dragging starts
   const onNodeDragStart = useCallback((event, node) => {
@@ -844,13 +980,27 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
+          onConnectEnd={onConnectEnd}
+          isValidConnection={isValidConnection}
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
           onNodeDragStop={onNodeDragStop}
+          onDoubleClick={onPaneDoubleClick}
+          onNodeDoubleClick={onNodeDoubleClick}
+          zoomOnDoubleClick={false}
           selectNodesOnDrag={false}
           fitView
           attributionPosition="bottom-left"
           proOptions={{ hideAttribution: true }}
+        />
+
+        {/* Type Selector Menu — anchored at the double-click position */}
+        <TypeSelectorMenu
+          open={tsmOpen}
+          anchorPosition={tsmPosition}
+          mode={tsmMode}
+          onSelect={handleTsmSelect}
+          onCancel={handleTsmCancel}
         />
       </div>
     </div>

@@ -24,6 +24,12 @@ export function DetailPanel({
   const [highlightedField, setHighlightedField] = useState(null);
   const [panelWidth, setPanelWidth] = useState(null); // null = default width
   const [isDragging, setIsDragging] = useState(false);
+  // Inline title editing state
+  const [isTitleEditing, setIsTitleEditing] = useState(false);
+  const [titleEditValue, setTitleEditValue] = useState('');
+  const titleEditRef = useRef(''); // mirrors titleEditValue for use in callbacks
+  const titleOriginalRef = useRef(''); // value at focus time for Escape revert
+  const titleInputRef = useRef(null);
   const panelRef = useRef(null);
   const fieldRefs = useRef({});
   const dragStartXRef = useRef(0);
@@ -121,6 +127,61 @@ export function DetailPanel({
     setPanelWidth(null);
   }, []);
 
+  // --- Inline title editing handlers (hooks must be before early return) ---
+  const startTitleEdit = useCallback(() => {
+    const currentLabel = entity?.label || nodeTitle || '';
+    titleOriginalRef.current = currentLabel;
+    setTitleEditValue(currentLabel);
+    titleEditRef.current = currentLabel;
+    setIsTitleEditing(true);
+  }, [entity?.label, nodeTitle]);
+
+  const exitTitleEdit = useCallback(() => {
+    // Ensure final value is persisted
+    updateEntityField(String(nodeId), 'label', titleEditRef.current);
+    setIsTitleEditing(false);
+  }, [nodeId, updateEntityField]);
+
+  const revertTitleEdit = useCallback(() => {
+    updateEntityField(String(nodeId), 'label', titleOriginalRef.current);
+    setTitleEditValue(titleOriginalRef.current);
+    titleEditRef.current = titleOriginalRef.current;
+    setIsTitleEditing(false);
+  }, [nodeId, updateEntityField]);
+
+  const handleTitleChange = useCallback((e) => {
+    const newValue = e.target.value;
+    setTitleEditValue(newValue);
+    titleEditRef.current = newValue;
+    updateEntityField(String(nodeId), 'label', newValue);
+  }, [nodeId, updateEntityField]);
+
+  const handleTitleKeyDown = useCallback((e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      exitTitleEdit();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      revertTitleEdit();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      exitTitleEdit();
+    }
+  }, [exitTitleEdit, revertTitleEdit]);
+
+  // Focus input when entering title edit mode
+  useEffect(() => {
+    if (isTitleEditing && titleInputRef.current) {
+      titleInputRef.current.focus();
+      titleInputRef.current.select();
+    }
+  }, [isTitleEditing]);
+
+  // Reset title editing when node changes
+  useEffect(() => {
+    setIsTitleEditing(false);
+  }, [nodeId]);
+
   if (!nodeTitle || !entity) return null;
 
   // Calculate initial position based on node's screen position BEFORE viewport animation
@@ -188,12 +249,29 @@ export function DetailPanel({
         >
           <span style={{ wordSpacing: '0.15em' }}>{formatTypeName(entityType)}</span>
         </span>
-        <h1
-          className="text-4xl font-bold text-gray-900 pr-10"
-          style={{ fontFamily: isNodeUnfinished(entity, schema) ? 'var(--font-handwritten)' : 'var(--font-sans)' }}
-        >
-          {nodeTitle}
-        </h1>
+        {isTitleEditing ? (
+          <input
+            ref={titleInputRef}
+            value={titleEditValue}
+            onChange={handleTitleChange}
+            onKeyDown={handleTitleKeyDown}
+            onBlur={exitTitleEdit}
+            className="w-full text-4xl font-bold text-gray-900 pr-10 bg-transparent border-b-2 border-primary/60 outline-none"
+            style={{ fontFamily: isNodeUnfinished(entity, schema) ? 'var(--font-handwritten)' : 'var(--font-sans)' }}
+            aria-label="Edit concept title"
+          />
+        ) : (
+          <h1
+            className="text-4xl font-bold text-gray-900 pr-10 cursor-text hover:bg-black/[0.03] rounded-sm transition-colors"
+            style={{ fontFamily: isNodeUnfinished(entity, schema) ? 'var(--font-handwritten)' : 'var(--font-sans)' }}
+            onClick={startTitleEdit}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') startTitleEdit(); }}
+          >
+            {entity?.label || nodeTitle}
+          </h1>
+        )}
         {isNodeUnfinished(entity, schema) && (() => {
           const issues = validateNode(entity, schema);
           const isUFC = entityType === 'unidentified_flying_concept';

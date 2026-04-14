@@ -7,6 +7,7 @@ import { getEntityColor } from '../utils/colorUtils';
 import { formatTypeName } from '../utils/labelUtils';
 import { useYjs } from '../contexts/YjsContext';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
+import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
 
 const handleBaseClass =
   '!w-2.5 !h-2.5 !border-0 !rounded-full transition-all duration-200 !opacity-0 group-hover:!opacity-100';
@@ -20,8 +21,15 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
   const entity = useAtomValue(entityAtomFamily(String(id)));
 
   const [isEditing, setIsEditing] = useState(false);
+  // Local edit value for instant input feedback (avoids Y.js round-trip delay)
   const [editValue, setEditValue] = useState('');
+  // Ref mirrors editValue for use in callbacks without stale closures
+  const editValueRef = useRef('');
   const inputRef = useRef(null);
+  const titleRef = useRef(null);
+  // Store the title value at the moment editing started, for Escape revert
+  const originalTitleRef = useRef('');
+  const [isTruncated, setIsTruncated] = useState(false);
 
   const distance = data.distance ?? null;
   const isSelected = distance === 0 || selected;
@@ -30,42 +38,137 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
 
   const entityType = entity?.type_name || 'nugget';
   const entityColor = getEntityColor(entityType, schema);
-  const title = entity?.label || data.label || 'Untitled';
+  // Display title: when editing, show local state; otherwise, entity label from Y.js
+  const entityTitle = entity?.label ?? data.label ?? 'Untitled';
+  const title = isEditing ? editValue : entityTitle;
   const unfinished = isNodeUnfinished(entity, schema);
 
-  const startEditing = useCallback(() => {
-    setEditValue(title);
-    setIsEditing(true);
-  }, [title]);
-
-  const commitEdit = useCallback(() => {
-    const trimmed = editValue.trim();
-    if (trimmed && trimmed !== title) {
-      updateEntityField(String(id), 'label', trimmed);
+  // Sync remote Y.js changes into local edit value while editing
+  // (so collaborator edits appear in the input)
+  useEffect(() => {
+    if (isEditing && entity?.label != null) {
+      // Only update if the remote change differs from what we have locally
+      // This avoids overwriting the user's in-progress keystroke
+      setEditValue((prev) => {
+        // If entity label was changed by a remote collaborator (not our own write),
+        // update local state. We detect "remote" by comparing with what we last wrote.
+        // For simplicity, always sync from entity — our own writes will match anyway.
+        if (prev !== entity.label) {
+          return entity.label;
+        }
+        return prev;
+      });
     }
-    setIsEditing(false);
-  }, [editValue, title, id, updateEntityField]);
+  }, [isEditing, entity?.label]);
 
-  const cancelEdit = useCallback(() => {
+  // Detect whether the title text is truncated (overflows 2 lines)
+  useEffect(() => {
+    if (!isEditing && titleRef.current) {
+      const el = titleRef.current;
+      setIsTruncated(el.scrollHeight > el.clientHeight);
+    }
+  }, [entityTitle, isEditing]);
+
+  const startEditing = useCallback(() => {
+    // Store current title for Escape revert
+    originalTitleRef.current = entityTitle;
+    setEditValue(entityTitle);
+    editValueRef.current = entityTitle;
+    setIsEditing(true);
+  }, [entityTitle]);
+
+  const exitEditMode = useCallback(() => {
+    // Ensure the final value is persisted to Y.js before exiting.
+    // This guards against the atom not having propagated the last keystroke yet.
+    updateEntityField(String(id), 'label', editValueRef.current);
     setIsEditing(false);
-  }, []);
+  }, [id, updateEntityField]);
+
+  const revertEdit = useCallback(() => {
+    // Write the original value back to Y.js
+    updateEntityField(String(id), 'label', originalTitleRef.current);
+    setEditValue(originalTitleRef.current);
+    editValueRef.current = originalTitleRef.current;
+    setIsEditing(false);
+  }, [id, updateEntityField]);
+
+  const handleChange = useCallback((e) => {
+    const newValue = e.target.value;
+    // Update local state immediately for instant input feedback
+    setEditValue(newValue);
+    editValueRef.current = newValue;
+    // Write to Y.js for collaborative sync (async round-trip is fine since
+    // the input reads from local editValue, not from the entity atom)
+    updateEntityField(String(id), 'label', newValue);
+    // Guard against focus theft: the Y.js write triggers entity atom updates
+    // which re-render the DetailPanel + MarkdownEditor (Lexical), and Lexical
+    // can steal focus during its re-render cycle. Re-focus the input on next frame.
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+  }, [id, updateEntityField]);
 
   const handleKeyDown = useCallback((e) => {
+    // Stop propagation to prevent React Flow keyboard shortcuts
+    e.stopPropagation();
+
     if (e.key === 'Enter') {
       e.preventDefault();
-      commitEdit();
+      // Value is already persisted in Y.js; just exit edit mode
+      exitEditMode();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      // Value is already persisted in Y.js; exit edit mode and return focus to canvas
+      exitEditMode();
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      cancelEdit();
+      // Revert to pre-edit value
+      revertEdit();
     }
-  }, [commitEdit, cancelEdit]);
+  }, [exitEditMode, revertEdit]);
 
+  // Prevent mouse events from triggering node drag or canvas pan
+  const stopMousePropagation = useCallback((e) => {
+    e.stopPropagation();
+  }, []);
+
+  // Focus and select on initial edit entry
+  const hasSelectedOnEntryRef = useRef(false);
   useEffect(() => {
     if (isEditing && inputRef.current) {
       inputRef.current.focus();
-      inputRef.current.select();
+      if (!hasSelectedOnEntryRef.current) {
+        inputRef.current.select();
+        hasSelectedOnEntryRef.current = true;
+      }
+    }
+    if (!isEditing) {
+      hasSelectedOnEntryRef.current = false;
     }
   }, [isEditing]);
+
+  // Click-outside detection via document mousedown (immune to React re-render blur)
+  useEffect(() => {
+    if (!isEditing) return;
+
+    const handleClickOutside = (e) => {
+      if (inputRef.current && !inputRef.current.contains(e.target)) {
+        // Click-away: value is already persisted in Y.js, just exit
+        exitEditMode();
+      }
+    };
+
+    // Use a microtask delay so the listener isn't triggered by the same
+    // double-click that opened editing
+    const rafId = requestAnimationFrame(() => {
+      document.addEventListener('mousedown', handleClickOutside, true);
+    });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      document.removeEventListener('mousedown', handleClickOutside, true);
+    };
+  }, [isEditing, exitEditMode]);
 
   useEffect(() => {
     const handleRename = (e) => {
@@ -75,6 +178,10 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
     return () => window.removeEventListener('graph:rename-node', handleRename);
   }, [id, startEditing]);
 
+  const fontStyle = unfinished
+    ? { fontFamily: 'var(--font-handwritten)', fontWeight: 300 }
+    : undefined;
+
   return (
     <div
       className={`
@@ -83,10 +190,6 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
       `}
       role="group"
       aria-label={`${formatTypeName(entityType)}: ${title}`}
-      onDoubleClick={(e) => {
-        e.stopPropagation();
-        startEditing();
-      }}
     >
       <Handle type="source" position={Position.Top} id="top" className={sourceHandleClass} />
       <Handle type="source" position={Position.Right} id="right" className={sourceHandleClass} />
@@ -136,17 +239,36 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
             <input
               ref={inputRef}
               value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
-              onBlur={commitEdit}
+              onChange={handleChange}
               onKeyDown={handleKeyDown}
+              onMouseDown={stopMousePropagation}
+              onMouseUp={stopMousePropagation}
+              onClick={stopMousePropagation}
+              onPointerDown={stopMousePropagation}
               aria-label={`Rename ${title}`}
-              className="nodrag nopan w-full bg-transparent border-b-2 border-primary/60 px-0 py-0.5 text-center text-[13px] font-semibold tracking-[-0.015em] text-foreground outline-none"
-              style={{ caretColor: entityColor, ...(unfinished ? { fontFamily: 'var(--font-handwritten)', fontWeight: 300 } : {}) }}
+              className="nodrag nopan nowheel w-full bg-transparent border-b-2 border-primary/60 px-0 py-0.5 text-center text-[13px] font-semibold tracking-[-0.015em] text-foreground outline-none"
+              style={{ caretColor: entityColor, ...fontStyle }}
             />
+          ) : isTruncated ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <p
+                  ref={titleRef}
+                  className={`w-full text-center text-[13px] font-semibold leading-snug tracking-[-0.015em] line-clamp-2 ${isDistant ? 'text-muted-foreground' : 'text-foreground'}`}
+                  style={fontStyle}
+                >
+                  {title}
+                </p>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={4}>
+                {title}
+              </TooltipContent>
+            </Tooltip>
           ) : (
             <p
-              className={`w-full truncate text-center text-[13px] font-semibold leading-snug tracking-[-0.015em] ${isDistant ? 'text-muted-foreground' : 'text-foreground'}`}
-              style={unfinished ? { fontFamily: 'var(--font-handwritten)', fontWeight: 300 } : undefined}
+              ref={titleRef}
+              className={`w-full text-center text-[13px] font-semibold leading-snug tracking-[-0.015em] line-clamp-2 ${isDistant ? 'text-muted-foreground' : 'text-foreground'}`}
+              style={fontStyle}
             >
               {title}
             </p>
