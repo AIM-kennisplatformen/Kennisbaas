@@ -79,9 +79,16 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
   }, [entityTitle]);
 
   const exitEditMode = useCallback(() => {
+    // If the user cleared the title, replace with placeholder
+    let finalValue = editValueRef.current;
+    if (!finalValue || finalValue.trim() === '') {
+      finalValue = '????';
+      setEditValue(finalValue);
+      editValueRef.current = finalValue;
+    }
     // Ensure the final value is persisted to Y.js before exiting.
     // This guards against the atom not having propagated the last keystroke yet.
-    updateEntityField(String(id), 'label', editValueRef.current);
+    updateEntityField(String(id), 'label', finalValue);
     setIsEditing(false);
   }, [id, updateEntityField]);
 
