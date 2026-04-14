@@ -52,22 +52,6 @@
   --xy-node-boxshadow-selected: none;
 }
 
-/* Unfinished node: subtle pulsing dashed border */
-@keyframes node-unfinished-border-pulse {
-  0%, 100% {
-    outline-color: rgba(160, 140, 110, 0.12);
-  }
-  50% {
-    outline-color: rgba(160, 140, 110, 0.55);
-  }
-}
-
-.node-unfinished-border {
-  outline: 1.5px dashed rgba(160, 140, 110, 0.35);
-  outline-offset: 2px;
-  animation: node-unfinished-border-pulse 2.5s ease-in-out infinite;
-}
-
 /* Ensure edges animate smoothly */
 .react-flow__edge-path {
   transition: stroke 300ms ease-out, stroke-width 300ms ease-out;

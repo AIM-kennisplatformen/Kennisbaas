@@ -8,6 +8,7 @@ import { formatTypeName } from '../utils/labelUtils';
 import { useYjs } from '../contexts/YjsContext';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
+import { BorderBeam } from './ui/border-beam';
 
 const handleBaseClass =
   '!w-2.5 !h-2.5 !border-0 !rounded-full transition-all duration-200 !opacity-0 group-hover:!opacity-100';
@@ -213,7 +214,6 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
         className={`
           relative min-w-[140px] max-w-[220px] overflow-hidden rounded-xl
           transition-all duration-200 ease-out cursor-pointer select-none
-          ${unfinished ? 'node-unfinished-border' : ''}
           ${isCCN
             ? 'bg-[#ebe4da] dark:bg-[#2b2926]/92 scale-[1.2]'
             : isFlowSelected
@@ -288,6 +288,18 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
           )}
         </div>
       </div>
+
+      {unfinished && (
+        <div className="absolute -inset-[4px] rounded-[16px] pointer-events-none overflow-hidden">
+          <BorderBeam
+            size={30}
+            duration={4}
+            colorFrom="#ef4444"
+            colorTo="rgba(239, 68, 68, 0.2)"
+            borderWidth={1.5}
+          />
+        </div>
+      )}
     </div>
   );
 });
