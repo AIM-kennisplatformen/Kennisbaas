@@ -84,9 +84,9 @@ services:
     ports:
       - "5173:5173"
     environment:
-      - VITE_HOCUSPOCUS_URL=wss://kennisbaas.demopreview.nl/collab
-      - VITE_HOCUSPOCUS_STATUS_URL=https://kennisbaas.demopreview.nl/collab-status
-      - VITE_BACKEND_URL=https://kennisbaas.demopreview.nl/api
+      - VITE_HOCUSPOCUS_URL=wss://collab.kennisbaas.demopreview.nl
+      - VITE_HOCUSPOCUS_STATUS_URL=https://collab-status.kennisbaas.demopreview.nl
+      - VITE_BACKEND_URL=https://api.kennisbaas.demopreview.nl
       - CHOKIDAR_USEPOLLING=true
     volumes:
       - ./my-react-flow-app:/app
