@@ -37,7 +37,7 @@ export function validateNode(entity, schema = null) {
     issues.push({
       field: 'type_name',
       label: 'Type',
-      message: 'Type is missing or still unidentified',
+      message: 'Needs a concept type',
       severity: 'warning'
     });
   }
@@ -47,7 +47,7 @@ export function validateNode(entity, schema = null) {
     issues.push({
       field: 'label',
       label: 'Title',
-      message: entity.label ? 'Title contains placeholder' : 'Title is missing',
+      message: entity.label ? 'Label contains placeholder' : 'Title is missing',
       severity: 'error'
     });
   }

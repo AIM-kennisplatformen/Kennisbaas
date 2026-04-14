@@ -211,6 +211,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   // Y.js operations for syncing graph updates
   const {
     updateEntityPosition,
+    updateEntityField,
     createEntity,
     createEdge,
     deleteEdge,
@@ -226,6 +227,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const [tsmMode, setTsmMode] = useState('creation');
   // Store the flow-space position where the new node should be created
   const tsmFlowPositionRef = useRef(null);
+  // Store the UUID of a node created *before* TSM selection (immediate UFC)
+  const tsmPendingNodeRef = useRef(null);
 
   // Context menu state
   const [contextMenu, setContextMenu] = useState(null);
@@ -676,7 +679,28 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     };
   }, []);
 
-  // Double-click on empty canvas → open TSM in creation mode
+  // Helper: create a UFC node immediately and return its UUID.
+  // Used by both double-click-canvas and context-menu "Add Concept".
+  const createImmediateUfcNode = useCallback((flowPos) => {
+    const conceptUuid = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `entity-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+
+    createEntity({
+      concept_uuid: conceptUuid,
+      type_name: 'unidentified_flying_concept',
+      label: '????',
+      description: '',
+      position_x: flowPos.x,
+      position_y: flowPos.y,
+      has_wiki: false,
+      is_unplaced: false,
+    });
+
+    return conceptUuid;
+  }, [createEntity]);
+
+  // Double-click on empty canvas → create UFC node immediately, then open TSM
   const onPaneDoubleClick = useCallback((event) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
@@ -688,36 +712,76 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     const screenY = event.clientY;
     // Convert screen coords to flow coords for the node position
     const flowPos = screenToFlowPosition({ x: screenX, y: screenY });
-    tsmFlowPositionRef.current = flowPos;
+
+    // Create a UFC node immediately so the user sees it appear below the TSM.
+    // Offset: a bit left and above the click point so the TSM sits over the node.
+    const nodePos = { x: flowPos.x - 30, y: flowPos.y - 20 };
+    const nodeId = createImmediateUfcNode(nodePos);
+
+    tsmFlowPositionRef.current = nodePos;
+    tsmPendingNodeRef.current = nodeId;
     setTsmPosition({ x: screenX, y: screenY });
     setTsmMode('creation');
     setTsmOpen(true);
-  }, [screenToFlowPosition]);
+  }, [screenToFlowPosition, createImmediateUfcNode]);
 
-  // TSM: user picked a type → create a new entity at the stored position
+  // TSM: user picked a type → update existing pending node or create new
   const handleTsmSelect = useCallback((typeName) => {
     setTsmOpen(false);
-    const flowPos = tsmFlowPositionRef.current ?? { x: 0, y: 0 };
-    const conceptUuid = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `entity-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+    const pendingNodeId = tsmPendingNodeRef.current;
 
-    createEntity({
-      concept_uuid: conceptUuid,
-      type_name: typeName,
-      label: '',
-      description: '',
-      position_x: flowPos.x,
-      position_y: flowPos.y,
-      has_wiki: false,
-      is_unplaced: false,
-    });
+    if (pendingNodeId) {
+      // A UFC node was already created — update its type
+      if (typeName !== 'unidentified_flying_concept') {
+        updateEntityField(pendingNodeId, 'type_name', typeName);
+      }
 
-    // Expose for E2E / debugging
-    if (typeof window !== 'undefined') {
-      window.__lastTsmSelection = { typeName, conceptUuid, position: flowPos, at: Date.now() };
+      // Expose for E2E / debugging
+      if (typeof window !== 'undefined') {
+        const flowPos = tsmFlowPositionRef.current ?? { x: 0, y: 0 };
+        window.__lastTsmSelection = { typeName, conceptUuid: pendingNodeId, position: flowPos, at: Date.now() };
+      }
+
+      // AC-3: Trigger inline edit mode so the user can type over "????"
+      setTimeout(() => {
+        window.dispatchEvent(
+          new CustomEvent('graph:rename-node', { detail: { nodeId: pendingNodeId } }),
+        );
+      }, 120);
+
+      tsmPendingNodeRef.current = null;
+      tsmFlowPositionRef.current = null;
+    } else {
+      // Fallback: no pending node (shouldn't normally happen but be safe)
+      const flowPos = tsmFlowPositionRef.current ?? { x: 0, y: 0 };
+      const conceptUuid = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `entity-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+
+      createEntity({
+        concept_uuid: conceptUuid,
+        type_name: typeName,
+        label: '????',
+        description: '',
+        position_x: flowPos.x,
+        position_y: flowPos.y,
+        has_wiki: false,
+        is_unplaced: false,
+      });
+
+      if (typeof window !== 'undefined') {
+        window.__lastTsmSelection = { typeName, conceptUuid, position: flowPos, at: Date.now() };
+      }
+
+      setTimeout(() => {
+        window.dispatchEvent(
+          new CustomEvent('graph:rename-node', { detail: { nodeId: conceptUuid } }),
+        );
+      }, 120);
+
+      tsmFlowPositionRef.current = null;
     }
-  }, [createEntity]);
+  }, [createEntity, updateEntityField]);
 
   // TSM: cancelled (change-type mode only)
   const handleTsmCancel = useCallback(() => {
@@ -950,12 +1014,23 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     }
   }, [getViewport, setViewport, selectedNode]);
 
-  // Stub handlers for actions implemented in later stories
+  // Context menu → Add Concept: create UFC node immediately, then open TSM
   const handleContextAddNode = useCallback((flowPosition) => {
+    // Capture screen-space position from the context menu before closing it
+    const screenPos = contextMenu?.position ?? { x: 0, y: 0 };
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    console.log('[context-menu] Add Concept at', flowPosition);
-  }, []);
+
+    // Create UFC node immediately (same offset as double-click)
+    const nodePos = { x: flowPosition.x - 30, y: flowPosition.y - 20 };
+    const nodeId = createImmediateUfcNode(nodePos);
+
+    tsmFlowPositionRef.current = nodePos;
+    tsmPendingNodeRef.current = nodeId;
+    setTsmPosition(screenPos);
+    setTsmMode('creation');
+    setTsmOpen(true);
+  }, [contextMenu, createImmediateUfcNode]);
 
   const handleContextEditTitle = useCallback((nodeId) => {
     contextMenuOpenRef.current = false;

@@ -144,45 +144,15 @@ export function TypeSelectorMenu({
           shouldFilter={true}
           className="rounded-lg border-none shadow-none"
         >
-          <CommandInput
-            placeholder="Filter types…"
-            value={search}
-            onValueChange={setSearch}
-            className="text-xs h-8"
-            data-testid="tsm-search-input"
-          />
+          {/* Title */}
+          <p className="px-3 pt-2 pb-0.5 text-[9px] font-medium uppercase tracking-wider text-muted-foreground/70">
+            Choose a type for this concept
+          </p>
+
           <CommandList className="max-h-[260px]">
             <CommandEmpty className="py-3 text-xs">No types found.</CommandEmpty>
 
-            {/* UFC — always first */}
-            {ufcType && (
-              <CommandGroup>
-                <CommandItem
-                  value={UFC_TYPE_NAME}
-                  onSelect={() => handleSelectType(UFC_TYPE_NAME)}
-                  data-testid={`tsm-type-${UFC_TYPE_NAME}`}
-                  className="flex items-center gap-2 cursor-pointer py-1.5"
-                >
-                  <span
-                    className="inline-block h-2 w-2 rounded-full shrink-0"
-                    style={{ backgroundColor: ufcColor }}
-                    aria-hidden="true"
-                  />
-                  <span className="flex flex-col min-w-0">
-                    <span className="text-xs capitalize truncate">
-                      {formatTypeName(UFC_TYPE_NAME)}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground leading-tight">
-                      I&apos;ll decide the type later
-                    </span>
-                  </span>
-                </CommandItem>
-              </CommandGroup>
-            )}
-
-            <CommandSeparator />
-
-            {/* Concrete concept types */}
+            {/* Concrete concept types — listed first */}
             <CommandGroup>
               {concreteTypes.map((type) => {
                 const display = type.display ?? {};
@@ -209,6 +179,46 @@ export function TypeSelectorMenu({
               })}
             </CommandGroup>
           </CommandList>
+
+          {/* Filter input — at the bottom */}
+          <CommandInput
+            placeholder="Filter types…"
+            value={search}
+            onValueChange={setSearch}
+            className="text-xs h-8"
+            data-testid="tsm-search-input"
+          />
+
+          {/* UFC — at the bottom, after the filter */}
+          {ufcType && (
+            <>
+              <CommandSeparator />
+              <CommandList>
+                <CommandGroup>
+                  <CommandItem
+                    value={UFC_TYPE_NAME}
+                    onSelect={() => handleSelectType(UFC_TYPE_NAME)}
+                    data-testid={`tsm-type-${UFC_TYPE_NAME}`}
+                    className="flex items-center gap-2 cursor-pointer py-1.5"
+                  >
+                    <span
+                      className="inline-block h-2 w-2 rounded-full shrink-0"
+                      style={{ backgroundColor: ufcColor }}
+                      aria-hidden="true"
+                    />
+                    <span className="flex flex-col min-w-0">
+                      <span className="text-xs truncate">
+                        Keep it untyped for now
+                      </span>
+                      <span className="text-[10px] text-muted-foreground leading-tight">
+                        i.e. an Unidentified Flying Concept
+                      </span>
+                    </span>
+                  </CommandItem>
+                </CommandGroup>
+              </CommandList>
+            </>
+          )}
         </Command>
       </PopoverContent>
     </Popover>
