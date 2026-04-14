@@ -36,7 +36,7 @@ export class GraphPage {
     await this.authenticateIfNeeded('E2E User', 'default');
   }
 
-  async authenticateIfNeeded(displayName: string, teamName: string): Promise<void> {
+  async authenticateIfNeeded(displayName: string, teamName: string, schemaName = 'music'): Promise<void> {
     const authScreen = this.page.getByTestId('auth-screen');
     await this.page.waitForLoadState('domcontentloaded');
 
@@ -48,6 +48,12 @@ export class GraphPage {
     await authScreen.waitFor({ state: 'visible' });
     await this.page.getByTestId('auth-name-input').fill(displayName);
     await this.page.getByTestId('auth-team-input').fill(teamName);
+
+    // Select a schema (required when the team doesn't exist yet on a fresh DB)
+    if (schemaName) {
+      await this.page.getByTestId('auth-schema-input').selectOption(schemaName);
+    }
+
     await this.page.getByTestId('auth-submit-button').click();
   }
 
@@ -341,5 +347,282 @@ export class GraphPage {
       x: box?.x ?? 0,
       y: box?.y ?? 0,
     };
+  }
+
+  // ─────────────────────────────────────────────────
+  // Handle interaction helpers (for connectable-node-handles)
+  // ─────────────────────────────────────────────────
+
+  /**
+   * Get source handles on a node (type="source").
+   * React Flow renders handles as elements with class `.react-flow__handle-source`.
+   */
+  getSourceHandles(node: Locator): Locator {
+    return node.locator('.react-flow__handle.source');
+  }
+
+  /**
+   * Get target handles on a node (type="target").
+   */
+  getTargetHandles(node: Locator): Locator {
+    return node.locator('.react-flow__handle.target');
+  }
+
+  /**
+   * Get a specific source handle by position ID (top, right, bottom, left).
+   */
+  getSourceHandle(node: Locator, position: string): Locator {
+    return node.locator(`.react-flow__handle.source[data-handleid="${position}"]`);
+  }
+
+  /**
+   * Get a specific target handle by position ID (target-top, target-right, etc.).
+   */
+  getTargetHandle(node: Locator, position: string): Locator {
+    return node.locator(`.react-flow__handle.target[data-handleid="${position}"]`);
+  }
+
+  /**
+   * Get the first node on the canvas.
+   */
+  getFirstNode(): Locator {
+    return this.page.locator('.react-flow__node').first();
+  }
+
+  /**
+   * Get the second node on the canvas.
+   */
+  getSecondNode(): Locator {
+    return this.page.locator('.react-flow__node').nth(1);
+  }
+
+  /**
+   * Hover over a node's center to trigger handle visibility.
+   */
+  async hoverNode(node: Locator): Promise<void> {
+    await node.waitFor({ state: 'visible' });
+    const box = await node.boundingBox();
+    if (!box) throw new Error('Cannot get node bounding box for hover');
+    await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    // Give time for CSS hover transition to start
+    await this.page.waitForTimeout(300);
+  }
+
+  /**
+   * Move mouse to an empty area of the canvas (away from all nodes).
+   */
+  async moveMouseToEmptyArea(): Promise<void> {
+    const canvasBox = await this.graphCanvas.boundingBox();
+    if (!canvasBox) throw new Error('Cannot get canvas bounding box');
+    // Move to top-left corner of canvas, which should be empty
+    await this.page.mouse.move(canvasBox.x + 10, canvasBox.y + 10);
+    await this.page.waitForTimeout(300);
+  }
+
+  /**
+   * Check if handle opacity is effectively 0 (hidden).
+   */
+  async isHandleHidden(handle: Locator): Promise<boolean> {
+    return handle.evaluate((el) => {
+      const style = window.getComputedStyle(el);
+      return parseFloat(style.opacity) < 0.01;
+    });
+  }
+
+  /**
+   * Check if handle opacity is > 0 (visible).
+   */
+  async isHandleVisible(handle: Locator): Promise<boolean> {
+    return handle.evaluate((el) => {
+      const style = window.getComputedStyle(el);
+      return parseFloat(style.opacity) > 0.01;
+    });
+  }
+
+  /**
+   * Get the viewport-relative center of a handle element using evaluate.
+   * More reliable than boundingBox() for tiny elements with CSS transforms.
+   */
+  private async getHandleCenter(handle: Locator): Promise<{ x: number; y: number }> {
+    return handle.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    });
+  }
+
+  /**
+   * Drag from a source handle on one node to a target handle on another node.
+   *
+   * Uses a combination of hover (to trigger group-hover CSS) and
+   * low-level mouse API to simulate the drag sequence React Flow expects.
+   */
+  async dragHandleToHandle(
+    sourceNode: Locator,
+    sourceHandleId: string,
+    targetNode: Locator,
+    targetHandleId: string
+  ): Promise<void> {
+    // Step 1: Hover source node to make handles visible (group-hover CSS)
+    await this.hoverNode(sourceNode);
+
+    // Step 2: Get source handle center via evaluate (reliable for tiny elements)
+    const srcHandle = this.getSourceHandle(sourceNode, sourceHandleId);
+    await srcHandle.waitFor({ state: 'attached' });
+    const srcCenter = await this.getHandleCenter(srcHandle);
+
+    // Step 3: Move to handle, press, and start dragging
+    await this.page.mouse.move(srcCenter.x, srcCenter.y);
+    await this.page.waitForTimeout(100);
+    await this.page.mouse.down();
+    await this.page.waitForTimeout(100);
+
+    // Step 4: Drag towards target node center (intermediate movement)
+    const tgtNodeBox = await targetNode.boundingBox();
+    if (!tgtNodeBox) throw new Error('Target node has no bounding box');
+    const tgtNodeCenterX = tgtNodeBox.x + tgtNodeBox.width / 2;
+    const tgtNodeCenterY = tgtNodeBox.y + tgtNodeBox.height / 2;
+    await this.page.mouse.move(tgtNodeCenterX, tgtNodeCenterY, { steps: 15 });
+    await this.page.waitForTimeout(100);
+
+    // Step 5: Get target handle center and move precisely to it
+    const tgtHandle = this.getTargetHandle(targetNode, targetHandleId);
+    const tgtCenter = await this.getHandleCenter(tgtHandle);
+    await this.page.mouse.move(tgtCenter.x, tgtCenter.y, { steps: 5 });
+    await this.page.waitForTimeout(100);
+
+    // Step 6: Release on the target handle
+    await this.page.mouse.up();
+    await this.page.waitForTimeout(300);
+  }
+
+  /**
+   * Drag from a source handle to the same node's target handle (self-connection attempt).
+   */
+  async dragHandleToSameNode(
+    node: Locator,
+    sourceHandleId: string,
+    targetHandleId: string
+  ): Promise<void> {
+    await this.hoverNode(node);
+
+    const srcHandle = this.getSourceHandle(node, sourceHandleId);
+    await srcHandle.waitFor({ state: 'attached' });
+    const srcCenter = await this.getHandleCenter(srcHandle);
+
+    await this.page.mouse.move(srcCenter.x, srcCenter.y);
+    await this.page.waitForTimeout(100);
+    await this.page.mouse.down();
+    await this.page.waitForTimeout(100);
+
+    const tgtHandle = this.getTargetHandle(node, targetHandleId);
+    const tgtCenter = await this.getHandleCenter(tgtHandle);
+
+    await this.page.mouse.move(tgtCenter.x, tgtCenter.y, { steps: 10 });
+    await this.page.waitForTimeout(100);
+    await this.page.mouse.up();
+    await this.page.waitForTimeout(300);
+  }
+
+  /**
+   * Start dragging from a source handle but don't release (for preview line tests).
+   * Returns the starting coordinates so tests can verify node didn't move.
+   */
+  async startDragFromHandle(
+    node: Locator,
+    handleId: string
+  ): Promise<{ startX: number; startY: number }> {
+    await this.hoverNode(node);
+
+    const handle = this.getSourceHandle(node, handleId);
+    await handle.waitFor({ state: 'attached' });
+    const center = await this.getHandleCenter(handle);
+
+    await this.page.mouse.move(center.x, center.y);
+    await this.page.waitForTimeout(100);
+    await this.page.mouse.down();
+    await this.page.waitForTimeout(100);
+
+    // Drag away from handle to initiate the connection line
+    await this.page.mouse.move(center.x + 60, center.y + 60, { steps: 10 });
+    await this.page.waitForTimeout(200);
+
+    return { startX: center.x, startY: center.y };
+  }
+
+  /**
+   * Release the mouse at the current position (end a drag).
+   */
+  async releaseDrag(): Promise<void> {
+    await this.page.mouse.up();
+    await this.page.waitForTimeout(300);
+  }
+
+  /**
+   * Drag from a source handle to an empty area of the canvas.
+   */
+  async dragHandleToEmpty(
+    node: Locator,
+    sourceHandleId: string
+  ): Promise<void> {
+    await this.hoverNode(node);
+
+    const srcHandle = this.getSourceHandle(node, sourceHandleId);
+    await srcHandle.waitFor({ state: 'attached' });
+    const srcCenter = await this.getHandleCenter(srcHandle);
+
+    await this.page.mouse.move(srcCenter.x, srcCenter.y);
+    await this.page.waitForTimeout(100);
+    await this.page.mouse.down();
+    await this.page.waitForTimeout(100);
+
+    // Move to an empty area (top-left corner of canvas)
+    const canvasBox = await this.graphCanvas.boundingBox();
+    if (!canvasBox) throw new Error('Cannot get canvas bounding box');
+
+    const emptyX = canvasBox.x + 15;
+    const emptyY = canvasBox.y + 15;
+
+    await this.page.mouse.move(emptyX, emptyY, { steps: 15 });
+    await this.page.waitForTimeout(100);
+    await this.page.mouse.up();
+    await this.page.waitForTimeout(300);
+  }
+
+  /**
+   * Get the current number of edges in Y.js.
+   */
+  async getYjsEdgeCount(): Promise<number> {
+    return this.page.evaluate(() => {
+      // @ts-expect-error - window.ydoc is exposed by the app
+      if (!window.ydoc) return 0;
+      // @ts-expect-error - accessing Y.js API
+      return window.ydoc.getMap('edges').size;
+    });
+  }
+
+  /**
+   * Get the current number of edges rendered in the DOM.
+   */
+  async getRenderedEdgeCount(): Promise<number> {
+    return this.page.locator('.react-flow__edge').count();
+  }
+
+  /**
+   * Check if an edge connection preview line is visible.
+   * React Flow renders a `.react-flow__connection` element during handle drag.
+   */
+  async isConnectionPreviewVisible(): Promise<boolean> {
+    const connectionLine = this.page.locator('.react-flow__connection');
+    return (await connectionLine.count()) > 0;
+  }
+
+  /**
+   * Get the node IDs of the first and second nodes.
+   */
+  async getFirstTwoNodeIds(): Promise<{ firstId: string; secondId: string }> {
+    const firstId = await this.getFirstNode().getAttribute('data-id');
+    const secondId = await this.getSecondNode().getAttribute('data-id');
+    if (!firstId || !secondId) throw new Error('Could not get node IDs');
+    return { firstId, secondId };
   }
 }

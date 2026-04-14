@@ -394,3 +394,16 @@ Then(
     );
   },
 );
+
+Then(
+  'the Y.js document contains at least {int} entity',
+  async ({ page }, minCount: number) => {
+    const count = await page.evaluate(() => {
+      // @ts-expect-error - window.ydoc is exposed by the app
+      if (!window.ydoc) return 0;
+      // @ts-expect-error - accessing Y.js API
+      return window.ydoc.getArray('entityIds').length;
+    });
+    expect(count).toBeGreaterThanOrEqual(minCount);
+  },
+);
