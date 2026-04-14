@@ -67,7 +67,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
   const [isAnimating, setIsAnimating] = useState(false);
   
   // Get syncAllPositions from Y.js context to sync layout results to collaborators
-  const { syncAllPositions } = useYjs();
+  const { syncAllPositions, ydoc } = useYjs();
 
   // Function to randomize node positions with smooth animation
   const randomizePositions = useCallback(() => {
@@ -354,6 +354,21 @@ export function useFlowAnimation(nodes, edges, setNodes) {
   // Function to apply fcose layout with smooth animation
   const applyFcosePositions = useCallback((options = {}) => {
     if (nodes.length === 0) return;
+    const source = options.source ?? 'fcose';
+
+    console.log('[FlowAnimation] applyFcosePositions start', {
+      ydocClientId: ydoc?.clientID ?? null,
+      source,
+      nodeCount: nodes.length,
+      edgeCount: edges.length,
+      nodes: nodes.map((node) => ({
+        id: String(node.id),
+        position: {
+          x: Number(node.position?.x ?? 0),
+          y: Number(node.position?.y ?? 0),
+        },
+      })),
+    });
     
     // Cancel any ongoing animation
     if (animationFrameRef.current) {
@@ -448,11 +463,23 @@ export function useFlowAnimation(nodes, edges, setNodes) {
           id: node.id,
           position: targetPositions[index]
         }));
+        console.log('[FlowAnimation] applyFcosePositions complete', {
+          ydocClientId: ydoc?.clientID ?? null,
+          source,
+          nodeCount: finalPositions.length,
+          finalPositions: finalPositions.map(({ id, position }) => ({
+            id: String(id),
+            position: {
+              x: Number(position?.x ?? 0),
+              y: Number(position?.y ?? 0),
+            },
+          })),
+        });
         syncAllPositions(finalPositions);
         if (typeof options.onComplete === 'function') {
           options.onComplete({
             finalPositions,
-            source: options.source ?? 'fcose',
+            source,
           });
         }
       }
@@ -460,7 +487,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions]);
+  }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions, ydoc]);
 
   // Cleanup animation on unmount
   useEffect(() => {

@@ -46,8 +46,10 @@ function getEdgeLabelScreenRect(edgeId) {
  * @param {Array} props.nodes - Current React Flow nodes (for fallback midpoint calculation)
  * @param {Array} props.edges - Current graph edges (normalised, with source/target UUIDs)
  * @param {function} props.onClose - Callback when editing ends
+ * @param {string|null} [props.tabFocusNodeId] - If set, Tab moves focus to this node's title (story 010 compound creation)
+ * @param {function} [props.onTabComplete] - Called after Tab chain completes (clears compound state)
  */
-export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose }) {
+export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNodeId, onTabComplete }) {
   const { updateEdgeField, edgesMap } = useYjs();
   const { flowToScreenPosition } = useReactFlow();
 
@@ -190,14 +192,24 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose }) {
       } else if (e.key === 'Tab') {
         e.preventDefault();
         exitEditMode();
-        const pane = document.querySelector('.react-flow__pane');
-        pane?.focus();
+        if (tabFocusNodeId) {
+          // Story 010 AC-4: compound creation — Tab moves focus to the new node's title
+          setTimeout(() => {
+            window.dispatchEvent(
+              new CustomEvent('graph:rename-node', { detail: { nodeId: tabFocusNodeId } }),
+            );
+            onTabComplete?.();
+          }, 100);
+        } else {
+          const pane = document.querySelector('.react-flow__pane');
+          pane?.focus();
+        }
       } else if (e.key === 'Escape') {
         e.preventDefault();
         revertEdit();
       }
     },
-    [exitEditMode, revertEdit],
+    [exitEditMode, revertEdit, tabFocusNodeId, onTabComplete],
   );
 
   // Prevent mouse events from triggering canvas pan / node drag (AC-8)

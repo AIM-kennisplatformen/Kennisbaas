@@ -39,6 +39,17 @@ function normalizeEdgeRecord(key, edgeData) {
   };
 }
 
+function summarizePosition(positionLike) {
+  const x = Number(positionLike?.position_x ?? positionLike?.x);
+  const y = Number(positionLike?.position_y ?? positionLike?.y);
+
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return null;
+  }
+
+  return { x, y };
+}
+
 /**
  * Hook that establishes bidirectional sync between Y.js and Jotai atoms.
  *
@@ -109,9 +120,30 @@ export function useGraphYjsBinding(ydoc) {
     const observeEntities = (event) => {
       isSyncingFromYjs.current = true;
       try {
+        const changeSummaries = Array.from(event.changes.keys.entries()).map(([key, change]) => {
+          const entityId = String(key);
+          const previousEntity = normalizeEntityRecord(entityId, change.oldValue);
+          const nextEntity = normalizeEntityRecord(entityId, entitiesMap.get(key));
+          const positionXChanged = previousEntity?.position_x !== nextEntity?.position_x;
+          const positionYChanged = previousEntity?.position_y !== nextEntity?.position_y;
+
+          return {
+            entityId,
+            action: change.action,
+            changedFields: [
+              ...(positionXChanged ? ['position_x'] : []),
+              ...(positionYChanged ? ['position_y'] : []),
+            ],
+            positionChanged: positionXChanged || positionYChanged,
+            previousPosition: summarizePosition(previousEntity),
+            nextPosition: summarizePosition(nextEntity),
+          };
+        });
+
         console.log('[GraphYjsBinding] observeEntities', {
           ydocClientId: ydoc.clientID,
-          changedKeys: Array.from(event.changes.keys.keys()).map((key) => String(key)),
+          changedKeys: changeSummaries.map((change) => change.entityId),
+          changes: changeSummaries,
           entitiesMapSize: entitiesMap.size,
         });
         event.changes.keys.forEach((change, key) => {
@@ -243,26 +275,45 @@ export function useGraphYjsBinding(ydoc) {
    * Update entity position (used during node drag).
    */
   const updateEntityPosition = useCallback((entityId, position) => {
-    if (!entitiesMap) return;
     const normalizedId = String(entityId);
-    const existing = normalizeEntityRecord(normalizedId, entitiesMap.get(normalizedId));
-    if (existing) {
-      console.log('[Yjs] updateEntityPosition', {
-        id: normalizedId,
-        position,
-        existingHasPosition: Number.isFinite(existing?.position_x) && Number.isFinite(existing?.position_y),
+    const nextPosition = {
+      x: Number(position?.x ?? 0),
+      y: Number(position?.y ?? 0),
+    };
+
+    if (!entitiesMap) {
+      console.warn('[GraphYjsBinding] updateEntityPosition skipped', {
+        ydocClientId: ydoc?.clientID ?? null,
+        entityId: normalizedId,
+        reason: 'entitiesMap-unavailable',
+        nextPosition,
       });
+      return;
+    }
+
+    const existing = normalizeEntityRecord(normalizedId, entitiesMap.get(normalizedId));
+    console.log('[GraphYjsBinding] updateEntityPosition called', {
+      ydocClientId: ydoc?.clientID ?? null,
+      entityId: normalizedId,
+      previousPosition: summarizePosition(existing),
+      nextPosition,
+      entityExists: Boolean(existing),
+    });
+
+    if (existing) {
       entitiesMap.set(normalizedId, {
         ...existing,
-        position_x: Number(position?.x ?? 0),
-        position_y: Number(position?.y ?? 0),
+        position_x: nextPosition.x,
+        position_y: nextPosition.y,
       });
-      console.log('[Yjs] updateEntityPosition set', {
-        id: normalizedId,
-        position,
+      console.log('[GraphYjsBinding] updateEntityPosition wrote', {
+        ydocClientId: ydoc?.clientID ?? null,
+        entityId: normalizedId,
+        previousPosition: summarizePosition(existing),
+        nextPosition,
       });
     }
-  }, [entitiesMap]);
+  }, [entitiesMap, ydoc]);
 
   /**
    * Batch update positions for all entities (used after layout computation).
@@ -272,7 +323,27 @@ export function useGraphYjsBinding(ydoc) {
    * @param {Array<{id: string|number, position: {x: number, y: number}}>} nodePositions
    */
   const syncAllPositions = useCallback((nodePositions) => {
-    if (!ydoc || !entitiesMap) return;
+    const positionSummaries = nodePositions.map(({ id, position }) => ({
+      id: String(id),
+      position: summarizePosition(position),
+    }));
+
+    console.log('[GraphYjsBinding] syncAllPositions called', {
+      ydocClientId: ydoc?.clientID ?? null,
+      nodeCount: nodePositions.length,
+      positions: positionSummaries,
+    });
+
+    if (!ydoc || !entitiesMap) {
+      console.warn('[GraphYjsBinding] syncAllPositions skipped', {
+        ydocClientId: ydoc?.clientID ?? null,
+        hasYdoc: Boolean(ydoc),
+        hasEntitiesMap: Boolean(entitiesMap),
+        nodeCount: nodePositions.length,
+      });
+      return;
+    }
+
     ydoc.transact(() => {
       for (const { id, position } of nodePositions) {
         const normalizedId = String(id);
@@ -285,6 +356,12 @@ export function useGraphYjsBinding(ydoc) {
           });
         }
       }
+    });
+
+    console.log('[GraphYjsBinding] syncAllPositions wrote', {
+      ydocClientId: ydoc.clientID,
+      nodeCount: nodePositions.length,
+      positions: positionSummaries,
     });
   }, [ydoc, entitiesMap]);
 
@@ -301,21 +378,46 @@ export function useGraphYjsBinding(ydoc) {
   }, [ydoc, entitiesMap, entityIdsArray]);
 
   /**
-   * Delete an entity.
+   * Delete an entity and cascade-delete all connected edges.
+   *
+   * The entire cascade executes within a single Y.js transaction so all
+   * collaborators receive the deletion atomically (story 012, AC-6).
+   *
+   * Cascade order (UX spec §8.4):
+   * 1. Delete all edges where source or target matches the entity.
+   * 2. Delete the entity from entitiesMap.
+   * 3. Remove the entity ID from entityIdsArray.
    */
   const deleteEntity = useCallback((entityId) => {
-    if (!ydoc || !entitiesMap || !entityIdsArray) return;
+    if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
+    const normalizedId = String(entityId);
+
     ydoc.transact(() => {
-      const normalizedId = String(entityId);
+      // 1. Cascade-delete connected edges
+      const edgeKeysToDelete = [];
+      for (const [key, edge] of edgesMap.entries()) {
+        if (
+          String(edge?.source_concept_uuid ?? '') === normalizedId ||
+          String(edge?.target_concept_uuid ?? '') === normalizedId
+        ) {
+          edgeKeysToDelete.push(key);
+        }
+      }
+      for (const key of edgeKeysToDelete) {
+        edgesMap.delete(key);
+      }
+
+      // 2. Delete entity data
       entitiesMap.delete(normalizedId);
-      // Remove from ID array
+
+      // 3. Remove from ID array
       const ids = entityIdsArray.toArray().map((id) => String(id));
       const idx = ids.indexOf(normalizedId);
       if (idx !== -1) {
         entityIdsArray.delete(idx, 1);
       }
     });
-  }, [ydoc, entitiesMap, entityIdsArray]);
+  }, [ydoc, entitiesMap, entityIdsArray, edgesMap]);
 
   /**
    * Create a new edge.
@@ -325,6 +427,22 @@ export function useGraphYjsBinding(ydoc) {
     const arrowUuid = String(edgeData.arrow_uuid);
     edgesMap.set(arrowUuid, normalizeEdgeRecord(arrowUuid, edgeData));
   }, [edgesMap]);
+
+  /**
+   * Atomically create a new entity AND a new edge in a single Y.js transaction.
+   * Used by story 010 (drop-on-empty-canvas) so both appear together for collaborators.
+   */
+  const createEntityAndEdge = useCallback((entityData, edgeData) => {
+    if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
+    ydoc.transact(() => {
+      const conceptUuid = String(entityData.concept_uuid);
+      entitiesMap.set(conceptUuid, normalizeEntityRecord(conceptUuid, entityData));
+      entityIdsArray.push([conceptUuid]);
+
+      const arrowUuid = String(edgeData.arrow_uuid);
+      edgesMap.set(arrowUuid, normalizeEdgeRecord(arrowUuid, edgeData));
+    });
+  }, [ydoc, entitiesMap, entityIdsArray, edgesMap]);
 
   /**
    * Delete an edge.
@@ -370,6 +488,7 @@ export function useGraphYjsBinding(ydoc) {
 
     // Edge operations
     createEdge,
+    createEntityAndEdge,
     deleteEdge,
     updateEdge,
     updateEdgeField,

@@ -211,11 +211,15 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
 
   // Y.js operations for syncing graph updates
   const {
+    ydoc,
     updateEntityPosition,
     updateEntityField,
     createEntity,
+    deleteEntity,
     createEdge,
+    createEntityAndEdge,
     deleteEdge,
+    edgesMap,
     isSynced,
     loadState,
     startupState,
@@ -236,6 +240,16 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
 
   // Inline edge label editing state (story 008)
   const [editingEdgeId, setEditingEdgeId] = useState(null);
+
+  // Edge creation via handle drag (stories 009/010)
+  const connectingNodeIdRef = useRef(null);       // source node of the current handle drag
+  const connectionMadeRef = useRef(false);         // true if onConnect fired (drop on valid target)
+  const tsmEdgeCreationContextRef = useRef(null);  // { sourceNodeId, dropFlowPosition, pendingNodeId, pendingEdgeId }
+  // Story 010 AC-4: compound creation Tab focus chain (edge label → node title)
+  const [compoundCreationNodeId, setCompoundCreationNodeId] = useState(null);
+  // Story 009 AC-3: suppress CCN selection briefly after a handle drag ends
+  // (the post-drag click on the node would otherwise restart the CCN timer)
+  const suppressCcnUntilRef = useRef(0);
 
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
@@ -306,8 +320,9 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   useEffect(() => {
     setNodes((currentNodes) => {
       const existingNodeMap = new Map(currentNodes.map((node) => [node.id, node]));
+      const mappingLog = [];
 
-      return entities.map((entity) => {
+      const nextNodes = entities.map((entity) => {
         const style = getEntityStyle(entity.type_name);
 
         // Priority: 1. Position from entity (Y.js), 2. Existing local position, 3. Default (0,0)
@@ -318,6 +333,20 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         const position = hasStoredPosition
           ? { x: entity.position_x, y: entity.position_y }
           : (existingNode ? existingNode.position : { x: 0, y: 0 });
+
+        mappingLog.push({
+          id: nodeId,
+          positionSource: hasStoredPosition
+            ? 'yjs-stored'
+            : existingNode
+              ? 'existing-local'
+              : 'default-origin',
+          entityPosition: hasStoredPosition
+            ? { x: entity.position_x, y: entity.position_y }
+            : null,
+          existingLocalPosition: existingNode?.position ?? null,
+          resolvedPosition: position,
+        });
 
         return {
           id: nodeId,
@@ -342,8 +371,17 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           },
         };
       });
+
+      console.log('[FlowContent] entity-to-node projection', {
+        ydocClientId: ydoc?.clientID ?? null,
+        entityCount: entities.length,
+        existingNodeCount: currentNodes.length,
+        mappings: mappingLog,
+      });
+
+      return nextNodes;
     });
-  }, [entities, getEntityStyle, schema]);
+  }, [entities, getEntityStyle, schema, setNodes, ydoc]);
 
   // Derive rendered edges directly from Y.js/Jotai-backed relationships and current node positions
   const edges = useMemo(() => {
@@ -511,10 +549,11 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         // to cancel it and enter inline-edit mode instead.
         const selectedChange = selectChanges.find(c => c.selected);
         if (selectedChange) {
-          // If a context menu is open, skip all CCN timer scheduling for this
-          // selection event — the menu will close separately and we must not
-          // promote a right-clicked node to CCN in the background.
-          if (!contextMenuOpenRef.current) {
+          // If a context menu is open, or a handle drag just ended, skip all
+          // CCN timer scheduling for this selection event.
+          const isCcnSuppressed = contextMenuOpenRef.current
+            || (suppressCcnUntilRef.current && Date.now() < suppressCcnUntilRef.current);
+          if (!isCcnSuppressed) {
             const newSelectedNode = nodesSnapshot.find(n => n.id === selectedChange.id);
             if (newSelectedNode) {
               // Cancel any previous pending selection
@@ -633,20 +672,47 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   }, [deleteEdge]);
 
   const onConnect = useCallback((params) => {
+    // Mark that a valid connection was completed (so onConnectEnd knows not to act)
+    connectionMadeRef.current = true;
+
+    const sourceId = String(params.source);
+    const targetId = String(params.target);
+
+    // AC-3 (story 009): Self-edge prevented (also guarded by isValidConnection)
+    if (sourceId === targetId) return;
+
+    // AC-4 (story 009): Duplicate edge prevented — check both directions
+    if (edgesMap) {
+      for (const [, edge] of edgesMap.entries()) {
+        const eSrc = String(edge?.source_concept_uuid ?? '');
+        const eTgt = String(edge?.target_concept_uuid ?? '');
+        if ((eSrc === sourceId && eTgt === targetId) || (eSrc === targetId && eTgt === sourceId)) {
+          return; // silently reject duplicate
+        }
+      }
+    }
+
     const edgeId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
       : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
+    // AC-1 (story 009): Create edge with '????' label
     createEdge({
       arrow_uuid: edgeId,
       type_name: 'generic_arrow',
-      source_concept_uuid: String(params.source),
-      target_concept_uuid: String(params.target),
-      label_forward: params.label || '',
+      source_concept_uuid: sourceId,
+      target_concept_uuid: targetId,
+      label_forward: '????',
       label_backward: '',
+      flipped_direction: false,
       description: '',
     });
-  }, [createEdge]);
+
+    // AC-2 (story 009): Edge label enters inline edit mode with "????" selected
+    setTimeout(() => {
+      setEditingEdgeId(edgeId);
+    }, 120);
+  }, [createEdge, edgesMap]);
 
   // Double-click on an edge label → enter inline edge label editing (AC-1)
   const onEdgeDoubleClick = useCallback((_event, edge) => {
@@ -686,6 +752,16 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         clearTimeout(pendingSelectionTimerRef.current);
       }
     };
+  }, []);
+
+  // Stable callbacks for InlineEdgeLabelInput (avoids re-render on every App render)
+  const handleEdgeLabelClose = useCallback(() => {
+    setEditingEdgeId(null);
+    setCompoundCreationNodeId(null);
+  }, []);
+
+  const handleEdgeLabelTabComplete = useCallback(() => {
+    setCompoundCreationNodeId(null);
   }, []);
 
   // Listen for programmatic edge-label-edit events (AC-9, used by stories 009/010/013)
@@ -748,6 +824,46 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   // TSM: user picked a type → update existing pending node or create new
   const handleTsmSelect = useCallback((typeName) => {
     setTsmOpen(false);
+
+    // --- Story 010: edge creation via drop-on-empty-canvas ---
+    // The UFC node + edge were already created in onConnectEnd; here we just
+    // update the node's type (if a concrete type was chosen) and start editing.
+    const edgeCreationContext = tsmEdgeCreationContextRef.current;
+    if (edgeCreationContext) {
+      tsmEdgeCreationContextRef.current = null;
+
+      const { sourceNodeId, dropFlowPosition, pendingNodeId, pendingEdgeId } = edgeCreationContext;
+
+      // Update the pre-created UFC node's type if a concrete type was selected
+      if (typeName !== 'unidentified_flying_concept') {
+        updateEntityField(pendingNodeId, 'type_name', typeName);
+      }
+
+      // Expose for E2E / debugging
+      if (typeof window !== 'undefined') {
+        window.__lastTsmSelection = {
+          typeName,
+          conceptUuid: pendingNodeId,
+          edgeUuid: pendingEdgeId,
+          sourceNodeId,
+          position: dropFlowPosition,
+          at: Date.now(),
+        };
+      }
+
+      // AC-4 (story 010): Set compound creation node so Tab in the edge label
+      // will move focus to this node's title
+      setCompoundCreationNodeId(pendingNodeId);
+
+      // AC-3 (story 010): Focus on edge label first (in inline edit mode)
+      setTimeout(() => {
+        setEditingEdgeId(pendingEdgeId);
+      }, 150);
+
+      return;
+    }
+
+    // --- Existing flow: node creation (double-click canvas / context menu) ---
     const pendingNodeId = tsmPendingNodeRef.current;
 
     if (pendingNodeId) {
@@ -807,21 +923,123 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const handleTsmCancel = useCallback(() => {
     setTsmOpen(false);
     tsmFlowPositionRef.current = null;
+    tsmEdgeCreationContextRef.current = null;
   }, []);
 
-  // AC-5: Track when a handle drag ends on empty canvas (no connection made).
-  // Exposes the drop position on window.__lastConnectEnd for E2E verification
-  // and future use-cases (e.g. creating a new node at the drop location – story 010).
-  const onConnectEnd = useCallback((event) => {
-    if (typeof window !== 'undefined') {
-      const x = event?.clientX ?? event?.changedTouches?.[0]?.clientX ?? 0;
-      const y = event?.clientY ?? event?.changedTouches?.[0]?.clientY ?? 0;
-      window.__lastConnectEnd = { x, y, at: Date.now() };
-      console.log('[ConnectEnd] Handle drag ended at', { x, y });
+  // Story 009/010: Track the source node when a handle drag begins.
+  // Also suppress CCN selection during handle drag (US-009 AC-3: self-edge
+  // attempt should not make the node become CCN).
+  const onConnectStart = useCallback((_event, { nodeId }) => {
+    connectingNodeIdRef.current = nodeId;
+    connectionMadeRef.current = false;
+    // Suppress CCN selection for 500ms after a handle drag starts
+    suppressCcnUntilRef.current = Date.now() + 500;
+    // Cancel any pending CCN selection that the mousedown might have triggered
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
     }
   }, []);
 
-  // AC-6: Prevent self-connections (same source and target node).
+  // Story 010: When a handle drag ends, check if it was dropped on empty canvas
+  const onConnectEnd = useCallback((event) => {
+    const clientX = event?.clientX ?? event?.changedTouches?.[0]?.clientX ?? 0;
+    const clientY = event?.clientY ?? event?.changedTouches?.[0]?.clientY ?? 0;
+
+    // Expose for E2E / debugging
+    if (typeof window !== 'undefined') {
+      window.__lastConnectEnd = { x: clientX, y: clientY, at: Date.now() };
+    }
+
+    // If onConnect already fired, a valid connection was made — nothing more to do
+    if (connectionMadeRef.current) {
+      connectionMadeRef.current = false;
+      connectingNodeIdRef.current = null;
+      return;
+    }
+
+    const sourceNodeId = connectingNodeIdRef.current;
+    connectingNodeIdRef.current = null;
+    connectionMadeRef.current = false;
+    // Extend CCN suppression past the post-drag click event
+    suppressCcnUntilRef.current = Date.now() + 400;
+
+    if (!sourceNodeId) return;
+
+    // Check if the drop landed on a node via:
+    // 1. Direct DOM target check (the event target is inside an RF node)
+    // 2. Hit-test: any .react-flow__node under the mouse at the drop position
+    //    (covers the case where React Flow's connection overlay captures the event
+    //    even though the mouse is visually on top of a node — e.g. quick clicks)
+    const targetIsNode = event?.target?.closest?.('.react-flow__node');
+    const nodeUnderMouse = !targetIsNode
+      ? document.elementsFromPoint(clientX, clientY).find(
+          (el) => el.closest?.('.react-flow__node')
+        )
+      : true;
+    if (targetIsNode || nodeUnderMouse) return;
+
+    // AC-1 (story 010): Drop on empty canvas → show TSM at drop position.
+    const flowPos = screenToFlowPosition({ x: clientX, y: clientY });
+
+    // Create a UFC node + edge immediately (visible under the TSM), same pattern
+    // as double-click-canvas which creates a UFC node before the TSM opens.
+    const nodePos = { x: flowPos.x - 30, y: flowPos.y - 20 };
+
+    const nodeId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `entity-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+    const edgeId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+
+    createEntityAndEdge(
+      {
+        concept_uuid: nodeId,
+        type_name: 'unidentified_flying_concept',
+        label: '????',
+        description: '',
+        position_x: nodePos.x,
+        position_y: nodePos.y,
+        has_wiki: false,
+        is_unplaced: false,
+      },
+      {
+        arrow_uuid: edgeId,
+        type_name: 'generic_arrow',
+        source_concept_uuid: String(sourceNodeId),
+        target_concept_uuid: nodeId,
+        label_forward: '????',
+        label_backward: '',
+        flipped_direction: false,
+        description: '',
+      },
+    );
+
+    // Store the edge creation context for handleTsmSelect (with pre-created IDs)
+    tsmEdgeCreationContextRef.current = {
+      sourceNodeId: String(sourceNodeId),
+      dropFlowPosition: nodePos,
+      pendingNodeId: nodeId,
+      pendingEdgeId: edgeId,
+    };
+    // Clear node-creation refs so they don't interfere
+    tsmPendingNodeRef.current = null;
+    tsmFlowPositionRef.current = null;
+
+    // Delay TSM opening so that: (1) the mouseup event from the handle drag is
+    // fully processed before the Radix Popover mounts (prevents auto-close), and
+    // (2) React has time to render the newly created UFC node (via Y.js → Jotai
+    // → entities → useEffect → setNodes) before the TSM overlay covers it.
+    setTimeout(() => {
+      setTsmPosition({ x: clientX, y: clientY });
+      setTsmMode('creation');
+      setTsmOpen(true);
+    }, 80);
+  }, [screenToFlowPosition, createEntityAndEdge]);
+
+  // Prevent self-connections (same source and target node).
   const isValidConnection = useCallback((connection) => {
     return connection.source !== connection.target;
   }, []);
@@ -1067,8 +1285,21 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const handleContextDeleteNode = useCallback((nodeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    console.log('[context-menu] Delete Concept', nodeId);
-  }, []);
+
+    // AC-4: If the deleted node is the CCN, close the editor panel and clear CCN
+    if (selectedNode && String(selectedNode.id) === String(nodeId)) {
+      // Cancel any pending CCN selection timer
+      if (pendingSelectionTimerRef.current) {
+        clearTimeout(pendingSelectionTimerRef.current);
+        pendingSelectionTimerRef.current = null;
+        pendingSelectionRef.current = null;
+      }
+      setSelectedNode(null);
+    }
+
+    // AC-1 + AC-2 + AC-6: Atomically delete entity and cascade-delete connected edges
+    deleteEntity(nodeId);
+  }, [selectedNode, deleteEntity]);
 
   const handleContextEditLabel = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
@@ -1233,6 +1464,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
+          onConnectStart={onConnectStart}
           onConnectEnd={onConnectEnd}
           isValidConnection={isValidConnection}
           onNodeDragStart={onNodeDragStart}
@@ -1256,7 +1488,9 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           edgeId={editingEdgeId}
           nodes={nodes}
           edges={graphEdges}
-          onClose={() => setEditingEdgeId(null)}
+          tabFocusNodeId={compoundCreationNodeId}
+          onClose={handleEdgeLabelClose}
+          onTabComplete={handleEdgeLabelTabComplete}
         />
 
         {/* Graph Context Menu — absolutely positioned at the right-click location */}

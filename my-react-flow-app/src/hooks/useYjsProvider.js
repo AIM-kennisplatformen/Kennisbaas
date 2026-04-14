@@ -201,6 +201,12 @@ export function useYjsProvider({
       setLoadState(startupStatus.loadState || null);
       setStartupState(StartupState.CONNECTING);
 
+      console.log('[YjsProvider] startup status resolved', {
+        roomName,
+        ydocClientId: ydoc.clientID,
+        loadState: startupStatus.loadState || null,
+      });
+
       console.log(`[YjsProvider] Connecting to ${HOCUSPOCUS_URL} room: ${roomName}`);
       logDocState('before provider creation');
 
@@ -225,15 +231,23 @@ export function useYjsProvider({
             return;
           }
 
-          console.log(`[YjsProvider] Synced with ${roomName}`);
-          logDocState('onSynced');
-          hasCompletedStartupRef.current = true;
-          setConnectionState(ConnectionState.SYNCED);
-          setStartupState(
+          const nextStartupState =
             loadStateRef.current === 'missing'
               ? StartupState.SEEDED
-              : StartupState.READY,
-          );
+              : StartupState.READY;
+
+          console.log(`[YjsProvider] Synced with ${roomName}`);
+          logDocState('onSynced');
+          console.log('[YjsProvider] layout readiness boundary', {
+            roomName,
+            ydocClientId: ydoc.clientID,
+            loadState: loadStateRef.current,
+            nextStartupState,
+            shouldAutoSeedLayout: loadStateRef.current === 'missing',
+          });
+          hasCompletedStartupRef.current = true;
+          setConnectionState(ConnectionState.SYNCED);
+          setStartupState(nextStartupState);
           setError(null);
         },
 

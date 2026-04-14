@@ -23,3 +23,7 @@
 - ~~Doubleclick to create Node: Node should be centered around click location ?. Perhaps create node first (UFC), then TMS .~~ ✅ done in story 006.
 - It the user leaves a node title or edge label empty, it should become "????". Not while editing, but when leaving edit mode.
 - Hover over edge label should increase it's size (centered) after tooltip delay.
+
+---
+
+- I worry that we have lots of logic regarding when a node becomes CCN, and when it mustn't. Review for correctness in edgecases and possible simplifications (code, not functionality)

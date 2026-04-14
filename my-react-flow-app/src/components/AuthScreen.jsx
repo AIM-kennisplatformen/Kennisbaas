@@ -38,25 +38,26 @@ export function AuthScreen({
 
   return (
     <div
-      className="min-h-screen bg-slate-100 flex items-center justify-center p-6"
+      className="min-h-screen bg-[#f3efe8] flex items-center justify-center p-6"
       data-testid="auth-screen"
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-xl">
+      <div className="w-full max-w-md rounded-2xl border border-[#ddd5c8] bg-[#f7f3ed] p-8 shadow-xl">
         <div className="mb-6 space-y-2">
-          <h1 className="text-2xl font-semibold text-slate-900">Enter the shared graph</h1>
-          <p className="text-sm text-slate-600">
-            Use a lightweight display name and a team room to start collaborating.
+          <h1 className="text-2xl font-semibold text-stone-800">Open knowledge base</h1>
+          <p className="text-sm text-stone-500">
+            Choose a display name and team room to start collaborating.
           </p>
         </div>
 
         <form className="space-y-4" onSubmit={handleSubmit}>
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700" htmlFor="auth-name-input">
+            <label className="text-sm font-medium text-stone-600" htmlFor="auth-name-input">
               Display name
             </label>
             <Input
               id="auth-name-input"
               data-testid="auth-name-input"
+              className="border-[#d4cdc2] bg-[rgba(247,243,237,0.88)] focus-visible:border-[#b8ad9e] focus-visible:ring-[rgba(107,94,84,0.18)]"
               placeholder="Alice"
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
@@ -65,12 +66,13 @@ export function AuthScreen({
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700" htmlFor="auth-team-input">
+            <label className="text-sm font-medium text-stone-600" htmlFor="auth-team-input">
               Team
             </label>
             <Input
               id="auth-team-input"
               data-testid="auth-team-input"
+              className="border-[#d4cdc2] bg-[rgba(247,243,237,0.88)] focus-visible:border-[#b8ad9e] focus-visible:ring-[rgba(107,94,84,0.18)]"
               placeholder="alpha"
               value={teamName}
               onChange={(event) => setTeamName(event.target.value)}
@@ -78,7 +80,7 @@ export function AuthScreen({
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700" htmlFor="auth-schema-input">
+            <label className="text-sm font-medium text-stone-600" htmlFor="auth-schema-input">
               Schema
             </label>
             <select
@@ -86,7 +88,7 @@ export function AuthScreen({
               data-testid="auth-schema-input"
               value={schemaName}
               onChange={(event) => setSchemaName(event.target.value)}
-              className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-slate-400 focus-visible:ring-[3px] focus-visible:ring-slate-200"
+              className="flex h-10 w-full rounded-md border border-[#d4cdc2] bg-[rgba(247,243,237,0.88)] px-3 py-2 text-sm text-stone-800 shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-[#b8ad9e] focus-visible:ring-[3px] focus-visible:ring-[rgba(107,94,84,0.18)]"
             >
               <option value="">Use existing team schema</option>
               {schemaOptions.map((option) => (
@@ -95,7 +97,7 @@ export function AuthScreen({
                 </option>
               ))}
             </select>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-stone-400">
               Required when creating a new knowledge base. Existing teams keep their original schema.
             </p>
           </div>
@@ -116,7 +118,7 @@ export function AuthScreen({
             className="w-full"
             disabled={submitting}
           >
-            {submitting ? 'Entering graph…' : 'Enter graph'}
+            {submitting ? 'Opening…' : 'Open'}
           </Button>
         </form>
       </div>
