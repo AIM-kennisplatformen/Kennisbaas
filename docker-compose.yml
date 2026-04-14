@@ -85,7 +85,7 @@ services:
       - "5173:5173"
     environment:
       - VITE_HOCUSPOCUS_URL=wss://kennisbaas.demopreview.nl/collab
-      - VITE_HOCUSPOCUS_STATUS_URL=https://kennisbaas.demopreview.nl/collab
+      - VITE_HOCUSPOCUS_STATUS_URL=https://kennisbaas.demopreview.nl/collab-status
       - VITE_BACKEND_URL=https://kennisbaas.demopreview.nl/api
       - CHOKIDAR_USEPOLLING=true
     volumes:
