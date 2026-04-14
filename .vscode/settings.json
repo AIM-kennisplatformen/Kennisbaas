@@ -4,5 +4,11 @@
   "python.analysis.extraPaths": [
     "${workspaceFolder}/backend"
   ],
-  "css.lint.unknownAtRules": "ignore"
+  "css.lint.unknownAtRules": "ignore",
+  "favorites.resources": [
+    {
+      "filePath": "plans/TODOs.md",
+      "group": "Default"
+    }
+  ]
 }
