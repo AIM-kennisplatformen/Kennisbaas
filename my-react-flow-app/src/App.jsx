@@ -12,6 +12,7 @@ import { FloatingButtonBar } from './components/FloatingButtonBar';
 import { TodoDrawer } from './components/TodoDrawer';
 import { TypeSelectorMenu } from './components/TypeSelectorMenu';
 import { GraphContextMenu } from './components/GraphContextMenu';
+import { InlineEdgeLabelInput } from './components/InlineEdgeLabelInput';
 import { UserPresence } from './components/UserPresence';
 import { getNodeTitle } from './utils/wikiLoader';
 import { calculateNodeDistances } from './utils/graphTraversal';
@@ -232,6 +233,9 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
 
   // Context menu state
   const [contextMenu, setContextMenu] = useState(null);
+
+  // Inline edge label editing state (story 008)
+  const [editingEdgeId, setEditingEdgeId] = useState(null);
 
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
@@ -644,6 +648,11 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     });
   }, [createEdge]);
 
+  // Double-click on an edge label → enter inline edge label editing (AC-1)
+  const onEdgeDoubleClick = useCallback((_event, edge) => {
+    setEditingEdgeId(edge.id);
+  }, []);
+
   // Double-click on a node → enter inline title editing (cancel pending CCN selection)
   const onNodeDoubleClick = useCallback((_event, node) => {
     // Cancel the pending CCN selection from the first click
@@ -677,6 +686,17 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         clearTimeout(pendingSelectionTimerRef.current);
       }
     };
+  }, []);
+
+  // Listen for programmatic edge-label-edit events (AC-9, used by stories 009/010/013)
+  useEffect(() => {
+    const handleEditEdgeLabel = (e) => {
+      if (e.detail?.edgeId) {
+        setEditingEdgeId(String(e.detail.edgeId));
+      }
+    };
+    window.addEventListener('graph:edit-edge-label', handleEditEdgeLabel);
+    return () => window.removeEventListener('graph:edit-edge-label', handleEditEdgeLabel);
   }, []);
 
   // Helper: create a UFC node immediately and return its UUID.
@@ -1053,7 +1073,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const handleContextEditLabel = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    console.log('[context-menu] Edit Label for relation', edgeId);
+    setEditingEdgeId(String(edgeId));
   }, []);
 
   const handleContextFlipDirection = useCallback((edgeId) => {
@@ -1220,6 +1240,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           onNodeDragStop={onNodeDragStop}
           onDoubleClick={onPaneDoubleClick}
           onNodeDoubleClick={onNodeDoubleClick}
+          onEdgeDoubleClick={onEdgeDoubleClick}
           onPaneContextMenu={onPaneContextMenu}
           onNodeContextMenu={onNodeContextMenu}
           onEdgeContextMenu={onEdgeContextMenu}
@@ -1228,6 +1249,14 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           fitView
           attributionPosition="bottom-left"
           proOptions={{ hideAttribution: true }}
+        />
+
+        {/* Inline Edge Label Input — positioned at the edge midpoint */}
+        <InlineEdgeLabelInput
+          edgeId={editingEdgeId}
+          nodes={nodes}
+          edges={graphEdges}
+          onClose={() => setEditingEdgeId(null)}
         />
 
         {/* Graph Context Menu — absolutely positioned at the right-click location */}

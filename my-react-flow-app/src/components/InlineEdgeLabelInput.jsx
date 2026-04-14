@@ -1,0 +1,269 @@
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { useReactFlow, useOnViewportChange } from '@xyflow/react';
+import { useYjs } from '../contexts/YjsContext';
+
+/**
+ * Read the screen-space bounding box of an edge's label from the DOM.
+ * React Flow renders each edge inside `[data-testid="rf__edge-{id}"]`.
+ * The label text sits inside a `<text>` or `<tspan>` element there,
+ * but the visible rectangle is the `<rect>` sibling (label background).
+ * Falling back to the `<text>` element, then to node-midpoint math.
+ */
+function getEdgeLabelScreenRect(edgeId) {
+  // React Flow's edge wrapper: data-testid="rf__edge-{id}"
+  const edgeGroup = document.querySelector(`[data-testid="rf__edge-${edgeId}"]`);
+  if (!edgeGroup) return null;
+
+  // The label background <rect> inside .react-flow__edge-textbg
+  const textBg = edgeGroup.querySelector('.react-flow__edge-textbg');
+  if (textBg) {
+    const rect = textBg.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) return rect;
+  }
+
+  // Fallback: the <text> element itself
+  const textEl = edgeGroup.querySelector('.react-flow__edge-text');
+  if (textEl) {
+    const rect = textEl.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) return rect;
+  }
+
+  return null;
+}
+
+/**
+ * Inline text input that appears at the midpoint of an edge on the canvas,
+ * positioned in screen space so it tracks correctly with pan and zoom.
+ *
+ * Follows the General Editing Model (UX spec §1):
+ * - Immediate Y.js writes as the user types
+ * - Enter / Tab keep the value and exit
+ * - Escape reverts to the pre-edit value
+ * - Click-away keeps the current value
+ *
+ * @param {Object} props
+ * @param {string|null} props.edgeId - The ID of the edge being edited, or null if inactive
+ * @param {Array} props.nodes - Current React Flow nodes (for fallback midpoint calculation)
+ * @param {Array} props.edges - Current graph edges (normalised, with source/target UUIDs)
+ * @param {function} props.onClose - Callback when editing ends
+ */
+export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose }) {
+  const { updateEdgeField, edgesMap } = useYjs();
+  const { flowToScreenPosition } = useReactFlow();
+
+  // Local edit value for instant feedback
+  const [editValue, setEditValue] = useState('');
+  const editValueRef = useRef('');
+  const originalValueRef = useRef('');
+  const inputRef = useRef(null);
+  // Track the edgeId we've initialised for, so the init effect runs once per edit session
+  const initialisedForEdgeRef = useRef(null);
+  const [screenPos, setScreenPos] = useState({ x: 0, y: 0 });
+
+  // Resolve the edge data from the Y.js map (for reading label_forward)
+  const currentLabelFromYjs =
+    edgeId && edgesMap ? (edgesMap.get(String(edgeId))?.label_forward ?? '') : '';
+
+  // --- Position calculation ---
+
+  // Try DOM-first positioning, fall back to node-midpoint math
+  const computeScreenPos = useCallback(() => {
+    if (!edgeId) return;
+
+    // 1) Try to read the real label position from the DOM
+    const domRect = getEdgeLabelScreenRect(edgeId);
+    if (domRect) {
+      setScreenPos({ x: domRect.x + domRect.width / 2, y: domRect.y + domRect.height / 2 });
+      return;
+    }
+
+    // 2) Fallback: compute from node positions
+    if (!nodes || !edges) return;
+    const edge = edges.find((e) => String(e.arrow_uuid ?? e.id) === String(edgeId));
+    if (!edge) return;
+
+    const sourceId = String(edge.source_concept_uuid ?? edge.source);
+    const targetId = String(edge.target_concept_uuid ?? edge.target);
+    const sourceNode = nodes.find((n) => n.id === sourceId);
+    const targetNode = nodes.find((n) => n.id === targetId);
+    if (!sourceNode || !targetNode) return;
+
+    const NODE_WIDTH = 160;
+    const NODE_HEIGHT = 80;
+    const midFlow = {
+      x: (sourceNode.position.x + targetNode.position.x) / 2 + NODE_WIDTH / 2,
+      y: (sourceNode.position.y + targetNode.position.y) / 2 + NODE_HEIGHT / 2,
+    };
+    const screen = flowToScreenPosition(midFlow);
+    setScreenPos(screen);
+  }, [edgeId, nodes, edges, flowToScreenPosition]);
+
+  // Recompute screen position on viewport change (AC-2)
+  useOnViewportChange({ onChange: computeScreenPos });
+
+  // --- Initialisation: runs ONCE when edgeId changes ---
+  useEffect(() => {
+    if (!edgeId || edgeId === initialisedForEdgeRef.current) return;
+
+    initialisedForEdgeRef.current = edgeId;
+    const label = currentLabelFromYjs;
+    originalValueRef.current = label;
+    setEditValue(label);
+    editValueRef.current = label;
+
+    // Position immediately (needs a frame for DOM to have the edge label rendered)
+    requestAnimationFrame(() => {
+      computeScreenPos();
+      // Focus + select after position is settled
+      requestAnimationFrame(() => {
+        if (inputRef.current) {
+          inputRef.current.focus();
+          inputRef.current.select();
+        }
+      });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only on edgeId change
+  }, [edgeId]);
+
+  // Reset initialisation tracker when editing ends
+  useEffect(() => {
+    if (!edgeId) {
+      initialisedForEdgeRef.current = null;
+    }
+  }, [edgeId]);
+
+  // --- Hide the default React Flow label while editing (AC visual) ---
+  useEffect(() => {
+    if (!edgeId) return;
+    const edgeGroup = document.querySelector(`[data-testid="rf__edge-${edgeId}"]`);
+    if (edgeGroup) {
+      edgeGroup.classList.add('edge-label-hidden');
+    }
+    return () => {
+      if (edgeGroup) {
+        edgeGroup.classList.remove('edge-label-hidden');
+      }
+    };
+  }, [edgeId]);
+
+  // --- Editing actions ---
+
+  const exitEditMode = useCallback(() => {
+    if (edgeId) {
+      updateEdgeField(String(edgeId), 'label_forward', editValueRef.current);
+    }
+    onClose();
+  }, [edgeId, updateEdgeField, onClose]);
+
+  const revertEdit = useCallback(() => {
+    if (edgeId) {
+      updateEdgeField(String(edgeId), 'label_forward', originalValueRef.current);
+    }
+    setEditValue(originalValueRef.current);
+    editValueRef.current = originalValueRef.current;
+    onClose();
+  }, [edgeId, updateEdgeField, onClose]);
+
+  const handleChange = useCallback(
+    (e) => {
+      const newValue = e.target.value;
+      setEditValue(newValue);
+      editValueRef.current = newValue;
+      // Immediate Y.js write (AC-3)
+      if (edgeId) {
+        updateEdgeField(String(edgeId), 'label_forward', newValue);
+      }
+    },
+    [edgeId, updateEdgeField],
+  );
+
+  const handleKeyDown = useCallback(
+    (e) => {
+      e.stopPropagation();
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        exitEditMode();
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        exitEditMode();
+        const pane = document.querySelector('.react-flow__pane');
+        pane?.focus();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        revertEdit();
+      }
+    },
+    [exitEditMode, revertEdit],
+  );
+
+  // Prevent mouse events from triggering canvas pan / node drag (AC-8)
+  const stopPropagation = useCallback((e) => {
+    e.stopPropagation();
+  }, []);
+
+  // Click-outside detection: keeps value and exits (AC-7)
+  useEffect(() => {
+    if (!edgeId) return;
+
+    const handleClickOutside = (e) => {
+      if (inputRef.current && !inputRef.current.contains(e.target)) {
+        exitEditMode();
+      }
+    };
+
+    const rafId = requestAnimationFrame(() => {
+      document.addEventListener('mousedown', handleClickOutside, true);
+    });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      document.removeEventListener('mousedown', handleClickOutside, true);
+    };
+  }, [edgeId, exitEditMode]);
+
+  // Sync remote Y.js label changes into local edit value while editing
+  // (only if it differs from what we wrote — i.e. a collaborator changed it)
+  useEffect(() => {
+    if (!edgeId || initialisedForEdgeRef.current !== edgeId) return;
+    setEditValue((prev) => {
+      // Only update if the Y.js value differs from our local value
+      // (meaning a remote collaborator changed it)
+      if (prev !== currentLabelFromYjs && editValueRef.current !== currentLabelFromYjs) {
+        editValueRef.current = currentLabelFromYjs;
+        return currentLabelFromYjs;
+      }
+      return prev;
+    });
+  }, [edgeId, currentLabelFromYjs]);
+
+  if (!edgeId) return null;
+
+  return (
+    <div
+      className="inline-edge-label-input-overlay"
+      style={{
+        position: 'fixed',
+        left: screenPos.x,
+        top: screenPos.y,
+        transform: 'translate(-50%, -50%)',
+        zIndex: 1000,
+        pointerEvents: 'auto',
+      }}
+    >
+      <input
+        ref={inputRef}
+        value={editValue}
+        onChange={handleChange}
+        onKeyDown={handleKeyDown}
+        onMouseDown={stopPropagation}
+        onMouseUp={stopPropagation}
+        onClick={stopPropagation}
+        onPointerDown={stopPropagation}
+        aria-label="Edit edge label"
+        data-testid="inline-edge-label-input"
+        className="nodrag nopan nowheel inline-edge-label-input"
+      />
+    </div>
+  );
+}

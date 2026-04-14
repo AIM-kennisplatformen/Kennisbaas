@@ -23,4 +23,4 @@
 - ESC does not work in editor panel
 - ~~Doubleclick to create Node: Node should be centered around click location ?. Perhaps create node first (UFC), then TMS .~~ ✅ done in story 006.
 - It the user leaves a node title or edge label empty, it should become "????". Not while editing, but when leaving edit mode.
--
+- Hover over edge label should increase it's size (centered) after tooltip delay.

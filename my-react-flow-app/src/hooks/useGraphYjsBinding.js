@@ -343,6 +343,19 @@ export function useGraphYjsBinding(ydoc) {
     edgesMap.set(normalizedId, normalizeEdgeRecord(normalizedId, edgeData));
   }, [edgesMap]);
 
+  /**
+   * Update a single field of an edge.
+   * Merges with existing data.
+   */
+  const updateEdgeField = useCallback((edgeId, field, value) => {
+    if (!edgesMap) return;
+    const normalizedId = String(edgeId);
+    const existing = normalizeEdgeRecord(normalizedId, edgesMap.get(normalizedId));
+    if (existing) {
+      edgesMap.set(normalizedId, { ...existing, [field]: value });
+    }
+  }, [edgesMap]);
+
   return {
     // Initialization
     initializeYjs,
@@ -359,6 +372,7 @@ export function useGraphYjsBinding(ydoc) {
     createEdge,
     deleteEdge,
     updateEdge,
+    updateEdgeField,
 
     // For debugging
     ydoc,
