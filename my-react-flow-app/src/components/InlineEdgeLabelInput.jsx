@@ -150,7 +150,10 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose }) {
 
   const exitEditMode = useCallback(() => {
     if (edgeId) {
-      updateEdgeField(String(edgeId), 'label_forward', editValueRef.current);
+      // Default empty labels to "????" so edges always have a visible label
+      const finalValue = editValueRef.current.trim() === '' ? '????' : editValueRef.current;
+      editValueRef.current = finalValue;
+      updateEdgeField(String(edgeId), 'label_forward', finalValue);
     }
     onClose();
   }, [edgeId, updateEdgeField, onClose]);

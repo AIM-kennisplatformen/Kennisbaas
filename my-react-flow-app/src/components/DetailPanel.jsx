@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+
 import { X } from 'lucide-react';
 import { useAtomValue } from 'jotai';
 import { MarkdownEditor } from './MarkdownEditor';
@@ -137,8 +138,15 @@ export function DetailPanel({
   }, [entity?.label, nodeTitle]);
 
   const exitTitleEdit = useCallback(() => {
+    // If the user cleared the title, replace with placeholder
+    let finalValue = titleEditRef.current;
+    if (!finalValue || finalValue.trim() === '') {
+      finalValue = '????';
+      setTitleEditValue(finalValue);
+      titleEditRef.current = finalValue;
+    }
     // Ensure final value is persisted
-    updateEntityField(String(nodeId), 'label', titleEditRef.current);
+    updateEntityField(String(nodeId), 'label', finalValue);
     setIsTitleEditing(false);
   }, [nodeId, updateEntityField]);
 
