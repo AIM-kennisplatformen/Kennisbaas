@@ -12,7 +12,6 @@
 - Have Hocus load data, instead of clients.
 - error: Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
 - why are we seeing lots of connect/disconnects when starting ws connection?
-- 'X' in wiki panel better place
 - users/teams/knowledgebase admin.
 - node wordt breder als titel geedit wordt.
 
@@ -21,3 +20,4 @@
 - TMS: wrap around for up-down keys, no icons, highlight letters that caused match when filtering. Fontsize smaller. Filter on bottom.
 - animating border for UFC's and another for unfinished nodes.
 - ESC does not work in editor panel
+- When edge is (right/left) clicked, it should show a selected state.

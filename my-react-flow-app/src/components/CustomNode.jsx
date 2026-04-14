@@ -32,7 +32,8 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
   const [isTruncated, setIsTruncated] = useState(false);
 
   const distance = data.distance ?? null;
-  const isSelected = distance === 0 || selected;
+  const isCCN = distance === 0;
+  const isFlowSelected = selected && !isCCN;
   const isNeighbor = distance === 1;
   const isDistant = distance !== null && distance > 1;
 
@@ -205,17 +206,22 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
         className={`
           relative min-w-[140px] max-w-[220px] overflow-hidden rounded-xl
           transition-all duration-200 ease-out cursor-pointer select-none
-          ${isSelected
-            ? 'bg-[#ebe4da] dark:bg-[#2b2926]/92 scale-110'
-            : isNeighbor
-              ? 'bg-[#f7f3ed]/92 dark:bg-[#2b2926]/88 shadow-md'
-              : isDistant
-                ? 'bg-[#ece5db]/55 dark:bg-[#24211e]/55 shadow-none'
-                : 'bg-[#f7f3ed]/92 dark:bg-[#2b2926]/88 shadow-sm hover:shadow-md hover:-translate-y-px'
+          ${unfinished ? 'node-unfinished-border' : ''}
+          ${isCCN
+            ? 'bg-[#ebe4da] dark:bg-[#2b2926]/92 scale-[1.2]'
+            : isFlowSelected
+              ? 'bg-[#dce6f0] dark:bg-[#1e2a38]/92 scale-105'
+              : isNeighbor
+                ? 'bg-[#f7f3ed]/92 dark:bg-[#2b2926]/88 shadow-md'
+                : isDistant
+                  ? 'bg-[#ece5db]/55 dark:bg-[#24211e]/55 shadow-none'
+                  : 'bg-[#f7f3ed]/92 dark:bg-[#2b2926]/88 shadow-sm hover:shadow-md hover:-translate-y-px'
           }
         `}
-        style={isSelected ? {
+        style={isCCN ? {
           boxShadow: `0 4px 20px ${entityColor}25, 0 1px 6px rgba(0,0,0,0.06)`,
+        } : isFlowSelected ? {
+          boxShadow: '0 8px 25px rgba(37, 99, 235, 0.15), 0 4px 12px rgba(0,0,0,0.08)',
         } : undefined}
       >
         <div
