@@ -1108,6 +1108,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
 
     applyFcosePositions({
       source,
+      randomize: options.randomize,
       onComplete: ({ finalPositions }) => {
         const completionUpdates = {
           lastLayoutCompletedSource: source,
@@ -1125,6 +1126,13 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   }, [applyFcosePositions, updateLayoutMetrics]);
 
   useEffect(() => {
+    const hasNonZeroStoredPosition = entities.some((entity) => {
+      const x = Number(entity?.position_x);
+      const y = Number(entity?.position_y);
+
+      return Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0);
+    });
+
     if (
       hasAutoSeededLayoutRunRef.current
       || !isSeededWorkspace
@@ -1132,20 +1140,54 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       || isAnimating
       || entities.length === 0
       || nodes.length !== entities.length
+      || hasNonZeroStoredPosition
+      || !ydoc
       || typeof window === 'undefined'
     ) {
       return undefined;
     }
 
+    const layoutMeta = ydoc.getMap('layoutMeta');
+    const claimKey = 'auto-seeded-layout';
+    const now = Date.now();
+    const existingClaim = layoutMeta.get(claimKey);
+    const isStaleClaim = existingClaim?.status === 'running'
+      && now - Number(existingClaim?.startedAt ?? 0) > 15000;
+
+    if (existingClaim && !isStaleClaim) {
+      console.log('[FlowContent] auto-seeded layout skipped', {
+        ydocClientId: ydoc.clientID,
+        reason: 'layout-already-claimed',
+        claim: existingClaim,
+      });
+      return undefined;
+    }
+
+    layoutMeta.set(claimKey, {
+      status: 'running',
+      clientId: ydoc.clientID,
+      startedAt: now,
+    });
+
     hasAutoSeededLayoutRunRef.current = true;
     const frameId = window.requestAnimationFrame(() => {
-      handleFcoseLayout({ source: 'auto-seeded' });
+      handleFcoseLayout({
+        source: 'auto-seeded',
+        randomize: false,
+        onComplete: () => {
+          layoutMeta.set(claimKey, {
+            status: 'complete',
+            clientId: ydoc.clientID,
+            completedAt: Date.now(),
+          });
+        },
+      });
     });
 
     return () => {
       window.cancelAnimationFrame(frameId);
     };
-  }, [entities.length, handleFcoseLayout, isAnimating, isSeededWorkspace, isSynced, nodes.length]);
+  }, [entities, handleFcoseLayout, isAnimating, isSeededWorkspace, isSynced, nodes.length, ydoc]);
 
   const handleClosePanel = useCallback(() => {
     setSelectedNode(null);

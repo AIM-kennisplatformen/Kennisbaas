@@ -383,6 +383,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     // Get target positions from fcose layout using cytoscape
     const newPositions = applyFcoseLayout(nodes, edges, {
       quality: 'proof', // Highest quality for better node placement
+      randomize: options.randomize ?? true,
       nodeSeparation: 200, // Minimum separation between nodes
       idealEdgeLength: 300, // Longer ideal edge length
       nodeRepulsion: 50000, // Much stronger repulsion to prevent overlaps
