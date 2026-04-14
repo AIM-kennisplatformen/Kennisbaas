@@ -18,20 +18,25 @@ import { formatTypeName } from '@/utils/labelUtils';
 
 const UFC_TYPE_NAME = 'unidentified_flying_concept';
 
+/** Show the filter input only when there are more concrete types than this. */
+const FILTER_THRESHOLD = 4;
+
 /**
  * TypeSelectorMenu — a popover command palette for picking a concept type.
  *
  * Props:
- * - open       {boolean}                    Whether the menu is visible.
- * - anchorPosition  {{ x: number, y: number }}  Screen-space position to anchor the popover.
- * - mode       {'creation' | 'change-type'} Determines Escape behaviour.
- * - onSelect   {(typeName: string) => void} Called when a type is chosen.
- * - onCancel   {() => void}                 Called when the operation is cancelled (change-type mode only).
+ * - open            {boolean}                    Whether the menu is visible.
+ * - anchorPosition  {{ x: number, y: number }}   Screen-space position to anchor the popover.
+ * - mode            {'creation' | 'change-type'} Determines Escape behaviour.
+ * - currentTypeName {string}                     The current type_name of the target node.
+ * - onSelect        {(typeName: string) => void} Called when a type is chosen.
+ * - onCancel        {() => void}                 Called when the operation is cancelled (change-type mode only).
  */
 export function TypeSelectorMenu({
   open,
   anchorPosition,
   mode = 'creation',
+  currentTypeName,
   onSelect,
   onCancel,
 }) {
@@ -47,6 +52,11 @@ export function TypeSelectorMenu({
   // Separate UFC from the rest so we can render it first
   const ufcType = allTypes.find((t) => t.type_name === UFC_TYPE_NAME);
   const concreteTypes = allTypes.filter((t) => t.type_name !== UFC_TYPE_NAME);
+
+  // Only show the "Keep it untyped" option when the node IS currently UFC
+  const showUfc = Boolean(ufcType) && (mode === 'creation' || currentTypeName === UFC_TYPE_NAME);
+  // Only show the filter input when there are enough types to warrant it
+  const showFilter = concreteTypes.length > FILTER_THRESHOLD;
 
   // Reset search and selection guard when menu opens
   useEffect(() => {
@@ -129,7 +139,9 @@ export function TypeSelectorMenu({
         sideOffset={4}
         onKeyDown={handleKeyDown}
         onOpenAutoFocus={(e) => {
-          // Redirect focus to the cmdk search input inside the Radix portal
+          // Always focus the cmdk search input so keyboard navigation
+          // (arrow keys, Enter) works immediately — even when the input
+          // is visually hidden (sr-only) because there are few types.
           e.preventDefault();
           setTimeout(() => {
             const input = document.querySelector(
@@ -180,17 +192,20 @@ export function TypeSelectorMenu({
             </CommandGroup>
           </CommandList>
 
-          {/* Filter input — at the bottom */}
-          <CommandInput
-            placeholder="Filter types…"
-            value={search}
-            onValueChange={setSearch}
-            className="text-xs h-8"
-            data-testid="tsm-search-input"
-          />
+          {/* Filter input — always in DOM for cmdk keyboard nav,
+              but visually hidden when there are few types */}
+          <div className={showFilter ? '' : 'sr-only'}>
+            <CommandInput
+              placeholder="Filter types…"
+              value={search}
+              onValueChange={setSearch}
+              className="text-xs h-8"
+              data-testid="tsm-search-input"
+            />
+          </div>
 
-          {/* UFC — at the bottom, after the filter */}
-          {ufcType && (
+          {/* UFC — at the bottom; only shown when the node is currently UFC */}
+          {showUfc && (
             <>
               <CommandSeparator />
               <CommandList>

@@ -230,6 +230,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const [tsmOpen, setTsmOpen] = useState(false);
   const [tsmPosition, setTsmPosition] = useState({ x: 0, y: 0 });
   const [tsmMode, setTsmMode] = useState('creation');
+  const [tsmCurrentTypeName, setTsmCurrentTypeName] = useState('unidentified_flying_concept');
+  const tsmChangeTypeNodeIdRef = useRef(null);
   // Store the flow-space position where the new node should be created
   const tsmFlowPositionRef = useRef(null);
   // Store the UUID of a node created *before* TSM selection (immediate UFC)
@@ -818,12 +820,43 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     tsmPendingNodeRef.current = nodeId;
     setTsmPosition({ x: screenX, y: screenY });
     setTsmMode('creation');
+    setTsmCurrentTypeName('unidentified_flying_concept');
     setTsmOpen(true);
   }, [screenToFlowPosition, createImmediateUfcNode]);
 
   // TSM: user picked a type → update existing pending node or create new
   const handleTsmSelect = useCallback((typeName) => {
+    console.log('[tsm] handleTsmSelect', {
+      typeName,
+      mode: tsmMode,
+      pendingNodeId: tsmPendingNodeRef.current,
+      changeTypeNodeId: tsmChangeTypeNodeIdRef.current,
+      hasEdgeCreationContext: Boolean(tsmEdgeCreationContextRef.current),
+    });
+
     setTsmOpen(false);
+
+    const changeTypeNodeId = tsmChangeTypeNodeIdRef.current;
+    if (tsmMode === 'change-type') {
+      tsmChangeTypeNodeIdRef.current = null;
+      tsmFlowPositionRef.current = null;
+      tsmPendingNodeRef.current = null;
+      tsmEdgeCreationContextRef.current = null;
+
+      if (!changeTypeNodeId) {
+        console.warn('[tsm] change-type selection without target node', {
+          typeName,
+        });
+        return;
+      }
+
+      console.log('[tsm] applying type change', {
+        nodeId: changeTypeNodeId,
+        typeName,
+      });
+      updateEntityField(String(changeTypeNodeId), 'type_name', typeName);
+      return;
+    }
 
     // --- Story 010: edge creation via drop-on-empty-canvas ---
     // The UFC node + edge were already created in onConnectEnd; here we just
@@ -917,14 +950,22 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
 
       tsmFlowPositionRef.current = null;
     }
-  }, [createEntity, updateEntityField]);
+  }, [createEntity, tsmMode, updateEntityField]);
 
   // TSM: cancelled (change-type mode only)
   const handleTsmCancel = useCallback(() => {
+    console.log('[tsm] handleTsmCancel', {
+      mode: tsmMode,
+      pendingNodeId: tsmPendingNodeRef.current,
+      changeTypeNodeId: tsmChangeTypeNodeIdRef.current,
+      hasEdgeCreationContext: Boolean(tsmEdgeCreationContextRef.current),
+    });
     setTsmOpen(false);
+    tsmChangeTypeNodeIdRef.current = null;
+    tsmPendingNodeRef.current = null;
     tsmFlowPositionRef.current = null;
     tsmEdgeCreationContextRef.current = null;
-  }, []);
+  }, [tsmMode]);
 
   // Story 009/010: Track the source node when a handle drag begins.
   // Also suppress CCN selection during handle drag (US-009 AC-3: self-edge
@@ -1035,6 +1076,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     setTimeout(() => {
       setTsmPosition({ x: clientX, y: clientY });
       setTsmMode('creation');
+      setTsmCurrentTypeName('unidentified_flying_concept');
       setTsmOpen(true);
     }, 80);
   }, [screenToFlowPosition, createEntityAndEdge]);
@@ -1309,6 +1351,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     tsmPendingNodeRef.current = nodeId;
     setTsmPosition(screenPos);
     setTsmMode('creation');
+    setTsmCurrentTypeName('unidentified_flying_concept');
     setTsmOpen(true);
   }, [contextMenu, createImmediateUfcNode]);
 
@@ -1319,10 +1362,25 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   }, []);
 
   const handleContextChangeType = useCallback((nodeId) => {
+    const screenPos = contextMenu?.position ?? { x: 0, y: 0 };
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    console.log('[context-menu] Change Type for node', nodeId);
-  }, []);
+    tsmChangeTypeNodeIdRef.current = String(nodeId);
+    tsmPendingNodeRef.current = null;
+    tsmFlowPositionRef.current = null;
+    tsmEdgeCreationContextRef.current = null;
+    const targetNode = nodes.find(n => String(n.id) === String(nodeId));
+    setTsmCurrentTypeName(targetNode?.data?.entityType ?? 'unidentified_flying_concept');
+    setTsmPosition(screenPos);
+    setTsmMode('change-type');
+    setTsmOpen(true);
+    console.log('[context-menu] Change Type requested', {
+      nodeId: String(nodeId),
+      screenPos,
+      tsmOpen: true,
+      tsmMode: 'change-type',
+    });
+  }, [contextMenu, nodes]);
 
   const handleContextDeleteNode = useCallback((nodeId) => {
     contextMenuOpenRef.current = false;
@@ -1555,6 +1613,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           open={tsmOpen}
           anchorPosition={tsmPosition}
           mode={tsmMode}
+          currentTypeName={tsmCurrentTypeName}
           onSelect={handleTsmSelect}
           onCancel={handleTsmCancel}
         />
