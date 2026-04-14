@@ -11,6 +11,7 @@ import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
 import { TodoDrawer } from './components/TodoDrawer';
 import { TypeSelectorMenu } from './components/TypeSelectorMenu';
+import { GraphContextMenu } from './components/GraphContextMenu';
 import { UserPresence } from './components/UserPresence';
 import { getNodeTitle } from './utils/wikiLoader';
 import { calculateNodeDistances } from './utils/graphTraversal';
@@ -202,8 +203,9 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   // double-click can cancel the selection and enter inline edit mode instead.
   const pendingSelectionRef = useRef(null); // { node, viewport }
   const pendingSelectionTimerRef = useRef(null);
+  const contextMenuOpenRef = useRef(false);
   const DOUBLE_CLICK_DELAY = 250; // ms
-  const { setViewport, getViewport, updateNodeInternals, screenToFlowPosition } = useReactFlow();
+  const { setViewport, getViewport, updateNodeInternals, screenToFlowPosition, fitView } = useReactFlow();
   const { schema, getEntityStyle } = useSchemaDiscovery();
 
   // Y.js operations for syncing graph updates
@@ -224,6 +226,9 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const [tsmMode, setTsmMode] = useState('creation');
   // Store the flow-space position where the new node should be created
   const tsmFlowPositionRef = useRef(null);
+
+  // Context menu state
+  const [contextMenu, setContextMenu] = useState(null);
 
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
@@ -254,6 +259,19 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       ...updates,
     };
   }, [isSeededWorkspace, isSynced, loadState, nodes.length, startupState, teamSlug]);
+
+  useEffect(() => {
+    console.log('[FlowContent] graph state snapshot', {
+      teamSlug,
+      startupState,
+      loadState,
+      isSynced,
+      isSeededWorkspace,
+      entityCount: entities.length,
+      graphEdgeCount: graphEdges.length,
+      renderedNodeCount: nodes.length,
+    });
+  }, [teamSlug, startupState, loadState, isSynced, isSeededWorkspace, entities.length, graphEdges.length, nodes.length]);
 
   useEffect(() => {
     hasAutoSeededLayoutRunRef.current = false;
@@ -486,50 +504,55 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         // to cancel it and enter inline-edit mode instead.
         const selectedChange = selectChanges.find(c => c.selected);
         if (selectedChange) {
-          const newSelectedNode = nodesSnapshot.find(n => n.id === selectedChange.id);
-          if (newSelectedNode) {
-            // Cancel any previous pending selection
-            if (pendingSelectionTimerRef.current) {
-              clearTimeout(pendingSelectionTimerRef.current);
-            }
-
-            // Capture viewport data now (inside setNodes callback where we have nodesSnapshot)
-            const currentViewport = getViewport();
-
-            // Store pending selection
-            pendingSelectionRef.current = {
-              node: newSelectedNode,
-              nodesSnapshot,
-              currentViewport,
-            };
-
-            // Delay the CCN activation to see if a double-click follows
-            pendingSelectionTimerRef.current = setTimeout(() => {
-              const pending = pendingSelectionRef.current;
-              if (pending) {
-                setSelectedNode(pending.node);
-
-                const windowWidth = window.innerWidth;
-                const windowHeight = window.innerHeight;
-
-                const newViewport = calculateViewportForSelection(
-                  pending.node,
-                  pending.nodesSnapshot,
-                  normalizedGraphEdges,
-                  pending.currentViewport,
-                  windowWidth,
-                  windowHeight
-                );
-
-                setViewport(
-                  newViewport,
-                  { duration: 500, easing: (t) => t * (2 - t) }
-                );
-
-                pendingSelectionRef.current = null;
+          // If a context menu is open, skip all CCN timer scheduling for this
+          // selection event — the menu will close separately and we must not
+          // promote a right-clicked node to CCN in the background.
+          if (!contextMenuOpenRef.current) {
+            const newSelectedNode = nodesSnapshot.find(n => n.id === selectedChange.id);
+            if (newSelectedNode) {
+              // Cancel any previous pending selection
+              if (pendingSelectionTimerRef.current) {
+                clearTimeout(pendingSelectionTimerRef.current);
               }
-              pendingSelectionTimerRef.current = null;
-            }, DOUBLE_CLICK_DELAY);
+
+              // Capture viewport data now (inside setNodes callback where we have nodesSnapshot)
+              const currentViewport = getViewport();
+
+              // Store pending selection
+              pendingSelectionRef.current = {
+                node: newSelectedNode,
+                nodesSnapshot,
+                currentViewport,
+              };
+
+              // Delay the CCN activation to see if a double-click follows
+              pendingSelectionTimerRef.current = setTimeout(() => {
+                const pending = pendingSelectionRef.current;
+                if (pending) {
+                  setSelectedNode(pending.node);
+
+                  const windowWidth = window.innerWidth;
+                  const windowHeight = window.innerHeight;
+
+                  const newViewport = calculateViewportForSelection(
+                    pending.node,
+                    pending.nodesSnapshot,
+                    normalizedGraphEdges,
+                    pending.currentViewport,
+                    windowWidth,
+                    windowHeight
+                  );
+
+                  setViewport(
+                    newViewport,
+                    { duration: 500, easing: (t) => t * (2 - t) }
+                  );
+
+                  pendingSelectionRef.current = null;
+                }
+                pendingSelectionTimerRef.current = null;
+              }, DOUBLE_CLICK_DELAY);
+            }
           }
         } else {
           // Check for deselection (all nodes deselected)
@@ -655,6 +678,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
 
   // Double-click on empty canvas → open TSM in creation mode
   const onPaneDoubleClick = useCallback((event) => {
+    contextMenuOpenRef.current = false;
+    setContextMenu(null);
     // Only trigger when clicking the pane background, not nodes/edges
     const target = event.target;
     if (!target.classList?.contains('react-flow__pane')) return;
@@ -719,6 +744,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
 
   // Track when dragging starts
   const onNodeDragStart = useCallback((event, node) => {
+    contextMenuOpenRef.current = false;
+    setContextMenu(null);
     console.log('[Drag] start', {
       id: node.id,
       position: node.position,
@@ -834,6 +861,137 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     // Hide the editor panel
     setSelectedNode(null);
   }, [setNodes]);
+
+  // --- Context menu action handlers ---
+
+  const onPaneContextMenu = useCallback((event) => {
+    event.preventDefault();
+    contextMenuOpenRef.current = true;
+    const flowPos = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    setContextMenu({
+      type: 'canvas',
+      position: { x: event.clientX, y: event.clientY },
+      flowPosition: flowPos,
+    });
+  }, [screenToFlowPosition]);
+
+  const onNodeContextMenu = useCallback((event, node) => {
+    event.preventDefault();
+    contextMenuOpenRef.current = true;
+    // Cancel any pending CCN selection triggered by this right-click
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
+    }
+    setContextMenu({
+      type: 'node',
+      position: { x: event.clientX, y: event.clientY },
+      nodeId: node.id,
+    });
+  }, []);
+
+  const onEdgeContextMenu = useCallback((event, edge) => {
+    event.preventDefault();
+    contextMenuOpenRef.current = true;
+    setContextMenu({
+      type: 'edge',
+      position: { x: event.clientX, y: event.clientY },
+      edgeId: edge.id,
+    });
+  }, []);
+
+  const closeContextMenu = useCallback(() => {
+    contextMenuOpenRef.current = false;
+    setContextMenu(null);
+  }, []);
+
+  // Fit Map — reuse existing handleFitMap which deselects + hides panel
+  const handleContextFitMap = useCallback(() => {
+    contextMenuOpenRef.current = false;
+    setContextMenu(null);
+    handleFitMap();
+    fitView({ padding: 0.1, duration: 500 });
+  }, [handleFitMap, fitView]);
+
+  // Zoom to 100% — centre on CCN if present, else viewport centre
+  const NODE_WIDTH = 160;
+  const NODE_HEIGHT = 80;
+  const handleContextZoomTo100 = useCallback(() => {
+    contextMenuOpenRef.current = false;
+    setContextMenu(null);
+    const ww = window.innerWidth;
+    const wh = window.innerHeight;
+
+    if (selectedNode) {
+      // Query actual panel width from DOM
+      const panelEl = document.querySelector('[data-testid="detail-panel"]');
+      const panelRightEdge = panelEl
+        ? panelEl.getBoundingClientRect().right
+        : 0;
+      const graphCenterX = (panelRightEdge + ww) / 2;
+      const graphCenterY = wh / 2;
+
+      const nodeX = selectedNode.position.x + NODE_WIDTH / 2;
+      const nodeY = selectedNode.position.y + NODE_HEIGHT / 2;
+      setViewport(
+        { x: graphCenterX - nodeX, y: graphCenterY - nodeY, zoom: 1 },
+        { duration: 500 },
+      );
+    } else {
+      // No CCN, no panel — centre on current viewport centre (full window)
+      const currentVp = getViewport();
+      const viewportCenterX = (ww / 2 - currentVp.x) / currentVp.zoom;
+      const viewportCenterY = (wh / 2 - currentVp.y) / currentVp.zoom;
+      setViewport(
+        { x: ww / 2 - viewportCenterX, y: wh / 2 - viewportCenterY, zoom: 1 },
+        { duration: 500 },
+      );
+    }
+  }, [getViewport, setViewport, selectedNode]);
+
+  // Stub handlers for actions implemented in later stories
+  const handleContextAddNode = useCallback((flowPosition) => {
+    contextMenuOpenRef.current = false;
+    setContextMenu(null);
+    console.log('[context-menu] Add Concept at', flowPosition);
+  }, []);
+
+  const handleContextEditTitle = useCallback((nodeId) => {
+    contextMenuOpenRef.current = false;
+    setContextMenu(null);
+    window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId } }));
+  }, []);
+
+  const handleContextChangeType = useCallback((nodeId) => {
+    contextMenuOpenRef.current = false;
+    setContextMenu(null);
+    console.log('[context-menu] Change Type for node', nodeId);
+  }, []);
+
+  const handleContextDeleteNode = useCallback((nodeId) => {
+    contextMenuOpenRef.current = false;
+    setContextMenu(null);
+    console.log('[context-menu] Delete Concept', nodeId);
+  }, []);
+
+  const handleContextEditLabel = useCallback((edgeId) => {
+    contextMenuOpenRef.current = false;
+    setContextMenu(null);
+    console.log('[context-menu] Edit Label for relation', edgeId);
+  }, []);
+
+  const handleContextFlipDirection = useCallback((edgeId) => {
+    contextMenuOpenRef.current = false;
+    setContextMenu(null);
+    console.log('[context-menu] Flip Direction for relation', edgeId);
+  }, []);
+
+  const handleContextDeleteEdge = useCallback((edgeId) => {
+    contextMenuOpenRef.current = false;
+    setContextMenu(null);
+    console.log('[context-menu] Delete Relation', edgeId);
+  }, []);
 
   // Handle wiki link clicks - select node by title
   const handleWikiLinkClick = useCallback((linkText) => {
@@ -987,11 +1145,29 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           onNodeDragStop={onNodeDragStop}
           onDoubleClick={onPaneDoubleClick}
           onNodeDoubleClick={onNodeDoubleClick}
+          onPaneContextMenu={onPaneContextMenu}
+          onNodeContextMenu={onNodeContextMenu}
+          onEdgeContextMenu={onEdgeContextMenu}
           zoomOnDoubleClick={false}
           selectNodesOnDrag={false}
           fitView
           attributionPosition="bottom-left"
           proOptions={{ hideAttribution: true }}
+        />
+
+        {/* Graph Context Menu — absolutely positioned at the right-click location */}
+        <GraphContextMenu
+          menuState={contextMenu}
+          onClose={closeContextMenu}
+          onFitMap={handleContextFitMap}
+          onZoomTo100={handleContextZoomTo100}
+          onAddNode={handleContextAddNode}
+          onEditTitle={handleContextEditTitle}
+          onChangeType={handleContextChangeType}
+          onDeleteNode={handleContextDeleteNode}
+          onEditLabel={handleContextEditLabel}
+          onFlipDirection={handleContextFlipDirection}
+          onDeleteEdge={handleContextDeleteEdge}
         />
 
         {/* Type Selector Menu — anchored at the double-click position */}

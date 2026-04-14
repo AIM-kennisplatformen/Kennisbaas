@@ -21,3 +21,6 @@
 - TMS: wrap around for up-down keys, no icons, highlight letters that caused match when filtering. Fontsize smaller. Filter on bottom.
 - animating border for UFC's and another for unfinished nodes.
 - ESC does not work in editor panel
+- Doubleclick to create Node: Node should be centered around click location ?. Perhaps create node first (UFC), then TMS .
+- It the user leaves a node title or edge label empty, it should become "????". Not while editing, but when leaving edit mode.
+- 

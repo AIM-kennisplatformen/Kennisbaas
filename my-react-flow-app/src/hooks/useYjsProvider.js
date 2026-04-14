@@ -157,6 +157,18 @@ export function useYjsProvider({
 
     const ydoc = getYdoc();
     const roomName = `team-${teamSlug}`;
+    const logDocState = (label) => {
+      const { entitiesMap, entityIdsArray, edgesMap, wikisMap } = getYjsTypes(ydoc);
+      console.log(`[YjsProvider] ${label}`, {
+        roomName,
+        ydocClientId: ydoc.clientID,
+        entityIdsLength: entityIdsArray.length,
+        entitiesMapSize: entitiesMap.size,
+        edgesMapSize: edgesMap.size,
+        wikisMapSize: wikisMap.size,
+        loadState: loadStateRef.current,
+      });
+    };
 
     hasCompletedStartupRef.current = false;
     loadStateRef.current = null;
@@ -168,6 +180,7 @@ export function useYjsProvider({
 
     const startProvider = async () => {
       console.log(`[YjsProvider] Checking startup state for ${roomName}`);
+      logDocState('before startup check');
 
       let startupStatus;
       try {
@@ -189,6 +202,7 @@ export function useYjsProvider({
       setStartupState(StartupState.CONNECTING);
 
       console.log(`[YjsProvider] Connecting to ${HOCUSPOCUS_URL} room: ${roomName}`);
+      logDocState('before provider creation');
 
       const provider = new HocuspocusProvider({
         url: HOCUSPOCUS_URL,
@@ -201,6 +215,7 @@ export function useYjsProvider({
         onConnect: () => {
           if (isCancelled) return;
           console.log(`[YjsProvider] Connected to ${roomName}`);
+          logDocState('onConnect');
           setConnectionState(ConnectionState.CONNECTED);
           setError(null);
         },
@@ -211,6 +226,7 @@ export function useYjsProvider({
           }
 
           console.log(`[YjsProvider] Synced with ${roomName}`);
+          logDocState('onSynced');
           hasCompletedStartupRef.current = true;
           setConnectionState(ConnectionState.SYNCED);
           setStartupState(
@@ -225,6 +241,7 @@ export function useYjsProvider({
           if (isCancelled) return;
 
           console.log(`[YjsProvider] Disconnected from ${roomName}`, event?.reason);
+          logDocState('onDisconnect');
           setConnectionState(ConnectionState.DISCONNECTED);
 
           if (!hasCompletedStartupRef.current) {
@@ -238,6 +255,7 @@ export function useYjsProvider({
           if (isCancelled) return;
 
           console.log(`[YjsProvider] Connection closed:`, event?.reason);
+          logDocState('onClose');
           setConnectionState(ConnectionState.DISCONNECTED);
 
           if (!hasCompletedStartupRef.current) {
@@ -290,6 +308,7 @@ export function useYjsProvider({
       const provider = providerRef.current;
       if (provider) {
         console.log(`[YjsProvider] Destroying provider for ${roomName}`);
+        logDocState('before provider destroy');
         provider.destroy();
         providerRef.current = null;
       }
@@ -321,6 +340,15 @@ export function useYjsProvider({
   // Force reconnection
   const reconnect = useCallback(() => {
     const provider = providerRef.current;
+    const ydoc = getYdoc();
+    const { entitiesMap, entityIdsArray, edgesMap, wikisMap } = getYjsTypes(ydoc);
+    console.log('[YjsProvider] reconnect() called', {
+      ydocClientId: ydoc.clientID,
+      entityIdsLength: entityIdsArray.length,
+      entitiesMapSize: entitiesMap.size,
+      edgesMapSize: edgesMap.size,
+      wikisMapSize: wikisMap.size,
+    });
     if (provider) {
       provider.destroy();
       providerRef.current = null;
@@ -328,7 +356,7 @@ export function useYjsProvider({
     setError(null);
     setUsers([]);
     setConnectionAttempt((attempt) => attempt + 1);
-  }, []);
+  }, [getYdoc]);
 
   // Disconnect
   const disconnect = useCallback(() => {

@@ -46,8 +46,8 @@ export function validateNode(entity, schema = null) {
   if (!entity.label || entity.label.includes('????')) {
     issues.push({
       field: 'label',
-      label: 'Label',
-      message: entity.label ? 'Label contains placeholder' : 'Label is missing',
+      label: 'Title',
+      message: entity.label ? 'Title contains placeholder' : 'Title is missing',
       severity: 'error'
     });
   }

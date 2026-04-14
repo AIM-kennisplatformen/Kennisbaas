@@ -78,6 +78,13 @@ export function useGraphYjsBinding(ydoc) {
   useEffect(() => {
     if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
 
+    console.log('[GraphYjsBinding] bind observers', {
+      ydocClientId: ydoc.clientID,
+      entityIdsLength: entityIdsArray.length,
+      entitiesMapSize: entitiesMap.size,
+      edgesMapSize: edgesMap.size,
+    });
+
     // Observer for entity ID list changes (additions/removals)
     const observeEntityIds = () => {
       isSyncingFromYjs.current = true;
@@ -86,6 +93,12 @@ export function useGraphYjsBinding(ydoc) {
         // Deduplicate IDs to prevent duplicate key warnings in React
         // This can happen when Y.js sync merges data from server or during React Strict Mode
         const uniqueIds = [...new Set(ids)];
+        console.log('[GraphYjsBinding] observeEntityIds', {
+          ydocClientId: ydoc.clientID,
+          rawCount: ids.length,
+          uniqueCount: uniqueIds.length,
+          ids: uniqueIds,
+        });
         setEntityIds(uniqueIds);
       } finally {
         isSyncingFromYjs.current = false;
@@ -96,6 +109,11 @@ export function useGraphYjsBinding(ydoc) {
     const observeEntities = (event) => {
       isSyncingFromYjs.current = true;
       try {
+        console.log('[GraphYjsBinding] observeEntities', {
+          ydocClientId: ydoc.clientID,
+          changedKeys: Array.from(event.changes.keys.keys()).map((key) => String(key)),
+          entitiesMapSize: entitiesMap.size,
+        });
         event.changes.keys.forEach((change, key) => {
           const entityId = String(key);
           if (change.action === 'add' || change.action === 'update') {
@@ -119,6 +137,10 @@ export function useGraphYjsBinding(ydoc) {
         const edges = Array.from(edgesMap.entries())
           .map(([key, edge]) => normalizeEdgeRecord(key, edge))
           .filter(Boolean);
+        console.log('[GraphYjsBinding] observeEdges', {
+          ydocClientId: ydoc.clientID,
+          edgeCount: edges.length,
+        });
         setEdgesData(edges);
         setRelationships(edges);
       } finally {
@@ -142,7 +164,17 @@ export function useGraphYjsBinding(ydoc) {
     });
     observeEdges();
 
+    console.log('[GraphYjsBinding] initial sync complete', {
+      ydocClientId: ydoc.clientID,
+      entityIdsLength: entityIdsArray.length,
+      entitiesMapSize: entitiesMap.size,
+      edgesMapSize: edgesMap.size,
+    });
+
     return () => {
+      console.log('[GraphYjsBinding] unbind observers', {
+        ydocClientId: ydoc.clientID,
+      });
       entityIdsArray.unobserve(observeEntityIds);
       entitiesMap.unobserve(observeEntities);
       edgesMap.unobserve(observeEdges);
