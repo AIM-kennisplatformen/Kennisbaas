@@ -13,6 +13,17 @@
     {
       "filePath": "docker-compose.yml",
       "group": "Default"
+    },
+    {
+      "filePath": "user-stories",
+      "group": "Default"
+    }
+  ],
+  "python-envs.pythonProjects": [
+    {
+      "path": "backend",
+      "envManager": "ms-python.python:system",
+      "packageManager": "ms-python.python:pip"
     }
   ]
 }

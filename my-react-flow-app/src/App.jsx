@@ -252,6 +252,9 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   // Story 009 AC-3: suppress CCN selection briefly after a handle drag ends
   // (the post-drag click on the node would otherwise restart the CCN timer)
   const suppressCcnUntilRef = useRef(0);
+  // Track shift key for multi-select: when shift is held (or a selection box
+  // selects multiple nodes at once), selection should NOT trigger CCN.
+  const shiftKeyRef = useRef(false);
 
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
@@ -536,6 +539,18 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   useEffect(() => {
     updateLayoutMetrics({ isAnimating });
   }, [isAnimating, updateLayoutMetrics]);
+
+  // Track shift key so we can distinguish multi-select from single-click CCN
+  useEffect(() => {
+    const onKeyDown = (e) => { if (e.key === 'Shift') shiftKeyRef.current = true; };
+    const onKeyUp   = (e) => { if (e.key === 'Shift') shiftKeyRef.current = false; };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
   
   const onNodesChange = useCallback(
     (changes) => {
@@ -546,11 +561,18 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         const hasPositionChanges = changes.some(change => change.type === 'position');
         const selectChanges = changes.filter(change => change.type === 'select');
         const deselectChanges = selectChanges.filter(c => !c.selected);
+        const newSelections = selectChanges.filter(c => c.selected);
+
+        // Multi-select detection: shift key held OR selection-box selecting
+        // multiple nodes in one batch. In either case CCN must NOT activate
+        // and we must NOT force single-selection.
+        const isMultiSelect = shiftKeyRef.current || newSelections.length > 1;
         
         // Detect node selection — delay CCN activation to allow double-click
         // to cancel it and enter inline-edit mode instead.
-        const selectedChange = selectChanges.find(c => c.selected);
-        if (selectedChange) {
+        // Skip CCN entirely during multi-select operations.
+        const selectedChange = newSelections.length === 1 ? newSelections[0] : null;
+        if (selectedChange && !isMultiSelect) {
           // If a context menu is open, or a handle drag just ended, skip all
           // CCN timer scheduling for this selection event.
           const isCcnSuppressed = contextMenuOpenRef.current
@@ -602,6 +624,16 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
               }, DOUBLE_CLICK_DELAY);
             }
           }
+        } else if (isMultiSelect) {
+          // During multi-select, cancel any pending CCN selection and clear
+          // the current CCN so multi-selected nodes are just "selected",
+          // not styled as CCN.
+          if (pendingSelectionTimerRef.current) {
+            clearTimeout(pendingSelectionTimerRef.current);
+            pendingSelectionTimerRef.current = null;
+            pendingSelectionRef.current = null;
+          }
+          setSelectedNode(null);
         } else {
           // Check for deselection (all nodes deselected)
           const hasDeselect = selectChanges.some(c => !c.selected);
@@ -624,8 +656,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         if (isDragOperation) {
           // Filter out all selection changes during drag to preserve selection state
           filteredChanges = changes.filter((change) => change.type !== 'select');
+        } else if (isMultiSelect) {
+          // Multi-select mode: let React Flow handle selection naturally,
+          // do NOT force single selection.
+          filteredChanges = changes;
         } else {
-          // Not dragging - handle normal selection
+          // Not dragging, not multi-select — enforce single selection
           if (selectChanges.length > 0) {
             const selectChange = selectChanges.find(c => c.selected);
             if (selectChange) {
