@@ -1049,13 +1049,62 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     // 2. Hit-test: any .react-flow__node under the mouse at the drop position
     //    (covers the case where React Flow's connection overlay captures the event
     //    even though the mouse is visually on top of a node — e.g. quick clicks)
-    const targetIsNode = event?.target?.closest?.('.react-flow__node');
-    const nodeUnderMouse = !targetIsNode
-      ? document.elementsFromPoint(clientX, clientY).find(
-          (el) => el.closest?.('.react-flow__node')
-        )
-      : true;
-    if (targetIsNode || nodeUnderMouse) return;
+    const targetNodeEl =
+      event?.target?.closest?.('.react-flow__node') ??
+      document
+        .elementsFromPoint(clientX, clientY)
+        .find((el) => el.closest?.('.react-flow__node'))
+        ?.closest?.('.react-flow__node');
+
+    if (targetNodeEl) {
+      // --- Story 009: Drop on existing node → create edge to that node ---
+      const targetNodeId = targetNodeEl.getAttribute('data-id');
+      if (!targetNodeId) return;
+
+      const sourceId = String(sourceNodeId);
+      const targetId = String(targetNodeId);
+
+      // AC-3 (story 009): Self-edge prevented
+      if (sourceId === targetId) return;
+
+      // AC-4 (story 009): Duplicate edge prevented — check both directions
+      if (edgesMap) {
+        for (const [, edge] of edgesMap.entries()) {
+          const eSrc = String(edge?.source_concept_uuid ?? '');
+          const eTgt = String(edge?.target_concept_uuid ?? '');
+          if (
+            (eSrc === sourceId && eTgt === targetId) ||
+            (eSrc === targetId && eTgt === sourceId)
+          ) {
+            return; // silently reject duplicate
+          }
+        }
+      }
+
+      const edgeId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+
+      // AC-1 (story 009): Create edge with '????' label
+      createEdge({
+        arrow_uuid: edgeId,
+        type_name: 'generic_arrow',
+        source_concept_uuid: sourceId,
+        target_concept_uuid: targetId,
+        label_forward: '????',
+        label_backward: '',
+        flipped_direction: false,
+        description: '',
+      });
+
+      // AC-2 (story 009): Edge label enters inline edit mode with "????" selected
+      setTimeout(() => {
+        setEditingEdgeId(edgeId);
+      }, 120);
+
+      return;
+    }
 
     // AC-1 (story 010): Drop on empty canvas → show TSM at drop position.
     const flowPos = screenToFlowPosition({ x: clientX, y: clientY });
@@ -1115,7 +1164,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       setTsmCurrentTypeName('unidentified_flying_concept');
       setTsmOpen(true);
     }, 80);
-  }, [screenToFlowPosition, createEntityAndEdge]);
+  }, [screenToFlowPosition, createEntityAndEdge, createEdge, edgesMap]);
 
   // Prevent self-connections (same source and target node).
   const isValidConnection = useCallback((connection) => {
