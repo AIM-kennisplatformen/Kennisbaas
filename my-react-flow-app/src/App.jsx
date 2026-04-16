@@ -214,6 +214,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     ydoc,
     updateEntityPosition,
     updateEntityField,
+    updateEdgeField,
     createEntity,
     deleteEntity,
     createEdge,
@@ -422,19 +423,29 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         strokeColor = 'var(--distant-edge-color)';
       }
 
+      // Story 014: Compute display label and marker placement based on flipped_direction
+      const isFlipped = edge.flipped_direction === true;
+      const displayLabel = isFlipped ? (edge.label_backward || '') : (edge.label_forward || '');
+      const markerColor = isConnected ? '#6b5e54' : bothDistant ? '#e6e6e6' : '#a8a29e';
+
       return [{
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        label: edge.label_forward,
+        label: displayLabel,
         type: 'default',
         animated: false,
         sourceHandle,
         targetHandle,
-        markerEnd: {
+        // When flipped, arrowhead points toward source (markerStart); otherwise toward target (markerEnd)
+        markerEnd: isFlipped ? undefined : {
           type: 'arrowclosed',
-          color: isConnected ? '#6b5e54' : bothDistant ? '#e6e6e6' : '#a8a29e',
+          color: markerColor,
         },
+        markerStart: isFlipped ? {
+          type: 'arrowclosed',
+          color: markerColor,
+        } : undefined,
         style: {
           stroke: strokeColor,
           strokeWidth: isConnected ? 2 : 1.5,
@@ -1495,8 +1506,29 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const handleContextFlipDirection = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    console.log('[context-menu] Flip Direction for relation', edgeId);
-  }, []);
+
+    if (!edgesMap) return;
+
+    const normalizedId = String(edgeId);
+    const existing = edgesMap.get(normalizedId);
+    if (!existing) return;
+
+    // AC-1 / AC-2: Toggle flipped_direction in Y.js (AC-4: source/target unchanged)
+    const newFlipped = !(existing.flipped_direction === true);
+    updateEdgeField(normalizedId, 'flipped_direction', newFlipped);
+
+    // AC-3: If the now-active label is empty, open inline edit mode
+    const activeLabel = newFlipped
+      ? (existing.label_backward ?? '')
+      : (existing.label_forward ?? '');
+    if (activeLabel.trim() === '') {
+      // Use requestAnimationFrame so the Y.js observer has time to propagate
+      // the flipped_direction change to Jotai/React before InlineEdgeLabelInput reads it
+      requestAnimationFrame(() => {
+        setEditingEdgeId(normalizedId);
+      });
+    }
+  }, [edgesMap, updateEdgeField]);
 
   const handleContextDeleteEdge = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;

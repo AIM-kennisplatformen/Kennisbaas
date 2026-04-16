@@ -35,6 +35,8 @@ function normalizeEdgeRecord(key, edgeData) {
     arrow_uuid: String(edgeData.arrow_uuid ?? key),
     source_concept_uuid: String(edgeData.source_concept_uuid ?? ''),
     target_concept_uuid: String(edgeData.target_concept_uuid ?? ''),
+    label_forward: edgeData.label_forward ?? '',
+    label_backward: edgeData.label_backward ?? '',
     flipped_direction: edgeData.flipped_direction ?? false,
   };
 }
