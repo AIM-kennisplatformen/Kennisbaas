@@ -4,6 +4,7 @@ from typing import get_args
 from type_bridge import Boolean, DateTime, Double, Integer, SchemaManager, String
 
 from app.models.culinary_domain import Chef, Cuisine, Dish, Restaurant, Technique
+from app.models.demand_domain import PeerArrow, Problem, ProblemSolutionArrow, Solution
 from app.models.graph_base import Arrow, Concept, GenericArrow, UnidentifiedFlyingConcept
 from app.models.music_domain import Band, Genre, Instrument, Musician, Song
 
@@ -34,6 +35,13 @@ SCHEMA_DEFINITIONS: dict[str, SchemaDefinition] = {
         description="Chefs, restaurants, dishes, cuisines, and techniques.",
         concept_types=(Chef, Restaurant, Cuisine, Technique, Dish) + COMMON_CONCEPT_TYPES,
         arrow_types=COMMON_ARROW_TYPES,
+    ),
+    "demand": SchemaDefinition(
+        schema_name="demand",
+        label="DEMAND Kennisbaas",
+        description="Problems, solutions and their links across data-domains.",
+        concept_types=(Problem, Solution) + COMMON_CONCEPT_TYPES,
+        arrow_types=(ProblemSolutionArrow, PeerArrow) + COMMON_ARROW_TYPES,
     ),
 }
 
@@ -87,6 +95,15 @@ def get_concept_class_by_name(type_name: str, schema_name: str):
     """Look up a concrete concept class by its TypeDB name within a schema."""
 
     for cls in get_all_concept_classes(schema_name):
+        if cls.flags.name == type_name:
+            return cls
+    return None
+
+
+def get_arrow_class_by_name(type_name: str, schema_name: str):
+    """Look up a concrete arrow class by its TypeDB name within a schema."""
+
+    for cls in get_all_arrow_classes(schema_name):
         if cls.flags.name == type_name:
             return cls
     return None

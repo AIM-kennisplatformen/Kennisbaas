@@ -28,6 +28,7 @@ from app.models.graph_base import (
 from app.models.registry import (
     get_all_arrow_classes,
     get_all_concept_classes,
+    get_arrow_class_by_name,
     get_concept_class_by_name,
 )
 
@@ -389,19 +390,41 @@ class GraphService:
         created_at: datetime | str | None = None,
         updated_at: datetime | str | None = None,
         flipped_direction: bool = False,
+        type_name: str | None = None,
+        attributes: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Create a GenericArrow relation between two concepts.
+        """Create an arrow relation between two concepts.
+
+        The concrete Arrow subclass is resolved via ``type_name``; when no
+        explicit type is provided the default ``GenericArrow`` is used.
+        ``attributes`` carries any subtype-specific extra attributes (e.g.
+        ``problem_is_source`` on a ``ProblemSolutionArrow``).
 
         If an arrow with the same arrow_uuid already exists, it is updated
         instead of inserted, preventing duplicate-key violations.
         """
 
         logger.info(
-            "GraphService.create_arrow: requested arrow_uuid=%s source_concept_uuid=%s target_concept_uuid=%s",
+            "GraphService.create_arrow: requested arrow_uuid=%s source_concept_uuid=%s target_concept_uuid=%s type_name=%s",
             arrow_uuid,
             source_concept_uuid,
             target_concept_uuid,
+            type_name,
         )
+
+        arrow_cls = None
+        extra_attributes = dict(attributes or {})
+        if type_name and type_name != GenericArrow.flags.name:
+            arrow_cls = get_arrow_class_by_name(type_name, self.schema_name)
+            if arrow_cls is None:
+                logger.warning(
+                    "GraphService.create_arrow: arrow type '%s' is not registered for schema '%s'; falling back to GenericArrow",
+                    type_name,
+                    self.schema_name,
+                )
+        if arrow_cls is None:
+            arrow_cls = GenericArrow
+            extra_attributes = {}
 
         source = self._get_concept_entity(source_concept_uuid)
         if source is None:
@@ -415,14 +438,17 @@ class GraphService:
 
         if existing is not None:
             # Arrow already exists – delegate to update to avoid duplicate key
-            result = self.update_arrow(arrow_uuid, {
+            updates: dict[str, Any] = {
                 "source_concept_uuid": source_concept_uuid,
                 "target_concept_uuid": target_concept_uuid,
                 "label_forward": label_forward,
                 "label_backward": label_backward,
                 "description": description,
                 "flipped_direction": flipped_direction,
-            })
+            }
+            if extra_attributes:
+                updates["attributes"] = extra_attributes
+            result = self.update_arrow(arrow_uuid, updates)
             assert result is not None, f"update_arrow returned None for existing arrow {arrow_uuid}"
             return result
 
@@ -430,17 +456,20 @@ class GraphService:
         created_at_value = _normalize_datetime_for_typedb(created_at) or now
         updated_at_value = _normalize_datetime_for_typedb(updated_at) or now
 
-        arrow = GenericArrow(
-            arrow_uuid=ArrowUuid(arrow_uuid),
-            source=source,
-            target=target,
-            label_forward=ArrowLabelForward(label_forward),
-            label_backward=ArrowLabelBackward(label_backward),
-            description=ArrowDescription(description),
-            flipped_direction=FlippedDirection(bool(flipped_direction)),
-            created_at=CreatedAt(created_at_value),
-            updated_at=UpdatedAt(updated_at_value),
-        )
+        kwargs: dict[str, Any] = {
+            "arrow_uuid": ArrowUuid(arrow_uuid),
+            "source": source,
+            "target": target,
+            "label_forward": ArrowLabelForward(label_forward),
+            "label_backward": ArrowLabelBackward(label_backward),
+            "description": ArrowDescription(description),
+            "flipped_direction": FlippedDirection(bool(flipped_direction)),
+            "created_at": CreatedAt(created_at_value),
+            "updated_at": UpdatedAt(updated_at_value),
+        }
+        kwargs.update(self._wrap_arrow_attribute_values(arrow_cls, extra_attributes))
+
+        arrow = arrow_cls(**kwargs)
         # Pydantic's BaseModel.__init__ stores Role kwargs in
         # __pydantic_extra__ instead of calling the Role descriptor,
         # so to_ast() / build_insert() cannot find the role players in
@@ -448,39 +477,23 @@ class GraphService:
         arrow.__dict__["source"] = source
         arrow.__dict__["target"] = target
 
-        # Debug: verify role players are in __dict__ before put()
-        import sys
-        print(
-            f"[DEBUG] pre-put: _roles={list(GenericArrow._roles.keys()) if hasattr(GenericArrow, '_roles') else 'NO_ROLES'}, "
-            f"__dict__ keys={list(arrow.__dict__.keys())}, "
-            f"source_in_dict={'source' in arrow.__dict__}, "
-            f"target_in_dict={'target' in arrow.__dict__}, "
-            f"pydantic_extra={getattr(arrow, '__pydantic_extra__', None)}",
-            file=sys.stderr, flush=True,
-        )
-
         try:
-            GenericArrow.manager(self.db).put(arrow)
+            arrow_cls.manager(self.db).put(arrow)
         except Exception:
             logger.exception(
-                "GraphService.create_arrow: TypeBridge put failed for arrow_uuid=%s source_concept_uuid=%s target_concept_uuid=%s",
+                "GraphService.create_arrow: TypeBridge put failed for arrow_uuid=%s type_name=%s",
                 arrow_uuid,
-                source_concept_uuid,
-                target_concept_uuid,
+                type_name,
             )
             raise
 
         logger.info(
-            "GraphService.create_arrow: TypeBridge put succeeded for arrow_uuid=%s",
+            "GraphService.create_arrow: TypeBridge put succeeded for arrow_uuid=%s type_name=%s",
             arrow_uuid,
+            arrow_cls.flags.name,
         )
 
         stored = self._get_arrow_entity(arrow_uuid)
-        logger.info(
-            "GraphService.create_arrow: readback %s for arrow_uuid=%s",
-            "succeeded" if stored is not None else "did not find stored arrow",
-            arrow_uuid,
-        )
         return _arrow_to_response(stored or arrow)
 
     def get_all_arrows(self) -> list[dict[str, Any]]:
@@ -496,7 +509,11 @@ class GraphService:
         arrow_uuid: str,
         updates: dict[str, Any],
     ) -> dict[str, Any] | None:
-        """Update fields on an existing arrow, looked up by UUID."""
+        """Update fields on an existing arrow, looked up by UUID.
+
+        ``updates`` may contain base fields (label_forward, description, ...)
+        plus an optional ``attributes`` dict with subtype-specific fields.
+        """
 
         arrow = self._get_arrow_entity(arrow_uuid)
         if arrow is None:
@@ -509,12 +526,26 @@ class GraphService:
             "flipped_direction": FlippedDirection,
         }
 
+        attribute_updates: dict[str, Any] = {}
+
         for field_name, value in updates.items():
+            if field_name == "attributes":
+                if value:
+                    attribute_updates.update(value)
+                continue
             if value is None:
                 continue
             wrapper_cls = field_map.get(field_name)
             if wrapper_cls is not None:
                 setattr(arrow, field_name, wrapper_cls(value))
+
+        for field_name, value in attribute_updates.items():
+            wrapper_cls = _get_attribute_class(type(arrow), field_name)
+            if wrapper_cls is None:
+                # Unknown attribute: skip silently for forward-compatibility
+                # with older payloads; schema violations are caught on create.
+                continue
+            setattr(arrow, field_name, None if value is None else wrapper_cls(value))
 
         # Update source/target if changed
         new_source_uuid = updates.get("source_concept_uuid")
@@ -653,17 +684,44 @@ class GraphService:
                     f"Arrow '{arrow_payload['arrow_uuid']}' references missing target concept '{target_uuid}'"
                 )
 
+            type_name = arrow_payload.get("type_name")
+
+            # Collect subtype-specific extra attributes.  Everything that is
+            # not a standard base field (and not a non-persisted presentation
+            # flag like `arrow_type` / `link_kind`) flows through as an
+            # attribute on the concrete Arrow subtype.
+            extra_arrow_attributes: dict[str, Any] = {}
+            for field_name, value in arrow_payload.items():
+                if field_name in {
+                    "arrow_uuid",
+                    "type_name",
+                    "source_concept_uuid",
+                    "target_concept_uuid",
+                    "label_forward",
+                    "label_backward",
+                    "description",
+                    "flipped_direction",
+                    "created_at",
+                    "updated_at",
+                    "iid",
+                }:
+                    continue
+                extra_arrow_attributes[field_name] = value
+
             existing_arrow = self._get_arrow_entity(arrow_uuid)
             if existing_arrow is not None:
                 # Update existing arrow
-                self.update_arrow(arrow_uuid, {
+                update_payload: dict[str, Any] = {
                     "source_concept_uuid": source_uuid,
                     "target_concept_uuid": target_uuid,
                     "label_forward": arrow_payload.get("label_forward", ""),
                     "label_backward": arrow_payload.get("label_backward", ""),
                     "description": arrow_payload.get("description", ""),
                     "flipped_direction": arrow_payload.get("flipped_direction", False),
-                })
+                }
+                if extra_arrow_attributes:
+                    update_payload["attributes"] = extra_arrow_attributes
+                self.update_arrow(arrow_uuid, update_payload)
             else:
                 # Create new arrow
                 self.create_arrow(
@@ -676,6 +734,8 @@ class GraphService:
                     created_at=arrow_payload.get("created_at"),
                     updated_at=arrow_payload.get("updated_at"),
                     flipped_direction=bool(arrow_payload.get("flipped_direction", False)),
+                    type_name=type_name,
+                    attributes=extra_arrow_attributes or None,
                 )
 
         for arrow in self._all_arrow_entities():
@@ -744,6 +804,25 @@ class GraphService:
                 raise ValueError(
                     f"Unknown attribute '{field_name}' for concept type '{concept_cls.flags.name}'"
                 )
+            wrapped[field_name] = None if value is None else wrapper_cls(value)
+        return wrapped
+
+    def _wrap_arrow_attribute_values(
+        self,
+        arrow_cls: type[Arrow],
+        attributes: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Wrap subtype-specific arrow attributes in their TypeBridge classes.
+
+        Unknown attribute names are skipped rather than raising to keep the
+        upsert path forgiving for legacy/mixed payloads.
+        """
+
+        wrapped: dict[str, Any] = {}
+        for field_name, value in attributes.items():
+            wrapper_cls = _get_attribute_class(arrow_cls, field_name)
+            if wrapper_cls is None:
+                continue
             wrapped[field_name] = None if value is None else wrapper_cls(value)
         return wrapped
 
