@@ -4,6 +4,7 @@ import { useAtomValue } from 'jotai';
 import { entityAtomFamily } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished } from '../utils/nodeValidation';
 import { getEntityColor } from '../utils/colorUtils';
+import { getDomainColor, parseDomains } from '../utils/domainColors';
 import { formatTypeName } from '../utils/labelUtils';
 import { useYjs } from '../contexts/YjsContext';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
@@ -39,11 +40,19 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
   const isDistant = distance !== null && distance > 1;
 
   const entityType = entity?.type_name || 'nugget';
-  const entityColor = getEntityColor(entityType, schema);
+  const typeColor = getEntityColor(entityType, schema);
   // Display title: when editing, show local state; otherwise, entity label from Y.js
   const entityTitle = entity?.label ?? data.label ?? 'Untitled';
   const title = isEditing ? editValue : entityTitle;
   const unfinished = isNodeUnfinished(entity, schema);
+
+  // DEMAND schema: primary domain colours the node; any additional domains
+  // contribute a stacked secondary outline.  For other schemas the domains
+  // attribute is absent and we fall back to the concept-type colour.
+  const domainList = parseDomains(entity?.domains);
+  const primaryDomain = domainList[0] ?? null;
+  const secondaryDomains = domainList.slice(1);
+  const entityColor = primaryDomain ? getDomainColor(primaryDomain) : typeColor;
 
   // Sync remote Y.js changes into local edit value while editing
   // (so collaborator edits appear in the input)
@@ -247,6 +256,22 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
           </span>
         </div>
 
+        {secondaryDomains.length > 0 && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 rounded-xl"
+            style={{
+              boxShadow: secondaryDomains
+                .slice(0, 3)
+                .map((domain, index) => {
+                  const offset = (index + 1) * 2;
+                  return `0 0 0 ${offset}px ${getDomainColor(domain)}55`;
+                })
+                .join(', '),
+            }}
+          />
+        )}
+
         <div className="flex min-h-[48px] items-center justify-center px-3 pb-2.5 pt-1.5">
           {isEditing ? (
             <input
@@ -287,6 +312,21 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
             </p>
           )}
         </div>
+
+        {domainList.length > 0 && (
+          <div className="flex flex-wrap gap-1 px-2 pb-1.5">
+            {domainList.map((domain) => (
+              <span
+                key={domain}
+                title={domain}
+                className="inline-block rounded px-1 py-[1px] text-[8px] font-semibold uppercase tracking-[0.05em] text-white/95"
+                style={{ backgroundColor: getDomainColor(domain) }}
+              >
+                {domain}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {unfinished && (

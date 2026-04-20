@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { applyAvsdfLayout, applyColaLayout, applyFcoseLayout } from '../utils/cytoscapeLayout';
+import { applyDagreLayout } from '../utils/dagreLayout';
 import { useYjs } from '../contexts/YjsContext';
 
 /**
@@ -490,6 +491,81 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     animationFrameRef.current = requestAnimationFrame(animate);
   }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions, ydoc]);
 
+  // Function to apply dagre top-down layout with smooth animation (DEMAND schema)
+  const applyDagrePositions = useCallback((options = {}) => {
+    if (nodes.length === 0) return;
+    const source = options.source ?? 'dagre';
+
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+    }
+
+    setIsAnimating(true);
+
+    const startPositions = nodes.map(node => ({ ...node.position }));
+    const newPositions = applyDagreLayout(nodes, edges, options.layout || {});
+    const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
+
+    const initialViewport = getViewport();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
+
+    const duration = 1000;
+    const startTime = Date.now();
+
+    const animate = () => {
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+
+      let maxRemainingMovement = 0;
+      for (let i = 0; i < startPositions.length; i++) {
+        if (startPositions[i] && targetPositions[i]) {
+          const remainingX = Math.abs((targetPositions[i].x - startPositions[i].x) * (1 - eased));
+          const remainingY = Math.abs((targetPositions[i].y - startPositions[i].y) * (1 - eased));
+          maxRemainingMovement = Math.max(maxRemainingMovement, remainingX, remainingY);
+        }
+      }
+
+      const isEffectivelyComplete = maxRemainingMovement < 0.5;
+
+      setNodes((currentNodes) => currentNodes.map((node, index) => {
+        if (!startPositions[index] || !targetPositions[index]) return node;
+        return {
+          ...node,
+          position: {
+            x: isEffectivelyComplete ? targetPositions[index].x : startPositions[index].x + (targetPositions[index].x - startPositions[index].x) * eased,
+            y: isEffectivelyComplete ? targetPositions[index].y : startPositions[index].y + (targetPositions[index].y - startPositions[index].y) * eased,
+          },
+        };
+      }));
+
+      setViewport({
+        x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
+        y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
+        zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased,
+      }, { duration: 0 });
+
+      if (progress < 1 && !isEffectivelyComplete) {
+        animationFrameRef.current = requestAnimationFrame(animate);
+      } else {
+        animationFrameRef.current = null;
+        setIsAnimating(false);
+        const finalPositions = nodes.map((node, index) => ({
+          id: node.id,
+          position: targetPositions[index],
+        }));
+        syncAllPositions(finalPositions);
+        if (typeof options.onComplete === 'function') {
+          options.onComplete({ finalPositions, source });
+        }
+      }
+    };
+
+    animationFrameRef.current = requestAnimationFrame(animate);
+  }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions]);
+
   // Cleanup animation on unmount
   useEffect(() => {
     return () => {
@@ -513,6 +589,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     applyAvsdfPositions,
     applyColaPositions,
     applyFcosePositions,
+    applyDagrePositions,
     stopAnimation,
     isAnimating
   };
