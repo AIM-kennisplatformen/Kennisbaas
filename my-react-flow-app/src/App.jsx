@@ -1579,6 +1579,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           zoomOnDoubleClick={false}
           selectNodesOnDrag={false}
           fitView
+          minZoom={0.05}
+          maxZoom={4}
           attributionPosition="bottom-left"
           proOptions={{ hideAttribution: true }}
         />
