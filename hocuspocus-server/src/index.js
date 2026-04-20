@@ -113,14 +113,33 @@ function transformSeedData(knowledgeGraph) {
       return [];
     }
 
+    // Anything that is not a base arrow field flows through as a subtype
+    // attribute (e.g. problem_is_source on ProblemSolutionArrow).  Seed-only
+    // presentation hints like `peer_kind` are preserved in the Y.js edgesMap
+    // so the frontend can style peer arrows but they are not persisted as
+    // TypeBridge attributes (no matching attribute class exists).
+    const {
+      id: _seedEdgeId,
+      source,
+      source_id: _sourceId,
+      target,
+      target_id: _targetId,
+      type_name: seedTypeName,
+      label_forward,
+      label_backward,
+      description,
+      ...extra
+    } = edge;
+
     return [{
       arrow_uuid: uuidv5(String(edge.id), SEED_ARROW_NAMESPACE),
-      type_name: GENERIC_ARROW_TYPE_NAME,
+      type_name: seedTypeName || GENERIC_ARROW_TYPE_NAME,
       source_concept_uuid: sourceConceptUuid,
       target_concept_uuid: targetConceptUuid,
-      label_forward: edge.label_forward ?? '',
-      label_backward: edge.label_backward ?? '',
-      description: edge.description ?? '',
+      label_forward: label_forward ?? '',
+      label_backward: label_backward ?? '',
+      description: description ?? '',
+      ...extra,
     }];
   });
 
@@ -134,6 +153,7 @@ function transformSeedData(knowledgeGraph) {
 const SEED_FILES = {
   music: 'music-seed-data.json',
   culinary: 'culinary-seed-data.json',
+  demand: 'demand-seed-data.json',
 };
 
 /**
