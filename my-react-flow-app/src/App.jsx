@@ -19,6 +19,15 @@ import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
 import { activeTeamSlugAtom, schemaCatalogLoadableAtom } from './store/schemaAtom';
+import {
+  deriveLinkKind,
+  enabledDomainsAtom,
+  enabledLinkKindsAtom,
+  focusDomainAtom,
+} from './store/demandFilterAtoms';
+import { parseDomains } from './utils/domainColors';
+import { DomainFilterPanel } from './components/DomainFilterPanel';
+import { DemandLegend } from './components/DemandLegend';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
 import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
@@ -531,7 +540,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   }, [selectedNode, normalizedGraphEdges, updateNodeInternals]);
 
   // Use the custom animation hook
-  const { applyFcosePositions, isAnimating } = useFlowAnimation(nodes, normalizedGraphEdges, setNodes);
+  const { applyFcosePositions, applyDagrePositions, isAnimating } = useFlowAnimation(nodes, normalizedGraphEdges, setNodes);
 
   useEffect(() => {
     updateLayoutMetrics({ isAnimating });
@@ -1135,6 +1144,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   }, [updateEntityPosition]);
 
 
+  const isDemandSchema = schema?.schema_name === 'demand';
+
   const handleFcoseLayout = useCallback((options = {}) => {
     const source = options.source ?? 'manual';
     const startUpdates = {
@@ -1148,7 +1159,13 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
 
     updateLayoutMetrics(startUpdates);
 
-    applyFcosePositions({
+    // The DEMAND schema has an explicit top-down hierarchy (problem → solution)
+    // and is better served by a Dagre ranked layout than the force-directed
+    // fcose.  Keep the existing API surface so callers (auto-seed, toolbar
+    // button) don't need to know about the switch.
+    const run = isDemandSchema ? applyDagrePositions : applyFcosePositions;
+
+    run({
       source,
       randomize: options.randomize,
       onComplete: ({ finalPositions }) => {
@@ -1165,7 +1182,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         options.onComplete?.({ finalPositions, source });
       },
     });
-  }, [applyFcosePositions, updateLayoutMetrics]);
+  }, [applyFcosePositions, applyDagrePositions, isDemandSchema, updateLayoutMetrics]);
 
   useEffect(() => {
     const hasNonZeroStoredPosition = entities.some((entity) => {
@@ -1499,6 +1516,103 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     setFieldToHighlight(null);
   }, []);
 
+  const enabledDomains = useAtomValue(enabledDomainsAtom);
+  const enabledLinkKinds = useAtomValue(enabledLinkKindsAtom);
+  const focusDomain = useAtomValue(focusDomainAtom);
+
+  // Compute which nodes/edges should be hidden based on the DEMAND filters.
+  // For non-DEMAND schemas we return the unmodified arrays so the existing
+  // behaviour is preserved.
+  const { displayedNodes, displayedEdges } = useMemo(() => {
+    if (!isDemandSchema) {
+      return { displayedNodes: nodes, displayedEdges: edges };
+    }
+
+    const entityById = new Map(entities.map((e) => [String(e.concept_uuid), e]));
+
+    // Step 1: determine a node's primary domain + type
+    const nodeDomains = new Map();
+    for (const node of nodes) {
+      const entity = entityById.get(node.id);
+      const domains = parseDomains(entity?.domains);
+      nodeDomains.set(node.id, {
+        domains,
+        typeName: entity?.type_name ?? null,
+      });
+    }
+
+    // Step 2: determine each edge's link-kind and whether it should be hidden
+    const hiddenEdgeIds = new Set();
+    const edgeKindById = new Map();
+    for (const edge of normalizedGraphEdges) {
+      const sourceMeta = nodeDomains.get(String(edge.source));
+      const targetMeta = nodeDomains.get(String(edge.target));
+      const kind = deriveLinkKind(edge, sourceMeta?.typeName, targetMeta?.typeName);
+      if (kind) {
+        edgeKindById.set(String(edge.id ?? edge.arrow_uuid), kind);
+        if (!enabledLinkKinds.has(kind)) {
+          hiddenEdgeIds.add(String(edge.id ?? edge.arrow_uuid));
+        }
+      }
+    }
+
+    // Step 3: figure out which nodes are visible
+    const hiddenNodeIds = new Set();
+
+    if (focusDomain) {
+      // Focus mode: only nodes with the focus domain + direct neighbours.
+      const focusNodeIds = new Set();
+      for (const [id, meta] of nodeDomains) {
+        if (meta.domains.includes(focusDomain)) {
+          focusNodeIds.add(id);
+        }
+      }
+      const visibleNodeIds = new Set(focusNodeIds);
+      for (const edge of normalizedGraphEdges) {
+        const s = String(edge.source);
+        const t = String(edge.target);
+        if (focusNodeIds.has(s)) visibleNodeIds.add(t);
+        if (focusNodeIds.has(t)) visibleNodeIds.add(s);
+      }
+      for (const node of nodes) {
+        if (!visibleNodeIds.has(node.id)) hiddenNodeIds.add(node.id);
+      }
+    } else {
+      // Domain-toggle mode: hide nodes whose primary domain is disabled.  Nodes
+      // without any domain (e.g. generic concepts) stay visible.
+      for (const [id, meta] of nodeDomains) {
+        if (meta.domains.length === 0) continue;
+        const anyEnabled = meta.domains.some((d) => enabledDomains.has(d));
+        if (!anyEnabled) hiddenNodeIds.add(id);
+      }
+    }
+
+    // Step 4: mark hidden on the produced node/edge arrays.  Using React Flow's
+    // built-in `hidden` prop preserves node identity and positions, which means
+    // toggling filters is cheap and does not re-trigger layout runs.
+    const nextNodes = nodes.map((node) =>
+      hiddenNodeIds.has(node.id) ? { ...node, hidden: true } : node,
+    );
+    const nextEdges = edges.map((edge) => {
+      const edgeHidden =
+        hiddenEdgeIds.has(String(edge.id))
+        || hiddenNodeIds.has(String(edge.source))
+        || hiddenNodeIds.has(String(edge.target));
+      return edgeHidden ? { ...edge, hidden: true } : edge;
+    });
+
+    return { displayedNodes: nextNodes, displayedEdges: nextEdges };
+  }, [
+    isDemandSchema,
+    nodes,
+    edges,
+    entities,
+    normalizedGraphEdges,
+    enabledDomains,
+    enabledLinkKinds,
+    focusDomain,
+  ]);
+
   return (
     <div style={{
       width: '100vw',
@@ -1557,9 +1671,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           isAnimating={isAnimating}
         />
         
+        {isDemandSchema && <DomainFilterPanel />}
+        {isDemandSchema && <DemandLegend />}
+
         <ReactFlow
-          nodes={nodes}
-          edges={edges}
+          nodes={displayedNodes}
+          edges={displayedEdges}
           nodeTypes={{ custom: CustomNode }}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
