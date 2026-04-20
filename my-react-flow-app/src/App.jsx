@@ -1168,6 +1168,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     run({
       source,
       randomize: options.randomize,
+      nodes: options.nodes,
+      edges: options.edges,
       onComplete: ({ finalPositions }) => {
         const completionUpdates = {
           lastLayoutCompletedSource: source,
@@ -1613,6 +1615,29 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     focusDomain,
   ]);
 
+  const handleCleanupLayout = useCallback(() => {
+    // If a DEMAND filter/focus is active, only re-layout the currently visible
+    // subgraph. This keeps the user's focus context intact and avoids reshuffling
+    // the entire 450-node graph when they are intentionally working within a subset.
+    const visibleNodes = displayedNodes.filter((n) => !n.hidden);
+    const visibleNodeIds = new Set(visibleNodes.map((n) => String(n.id)));
+    const visibleEdgeIds = new Set(displayedEdges.filter((e) => !e.hidden).map((e) => String(e.id)));
+    const layoutEdges = normalizedGraphEdges.filter((e) => {
+      const id = String(e.id);
+      return (
+        visibleEdgeIds.has(id)
+        && visibleNodeIds.has(String(e.source))
+        && visibleNodeIds.has(String(e.target))
+      );
+    });
+
+    handleFcoseLayout({
+      source: 'cleanup-button',
+      nodes: visibleNodes,
+      edges: layoutEdges,
+    });
+  }, [displayedEdges, displayedNodes, handleFcoseLayout, normalizedGraphEdges]);
+
   return (
     <div style={{
       width: '100vw',
@@ -1662,7 +1687,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
 
         {/* Floating Button Bar - positioned over the graph area (right half) */}
         <FloatingButtonBar
-          onFcoseLayout={() => handleFcoseLayout({ source: 'cleanup-button' })}
+          onFcoseLayout={handleCleanupLayout}
           onFitMap={handleFitMap}
           teamSlug={teamSlug}
           onSwitchTeam={onSwitchTeam}

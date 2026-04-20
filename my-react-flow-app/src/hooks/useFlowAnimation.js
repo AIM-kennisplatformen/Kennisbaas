@@ -354,15 +354,17 @@ export function useFlowAnimation(nodes, edges, setNodes) {
 
   // Function to apply fcose layout with smooth animation
   const applyFcosePositions = useCallback((options = {}) => {
-    if (nodes.length === 0) return;
+    const inputNodes = Array.isArray(options.nodes) ? options.nodes : nodes;
+    const inputEdges = Array.isArray(options.edges) ? options.edges : edges;
+    if (inputNodes.length === 0) return;
     const source = options.source ?? 'fcose';
 
     console.log('[FlowAnimation] applyFcosePositions start', {
       ydocClientId: ydoc?.clientID ?? null,
       source,
-      nodeCount: nodes.length,
-      edgeCount: edges.length,
-      nodes: nodes.map((node) => ({
+      nodeCount: inputNodes.length,
+      edgeCount: inputEdges.length,
+      nodes: inputNodes.map((node) => ({
         id: String(node.id),
         position: {
           x: Number(node.position?.x ?? 0),
@@ -379,10 +381,12 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     setIsAnimating(true);
     
     // Store start positions
-    const startPositions = nodes.map(node => ({ ...node.position }));
+    const startPositionById = new Map(
+      inputNodes.map((node) => [String(node.id), { ...node.position }]),
+    );
     
     // Get target positions from fcose layout using cytoscape
-    const newPositions = applyFcoseLayout(nodes, edges, {
+    const newPositions = applyFcoseLayout(inputNodes, inputEdges, {
       quality: 'proof', // Highest quality for better node placement
       randomize: options.randomize ?? true,
       nodeSeparation: 200, // Minimum separation between nodes
@@ -398,13 +402,23 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     });
     
     // Convert to array format matching nodes order
-    const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
+    const targetPositionById = new Map(
+      inputNodes.map((node) => [
+        String(node.id),
+        newPositions[node.id] || node.position,
+      ]),
+    );
     
     // Store initial viewport and calculate target viewport for fitView
     const initialViewport = getViewport();
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
+    const targetViewport = calculateFitViewport(
+      inputNodes.map((node) => targetPositionById.get(String(node.id)) || node.position),
+      viewportWidth,
+      viewportHeight,
+      0.1,
+    );
     
     const duration = 1000; // Animation duration in milliseconds
     const startTime = Date.now();
@@ -419,10 +433,13 @@ export function useFlowAnimation(nodes, edges, setNodes) {
       
       // Check if remaining movement is negligible (sub-pixel)
       let maxRemainingMovement = 0;
-      for (let i = 0; i < startPositions.length; i++) {
-        if (startPositions[i] && targetPositions[i]) {
-          const remainingX = Math.abs((targetPositions[i].x - startPositions[i].x) * (1 - eased));
-          const remainingY = Math.abs((targetPositions[i].y - startPositions[i].y) * (1 - eased));
+      for (const node of inputNodes) {
+        const id = String(node.id);
+        const startPos = startPositionById.get(id);
+        const targetPos = targetPositionById.get(id);
+        if (startPos && targetPos) {
+          const remainingX = Math.abs((targetPos.x - startPos.x) * (1 - eased));
+          const remainingY = Math.abs((targetPos.y - startPos.y) * (1 - eased));
           maxRemainingMovement = Math.max(maxRemainingMovement, remainingX, remainingY);
         }
       }
@@ -430,16 +447,19 @@ export function useFlowAnimation(nodes, edges, setNodes) {
       // If all nodes have essentially stopped moving (< 0.5 pixels), end animation early
       const isEffectivelyComplete = maxRemainingMovement < 0.5;
       
-      // Update all node positions at once
+      // Update the laid-out node positions (by id)
       setNodes((currentNodes) => {
-        const updatedNodes = currentNodes.map((node, index) => {
-          if (!startPositions[index] || !targetPositions[index]) return node;
-          
+        const updatedNodes = currentNodes.map((node) => {
+          const id = String(node.id);
+          const startPos = startPositionById.get(id);
+          const targetPos = targetPositionById.get(id);
+          if (!startPos || !targetPos) return node;
+
           return {
             ...node,
             position: {
-              x: isEffectivelyComplete ? targetPositions[index].x : startPositions[index].x + (targetPositions[index].x - startPositions[index].x) * eased,
-              y: isEffectivelyComplete ? targetPositions[index].y : startPositions[index].y + (targetPositions[index].y - startPositions[index].y) * eased,
+              x: isEffectivelyComplete ? targetPos.x : startPos.x + (targetPos.x - startPos.x) * eased,
+              y: isEffectivelyComplete ? targetPos.y : startPos.y + (targetPos.y - startPos.y) * eased,
             },
           };
         });
@@ -461,9 +481,9 @@ export function useFlowAnimation(nodes, edges, setNodes) {
         animationFrameRef.current = null;
         setIsAnimating(false);
         // Sync final positions to Y.js for collaborative sync
-        const finalPositions = nodes.map((node, index) => ({
+        const finalPositions = inputNodes.map((node) => ({
           id: node.id,
-          position: targetPositions[index]
+          position: targetPositionById.get(String(node.id)) || node.position,
         }));
         console.log('[FlowAnimation] applyFcosePositions complete', {
           ydocClientId: ydoc?.clientID ?? null,
@@ -493,7 +513,9 @@ export function useFlowAnimation(nodes, edges, setNodes) {
 
   // Function to apply dagre top-down layout with smooth animation (DEMAND schema)
   const applyDagrePositions = useCallback((options = {}) => {
-    if (nodes.length === 0) return;
+    const inputNodes = Array.isArray(options.nodes) ? options.nodes : nodes;
+    const inputEdges = Array.isArray(options.edges) ? options.edges : edges;
+    if (inputNodes.length === 0) return;
     const source = options.source ?? 'dagre';
 
     if (animationFrameRef.current) {
@@ -502,14 +524,26 @@ export function useFlowAnimation(nodes, edges, setNodes) {
 
     setIsAnimating(true);
 
-    const startPositions = nodes.map(node => ({ ...node.position }));
-    const newPositions = applyDagreLayout(nodes, edges, options.layout || {});
-    const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
+    const startPositionById = new Map(
+      inputNodes.map((node) => [String(node.id), { ...node.position }]),
+    );
+    const newPositions = applyDagreLayout(inputNodes, inputEdges, options.layout || {});
+    const targetPositionById = new Map(
+      inputNodes.map((node) => [
+        String(node.id),
+        newPositions[node.id] || node.position,
+      ]),
+    );
 
     const initialViewport = getViewport();
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
+    const targetViewport = calculateFitViewport(
+      inputNodes.map((node) => targetPositionById.get(String(node.id)) || node.position),
+      viewportWidth,
+      viewportHeight,
+      0.1,
+    );
 
     const duration = 1000;
     const startTime = Date.now();
@@ -520,23 +554,29 @@ export function useFlowAnimation(nodes, edges, setNodes) {
       const eased = 1 - Math.pow(1 - progress, 3);
 
       let maxRemainingMovement = 0;
-      for (let i = 0; i < startPositions.length; i++) {
-        if (startPositions[i] && targetPositions[i]) {
-          const remainingX = Math.abs((targetPositions[i].x - startPositions[i].x) * (1 - eased));
-          const remainingY = Math.abs((targetPositions[i].y - startPositions[i].y) * (1 - eased));
+      for (const node of inputNodes) {
+        const id = String(node.id);
+        const startPos = startPositionById.get(id);
+        const targetPos = targetPositionById.get(id);
+        if (startPos && targetPos) {
+          const remainingX = Math.abs((targetPos.x - startPos.x) * (1 - eased));
+          const remainingY = Math.abs((targetPos.y - startPos.y) * (1 - eased));
           maxRemainingMovement = Math.max(maxRemainingMovement, remainingX, remainingY);
         }
       }
 
       const isEffectivelyComplete = maxRemainingMovement < 0.5;
 
-      setNodes((currentNodes) => currentNodes.map((node, index) => {
-        if (!startPositions[index] || !targetPositions[index]) return node;
+      setNodes((currentNodes) => currentNodes.map((node) => {
+        const id = String(node.id);
+        const startPos = startPositionById.get(id);
+        const targetPos = targetPositionById.get(id);
+        if (!startPos || !targetPos) return node;
         return {
           ...node,
           position: {
-            x: isEffectivelyComplete ? targetPositions[index].x : startPositions[index].x + (targetPositions[index].x - startPositions[index].x) * eased,
-            y: isEffectivelyComplete ? targetPositions[index].y : startPositions[index].y + (targetPositions[index].y - startPositions[index].y) * eased,
+            x: isEffectivelyComplete ? targetPos.x : startPos.x + (targetPos.x - startPos.x) * eased,
+            y: isEffectivelyComplete ? targetPos.y : startPos.y + (targetPos.y - startPos.y) * eased,
           },
         };
       }));
@@ -552,9 +592,9 @@ export function useFlowAnimation(nodes, edges, setNodes) {
       } else {
         animationFrameRef.current = null;
         setIsAnimating(false);
-        const finalPositions = nodes.map((node, index) => ({
+        const finalPositions = inputNodes.map((node) => ({
           id: node.id,
-          position: targetPositions[index],
+          position: targetPositionById.get(String(node.id)) || node.position,
         }));
         syncAllPositions(finalPositions);
         if (typeof options.onComplete === 'function') {
