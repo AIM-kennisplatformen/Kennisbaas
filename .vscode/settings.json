@@ -25,5 +25,13 @@
       "envManager": "ms-python.python:system",
       "packageManager": "ms-python.python:pip"
     }
-  ]
+  ],
+  "favorites.sortOrder": "FILETYPE",
+  "workbench.colorCustomizations": {
+    "titleBar.activeBackground": "#B47B84",
+    "titleBar.border": "#B47B84",
+    "titleBar.activeForeground": "#FFE7E7",
+    "titleBar.inactiveBackground": "#bf8f96",
+    "titleBar.inactiveForeground": "#ffebeb"
+  }
 }

@@ -34,6 +34,20 @@ import {
   rememberAuthIdentity,
   setStoredAuthToken,
 } from './utils/authSession';
+import {
+  registerBuiltinCommands,
+  useCommandDispatch,
+  CMD_NODE_DELETE,
+  CMD_NODE_START_RENAME,
+  CMD_EDGE_DELETE,
+  CMD_EDGE_FLIP_DIRECTION,
+  CMD_EDGE_START_EDIT_LABEL,
+  CMD_VIEW_FIT_MAP,
+  CMD_VIEW_ZOOM_TO_100,
+} from './commands';
+
+// Register all built-in commands once at module load time.
+registerBuiltinCommands();
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 
@@ -197,6 +211,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const [nodes, setNodes] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
+  const [detailPanelWidth, setDetailPanelWidth] = useState(null);
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const hasAutoSeededLayoutRunRef = useRef(false);
 
@@ -216,11 +231,14 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     updateEntityField,
     updateEdgeField,
     createEntity,
+    deleteEntities,
     deleteEntity,
     createEdge,
     createEntityAndEdge,
     deleteEdge,
     edgesMap,
+    entitiesMap,
+    syncAllPositions,
     isSynced,
     loadState,
     startupState,
@@ -321,6 +339,10 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       autoFcoseCompletedAt: null,
     };
   }, [teamSlug]);
+
+  useEffect(() => {
+    setDetailPanelWidth(null);
+  }, [selectedNode?.id]);
   
   // Convert Y.js-backed entities to React Flow nodes
   useEffect(() => {
@@ -1331,19 +1353,6 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     setSelectedNode(null);
   }, []);
 
-  // Handle fit map button click - deselect nodes and hide panel
-  const handleFitMap = useCallback(() => {
-    // Deselect all nodes
-    setNodes(currentNodes =>
-      currentNodes.map(node => ({
-        ...node,
-        selected: false
-      }))
-    );
-    // Hide the editor panel
-    setSelectedNode(null);
-  }, [setNodes]);
-
   // --- Context menu action handlers ---
 
   const onPaneContextMenu = useCallback((event) => {
@@ -1388,51 +1397,59 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     setContextMenu(null);
   }, []);
 
-  // Fit Map — reuse existing handleFitMap which deselects + hides panel
+  // --- Command layer: dispatch function for executing commands ---
+  const { dispatch } = useCommandDispatch({
+    selectedNode,
+    nodes,
+    edges: normalizedGraphEdges,
+    editingEdgeId,
+    contextMenuOpen: Boolean(contextMenu),
+    tsmOpen,
+    detailPanelWidth,
+    schema,
+    deleteEntity,
+    deleteEntities,
+    deleteEdge,
+    createEntity,
+    createEdge,
+    createEntityAndEdge,
+    updateEntityField,
+    updateEdgeField,
+    updateEntityPosition,
+    syncAllPositions,
+    edgesMap,
+    entitiesMap,
+    setNodes,
+    setViewport,
+    getViewport,
+    fitView,
+    screenToFlowPosition,
+    setSelectedNode,
+    setEditingEdgeId,
+    setContextMenu,
+    contextMenuOpenRef,
+    setTsmOpen,
+    handleFcoseLayout,
+  });
+
+  // --- Context menu action handlers (delegating to command layer) ---
+
+  // Fit Map — dispatch through command layer for structural separation
   const handleContextFitMap = useCallback(() => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    handleFitMap();
-    fitView({ padding: 0.1, duration: 500 });
-  }, [handleFitMap, fitView]);
+    dispatch(CMD_VIEW_FIT_MAP);
+  }, [dispatch]);
 
-  // Zoom to 100% — centre on CCN if present, else viewport centre
-  const NODE_WIDTH = 160;
-  const NODE_HEIGHT = 80;
+  // Zoom to 100% — dispatch through command layer
   const handleContextZoomTo100 = useCallback(() => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    const ww = window.innerWidth;
-    const wh = window.innerHeight;
-
-    if (selectedNode) {
-      // Query actual panel width from DOM
-      const panelEl = document.querySelector('[data-testid="detail-panel"]');
-      const panelRightEdge = panelEl
-        ? panelEl.getBoundingClientRect().right
-        : 0;
-      const graphCenterX = (panelRightEdge + ww) / 2;
-      const graphCenterY = wh / 2;
-
-      const nodeX = selectedNode.position.x + NODE_WIDTH / 2;
-      const nodeY = selectedNode.position.y + NODE_HEIGHT / 2;
-      setViewport(
-        { x: graphCenterX - nodeX, y: graphCenterY - nodeY, zoom: 1 },
-        { duration: 500 },
-      );
-    } else {
-      // No CCN, no panel — centre on current viewport centre (full window)
-      const currentVp = getViewport();
-      const viewportCenterX = (ww / 2 - currentVp.x) / currentVp.zoom;
-      const viewportCenterY = (wh / 2 - currentVp.y) / currentVp.zoom;
-      setViewport(
-        { x: ww / 2 - viewportCenterX, y: wh / 2 - viewportCenterY, zoom: 1 },
-        { duration: 500 },
-      );
-    }
-  }, [getViewport, setViewport, selectedNode]);
+    dispatch(CMD_VIEW_ZOOM_TO_100);
+  }, [dispatch]);
 
   // Context menu → Add Concept: create UFC node immediately, then open TSM
+  // (Not migrated to command layer — involves complex TSM interaction state)
   const handleContextAddNode = useCallback((flowPosition) => {
     // Capture screen-space position from the context menu before closing it
     const screenPos = contextMenu?.position ?? { x: 0, y: 0 };
@@ -1454,9 +1471,10 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const handleContextEditTitle = useCallback((nodeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId } }));
-  }, []);
+    dispatch(CMD_NODE_START_RENAME, { nodeId });
+  }, [dispatch]);
 
+  // Change Type — not migrated to command layer (involves TSM interaction state)
   const handleContextChangeType = useCallback((nodeId) => {
     const screenPos = contextMenu?.position ?? { x: 0, y: 0 };
     contextMenuOpenRef.current = false;
@@ -1481,60 +1499,33 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const handleContextDeleteNode = useCallback((nodeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-
-    // AC-4: If the deleted node is the CCN, close the editor panel and clear CCN
-    if (selectedNode && String(selectedNode.id) === String(nodeId)) {
-      // Cancel any pending CCN selection timer
-      if (pendingSelectionTimerRef.current) {
-        clearTimeout(pendingSelectionTimerRef.current);
-        pendingSelectionTimerRef.current = null;
-        pendingSelectionRef.current = null;
-      }
-      setSelectedNode(null);
+    // Cancel any pending CCN selection timer
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
     }
-
-    // AC-1 + AC-2 + AC-6: Atomically delete entity and cascade-delete connected edges
-    deleteEntity(nodeId);
-  }, [selectedNode, deleteEntity]);
+    // Delegate to command layer (handles CCN clearing + cascade deletion)
+    dispatch(CMD_NODE_DELETE, { nodeId });
+  }, [dispatch]);
 
   const handleContextEditLabel = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    setEditingEdgeId(String(edgeId));
-  }, []);
+    dispatch(CMD_EDGE_START_EDIT_LABEL, { edgeId });
+  }, [dispatch]);
 
   const handleContextFlipDirection = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-
-    if (!edgesMap) return;
-
-    const normalizedId = String(edgeId);
-    const existing = edgesMap.get(normalizedId);
-    if (!existing) return;
-
-    // AC-1 / AC-2: Toggle flipped_direction in Y.js (AC-4: source/target unchanged)
-    const newFlipped = !(existing.flipped_direction === true);
-    updateEdgeField(normalizedId, 'flipped_direction', newFlipped);
-
-    // AC-3: If the now-active label is empty, open inline edit mode
-    const activeLabel = newFlipped
-      ? (existing.label_backward ?? '')
-      : (existing.label_forward ?? '');
-    if (activeLabel.trim() === '') {
-      // Use requestAnimationFrame so the Y.js observer has time to propagate
-      // the flipped_direction change to Jotai/React before InlineEdgeLabelInput reads it
-      requestAnimationFrame(() => {
-        setEditingEdgeId(normalizedId);
-      });
-    }
-  }, [edgesMap, updateEdgeField]);
+    dispatch(CMD_EDGE_FLIP_DIRECTION, { edgeId });
+  }, [dispatch]);
 
   const handleContextDeleteEdge = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    console.log('[context-menu] Delete Relation', edgeId);
-  }, []);
+    dispatch(CMD_EDGE_DELETE, { edgeId });
+  }, [dispatch]);
 
   // Handle wiki link clicks - select node by title
   const handleWikiLinkClick = useCallback((linkText) => {
@@ -1660,13 +1651,14 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
             viewport={getViewport()}
             fieldToHighlight={fieldToHighlight}
             onHighlightComplete={handleHighlightComplete}
+            onPanelWidthChange={setDetailPanelWidth}
           />
         )}
 
         {/* Floating Button Bar - positioned over the graph area (right half) */}
         <FloatingButtonBar
           onFcoseLayout={() => handleFcoseLayout({ source: 'cleanup-button' })}
-          onFitMap={handleFitMap}
+          dispatch={dispatch}
           teamSlug={teamSlug}
           onSwitchTeam={onSwitchTeam}
           onLogout={onLogout}
