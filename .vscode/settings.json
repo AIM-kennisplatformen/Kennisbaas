@@ -14,5 +14,12 @@
       "filePath": "docker-compose.yml",
       "group": "Default"
     }
-  ]
+  ],
+  "workbench.colorCustomizations": {
+    "titleBar.activeBackground": "#B47B84",
+    "titleBar.border": "#B47B84",
+    "titleBar.activeForeground": "#FFE7E7",
+    "titleBar.inactiveBackground": "#bf8f96",
+    "titleBar.inactiveForeground": "#ffebeb"
+  }
 }
