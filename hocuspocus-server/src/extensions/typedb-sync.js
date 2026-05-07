@@ -8,6 +8,43 @@ function buildGraphUrl(teamSlug) {
   return `${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/graph`;
 }
 
+// ---------------------------------------------------------------------------
+// Persistence throttling (single-flight per team)
+// ---------------------------------------------------------------------------
+
+/**
+ * Hocuspocus can call onStoreDocument again while a previous persist is still
+ * in flight (especially with large graphs + fast debounce). TypeDB commits are
+ * not tolerant of overlapping commits on the same DB and can throw isolation
+ * conflicts. We enforce a single in-flight persist per team and coalesce any
+ * intermediate updates into one follow-up persist.
+ *
+ * Map<teamSlug, { inFlight: boolean, pending: boolean }>
+ */
+const persistStateByTeam = new Map();
+
+function getPersistState(teamSlug) {
+  const key = String(teamSlug || 'default');
+  const existing = persistStateByTeam.get(key);
+  if (existing) return existing;
+  const state = { inFlight: false, pending: false };
+  persistStateByTeam.set(key, state);
+  return state;
+}
+
+function isRetryableTypeDbCommitError(error) {
+  const msg = String(error?.message || '');
+  return (
+    msg.includes('isolation conflict')
+    || msg.includes('[STC2]')
+    || msg.includes('Transaction uses a lock held by a concurrent commit')
+  );
+}
+
+async function sleep(ms) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function toPlainObject(value) {
   if (value && typeof value.toJSON === 'function') {
     return value.toJSON();
@@ -613,34 +650,69 @@ export function createTypeDBSyncExtension(options = {}) {
      */
     async onStoreDocument({ document, documentName }) {
       const teamSlug = getTeamSlug(documentName);
+      const persistState = getPersistState(teamSlug);
+
+      // Coalesce overlapping store calls into one follow-up run.
+      if (persistState.inFlight) {
+        persistState.pending = true;
+        return;
+      }
+
+      persistState.inFlight = true;
 
       try {
-        const graph = extractGraphFromYDoc(document);
-        console.log(
-          `[TypeDB Sync] Persisting ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for team "${teamSlug}"`,
-        );
+        do {
+          persistState.pending = false;
 
-        await persistGraphToBackend(teamSlug, graph);
-        console.log(`[TypeDB Sync] Successfully persisted graph for team "${teamSlug}"`);
-
-        if (typeof onAfterStore === 'function') {
-          try {
-            await onAfterStore(documentName, teamSlug);
-          } catch (afterStoreError) {
-            console.error(`[TypeDB Sync] onAfterStore callback error for "${teamSlug}": ${afterStoreError.message}`);
-          }
-        }
-
-        // Serialize and persist all wiki roots that have content.
-        try {
-          await serializeAndPersistWikiRoots(document, teamSlug);
-        } catch (wikiError) {
-          console.error(
-            `[TypeDB Sync] Wiki serialization failed for "${teamSlug}": ${wikiError.message}`,
+          const graph = extractGraphFromYDoc(document);
+          console.log(
+            `[TypeDB Sync] Persisting ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for team "${teamSlug}"`,
           );
-        }
+
+          const maxRetries = 3;
+          for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+            try {
+              await persistGraphToBackend(teamSlug, graph);
+              break;
+            } catch (error) {
+              const retryable = isRetryableTypeDbCommitError(error);
+              const isLast = attempt === maxRetries;
+
+              if (!retryable || isLast) {
+                throw error;
+              }
+
+              const backoffMs = 200 * Math.pow(2, attempt);
+              console.warn(
+                `[TypeDB Sync] Commit conflict for "${teamSlug}", retrying in ${backoffMs}ms (${attempt + 1}/${maxRetries})`,
+              );
+              await sleep(backoffMs);
+            }
+          }
+
+          console.log(`[TypeDB Sync] Successfully persisted graph for team "${teamSlug}"`);
+
+          if (typeof onAfterStore === 'function') {
+            try {
+              await onAfterStore(documentName, teamSlug);
+            } catch (afterStoreError) {
+              console.error(`[TypeDB Sync] onAfterStore callback error for "${teamSlug}": ${afterStoreError.message}`);
+            }
+          }
+
+          // Serialize and persist all wiki roots that have content.
+          try {
+            await serializeAndPersistWikiRoots(document, teamSlug);
+          } catch (wikiError) {
+            console.error(
+              `[TypeDB Sync] Wiki serialization failed for "${teamSlug}": ${wikiError.message}`,
+            );
+          }
+        } while (persistState.pending);
       } catch (error) {
         console.error(`[TypeDB Sync] Error persisting graph for team "${teamSlug}": ${error.message}`);
+      } finally {
+        persistState.inFlight = false;
       }
     },
   };
