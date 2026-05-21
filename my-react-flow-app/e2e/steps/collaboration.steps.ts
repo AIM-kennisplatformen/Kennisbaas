@@ -394,8 +394,7 @@ When(
           const entityData = typeof (entity as { toJSON?: () => unknown })?.toJSON === 'function'
             ? (entity as { toJSON: () => unknown }).toJSON()
             : entity;
-          if ((entityData as { label?: string; title?: string })?.label === label
-            || (entityData as { label?: string; title?: string })?.title === label) {
+          if ((entityData as { label?: string })?.label === label) {
             entitiesMap.set(id, { ...(entityData as object), birth_year: birthYear });
             found = true;
           }
@@ -463,7 +462,7 @@ Then(
         for (const [, entity] of entitiesMap.entries()) {
           // Convert Y.js type to plain object if needed
           const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          const entityLabel = entityData?.label ?? entityData?.title;
+          const entityLabel = entityData?.label;
           if (entityLabel === label && entityData?.birth_year === year) {
             return true;
           }
@@ -492,7 +491,7 @@ Then(
           // @ts-expect-error - accessing Y.js API
           const entity = window.ydoc.getMap('entities').get(String(id));
           const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          return entityData?.label === label || entityData?.title === label;
+          return entityData?.label === label;
         },
         { id: entityId, label: expectedTitle },
         { timeout: 5000 }
@@ -508,7 +507,7 @@ Then(
         const entitiesMap = window.ydoc.getMap('entities');
         for (const [, entity] of entitiesMap.entries()) {
           const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          if (entityData?.label === label || entityData?.title === label) {
+          if (entityData?.label === label) {
             return true;
           }
         }
@@ -537,7 +536,7 @@ Then(
           // @ts-expect-error - accessing Y.js API
           const entity = window.ydoc.getMap('entities').get(String(id));
           const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          return entityData?.label === label || entityData?.title === label;
+          return entityData?.label === label;
         },
         { id: entityId, label: expectedTitle },
         { timeout: timeoutMs }
@@ -553,7 +552,7 @@ Then(
         const entitiesMap = window.ydoc.getMap('entities');
         for (const [, entity] of entitiesMap.entries()) {
           const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          if (entityData?.label === label || entityData?.title === label) return true;
+          if (entityData?.label === label) return true;
         }
         return false;
       },

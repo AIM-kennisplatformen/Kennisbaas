@@ -171,8 +171,7 @@ function getGraphConceptLabels(graph: StructuredGraphResponse): string[] {
       if (typeof concept.label === 'string') {
         return concept.label;
       }
-      const legacyTitle = concept.title;
-      return typeof legacyTitle === 'string' ? legacyTitle : null;
+      return null;
     })
     .filter((label): label is string => Boolean(label));
 }
@@ -247,7 +246,7 @@ async function waitForStructuredGraphPersistence(
   ).toBe(true);
 }
 
-async function getYjsEntities(page: Page): Promise<Array<Partial<YjsEntity> & { title?: string }>> {
+async function getYjsEntities(page: Page): Promise<Array<Partial<YjsEntity>>> {
   return await page.evaluate(() => {
     // @ts-expect-error - window.ydoc is exposed by the app
     if (!window.ydoc) return [];
@@ -326,8 +325,8 @@ When(/^I call GET \/health$/, async ({ apiState }) => {
   storeJsonResponse(apiState as ApiState, response);
 });
 
-When(/^I call GET \/schema\/concept-types$/, async ({ apiState }) => {
-  const response = await apiGetConceptTypes<ConceptTypesResponse>(BACKEND_URL);
+When(/^I call GET \/schema\/concept-types for schema "([^"]+)"$/, async ({ apiState }, schemaName: string) => {
+  const response = await apiGetConceptTypes<ConceptTypesResponse>(BACKEND_URL, schemaName);
   storeJsonResponse(apiState as ApiState, response);
 });
 

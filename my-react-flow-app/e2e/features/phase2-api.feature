@@ -12,7 +12,7 @@ Feature: Structured Graph API
 
   @schema
   Scenario: Schema endpoint returns concept types
-    When I call GET /schema/concept-types
+    When I call GET /schema/concept-types for schema "music"
     Then the response status is 200
     And the response contains concept types with display metadata
     And each concept type has a type_name, display icon, color, and bg_color
