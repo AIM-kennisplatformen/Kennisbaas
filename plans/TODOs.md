@@ -6,7 +6,6 @@
 - Multiselect
 - Schema Stijn
 - Click on editor hide todo panel
-
 - Todo list in app has double entries
 - [DEPRECATED] atomFamily is deprecated and will be removed in v3. Please use the `jotai-family` package instead: [https://github.com/jotaijs/jotai-family](https://github.com/jotaijs/jotai-family)
 - 
@@ -14,6 +13,7 @@
 - 
 - users/teams/knowledgebase admin.
 - node wordt breder als titel geedit wordt.
+- add api tests for backend-only things.
 
 ---
 
