@@ -27,3 +27,13 @@
 ---
 
 - I worry that we have lots of logic regarding when a node becomes CCN, and when it mustn't. Review for correctness in edgecases and possible simplifications (code, not functionality)
+
+---
+
+- Published wiki-omgeving is waarin filters en analyses gedaan kunnen worden. wiki pages tonen local graph. + domain graphs
+- 1 grote graph, maar filter op owner maakt graph behapbaar voor editor in werkgroep.
+- ***ps**,sp*,pp,ss link onderscheid wordt getoond, maar intern geen separate subtypes. (wellicht ook gebruiken als gewicht voor layout algs)
+- seeding via tql files (ipv json door HcsPcs)
+- css-classes based on origin, dest types.
+- legenda venstertje (evt minimap-tab)
+- notes & stories in wiki pagina.

@@ -2,13 +2,14 @@ define
 
 attribute name, value string;
 attribute story, value string;
-attribute url-primary, value string @regex("^https://.*");
-attribute url-source, value string @regex("^https://.*");
+attribute url-primary, value string @regex("^https?://.*");
+attribute url-source, value string @regex("^https?://.*");
 attribute notes, value string;
 attribute domain, value string;
 attribute solution-kind, value string;
 
 relation link @abstract,
+#owners (many-many)
     owns name @card(0..1) @unique,
     relates origin @card(1),
     relates destination @card(1);
@@ -37,6 +38,7 @@ relation s-p-link,
     relates s-p-destination as destination @card(1);
 
 entity problem,
+#owners
     owns name @card(0..1) @unique,
     owns story @card(1),
     owns url-primary @card(0..1),
@@ -45,6 +47,7 @@ entity problem,
     owns domain @card(1..);
 
 entity solution,
+#owners
     owns name @card(0..1) @unique,
     owns story @card(1),
     owns url-primary @card(0..1),
