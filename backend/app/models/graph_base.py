@@ -164,7 +164,7 @@ class Arrow(Relation):
     label_forward: ArrowLabelForward
     label_backward: ArrowLabelBackward
     description: ArrowDescription
-    flipped_direction: FlippedDirection | None = None
+    flipped_direction: FlippedDirection = FlippedDirection(False)
     created_at: CreatedAt
     updated_at: UpdatedAt
 
