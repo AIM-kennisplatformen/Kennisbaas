@@ -18,6 +18,7 @@ import {
   SKIP_COLLAB_TAG,
 } from 'lexical';
 import { ClickableLinkPlugin } from '@lexical/react/LexicalClickableLinkPlugin';
+import { ListPlugin } from '@lexical/react/LexicalListPlugin';
 import {
   createBindingV2__EXPERIMENTAL,
   syncCursorPositions,
@@ -30,6 +31,8 @@ import { WikiLinkNode, $isWikiLinkNode } from '../nodes/WikiLinkNode';
 import { WIKI_LINK } from '../transformers/WikiLinkTransformer';
 import { WikiLinkColorPlugin } from '../plugins/WikiLinkColorPlugin';
 import { WikiLinkHoverPlugin } from '../plugins/WikiLinkHoverPlugin';
+import { FloatingToolbarPlugin } from '../plugins/FloatingToolbarPlugin';
+import { KeyboardShortcutPlugin } from '../plugins/KeyboardShortcutPlugin';
 import * as Y from 'yjs';
 
 const EDITOR_NODES = [
@@ -462,6 +465,7 @@ const createEditorTheme = (isUnfinished) => ({
     bold: 'font-bold',
     italic: 'italic',
     code: 'bg-gray-100 px-1 py-0.5 rounded font-mono text-sm',
+    highlight: 'bg-yellow-200 rounded px-0.5',
   },
   code: 'bg-gray-100 p-4 rounded font-mono text-sm block my-2',
 });
@@ -601,21 +605,29 @@ function CollaborativeMarkdownEditor({
   return (
     <LexicalComposer key={normalizedEntityId} initialConfig={initialConfig}>
       <div className="relative h-full flex flex-col">
-        <RichTextPlugin
-          contentEditable={
-            <ContentEditable
-              className="outline-none h-full overflow-auto pt-4 pb-52 px-8 prose max-w-none text-left leading-[1.8]"
-              style={{
-                fontFamily: isUnfinished ? 'var(--font-handwritten)' : 'var(--font-serif)',
-                fontWeight: isUnfinished ? 300 : 'inherit'
-              }}
-              aria-placeholder="Enter wiki text..."
-            />
-          }
-          placeholder={null}
-          ErrorBoundary={LexicalErrorBoundary}
-        />
-        <WhitespaceAwarePlaceholder text="Enter wiki text..." />
+        {/* Non-flex wrapper keeps the contenteditable out of a flex context.
+            Chrome warns about a contenteditable directly inside display:flex
+            (ported from upgrade-lexical-to-0.45). */}
+        <div className="relative flex-1 min-h-0">
+          <RichTextPlugin
+            contentEditable={
+              <ContentEditable
+                className="outline-none h-full overflow-auto pt-4 pb-52 px-8 prose max-w-none text-left leading-[1.8]"
+                style={{
+                  fontFamily: isUnfinished ? 'var(--font-handwritten)' : 'var(--font-serif)',
+                  fontWeight: isUnfinished ? 300 : 'inherit'
+                }}
+                aria-placeholder="Enter wiki text..."
+              />
+            }
+            placeholder={null}
+            ErrorBoundary={LexicalErrorBoundary}
+          />
+          <WhitespaceAwarePlaceholder text="Enter wiki text..." />
+        </div>
+        <ListPlugin />
+        <KeyboardShortcutPlugin />
+        <FloatingToolbarPlugin />
         <ClickableLinkPlugin />
         {onWikiLinkClick && <LinkClickPlugin onLinkClick={onWikiLinkClick} interceptWikiLinks={false} />}
         <WikiLinkColorPlugin entities={entities} />

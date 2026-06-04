@@ -1,0 +1,24 @@
+# Local development & E2E test override.
+#
+# `docker compose up` merges this file on top of docker-compose.yml AUTOMATICALLY
+# (no -f flags). It repoints the frontend at the locally-running containerized
+# services so local dev and Playwright E2E exercise the local backend/hocuspocus
+# (e.g. the locally-built Lexical-matched Hocuspocus image) instead of the hosted
+# demopreview.nl stack.
+#
+# Deployment platforms (Dokploy) read ONLY docker-compose.yml and ignore this
+# file, so demo deploys keep the remote URLs.
+#
+# This file is COMMITTED on purpose: it is the standard local/test behavior for
+# the whole team, so `npm run test:e2e` works the same everywhere.
+#
+# NOTE: `environment` is map-style here and in the base file, so Compose merges
+# key-by-key. We only override the three URL keys; CHOKIDAR_USEPOLLING and any
+# other base keys are inherited automatically.
+
+services:
+  frontend:
+    environment:
+      VITE_HOCUSPOCUS_URL: ws://localhost:1234
+      VITE_HOCUSPOCUS_STATUS_URL: http://localhost:1235
+      VITE_BACKEND_URL: http://localhost:8000

@@ -62,9 +62,21 @@ function mapCloseReasonToStartupError(reason) {
   return createStartupError(StartupErrorKind.COLLABORATION_UNAVAILABLE, reason);
 }
 
-async function fetchStartupStatus(roomName) {
+// Per-attempt timeout for the startup-status probe. The server can be busy
+// seeding/persisting a freshly-created room on first connect (graph + wiki
+// projection + TypeDB persist), so this is generous and aligned with the
+// surrounding Y.js connection waits rather than the old tight 4s budget.
+// (Ported from upgrade-lexical-to-0.45 — fixes seeding-timeout flakiness.)
+const STARTUP_STATUS_TIMEOUT_MS = 10000;
+const STARTUP_STATUS_RETRIES = 3;
+// Transient reasons worth retrying: the probe itself timed out, or the server's
+// structured-sync (backend/TypeDB) was momentarily unavailable while busy
+// seeding/persisting a freshly-created room. Both clear up within seconds.
+const STARTUP_RETRYABLE_REASONS = new Set(['STATUS_TIMEOUT', 'STRUCTURED_SYNC_UNAVAILABLE']);
+
+async function fetchStartupStatusOnce(roomName) {
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 4000);
+  const timeoutId = window.setTimeout(() => controller.abort(), STARTUP_STATUS_TIMEOUT_MS);
 
   try {
     const response = await fetch(
@@ -97,6 +109,28 @@ async function fetchStartupStatus(roomName) {
   } finally {
     window.clearTimeout(timeoutId);
   }
+}
+
+async function fetchStartupStatus(roomName) {
+  let lastError;
+  for (let attempt = 0; attempt <= STARTUP_STATUS_RETRIES; attempt += 1) {
+    try {
+      return await fetchStartupStatusOnce(roomName);
+    } catch (error) {
+      lastError = error;
+      // Retry transient failures (probe timeout or backend structured-sync
+      // briefly unavailable while seeding a fresh room). Surface anything else.
+      if (!STARTUP_RETRYABLE_REASONS.has(error?.reason) || attempt === STARTUP_STATUS_RETRIES) {
+        throw error;
+      }
+      console.warn(
+        `[YjsProvider] startup-status ${error.reason} for ${roomName}; retrying (attempt ${attempt + 1})`,
+      );
+      // Linear backoff gives the backend a moment to finish seeding/persisting.
+      await new Promise((resolve) => window.setTimeout(resolve, 500 * (attempt + 1)));
+    }
+  }
+  throw lastError;
 }
 
 /**

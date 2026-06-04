@@ -129,6 +129,116 @@
   border-color: rgba(255, 255, 255, 0.3);
 }
 
+/* === Floating formatting toolbar (rich-text-editing block 1) === */
+.floating-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(26, 26, 46, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  padding: 4px;
+  z-index: 1100;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  color: #e0e0e0;
+  pointer-events: auto;
+  white-space: nowrap;
+  user-select: none;
+  animation: wiki-link-hover-fade-in 120ms ease-out;
+}
+
+.floating-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+}
+
+.floating-toolbar-divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 4px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.floating-toolbar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #e0e0e0;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.floating-toolbar-button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.floating-toolbar-button.active {
+  background: rgba(139, 180, 255, 0.25);
+  color: #cfe0ff;
+}
+
+.floating-toolbar-icon {
+  display: inline-block;
+}
+
+.floating-toolbar-caret {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.floating-toolbar-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 4px;
+  background: rgba(26, 26, 46, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  z-index: 1101;
+}
+
+.floating-toolbar-menu.up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.floating-toolbar-menu-item {
+  display: flex;
+  align-items: center;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #e0e0e0;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.floating-toolbar-menu-item:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.floating-toolbar-menu-item.active {
+  color: #8bb4ff;
+}
+
 /* === Inline Edge Label Input (story 008) === */
 .inline-edge-label-input {
   min-width: 80px;
