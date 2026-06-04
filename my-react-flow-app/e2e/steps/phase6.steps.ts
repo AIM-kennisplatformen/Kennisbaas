@@ -175,7 +175,7 @@ async function hasVisibleRemoteCursorLabel(page: Page, username: string): Promis
 
   return await editor.evaluate((element, targetUser) => {
     const rootElement = element as HTMLElement;
-    const cursorLayer = rootElement.parentElement?.querySelector('.collaboration-cursors-layer');
+    const cursorLayer = rootElement.ownerDocument.querySelector('.collaboration-cursors-layer');
 
     if (!(cursorLayer instanceof HTMLElement)) {
       return false;
@@ -208,7 +208,7 @@ async function hasRemoteSelection(page: Page, username: string): Promise<boolean
 
   return await editor.evaluate((element, targetUser) => {
     const rootElement = element as HTMLElement;
-    const cursorLayer = rootElement.parentElement?.querySelector('.collaboration-cursors-layer');
+    const cursorLayer = rootElement.ownerDocument.querySelector('.collaboration-cursors-layer');
     if (!(cursorLayer instanceof HTMLElement)) {
       return false;
     }
