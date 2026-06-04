@@ -34,6 +34,7 @@ import { WikiLinkColorPlugin } from '../plugins/WikiLinkColorPlugin';
 import { WikiLinkHoverPlugin } from '../plugins/WikiLinkHoverPlugin';
 import { FloatingToolbarPlugin } from '../plugins/FloatingToolbarPlugin';
 import { KeyboardShortcutPlugin } from '../plugins/KeyboardShortcutPlugin';
+import { WikiLinkAutocompletePlugin } from '../plugins/WikiLinkAutocompletePlugin';
 import * as Y from 'yjs';
 
 const EDITOR_NODES = [
@@ -633,6 +634,7 @@ function CollaborativeMarkdownEditor({
         </div>
         <ListPlugin />
         <MarkdownShortcutPlugin transformers={WIKI_MARKDOWN_SHORTCUTS} />
+        <WikiLinkAutocompletePlugin entities={entities} />
         <KeyboardShortcutPlugin />
         <FloatingToolbarPlugin />
         <ClickableLinkPlugin />

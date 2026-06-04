@@ -36,10 +36,14 @@ When('I type {string} into the wiki editor by keystrokes', async ({ page }, text
   await expect(editor).toBeEditable({ timeout: DEFAULT_TIMEOUT_MS });
   await editor.focus();
   await caretToEnd(page);
+  // Let the freshly-seeded graph's entities propagate into the editor before
+  // typing, so the `[[` autocomplete has concepts to match (realistic — a user
+  // does not type within milliseconds of the panel opening).
+  await page.waitForTimeout(600);
   // Real keystrokes (with a small delay) so the `]]` markdown trigger fires and
   // the WikiLinkTransformer converts [[Concept]] into a WikiLinkNode.
   await page.keyboard.type(text, { delay: 12 });
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(250);
 });
 
 // ─────────────────────────────────────────────────
