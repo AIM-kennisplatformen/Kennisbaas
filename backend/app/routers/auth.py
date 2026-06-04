@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from type_bridge import Database
 
@@ -84,11 +85,17 @@ def login(payload: LoginRequest):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
-    
+
+    try:
         db_name = typedb_service.ensure_database(team.team_slug)
         address = f"{typedb_service.config.host}:{typedb_service.config.port}"
         with Database(address=address, database=db_name) as db:
             register_schema(db, team.schema_name)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"TypeDB is unavailable for team '{team.team_slug}': {exc}",
+        ) from exc
 
     token = create_access_token(
         username=username,
@@ -104,8 +111,14 @@ def login(payload: LoginRequest):
     )
 
 
-@router.post("/verify", response_model=VerifyResponse)
-def verify(payload: VerifyRequest):
+def _verify_token(payload: VerifyRequest) -> VerifyResponse:
+    """Synchronous verification body.
+
+    Decoding the JWT and reading the team registry (a small on-disk JSON file)
+    are blocking operations, so this runs in a worker thread (see ``verify``)
+    to keep the event loop free for concurrent requests.
+    """
+
     try:
         claims = decode_access_token(payload.token)
     except TokenValidationError as exc:
@@ -140,3 +153,12 @@ def verify(payload: VerifyRequest):
         )
 
     return VerifyResponse(**claims)
+
+
+@router.post("/verify", response_model=VerifyResponse)
+async def verify(payload: VerifyRequest) -> VerifyResponse:
+    # Run the blocking verification (JWT decode + on-disk registry read) in a
+    # worker thread so it does not block the event loop. This lets the Y.js
+    # startup-status graph query and the auth verification proceed without
+    # head-of-line contention on a single backend process.
+    return await run_in_threadpool(_verify_token, payload)

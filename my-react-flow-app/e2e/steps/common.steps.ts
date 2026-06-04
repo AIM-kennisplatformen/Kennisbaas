@@ -27,6 +27,12 @@ Given('the graph has loaded', async ({ graphPage, page }) => {
   await graphPage.waitForGraphLoaded();
   // Also wait for Y.js data hydration so subsequent assertions do not race initial sync.
   await waitForYjsReady(page, { timeout: 15000, minEntities: 1 });
+  // Wait for the auto-seeded fcose layout to finish. It runs asynchronously
+  // after sync on a freshly-seeded room and rewrites every node's position; if
+  // it fires mid-scenario it shifts nodes by hundreds of flow-units and breaks
+  // precise position-delta assertions (e.g. "moved by ~50px"). Gating here means
+  // "the graph has loaded" implies the layout has settled.
+  await graphPage.waitForAutoLayoutSettled();
 });
 
 Given('Y.js has entities loaded', async ({ page }) => {

@@ -91,7 +91,7 @@ src/
 - **Jotai** (state management with fine-grained reactivity)
 - **@xyflow/react 12.8** (React Flow)
 - **Cytoscape.js 3.33** (headless) + fcose/cola/avsdf extensions
-- **Lexical 0.37** (rich text editor)
+- **Lexical 0.45** (rich text editor; collaborative wiki via experimental Yjs Collab V2 API, kept in lockstep with `hocuspocus-server`)
 - **Tailwind CSS 4.1** (via Vite plugin)
 - **Radix UI** (via shadcn/ui components)
 - **TypeDB Driver HTTP 3.5**

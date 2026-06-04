@@ -28,8 +28,7 @@
 
 ### 1.1 What Exists Today
 
-The wiki editor is a Lexical 0.37 `RichTextPlugin` with Y.js V2 collaboration, embedded inside `DetailPanel` in the editor panel. The registered node types are:
-
+The wiki editor is a Lexical 0.45 `RichTextPlugin` with Y.js V2 collaboration, embedded inside `DetailPanel` in the editor panel. The registered node types are:
 
 | Node                        | Source               | Purpose                     |
 | --------------------------- | -------------------- | --------------------------- |
@@ -39,7 +38,6 @@ The wiki editor is a Lexical 0.37 `RichTextPlugin` with Y.js V2 collaboration, e
 | `CodeNode`                  | `@lexical/code`      | Code blocks / inline code   |
 | `LinkNode`                  | `@lexical/link`      | External hyperlinks         |
 | `WikiLinkNode`              | Custom `ElementNode` | Internal graph links        |
-
 
 The editor theme in `MarkdownEditor.jsx` provides Tailwind classes for bold, italic, inline code, headings, lists, links, and code blocks. The `TRANSFORMERS_WITH_WIKI` array combines standard Lexical markdown transformers with the custom `WIKI_LINK` transformer.
 
@@ -68,7 +66,6 @@ From `WikiLinkNode.js`:
 
 ### 1.4 Gap Summary
 
-
 | graph-editing-UX.md section    | Status            | Notes                              |
 | ------------------------------ | ----------------- | ---------------------------------- |
 | §9 `[[` autocomplete           | ❌ Not implemented | Only the raw transformer exists    |
@@ -78,7 +75,6 @@ From `WikiLinkNode.js`:
 | §11 Unmentioned list           | ❌ Not implemented | No drag-to-insert                  |
 | Formatting toolbar             | ❌ Not implemented | No UI for any formatting           |
 | Keyboard shortcuts             | ❌ Not implemented | No Ctrl+B/I/K etc.                 |
-
 
 ---
 
@@ -136,7 +132,7 @@ The toolbar is positioned **above** the selection by default, horizontally centr
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│  B   I   S   </>  │  H▾  │  •   1.   "   │  🔗   [[   │
+│  B   I   S   </>  │  H▾  │  •   1.   "   │  🔗   [[      │
 └──────────────────────────────────────────────────────────┘
  ─── inline ────────  head   ── blocks ────   ── links ───
 ```
@@ -145,10 +141,10 @@ Button groups, left to right:
 
 1. **Inline formatting:** Bold, Italic, Strikethrough, Inline Code
 2. **Heading selector:** Dropdown or toggle cycle (H1 / H2 / H3 / paragraph)
-3. **Block formatting:** Bullet List, Numbered List, Blockquote
+3. **Block formatting:** Bullet List, Numbered List, Blockquote, Indent/Dedent
 4. **Links:** External Link (🔗), Internal Wiki Link (`[[`)
 
-> **Decision D-1:** Should the heading control be a dropdown or a cycle toggle?
+> **Decision D-1:** Should the heading control be a dropdown or a cycle toggle?  
 > See [Decision Log §12](#d-1-heading-control-dropdown-vs-cycle-toggle).
 
 ### 2.7 Interaction with Existing Hover Popup
@@ -165,27 +161,27 @@ The `WikiLinkHoverPlugin` already shows a popup when hovering over a wiki link. 
 
 ### 3.1 Inline Formatting
 
-
 | Control           | Lexical Command                        | Active State Detection                 | Notes                                               |
 | ----------------- | -------------------------------------- | -------------------------------------- | --------------------------------------------------- |
 | **Bold**          | `FORMAT_TEXT_COMMAND, 'bold'`          | `selection.hasFormat('bold')`          |                                                     |
 | **Italic**        | `FORMAT_TEXT_COMMAND, 'italic'`        | `selection.hasFormat('italic')`        |                                                     |
 | **Strikethrough** | `FORMAT_TEXT_COMMAND, 'strikethrough'` | `selection.hasFormat('strikethrough')` | Requires adding `strikethrough` to the editor theme |
 | **Inline Code**   | `FORMAT_TEXT_COMMAND, 'code'`          | `selection.hasFormat('code')`          | Already themed in `createEditorTheme`               |
-
+| **Text Color**    |                                        |                                        |                                                     |
+|                   |                                        |                                        |                                                     |
 
 **Strikethrough theme addition needed:** The current `createEditorTheme` function in `MarkdownEditor.jsx` does not include a `strikethrough` key under `text`. This must be added (e.g., `strikethrough: 'line-through text-gray-500'`).
 
 ### 3.2 Block Formatting
 
-
-| Control                | Method                                 | Active State Detection                                            |
-| ---------------------- | -------------------------------------- | ----------------------------------------------------------------- |
-| **Heading (H1/H2/H3)** | `$wrapNodes` with `$createHeadingNode` | Check if anchor node is inside a `HeadingNode` and read level     |
-| **Bullet List**        | `INSERT_UNORDERED_LIST_COMMAND`        | Check if anchor is inside `ListNode` with `listType === 'bullet'` |
-| **Numbered List**      | `INSERT_ORDERED_LIST_COMMAND`          | Check if anchor is inside `ListNode` with `listType === 'number'` |
-| **Blockquote**         | `$wrapNodes` with `$createQuoteNode`   | Check if anchor is inside `QuoteNode`                             |
-
+| Control                        | Method                                 | Active State Detection                                            |
+| ------------------------------ | -------------------------------------- | ----------------------------------------------------------------- |
+| **Heading (H1/H2/H3)**         | `$wrapNodes` with `$createHeadingNode` | Check if anchor node is inside a `HeadingNode` and read level     |
+| **Bullet List**                | `INSERT_UNORDERED_LIST_COMMAND`        | Check if anchor is inside `ListNode` with `listType === 'bullet'` |
+| **Numbered List**              | `INSERT_ORDERED_LIST_COMMAND`          | Check if anchor is inside `ListNode` with `listType === 'number'` |
+| **Blockquote**                 | `$wrapNodes` with `$createQuoteNode`   | Check if anchor is inside `QuoteNode`                             |
+| **Check List**                 |                                        |                                                                   |
+| I**ndent / Dedent List items** |                                        |                                                                   |
 
 **Toggle-off behaviour:** Clicking an already-active block format should revert the block to a plain paragraph. Clicking a different block format should convert from the current type to the new type (e.g., bullet list → numbered list, or heading → blockquote).
 
@@ -204,7 +200,6 @@ Formatting buttons should appear **disabled** (greyed out, non-interactive) when
 
 All shortcuts follow Microsoft Word / Microsoft Teams conventions. On macOS, `Ctrl` is replaced with `Cmd` (`⌘`).
 
-
 | Shortcut                  | Action                    | Notes                                                                                         |
 | ------------------------- | ------------------------- | --------------------------------------------------------------------------------------------- |
 | `Ctrl+B`                  | Toggle bold               |                                                                                               |
@@ -219,7 +214,6 @@ All shortcuts follow Microsoft Word / Microsoft Teams conventions. On macOS, `Ct
 | `Ctrl+Shift+K`            | Insert internal wiki link | Dedicated shortcut for `[[` flow                                                              |
 | `Ctrl+Z`                  | Undo                      | Provided by Lexical `HistoryPlugin` or Y.js `UndoManager`                                     |
 | `Ctrl+Shift+Z` / `Ctrl+Y` | Redo                      | Same                                                                                          |
-
 
 ### 4.2 Implementation Approach
 
@@ -237,11 +231,18 @@ editor.registerCommand(
     // ... other shortcuts
     return false;
   },
-  COMMAND_PRIORITY_HIGH,
+  COMMAND_PRIORITY_BEFORE_NORMAL,
 );
 ```
 
 Alternatively, use `FORMAT_TEXT_COMMAND` and `KEY_DOWN_COMMAND` listeners per-shortcut for better modularity.
+
+> **0.45 note:** Prefer the `COMMAND_PRIORITY_BEFORE_*` family (added in Lexical
+> v0.44.0, [#8375](https://github.com/facebook/lexical/pull/8375)) over the
+> legacy `COMMAND_PRIORITY_HIGH` for new shortcut handlers. `BEFORE_*` listeners
+> run most-recently-registered-first, ahead of the existing first-registered-first
+> listeners at the same priority, which is almost always the desired behaviour
+> when a shortcut must win over built-in command handlers.
 
 ### 4.3 Conflict Avoidance
 
@@ -251,7 +252,7 @@ The wiki editor lives inside a React Flow canvas app. Ensure that:
 - When the editor does not have focus, Ctrl+B etc. do not accidentally format text.
 - The existing canvas keyboard shortcuts (Delete, Escape, etc. from `graph-editing-UX.md` §4) are not intercepted by the editor when the editor has focus.
 
-> **Decision D-3:** How to handle Escape inside the wiki editor when the bubble menu is open?
+> **Decision D-3:** How to handle Escape inside the wiki editor when the bubble menu is open?  
 > See [Decision Log §12](#d-3-escape-behaviour-with-bubble-menu).
 
 ---
@@ -262,21 +263,11 @@ The wiki editor lives inside a React Flow canvas app. Ensure that:
 
 Lexical's `@lexical/markdown` package already provides markdown shortcut transformers. The current `TRANSFORMERS_WITH_WIKI` array includes the standard `TRANSFORMERS` plus the custom `WIKI_LINK` transformer. The standard transformers already support:
 
-
 | Markdown syntax            | Result        | Trigger                |
 | -------------------------- | ------------- | ---------------------- |
-| `# ` at line start         | H1            | Space after `#`        |
-| `## ` at line start        | H2            | Space after `##`       |
-| `### ` at line start       | H3            | Space after `###`      |
 | `- ` or `* ` at line start | Bullet list   | Space after `-` or `*` |
 | `1. ` at line start        | Numbered list | Space after `1.`       |
-| `> ` at line start         | Blockquote    | Space after `>`        |
-| ``` text ```               | Inline code   | Second backtick        |
-| `**` text `**`             | Bold          | Second `**`            |
-| `*` text `*`               | Italic        | Second `*`             |
-| `~~` text `~~`             | Strikethrough | Second `~~`            |
 | `[[` text `]]`             | Wiki link     | Second `]]` (custom)   |
-
 
 ### 5.2 Evaluation
 
@@ -289,7 +280,7 @@ import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPl
 <MarkdownShortcutPlugin transformers={TRANSFORMERS_WITH_WIKI} />
 ```
 
-> **Decision D-4:** Should `MarkdownShortcutPlugin` be enabled?
+> **Decision D-4:** Should `MarkdownShortcutPlugin` be enabled?  
 > See [Decision Log §12](#d-4-markdown-shortcuts-plugin).
 
 ### 5.3 Interaction Between `[[` Markdown Trigger and Autocomplete
@@ -305,6 +296,18 @@ These two paths must coexist. The recommended approach is:
 2. If the user selects an item from the menu, the `WikiLinkNode` is inserted and the autocomplete closes.
 3. If the user dismisses the autocomplete (Escape) and continues typing `target]]`, the markdown transformer converts it to a `WikiLinkNode` as it does today.
 
+> **0.45 note:** `registerRichText` now registers `NormalizeInlineElementsExtension`
+> ([#8497](https://github.com/facebook/lexical/pull/8497)), which removes empty
+> inline elements (e.g. a `LinkNode` or formatted `TextNode` wrapper with no
+> children) from the tree. `WikiLinkNode` is an inline `ElementNode` with
+> `canBeEmpty() { return false; }`, so this is aligned with our intent — but the
+> autocomplete insertion sequence (§6.2.4: insert node, then select its display
+> text) must never leave a transient *empty* wiki-link wrapper, or it will be
+> pruned. Add an E2E assertion covering this insertion path. Also note that
+> markdown shortcuts now fire on IME composition-committed triggers
+> ([#8503](https://github.com/facebook/lexical/pull/8503)), so the `[[…]]`
+> transformer path works correctly under non-Latin input methods.
+
 ---
 
 ## 6. Internal Linking — Deep Design
@@ -315,17 +318,15 @@ This is the highest-complexity area in the specification. Internal links connect
 
 There are three ways a user should be able to create an internal wiki link:
 
-
 | Entry Point             | Trigger                                       | When Available                |
 | ----------------------- | --------------------------------------------- | ----------------------------- |
 | `**[[` typing**         | Type `[[` in the editor                       | Always, in any text context   |
 | **Ctrl+Shift+K**        | Keyboard shortcut                             | Always, when editor has focus |
 | **Toolbar `[[` button** | Click the wiki link button in the bubble menu | When text is selected         |
 
-
 All three entry points converge on the same **autocomplete menu** interaction, described below.
 
-> **Decision D-5:** Should Ctrl+K create an internal link, an external link, or show a unified link picker?
+> **Decision D-5:** Should Ctrl+K create an internal link, an external link, or show a unified link picker?  
 > See [Decision Log §12](#d-5-ctrlk-link-type).
 
 ### 6.2 Autocomplete Menu Behaviour
@@ -397,7 +398,7 @@ When the cursor is placed inside an existing `WikiLinkNode` (by clicking on it o
 
 This pattern is similar to how Google Docs and Notion handle link editing: when the cursor enters a link, a mini-popover shows the link details and edit/remove actions.
 
-> **Decision D-6:** Should the link editing bar replace the bubble menu or appear as a separate popover?
+> **Decision D-6:** Should the link editing bar replace the bubble menu or appear as a separate popover?  
 > See [Decision Log §12](#d-6-link-editing-bar-placement).
 
 ### 6.4 The Title-vs-UUID Problem
@@ -428,7 +429,7 @@ Link resolution priority:
 - If `__displayText` is null, the link renders the concept's **current title** (looked up from `__targetId` at render time). This means if the concept is renamed, wiki links with no custom display text automatically show the new name.
 - If `__displayText` is non-null, the link renders the custom text regardless of the concept's current title.
 
-> **Decision D-7:** Should we migrate WikiLinkNode to UUID-based targeting?
+> **Decision D-7:** Should we migrate WikiLinkNode to UUID-based targeting?  
 > See [Decision Log §12](#d-7-title-vs-uuid-targeting).
 
 ### 6.5 Collaborative Considerations
@@ -439,7 +440,7 @@ Multiple users may be editing the same wiki article simultaneously via Y.js. Whe
 - `WikiLinkColorPlugin` on each client independently resolves the entity type and colour.
 - If User A creates a new concept via "Create new...", the new node and edge are created on the Y.js graph map and propagated to all clients.
 
-**Potential conflict:** Two users simultaneously create wiki links via "Create new..." with the same title. This would create two separate concept nodes with identical titles. However, per §13, duplicate titles (other than `"????"`) are "expected to be unique (though not enforced at the database level)." This is acceptable as a rare edge case — the user can merge or rename later.
+**Potential conflict:** Two users simultaneously create wiki links via "Create new..." with the same title. This would create two separate concept nodes with identical titles. However, per §13, duplicate titles (other than `"????"`) are "expected to be unique (though not enforced at the database level)." This is acceptable as a rare edge case — the user can merge or rename later. **Decision: **This should be detectable in either clients or hocuspocus. Then the concepts should be renamed: "Concept (username)".
 
 ---
 
@@ -447,12 +448,10 @@ Multiple users may be editing the same wiki article simultaneously via Y.js. Whe
 
 ### 7.1 Entry Points
 
-
 | Entry Point           | Trigger                                  | When Available                           |
 | --------------------- | ---------------------------------------- | ---------------------------------------- |
 | **Ctrl+K**            | Keyboard shortcut                        | When editor has focus (see Decision D-5) |
 | **Toolbar 🔗 button** | Click the link button in the bubble menu | When text is selected                    |
-
 
 ### 7.2 Link Insertion Flow
 
@@ -477,13 +476,11 @@ When the cursor is inside a `LinkNode`:
 
 ### 7.4 Visual Distinction Between Link Types
 
-
 | Link Type                               | Visual Treatment                                                                                      |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | **Internal wiki link** (`WikiLinkNode`) | Entity-type colour text + subtle coloured background (current behaviour). Underline in entity colour. |
 | **External link** (`LinkNode`)          | Standard blue text (`text-blue-600`) with underline on hover (current theme).                         |
 | **Broken internal link**                | Strikethrough text + ⚠️ icon (per §10 of `graph-editing-UX.md`). Muted/grey colour.                   |
-
 
 ---
 
@@ -505,27 +502,25 @@ Link
 
 Per `graph-editing-UX.md`, wiki links and graph edges have a **coupled but not identical** lifecycle:
 
-- Creating a wiki link does **not** automatically create a graph edge (unless using "Create new...", which creates both).
+- Creating a wiki link **does** automatically create a graph edge.
 - Creating a graph edge does **not** automatically create a wiki link (but the target appears in the unmentioned list).
 - Deleting a graph edge **breaks** wiki links that target the edge's target node (they show strikethrough + ⚠️).
 - Deleting a concept node **breaks** all wiki links that target it.
 
-This means a wiki link can exist without an edge, and an edge can exist without a wiki link. The unmentioned list (§11) bridges this gap by showing edges that lack corresponding wiki links.
+This means a wiki link can't exist without an edge, but an edge can exist without a wiki link. The unmentioned list (§11) bridges this gap by showing edges that lack corresponding wiki links.
 
 ### 8.3 Edge Cases
 
-
-| Scenario                                            | Behaviour                                                                                                                                                                                                                            |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Link to not-yet-created node**                    | Only possible via "Create new..." — creates the node simultaneously. Users cannot create a dangling link to a nonexistent title.                                                                                                     |
-| **Circular references**                             | Node A links to Node B, and Node B links to Node A. This is perfectly valid and expected. No special handling needed.                                                                                                                |
-| **Self-reference**                                  | Node A's wiki text contains a link to Node A itself. This is valid — it could be useful for self-referential documentation. The link should work normally (though clicking it when A is already the CCN is a no-op).                 |
-| **Disambiguation (multiple nodes with same title)** | Currently not a problem because the autocomplete resolves to a specific entity by UUID (if Decision D-7 is adopted). If title-based, and two nodes share a title, the first match is used — this is ambiguous and should be flagged. |
-| **Link to a "????" node**                           | Prevented at link creation time — `"????"` nodes are excluded from the autocomplete. If a node is later renamed to `"????"`, existing links to its UUID remain healthy (with UUID-based targeting).                                  |
-| **Renamed concept**                                 | With UUID-based targeting: link self-heals; display text updates automatically if no custom display text was set. With title-based targeting: link breaks silently.                                                                  |
-| **Concept type change**                             | The `WikiLinkColorPlugin` automatically updates the colour on the next transform cycle. No user action needed.                                                                                                                       |
-| **Very long concept titles in autocomplete**        | Truncate with ellipsis after ~40 characters. Show full title on hover tooltip.                                                                                                                                                       |
-
+| Scenario                                            | Behaviour                                                                                                                                                                                           |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Link to not-yet-created node**                    | Possible via "Create new..." — creates the node simultaneously. Users can create a dangling link to a nonexistent title. This results in a broken link that can be repaired.                        |
+| **Circular references**                             | Node A links to Node B, and Node B links to Node A. Not possible (yet): this would mean two arrows between the same two nodes.                                                                      |
+| **Self-reference**                                  | Node A's wiki text contains a link to Node A itself: Not possible (yet).                                                                                                                            |
+| **Disambiguation (multiple nodes with same title)** | Currently not a problem because the autocomplete resolves to a specific entity by UUID (if Decision D-7 is adopted).                                                                                |
+| **Link to a "????" node**                           | Prevented at link creation time — `"????"` nodes are excluded from the autocomplete. If a node is later renamed to `"????"`, existing links to its UUID remain healthy (with UUID-based targeting). |
+| **Renamed concept**                                 | With UUID-based targeting: link self-heals; display text updates automatically if no custom display text was set. With title-based targeting: link breaks silently.                                 |
+| **Concept type change**                             | The `WikiLinkColorPlugin` automatically updates the colour on the next transform cycle. No user action needed.                                                                                      |
+| **Very long concept titles in autocomplete**        | Truncate with ellipsis after ~40 characters. Show full title on hover tooltip.                                                                                                                      |
 
 ---
 
@@ -542,13 +537,11 @@ Detection runs as a Lexical node transform (similar to `WikiLinkColorPlugin`): i
 
 ### 9.2 Visual Treatment
 
-
-| Status                       | Visual                                            | Behaviour on Click                         |
-| ---------------------------- | ------------------------------------------------- | ------------------------------------------ |
-| **Healthy**                  | Entity-coloured text, subtle background           | Navigates to target concept (makes it CCN) |
-| **Orphaned** (edge deleted)  | Entity-coloured text + ⚠️ badge, dashed underline | Shows repair menu                          |
-| **Broken** (concept deleted) | Strikethrough text + ⚠️ icon, grey/muted colour   | Shows repair menu                          |
-
+| Status                       | Visual                                        | Behaviour on Click                         |
+| ---------------------------- | --------------------------------------------- | ------------------------------------------ |
+| **Healthy**                  | Entity-coloured text, subtle background       | Navigates to target concept (makes it CCN) |
+| **Orphaned** (edge deleted)  | Entity-coloured strikethrough text + ⚠️ badge | Shows repair menu                          |
+| **Broken** (concept deleted) | Grey/muted strikethrough text + ⚠️ badge      | Shows repair menu                          |
 
 ### 9.3 Repair Menu
 
@@ -572,43 +565,19 @@ If UUID-based targeting is adopted (Decision D-7):
 - When a concept is renamed, **no wiki links break**. Links with no custom display text automatically display the new title. Links with custom display text keep their display text unchanged.
 - The `WikiLinkColorPlugin` (or a new `WikiLinkStatusPlugin`) detects the title change and updates `__targetTitle` on the node.
 
-If title-based targeting is kept:
-
-- When a concept is renamed, all wiki links targeting the old title become broken.
-- A batch-repair mechanism would be needed: when a concept is renamed, scan all wiki texts for links with the old title and offer to update them.
-- This is fragile, expensive, and error-prone with collaborative editing.
-
 ---
 
 ## 10. Unmentioned List Integration
 
 ### 10.1 Current Design (per graph-editing-UX.md §11)
 
-The unmentioned list shows edge targets that have no corresponding wiki link in the source's wiki text. Items display as `<edge label> <target concept title>` in a horizontal, wrapping layout below the concept title.
+The unmentioned list shows edge targets that have no corresponding wiki link in the source's wiki text. Items display as regular wiki links (not editable, display text = relationlabel + target name) in a horizontal, wrapping layout below a heading "Overige relaties" at the end of the wiki page.
 
 ### 10.2 Interaction with Links
 
 - When the user creates a wiki link to a target that appears in the unmentioned list, that item is removed from the list.
 - When the user removes a wiki link, and no other wiki links in the text target the same concept, that concept's edge item reappears in the unmentioned list.
-- Clicking an unmentioned-list item acts the same as clicking a wiki link (navigates to the target).
-
-### 10.3 Drag-to-Insert (Deferred vs. This Iteration)
-
-The §11 spec describes dragging from the unmentioned list into the wiki text. This is technically complex:
-
-- Requires implementing Lexical drop handling.
-- Must convert a drag payload into a `WikiLinkNode` insertion at the drop position.
-- Must handle edge cases (dropping in the middle of a word, dropping into a code block, etc.).
-
-> **Decision D-8:** Should drag-to-insert be included in this iteration?
-> See [Decision Log §12](#d-8-drag-to-insert-scope).
-
-### 10.4 Click-to-Insert Alternative
-
-If drag-to-insert is deferred, a simpler click-to-insert could work:
-
-- Clicking an unmentioned-list item while the wiki editor has focus inserts a `WikiLinkNode` at the current cursor position.
-- This is a much simpler implementation with the same net effect.
+- Clicking an unmentioned-list item shows a popup menu with options "Insert in text", "Go to ...".
 
 ---
 
@@ -617,7 +586,6 @@ If drag-to-insert is deferred, a simpler click-to-insert could work:
 ### 11.1 Plugin Structure
 
 The bubble menu and all formatting features should be implemented as Lexical plugins, following the existing pattern (`WikiLinkColorPlugin`, `WikiLinkHoverPlugin`):
-
 
 | Plugin                       | Responsibility                                                                                 |
 | ---------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -628,15 +596,12 @@ The bubble menu and all formatting features should be implemented as Lexical plu
 | `WikiLinkStatusPlugin`       | Detects broken/orphaned links, sets visual status, renders repair menu                         |
 | `MarkdownShortcutPlugin`     | (Lexical built-in) Enables markdown input shortcuts                                            |
 
-
 ### 11.2 Node Registry Changes
-
 
 | Change                                      | Details                                                                                                                |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `WikiLinkNode` v2                           | Add `__targetId`, `__targetTitle`, `__linkStatus` fields. Update `exportJSON` / `importJSON`. Update server-side copy. |
 | No new node types needed for this iteration | Strikethrough is a format flag, not a node                                                                             |
-
 
 ### 11.3 Server-Side Parity
 
@@ -686,7 +651,7 @@ Each decision is framed with concrete options, arguments for and against, and a 
 - ❌ Takes more horizontal space in the toolbar (three buttons instead of one).
 - ❌ Unusual pattern — most editors use a dropdown.
 
-**Recommendation:** Option A (dropdown). The horizontal space saving is worth the extra click, and the pattern is well-established.
+**Decision:** Option A (dropdown). The horizontal space saving is worth the extra click, and the pattern is well-established.
 
 ---
 
@@ -710,7 +675,7 @@ Each decision is framed with concrete options, arguments for and against, and a 
 - ✅ Educates the user without being disruptive.
 - ❌ Over-engineering for a rare interaction.
 
-**Recommendation:** Option A. Support underline via Ctrl+U but do not add it to the toolbar. The Lexical `FORMAT_TEXT_COMMAND` already supports `'underline'`. Add a theme class for underline styling.
+**Decision:** Option B. Also remove support for strikethrough as a styling option (conflicts with broken links)
 
 ---
 
@@ -734,7 +699,7 @@ Each decision is framed with concrete options, arguments for and against, and a 
 - ✅ Avoids the Escape routing problem entirely.
 - ❌ Users expect Escape to dismiss floating UI.
 
-**Recommendation:** Option A. Escape priority chain: autocomplete menu → bubble menu → editor panel. Each press closes the innermost open UI layer.
+**Decision:** Option A. Escape priority chain: autocomplete menu → bubble menu → editor panel. Each press closes the innermost open UI layer.
 
 ---
 
@@ -760,7 +725,7 @@ Each decision is framed with concrete options, arguments for and against, and a 
 - ✅ Best of both worlds.
 - ❌ Adds UI complexity for a settings panel that doesn't exist yet.
 
-**Recommendation:** Option A. Enable `MarkdownShortcutPlugin`. The standard markdown shortcuts are well-understood in the target audience (knowledge workers, developers), and the behaviour is consistent with Notion, Obsidian, and other modern editors. The `[[` transformer already coexists because it uses the `text-match` type rather than the `element` type.
+**Decision:** Option B. Only lists (ordered & unordered) and wikilinks get such support.
 
 ---
 
@@ -789,7 +754,7 @@ Each decision is framed with concrete options, arguments for and against, and a 
 - ❌ Breaks the universal convention that Ctrl+K = URL.
 - ❌ External link creation becomes harder to discover.
 
-**Recommendation:** Option A. A unified Ctrl+K picker is the most intuitive approach. The heuristic for disambiguation: if the typed text matches a URL pattern (starts with `http://`, `https://`, `www.`, or contains `.com/.org/.net` etc.), offer "Create external link to [URL]" at the top of the results. Otherwise, show internal concept search results. The `[[` shortcut and Ctrl+Shift+K remain available as dedicated internal-link-only entry points.
+**Decision:** Option C. But popop-menu for target selection can offer an URL option.
 
 ---
 
@@ -815,7 +780,7 @@ Each decision is framed with concrete options, arguments for and against, and a 
 - ✅ The bubble menu already handles positioning logic.
 - ❌ Selecting text within a link now shows two competing states (formatting bar vs. link bar).
 
-**Recommendation:** Option B. Show a small link popover whenever the cursor (collapsed or not) rests inside a link node. This popover is independent of the bubble menu. When text is selected across a link, the bubble menu appears (for formatting), and the link popover is suppressed. When the cursor is collapsed inside a link, only the link popover appears (since there is no selection, the bubble menu is hidden anyway). This avoids all conflict.
+**Decision:** Option B. Show a small link popover whenever the cursor (collapsed or not) rests inside a link node. This popover is independent of the bubble menu. When text is selected across a link, the bubble menu appears (for formatting), and the link popover is suppressed. When the cursor is collapsed inside a link, only the link popover appears (since there is no selection, the bubble menu is hidden anyway). This avoids all conflict.
 
 ---
 
@@ -847,11 +812,13 @@ Each decision is framed with concrete options, arguments for and against, and a 
 
 - ✅ Best of both worlds: UUID for resolution, title for human-readability of persisted markdown.
 - ✅ When importing markdown (e.g., loading from TypeDB), resolve title to UUID via lookup.
-- ❌ Import is lossy if two concepts share a title.
+- ❌ Import is lossy if two concepts share a title. (very unlikely)
 - ❌ Requires a resolution step on every markdown import (Hocuspocus `markdownToYDoc`).
 - ❌ If the title changes between export and import, the import resolves to the new title, which is correct — but if the concept was deleted and a new one created with the old title, the import links to the wrong concept.
 
 **Recommendation:** Option C (hybrid). Store UUID in the Lexical node for runtime resolution, but serialize as title in markdown for human readability and backwards compatibility. The `WikiLinkTransformer` export writes `[[displayText|targetTitle]]` (unchanged), and the import step resolves `targetTitle` to a UUID via the entities list. Add `__targetId` as an optional field — if present, it takes priority; if absent (legacy data), fall back to title matching.
+
+**Decision: **Option C.
 
 ---
 
@@ -870,7 +837,6 @@ Each decision is framed with concrete options, arguments for and against, and a 
 
 - ✅ Much simpler to implement.
 - ✅ Same functional outcome (wiki link is created for the unmentioned concept).
-- ❌ Less discoverable and less satisfying than drag-and-drop.
 - ❌ Requires the editor cursor to be at the right position before clicking.
 
 **Option C: Defer both — just show the unmentioned list as read-only for now**
@@ -878,7 +844,7 @@ Each decision is framed with concrete options, arguments for and against, and a 
 - ✅ Simplest implementation.
 - ❌ The unmentioned list has no interactive purpose beyond navigation.
 
-**Recommendation:** Option B. Click-to-insert is a good compromise. When the user clicks an unmentioned-list item while the wiki editor has focus, insert a `WikiLinkNode` at the cursor position. Add a tooltip explaining this behaviour. Drag-to-insert can be added in a future iteration.
+**Decision:** Option B. Click-to-insert is a good compromise. When the user clicks an unmentioned-list item while the wiki editor has focus, insert a `WikiLinkNode` at the cursor position. Add a tooltip explaining this behaviour. Drag-to-insert can be added in a future iteration.
 
 ---
 
@@ -891,9 +857,7 @@ Each decision is framed with concrete options, arguments for and against, and a 
 - ✅ Instant — no network latency.
 - ✅ Works offline / when backend is slow.
 - ✅ All concepts for the current team are already in the Y.js document.
-- ❌ If the entity list is very large (thousands of concepts), fuzzy search on every keystroke could be slow.
-
-**Option B: Backend search (API call with debounce)**
+- ❌ If the entity list is very large (thousands of concepts), fuzzy search on every keystroke could be slow. **Option B: Backend search (API call with debounce)**
 
 - ✅ Can handle very large datasets with server-side indexing.
 - ✅ Could search across teams or provide relevance ranking.
@@ -901,13 +865,13 @@ Each decision is framed with concrete options, arguments for and against, and a 
 - ❌ Requires a new API endpoint.
 - ❌ Doesn't work offline.
 
-**Recommendation:** Option A. The entity list is already fully available in the client. For the expected dataset size (tens to low hundreds of concepts per team), client-side fuzzy search is instantaneous. If the dataset grows to thousands, a simple client-side index (e.g., pre-computed trigrams) can be added without changing the architecture.
+**Decision:** Option A. The entity list is already fully available in the client. For the expected dataset size (tens to low hundreds of concepts per team), client-side fuzzy search is instantaneous. If the dataset grows to thousands, a simple client-side index (e.g., pre-computed trigrams) can be added without changing the architecture.
 
 ---
 
-### D-10: Toolbar Visibility in Read-Only / Unfinished States
+### D-10: Toolbar Visibility in Unfinished States
 
-**Context:** The wiki editor uses a handwritten font for "unfinished" concepts and may in future support a read-only mode. Should the toolbar appear in all states?
+**Context:** The wiki editor uses a handwritten font for "unfinished" concepts. Should the toolbar appear in all states?
 
 **Option A: Toolbar appears whenever the editor is editable**
 
@@ -919,12 +883,11 @@ Each decision is framed with concrete options, arguments for and against, and a 
 - ✅ Reinforces that unfinished concepts should be completed before polishing.
 - ❌ Arbitrary — users may want to format while drafting.
 
-**Recommendation:** Option A. The toolbar should appear for any editable content. The "unfinished" visual treatment (handwritten font) is independent of the formatting capabilities.
+**Decision:** Option A. The toolbar should appear for any editable content. The "unfinished" visual treatment (handwritten font) is independent of the formatting capabilities.
 
 ---
 
 ## Appendix A: Prior Art Survey
-
 
 | Editor                   | Floating Toolbar                                       | Internal Links                                               | Link Editing                                                  |
 | ------------------------ | ------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------- |
@@ -935,13 +898,11 @@ Each decision is framed with concrete options, arguments for and against, and a 
 | **Tiptap (ProseMirror)** | `BubbleMenu` component with selection-based visibility | Custom implementation via extensions                         | Custom node view with edit popover                            |
 | **Lexical Playground**   | Fixed toolbar above editor                             | Not built-in                                                 | Link toolbar button → URL input                               |
 
-
 **Key takeaway:** The Notion pattern (bubble menu + `[[` autocomplete + Ctrl+K unified picker + click-to-edit link popover) is the closest match to our requirements and is well-understood by knowledge workers.
 
 ---
 
 ## Appendix B: Files to Modify
-
 
 | File                                                           | Changes                                                                                       |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -960,15 +921,14 @@ Each decision is framed with concrete options, arguments for and against, and a 
 | `my-react-flow-app/src/plugins/LinkEditPlugin.jsx`             | Ctrl+K flow, URL input, link editing popover                                                  |
 | `my-react-flow-app/src/plugins/WikiLinkStatusPlugin.js`        | Broken/orphaned link detection and status                                                     |
 
-
 ---
 
 ## Appendix C: Open Questions Not Covered
 
 These items are acknowledged but not addressed in this proposal:
 
-1. **Undo/redo for link operations** — Creating a wiki link via "Create new..." creates both a link node and a graph node+edge. Should Ctrl+Z undo both? This touches the Y.js UndoManager scope question deferred in `graph-editing-UX.md` §17.
+1. **Undo/redo for link operations** — Creating a wiki link via "Create new..." creates both a link node and a graph node+edge. Should Ctrl+Z undo both? This touches the Y.js UndoManager scope question deferred in `graph-editing-UX.md` §17. *(0.45 note: undo/redo here is delegated to the Y.js `UndoManager`, not Lexical's history. If undo/redo buttons are ever added to the bubble menu via Lexical's `HistoryExtension`, it now exposes `canUndo`/`canRedo` as `ReadonlySignal`s ([#8465](https://github.com/facebook/lexical/pull/8465)) and a `maxDepth` option ([#8537](https://github.com/facebook/lexical/pull/8537)), so buttons can subscribe directly rather than polling `historyState`.)*
 2. **Paste handling** — When pasting text containing `[[wiki links]]`, should the transformer convert them to `WikiLinkNode` instances? When pasting a URL, should it auto-create a `LinkNode`?
 3. **Accessibility** — ARIA roles for the floating toolbar, keyboard navigation within the toolbar, screen reader announcements for formatting changes. Deferred per `graph-editing-UX.md` §17.
-4. **Performance with many links** — If a wiki article contains dozens of wiki links, how does `WikiLinkColorPlugin` + `WikiLinkStatusPlugin` perform? Node transforms run per-node on every edit — may need batching.
+4. **Performance with many links** — If a wiki article contains dozens of wiki links, how does `WikiLinkColorPlugin` + `WikiLinkStatusPlugin` perform? Node transforms run per-node on every edit — may need batching. *(0.45 note: Lexical now ships an infinite-recursion guard for update listeners and transforms ([#8542](https://github.com/facebook/lexical/pull/8542)) that throws a descriptive error after a configurable number of nested updates, instead of hanging the tab. This de-risks the transform-heavy `WikiLinkColorPlugin`/`WikiLinkStatusPlugin` design — a self-retriggering transform now fails loudly rather than silently freezing the editor. The hand-rolled recursive `getChildren()` walk can also use `$createChildrenArray` / `$isLexicalNode`, now exported from core `lexical`.)*
 5. **Link analytics / backlinks** — Showing "which other concepts link to this one" as a feature in the editor panel. Not in scope but the UUID-based link model enables this.

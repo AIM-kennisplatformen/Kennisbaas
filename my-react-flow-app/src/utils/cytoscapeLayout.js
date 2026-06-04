@@ -23,11 +23,25 @@ function reactFlowToCytoscape(nodes, edges, includeNodeSize = false) {
     
     // Add node dimensions if requested (for layouts that support it like fcose)
     if (includeNodeSize) {
-      // Use the width from node data, or default to 160
-      const width = node.data?.width || 160;
-      // Estimate height based on label content (approximate)
-      const height = 80; // Approximate height for our nodes
-      
+      // Feed fcose the node's REAL rendered footprint so its overlap-removal /
+      // tiling step leaves enough room and nodes don't end up overlapping.
+      //
+      // React Flow (@xyflow/react v12) records the measured size on
+      // `node.measured.{width,height}`. Previously this passed a hardcoded
+      // 160×80, but the custom node renders at roughly ~200×120 (max-w-[220px]
+      // with multi-line content), so fcose packed nodes far too tightly and
+      // produced heavily-overlapping clusters. Prefer the measured size, then
+      // any explicit node/data size, then a realistic default.
+      const firstFinite = (...vals) => {
+        for (const v of vals) {
+          const n = Number(v);
+          if (Number.isFinite(n) && n > 0) return n;
+        }
+        return undefined;
+      };
+      const width = firstFinite(node.measured?.width, node.width, node.data?.width) ?? 200;
+      const height = firstFinite(node.measured?.height, node.height) ?? 120;
+
       nodeData.width = width;
       nodeData.height = height;
     }
@@ -184,7 +198,8 @@ export function applyFcoseLayout(nodes, edges, options = {}) {
     nestingFactor: options.nestingFactor || 0.1,
     gravity: options.gravity || 0.25,
     numIter: options.numIter || 2500,
-    // Enable node dimensions to prevent overlaps
+    // Respect the per-node width/height supplied by reactFlowToCytoscape so the
+    // layout's overlap-removal / tiling step keeps nodes clear of one another.
     nodeDimensionsIncludeLabels: false,
     uniformNodeDimensions: false,
     packComponents: true, // Pack connected components

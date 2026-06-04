@@ -297,8 +297,15 @@ Then(
 
 Then(
   'there are no console errors containing {string}',
-  async ({ graphPage }, substring: string) => {
-    const consoleErrors = (graphPage as unknown as { consoleErrors: string[] }).consoleErrors ?? [];
+  async ({ graphPage, userSessions }, substring: string) => {
+    // The active scenario drives an isolated user session page (see Background's
+    // "is viewing team" step). Prefer that session's captured console errors;
+    // fall back to the base graphPage fixture when no session exists.
+    const session = userSessions.values().next().value;
+    const consoleErrors =
+      session?.consoleErrors ??
+      (graphPage as unknown as { consoleErrors: string[] }).consoleErrors ??
+      [];
     const needle = substring.toLowerCase();
     const matching = consoleErrors.filter((msg: string) =>
       msg.toLowerCase().includes(needle),
@@ -397,8 +404,12 @@ Then(
 
 Then(
   'the Y.js document contains at least {int} entity',
-  async ({ page }, minCount: number) => {
-    const count = await page.evaluate(() => {
+  async ({ page, userSessions }, minCount: number) => {
+    // window.ydoc lives on the active user session page (created in Background),
+    // not the base page fixture. Match the other Y.js steps in this file.
+    const activePage = userSessions.values().next().value?.page ?? page;
+    await waitForYjsEntities(activePage, minCount, 15_000);
+    const count = await activePage.evaluate(() => {
       // @ts-expect-error - window.ydoc is exposed by the app
       if (!window.ydoc) return 0;
       // @ts-expect-error - accessing Y.js API

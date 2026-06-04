@@ -30,6 +30,35 @@ The application will start on `http://localhost:5173` (or the next available por
 - `npm run preview` - Preview the production build
 - `npm run lint` - Run ESLint
 
+## Running the Full Stack with Docker Compose
+
+The full application (TypeDB, backend, Hocuspocus, frontend) runs via Docker Compose from the repository root. The E2E test suite also uses this stack as its single source of truth.
+
+```bash
+docker compose up --build -d typedb backend hocuspocus frontend
+```
+
+### ⚠️ After changing frontend dependencies, you MUST recreate the node_modules volume
+
+The `frontend` service bind-mounts the host source into the container (`./my-react-flow-app:/app`) for hot-reload, and uses a **named volume** (`frontend-node_modules`) to hold `/app/node_modules` so container-native dependencies are isolated from the host.
+
+That named volume is **populated only once** and is **not** refreshed by `docker compose build` or `--force-recreate`. So whenever `my-react-flow-app/package.json` / `package-lock.json` changes (adding a package, upgrading a version, etc.), the running container keeps the **old** dependencies — which surfaces as a Vite 500 (`Failed to resolve import …`) and a blank app / failing E2E tests.
+
+**The fix is to drop the volume so it repopulates from the rebuilt image:**
+
+```bash
+# Easiest: tear everything down including volumes, then bring it back up
+docker compose down -v
+docker compose up --build -d typedb backend hocuspocus frontend
+
+# Or, targeted (frontend only):
+docker compose rm -sf frontend
+docker volume rm poc-robert-react-flow_frontend-node_modules
+docker compose up --build -d frontend
+```
+
+> Note: `docker compose down -v` also removes the `typedb-data` volume, wiping persisted graph data. That is usually fine for local dev / E2E (the stack re-seeds), but use the targeted commands if you need to keep TypeDB data.
+
 ## Project Structure
 
 ### my-react-flow-app/

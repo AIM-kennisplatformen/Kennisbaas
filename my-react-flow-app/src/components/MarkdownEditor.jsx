@@ -601,21 +601,25 @@ function CollaborativeMarkdownEditor({
   return (
     <LexicalComposer key={normalizedEntityId} initialConfig={initialConfig}>
       <div className="relative h-full flex flex-col">
-        <RichTextPlugin
-          contentEditable={
-            <ContentEditable
-              className="outline-none h-full overflow-auto pt-4 pb-52 px-8 prose max-w-none text-left leading-[1.8]"
-              style={{
-                fontFamily: isUnfinished ? 'var(--font-handwritten)' : 'var(--font-serif)',
-                fontWeight: isUnfinished ? 300 : 'inherit'
-              }}
-              aria-placeholder="Enter wiki text..."
-            />
-          }
-          placeholder={null}
-          ErrorBoundary={LexicalErrorBoundary}
-        />
-        <WhitespaceAwarePlaceholder text="Enter wiki text..." />
+        {/* Non-flex wrapper keeps the contenteditable out of a flex context.
+            Chrome warns about contenteditable directly inside display:flex. */}
+        <div className="relative flex-1 min-h-0">
+          <RichTextPlugin
+            contentEditable={
+              <ContentEditable
+                className="outline-none h-full overflow-auto pt-4 pb-52 px-8 prose max-w-none text-left leading-[1.8]"
+                style={{
+                  fontFamily: isUnfinished ? 'var(--font-handwritten)' : 'var(--font-serif)',
+                  fontWeight: isUnfinished ? 300 : 'inherit'
+                }}
+                aria-placeholder="Enter wiki text..."
+              />
+            }
+            placeholder={null}
+            ErrorBoundary={LexicalErrorBoundary}
+          />
+          <WhitespaceAwarePlaceholder text="Enter wiki text..." />
+        </div>
         <ClickableLinkPlugin />
         {onWikiLinkClick && <LinkClickPlugin onLinkClick={onWikiLinkClick} interceptWikiLinks={false} />}
         <WikiLinkColorPlugin entities={entities} />

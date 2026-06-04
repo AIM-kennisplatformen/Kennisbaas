@@ -1333,7 +1333,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     const frameId = window.requestAnimationFrame(() => {
       handleFcoseLayout({
         source: 'auto-seeded',
-        randomize: false,
+        // Seeded entities all start at position (0,0). fcose needs randomized
+        // initial positions to break that symmetry — with randomize:false it
+        // cannot separate identical points and collapses every node onto the
+        // y=x diagonal (heavy overlap). There are no meaningful starting
+        // positions to preserve here, so randomizing is strictly better.
+        randomize: true,
         onComplete: () => {
           layoutMeta.set(claimKey, {
             status: 'complete',
