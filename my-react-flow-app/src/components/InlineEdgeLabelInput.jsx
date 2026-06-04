@@ -62,9 +62,14 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
   const initialisedForEdgeRef = useRef(null);
   const [screenPos, setScreenPos] = useState({ x: 0, y: 0 });
 
-  // Resolve the edge data from the Y.js map (for reading label_forward)
+  // Story 014: Determine which label field to edit based on flipped_direction
+  const edgeData = edgeId && edgesMap ? edgesMap.get(String(edgeId)) : null;
+  const isFlipped = edgeData?.flipped_direction === true;
+  const activeLabelField = isFlipped ? 'label_backward' : 'label_forward';
+
+  // Resolve the edge data from the Y.js map (reading the direction-appropriate label)
   const currentLabelFromYjs =
-    edgeId && edgesMap ? (edgesMap.get(String(edgeId))?.label_forward ?? '') : '';
+    edgeId && edgeData ? (edgeData[activeLabelField] ?? '') : '';
 
   // --- Position calculation ---
 
@@ -153,21 +158,23 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
   const exitEditMode = useCallback(() => {
     if (edgeId) {
       // Default empty labels to "????" so edges always have a visible label
-      const finalValue = editValueRef.current.trim() === '' ? '????' : editValueRef.current;
+      // Story 014: For label_backward when flipped, allow empty (AC-3 of story 014)
+      const isEmpty = editValueRef.current.trim() === '';
+      const finalValue = (isEmpty && activeLabelField === 'label_forward') ? '????' : editValueRef.current;
       editValueRef.current = finalValue;
-      updateEdgeField(String(edgeId), 'label_forward', finalValue);
+      updateEdgeField(String(edgeId), activeLabelField, finalValue);
     }
     onClose();
-  }, [edgeId, updateEdgeField, onClose]);
+  }, [edgeId, updateEdgeField, onClose, activeLabelField]);
 
   const revertEdit = useCallback(() => {
     if (edgeId) {
-      updateEdgeField(String(edgeId), 'label_forward', originalValueRef.current);
+      updateEdgeField(String(edgeId), activeLabelField, originalValueRef.current);
     }
     setEditValue(originalValueRef.current);
     editValueRef.current = originalValueRef.current;
     onClose();
-  }, [edgeId, updateEdgeField, onClose]);
+  }, [edgeId, updateEdgeField, onClose, activeLabelField]);
 
   const handleChange = useCallback(
     (e) => {
@@ -176,10 +183,10 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
       editValueRef.current = newValue;
       // Immediate Y.js write (AC-3)
       if (edgeId) {
-        updateEdgeField(String(edgeId), 'label_forward', newValue);
+        updateEdgeField(String(edgeId), activeLabelField, newValue);
       }
     },
-    [edgeId, updateEdgeField],
+    [edgeId, updateEdgeField, activeLabelField],
   );
 
   const handleKeyDown = useCallback(

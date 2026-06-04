@@ -43,10 +43,37 @@ async function getStorageSnapshot(page: Page) {
   });
 }
 
-async function fillAndSubmitAuthForm(page: Page, displayName: string, teamName: string): Promise<void> {
+async function fillAndSubmitAuthForm(
+  page: Page,
+  displayName: string,
+  teamName: string,
+  options: { schemaName?: string } = {},
+): Promise<void> {
   await expect(page.getByTestId('auth-screen')).toBeVisible();
   await page.getByTestId('auth-name-input').fill(resolvePlaceholder(displayName));
   await page.getByTestId('auth-team-input').fill(resolvePlaceholder(teamName));
+
+  // Optionally pick a schema. A brand-new team has no existing schema, so
+  // leaving the default "Use existing team schema" option makes the backend
+  // reject the login ("We could not verify your session"), the Y.js doc never
+  // initialises and downstream readiness waits time out. Callers that create a
+  // fresh team (e.g. the logged-in fixture) pass a concrete schema; the auth
+  // scenarios that exercise the default/existing-team path pass nothing so
+  // their behaviour is unchanged. Only select when the option is actually
+  // present, mirroring GraphPage.authenticateIfNeeded.
+  const { schemaName } = options;
+  if (schemaName) {
+    const schemaSelect = page.getByTestId('auth-schema-input');
+    const hasOption = await schemaSelect
+      .locator(`option[value="${schemaName}"]`)
+      .count()
+      .then((count) => count > 0)
+      .catch(() => false);
+    if (hasOption) {
+      await schemaSelect.selectOption(schemaName);
+    }
+  }
+
   await page.getByTestId('auth-submit-button').click();
 }
 
@@ -104,7 +131,10 @@ Given('session storage contains an invalid JWT auth token', async ({ page }) => 
 Given('the user is logged in as {string} for team {string}', async ({ page }, displayName: string, teamName: string) => {
   await clearAuthStorage(page);
   await page.goto('/');
-  await fillAndSubmitAuthForm(page, displayName, teamName);
+  // This fixture must reach a *usable* graph (it waits for entities below), so it
+  // may be creating a brand-new team room — select a seedable schema so the
+  // backend accepts the login and the workspace seeds.
+  await fillAndSubmitAuthForm(page, displayName, teamName, { schemaName: 'music' });
   await waitForYjsReady(page, { timeout: 15000, minEntities: 1 });
 });
 
@@ -129,7 +159,13 @@ When('they open the team menu', async ({ page }) => {
 });
 
 Then('the authentication dialog should be visible', async ({ page }) => {
-  await expect(page.getByTestId('auth-screen')).toBeVisible();
+  // Re-showing the auth dialog can require a full server round-trip. The
+  // invalid-token scenario (@p4-6) must traverse startup-status → Y.js
+  // WebSocket connect → backend /auth/verify rejection → onAuthFailure before
+  // the AuthScreen re-renders, which legitimately exceeds Playwright's 5s
+  // default under backend/TypeDB load. Give the dialog a generous ceiling;
+  // it still resolves immediately when the screen is already present.
+  await expect(page.getByTestId('auth-screen')).toBeVisible({ timeout: 15000 });
 });
 
 Then('the authentication dialog should not be visible', async ({ page }) => {

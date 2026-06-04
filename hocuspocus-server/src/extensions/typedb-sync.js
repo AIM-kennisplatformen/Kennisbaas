@@ -74,14 +74,6 @@ export function populateYDocFromGraph(document, concepts = [], arrows = []) {
           : Boolean(incomingHasWiki);
 
       const cleaned = { ...rest, has_wiki: derivedHasWiki };
-      console.log('[TypeDB Sync] populateYDocFromGraph wiki projection', {
-        concept_uuid: uuid,
-        label: rest.label ?? null,
-        hadWikiContentField: typeof wiki_content === 'string',
-        wikiContentLength: typeof wiki_content === 'string' ? wiki_content.length : null,
-        incomingHasWiki: incomingHasWiki ?? null,
-        derivedHasWiki: cleaned.has_wiki,
-      });
       entitiesMap.set(uuid, cleaned);
       entityIdsArray.push([uuid]);
     }

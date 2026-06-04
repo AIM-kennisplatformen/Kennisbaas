@@ -109,6 +109,14 @@ export async function apiPostStructuredGraph(
   );
 }
 
-export async function apiGetConceptTypes<T = unknown>(baseUrl: string): Promise<JsonApiResponse<T>> {
-  return await apiGetJson<T>(`${baseUrl}/schema/concept-types`);
+export async function apiGetConceptTypes<T = unknown>(
+  baseUrl: string,
+  schemaName = 'music',
+): Promise<JsonApiResponse<T>> {
+  // The schema endpoint is multi-schema aware: `schema_name` is a required
+  // query parameter. Default to the seedable "music" schema used elsewhere in
+  // the suite so the schema-agnostic feature scenario resolves a real schema.
+  return await apiGetJson<T>(
+    `${baseUrl}/schema/concept-types?schema_name=${encodeURIComponent(schemaName)}`,
+  );
 }

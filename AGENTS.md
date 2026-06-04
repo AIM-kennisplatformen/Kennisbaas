@@ -1,0 +1,115 @@
+# AGENTS.md
+
+Guidance for AI coding agents working in this repository. Keep this file concise;
+link out to deeper docs rather than duplicating them.
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `my-react-flow-app/` | React 19 + Vite frontend (React Flow graph + Lexical wiki editor). See [`my-react-flow-app/CLAUDE.md`](my-react-flow-app/CLAUDE.md) for architecture and the **mandatory BDD-E2E test-first rule**. |
+| `backend/` | FastAPI + TypeDB backend (Python 3.13, `uv`). |
+| `hocuspocus-server/` | Y.js collaboration server (headless Lexical ↔ Y.js V2 serializer). |
+| `knowledge-graph/` | Sample schema + seed data. |
+| `docker-compose.yml` | Full stack: `typedb`, `backend`, `hocuspocus`, `frontend`. **Base = demo/Dokploy config** (frontend points at hosted `demopreview.nl`). |
+| `docker-compose.override.yml` | **Auto-merged by `docker compose up`** for local dev/tests; repoints the frontend at the local containers. Dokploy ignores it. |
+
+## Demo vs local configuration
+
+`docker-compose.yml` is the **demo / deployment** config — its `frontend` service
+points at the hosted `*.kennisbaas.demopreview.nl` services, and Dokploy reads
+**only** this file.
+
+`docker-compose.override.yml` is **auto-merged** by a bare `docker compose up`
+(no `-f` flags) and repoints the frontend at the local containers
+(`ws://localhost:1234`, `http://localhost:1235`, `http://localhost:8000`). It is
+**committed on purpose** so local dev and E2E behave the same for everyone.
+
+- **Local dev / tests:** `docker compose up` → base + override → local URLs.
+- **Demo / deploy (or to reproduce demo locally):**
+  `docker compose -f docker-compose.yml up` → base only → demo URLs.
+
+> `environment` is written **map-style** in both files, so Compose merges
+> **key-by-key**. The override only sets the three URL keys; `CHOKIDAR_USEPOLLING`
+> and other base keys are inherited automatically.
+
+## Full stack & E2E tests
+
+The E2E suite (`cd my-react-flow-app && npm run test:e2e`) uses Docker Compose as
+its single source of truth and brings the stack up itself. To iterate faster,
+bring it up once and let tests reuse it (`reuseExistingServer: true`):
+
+```bash
+docker compose up --build -d typedb backend hocuspocus frontend
+```
+
+Run individual features (run `npx bddgen` once, and again only when `.feature`
+files or `e2e/steps/**` change):
+
+```bash
+cd my-react-flow-app
+npx bddgen
+npx playwright test e2e/features/<file>.feature                 # one feature
+npx playwright test e2e/features/<file>.feature -g "scenario"   # one scenario
+# serial/project-scoped features:
+npx playwright test e2e/features/collaboration.feature --project=chromium-serial --no-deps
+npx playwright test e2e/features/phase3-team-isolation.feature --project=chromium-phase3
+```
+
+## ⚠️ Gotcha: stale `frontend-node_modules` volume after dependency changes
+
+The `frontend` service bind-mounts host source into `/app` and masks
+`/app/node_modules` with a **named volume** (`frontend-node_modules`). That volume
+is populated **once** and is **NOT** refreshed by `docker compose build` or
+`--force-recreate`. After changing `my-react-flow-app/package.json` /
+`package-lock.json` (new package, version bump, etc.), the running container keeps
+the **old** deps.
+
+Symptom: Vite 500 in the browser console (`[plugin:vite:import-analysis] Failed to
+resolve import "…"`), the app fails to render (`.react-flow` never appears), and
+E2E tests time out / fail in `beforeEach`. The backend and hocuspocus logs will be
+clean — because the failure is in the frontend dev server, not the API.
+
+Fix — drop the volume so it repopulates from the rebuilt image:
+
+```bash
+# Full reset (also wipes typedb-data; fine for local/E2E, re-seeds on boot):
+docker compose down -v
+docker compose up --build -d typedb backend hocuspocus frontend
+
+# Targeted (keeps TypeDB data):
+docker compose rm -sf frontend
+docker volume rm poc-robert-react-flow_frontend-node_modules
+docker compose up --build -d frontend
+```
+
+Verify the fix:
+
+```bash
+docker compose exec -T frontend sh -c 'ls /app/node_modules/<pkg> && echo OK'
+```
+
+## Lexical / collaborative editing
+
+- Lexical is pinned **in lockstep** across `my-react-flow-app` and
+  `hocuspocus-server` (currently `0.45.0`). The Y.js **Collab V2** API
+  (`createBindingV2__EXPERIMENTAL`, `syncLexicalUpdateToYjsV2__EXPERIMENTAL`, etc.)
+  is used on both sides — **any Lexical version bump must change both
+  `package.json` files together**, or collaborative documents will desync/corrupt.
+- Quick server-side serializer sanity check (markdown ↔ Y.Doc round-trip):
+
+  ```bash
+  cd hocuspocus-server && node --input-type=module -e "
+  import * as Y from 'yjs';
+  import { markdownToYDoc, yDocToMarkdown } from './src/lexical/wiki-serializer.js';
+  const root='wiki-root-test', md='# H\n\n**bold** [[Jazz]] [[Miles Davis|Miles]]';
+  const doc=new Y.Doc(); markdownToYDoc(md,doc,root);
+  console.log(yDocToMarkdown(doc,root)); doc.destroy();"
+  ```
+
+## Conventions
+
+- Frontend testing is **test-first BDD-E2E** — see `my-react-flow-app/CLAUDE.md`.
+- Backend uses `uv` (not pip); see [`README.md`](README.md).
+- Pre-existing lint errors live in generated `e2e/.features-gen/**` and a few UI
+  files; do not treat them as introduced by your change without checking `git`.

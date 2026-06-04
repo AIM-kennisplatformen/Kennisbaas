@@ -96,6 +96,7 @@ function transformSeedData(knowledgeGraph) {
       position_x: toFiniteNumber(position?.x),
       position_y: toFiniteNumber(position?.y),
       has_wiki: hasVisibleWiki,
+      is_unplaced: false,
       ...domainAttributes,
     };
   });
@@ -120,6 +121,7 @@ function transformSeedData(knowledgeGraph) {
       target_concept_uuid: targetConceptUuid,
       label_forward: edge.label_forward ?? '',
       label_backward: edge.label_backward ?? '',
+      flipped_direction: false,
       description: edge.description ?? '',
     }];
   });

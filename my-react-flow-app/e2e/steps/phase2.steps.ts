@@ -331,8 +331,12 @@ When(/^I call GET \/schema\/concept-types$/, async ({ apiState }) => {
   storeJsonResponse(apiState as ApiState, response);
 });
 
-When(/^I call GET \/teams\/([^/]+)\/graph$/, async ({ apiState }, requestedTeamSlug: string) => {
-  const resolvedTeamSlug = resolveTeamSlug(requestedTeamSlug, apiState.teamSlug);
+When(/^I call GET \/teams\/([^/]+)\/graph$/, async ({ apiState, userSessions }, requestedTeamSlug: string) => {
+  // Prefer an explicitly-tracked slug, otherwise fall back to the active
+  // session's slug (which carries the per-scenario UUID suffix). The bare
+  // feature slug (e.g. "test-persist") never matches a real team.
+  const activeSessionSlug = userSessions.values().next().value?.teamSlug;
+  const resolvedTeamSlug = resolveTeamSlug(requestedTeamSlug, apiState.teamSlug ?? activeSessionSlug);
   apiState.teamSlug = resolvedTeamSlug;
   const response = await apiGetStructuredGraph(BACKEND_URL, resolvedTeamSlug);
   storeJsonResponse(apiState as ApiState, response);

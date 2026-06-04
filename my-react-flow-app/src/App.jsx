@@ -34,6 +34,20 @@ import {
   rememberAuthIdentity,
   setStoredAuthToken,
 } from './utils/authSession';
+import {
+  registerBuiltinCommands,
+  useCommandDispatch,
+  CMD_NODE_DELETE,
+  CMD_NODE_START_RENAME,
+  CMD_EDGE_DELETE,
+  CMD_EDGE_FLIP_DIRECTION,
+  CMD_EDGE_START_EDIT_LABEL,
+  CMD_VIEW_FIT_MAP,
+  CMD_VIEW_ZOOM_TO_100,
+} from './commands';
+
+// Register all built-in commands once at module load time.
+registerBuiltinCommands();
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 
@@ -197,6 +211,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const [nodes, setNodes] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
+  const [detailPanelWidth, setDetailPanelWidth] = useState(null);
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const hasAutoSeededLayoutRunRef = useRef(false);
 
@@ -214,12 +229,16 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     ydoc,
     updateEntityPosition,
     updateEntityField,
+    updateEdgeField,
     createEntity,
+    deleteEntities,
     deleteEntity,
     createEdge,
     createEntityAndEdge,
     deleteEdge,
     edgesMap,
+    entitiesMap,
+    syncAllPositions,
     isSynced,
     loadState,
     startupState,
@@ -252,6 +271,9 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   // Story 009 AC-3: suppress CCN selection briefly after a handle drag ends
   // (the post-drag click on the node would otherwise restart the CCN timer)
   const suppressCcnUntilRef = useRef(0);
+  // Track shift key for multi-select: when shift is held (or a selection box
+  // selects multiple nodes at once), selection should NOT trigger CCN.
+  const shiftKeyRef = useRef(false);
 
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
@@ -317,6 +339,10 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       autoFcoseCompletedAt: null,
     };
   }, [teamSlug]);
+
+  useEffect(() => {
+    setDetailPanelWidth(null);
+  }, [selectedNode?.id]);
   
   // Convert Y.js-backed entities to React Flow nodes
   useEffect(() => {
@@ -419,19 +445,29 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         strokeColor = 'var(--distant-edge-color)';
       }
 
+      // Story 014: Compute display label and marker placement based on flipped_direction
+      const isFlipped = edge.flipped_direction === true;
+      const displayLabel = isFlipped ? (edge.label_backward || '') : (edge.label_forward || '');
+      const markerColor = isConnected ? '#6b5e54' : bothDistant ? '#e6e6e6' : '#a8a29e';
+
       return [{
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        label: edge.label_forward,
+        label: displayLabel,
         type: 'default',
         animated: false,
         sourceHandle,
         targetHandle,
-        markerEnd: {
+        // When flipped, arrowhead points toward source (markerStart); otherwise toward target (markerEnd)
+        markerEnd: isFlipped ? undefined : {
           type: 'arrowclosed',
-          color: isConnected ? '#6b5e54' : bothDistant ? '#e6e6e6' : '#a8a29e',
+          color: markerColor,
         },
+        markerStart: isFlipped ? {
+          type: 'arrowclosed',
+          color: markerColor,
+        } : undefined,
         style: {
           stroke: strokeColor,
           strokeWidth: isConnected ? 2 : 1.5,
@@ -536,6 +572,18 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   useEffect(() => {
     updateLayoutMetrics({ isAnimating });
   }, [isAnimating, updateLayoutMetrics]);
+
+  // Track shift key so we can distinguish multi-select from single-click CCN
+  useEffect(() => {
+    const onKeyDown = (e) => { if (e.key === 'Shift') shiftKeyRef.current = true; };
+    const onKeyUp   = (e) => { if (e.key === 'Shift') shiftKeyRef.current = false; };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
   
   const onNodesChange = useCallback(
     (changes) => {
@@ -546,11 +594,18 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         const hasPositionChanges = changes.some(change => change.type === 'position');
         const selectChanges = changes.filter(change => change.type === 'select');
         const deselectChanges = selectChanges.filter(c => !c.selected);
+        const newSelections = selectChanges.filter(c => c.selected);
+
+        // Multi-select detection: shift key held OR selection-box selecting
+        // multiple nodes in one batch. In either case CCN must NOT activate
+        // and we must NOT force single-selection.
+        const isMultiSelect = shiftKeyRef.current || newSelections.length > 1;
         
         // Detect node selection — delay CCN activation to allow double-click
         // to cancel it and enter inline-edit mode instead.
-        const selectedChange = selectChanges.find(c => c.selected);
-        if (selectedChange) {
+        // Skip CCN entirely during multi-select operations.
+        const selectedChange = newSelections.length === 1 ? newSelections[0] : null;
+        if (selectedChange && !isMultiSelect) {
           // If a context menu is open, or a handle drag just ended, skip all
           // CCN timer scheduling for this selection event.
           const isCcnSuppressed = contextMenuOpenRef.current
@@ -602,6 +657,16 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
               }, DOUBLE_CLICK_DELAY);
             }
           }
+        } else if (isMultiSelect) {
+          // During multi-select, cancel any pending CCN selection and clear
+          // the current CCN so multi-selected nodes are just "selected",
+          // not styled as CCN.
+          if (pendingSelectionTimerRef.current) {
+            clearTimeout(pendingSelectionTimerRef.current);
+            pendingSelectionTimerRef.current = null;
+            pendingSelectionRef.current = null;
+          }
+          setSelectedNode(null);
         } else {
           // Check for deselection (all nodes deselected)
           const hasDeselect = selectChanges.some(c => !c.selected);
@@ -624,8 +689,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         if (isDragOperation) {
           // Filter out all selection changes during drag to preserve selection state
           filteredChanges = changes.filter((change) => change.type !== 'select');
+        } else if (isMultiSelect) {
+          // Multi-select mode: let React Flow handle selection naturally,
+          // do NOT force single selection.
+          filteredChanges = changes;
         } else {
-          // Not dragging - handle normal selection
+          // Not dragging, not multi-select — enforce single selection
           if (selectChanges.length > 0) {
             const selectChange = selectChanges.find(c => c.selected);
             if (selectChange) {
@@ -1013,13 +1082,62 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     // 2. Hit-test: any .react-flow__node under the mouse at the drop position
     //    (covers the case where React Flow's connection overlay captures the event
     //    even though the mouse is visually on top of a node — e.g. quick clicks)
-    const targetIsNode = event?.target?.closest?.('.react-flow__node');
-    const nodeUnderMouse = !targetIsNode
-      ? document.elementsFromPoint(clientX, clientY).find(
-          (el) => el.closest?.('.react-flow__node')
-        )
-      : true;
-    if (targetIsNode || nodeUnderMouse) return;
+    const targetNodeEl =
+      event?.target?.closest?.('.react-flow__node') ??
+      document
+        .elementsFromPoint(clientX, clientY)
+        .find((el) => el.closest?.('.react-flow__node'))
+        ?.closest?.('.react-flow__node');
+
+    if (targetNodeEl) {
+      // --- Story 009: Drop on existing node → create edge to that node ---
+      const targetNodeId = targetNodeEl.getAttribute('data-id');
+      if (!targetNodeId) return;
+
+      const sourceId = String(sourceNodeId);
+      const targetId = String(targetNodeId);
+
+      // AC-3 (story 009): Self-edge prevented
+      if (sourceId === targetId) return;
+
+      // AC-4 (story 009): Duplicate edge prevented — check both directions
+      if (edgesMap) {
+        for (const [, edge] of edgesMap.entries()) {
+          const eSrc = String(edge?.source_concept_uuid ?? '');
+          const eTgt = String(edge?.target_concept_uuid ?? '');
+          if (
+            (eSrc === sourceId && eTgt === targetId) ||
+            (eSrc === targetId && eTgt === sourceId)
+          ) {
+            return; // silently reject duplicate
+          }
+        }
+      }
+
+      const edgeId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+
+      // AC-1 (story 009): Create edge with '????' label
+      createEdge({
+        arrow_uuid: edgeId,
+        type_name: 'generic_arrow',
+        source_concept_uuid: sourceId,
+        target_concept_uuid: targetId,
+        label_forward: '????',
+        label_backward: '',
+        flipped_direction: false,
+        description: '',
+      });
+
+      // AC-2 (story 009): Edge label enters inline edit mode with "????" selected
+      setTimeout(() => {
+        setEditingEdgeId(edgeId);
+      }, 120);
+
+      return;
+    }
 
     // AC-1 (story 010): Drop on empty canvas → show TSM at drop position.
     const flowPos = screenToFlowPosition({ x: clientX, y: clientY });
@@ -1079,7 +1197,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       setTsmCurrentTypeName('unidentified_flying_concept');
       setTsmOpen(true);
     }, 80);
-  }, [screenToFlowPosition, createEntityAndEdge]);
+  }, [screenToFlowPosition, createEntityAndEdge, createEdge, edgesMap]);
 
   // Prevent self-connections (same source and target node).
   const isValidConnection = useCallback((connection) => {
@@ -1215,7 +1333,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     const frameId = window.requestAnimationFrame(() => {
       handleFcoseLayout({
         source: 'auto-seeded',
-        randomize: false,
+        // Seeded entities all start at position (0,0). fcose needs randomized
+        // initial positions to break that symmetry — with randomize:false it
+        // cannot separate identical points and collapses every node onto the
+        // y=x diagonal (heavy overlap). There are no meaningful starting
+        // positions to preserve here, so randomizing is strictly better.
+        randomize: true,
         onComplete: () => {
           layoutMeta.set(claimKey, {
             status: 'complete',
@@ -1234,19 +1357,6 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const handleClosePanel = useCallback(() => {
     setSelectedNode(null);
   }, []);
-
-  // Handle fit map button click - deselect nodes and hide panel
-  const handleFitMap = useCallback(() => {
-    // Deselect all nodes
-    setNodes(currentNodes =>
-      currentNodes.map(node => ({
-        ...node,
-        selected: false
-      }))
-    );
-    // Hide the editor panel
-    setSelectedNode(null);
-  }, [setNodes]);
 
   // --- Context menu action handlers ---
 
@@ -1292,51 +1402,59 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     setContextMenu(null);
   }, []);
 
-  // Fit Map — reuse existing handleFitMap which deselects + hides panel
+  // --- Command layer: dispatch function for executing commands ---
+  const { dispatch } = useCommandDispatch({
+    selectedNode,
+    nodes,
+    edges: normalizedGraphEdges,
+    editingEdgeId,
+    contextMenuOpen: Boolean(contextMenu),
+    tsmOpen,
+    detailPanelWidth,
+    schema,
+    deleteEntity,
+    deleteEntities,
+    deleteEdge,
+    createEntity,
+    createEdge,
+    createEntityAndEdge,
+    updateEntityField,
+    updateEdgeField,
+    updateEntityPosition,
+    syncAllPositions,
+    edgesMap,
+    entitiesMap,
+    setNodes,
+    setViewport,
+    getViewport,
+    fitView,
+    screenToFlowPosition,
+    setSelectedNode,
+    setEditingEdgeId,
+    setContextMenu,
+    contextMenuOpenRef,
+    setTsmOpen,
+    handleFcoseLayout,
+  });
+
+  // --- Context menu action handlers (delegating to command layer) ---
+
+  // Fit Map — dispatch through command layer for structural separation
   const handleContextFitMap = useCallback(() => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    handleFitMap();
-    fitView({ padding: 0.1, duration: 500 });
-  }, [handleFitMap, fitView]);
+    dispatch(CMD_VIEW_FIT_MAP);
+  }, [dispatch]);
 
-  // Zoom to 100% — centre on CCN if present, else viewport centre
-  const NODE_WIDTH = 160;
-  const NODE_HEIGHT = 80;
+  // Zoom to 100% — dispatch through command layer
   const handleContextZoomTo100 = useCallback(() => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    const ww = window.innerWidth;
-    const wh = window.innerHeight;
-
-    if (selectedNode) {
-      // Query actual panel width from DOM
-      const panelEl = document.querySelector('[data-testid="detail-panel"]');
-      const panelRightEdge = panelEl
-        ? panelEl.getBoundingClientRect().right
-        : 0;
-      const graphCenterX = (panelRightEdge + ww) / 2;
-      const graphCenterY = wh / 2;
-
-      const nodeX = selectedNode.position.x + NODE_WIDTH / 2;
-      const nodeY = selectedNode.position.y + NODE_HEIGHT / 2;
-      setViewport(
-        { x: graphCenterX - nodeX, y: graphCenterY - nodeY, zoom: 1 },
-        { duration: 500 },
-      );
-    } else {
-      // No CCN, no panel — centre on current viewport centre (full window)
-      const currentVp = getViewport();
-      const viewportCenterX = (ww / 2 - currentVp.x) / currentVp.zoom;
-      const viewportCenterY = (wh / 2 - currentVp.y) / currentVp.zoom;
-      setViewport(
-        { x: ww / 2 - viewportCenterX, y: wh / 2 - viewportCenterY, zoom: 1 },
-        { duration: 500 },
-      );
-    }
-  }, [getViewport, setViewport, selectedNode]);
+    dispatch(CMD_VIEW_ZOOM_TO_100);
+  }, [dispatch]);
 
   // Context menu → Add Concept: create UFC node immediately, then open TSM
+  // (Not migrated to command layer — involves complex TSM interaction state)
   const handleContextAddNode = useCallback((flowPosition) => {
     // Capture screen-space position from the context menu before closing it
     const screenPos = contextMenu?.position ?? { x: 0, y: 0 };
@@ -1358,9 +1476,10 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const handleContextEditTitle = useCallback((nodeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId } }));
-  }, []);
+    dispatch(CMD_NODE_START_RENAME, { nodeId });
+  }, [dispatch]);
 
+  // Change Type — not migrated to command layer (involves TSM interaction state)
   const handleContextChangeType = useCallback((nodeId) => {
     const screenPos = contextMenu?.position ?? { x: 0, y: 0 };
     contextMenuOpenRef.current = false;
@@ -1385,39 +1504,33 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const handleContextDeleteNode = useCallback((nodeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-
-    // AC-4: If the deleted node is the CCN, close the editor panel and clear CCN
-    if (selectedNode && String(selectedNode.id) === String(nodeId)) {
-      // Cancel any pending CCN selection timer
-      if (pendingSelectionTimerRef.current) {
-        clearTimeout(pendingSelectionTimerRef.current);
-        pendingSelectionTimerRef.current = null;
-        pendingSelectionRef.current = null;
-      }
-      setSelectedNode(null);
+    // Cancel any pending CCN selection timer
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
     }
-
-    // AC-1 + AC-2 + AC-6: Atomically delete entity and cascade-delete connected edges
-    deleteEntity(nodeId);
-  }, [selectedNode, deleteEntity]);
+    // Delegate to command layer (handles CCN clearing + cascade deletion)
+    dispatch(CMD_NODE_DELETE, { nodeId });
+  }, [dispatch]);
 
   const handleContextEditLabel = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    setEditingEdgeId(String(edgeId));
-  }, []);
+    dispatch(CMD_EDGE_START_EDIT_LABEL, { edgeId });
+  }, [dispatch]);
 
   const handleContextFlipDirection = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    console.log('[context-menu] Flip Direction for relation', edgeId);
-  }, []);
+    dispatch(CMD_EDGE_FLIP_DIRECTION, { edgeId });
+  }, [dispatch]);
 
   const handleContextDeleteEdge = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    console.log('[context-menu] Delete Relation', edgeId);
-  }, []);
+    dispatch(CMD_EDGE_DELETE, { edgeId });
+  }, [dispatch]);
 
   // Handle wiki link clicks - select node by title
   const handleWikiLinkClick = useCallback((linkText) => {
@@ -1543,13 +1656,14 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
             viewport={getViewport()}
             fieldToHighlight={fieldToHighlight}
             onHighlightComplete={handleHighlightComplete}
+            onPanelWidthChange={setDetailPanelWidth}
           />
         )}
 
         {/* Floating Button Bar - positioned over the graph area (right half) */}
         <FloatingButtonBar
           onFcoseLayout={() => handleFcoseLayout({ source: 'cleanup-button' })}
-          onFitMap={handleFitMap}
+          dispatch={dispatch}
           teamSlug={teamSlug}
           onSwitchTeam={onSwitchTeam}
           onLogout={onLogout}

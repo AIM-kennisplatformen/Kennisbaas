@@ -4,11 +4,11 @@
 
 ## 1. General Editing Model
 
-All editable text fields (node titles, edge labels, the concept title in the editor panel, wiki text) persist changes to the Y.js document **immediately** as the user types. There is no explicit "commit" or "save" action. Consequently:
+All editable text fields (node titles, edge labels, the concept title in the editor panel, wiki text) persist changes to the Y.js document **immediately** as the user types. There is no explicit "commit" or "save" action. To support revert-on-Escape, the client stores the field's value locally **at the moment the field receives keyboard focus**; this stored value is the revert target. Editing then propagates each keystroke to Y.js immediately. Consequently:
 
-- **Enter / Return**: stops editing and keeps the current value (which is already persisted). The field exits edit mode.
-- **Tab**: stops editing, keeps the current value, and returns keyboard focus to the canvas.
-- **Escape**: reverts the field to the value it had **at the moment the field received keyboard focus**, even if other users changed the value in the meantime. The field exits edit mode. (Exception: see §4 for Escape behaviour inside the wiki text editor and the concept title in the editor panel.)
+- **Enter / Return**: stops editing and keeps the current value (which is already persisted). The field exits edit mode. (Exception: in the concept title in the editor panel, Enter moves keyboard focus to the **start of the wiki page editor** instead of returning focus to the canvas — see §4.)
+- **Tab**: stops editing, keeps the current value, and returns keyboard focus to the canvas. (Exception: during the initial edge-and-node creation flow, Tab moves focus from the edge label to the new node title — see §7.3.)
+- **Escape**: reverts the field to the value stored when the field received keyboard focus, even if other users changed the value in the meantime. The field exits edit mode. This revert behaviour applies identically to node titles, edge labels, and the concept title. (Exception: see §4 for Escape behaviour inside the wiki text editor.)
 - **Click away** (clicking outside the field): stops editing and keeps the current value.
 
 Inline edit controls must not accidentally drag nodes or pan the canvas.
@@ -58,7 +58,7 @@ Edges have a `flipped_direction` boolean attribute (must be added to the databas
 | Shortcut                | Action                                                          |
 | ----------------------- | --------------------------------------------------------------- |
 | Delete / Backspace      | Delete selected node(s) and their attached edges                |
-| Double-click canvas     | Show TSM at click position; create node of chosen type (see §6) |
+| Double-click canvas     | Identical to right-click → "Add Node": create a UFC node at the click position, then show the TSM (see §8.1) |
 | Double-click node title | Bring node title into edit mode                                 |
 | Double-click edge label | Bring edge label into edit mode                                 |
 | Escape                  | Context-dependent — see below                                   |
@@ -78,7 +78,9 @@ Escape behaviour depends on the current focus context:
 | Selected nodes (no edit active)     | Deselect all nodes                                                    |
 
 
-> **Design note**: The wiki editor commits on Escape while the concept title reverts on Escape. This inconsistency was considered during the UX audit. The alternatives were judged to be worse, so this behaviour is kept intentionally.
+> **Design note**: The wiki editor commits on Escape while the concept title reverts on Escape. This inconsistency was considered during the UX audit. The alternatives were judged to be worse, so this behaviour is kept intentionally and need not be revisited.
+
+In the concept title field, **Enter** moves keyboard focus to the **start of the wiki page editor** (rather than returning focus to the canvas as it does for inline canvas edits). The revert-on-Escape behaviour of the concept title is identical to that of inline node-title and edge-label editing: on focus the value is stored locally, edits propagate to Y.js immediately, and Escape restores the stored value.
 
 ---
 
@@ -145,7 +147,11 @@ A right-click context menu with target-dependent options:
 
 ### 8.1 Add Node
 
-Shows the TSM, then keyboard focus goes to the node title ("????") in edit mode. (No edge is created in this flow, so focus goes directly to the node title per §7.4.)
+Creates a node immediately as a **UFC** (Unidentified Flying Concept) at the click position, then shows the TSM anchored to that position so the user can optionally refine the type. Selecting a type in the TSM updates the new node's type; dismissing the TSM (Escape / click-away) leaves it as a UFC (per §6 and C-4). After the TSM resolves, keyboard focus goes to the node title ("????") in edit mode. (No edge is created in this flow, so focus goes directly to the node title per §7.4.)
+
+A UFC is a valid, untyped node in the graph. There is no requirement that every node have a domain type; UFC nodes simply appear in the "unfinished" todo list (see §12).
+
+Double-clicking on empty canvas (§4) is identical to this flow.
 
 ### 8.2 Change Type
 
@@ -167,7 +173,8 @@ Deleting a node requires no confirmation. The following cascade occurs:
 2. Wiki links in other nodes that reference the deleted node become "broken" per the repair mechanism in §10.
 3. The node is removed from the "unfinished" todo list.
 4. If the deleted node is the CCN, the editor panel closes and no CCN is selected.
-5. A concept with broken wiki links is considered "unfinished" (see §12).
+5. A concept with broken wiki links is considered "unfinished" (see §12). Each broken link is itself added to the todo list.
+6. A toast notification appears: "Deleted *[node title]* and N edges. Undo?". Undo for graph operations is not yet implemented (§17), so the toast initially serves as a confirmation receipt; the "Undo" action can be wired up later.
 
 ### 8.5 Delete Edge
 
@@ -297,7 +304,7 @@ If a user starts dragging a node, the client tries to acquire a lock on the node
 
 ### 16.2 Concurrent Edge Creation
 
-Two users may simultaneously try to create an edge between the same pair of nodes. Since only one edge is allowed between any two nodes (§3.5), a Y.js-level deduplication mechanism is used: an `observe` handler on the edges map checks for duplicates after every remote update and removes the later-timestamped duplicate. The losing user sees their new edge disappear with a brief visual indication.
+Two users may simultaneously try to create an edge between the same pair of nodes. Since only one edge is allowed between any two nodes (§3.5), uniqueness is enforced **server-side**: the hocuspocus server (e.g. in an `onStoreDocument` handler or a Y.js `afterTransaction` hook) detects duplicate edges between the same source/target pair and removes the later-timestamped duplicate from the Y.Doc before broadcasting. Both clients then receive the correction seamlessly. The losing user sees their new edge disappear with a brief visual indication.
 
 ---
 

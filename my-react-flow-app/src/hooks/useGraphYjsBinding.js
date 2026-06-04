@@ -35,6 +35,8 @@ function normalizeEdgeRecord(key, edgeData) {
     arrow_uuid: String(edgeData.arrow_uuid ?? key),
     source_concept_uuid: String(edgeData.source_concept_uuid ?? ''),
     target_concept_uuid: String(edgeData.target_concept_uuid ?? ''),
+    label_forward: edgeData.label_forward ?? '',
+    label_backward: edgeData.label_backward ?? '',
     flipped_direction: edgeData.flipped_direction ?? false,
   };
 }
@@ -378,27 +380,32 @@ export function useGraphYjsBinding(ydoc) {
   }, [ydoc, entitiesMap, entityIdsArray]);
 
   /**
-   * Delete an entity and cascade-delete all connected edges.
+   * Delete one or more entities and cascade-delete all connected edges.
    *
    * The entire cascade executes within a single Y.js transaction so all
    * collaborators receive the deletion atomically (story 012, AC-6).
-   *
-   * Cascade order (UX spec §8.4):
-   * 1. Delete all edges where source or target matches the entity.
-   * 2. Delete the entity from entitiesMap.
-   * 3. Remove the entity ID from entityIdsArray.
    */
-  const deleteEntity = useCallback((entityId) => {
+  const deleteEntities = useCallback((entityIds) => {
     if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
-    const normalizedId = String(entityId);
+    const normalizedIds = [...new Set(
+      (Array.isArray(entityIds) ? entityIds : [entityIds])
+        .map((id) => String(id))
+        .filter((id) => id.length > 0),
+    )];
+
+    if (normalizedIds.length === 0) {
+      return;
+    }
+
+    const idsToDelete = new Set(normalizedIds);
 
     ydoc.transact(() => {
       // 1. Cascade-delete connected edges
       const edgeKeysToDelete = [];
       for (const [key, edge] of edgesMap.entries()) {
         if (
-          String(edge?.source_concept_uuid ?? '') === normalizedId ||
-          String(edge?.target_concept_uuid ?? '') === normalizedId
+          idsToDelete.has(String(edge?.source_concept_uuid ?? '')) ||
+          idsToDelete.has(String(edge?.target_concept_uuid ?? ''))
         ) {
           edgeKeysToDelete.push(key);
         }
@@ -408,16 +415,31 @@ export function useGraphYjsBinding(ydoc) {
       }
 
       // 2. Delete entity data
-      entitiesMap.delete(normalizedId);
+      for (const entityId of idsToDelete) {
+        entitiesMap.delete(entityId);
+      }
 
       // 3. Remove from ID array
-      const ids = entityIdsArray.toArray().map((id) => String(id));
-      const idx = ids.indexOf(normalizedId);
-      if (idx !== -1) {
-        entityIdsArray.delete(idx, 1);
+      const remainingIds = entityIdsArray
+        .toArray()
+        .map((id) => String(id))
+        .filter((id) => !idsToDelete.has(id));
+
+      if (remainingIds.length !== entityIdsArray.length) {
+        entityIdsArray.delete(0, entityIdsArray.length);
+        if (remainingIds.length > 0) {
+          entityIdsArray.push(remainingIds);
+        }
       }
     });
   }, [ydoc, entitiesMap, entityIdsArray, edgesMap]);
+
+  /**
+   * Delete a single entity and cascade-delete connected edges.
+   */
+  const deleteEntity = useCallback((entityId) => {
+    deleteEntities([entityId]);
+  }, [deleteEntities]);
 
   /**
    * Create a new edge.
@@ -485,6 +507,7 @@ export function useGraphYjsBinding(ydoc) {
     syncAllPositions,
     createEntity,
     deleteEntity,
+    deleteEntities,
 
     // Edge operations
     createEdge,

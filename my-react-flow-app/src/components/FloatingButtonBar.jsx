@@ -1,5 +1,9 @@
-import { useReactFlow } from '@xyflow/react';
 import { Button } from './ui/button';
+import {
+  CMD_VIEW_FIT_MAP,
+  CMD_NAV_DESELECT_ALL,
+  CMD_NAV_CLOSE_DETAIL_PANEL,
+} from '../commands';
 import {
   Menubar,
   MenubarContent,
@@ -16,29 +20,22 @@ import { ArrowLeftRight, ChevronDown, LogOut, Maximize, Sparkles } from 'lucide-
  */
 export function FloatingButtonBar({
   onFcoseLayout,
-  onFitMap,
+  dispatch,
   teamSlug,
   onSwitchTeam,
   onLogout,
   presence = null,
   isAnimating = false,
 }) {
-  const { fitView } = useReactFlow();
-
   const handleFitMap = () => {
-    // First deselect nodes and close panel via callback
-    if (onFitMap) {
-      onFitMap();
-    }
-    // Then fit the view
-    fitView({ padding: 0.1, duration: 500 });
+    dispatch(CMD_VIEW_FIT_MAP);
   };
 
   const handleCleanupLayout = () => {
-    if (onFitMap) {
-      onFitMap();
-    }
-
+    // Deselect + close panel (same prep as Fit Map, but without fitView —
+    // the fcose layout algorithm handles its own viewport animation)
+    dispatch(CMD_NAV_DESELECT_ALL);
+    dispatch(CMD_NAV_CLOSE_DETAIL_PANEL);
     onFcoseLayout?.();
   };
 

@@ -28,7 +28,7 @@ This directory contains 30 user stories covering phases 7, 8, and 9 of the colla
 | 014 | [014-edge-direction-model-and-rendering.md](014-edge-direction-model-and-rendering.md) | Edge Direction Model and Rendering | Render arrowhead and label based on flipped_direction boolean | 001 |
 | 015 | [015-flip-direction-context-menu.md](015-flip-direction-context-menu.md) | Flip Direction via Context Menu | Toggle flipped_direction with automatic edit mode for empty inverse label | 005, 008, 014 |
 | 016 | [016-edge-deletion-with-cascade.md](016-edge-deletion-with-cascade.md) | Edge Deletion with Cascade | Delete edge marks wiki links as broken and updates unmentioned list | 005 |
-| 017 | [017-selection-model.md](017-selection-model.md) | Selection Model | Shift-drag selection box, Shift-click, batch move, batch delete | None |
+| 017 | [017-selection-model.md](017-selection-model.md) | Selection Model | Multi-select via Shift-click/drag, independent of CCN; batch move/delete; deselect via context menu | 012 |
 | 018 | [018-keyboard-shortcuts-and-escape.md](018-keyboard-shortcuts-and-escape.md) | Keyboard Shortcuts and Escape Behaviour | Delete key, context-dependent Escape, keyboard wiring | 004, 008, 012, 017 |
 | 019 | [019-node-drag-locking.md](019-node-drag-locking.md) | Node Drag Locking | Collaborative optimistic lock for node dragging via Y.js awareness | None |
 | 020 | [020-concurrent-edge-deduplication.md](020-concurrent-edge-deduplication.md) | Concurrent Edge Deduplication | Detect and remove duplicate edges created simultaneously by different users | 009 |

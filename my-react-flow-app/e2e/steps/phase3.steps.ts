@@ -77,6 +77,15 @@ async function fillRootEntryForm(page: Page, teamSlug: string, displayName = 'Ph
     logInfo('[phase3][diag] fillRootEntryForm using auth-screen branch');
     await page.getByTestId('auth-name-input').fill(displayName);
     await page.getByTestId('auth-team-input').fill(teamSlug);
+
+    // A schema must be selected when the team doesn't exist yet on a fresh DB,
+    // otherwise the backend rejects the login with 400 "Schema selection is
+    // required when creating a new team." and navigation never happens.
+    const schemaInput = page.getByTestId('auth-schema-input');
+    if (await schemaInput.isVisible().catch(() => false)) {
+      await schemaInput.selectOption('music');
+    }
+
     await page.getByTestId('auth-submit-button').click();
     logInfo(`[phase3][diag] fillRootEntryForm after auth submit url=${page.url()}`);
     return;

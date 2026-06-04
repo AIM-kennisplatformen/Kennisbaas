@@ -8,6 +8,11 @@ import { entityAtomFamily, allEntitiesAtom } from '../store/knowledgeGraphAtoms'
 import { isNodeUnfinished, validateNode } from '../utils/nodeValidation';
 import { getEntityColor } from '../utils/colorUtils';
 import { ensureUniqueLabel, formatTypeName } from '../utils/labelUtils';
+import {
+  getDefaultDetailPanelWidth,
+  getDetailPanelFrame,
+  getNodeCenterScreenPosition,
+} from '../utils/flowLayoutGeometry';
 import { useYjs } from '../contexts/YjsContext';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 
@@ -19,7 +24,8 @@ export function DetailPanel({
   nodePosition,
   viewport,
   fieldToHighlight,
-  onHighlightComplete
+  onHighlightComplete,
+  onPanelWidthChange,
 }) {
   const [isAnimating, setIsAnimating] = useState(true);
   const [highlightedField, setHighlightedField] = useState(null);
@@ -39,7 +45,7 @@ export function DetailPanel({
   // Min/max constraints for panel resize
   const MIN_PANEL_WIDTH = 320;
   const getMaxPanelWidth = () => Math.round(window.innerWidth * 0.75);
-  const getDefaultPanelWidth = () => window.innerWidth / 2 - 56; // matches calc(50% - 3.5rem)
+  const getDefaultPanelWidth = () => getDefaultDetailPanelWidth(window.innerWidth);
 
   // Y.js operations - writes go through Y.js, which syncs to Jotai
   const { updateEntityField } = useYjs();
@@ -190,29 +196,32 @@ export function DetailPanel({
     setIsTitleEditing(false);
   }, [nodeId]);
 
+  useEffect(() => {
+    onPanelWidthChange?.(panelWidth);
+  }, [onPanelWidthChange, panelWidth]);
+
+  useEffect(() => {
+    return () => {
+      onPanelWidthChange?.(null);
+    };
+  }, [onPanelWidthChange]);
+
   if (!nodeTitle || !entity) return null;
 
   // Calculate initial position based on node's screen position BEFORE viewport animation
   const getInitialStyle = () => {
     if (!nodePosition || !viewport || !isAnimating) return {};
     
-    // Convert node world coordinates to screen coordinates using CURRENT viewport
-    // Formula: screenPos = (worldPos + nodeSize/2) * zoom + viewportPos
-    const nodeScreenX = (nodePosition.x + 80) * viewport.zoom + viewport.x; // +80 for node width/2
-    const nodeScreenY = (nodePosition.y + 40) * viewport.zoom + viewport.y; // +40 for node height/2
-    
-    // Calculate panel's normal center position (before transform)
-    const finalPanelLeft = 24; // left-6 = 1.5rem = 24px
-    const finalPanelTop = 32; // top-8 = 2rem = 32px
-    const currentPanelWidth = panelWidth || getDefaultPanelWidth();
-    const finalPanelHeight = window.innerHeight - 64; // bottom-8 to top-8
-    
-    const panelCenterX = finalPanelLeft + currentPanelWidth / 2;
-    const panelCenterY = finalPanelTop + finalPanelHeight / 2;
+    const nodeScreenPosition = getNodeCenterScreenPosition(nodePosition, viewport);
+    const panelFrame = getDetailPanelFrame({
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      panelWidth,
+    });
     
     // Calculate translation needed to move panel center to node's current screen position
-    const translateX = nodeScreenX - panelCenterX;
-    const translateY = nodeScreenY - panelCenterY;
+    const translateX = nodeScreenPosition.x - panelFrame.centerX;
+    const translateY = nodeScreenPosition.y - panelFrame.centerY;
     
     return {
       transform: `translate(${translateX}px, ${translateY}px) scale(0.05)`,
@@ -238,7 +247,7 @@ export function DetailPanel({
       className={`@container absolute left-6 top-8 bottom-8 rounded-lg flex flex-col overflow-hidden z-10 ${isDragging ? '' : 'transition-all duration-500 ease-out'}`}
       style={{
         ...initialStyle,
-        width: panelWidth ? `${panelWidth}px` : 'calc(50% - 3.5rem)',
+        width: `${panelWidth ?? getDefaultPanelWidth()}px`,
         backgroundColor: 'rgba(243, 239, 232, 0.92)',
         boxShadow: '0 8px 30px rgba(0, 0, 0, 0.12), -4px 0 16px rgba(0, 0, 0, 0.06), 4px 0 16px rgba(0, 0, 0, 0.06)',
       }}
