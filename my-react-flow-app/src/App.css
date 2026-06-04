@@ -319,6 +319,115 @@
   font-weight: 700;
 }
 
+/* === "Overige relaties" unmentioned list (rich-text-editing block 6, §10) === */
+.unmentioned-relations {
+  /* Large bottom margin clears the AttributeForm overlay (absolute, bottom),
+     matching the editor's pb-52 so the items are scrollable above it. */
+  margin: 8px 32px 240px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(107, 94, 84, 0.2);
+}
+
+.unmentioned-heading {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #6b5e54;
+  margin-bottom: 8px;
+}
+
+.unmentioned-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.unmentioned-item {
+  padding: 3px 10px;
+  border: 1px solid rgba(107, 94, 84, 0.35);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+  color: #4a4038;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.unmentioned-item:hover {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+/* === Broken / orphaned wiki links (rich-text-editing block 5, §9.2) === */
+.wiki-link[data-link-status="orphaned"],
+.wiki-link[data-link-status="broken"] {
+  text-decoration: line-through;
+}
+
+.wiki-link[data-link-status="broken"] {
+  color: #8a8f99 !important;
+  background-color: rgba(138, 143, 153, 0.12) !important;
+  opacity: 0.85;
+}
+
+.wiki-link[data-link-status="orphaned"]::after,
+.wiki-link[data-link-status="broken"]::after {
+  content: " \26A0\FE0F"; /* ⚠️ */
+  font-size: 0.82em;
+  text-decoration: none;
+  display: inline-block;
+}
+
+/* === Link-edit popover (rich-text-editing block 4) === */
+.link-edit-popover {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: rgba(26, 26, 46, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  z-index: 1300;
+  color: #e0e0e0;
+  font-size: 13px;
+  pointer-events: auto;
+  white-space: nowrap;
+  animation: wiki-link-hover-fade-in 120ms ease-out;
+}
+
+.link-edit-target {
+  font-weight: 500;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.link-edit-url-input {
+  min-width: 180px;
+  padding: 3px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e0e0e0;
+  font-size: 12px;
+  outline: none;
+}
+
+.link-edit-action {
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #8bb4ff;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.link-edit-action:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
 /* === Inline Edge Label Input (story 008) === */
 .inline-edge-label-input {
   min-width: 80px;

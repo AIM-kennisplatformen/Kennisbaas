@@ -20,6 +20,7 @@ import {
 } from 'lexical';
 import { ClickableLinkPlugin } from '@lexical/react/LexicalClickableLinkPlugin';
 import { ListPlugin } from '@lexical/react/LexicalListPlugin';
+import { LinkPlugin } from '@lexical/react/LexicalLinkPlugin';
 import {
   createBindingV2__EXPERIMENTAL,
   syncCursorPositions,
@@ -35,6 +36,9 @@ import { WikiLinkHoverPlugin } from '../plugins/WikiLinkHoverPlugin';
 import { FloatingToolbarPlugin } from '../plugins/FloatingToolbarPlugin';
 import { KeyboardShortcutPlugin } from '../plugins/KeyboardShortcutPlugin';
 import { WikiLinkAutocompletePlugin } from '../plugins/WikiLinkAutocompletePlugin';
+import { LinkEditPlugin } from '../plugins/LinkEditPlugin';
+import { WikiLinkStatusPlugin } from '../plugins/WikiLinkStatusPlugin';
+import { WikiInsertBridge } from '../plugins/UnmentionedRelationsPlugin';
 import * as Y from 'yjs';
 
 const EDITOR_NODES = [
@@ -485,7 +489,10 @@ function CollaborativeMarkdownEditor({
   markdown = '',
   onWikiLinkClick,
   onCreateConceptFromWiki,
+  onRecreateRelation,
   entities = [],
+  edges = [],
+  wikiInsertApiRef,
   isUnfinished = false,
 }) {
   const yjsContext = useOptionalYjsContext();
@@ -634,13 +641,16 @@ function CollaborativeMarkdownEditor({
           <WhitespaceAwarePlaceholder text="Enter wiki text..." />
         </div>
         <ListPlugin />
+        <LinkPlugin />
         <MarkdownShortcutPlugin transformers={WIKI_MARKDOWN_SHORTCUTS} />
         <WikiLinkAutocompletePlugin entities={entities} onCreateConcept={onCreateConceptFromWiki} />
         <KeyboardShortcutPlugin />
         <FloatingToolbarPlugin />
+        <LinkEditPlugin onWikiLinkClick={onWikiLinkClick} onRecreateRelation={onRecreateRelation} />
         <ClickableLinkPlugin />
         {onWikiLinkClick && <LinkClickPlugin onLinkClick={onWikiLinkClick} interceptWikiLinks={false} />}
         <WikiLinkColorPlugin entities={entities} />
+        <WikiLinkStatusPlugin entities={entities} edges={edges} ccnId={normalizedEntityId} />
         {onWikiLinkClick && <WikiLinkHoverPlugin onWikiLinkClick={onWikiLinkClick} />}
         <WikiCollaborationBridge
           entityId={normalizedEntityId}
@@ -651,6 +661,7 @@ function CollaborativeMarkdownEditor({
           username={localUserName}
           cursorColor={localUserColor}
         />
+        <WikiInsertBridge apiRef={wikiInsertApiRef} />
       </div>
     </LexicalComposer>
   );
@@ -660,7 +671,10 @@ export function MarkdownEditor({
   entityId = null,
   onWikiLinkClick,
   onCreateConceptFromWiki,
+  onRecreateRelation,
   entities = [],
+  edges = [],
+  wikiInsertApiRef,
   isUnfinished = false,
 }) {
   const yjsContext = useOptionalYjsContext();
@@ -682,7 +696,10 @@ export function MarkdownEditor({
       entityId={normalizedEntityId}
       onWikiLinkClick={onWikiLinkClick}
       onCreateConceptFromWiki={onCreateConceptFromWiki}
+      onRecreateRelation={onRecreateRelation}
       entities={entities}
+      edges={edges}
+      wikiInsertApiRef={wikiInsertApiRef}
       isUnfinished={isUnfinished}
     />
   );

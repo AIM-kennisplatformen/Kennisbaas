@@ -1633,6 +1633,27 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     return { uuid: newUuid, title };
   }, [selectedNode, createEntityAndEdge, flowToScreenPosition]);
 
+  // Repair an orphaned wiki link (§9.3): recreate the missing edge from the
+  // current concept (CCN) to the link's target, with the placeholder label.
+  const handleRecreateRelation = useCallback((targetId) => {
+    if (!targetId || !selectedNode) {
+      return;
+    }
+    const edgeUuid = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+      ? crypto.randomUUID()
+      : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+    createEdge({
+      arrow_uuid: edgeUuid,
+      type_name: 'generic_arrow',
+      source_concept_uuid: String(selectedNode.id),
+      target_concept_uuid: String(targetId),
+      label_forward: '????',
+      label_backward: '',
+      flipped_direction: false,
+      description: '',
+    });
+  }, [selectedNode, createEdge]);
+
   // Handle todo item clicks - select node and highlight field
   const handleTodoSelect = useCallback((nodeId, fieldName) => {
     const targetNode = nodes.find(n => n.id === String(nodeId));
@@ -1713,6 +1734,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
             onClose={handleClosePanel}
             onWikiLinkClick={handleWikiLinkClick}
             onCreateConceptFromWiki={handleCreateConceptFromWiki}
+            onRecreateRelation={handleRecreateRelation}
             nodeId={selectedNode.id}
             nodePosition={selectedNode.position}
             viewport={getViewport()}

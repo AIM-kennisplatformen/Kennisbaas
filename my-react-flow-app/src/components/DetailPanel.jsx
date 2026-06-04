@@ -3,8 +3,9 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { X } from 'lucide-react';
 import { useAtomValue } from 'jotai';
 import { MarkdownEditor } from './MarkdownEditor';
+import { UnmentionedRelations } from '../plugins/UnmentionedRelationsPlugin';
 import { AttributeForm } from './AttributeForm';
-import { entityAtomFamily, allEntitiesAtom } from '../store/knowledgeGraphAtoms';
+import { entityAtomFamily, allEntitiesAtom, edgesDataAtom } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished, validateNode } from '../utils/nodeValidation';
 import { getEntityColor } from '../utils/colorUtils';
 import { ensureUniqueLabel, formatTypeName } from '../utils/labelUtils';
@@ -21,6 +22,7 @@ export function DetailPanel({
   onClose,
   onWikiLinkClick,
   onCreateConceptFromWiki,
+  onRecreateRelation,
   nodeId,
   nodePosition,
   viewport,
@@ -42,6 +44,7 @@ export function DetailPanel({
   const fieldRefs = useRef({});
   const dragStartXRef = useRef(0);
   const dragStartWidthRef = useRef(0);
+  const wikiInsertApiRef = useRef(null); // editor bridge for the "Overige relaties" list
 
   // Min/max constraints for panel resize
   const MIN_PANEL_WIDTH = 320;
@@ -55,8 +58,9 @@ export function DetailPanel({
   // Jotai atoms - read-only subscription for fine-grained updates
   // Writes now go through Y.js (see handleAttributeUpdate below)
   const entity = useAtomValue(entityAtomFamily(String(nodeId)));
-  // All entities needed for MarkdownEditor wiki link resolution
+  // All entities + edges needed for MarkdownEditor wiki link resolution + status
   const entities = useAtomValue(allEntitiesAtom);
+  const edges = useAtomValue(edgesDataAtom);
 
   const entityType = entity?.type_name || 'nugget';
   const entityColor = getEntityColor(entityType, schema);
@@ -329,8 +333,17 @@ export function DetailPanel({
             entityId={nodeId}
             onWikiLinkClick={onWikiLinkClick}
             onCreateConceptFromWiki={onCreateConceptFromWiki}
+            onRecreateRelation={onRecreateRelation}
             entities={entities}
+            edges={edges}
+            wikiInsertApiRef={wikiInsertApiRef}
             isUnfinished={isNodeUnfinished(entity, schema)}
+          />
+          <UnmentionedRelations
+            entities={entities}
+            edges={edges}
+            ccnId={nodeId}
+            apiRef={wikiInsertApiRef}
           />
         </div>
 

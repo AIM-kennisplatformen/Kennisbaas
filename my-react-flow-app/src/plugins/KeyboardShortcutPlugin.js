@@ -1,6 +1,11 @@
 import { useEffect } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { COMMAND_PRIORITY_LOW, KEY_DOWN_COMMAND } from 'lexical';
+import {
+  $getSelection,
+  $isRangeSelection,
+  COMMAND_PRIORITY_LOW,
+  KEY_DOWN_COMMAND,
+} from 'lexical';
 import {
   toggleBulletList,
   toggleInlineFormat,
@@ -17,6 +22,7 @@ import {
  * the ones excluded by design.
  *
  * - Ctrl/Cmd+E            -> toggle inline code
+ * - Ctrl/Cmd+Shift+K      -> insert "[[" to open the internal wiki-link picker
  * - Ctrl/Cmd+Shift+7      -> toggle numbered list  (Google Docs convention)
  * - Ctrl/Cmd+Shift+8      -> toggle bulleted list  (Google Docs convention)
  * - Ctrl/Cmd+Shift+9      -> toggle blockquote      (Google Docs convention)
@@ -50,6 +56,19 @@ export function KeyboardShortcutPlugin() {
         if (!event.shiftKey && key === 'e') {
           event.preventDefault();
           toggleInlineFormat(editor, 'code');
+          return true;
+        }
+
+        // Internal wiki link: Ctrl/Cmd+Shift+K inserts "[[" to open the wiki
+        // autocomplete (Ctrl/Cmd+K is external links, handled by LinkEditPlugin).
+        if (event.shiftKey && key === 'k') {
+          event.preventDefault();
+          editor.update(() => {
+            const selection = $getSelection();
+            if ($isRangeSelection(selection)) {
+              selection.insertText('[[');
+            }
+          });
           return true;
         }
 
