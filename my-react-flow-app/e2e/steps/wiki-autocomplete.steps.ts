@@ -4,6 +4,10 @@ import { getYjsEntityByLabel } from '../support/yjs-helpers';
 
 const DEFAULT_TIMEOUT_MS = 15000;
 
+function getWikiEditor(page: Page): Locator {
+  return page.getByTestId('detail-panel').locator('[contenteditable="true"]').first();
+}
+
 function getAutocomplete(page: Page): Locator {
   return page.getByTestId('wiki-autocomplete');
 }
@@ -30,6 +34,19 @@ Then('the autocomplete should list {string}', async ({ page }, title: string) =>
 Then('the autocomplete should not list {string}', async ({ page }, title: string) => {
   await expect(getAutocomplete(page)).toBeVisible({ timeout: DEFAULT_TIMEOUT_MS });
   await expect(getOption(page, title)).toHaveCount(0);
+});
+
+When('I type {string} over the selection', async ({ page }, text: string) => {
+  // Type without moving the caret, so it replaces the current selection
+  // (the just-inserted, auto-selected wiki link display text).
+  await page.keyboard.type(text, { delay: 12 });
+  await page.waitForTimeout(200);
+});
+
+Then('the wiki link targeting {string} should display {string}', async ({ page }, target: string, display: string) => {
+  const link = getWikiEditor(page).locator(`.wiki-link[data-wiki-target="${target}"]`).first();
+  await expect(link).toBeVisible({ timeout: DEFAULT_TIMEOUT_MS });
+  await expect(link).toHaveText(display, { timeout: DEFAULT_TIMEOUT_MS });
 });
 
 When('I choose to create a new concept from the wiki autocomplete', async ({ page }) => {
