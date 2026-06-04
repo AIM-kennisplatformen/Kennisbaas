@@ -1,4 +1,4 @@
-import { ElementNode, $applyNodeReplacement, TextNode, $createTextNode } from 'lexical';
+import { ElementNode, $applyNodeReplacement, $createTextNode, $isRangeSelection } from 'lexical';
 
 export class WikiLinkNode extends ElementNode {
   /** The target page name (what to navigate to) */
@@ -173,6 +173,21 @@ export class WikiLinkNode extends ElementNode {
 
   canBeEmpty() {
     return false;
+  }
+
+  // Mirrors LinkNode: lets the display text be edited/replaced in place without
+  // Lexical extracting the child out of (and deleting) the inline link node.
+  extractWithChild(child, selection) {
+    if (!$isRangeSelection(selection)) {
+      return false;
+    }
+    const anchorNode = selection.anchor.getNode();
+    const focusNode = selection.focus.getNode();
+    return (
+      this.isParentOf(anchorNode) &&
+      this.isParentOf(focusNode) &&
+      selection.getTextContent().length > 0
+    );
   }
 
   // Getters

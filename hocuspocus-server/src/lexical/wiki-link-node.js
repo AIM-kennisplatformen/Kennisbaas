@@ -8,7 +8,7 @@
  * called in headless mode, so this is safe for server use.
  */
 
-import { ElementNode, $applyNodeReplacement, $createTextNode } from 'lexical';
+import { ElementNode, $applyNodeReplacement, $createTextNode, $isRangeSelection } from 'lexical';
 
 export class WikiLinkNode extends ElementNode {
   /** The target page name (what to navigate to) */
@@ -124,6 +124,19 @@ export class WikiLinkNode extends ElementNode {
 
   canBeEmpty() {
     return false;
+  }
+
+  extractWithChild(child, selection) {
+    if (!$isRangeSelection(selection)) {
+      return false;
+    }
+    const anchorNode = selection.anchor.getNode();
+    const focusNode = selection.focus.getNode();
+    return (
+      this.isParentOf(anchorNode) &&
+      this.isParentOf(focusNode) &&
+      selection.getTextContent().length > 0
+    );
   }
 
   getTarget() {
