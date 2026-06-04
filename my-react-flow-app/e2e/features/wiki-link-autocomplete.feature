@@ -24,3 +24,11 @@ Feature: Wiki link autocomplete ([[ menu)
     When I type "Related: [[" into the wiki editor by keystrokes
     Then the wiki link autocomplete should be visible
     And the autocomplete should not list "????"
+
+  @smoke
+  Scenario: "Create new" makes a concept + edge + wiki link from the wiki
+    When I type "Linked: [[Brand New Idea" into the wiki editor by keystrokes
+    And I choose to create a new concept from the wiki autocomplete
+    Then a wiki link for "Brand New Idea" should appear in the wiki editor
+    And a concept named "Brand New Idea" should exist in the graph
+    And an edge from "Luna Rivers" to "Brand New Idea" should exist

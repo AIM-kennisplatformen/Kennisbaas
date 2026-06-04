@@ -306,6 +306,19 @@
   color: #9aa3b2;
 }
 
+.wiki-autocomplete-create {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  margin-top: 2px;
+  color: #8bb4ff;
+}
+
+.wiki-autocomplete-plus {
+  flex: 0 0 auto;
+  width: 14px;
+  text-align: center;
+  font-weight: 700;
+}
+
 /* === Inline Edge Label Input (story 008) === */
 .inline-edge-label-input {
   min-width: 80px;

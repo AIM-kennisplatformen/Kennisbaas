@@ -484,6 +484,7 @@ function CollaborativeMarkdownEditor({
   entityId,
   markdown = '',
   onWikiLinkClick,
+  onCreateConceptFromWiki,
   entities = [],
   isUnfinished = false,
 }) {
@@ -634,7 +635,7 @@ function CollaborativeMarkdownEditor({
         </div>
         <ListPlugin />
         <MarkdownShortcutPlugin transformers={WIKI_MARKDOWN_SHORTCUTS} />
-        <WikiLinkAutocompletePlugin entities={entities} />
+        <WikiLinkAutocompletePlugin entities={entities} onCreateConcept={onCreateConceptFromWiki} />
         <KeyboardShortcutPlugin />
         <FloatingToolbarPlugin />
         <ClickableLinkPlugin />
@@ -658,6 +659,7 @@ function CollaborativeMarkdownEditor({
 export function MarkdownEditor({
   entityId = null,
   onWikiLinkClick,
+  onCreateConceptFromWiki,
   entities = [],
   isUnfinished = false,
 }) {
@@ -679,6 +681,7 @@ export function MarkdownEditor({
     <CollaborativeMarkdownEditor
       entityId={normalizedEntityId}
       onWikiLinkClick={onWikiLinkClick}
+      onCreateConceptFromWiki={onCreateConceptFromWiki}
       entities={entities}
       isUnfinished={isUnfinished}
     />

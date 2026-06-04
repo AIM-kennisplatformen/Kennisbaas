@@ -20,6 +20,7 @@ export function DetailPanel({
   nodeTitle,
   onClose,
   onWikiLinkClick,
+  onCreateConceptFromWiki,
   nodeId,
   nodePosition,
   viewport,
@@ -327,6 +328,7 @@ export function DetailPanel({
             key={nodeId}
             entityId={nodeId}
             onWikiLinkClick={onWikiLinkClick}
+            onCreateConceptFromWiki={onCreateConceptFromWiki}
             entities={entities}
             isUnfinished={isNodeUnfinished(entity, schema)}
           />

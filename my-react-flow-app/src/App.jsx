@@ -221,7 +221,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const pendingSelectionTimerRef = useRef(null);
   const contextMenuOpenRef = useRef(false);
   const DOUBLE_CLICK_DELAY = 250; // ms
-  const { setViewport, getViewport, updateNodeInternals, screenToFlowPosition, fitView } = useReactFlow();
+  const { setViewport, getViewport, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
   const { schema, getEntityStyle } = useSchemaDiscovery();
 
   // Y.js operations for syncing graph updates
@@ -1572,6 +1572,67 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     }
   }, [nodes, normalizedGraphEdges, selectedNode, getViewport, setViewport, setNodes]);
 
+  // "Create new..." from the wiki [[ autocomplete (§6.2.5): create a UFC node
+  // (label = title) + an edge from the current concept (CCN), placed south-east
+  // and marked unplaced, then open the TSM to pick its type. Returns the new
+  // node's id + title so the editor can insert a wiki link targeting it.
+  const handleCreateConceptFromWiki = useCallback((rawTitle) => {
+    const title = (rawTitle || '').trim();
+    if (!title || !selectedNode) {
+      return null;
+    }
+    const ccnId = String(selectedNode.id);
+    const ccnPos = selectedNode.position || { x: 0, y: 0 };
+    const nodePos = { x: ccnPos.x + 180, y: ccnPos.y + 120 }; // south-east of CCN
+    const makeId = (prefix) =>
+      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+        ? crypto.randomUUID()
+        : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+    const newUuid = makeId('entity');
+    const edgeUuid = makeId('edge');
+
+    createEntityAndEdge(
+      {
+        concept_uuid: newUuid,
+        type_name: 'unidentified_flying_concept',
+        label: title,
+        description: '',
+        position_x: nodePos.x,
+        position_y: nodePos.y,
+        has_wiki: false,
+        is_unplaced: true,
+      },
+      {
+        arrow_uuid: edgeUuid,
+        type_name: 'generic_arrow',
+        source_concept_uuid: ccnId,
+        target_concept_uuid: newUuid,
+        label_forward: '????',
+        label_backward: '',
+        flipped_direction: false,
+        description: '',
+      },
+    );
+
+    tsmEdgeCreationContextRef.current = {
+      sourceNodeId: ccnId,
+      dropFlowPosition: nodePos,
+      pendingNodeId: newUuid,
+      pendingEdgeId: edgeUuid,
+    };
+    setTimeout(() => {
+      const screen = typeof flowToScreenPosition === 'function'
+        ? flowToScreenPosition({ x: nodePos.x, y: nodePos.y })
+        : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      setTsmPosition({ x: screen.x, y: screen.y });
+      setTsmMode('creation');
+      setTsmCurrentTypeName('unidentified_flying_concept');
+      setTsmOpen(true);
+    }, 80);
+
+    return { uuid: newUuid, title };
+  }, [selectedNode, createEntityAndEdge, flowToScreenPosition]);
+
   // Handle todo item clicks - select node and highlight field
   const handleTodoSelect = useCallback((nodeId, fieldName) => {
     const targetNode = nodes.find(n => n.id === String(nodeId));
@@ -1651,6 +1712,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
             nodeTitle={getNodeTitle(selectedNode)}
             onClose={handleClosePanel}
             onWikiLinkClick={handleWikiLinkClick}
+            onCreateConceptFromWiki={handleCreateConceptFromWiki}
             nodeId={selectedNode.id}
             nodePosition={selectedNode.position}
             viewport={getViewport()}
