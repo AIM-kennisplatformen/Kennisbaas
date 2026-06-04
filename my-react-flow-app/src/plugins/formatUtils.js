@@ -68,19 +68,12 @@ export function $getSelectionBlockType() {
 export function readSelectionState() {
   const selection = $getSelection();
   if (!$isRangeSelection(selection)) {
-    return {
-      bold: false,
-      italic: false,
-      code: false,
-      highlight: false,
-      blockType: 'paragraph',
-    };
+    return { bold: false, italic: false, code: false, blockType: 'paragraph' };
   }
   return {
     bold: selection.hasFormat('bold'),
     italic: selection.hasFormat('italic'),
     code: selection.hasFormat('code'),
-    highlight: selection.hasFormat('highlight'),
     blockType: $getSelectionBlockType(),
   };
 }

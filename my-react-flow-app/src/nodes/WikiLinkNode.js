@@ -13,12 +13,24 @@ export class WikiLinkNode extends ElementNode {
   /** The resolved hex color for this entity type (set by transform) */
   __color;
 
-  constructor(target, displayText = null, entityType = null, key) {
+  /** Stable concept UUID of the target (resolved at runtime, survives renames) */
+  __targetId;
+
+  /** Target concept title at link-resolution time (display fallback) */
+  __targetTitle;
+
+  /** Link health: 'healthy' | 'orphaned' | 'broken' | null (set by status plugin) */
+  __linkStatus;
+
+  constructor(target, displayText = null, entityType = null, targetId = null, targetTitle = null, key) {
     super(key);
     this.__target = target;
     this.__displayText = displayText;
     this.__entityType = entityType;
     this.__color = null;
+    this.__targetId = targetId;
+    this.__targetTitle = targetTitle;
+    this.__linkStatus = null;
   }
 
   static getType() {
@@ -30,9 +42,12 @@ export class WikiLinkNode extends ElementNode {
       node.__target,
       node.__displayText,
       node.__entityType,
+      node.__targetId,
+      node.__targetTitle,
       node.__key
     );
     cloned.__color = node.__color;
+    cloned.__linkStatus = node.__linkStatus;
     return cloned;
   }
 
@@ -42,10 +57,19 @@ export class WikiLinkNode extends ElementNode {
     element.setAttribute('data-wiki-target', this.__target);
     element.setAttribute('role', 'link');
     element.setAttribute('tabindex', '0');
-    
+
     // Set entity type as data attribute for CSS styling
     if (this.__entityType) {
       element.setAttribute('data-entity-type', this.__entityType);
+    }
+
+    // Stable concept UUID (resolved at runtime); enables UUID-based navigation
+    // and link-status classification.
+    if (this.__targetId) {
+      element.setAttribute('data-entity-id', this.__targetId);
+    }
+    if (this.__linkStatus) {
+      element.setAttribute('data-link-status', this.__linkStatus);
     }
 
     // Apply resolved color as inline styles
@@ -67,6 +91,22 @@ export class WikiLinkNode extends ElementNode {
         dom.setAttribute('data-entity-type', this.__entityType);
       } else {
         dom.removeAttribute('data-entity-type');
+      }
+    }
+
+    if (prevNode.__targetId !== this.__targetId) {
+      if (this.__targetId) {
+        dom.setAttribute('data-entity-id', this.__targetId);
+      } else {
+        dom.removeAttribute('data-entity-id');
+      }
+    }
+
+    if (prevNode.__linkStatus !== this.__linkStatus) {
+      if (this.__linkStatus) {
+        dom.setAttribute('data-link-status', this.__linkStatus);
+      } else {
+        dom.removeAttribute('data-link-status');
       }
     }
 
@@ -152,6 +192,18 @@ export class WikiLinkNode extends ElementNode {
     return this.__color;
   }
 
+  getTargetId() {
+    return this.__targetId;
+  }
+
+  getTargetTitle() {
+    return this.__targetTitle;
+  }
+
+  getLinkStatus() {
+    return this.__linkStatus;
+  }
+
   // Setters (return new node following Lexical immutability)
   setTarget(target) {
     const self = this.getWritable();
@@ -177,15 +229,37 @@ export class WikiLinkNode extends ElementNode {
     return self;
   }
 
-  // Serialization for persistence
+  setTargetId(targetId) {
+    const self = this.getWritable();
+    self.__targetId = targetId;
+    return self;
+  }
+
+  setTargetTitle(targetTitle) {
+    const self = this.getWritable();
+    self.__targetTitle = targetTitle;
+    return self;
+  }
+
+  setLinkStatus(linkStatus) {
+    const self = this.getWritable();
+    self.__linkStatus = linkStatus;
+    return self;
+  }
+
+  // Serialization for persistence.
+  // version 2 adds targetId/targetTitle (hybrid UUID+title model, decision D-7).
+  // __color/__linkStatus are runtime-resolved and intentionally NOT persisted.
   exportJSON() {
     return {
       ...super.exportJSON(),
       type: 'wiki-link',
-      version: 1,
+      version: 2,
       target: this.__target,
       displayText: this.__displayText,
       entityType: this.__entityType,
+      targetId: this.__targetId,
+      targetTitle: this.__targetTitle,
     };
   }
 
@@ -196,6 +270,14 @@ export class WikiLinkNode extends ElementNode {
     );
     if (serializedNode.entityType) {
       node.setEntityType(serializedNode.entityType);
+    }
+    // Legacy (version 1) nodes have no targetId/targetTitle; they stay null and
+    // are re-resolved from the title at runtime by WikiLinkColorPlugin.
+    if (serializedNode.targetId) {
+      node.setTargetId(serializedNode.targetId);
+    }
+    if (serializedNode.targetTitle) {
+      node.setTargetTitle(serializedNode.targetTitle);
     }
     return node;
   }

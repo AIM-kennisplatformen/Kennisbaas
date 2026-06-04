@@ -4,7 +4,8 @@ import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $convertFromMarkdownString, TRANSFORMERS } from '@lexical/markdown';
+import { $convertFromMarkdownString, TRANSFORMERS, ORDERED_LIST, UNORDERED_LIST } from '@lexical/markdown';
+import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 import { ListItemNode, ListNode } from '@lexical/list';
 import { CodeNode } from '@lexical/code';
@@ -465,13 +466,18 @@ const createEditorTheme = (isUnfinished) => ({
     bold: 'font-bold',
     italic: 'italic',
     code: 'bg-gray-100 px-1 py-0.5 rounded font-mono text-sm',
-    highlight: 'bg-yellow-200 rounded px-0.5',
   },
   code: 'bg-gray-100 p-4 rounded font-mono text-sm block my-2',
 });
 
-// Combine transformers with wiki-link support
+// Combine transformers with wiki-link support (used for full markdown <-> editor
+// conversion on load/save).
 const TRANSFORMERS_WITH_WIKI = [...TRANSFORMERS, WIKI_LINK];
+
+// Live markdown input shortcuts are intentionally limited to ordered/unordered
+// lists and wiki links only (decision D-4) — headings, bold, etc. are NOT
+// auto-formatted from markdown syntax while typing.
+const WIKI_MARKDOWN_SHORTCUTS = [UNORDERED_LIST, ORDERED_LIST, WIKI_LINK];
 
 function CollaborativeMarkdownEditor({
   entityId,
@@ -626,6 +632,7 @@ function CollaborativeMarkdownEditor({
           <WhitespaceAwarePlaceholder text="Enter wiki text..." />
         </div>
         <ListPlugin />
+        <MarkdownShortcutPlugin transformers={WIKI_MARKDOWN_SHORTCUTS} />
         <KeyboardShortcutPlugin />
         <FloatingToolbarPlugin />
         <ClickableLinkPlugin />

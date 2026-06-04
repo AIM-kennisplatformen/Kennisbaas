@@ -17,7 +17,6 @@ import {
  * the ones excluded by design.
  *
  * - Ctrl/Cmd+E            -> toggle inline code
- * - Ctrl/Cmd+Shift+H      -> toggle highlight       (Lexical 0.45 format)
  * - Ctrl/Cmd+Shift+7      -> toggle numbered list  (Google Docs convention)
  * - Ctrl/Cmd+Shift+8      -> toggle bulleted list  (Google Docs convention)
  * - Ctrl/Cmd+Shift+9      -> toggle blockquote      (Google Docs convention)
@@ -51,13 +50,6 @@ export function KeyboardShortcutPlugin() {
         if (!event.shiftKey && key === 'e') {
           event.preventDefault();
           toggleInlineFormat(editor, 'code');
-          return true;
-        }
-
-        // Highlight: Ctrl/Cmd+Shift+H (Lexical 0.45 format).
-        if (event.shiftKey && key === 'h') {
-          event.preventDefault();
-          toggleInlineFormat(editor, 'highlight');
           return true;
         }
 

@@ -19,40 +19,64 @@ export function WikiLinkColorPlugin({ entities }) {
       return;
     }
 
-    // Create a lookup map for entity labels to types (case-insensitive)
-    const entityTypeMap = new Map();
+    // Lookups: by title (case-insensitive) and by stable concept UUID.
+    const entityByTitle = new Map();
+    const entityById = new Map();
     entities.forEach(entity => {
       if (entity.label) {
-        entityTypeMap.set(entity.label.toLowerCase(), entity.type_name);
+        entityByTitle.set(entity.label.toLowerCase(), entity);
+      }
+      if (entity.concept_uuid) {
+        entityById.set(String(entity.concept_uuid), entity);
       }
     });
 
     /**
-     * Resolve entity type and color for a wiki link target.
+     * Resolve a WikiLinkNode to an entity. Priority (decision D-7): the stable
+     * UUID (survives renames) first, then the title for legacy / freshly typed
+     * links that have not been UUID-resolved yet.
      */
-    function resolveTypeAndColor(target) {
-      const entityType = entityTypeMap.get(target.toLowerCase()) || null;
-      const color = entityType ? getEntityColor(entityType, schema) : null;
-      return { entityType, color };
+    function resolveEntity(node) {
+      const targetId = node.getTargetId?.();
+      if (targetId && entityById.has(String(targetId))) {
+        return entityById.get(String(targetId));
+      }
+      const target = node.getTarget();
+      if (target && entityByTitle.has(target.toLowerCase())) {
+        return entityByTitle.get(target.toLowerCase());
+      }
+      return null;
     }
 
     /**
-     * Apply resolved type and color to a WikiLinkNode if changed.
+     * Apply resolved type/color and UUID targeting to a WikiLinkNode if changed.
      */
     function applyToNode(node) {
       const target = node.getTarget();
       if (!target) return;
 
-      const { entityType, color } = resolveTypeAndColor(target);
+      const entity = resolveEntity(node);
+      const entityType = entity ? (entity.type_name ?? null) : null;
+      const color = entityType ? getEntityColor(entityType, schema) : null;
 
-      const currentType = node.getEntityType();
-      const currentColor = node.getColor();
-
-      if (entityType !== currentType) {
+      if (entityType !== node.getEntityType()) {
         node.setEntityType(entityType);
       }
-      if (color !== currentColor) {
+      if (color !== node.getColor()) {
         node.setColor(color);
+      }
+
+      // UUID targeting: set the stable id + self-heal the cached title. Only set
+      // when resolved — never clear a known targetId on a temporary miss, so a
+      // deleted concept's link can still be classified as broken (Block 5).
+      if (entity) {
+        const uuid = entity.concept_uuid ? String(entity.concept_uuid) : null;
+        if (uuid && uuid !== node.getTargetId()) {
+          node.setTargetId(uuid);
+        }
+        if (entity.label && entity.label !== node.getTargetTitle()) {
+          node.setTargetTitle(entity.label);
+        }
       }
     }
 

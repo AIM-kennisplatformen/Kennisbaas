@@ -148,8 +148,6 @@ async function hasAncestor(page: Page, text: string, kind: string): Promise<bool
             return tag === 'CODE' || /mono/i.test(style.fontFamily);
           case 'underline':
             return tag === 'U' || style.textDecorationLine.includes('underline');
-          case 'highlight':
-            return tag === 'MARK';
           case 'h1':
           case 'h2':
           case 'h3':
@@ -191,7 +189,6 @@ const SHORTCUTS: Record<string, string> = {
   'bullet-list': `${MOD}+Shift+Digit8`,
   'numbered-list': `${MOD}+Shift+Digit7`,
   quote: `${MOD}+Shift+Digit9`,
-  highlight: `${MOD}+Shift+h`,
   underline: `${MOD}+u`,
 };
 
@@ -293,10 +290,6 @@ Then('{string} should be italic in the wiki editor', async ({ page }, text: stri
 
 Then('{string} should be inline code in the wiki editor', async ({ page }, text: string) => {
   await expect.poll(async () => hasAncestor(page, text, 'code'), { timeout: 5000 }).toBe(true);
-});
-
-Then('{string} should be highlighted in the wiki editor', async ({ page }, text: string) => {
-  await expect.poll(async () => hasAncestor(page, text, 'highlight'), { timeout: 5000 }).toBe(true);
 });
 
 Then('{string} should not be underlined in the wiki editor', async ({ page }, text: string) => {

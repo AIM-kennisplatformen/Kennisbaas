@@ -102,20 +102,6 @@ Feature: Floating formatting toolbar
     And I press the "quote" formatting shortcut in the wiki editor
     Then "shortcut quote line" should be inside a blockquote in the wiki editor
 
-  @smoke
-  Scenario: Highlight button marks the selection (new in Lexical 0.45)
-    When I type "highlight this text" in the wiki editor
-    And I select "highlight this text" in the wiki editor
-    And I click the "highlight" toolbar button
-    Then "highlight this text" should be highlighted in the wiki editor
-    And the "highlight" toolbar button should be active
-
-  Scenario: Ctrl+Shift+H keyboard shortcut toggles highlight
-    When I type "shortcut highlight text" in the wiki editor
-    And I select "shortcut highlight text" in the wiki editor
-    And I press the "highlight" formatting shortcut in the wiki editor
-    Then "shortcut highlight text" should be highlighted in the wiki editor
-
   Scenario: Underline shortcut is disabled per design decision D-2
     When I type "no underline here" in the wiki editor
     And I select "no underline here" in the wiki editor

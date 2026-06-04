@@ -43,7 +43,6 @@ const HIDDEN_STATE = {
   bold: false,
   italic: false,
   code: false,
-  highlight: false,
   blockType: 'paragraph',
 };
 
@@ -260,17 +259,6 @@ export function FloatingToolbarPlugin() {
           onMouseDown={withPreservedSelection(() => toggleInlineFormat(editor, 'code'))}
         >
           <span className="floating-toolbar-icon" style={{ fontFamily: 'monospace' }}>{'</>'}</span>
-        </button>
-        <button
-          type="button"
-          data-testid="toolbar-highlight"
-          className={`floating-toolbar-button${state.highlight ? ' active' : ''}`}
-          aria-label="Highlight"
-          aria-pressed={state.highlight}
-          title="Highlight (Ctrl+Shift+H)"
-          onMouseDown={withPreservedSelection(() => toggleInlineFormat(editor, 'highlight'))}
-        >
-          <span className="floating-toolbar-icon floating-toolbar-highlight-icon">H</span>
         </button>
       </div>
 
