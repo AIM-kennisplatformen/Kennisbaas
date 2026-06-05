@@ -129,6 +129,94 @@
   border-color: rgba(255, 255, 255, 0.3);
 }
 
+.wiki-floating-toolbar {
+  background: rgba(26, 26, 46, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  color: #e5e7eb;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  z-index: 1100;
+  animation: wiki-link-hover-fade-in 120ms ease-out;
+  user-select: none;
+}
+
+.wiki-floating-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.wiki-floating-toolbar-divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 3px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.wiki-floating-toolbar-button {
+  min-width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #e5e7eb;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.wiki-floating-toolbar-button-wide {
+  min-width: 34px;
+}
+
+.wiki-floating-toolbar-button:hover:not(:disabled),
+.wiki-floating-toolbar-button[data-active='true'] {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.wiki-floating-toolbar-button:disabled {
+  color: rgba(229, 231, 235, 0.38);
+  cursor: not-allowed;
+}
+
+.wiki-floating-toolbar-select-label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.wiki-floating-toolbar-select {
+  height: 28px;
+  max-width: 104px;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5e7eb;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  outline: none;
+  padding: 0 7px;
+}
+
+.wiki-floating-toolbar-select:hover,
+.wiki-floating-toolbar-select:focus {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.wiki-floating-toolbar-select option {
+  color: #111827;
+}
+
 /* === Inline Edge Label Input (story 008) === */
 .inline-edge-label-input {
   min-width: 80px;

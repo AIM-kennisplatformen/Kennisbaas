@@ -32,7 +32,7 @@ function getSerializedRect(element) {
   };
 }
 
-export function WikiLinkHoverPlugin({ onWikiLinkClick }) {
+export function WikiLinkHoverPlugin({ onWikiLinkClick, suppressHover = false }) {
   const [editor] = useLexicalComposerContext();
   const [hoveredLink, setHoveredLink] = useState(null);
   const popupRef = useRef(null);
@@ -62,6 +62,11 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick }) {
   }, [clearHideTimeout]);
 
   const showPopup = useCallback((wikiLinkElement) => {
+    if (suppressHover) {
+      hidePopup();
+      return;
+    }
+
     if (!(wikiLinkElement instanceof HTMLElement)) {
       return;
     }
@@ -77,7 +82,7 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick }) {
       target,
       rect: getSerializedRect(wikiLinkElement),
     });
-  }, [clearHideTimeout]);
+  }, [clearHideTimeout, hidePopup, suppressHover]);
 
   const updatePopupPosition = useCallback(() => {
     const anchorElement = anchorElementRef.current;
@@ -105,6 +110,11 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick }) {
     }
 
     const handleMouseOver = (event) => {
+      if (suppressHover) {
+        hidePopup();
+        return;
+      }
+
       const wikiLinkElement = getWikiLinkElement(event.target);
 
       if (!wikiLinkElement) {
@@ -148,7 +158,13 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick }) {
       removeRootListener();
       clearHideTimeout();
     };
-  }, [clearHideTimeout, editor, onWikiLinkClick, scheduleHide, showPopup]);
+  }, [clearHideTimeout, editor, hidePopup, onWikiLinkClick, scheduleHide, showPopup, suppressHover]);
+
+  useEffect(() => {
+    if (suppressHover) {
+      hidePopup();
+    }
+  }, [hidePopup, suppressHover]);
 
   useEffect(() => {
     if (!hoveredLink) {

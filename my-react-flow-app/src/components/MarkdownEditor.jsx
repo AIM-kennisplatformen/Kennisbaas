@@ -3,8 +3,9 @@ import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
+import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $convertFromMarkdownString, TRANSFORMERS } from '@lexical/markdown';
+import { $convertFromMarkdownString, ORDERED_LIST, TRANSFORMERS, UNORDERED_LIST } from '@lexical/markdown';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 import { ListItemNode, ListNode } from '@lexical/list';
 import { CodeNode } from '@lexical/code';
@@ -28,6 +29,8 @@ import {
 import { useYjs } from '../contexts/YjsContext';
 import { WikiLinkNode, $isWikiLinkNode } from '../nodes/WikiLinkNode';
 import { WIKI_LINK } from '../transformers/WikiLinkTransformer';
+import { KeyboardShortcutPlugin } from '../plugins/KeyboardShortcutPlugin';
+import { FloatingToolbarPlugin } from '../plugins/FloatingToolbarPlugin';
 import { WikiLinkColorPlugin } from '../plugins/WikiLinkColorPlugin';
 import { WikiLinkHoverPlugin } from '../plugins/WikiLinkHoverPlugin';
 import * as Y from 'yjs';
@@ -332,7 +335,7 @@ function WikiCollaborationBridge({
     return () => {
       provider.off('synced', handleSynced);
     };
-  }, [binding, editor, initialEditorState, provider]);
+  }, [binding, editor, entityId, initialEditorState, provider, rootName]);
 
   return <CollaborationCursorLayer binding={binding} />;
 }
@@ -457,6 +460,7 @@ const createEditorTheme = (isUnfinished) => ({
     ul: `list-disc ml-4 mb-2 text-[0.95rem] leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
     ol: `list-decimal ml-4 mb-2 text-[0.95rem] leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   },
+  quote: `my-4 mx-12 text-[0.9rem] leading-[1.4]  text-slate-700 ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   link: `text-blue-600 hover:underline ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   text: {
     bold: 'font-bold',
@@ -466,8 +470,10 @@ const createEditorTheme = (isUnfinished) => ({
   code: 'bg-gray-100 p-4 rounded font-mono text-sm block my-2',
 });
 
-// Combine transformers with wiki-link support
-const TRANSFORMERS_WITH_WIKI = [...TRANSFORMERS, WIKI_LINK];
+// Import persisted markdown with the full supported document grammar, but keep
+// live typing shortcuts intentionally narrow per Phase 1 (lists + wiki links).
+const IMPORT_TRANSFORMERS_WITH_WIKI = [...TRANSFORMERS, WIKI_LINK];
+const MARKDOWN_SHORTCUT_TRANSFORMERS = [UNORDERED_LIST, ORDERED_LIST, WIKI_LINK];
 
 function CollaborativeMarkdownEditor({
   entityId,
@@ -490,6 +496,7 @@ function CollaborativeMarkdownEditor({
   );
   const [initialMarkdown, setInitialMarkdown] = useState(markdown ?? '');
   const [isReady, setIsReady] = useState(false);
+  const [isFloatingToolbarOpen, setIsFloatingToolbarOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -568,7 +575,7 @@ function CollaborativeMarkdownEditor({
   }, [entities, getInitialMarkdown, getWikiXmlFragment, markdown, normalizedEntityId, rootName, ydoc]);
 
   const seedInitialEditorState = useCallback(() => {
-    replaceEditorContentFromMarkdown(initialMarkdown, TRANSFORMERS_WITH_WIKI);
+    replaceEditorContentFromMarkdown(initialMarkdown, IMPORT_TRANSFORMERS_WITH_WIKI);
   }, [initialMarkdown]);
 
   if (!normalizedEntityId || !ydoc || !provider || !rootName) {
@@ -621,9 +628,12 @@ function CollaborativeMarkdownEditor({
           <WhitespaceAwarePlaceholder text="Enter wiki text..." />
         </div>
         <ClickableLinkPlugin />
+        <KeyboardShortcutPlugin />
+        <FloatingToolbarPlugin onOpenChange={setIsFloatingToolbarOpen} />
+        <MarkdownShortcutPlugin transformers={MARKDOWN_SHORTCUT_TRANSFORMERS} />
         {onWikiLinkClick && <LinkClickPlugin onLinkClick={onWikiLinkClick} interceptWikiLinks={false} />}
         <WikiLinkColorPlugin entities={entities} />
-        {onWikiLinkClick && <WikiLinkHoverPlugin onWikiLinkClick={onWikiLinkClick} />}
+        {onWikiLinkClick && <WikiLinkHoverPlugin onWikiLinkClick={onWikiLinkClick} suppressHover={isFloatingToolbarOpen} />}
         <WikiCollaborationBridge
           entityId={normalizedEntityId}
           ydoc={ydoc}
