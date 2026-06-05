@@ -46,6 +46,10 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
 
   const entityType = entity?.type_name || 'nugget';
   const entityColor = getEntityColor(entityType, schema);
+  // Unplaced nodes (created via the wiki "Create new…" flow, §15) get a simple
+  // yellow background until a user manually drags them. The richer treatment
+  // (floating shadow, wobble) is deferred to a later user story.
+  const isUnplaced = entity?.is_unplaced === true;
   // Display title: when editing, show local state; otherwise, entity label from Y.js
   const entityTitle = entity?.label ?? data.label ?? 'Untitled';
   const title = isEditing ? editValue : entityTitle;
@@ -236,11 +240,17 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
                   : 'bg-[#f7f3ed]/92 dark:bg-[#2b2926]/88 shadow-sm hover:shadow-md hover:-translate-y-px'
           }
         `}
-        style={isCCN ? {
-          boxShadow: `0 4px 20px ${entityColor}25, 0 1px 6px rgba(0,0,0,0.06)`,
-        } : isFlowSelected ? {
-          boxShadow: '0 8px 25px rgba(37, 99, 235, 0.15), 0 4px 12px rgba(0,0,0,0.08)',
-        } : undefined}
+        style={{
+          ...(isCCN ? {
+            boxShadow: `0 4px 20px ${entityColor}25, 0 1px 6px rgba(0,0,0,0.06)`,
+          } : isFlowSelected ? {
+            boxShadow: '0 8px 25px rgba(37, 99, 235, 0.15), 0 4px 12px rgba(0,0,0,0.08)',
+          } : {}),
+          // Simple unplaced treatment: yellow background (overrides the
+          // state-based Tailwind bg class). §15 — richer visuals deferred.
+          ...(isUnplaced ? { backgroundColor: '#fdf3c4' } : {}),
+        }}
+        data-unplaced={isUnplaced ? 'true' : undefined}
       >
         <div
           className="pointer-events-none absolute left-0 top-0 right-3 h-[2px]"

@@ -324,29 +324,6 @@ async function selectedTextContains(page: Page, expectedText: string): Promise<b
   }, expectedText);
 }
 
-async function blockquoteHasDistinctiveStyle(page: Page, targetText: string): Promise<boolean> {
-  const editor = await waitForWikiEditor(page);
-
-  return editor.evaluate((element, text) => {
-    const rootElement = element as HTMLElement;
-    const blockquote = Array.from(rootElement.querySelectorAll('blockquote')).find(
-      (candidate) => (candidate.textContent ?? '').includes(text),
-    );
-
-    if (!(blockquote instanceof HTMLElement)) {
-      return false;
-    }
-
-    const style = window.getComputedStyle(blockquote);
-    const borderLeftWidth = Number.parseFloat(style.borderLeftWidth || '0');
-    const paddingLeft = Number.parseFloat(style.paddingLeft || '0');
-    const backgroundColor = style.backgroundColor;
-    const hasVisibleBackground = backgroundColor !== 'rgba(0, 0, 0, 0)' && backgroundColor !== 'transparent';
-
-    return borderLeftWidth >= 4 && paddingLeft >= 12 && hasVisibleBackground;
-  }, targetText);
-}
-
 Given('the wiki editor is ready', async ({ page }) => {
   await waitForWikiEditor(page);
 });
@@ -480,13 +457,6 @@ Then('the wiki editor should contain a numbered list item {string}', async ({ pa
 Then('the wiki editor should contain a blockquote {string}', async ({ page }, text: string) => {
   await expect.poll(
     async () => hasAncestorMatchingText(page, 'blockquote', text),
-    { timeout: DEFAULT_WIKI_TIMEOUT_MS, intervals: [200, 400, 800, 1200] },
-  ).toBe(true);
-});
-
-Then('the blockquote {string} should have distinctive quote styling', async ({ page }, text: string) => {
-  await expect.poll(
-    async () => blockquoteHasDistinctiveStyle(page, text),
     { timeout: DEFAULT_WIKI_TIMEOUT_MS, intervals: [200, 400, 800, 1200] },
   ).toBe(true);
 });

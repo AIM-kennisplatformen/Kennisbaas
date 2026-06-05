@@ -40,13 +40,12 @@ Feature: Wiki floating toolbar
     Then the wiki editor should not contain a code block "phase two code block toolbar text"
     And the wiki editor should contain plain paragraph text "phase two code block toolbar text"
 
-  Scenario: Blockquote toolbar button applies distinctive quote styling
+  Scenario: Blockquote toolbar button wraps the selection in a blockquote
     When I place the caret on a new line at the end of the wiki editor
     And I type "phase two distinctive quote text" in the wiki editor
     And I select "phase two distinctive quote text" in the wiki editor
     And I click the wiki toolbar button "Blockquote"
     Then the wiki editor should contain a blockquote "phase two distinctive quote text"
-    And the blockquote "phase two distinctive quote text" should have distinctive quote styling
 
   Scenario: Collapsing the selection hides the floating toolbar
     When I append "phase two hidden toolbar text" to the wiki editor

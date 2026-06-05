@@ -76,10 +76,13 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick, suppressHover = false }) 
       return;
     }
 
+    const targetId = wikiLinkElement.getAttribute('data-wiki-target-id') || null;
+
     clearHideTimeout();
     anchorElementRef.current = wikiLinkElement;
     setHoveredLink({
       target,
+      targetId,
       rect: getSerializedRect(wikiLinkElement),
     });
   }, [clearHideTimeout, hidePopup, suppressHover]);
@@ -218,7 +221,7 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick, suppressHover = false }) 
           type: 'button',
           className: 'wiki-link-hover-open',
           onClick: () => {
-            onWikiLinkClick?.(hoveredLink.target);
+            onWikiLinkClick?.({ targetId: hoveredLink.targetId, target: hoveredLink.target });
             hidePopup();
           },
         },

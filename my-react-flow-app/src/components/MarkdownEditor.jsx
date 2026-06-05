@@ -33,6 +33,7 @@ import { KeyboardShortcutPlugin } from '../plugins/KeyboardShortcutPlugin';
 import { FloatingToolbarPlugin } from '../plugins/FloatingToolbarPlugin';
 import { WikiLinkColorPlugin } from '../plugins/WikiLinkColorPlugin';
 import { WikiLinkHoverPlugin } from '../plugins/WikiLinkHoverPlugin';
+import { WikiLinkAutocompletePlugin } from '../plugins/WikiLinkAutocompletePlugin';
 import * as Y from 'yjs';
 
 const EDITOR_NODES = [
@@ -385,9 +386,12 @@ function LinkClickPlugin({ onLinkClick, interceptWikiLinks = true }) {
           }
           
           if ($isWikiLinkNode(node)) {
-            // For wiki-links, use the target property
-            const linkTarget = node.getTarget();
-            onLinkClick(linkTarget);
+            // For wiki-links, pass both the stable UUID (rename-safe) and the
+            // title fallback so navigation prefers the UUID when present.
+            onLinkClick({
+              targetId: node.getTargetId(),
+              target: node.getTarget(),
+            });
           } else if ($isLinkNode(node)) {
             // For regular links, use URL or text
             const url = node.getURL();
@@ -479,6 +483,7 @@ function CollaborativeMarkdownEditor({
   entityId,
   markdown = '',
   onWikiLinkClick,
+  onCreateEntityFromWiki,
   entities = [],
   isUnfinished = false,
 }) {
@@ -631,6 +636,7 @@ function CollaborativeMarkdownEditor({
         <KeyboardShortcutPlugin />
         <FloatingToolbarPlugin onOpenChange={setIsFloatingToolbarOpen} />
         <MarkdownShortcutPlugin transformers={MARKDOWN_SHORTCUT_TRANSFORMERS} />
+        <WikiLinkAutocompletePlugin entities={entities} onCreateEntityFromWiki={onCreateEntityFromWiki} />
         {onWikiLinkClick && <LinkClickPlugin onLinkClick={onWikiLinkClick} interceptWikiLinks={false} />}
         <WikiLinkColorPlugin entities={entities} />
         {onWikiLinkClick && <WikiLinkHoverPlugin onWikiLinkClick={onWikiLinkClick} suppressHover={isFloatingToolbarOpen} />}
@@ -651,6 +657,7 @@ function CollaborativeMarkdownEditor({
 export function MarkdownEditor({
   entityId = null,
   onWikiLinkClick,
+  onCreateEntityFromWiki,
   entities = [],
   isUnfinished = false,
 }) {
@@ -672,6 +679,7 @@ export function MarkdownEditor({
     <CollaborativeMarkdownEditor
       entityId={normalizedEntityId}
       onWikiLinkClick={onWikiLinkClick}
+      onCreateEntityFromWiki={onCreateEntityFromWiki}
       entities={entities}
       isUnfinished={isUnfinished}
     />

@@ -91,32 +91,32 @@
 }
 
 .wiki-link-hover-popup {
-  background: rgba(26, 26, 46, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
   border-radius: 6px;
   padding: 6px 10px;
   display: flex;
   align-items: center;
   gap: 8px;
   z-index: 1000;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16), 0 1px 4px rgba(0, 0, 0, 0.08);
   font-size: 13px;
-  color: #e0e0e0;
+  color: #1f2937;
   pointer-events: auto;
   white-space: nowrap;
   animation: wiki-link-hover-fade-in 150ms ease-in;
 }
 
 .wiki-link-hover-entity {
-  color: #e0e0e0;
+  color: #1f2937;
   font-weight: 500;
 }
 
 .wiki-link-hover-open {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.3);
   border-radius: 4px;
-  color: #8bb4ff;
+  color: #2563eb;
   padding: 2px 8px;
   cursor: pointer;
   font-size: 12px;
@@ -125,16 +125,16 @@
 }
 
 .wiki-link-hover-open:hover {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(59, 130, 246, 0.45);
 }
 
 .wiki-floating-toolbar {
-  background: rgba(26, 26, 46, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
   border-radius: 6px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
-  color: #e5e7eb;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  color: #1f2937;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -154,7 +154,7 @@
   width: 1px;
   height: 22px;
   margin: 0 3px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.12);
 }
 
 .wiki-floating-toolbar-button {
@@ -163,7 +163,7 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #e5e7eb;
+  color: #374151;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -180,12 +180,12 @@
 
 .wiki-floating-toolbar-button:hover:not(:disabled),
 .wiki-floating-toolbar-button[data-active='true'] {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
 }
 
 .wiki-floating-toolbar-button:disabled {
-  color: rgba(229, 231, 235, 0.38);
+  color: rgba(31, 41, 55, 0.32);
   cursor: not-allowed;
 }
 
@@ -197,10 +197,10 @@
 .wiki-floating-toolbar-select {
   height: 28px;
   max-width: 104px;
-  border: 0;
+  border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #e5e7eb;
+  background: #ffffff;
+  color: #1f2937;
   cursor: pointer;
   font-size: 12px;
   line-height: 1;
@@ -210,11 +210,152 @@
 
 .wiki-floating-toolbar-select:hover,
 .wiki-floating-toolbar-select:focus {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(59, 130, 246, 0.08);
+  border-color: rgba(59, 130, 246, 0.4);
 }
 
 .wiki-floating-toolbar-select option {
   color: #111827;
+}
+
+/* === Wiki Link Autocomplete (Phase 4) — light theme to match TSM/menus === */
+.wiki-link-autocomplete {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  color: #1f2937;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  gap: 4px;
+  z-index: 1200;
+  animation: wiki-link-hover-fade-in 120ms ease-out;
+}
+
+.wiki-link-autocomplete-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 5px;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 6px 8px;
+  outline: none;
+}
+
+.wiki-link-autocomplete-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
+}
+
+.wiki-link-autocomplete-input::placeholder {
+  color: #9ca3af;
+}
+
+.wiki-link-autocomplete-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.wiki-link-autocomplete-item {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #1f2937;
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wiki-link-autocomplete-item:hover,
+.wiki-link-autocomplete-item[data-active='true'] {
+  background: rgba(59, 130, 246, 0.12);
+}
+
+.wiki-link-autocomplete-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #64748b;
+}
+
+.wiki-link-autocomplete-label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+}
+
+/* Matched characters use a heavier weight than the rest (observations D, H). */
+.wiki-link-autocomplete-label strong {
+  font-weight: 900;
+}
+
+.wiki-link-autocomplete-type {
+  flex: 0 0 auto;
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.wiki-link-autocomplete-empty {
+  padding: 8px;
+  font-size: 12px;
+  color: #9ca3af;
+  font-style: italic;
+  text-align: center;
+}
+
+/* Separator above the pinned "Create new…" footer (observation I). */
+.wiki-link-autocomplete-separator {
+  height: 1px;
+  margin: 4px 2px;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+/* "Create new…" shares the item shape (observation G); only the leading icon
+   and accent color distinguish it. It is pinned below the list (not scrolled). */
+.wiki-link-autocomplete-create {
+  color: #2563eb;
+  flex: 0 0 auto;
+}
+
+.wiki-link-autocomplete-create-icon {
+  flex: 0 0 auto;
+  width: 9px;
+  text-align: center;
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.wiki-link-autocomplete-create:disabled {
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+.wiki-link-autocomplete-create:disabled .wiki-link-autocomplete-create-icon {
+  color: #9ca3af;
+}
+
+.wiki-link-autocomplete-create:disabled:hover {
+  background: transparent;
 }
 
 /* === Inline Edge Label Input (story 008) === */

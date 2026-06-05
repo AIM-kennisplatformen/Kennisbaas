@@ -26,6 +26,7 @@ import {
   KEY_DOWN_COMMAND,
 } from 'lexical';
 import { formatShortcut } from '../utils/platform';
+import { OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND } from './WikiLinkAutocompletePlugin';
 
 const TOOLBAR_GAP_PX = 8;
 const TOOLBAR_EDGE_MARGIN_PX = 8;
@@ -510,6 +511,11 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
     }
   }, [applyHeading, applyParagraph]);
 
+  const openWikiLinkAutocomplete = useCallback(() => {
+    editor.dispatchCommand(OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND, {});
+    hideToolbar();
+  }, [editor, hideToolbar]);
+
   if (!toolbarState.visible) {
     return null;
   }
@@ -650,9 +656,10 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
         <button
           type="button"
           className="wiki-floating-toolbar-button wiki-floating-toolbar-button-wide"
+          data-testid="wiki-floating-toolbar-wiki-link"
           aria-label="Wiki Link"
-          title="Wiki link (available in a later phase)"
-          disabled
+          title={`Wiki link (${formatShortcut('Shift', 'K')})`}
+          onClick={openWikiLinkAutocomplete}
         >
           [[
         </button>

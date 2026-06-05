@@ -34,6 +34,64 @@ export function getNodeCenter(nodePosition) {
   };
 }
 
+// Flow-space offsets for placing a related node in each quadrant of a source
+// node. Preferred order: SE → SW → NE → NW (per the Phase 4 placement rule).
+export const RELATED_NODE_PLACEMENT_OFFSETS = [
+  { quadrant: 'SE', dx: 220, dy: 140 },
+  { quadrant: 'SW', dx: -220, dy: 140 },
+  { quadrant: 'NE', dx: 220, dy: -140 },
+  { quadrant: 'NW', dx: -220, dy: -140 },
+];
+
+/**
+ * Choose a flow-space position for a node created near a source node, trying
+ * SE → SW → NE → NW and picking the first quadrant whose resulting node would
+ * be visible inside `visibleArea` (a screen-space rect). Falls back to the SE
+ * offset if none are visible (or no projector/area is provided).
+ *
+ * @param {{x:number,y:number}} sourcePosition - Source node flow position (top-left).
+ * @param {object} [options]
+ * @param {(flowPos:{x:number,y:number}) => {x:number,y:number}} [options.flowToScreen]
+ *   Projector from flow space to screen space (e.g. ReactFlow.flowToScreenPosition).
+ * @param {{left:number,top:number,right:number,bottom:number}} [options.visibleArea]
+ *   Screen-space rectangle the node must fall within to count as "visible".
+ * @returns {{x:number,y:number,quadrant:string}}
+ */
+export function getRelatedNodePlacement(sourcePosition, options = {}) {
+  const { flowToScreen, visibleArea } = options;
+  const baseX = Number(sourcePosition?.x ?? 0);
+  const baseY = Number(sourcePosition?.y ?? 0);
+
+  const isVisible = (flowPos) => {
+    if (typeof flowToScreen !== 'function' || !visibleArea) {
+      return false;
+    }
+
+    const topLeft = flowToScreen(flowPos);
+    const bottomRight = flowToScreen({
+      x: flowPos.x + FLOW_NODE_WIDTH,
+      y: flowPos.y + FLOW_NODE_HEIGHT,
+    });
+
+    return (
+      topLeft.x >= visibleArea.left
+      && topLeft.y >= visibleArea.top
+      && bottomRight.x <= visibleArea.right
+      && bottomRight.y <= visibleArea.bottom
+    );
+  };
+
+  for (const offset of RELATED_NODE_PLACEMENT_OFFSETS) {
+    const candidate = { x: baseX + offset.dx, y: baseY + offset.dy };
+    if (isVisible(candidate)) {
+      return { ...candidate, quadrant: offset.quadrant };
+    }
+  }
+
+  const fallback = RELATED_NODE_PLACEMENT_OFFSETS[0];
+  return { x: baseX + fallback.dx, y: baseY + fallback.dy, quadrant: fallback.quadrant };
+}
+
 export function worldToScreenPosition(worldPosition, viewport) {
   const zoom = Number(viewport?.zoom ?? 1) || 1;
 
