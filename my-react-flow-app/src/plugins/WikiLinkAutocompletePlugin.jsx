@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { $toggleLink } from '@lexical/link';
+import { Globe, Workflow } from 'lucide-react';
 import {
   $getSelection,
   $isRangeSelection,
@@ -15,12 +17,13 @@ import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { getEntityColor } from '../utils/colorUtils';
 import { fuzzyFilter, fuzzyMatchIndices } from '../utils/fuzzyMatch';
 import { isMod } from '../utils/platform';
+import { normalizeExternalUrl } from '../utils/urlUtils';
 
 /**
  * Lexical command to open the wiki-link autocomplete from outside the plugin
- * (e.g. the floating toolbar `[[` button or the Ctrl/⌘+Shift+K shortcut).
+ * (e.g. the floating toolbar `[[` / 🔗 buttons or the Ctrl/⌘+Shift+K shortcut).
  *
- * Payload: `{ initialQuery?: string }`.
+ * Payload: `{ initialQuery?: string, startInUrlMode?: boolean }`.
  */
 export const OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND = createCommand('OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND');
 
@@ -163,8 +166,17 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
   const [query, setQuery] = useState('');
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  // 'search' = concept autocomplete; 'url' = inline external-URL input
+  // (Phase 5, D-5 Option C — the picker includes a "Link to URL" option).
+  const [mode, setMode] = useState('search');
+  const [urlValue, setUrlValue] = useState('');
+  // Rects of the editor selection captured at open time. The search/URL input
+  // steals DOM focus (clearing the native selection highlight), so we paint a
+  // "fake selection" overlay to keep the selected text visibly highlighted.
+  const [selectionRects, setSelectionRects] = useState([]);
 
   const inputRef = useRef(null);
+  const urlInputRef = useRef(null);
   const menuRef = useRef(null);
   // The caret/selection rect captured at open time, used to (re)position the
   // menu once its real height is measurable (for vertical collision flipping).
@@ -186,6 +198,9 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
     setIsOpen(false);
     setQuery('');
     setHighlightedIndex(0);
+    setMode('search');
+    setUrlValue('');
+    setSelectionRects([]);
     savedSelectionRef.current = null;
     selectedDisplayTextRef.current = null;
     triggerTextRef.current = null;
@@ -255,7 +270,7 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
    * Capture the current range selection and open the floating menu.
    */
   const openMenu = useCallback((initialQuery = '', options = {}) => {
-    const { triggerText = null } = options;
+    const { triggerText = null, startInUrlMode = false } = options;
 
     let capturedSelection = null;
     let selectedText = null;
@@ -299,6 +314,20 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
     selectedDisplayTextRef.current = selectedText;
     triggerTextRef.current = triggerText;
 
+    // Snapshot the selection rectangles so we can paint a "fake selection"
+    // overlay that keeps the text visibly highlighted while the menu input has
+    // focus (the native highlight disappears once focus leaves the editor).
+    const nativeSelectionForRects = window.getSelection();
+    if (nativeSelectionForRects && nativeSelectionForRects.rangeCount > 0 && !nativeSelectionForRects.isCollapsed) {
+      const range = nativeSelectionForRects.getRangeAt(0);
+      const rects = Array.from(range.getClientRects())
+        .filter((rect) => rect.width > 0 && rect.height > 0)
+        .map((rect) => ({ top: rect.top, left: rect.left, width: rect.width, height: rect.height }));
+      setSelectionRects(rects);
+    } else {
+      setSelectionRects([]);
+    }
+
     const anchorRect = getAnchorRect();
     anchorRectRef.current = anchorRect
       ? { top: anchorRect.top, bottom: anchorRect.bottom, left: anchorRect.left }
@@ -316,6 +345,8 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
       : (selectedText ?? '');
     setQuery(seededQuery);
     setHighlightedIndex(0);
+    setMode(startInUrlMode ? 'url' : 'search');
+    setUrlValue('');
     setIsOpen(true);
   }, [editor]);
 
@@ -420,13 +451,93 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
     });
   }, [closeMenu, editor, insertWikiLink, onCreateEntityFromWiki, position.left, position.top, query]);
 
-  // Register the `[[` trigger detection and Ctrl/⌘+Shift+K shortcut.
+  /**
+   * Switch the menu into URL-input mode (the "Link to URL" option, D-5 C).
+   */
+  const enterUrlMode = useCallback(() => {
+    setMode('url');
+    setUrlValue('');
+    window.requestAnimationFrame(() => {
+      urlInputRef.current?.focus();
+    });
+  }, []);
+
+  /**
+   * Switch from URL mode back to the concept search, keeping the captured
+   * selection (used as the link's display text) intact. Seeds the search with
+   * the selected text, matching the Ctrl/⌘+Shift+K behaviour.
+   */
+  const enterSearchMode = useCallback(() => {
+    setMode('search');
+    setQuery(selectedDisplayTextRef.current ?? '');
+    setHighlightedIndex(0);
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+  }, []);
+
+  /**
+   * Wrap the saved selection in a LinkNode with the normalized URL. When no text
+   * was selected, the URL itself becomes the link text (design §7.2).
+   */
+  const confirmUrl = useCallback(() => {
+    const href = normalizeExternalUrl(urlValue);
+
+    if (!href) {
+      // Invalid URL — keep the input open so the user can fix it.
+      return;
+    }
+
+    editor.update(() => {
+      const selection = restoreSelection();
+
+      if (!$isRangeSelection(selection)) {
+        return;
+      }
+
+      if (selection.isCollapsed()) {
+        // No selection: insert the URL as its own text, then link it.
+        selection.insertText(href);
+        const restored = savedSelectionRef.current?.clone();
+        if (restored && $isRangeSelection(restored)) {
+          // Extend a fresh selection across the just-inserted text.
+          const anchorNode = $getSelection();
+          if ($isRangeSelection(anchorNode)) {
+            // Select the inserted href text backwards from the caret.
+            const focusNode = anchorNode.focus.getNode();
+            const focusOffset = anchorNode.focus.offset;
+            if ($isTextNode(focusNode) && focusOffset >= href.length) {
+              focusNode.select(focusOffset - href.length, focusOffset);
+            }
+          }
+        }
+      }
+
+      $toggleLink(href);
+    });
+
+    closeMenu();
+
+    window.requestAnimationFrame(() => {
+      editor.focus();
+    });
+  }, [closeMenu, editor, restoreSelection, urlValue]);
+
+  // Register the `[[` trigger detection and Ctrl/⌘+Shift+K / Ctrl+K shortcuts.
   useEffect(() => {
     const removeKeyDown = editor.registerCommand(
       KEY_DOWN_COMMAND,
       (event) => {
-        // Ctrl/⌘+Shift+K → open with the current selection (if any).
+        // Ctrl/⌘+Shift+K → open the concept picker with the current selection.
         if (isMod(event) && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
+          event.preventDefault();
+          openMenu('', { triggerText: null });
+          return true;
+        }
+
+        // Ctrl/⌘+K → open the picker (concept search) which exposes the
+        // "Link to URL" option (Phase 5, D-5 Option C).
+        if (isMod(event) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
           event.preventDefault();
           openMenu('', { triggerText: null });
           return true;
@@ -468,7 +579,10 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
     const removeOpenCommand = editor.registerCommand(
       OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND,
       (payload) => {
-        openMenu(payload?.initialQuery ?? '', { triggerText: null });
+        openMenu(payload?.initialQuery ?? '', {
+          triggerText: null,
+          startInUrlMode: payload?.startInUrlMode === true,
+        });
         return true;
       },
       COMMAND_PRIORITY_BEFORE_NORMAL,
@@ -480,15 +594,19 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
     };
   }, [editor, openMenu]);
 
-  // Focus the search input when the menu opens.
+  // Focus the active input when the menu opens / switches mode.
   useEffect(() => {
     if (isOpen) {
       // Defer so the portal node is mounted before focusing.
       window.requestAnimationFrame(() => {
-        inputRef.current?.focus();
+        if (mode === 'url') {
+          urlInputRef.current?.focus();
+        } else {
+          inputRef.current?.focus();
+        }
       });
     }
-  }, [isOpen]);
+  }, [isOpen, mode]);
 
   // Dismiss on click outside.
   useEffect(() => {
@@ -555,6 +673,21 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
   const createNewIndex = results.length;
 
   return createPortal(
+    <>
+      {selectionRects.map((rect, index) => (
+        <div
+          key={`sel-${index}`}
+          className="wiki-link-fake-selection"
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            top: rect.top,
+            left: rect.left,
+            width: rect.width,
+            height: rect.height,
+          }}
+        />
+      ))}
     <div
       ref={menuRef}
       className="wiki-link-autocomplete"
@@ -576,6 +709,56 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
         }
       }}
     >
+      {mode === 'url' ? (
+        <div className="wiki-link-url-mode">
+          <input
+            ref={urlInputRef}
+            className="wiki-link-autocomplete-input wiki-link-url-input"
+            data-testid="wiki-link-url-input"
+            type="text"
+            value={urlValue}
+            placeholder="Paste or type a URL"
+            aria-label="Link URL"
+            onChange={(event) => setUrlValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                dismissMenu('');
+                return;
+              }
+              if (event.key === 'Enter' || event.key === 'Tab') {
+                event.preventDefault();
+                confirmUrl();
+              }
+            }}
+          />
+          <button
+            type="button"
+            className="wiki-link-autocomplete-item wiki-link-url-confirm"
+            data-testid="wiki-link-url-confirm"
+            aria-disabled={normalizeExternalUrl(urlValue) === null}
+            disabled={normalizeExternalUrl(urlValue) === null}
+            onClick={confirmUrl}
+          >
+            Add link
+          </button>
+
+          {/* Switch to the internal concept picker without losing the
+              captured selection. */}
+          <div className="wiki-link-autocomplete-separator" aria-hidden="true" />
+          <button
+            type="button"
+            className="wiki-link-autocomplete-item wiki-link-autocomplete-switch"
+            data-testid="wiki-link-autocomplete-to-concept"
+            onClick={enterSearchMode}
+          >
+            <Workflow className="wiki-link-autocomplete-switch-icon" size={15} strokeWidth={1.75} aria-hidden="true" />
+            <span className="wiki-link-autocomplete-label">Link to concept…</span>
+          </button>
+        </div>
+      ) : (
+        <>
       <input
         ref={inputRef}
         className="wiki-link-autocomplete-input"
@@ -659,7 +842,23 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
             : `Create new${trimmedQuery ? ` “${trimmedQuery}”` : '…'}`}
         </span>
       </button>
-    </div>,
+
+      {/* "Link to URL" — switches the menu into inline URL-input mode so the
+          selection can be wrapped in an external LinkNode (Phase 5, D-5 C). */}
+      <button
+        type="button"
+        className="wiki-link-autocomplete-item wiki-link-autocomplete-url"
+        data-testid="wiki-link-autocomplete-url"
+        role="option"
+        onClick={enterUrlMode}
+      >
+        <Globe className="wiki-link-autocomplete-switch-icon" size={15} strokeWidth={1.75} aria-hidden="true" />
+        <span className="wiki-link-autocomplete-label">Link to URL…</span>
+      </button>
+        </>
+      )}
+    </div>
+    </>,
     document.body,
   );
 }

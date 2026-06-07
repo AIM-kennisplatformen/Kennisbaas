@@ -34,6 +34,7 @@ import { FloatingToolbarPlugin } from '../plugins/FloatingToolbarPlugin';
 import { WikiLinkColorPlugin } from '../plugins/WikiLinkColorPlugin';
 import { WikiLinkHoverPlugin } from '../plugins/WikiLinkHoverPlugin';
 import { WikiLinkAutocompletePlugin } from '../plugins/WikiLinkAutocompletePlugin';
+import { LinkEditPlugin } from '../plugins/LinkEditPlugin';
 import * as Y from 'yjs';
 
 const EDITOR_NODES = [
@@ -355,23 +356,20 @@ function LinkClickPlugin({ onLinkClick, interceptWikiLinks = true }) {
         return;
       }
       
-      // Check for both <a> tags and wiki-link spans
-      // Also check parent elements since WikiLinkNode is now an ElementNode
-      // and the click might be on the child TextNode's span
-      let isLink = target.tagName === 'A';
+      // Only wiki links are routed through graph navigation. Plain external
+      // <a> links are handled by the LinkEditPlugin popover (Open button).
       let isWikiLink = interceptWikiLinks && (target.classList.contains('wiki-link') || target.hasAttribute('data-wiki-target'));
       
       // If not found, check parent element (for ElementNode children)
-      if (!isLink && !isWikiLink && target.parentElement) {
+      if (!isWikiLink && target.parentElement) {
         const parent = target.parentElement;
-        isLink = parent.tagName === 'A';
         isWikiLink = interceptWikiLinks && (parent.classList.contains('wiki-link') || parent.hasAttribute('data-wiki-target'));
-        if (isLink || isWikiLink) {
+        if (isWikiLink) {
           target = parent;
         }
       }
       
-      if (isLink || isWikiLink) {
+      if (isWikiLink) {
         event.preventDefault();
         
         editor.read(() => {
@@ -392,12 +390,6 @@ function LinkClickPlugin({ onLinkClick, interceptWikiLinks = true }) {
               targetId: node.getTargetId(),
               target: node.getTarget(),
             });
-          } else if ($isLinkNode(node)) {
-            // For regular links, use URL or text
-            const url = node.getURL();
-            const text = node.getTextContent();
-            const linkTarget = url || text;
-            onLinkClick(linkTarget);
           }
         });
       }
@@ -632,11 +624,12 @@ function CollaborativeMarkdownEditor({
           />
           <WhitespaceAwarePlaceholder text="Enter wiki text..." />
         </div>
-        <ClickableLinkPlugin />
+        <ClickableLinkPlugin disabled />
         <KeyboardShortcutPlugin />
         <FloatingToolbarPlugin onOpenChange={setIsFloatingToolbarOpen} />
         <MarkdownShortcutPlugin transformers={MARKDOWN_SHORTCUT_TRANSFORMERS} />
         <WikiLinkAutocompletePlugin entities={entities} onCreateEntityFromWiki={onCreateEntityFromWiki} />
+        <LinkEditPlugin entities={entities} onWikiLinkClick={onWikiLinkClick} />
         {onWikiLinkClick && <LinkClickPlugin onLinkClick={onWikiLinkClick} interceptWikiLinks={false} />}
         <WikiLinkColorPlugin entities={entities} />
         {onWikiLinkClick && <WikiLinkHoverPlugin onWikiLinkClick={onWikiLinkClick} suppressHover={isFloatingToolbarOpen} />}

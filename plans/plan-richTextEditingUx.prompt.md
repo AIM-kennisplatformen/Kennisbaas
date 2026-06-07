@@ -68,11 +68,11 @@ Implement the full rich-text editing UX specified in `plans/rich-text-editing-UX
 **Verify (e2e):** `wiki-link-autocomplete.feature` — type `[[ja`, assert filtered items; Enter → `WikiLinkNode`; "Create new…" → new node + edge in Y.js + link inserted. ✅ All 6 scenarios pass (`6 passed (48.6s)`): `[[`-filter + `"????"` exclusion, select-by-UUID insertion, Ctrl/⌘+Shift+K open, toolbar `[[` open, Create-new (node + CCN→new edge in Y.js + link, CCN unchanged), and Escape dismissal.
 **Verify (manual):** Type `[[`, search, pick a concept → colored link, text selected. Try Ctrl+Shift+K and the toolbar `[[` button. Use "Create new…" → node appears SE (or first visible quadrant), edge created, link inserted.
 
-### Phase 5 — External links (Ctrl+K) + link editing popover
+### Phase 5 — External links (Ctrl+K) + link editing popover — ✅ implemented & verified
 1. Ctrl+K opens the Phase-4 picker which includes a **"Link to URL"** option (D-5 Option C); choosing it shows an inline URL input → wraps selection in `LinkNode`. URL validation: http(s)/mailto/bare-domain auto-`https`. Toolbar 🔗 uses the same URL flow.
 2. New `src/plugins/LinkEditPlugin.jsx` — separate popover (D-6 Option B) when cursor rests inside a `LinkNode` or `WikiLinkNode`. External: editable URL, Open, Unlink. Internal: target chip (type color), Open (→ CCN), Change target (reopen autocomplete), Unlink. Suppressed when selection spans a link. `data-testid="wiki-link-edit-popover"`.
 
-**Verify (e2e):** `wiki-external-link.feature` — Ctrl+K → URL option → input → `<a href>`; click into link → popover with Open/Unlink; Unlink removes link keeps text.
+**Verify (e2e):** `wiki-external-link.feature` — Ctrl+K → URL option → input → `<a href>`; click into link → popover with Open/Unlink; Unlink removes link keeps text. ✅ All 6 scenarios pass (two consecutive clean runs); the earlier failures were environmental setup/seed flakiness, not Phase 5 logic. Hocuspocus serializer round-trip confirmed: external links serialize as `[text](url)` and survive markdown ↔ Y.Doc with no server change.
 **Verify (manual):** Select text, Ctrl+K, choose URL, paste `example.com` → `https://example.com` link. Click an internal link → chip popover; click external → editable URL popover.
 
 ### Phase 6 — Broken / orphaned link detection + repair menu

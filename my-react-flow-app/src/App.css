@@ -358,6 +358,153 @@
   background: transparent;
 }
 
+.wiki-link-autocomplete-url {
+  color: #0f766e;
+  margin-top: 2px;
+}
+
+.wiki-link-autocomplete-url:hover {
+  background: rgba(20, 184, 166, 0.12);
+}
+
+/* Leading icon for the "Link to URL…" / "Link to concept…" switch rows. */
+.wiki-link-autocomplete-switch-icon {
+  flex: 0 0 auto;
+  color: inherit;
+}
+
+.wiki-link-autocomplete-switch {
+  color: #1d4ed8;
+}
+
+.wiki-link-autocomplete-switch:hover {
+  background: rgba(59, 130, 246, 0.12);
+}
+
+/* "Fake selection" overlay — keeps the editor selection visibly highlighted
+   while the autocomplete / URL input has DOM focus. */
+.wiki-link-fake-selection {
+  background: rgba(59, 130, 246, 0.28);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 1190;
+}
+
+.wiki-link-url-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wiki-link-url-input {
+  width: 100%;
+}
+
+.wiki-link-url-confirm {
+  justify-content: center;
+  border: 1px solid rgba(20, 184, 166, 0.35);
+  color: #0f766e;
+  font-weight: 600;
+}
+
+.wiki-link-url-confirm:disabled {
+  color: #9ca3af;
+  border-color: rgba(156, 163, 175, 0.35);
+  cursor: not-allowed;
+}
+
+.wiki-link-url-confirm:disabled:hover {
+  background: transparent;
+}
+
+.wiki-link-edit-popover {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  color: #1f2937;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  z-index: 1250;
+  animation: wiki-link-hover-fade-in 120ms ease-out;
+  min-width: 220px;
+}
+
+.wiki-link-edit-url-input {
+  flex: 1 1 auto;
+  min-width: 160px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 5px;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 12px;
+  line-height: 1.3;
+  padding: 5px 7px;
+  outline: none;
+}
+
+.wiki-link-edit-url-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
+}
+
+.wiki-link-edit-target-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-link-edit-target-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.wiki-link-edit-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wiki-link-edit-action {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 5px;
+  background: #ffffff;
+  color: #374151;
+  font-size: 12px;
+  line-height: 1.2;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.wiki-link-edit-action:hover {
+  background: rgba(59, 130, 246, 0.08);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: #1d4ed8;
+}
+
+.wiki-link-edit-action-danger {
+  color: #b91c1c;
+}
+
+.wiki-link-edit-action-danger:hover {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #991b1b;
+}
+
 /* === Inline Edge Label Input (story 008) === */
 .inline-edge-label-input {
   min-width: 80px;

@@ -10,6 +10,7 @@ import {
 } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $setBlocksType } from '@lexical/selection';
+import { Globe, Workflow } from 'lucide-react';
 import {
   $createHeadingNode,
   $createQuoteNode,
@@ -516,6 +517,12 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
     hideToolbar();
   }, [editor, hideToolbar]);
 
+  const openExternalLinkInput = useCallback(() => {
+    // Open the link picker directly in URL-input mode (skip concept search).
+    editor.dispatchCommand(OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND, { startInUrlMode: true });
+    hideToolbar();
+  }, [editor, hideToolbar]);
+
   if (!toolbarState.visible) {
     return null;
   }
@@ -647,21 +654,22 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
         <button
           type="button"
           className="wiki-floating-toolbar-button"
+          data-testid="wiki-floating-toolbar-external-link"
           aria-label="External Link"
-          title="External link (available in a later phase)"
-          disabled
+          title={`External link (${formatShortcut('K')})`}
+          onClick={openExternalLinkInput}
         >
-          🔗
+          <Globe size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
         <button
           type="button"
-          className="wiki-floating-toolbar-button wiki-floating-toolbar-button-wide"
+          className="wiki-floating-toolbar-button"
           data-testid="wiki-floating-toolbar-wiki-link"
           aria-label="Wiki Link"
           title={`Wiki link (${formatShortcut('Shift', 'K')})`}
           onClick={openWikiLinkAutocomplete}
         >
-          [[
+          <Workflow size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
     </div>,
