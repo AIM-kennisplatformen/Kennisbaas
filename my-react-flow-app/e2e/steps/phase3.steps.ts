@@ -2,8 +2,9 @@ import { expect, Page } from '@playwright/test';
 import { Given, When, Then, UserSession } from '../fixtures/test';
 import { apiGetStructuredGraph } from '../support/api-helpers';
 import type { StructuredGraphPayload } from '../support/api-helpers';
-import { logInfo, logWarn } from '../support/logging';
+import { logInfo } from '../support/logging';
 import { waitForYjsConnection } from '../support/yjs-helpers';
+import { SEED_MIN_ENTITY_COUNT, SEED_REPRESENTATIVE_TITLES } from '../support/seed-data';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
 const HOCUSPOCUS_HEALTH_URL = 'http://localhost:1235';
@@ -97,12 +98,30 @@ async function fillRootEntryForm(page: Page, teamSlug: string, displayName = 'Ph
   logInfo(`[phase3][diag] fillRootEntryForm after legacy submit url=${page.url()}`);
 }
 
+/**
+ * Resolve the single page an unscoped (no named user) assertion should target.
+ *
+ * - 0 sessions: fall back to the bare fixture `page` (used by root-entry/team
+ *   selector scenarios that never create a named session).
+ * - 1 session: target that session's page.
+ * - >1 sessions: AMBIGUOUS. Previously this silently returned the bare fixture
+ *   `page` (which never navigated/authenticated), so multi-user URL/badge/room
+ *   assertions checked the wrong page and could pass without verifying anything.
+ *   Fail closed instead and direct the author to a per-user step variant.
+ */
 function getActiveAssertionPage(page: Page, userSessions: Map<string, UserSession>) {
   const sessions = Array.from(userSessions.values());
+  if (sessions.length === 0) {
+    return page;
+  }
   if (sessions.length === 1) {
     return sessions[0].page;
   }
-  return page;
+  throw new Error(
+    `Ambiguous assertion target: ${sessions.length} user sessions are active ` +
+    `(${Array.from(userSessions.keys()).join(', ')}). Use a per-user step variant ` +
+    `("... for {string}") so the assertion targets a specific user's page.`,
+  );
 }
 
 function resolveEffectiveTeamSlug(
@@ -130,6 +149,7 @@ async function flushTeamDocument(teamSlug: string, timeoutMs = 10_000, intervalM
   logInfo(`[phase3][diag] Flushing ${docName} to backend via ${flushUrl}`);
 
   const start = Date.now();
+  let lastError = 'unknown error';
   while (Date.now() - start < timeoutMs) {
     try {
       const response = await fetch(flushUrl, { method: 'POST' });
@@ -139,15 +159,19 @@ async function flushTeamDocument(teamSlug: string, timeoutMs = 10_000, intervalM
         return;
       }
 
+      lastError = `HTTP ${response.status}: ${await response.text().catch(() => '')}`;
       logInfo(`[phase3][diag] Flush returned ${response.status} for ${docName}`);
     } catch (error) {
-      logInfo(`[phase3][diag] Flush error for ${docName}: ${(error as Error).message}`);
+      lastError = (error as Error).message;
+      logInfo(`[phase3][diag] Flush error for ${docName}: ${lastError}`);
     }
 
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
 
-  logWarn(`[phase3][diag] Flush not confirmed within ${timeoutMs}ms for ${docName}`);
+  // Fail closed: if the flush never confirmed, downstream isolation assertions
+  // would otherwise read stale/un-flushed backend data and pass spuriously.
+  throw new Error(`Flush not confirmed within ${timeoutMs}ms for ${docName}: ${lastError}`);
 }
 
 function decodeTitles(graph: StructuredGraphPayload): string[] {
@@ -249,16 +273,13 @@ Then('{string} and {string} should both see the seed data nodes', async ({ userS
   const first = getSession(userSessions, firstUser);
   const second = getSession(userSessions, secondUser);
 
-  // Representative seed entity titles across different types
-  const representativeTitles = ['Luna Rivers', 'Midnight Dreams', 'Rock'];
-
   for (const session of [first, second]) {
-    // Verify a meaningful number of nodes loaded (seed has 34 entities)
+    // Verify a meaningful number of nodes loaded (see SEED_TOTAL_ENTITY_COUNT).
     const nodeCount = await session.page.locator('.react-flow__node').count();
-    expect(nodeCount).toBeGreaterThanOrEqual(10);
+    expect(nodeCount).toBeGreaterThanOrEqual(SEED_MIN_ENTITY_COUNT);
 
-    // Verify representative titles are visible
-    for (const title of representativeTitles) {
+    // Verify representative seed titles (artist/album/genre) are visible.
+    for (const title of SEED_REPRESENTATIVE_TITLES) {
       await expect(
         session.page.locator('.react-flow__node').filter({ hasText: title }).first()
       ).toBeVisible();
@@ -270,22 +291,31 @@ Then('{string} and {string} are on different Y.js rooms', async ({ userSessions 
   const first = getSession(userSessions, firstUser);
   const second = getSession(userSessions, secondUser);
 
-  const [firstRoom, secondRoom] = await Promise.all([
-    first.page.evaluate(() => {
-      // @ts-expect-error - provider exposed on window for diagnostics
-      const provider = window.yjsProvider;
-      return provider?.configuration?.name ?? provider?.documentName ?? null;
-    }),
-    second.page.evaluate(() => {
-      // @ts-expect-error - provider exposed on window for diagnostics
-      const provider = window.yjsProvider;
-      return provider?.configuration?.name ?? provider?.documentName ?? null;
-    }),
+  // Wait for both providers to actually connect first. Without this the rooms
+  // could both read back as null, and a null-vs-null comparison would still
+  // satisfy `.not.toBe(...)`, masking a broken isolation guarantee.
+  await Promise.all([
+    waitForYjsConnection(first.page, 15000),
+    waitForYjsConnection(second.page, 15000),
   ]);
 
-  expect(firstRoom).not.toBeNull();
-  expect(secondRoom).not.toBeNull();
-  expect(firstRoom).not.toBe(secondRoom);
+  const readRoom = (page: Page) =>
+    page.evaluate(() => {
+      // @ts-expect-error - provider exposed on window for diagnostics
+      const provider = window.yjsProvider;
+      return provider?.configuration?.name ?? provider?.documentName ?? null;
+    });
+
+  await expect.poll(async () => {
+    const [firstRoom, secondRoom] = await Promise.all([readRoom(first.page), readRoom(second.page)]);
+    return {
+      bothPresent: Boolean(firstRoom) && Boolean(secondRoom),
+      distinct: firstRoom !== secondRoom,
+    };
+  }, {
+    timeout: 15000,
+    message: `Expected both users to be connected to distinct, non-null Y.js rooms`,
+  }).toEqual({ bothPresent: true, distinct: true });
 });
 
 Then('{string} should see node {string} in the graph', async ({ userSessions }, userName: string, title: string) => {
@@ -311,15 +341,14 @@ Then('{string} should still see node {string} with original title {string}', asy
     `user=${userName} nodeIdentifier=${nodeIdentifier} originalTitle=${originalTitle}`,
   );
 
-  expect(
-    nodeIdentifier,
-    `Cross-team node identity is title-based in this step, so ` +
-    `node "${nodeIdentifier}" must still retain original title "${originalTitle}" for ${userName}`,
-  ).toBe(originalTitle);
-
-  await expect(
-    session.page.locator('.react-flow__node').filter({ hasText: originalTitle }).first(),
-  ).toBeVisible();
+  // Assert the node retaining its original title is actually present (exactly
+  // once) and visible for this user. The previous `expect(nodeIdentifier).toBe(
+  // originalTitle)` compared the same step literal twice and could never fail.
+  const originalTitleNode = session.page
+    .locator('.react-flow__node')
+    .filter({ hasText: originalTitle });
+  await expect(originalTitleNode).toHaveCount(1);
+  await expect(originalTitleNode).toBeVisible();
 });
 
 When('{string} navigates to the team selector', async ({ userSessions }, userName: string) => {
@@ -352,9 +381,9 @@ Then('the backend Y.Doc for team {string} should contain {string}', async ({ use
 
   await expect.poll(async () => {
     const response = await backendGraph(effectiveTeamSlug);
-    if (response.status !== 200) {
-      return [];
-    }
+    // Fail closed: surface the backend status so a non-200 fetch can never
+    // satisfy the positive containment check by returning an empty list.
+    expect(response.status, `Backend graph fetch for team ${effectiveTeamSlug} must succeed`).toBe(200);
     return decodeTitles(response.json);
   }, { timeout: 10000 }).toContain(title);
 });
@@ -365,9 +394,9 @@ Then('the backend Y.Doc for team {string} should not contain {string}', async ({
 
   await expect.poll(async () => {
     const response = await backendGraph(effectiveTeamSlug);
-    if (response.status !== 200) {
-      return [];
-    }
+    // Fail closed: a failed fetch must not satisfy this negative-isolation
+    // assertion. Assert the precondition (200) holds before checking absence.
+    expect(response.status, `Backend graph fetch for team ${effectiveTeamSlug} must succeed`).toBe(200);
     return decodeTitles(response.json);
   }, { timeout: 10000 }).not.toContain(title);
 });

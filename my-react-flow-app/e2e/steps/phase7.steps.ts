@@ -18,6 +18,7 @@ import { Given, When, Then } from '../fixtures/test';
 import type { UserSession } from '../fixtures/test';
 import {
   waitForYjsConnection,
+  waitForYjsEdges,
   waitForYjsEntities,
 } from '../support/yjs-helpers';
 import { apiGetJson } from '../support/api-helpers';
@@ -47,7 +48,6 @@ type StructuredGraphResponse = {
 };
 
 // Track state across steps within a scenario
-let lastGraphResponse: StructuredGraphResponse | null = null;
 let trackedEdgeUuid: string | null = null;
 let trackedEntityUuid: string | null = null;
 
@@ -211,28 +211,32 @@ async function getYjsEntityField(
 
 Then(
   'every arrow in the response has {string} equal to false',
-  async ({ apiState, userSessions }) => {
+  async ({ userSessions }, fieldName: string) => {
     const teamSlug = getActiveTeamSlug(userSessions);
-    const graph = lastGraphResponse ?? await fetchGraphForTeam(teamSlug);
-    lastGraphResponse = graph;
+    // Always refetch fresh: a cached response could mask a regression introduced
+    // by a later mutation step in the same scenario.
+    const graph = await fetchGraphForTeam(teamSlug);
 
     expect(graph.arrows.length).toBeGreaterThan(0);
     for (const arrow of graph.arrows) {
-      expect(arrow.flipped_direction).toBe(false);
+      // Distinguish "missing field" from "present and false": assert presence
+      // first, then the value.
+      expect(arrow).toHaveProperty(fieldName);
+      expect((arrow as Record<string, unknown>)[fieldName]).toBe(false);
     }
   },
 );
 
 Then(
   'every concept in the response has {string} equal to false',
-  async ({ apiState, userSessions }) => {
+  async ({ userSessions }, fieldName: string) => {
     const teamSlug = getActiveTeamSlug(userSessions);
-    const graph = lastGraphResponse ?? await fetchGraphForTeam(teamSlug);
-    lastGraphResponse = graph;
+    const graph = await fetchGraphForTeam(teamSlug);
 
     expect(graph.concepts.length).toBeGreaterThan(0);
     for (const concept of graph.concepts) {
-      expect(concept.is_unplaced).toBe(false);
+      expect(concept).toHaveProperty(fieldName);
+      expect((concept as Record<string, unknown>)[fieldName]).toBe(false);
     }
   },
 );
@@ -267,28 +271,31 @@ Then(
 
 Then(
   'every Y.js edge has {string} equal to false',
-  async ({ page, userSessions }) => {
+  async ({ page, userSessions }, fieldName: string) => {
     const activePage = userSessions.values().next().value?.page ?? page;
-    await waitForYjsEntities(activePage, 1, 15_000);
+    // Gate on edges (not entities): entities can be present before any edge.
+    await waitForYjsEdges(activePage, 1, 15_000);
 
     const edges = await getAllYjsEdges(activePage);
     expect(edges.length).toBeGreaterThan(0);
     for (const edge of edges) {
-      expect(edge['flipped_direction']).toBe(false);
+      expect(edge).toHaveProperty(fieldName);
+      expect(edge[fieldName]).toBe(false);
     }
   },
 );
 
 Then(
   'every Y.js entity has {string} equal to false',
-  async ({ page, userSessions }) => {
+  async ({ page, userSessions }, fieldName: string) => {
     const activePage = userSessions.values().next().value?.page ?? page;
     await waitForYjsEntities(activePage, 1, 15_000);
 
     const entities = await getAllYjsEntities(activePage);
     expect(entities.length).toBeGreaterThan(0);
     for (const entity of entities) {
-      expect(entity['is_unplaced']).toBe(false);
+      expect(entity).toHaveProperty(fieldName);
+      expect(entity[fieldName]).toBe(false);
     }
   },
 );
@@ -322,7 +329,8 @@ When(
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
 
-    await waitForYjsEntities(session.page, 1, 15_000);
+    // Gate on at least one edge existing before reading the first edge UUID.
+    await waitForYjsEdges(session.page, 1, 15_000);
 
     const edgeUuid = await getFirstEdgeUuid(session.page);
     trackedEdgeUuid = edgeUuid;

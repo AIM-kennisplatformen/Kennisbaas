@@ -1,12 +1,17 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
+import type { GraphStepState } from '../fixtures/test';
 import { getYjsEntityByLabel } from '../support/yjs-helpers';
 
 const DEFAULT_WIKI_TIMEOUT_MS = 15000;
 const FORMAT_MODIFIER_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
 
-// Per-worker scratch state for "note the counts" → "a new concept exists".
-let notedEntityCount = 0;
+// Scenario-scoped scratch state for "note the counts" → "a new concept exists".
+// Stored on the per-test graphPage fixture so it can never leak across
+// scenarios on a reused worker after a mid-scenario failure.
+function getGraphStepState(graphPage: unknown): GraphStepState {
+  return (graphPage as { graphStepState: GraphStepState }).graphStepState;
+}
 
 function getWikiEditor(page: Page): Locator {
   return page.getByTestId('detail-panel').locator('[contenteditable="true"]').first();
@@ -209,9 +214,9 @@ When('I dismiss the wiki link autocomplete with Escape', async ({ page }) => {
   await getAutocompleteInput(page).press('Escape');
 });
 
-When('I note the current entity and edge counts', async ({ page }) => {
+When('I note the current entity and edge counts', async ({ page, graphPage }) => {
   const entities = await getAllYjsEntities(page);
-  notedEntityCount = entities.length;
+  getGraphStepState(graphPage).notedEntityCount = entities.length;
 });
 
 // ─────────────────────────────────────────────────
@@ -235,6 +240,9 @@ Then('the autocomplete should list the concept {string}', async ({ page }, title
 });
 
 Then('the autocomplete should not list the concept {string}', async ({ page }, title: string) => {
+  // Fail closed: the autocomplete must actually be open before asserting an
+  // item is absent, otherwise count(0) is trivially satisfied by a closed menu.
+  await expect(getAutocomplete(page)).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
   const item = getAutocomplete(page)
     .getByTestId('wiki-link-autocomplete-item')
     .filter({ hasText: title });
@@ -255,7 +263,7 @@ Then('a wiki link for the concept titled {string} should appear in the editor', 
 // the concept titled <Y>" is already defined in wiki-link-uuid.steps.ts and is
 // reused here (playwright-bdd shares step definitions across the suite).
 
-Then('a new concept titled {string} should exist in the graph', async ({ page }, title: string) => {
+Then('a new concept titled {string} should exist in the graph', async ({ page, graphPage }, title: string) => {
   await expect
     .poll(async () => {
       const entities = await getAllYjsEntities(page);
@@ -263,6 +271,7 @@ Then('a new concept titled {string} should exist in the graph', async ({ page },
     }, { timeout: DEFAULT_WIKI_TIMEOUT_MS })
     .toBe(true);
 
+  const notedEntityCount = getGraphStepState(graphPage).notedEntityCount ?? 0;
   const entities = await getAllYjsEntities(page);
   expect(entities.length).toBeGreaterThan(notedEntityCount);
 });

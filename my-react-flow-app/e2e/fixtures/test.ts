@@ -19,11 +19,25 @@ export interface UserSession {
   pageErrors: string[];
 }
 
-interface GraphStepState {
+export interface GraphStepState {
   initialPositionsById: Map<string, { x: number; y: number }>;
   initialPositionsByTitle: Map<string, { x: number; y: number }>;
   entityIdByTitle: Map<string, string>;
+  /** The true origin position captured by "I note the position" (never mutated). */
   startPositionsByTitle: Map<string, { x: number; y: number }>;
+  /**
+   * The last position asserted by the per-drag "moved by approximately" step,
+   * used as the baseline for the next incremental delta. Kept separate from
+   * `startPositionsByTitle` so the cumulative "...from start" variant always
+   * measures against the true origin.
+   */
+  lastAssertedPositionsByTitle: Map<string, { x: number; y: number }>;
+  /**
+   * Baseline entity count captured by "I note the current entity and edge
+   * counts". Scenario-scoped (lives on the per-test graphPage) so it cannot
+   * leak across scenarios after a mid-scenario failure.
+   */
+  notedEntityCount?: number;
 }
 
 export interface ApiTestState {
@@ -85,6 +99,7 @@ export const test = base.extend<{
       initialPositionsByTitle: new Map<string, { x: number; y: number }>(),
       entityIdByTitle: new Map<string, string>(),
       startPositionsByTitle: new Map<string, { x: number; y: number }>(),
+      lastAssertedPositionsByTitle: new Map<string, { x: number; y: number }>(),
     };
 
     (graphPage as unknown as { consoleErrors: string[] }).consoleErrors = consoleErrors;

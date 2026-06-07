@@ -484,6 +484,26 @@ export async function waitForYjsEntities(
 }
 
 /**
+ * Wait until at least `minCount` edges exist in the Y.js `edges` map.
+ *
+ * Edge-oriented assertions should gate on this rather than `waitForYjsEntities`,
+ * because entities can be present (and synced) before any edge has arrived.
+ */
+export async function waitForYjsEdges(page: Page, minCount = 1, timeout = 10000): Promise<void> {
+  await page.waitForFunction(
+    (min) => {
+      // @ts-expect-error - window.ydoc is exposed by src/yjs/ydoc.js
+      if (typeof window.ydoc === 'undefined') return false;
+      // @ts-expect-error - accessing Y.js API
+      const edgesMap = window.ydoc.getMap('edges');
+      return edgesMap.size >= min;
+    },
+    minCount,
+    { timeout },
+  );
+}
+
+/**
  * Wait for a specific entity by label to exist in Y.js.
  * This ensures the entity data is fully synced before trying to access it.
  */
@@ -737,10 +757,13 @@ export async function resetYjsDocument(page: Page): Promise<void> {
     edgesMap.forEach((_edge: unknown, id: string) => {
       edgesMap.delete(id);
     });
-
-    logInfo('[Test] Y.js document cleared');
   });
-  
+
+  // Log on the Node side: `logInfo` is a test-runner import and is NOT defined
+  // inside the browser `page.evaluate` context (calling it there throws a
+  // ReferenceError).
+  logInfo('[Test] Y.js document cleared');
+
   // Reload the page to rehydrate with fresh seed data
   await page.reload();
   

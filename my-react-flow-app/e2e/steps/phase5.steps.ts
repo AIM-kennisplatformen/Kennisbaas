@@ -44,10 +44,15 @@ async function waitForPresenceBar(page: Page, timeout = 15000): Promise<void> {
   await page.waitForSelector('[data-testid="presence-bar"]', { state: 'visible', timeout });
 }
 
+// Presence avatar colors are assigned per user and rendered as a CSS color
+// value (hex, rgb(), or hsl()). Accept any of those forms; reject empty/garbage.
+const PRESENCE_COLOR_PATTERN = /^(#[0-9a-f]{3,8}|rgb|hsl)/i;
+
 async function expectPresenceAvatarCount(page: Page, count: number, timeout = 15000): Promise<void> {
-  if (count > 0) {
-    await waitForPresenceBar(page, timeout);
-  }
+  // Always wait for the presence bar first, including when asserting 0 avatars.
+  // Otherwise a count of 0 could be satisfied simply because the presence UI
+  // never loaded, hiding a broken presence feature.
+  await waitForPresenceBar(page, timeout);
 
   await expect.poll(
     async () => await getPresenceAvatars(page).count(),
@@ -173,7 +178,16 @@ Then('{string} should see presence avatar for {string}', async ({ userSessions }
 
 Then('{string} should not see presence avatar for {string}', async ({ userSessions }, userName: string, observedUser: string) => {
   const session = getSession(userSessions, userName);
-  await expect(getPresenceAvatarByUsername(session.page, observedUser)).toHaveCount(0);
+  // Fail closed: confirm the presence UI is actually loaded before asserting the
+  // observed user's avatar is absent, so this can't pass before sync settles.
+  await waitForPresenceBar(session.page, 15000);
+  await expect.poll(
+    async () => await getPresenceAvatarByUsername(session.page, observedUser).count(),
+    {
+      timeout: 15000,
+      intervals: [250, 500, 1000, 2000],
+    },
+  ).toBe(0);
 });
 
 Then('{string} should see initials {string} for presence avatar {string}', async ({ userSessions }, userName: string, expectedInitials: string, observedUser: string) => {
@@ -185,7 +199,8 @@ Then('{string} should see a color on presence avatar {string}', async ({ userSes
   const session = getSession(userSessions, userName);
   const color = await getPresenceAvatarColor(session.page, observedUser);
   expect(color).toBeTruthy();
-  expect(color).not.toBe('');
+  // Validate it is a real CSS color value rather than any non-empty string.
+  expect(color ?? '').toMatch(PRESENCE_COLOR_PATTERN);
 });
 
 Then('{string} should see different presence colors for {string} and {string}', async ({ userSessions }, userName: string, firstObservedUser: string, secondObservedUser: string) => {
@@ -193,8 +208,10 @@ Then('{string} should see different presence colors for {string} and {string}', 
   const firstColor = await getPresenceAvatarColor(session.page, firstObservedUser);
   const secondColor = await getPresenceAvatarColor(session.page, secondObservedUser);
 
-  expect(firstColor).toBeTruthy();
-  expect(secondColor).toBeTruthy();
+  // Distinctness contract: each user gets a CSS color value, and two different
+  // users must render visually distinguishable (non-equal) colors.
+  expect(firstColor ?? '').toMatch(PRESENCE_COLOR_PATTERN);
+  expect(secondColor ?? '').toMatch(PRESENCE_COLOR_PATTERN);
   expect(firstColor).not.toBe(secondColor);
 });
 
@@ -231,8 +248,15 @@ Then('the team panel and presence bar should be aligned at the top right', async
   expect(presenceBox).not.toBeNull();
   expect(viewport).not.toBeNull();
 
+  // Both controls live in the top-right cluster.
   expect(teamBox.x).toBeGreaterThan(viewport.width / 2);
   expect(presenceBox.x).toBeGreaterThan(viewport.width / 2);
-  expect(Math.abs(teamBox.y - presenceBox.y)).toBeLessThanOrEqual(24);
-  expect(Math.abs(teamBox.x + teamBox.width - presenceBox.x)).toBeLessThanOrEqual(40);
+  // Vertical alignment: tops within roughly one line-height (allows for the
+  // controls having slightly different heights/padding).
+  const VERTICAL_ALIGNMENT_TOLERANCE_PX = 24;
+  // Horizontal adjacency: the presence bar sits just past the team panel's
+  // right edge, within about one gutter/gap of spacing.
+  const HORIZONTAL_GAP_TOLERANCE_PX = 40;
+  expect(Math.abs(teamBox.y - presenceBox.y)).toBeLessThanOrEqual(VERTICAL_ALIGNMENT_TOLERANCE_PX);
+  expect(Math.abs(teamBox.x + teamBox.width - presenceBox.x)).toBeLessThanOrEqual(HORIZONTAL_GAP_TOLERANCE_PX);
 });

@@ -15,9 +15,7 @@ import {
   expectPositionChanged,
   expectPositionChangedByTitle,
   expectPositionMatchesByTitle,
-  getEntityLabel,
   getEntityPosition,
-  getYjsEntity,
   getYjsEntityByLabel,
   getYjsEntityPosition,
   waitForYjsConnection,
@@ -209,7 +207,10 @@ Then(
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
 
-    const timeoutMs = seconds * 1000 + 8000;
+    // Exclude connection-setup time from the sync bound (gate on it), then honor
+    // the stated bound exactly so a real sync regression is not masked by slack.
+    await waitForYjsConnection(session.page, 15000);
+    const timeoutMs = seconds * 1000;
 
     // Poll for the expected value
     await session.page.waitForFunction(
@@ -233,9 +234,22 @@ Then(
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
 
-    const entity = await getYjsEntity(session.page, entityId);
-    expect(entity).not.toBeNull();
-    expect(getEntityLabel((entity ?? {}) as Parameters<typeof getEntityLabel>[0])).toBe(expectedTitle);
+    // Poll for the synced label rather than reading once, mirroring the
+    // sibling birth-year step. A single read can race ahead of Y.js sync.
+    await session.page.waitForFunction(
+      ({ id, title }) => {
+        // @ts-expect-error - window.ydoc is exposed by the app
+        if (!window.ydoc) return false;
+        // @ts-expect-error - accessing Y.js API
+        const entity = window.ydoc.getMap('entities').get(String(id));
+        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        if (!entityData) return false;
+        const label = entityData.label ?? entityData.title;
+        return label === title;
+      },
+      { id: entityId, title: expectedTitle },
+      { timeout: 15000 },
+    );
   }
 );
 
@@ -262,7 +276,10 @@ Then(
     const observerSession = userSessions.get(userName);
     if (!observerSession) throw new Error(`User ${userName} not found`);
 
-    const timeoutMs = seconds * 1000 + 8000;
+    // Gate on the observer being connected, then honor the stated sync bound
+    // exactly (previously inflated by +8000ms, masking sync regressions).
+    await waitForYjsConnection(observerSession.page, 15000);
+    const timeoutMs = seconds * 1000;
     const tolerance = 5;
 
     // Find the most recent drag baseline for this title.

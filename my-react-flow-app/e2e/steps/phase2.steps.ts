@@ -13,6 +13,7 @@ import {
 import type { StructuredGraphPayload } from '../support/api-helpers';
 import { composePs, composeStart } from '../support/docker-helpers';
 import { logInfo } from '../support/logging';
+import { SEED_MIN_SYNCED_ENTITY_COUNT, SEED_PRIMARY_TITLE } from '../support/seed-data';
 import {
   getYjsEntityByLabel,
   waitForYjsConnection,
@@ -305,10 +306,10 @@ Given('docker-compose services are running', async ({ apiState }) => {
 Given('a team {string} exists with seeded data', async ({ apiState, createUserSession }, teamSlug: string) => {
   const session = await createUserSession('Seeder', teamSlug);
   await waitForYjsConnection(session.page, 15_000);
-  await waitForYjsEntities(session.page, 30, 15_000);
+  await waitForYjsEntities(session.page, SEED_MIN_SYNCED_ENTITY_COUNT, 15_000);
   await waitForStructuredGraphPersistence(session.teamSlug, {
-    minConceptCount: 30,
-    expectedLabel: 'Luna Rivers',
+    minConceptCount: SEED_MIN_SYNCED_ENTITY_COUNT,
+    expectedLabel: SEED_PRIMARY_TITLE,
   });
   apiState.teamSlug = session.teamSlug;
 });
@@ -404,9 +405,16 @@ Then('the response contains concept types with display metadata', async () => {
   const response = getJsonResponse<ConceptTypesResponse>();
   expect(Array.isArray(response.concept_types)).toBe(true);
   expect(response.concept_types.length).toBeGreaterThan(0);
-  expect(
-    response.concept_types.every((conceptType) => Boolean(conceptType.display)),
-  ).toBe(true);
+  // Assert the display object actually carries renderable metadata (icon +
+  // color), not merely that some truthy `display` value exists.
+  for (const conceptType of response.concept_types) {
+    expect(conceptType.display).toEqual(
+      expect.objectContaining({
+        icon: expect.any(String),
+        color: expect.any(String),
+      }),
+    );
+  }
 });
 
 Then('each concept type has a type_name, display icon, color, and bg_color', async () => {

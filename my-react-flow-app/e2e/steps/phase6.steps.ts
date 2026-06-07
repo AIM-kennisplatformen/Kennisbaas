@@ -53,11 +53,6 @@ function countOccurrences(content: string, search: string): number {
   return content.split(search).length - 1;
 }
 
-async function getEditorHtml(page: Page): Promise<string> {
-  const editor = await waitForWikiEditor(page);
-  return await editor.evaluate((element) => (element as HTMLElement).innerHTML);
-}
-
 async function assertPanelTitle(page: Page, expectedTitle: string, timeout = DEFAULT_WIKI_TIMEOUT_MS): Promise<void> {
   await expect(getDetailPanelTitle(page)).toContainText(expectedTitle, { timeout });
 }
@@ -637,6 +632,10 @@ Then(
   async ({ userSessions }, userName: string, boldText: string, seconds: number) => {
     const session = getSession(userSessions, userName);
 
+    // `hasBoldText` already verifies the specific target text is wrapped in a
+    // bold element. The previous trailing `<strong|b>` catch-all on the whole
+    // editor HTML could pass on unrelated bold content, so it is intentionally
+    // dropped to keep this assertion targeted.
     await expect.poll(
       async () => hasBoldText(session.page, boldText),
       {
@@ -644,8 +643,5 @@ Then(
         intervals: [200, 400, 800, 1200],
       },
     ).toBe(true);
-
-    const html = await getEditorHtml(session.page);
-    expect(html.toLowerCase()).toMatch(/<(strong|b)\b/);
   },
 );

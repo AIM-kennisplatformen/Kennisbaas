@@ -1,5 +1,7 @@
 import { request as playwrightRequest } from '@playwright/test';
 
+import { SEED_SCHEMA_NAME } from './seed-data';
+
 export type ApiResponse = {
   status: number;
   headers: Record<string, string>;
@@ -111,11 +113,12 @@ export async function apiPostStructuredGraph(
 
 export async function apiGetConceptTypes<T = unknown>(
   baseUrl: string,
-  schemaName = 'music',
+  schemaName: string = SEED_SCHEMA_NAME,
 ): Promise<JsonApiResponse<T>> {
   // The schema endpoint is multi-schema aware: `schema_name` is a required
-  // query parameter. Default to the seedable "music" schema used elsewhere in
-  // the suite so the schema-agnostic feature scenario resolves a real schema.
+  // query parameter. Default to the seeded schema (SEED_SCHEMA_NAME) used
+  // elsewhere in the suite so the schema-agnostic feature scenario resolves a
+  // real schema.
   return await apiGetJson<T>(
     `${baseUrl}/schema/concept-types?schema_name=${encodeURIComponent(schemaName)}`,
   );

@@ -46,6 +46,24 @@ Feature: External links and link editing popover
     And I type the URL "mailto:hello@example.com" and confirm
     Then an external link with href "mailto:hello@example.com" should appear in the editor
 
+  # Dedicated normalization contract (src/utils/urlUtils.js normalizeExternalUrl):
+  # http(s)/mailto/tel kept as-is; a bare domain (incl. path) is prefixed https://.
+  Scenario Outline: External URL normalization contract
+    When I type " <marker>" in the wiki editor
+    And I select the text "<marker>" in the wiki link editor
+    And I open the wiki link autocomplete with the keyboard shortcut Ctrl+K
+    And I choose Link to URL in the autocomplete
+    And I type the URL "<input>" and confirm
+    Then an external link with href "<href>" should appear in the editor
+
+    Examples:
+      | marker            | input                   | href                     |
+      | phase5-norm-a     | example.com             | https://example.com      |
+      | phase5-norm-b     | example.com/path        | https://example.com/path |
+      | phase5-norm-c     | https://lexical.dev     | https://lexical.dev      |
+      | phase5-norm-d     | http://example.org      | http://example.org       |
+      | phase5-norm-e     | tel:+15551234567        | tel:+15551234567         |
+
   Scenario: Clicking into an external link shows the edit popover with Open and Unlink
     When I type " phase5-url-link-d" in the wiki editor
     And I select the text "phase5-url-link-d" in the wiki link editor

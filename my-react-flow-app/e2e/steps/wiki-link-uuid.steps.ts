@@ -32,14 +32,15 @@ async function getConceptUuidByTitle(page: Page, title: string): Promise<string>
 }
 
 /**
- * Locate the wiki-link element whose CURRENT rendered text matches `displayText`.
+ * Locate the wiki-link element(s) whose CURRENT rendered text matches
+ * `displayText`. Intentionally does NOT call `.first()` so callers can assert a
+ * unique match rather than silently picking one of several.
  */
 function getWikiLinkByText(page: Page, displayText: string): Locator {
   return page
     .getByTestId('detail-panel')
     .locator('.wiki-link')
-    .filter({ hasText: displayText })
-    .first();
+    .filter({ hasText: displayText });
 }
 
 /**
@@ -132,6 +133,9 @@ Then(
     const conceptUuid = await getConceptUuidByTitle(page, targetTitle);
     const link = getWikiLinkByText(page, linkText);
 
+    // Ensure the display text resolves to exactly one wiki link before asserting
+    // its target, so a duplicate render can't hide an unresolved link.
+    await expect(link).toHaveCount(1, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
     await expect(link).toHaveAttribute('data-wiki-target-id', conceptUuid, {
       timeout: DEFAULT_WIKI_TIMEOUT_MS,
     });
