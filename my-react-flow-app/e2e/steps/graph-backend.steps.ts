@@ -353,7 +353,7 @@ When(
       concept_uuid: randomUUID(),
       type_name: typeName,
       label,
-      description: 'Added by phase 2 API E2E test',
+      description: 'Added by structured graph API E2E test',
       position_x: 640,
       position_y: 320,
       attributes: {},

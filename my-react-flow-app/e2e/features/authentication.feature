@@ -1,5 +1,5 @@
-@phase4 @auth @e2e
-Feature: Phase 4 - Lightweight JWT authentication
+@auth
+Feature: Lightweight JWT authentication
 
   As a collaborator
   I want lightweight identity before entering a team graph
@@ -8,14 +8,16 @@ Feature: Phase 4 - Lightweight JWT authentication
   Background:
     Given auth storage is cleared for the test browser
 
-  @p4-1 @smoke
+  # AC: p4-1
+  @smoke
   Scenario: Login is required before graph access when no JWT exists
     When the user opens the auth-gated team page "alpha"
     Then the authentication dialog should be visible
     And the graph should be blocked
     And no collaborative connection should have started
 
-  @p4-2 @p4-5 @p4-7 @critical
+  # AC: p4-2, p4-5, p4-7
+  @critical
   Scenario: Successful login enters the team graph and stores canonical identity
     When the user opens the root login page
     And they submit the login form with display name "Alice" and team "Alpha Team"
@@ -27,7 +29,7 @@ Feature: Phase 4 - Lightweight JWT authentication
     And the Y.js provider should connect to room "team-alpha-team"
     And the graph should become usable
 
-  @p4-3
+  # AC: p4-3
   Scenario: Reloading the same tab reuses the existing session token
     Given the user is logged in as "Alice" for team "Alpha Team"
     When they reload the page
@@ -35,7 +37,7 @@ Feature: Phase 4 - Lightweight JWT authentication
     And the Y.js provider should connect to room "team-alpha-team"
     And the graph should become usable
 
-  @p4-4
+  # AC: p4-4
   Scenario Outline: Client-side validation keeps the user on the auth dialog
     When the user opens the root login page
     And they submit the login form with display name "<displayName>" and team "<teamName>"
@@ -48,7 +50,7 @@ Feature: Phase 4 - Lightweight JWT authentication
       | [empty]     | alpha    |
       | Alice       | [empty]  |
 
-  @p4-4b
+  # AC: p4-4b
   Scenario: Login request failure shows an inline auth error
     Given the login API will fail once with status 500
     When the user opens the root login page
@@ -57,7 +59,8 @@ Feature: Phase 4 - Lightweight JWT authentication
     And the auth screen should show an inline error
     And no collaborative connection should have started
 
-  @p4-6 @critical
+  # AC: p4-6
+  @critical
   Scenario: Invalid session token is rejected and graph access stays blocked
     Given session storage contains an invalid JWT auth token
     When the user opens the auth-gated team page "alpha"
@@ -66,7 +69,7 @@ Feature: Phase 4 - Lightweight JWT authentication
     And the graph should be blocked
     And Y.js should not be connected to the server
 
-  @p4-8
+  # AC: p4-8
   Scenario: Logout clears the session token but keeps remembered login fields
     Given the user is logged in as "Alice" for team "Alpha Team"
     When they log out
@@ -75,7 +78,8 @@ Feature: Phase 4 - Lightweight JWT authentication
     And the login form should be prefilled with display name "Alice" and team "alpha-team"
     And local storage should remember display name "Alice" and team slug "alpha-team"
 
-  @p4-ui
+  # AC: p4-ui
+  @ui
   Scenario: Team panel menu exposes switch team and logout actions
     Given the user is logged in as "Alice" for team "Alpha Team"
     Then the team menu trigger should be visible

@@ -1,5 +1,5 @@
-@phase3 @team-isolation @e2e
-Feature: Phase 3 - Multi-Room Team Isolation
+@team-isolation
+Feature: Multi-Room Team Isolation
 
   As a collaborative editor
   I want teams to have isolated knowledge graphs
@@ -9,19 +9,22 @@ Feature: Phase 3 - Multi-Room Team Isolation
   # Routing & Navigation
   # ─────────────────────────────────────────────────
 
-  @p3-1 @routing @smoke
+  # AC: p3-1
+  @routing @smoke
   Scenario: Navigate to a team URL connects to the correct room
     Given "Alice" is viewing team "alpha" knowledge graph
     Then the Y.js room name should contain "team-alpha" for "Alice"
     And the UI should display team name "alpha"
 
-  @p3-1b @routing
+  # AC: p3-1b
+  @routing
   Scenario: Root URL redirects to team selector
     When a user navigates to the root URL
     Then they should see the root entry screen
     And they should see a team name input
 
-  @p3-1c @routing
+  # AC: p3-1c
+  @routing
   Scenario: Team selector navigates to the correct team
     Given a user is on the team selector page
     When they complete the entry form for team "gamma"
@@ -32,21 +35,24 @@ Feature: Phase 3 - Multi-Room Team Isolation
   # Data Isolation
   # ─────────────────────────────────────────────────
 
-  @p3-2 @isolation @critical
+  # AC: p3-2
+  @isolation @critical
   Scenario: Entity created in Team Alpha is only visible in Team Alpha
     Given "Alice" is viewing team "alpha" knowledge graph
     When "Alice" creates an entity titled "Alpha Exclusive Node"
     And "Alice" waits for the Y.js sync
     Then "Alice" should see node "Alpha Exclusive Node" in the graph
 
-  @p3-3 @isolation @critical
+  # AC: p3-3
+  @isolation @critical
   Scenario: Different team shows independent graph state
     Given "Alice" is viewing team "alpha" knowledge graph
     And "Bob" is viewing team "beta" knowledge graph
     Then "Alice" and "Bob" should both see the seed data nodes
     And "Alice" and "Bob" are on different Y.js rooms
 
-  @p3-4 @isolation @critical
+  # AC: p3-4
+  @isolation @critical
   Scenario: Entity created in Team Beta is not visible in Team Alpha
     Given "Alice" is viewing team "alpha" knowledge graph
     And "Bob" is viewing team "beta" knowledge graph
@@ -55,7 +61,8 @@ Feature: Phase 3 - Multi-Room Team Isolation
     Then "Bob" should see node "Beta Secret Node" in the graph
     But "Alice" should not see node "Beta Secret Node" in the graph
 
-  @p3-4b @isolation
+  # AC: p3-4b
+  @isolation
   Scenario: Title change in one team does not affect another team
     Given "Alice" is viewing team "alpha" knowledge graph
     And "Bob" is viewing team "beta" knowledge graph
@@ -68,7 +75,8 @@ Feature: Phase 3 - Multi-Room Team Isolation
   # Intra-Team Sync
   # ─────────────────────────────────────────────────
 
-  @p3-5 @sync @critical
+  # AC: p3-5
+  @sync @critical
   Scenario: Two users in the same team see real-time sync
     Given "Alice" is viewing team "alpha" knowledge graph
     And "Charlie" is viewing team "alpha" knowledge graph
@@ -76,7 +84,8 @@ Feature: Phase 3 - Multi-Room Team Isolation
     And "Alice" waits for the Y.js sync
     Then "Charlie" should see node "Shared Alpha Node" in the graph within 5 seconds
 
-  @p3-5b @sync
+  # AC: p3-5b
+  @sync
   Scenario: Attribute edits sync within the same team
     Given "Alice" is viewing team "alpha" knowledge graph
     And "Charlie" is viewing team "alpha" knowledge graph
@@ -88,7 +97,8 @@ Feature: Phase 3 - Multi-Room Team Isolation
   # Backend / TypeDB Isolation
   # ─────────────────────────────────────────────────
 
-  @p3-6 @backend @persistence @docker
+  # AC: p3-6
+  @backend @persistence @docker
   Scenario: TypeDB creates separate databases per team
     Given docker-compose services are running
     And "Alice" is viewing team "db-test-alpha" knowledge graph
@@ -108,12 +118,14 @@ Feature: Phase 3 - Multi-Room Team Isolation
   # UI Elements
   # ─────────────────────────────────────────────────
 
-  @p3-ui @ui
+  # AC: p3-ui
+  @ui
   Scenario: Team name is displayed in the application header
     Given "Alice" is viewing team "alpha" knowledge graph
     Then the UI should display team name "alpha"
 
-  @p3-ui-switch @ui
+  # AC: p3-ui-switch
+  @ui
   Scenario: User can switch teams via the team selector
     Given "Alice" is viewing team "alpha" knowledge graph
     When "Alice" navigates to the team selector
@@ -125,14 +137,16 @@ Feature: Phase 3 - Multi-Room Team Isolation
   # Edge Cases & Regression
   # ─────────────────────────────────────────────────
 
-  @p3-edge @edge-case
+  # AC: p3-edge
+  @edge-case
   Scenario: Special characters in team slug are handled
     Given "Alice" is viewing team "my-team-123" knowledge graph
     Then the Y.js room name should contain "team-my-team-123" for "Alice"
     And the UI should display team name "my-team-123"
 
-  @p3-regression @regression
-  Scenario: Previous phases still work - entity CRUD in a team
+  # AC: p3-regression
+  @regression
+  Scenario: Entity CRUD in a team still works
     Given "Alice" is viewing team "regression" knowledge graph
     When "Alice" creates an entity titled "Regression Test Entity"
     And "Alice" waits for the Y.js sync

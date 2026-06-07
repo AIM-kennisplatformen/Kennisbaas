@@ -1,4 +1,4 @@
-@wiki @rich-text @phase5
+@wiki
 Feature: External links and link editing popover
 
   As a wiki editor user

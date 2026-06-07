@@ -1,4 +1,4 @@
-@wiki @rich-text @phase4
+@wiki
 Feature: Internal wiki-link autocomplete
 
   As a wiki editor user

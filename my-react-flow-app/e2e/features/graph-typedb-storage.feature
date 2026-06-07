@@ -1,4 +1,4 @@
-@phase2 @typedb @api @serial
+@typedb @api @serial
 Feature: TypeDB Structured Storage
 
   Background:

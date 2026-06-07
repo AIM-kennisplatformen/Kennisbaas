@@ -1,5 +1,5 @@
-@phase5 @presence
-Feature: Phase 5 - User presence awareness
+@presence
+Feature: User presence awareness
 
   As a collaborator
   I want to see who else is in the shared graph right now
@@ -8,7 +8,8 @@ Feature: Phase 5 - User presence awareness
   Background:
     Given auth storage is cleared for the test browser
 
-  @P5-1 @smoke
+  # AC: P5-1
+  @smoke
   Scenario: Single user sees their own avatar in the presence bar
     Given "Alice" is viewing team "presence" knowledge graph
     And all connected users have synchronized presence awareness
@@ -20,7 +21,8 @@ Feature: Phase 5 - User presence awareness
     And "Alice" should see initials "Al" for presence avatar "Alice"
     And "Alice" should see a color on presence avatar "Alice"
 
-  @P5-2 @multi-user
+  # AC: P5-2
+  @multi-user
   Scenario: Second user joins the same team and both avatars appear
     Given "Alice" is viewing team "presence" knowledge graph
     And "Bob" is viewing team "presence" knowledge graph
@@ -34,14 +36,15 @@ Feature: Phase 5 - User presence awareness
     And "Bob" should see presence avatar for "Alice"
     And "Bob" should see presence avatar for "Bob"
 
-  @P5-ui @smoke
+  # AC: P5-ui
   Scenario: Presence bar is docked at the top right next to the team panel
     Given "Alice" is viewing team "presence-ui" knowledge graph
     And all connected users have synchronized presence awareness
     Then "Alice" should see the presence bar
     And the team panel and presence bar should be aligned at the top right
 
-  @P5-3 @multi-user
+  # AC: P5-3
+  @multi-user
   Scenario: User disconnects and their avatar disappears
     Given "Alice" is viewing team "presence" knowledge graph
     And "Bob" is viewing team "presence" knowledge graph
@@ -52,14 +55,15 @@ Feature: Phase 5 - User presence awareness
     And "Alice" should see presence avatar for "Alice"
     And "Alice" should not see presence avatar for "Bob"
 
-  @P5-4 @smoke
+  # AC: P5-4
   Scenario: Hovering an avatar shows the full username
     Given "Alice" is viewing team "presence" knowledge graph
     And all connected users have synchronized presence awareness
     When "Alice" hovers over the presence avatar for "Alice"
     Then "Alice" should see a tooltip with full username "Alice"
 
-  @P5-5 @multi-user
+  # AC: P5-5
+  @multi-user
   Scenario: Simultaneously connected users have distinct avatar colors
     Given "Alice" is viewing team "presence" knowledge graph
     And "Bob" is viewing team "presence" knowledge graph
@@ -67,7 +71,8 @@ Feature: Phase 5 - User presence awareness
     Then "Alice" should see different presence colors for "Alice" and "Bob"
     And "Bob" should see different presence colors for "Alice" and "Bob"
 
-  @P5-6 @skip @manual @multi-user
+  # AC: P5-6
+  @skip @manual @multi-user
   Scenario: Overflow indicator appears when more than eight users are connected
     Given "Alice" is viewing team "crowd" knowledge graph
     And "Bob" is viewing team "crowd" knowledge graph
@@ -83,7 +88,8 @@ Feature: Phase 5 - User presence awareness
     Then "Alice" should see at most 8 presence avatars
     And "Alice" should see presence overflow indicator "+2"
 
-  @P5-7 @multi-user
+  # AC: P5-7
+  @multi-user
   Scenario: User reconnects after disconnecting
     Given "Alice" is viewing team "presence" knowledge graph
     And "Bob" is viewing team "presence" knowledge graph
@@ -102,7 +108,7 @@ Feature: Phase 5 - User presence awareness
     And the presence bar should be hidden or empty
     And no collaborative connection should have started
 
-  @regression @smoke
+  @regression @multi-user
   Scenario: Presence support does not break graph creation and sync
     Given "Alice" is viewing team "presence-regression" knowledge graph
     And "Bob" is viewing team "presence-regression" knowledge graph

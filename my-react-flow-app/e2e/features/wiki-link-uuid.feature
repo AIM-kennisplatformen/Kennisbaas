@@ -1,4 +1,4 @@
-@wiki @rich-text @phase3
+@wiki
 Feature: Wiki links target concepts by UUID
 
   As a wiki editor user

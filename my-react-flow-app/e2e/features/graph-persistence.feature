@@ -1,4 +1,4 @@
-@phase2 @persistence @e2e @serial
+@persistence @serial
 Feature: Structured Persistence
 
   Background:

@@ -61,26 +61,43 @@ export default defineConfig({
     }),
   },
 
-  /* Configure projects for major browsers */
+  /*
+   * Configure projects for major browsers.
+   *
+   * Projects are selected by TAG (not filename) so renaming a feature never
+   * silently changes how it runs. See e2e/README.md for the tag taxonomy.
+   *
+   *   - chromium                : default project. Everything EXCEPT @serial and
+   *                               @team-isolation. Runs in parallel.
+   *   - chromium-serial         : @serial features (collaboration, wiki-collab,
+   *                               backend persistence/typedb/api, schema-migrations).
+   *                               Single-worker; depends on chromium so it does not
+   *                               contend with parallel tests for Hocuspocus/TypeDB.
+   *   - chromium-team-isolation : @team-isolation feature only. Needs its own
+   *                               single-worker project because it asserts
+   *                               cross-team isolation across multiple sessions.
+   */
   projects: [
     // Regular tests run in parallel (go first so serial tests don't block them)
     {
       name: 'chromium',
-      testIgnore: ['**/collaboration.feature.spec.js', '**/phase3-team-isolation.feature.spec.js'],
+      grepInvert: /@serial|@team-isolation/,
       use: { ...devices['Desktop Chrome'] },
     },
-    // Serial tests (like collaboration tests) run with 1 worker to avoid conflicts
-    // They depend on chromium completing first to avoid shared Hocuspocus resource contention
+    // Serial tests (like collaboration tests) run with 1 worker to avoid conflicts.
+    // They depend on chromium completing first to avoid shared Hocuspocus resource
+    // contention. @team-isolation is excluded here so it cannot double-match.
     {
       name: 'chromium-serial',
-      testMatch: '**/collaboration.feature.spec.js',
+      grep: /@serial/,
+      grepInvert: /@team-isolation/,
       use: { ...devices['Desktop Chrome'] },
       fullyParallel: false,
       dependencies: ['chromium'],
     },
     {
-      name: 'chromium-phase3',
-      testMatch: '**/phase3-team-isolation.feature.spec.js',
+      name: 'chromium-team-isolation',
+      grep: /@team-isolation/,
       use: { ...devices['Desktop Chrome'] },
       fullyParallel: false,
     },

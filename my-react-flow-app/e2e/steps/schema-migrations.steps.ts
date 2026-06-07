@@ -1,11 +1,11 @@
 /**
- * Phase 7 Step Definitions — Schema Migrations for Graph Editing
+ * Schema Migrations Step Definitions — Schema Migrations for Graph Editing
  *
  * Tests that flipped_direction (on Arrow) and is_unplaced (on Concept)
  * are present with correct defaults across all layers:
  *   TypeDB → TypeBridge → Y.js → API serialisation
  *
- * Reuses existing steps from phase2/phase3 for:
+ * Reuses existing backend/team-isolation steps for:
  *   - docker-compose services are running
  *   - "{user}" is viewing team "{team}" knowledge graph
  *   - I call GET /teams/{team}/graph

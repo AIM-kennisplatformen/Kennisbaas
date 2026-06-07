@@ -1,4 +1,4 @@
-@wiki @rich-text @phase1
+@wiki
 Feature: Wiki formatting shortcuts
 
   As a wiki editor user

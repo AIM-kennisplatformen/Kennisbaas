@@ -1,4 +1,4 @@
-@phase2 @api @serial
+@api @serial
 Feature: Structured Graph API
 
   Background:

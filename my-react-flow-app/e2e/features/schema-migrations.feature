@@ -1,4 +1,4 @@
-@phase7 @schema-migrations @e2e @serial
+@schema-migrations @serial
 Feature: Schema Migrations for Graph Editing
 
   Story 001: flipped_direction on Arrow and is_unplaced on Concept

@@ -1,4 +1,4 @@
-@wiki @rich-text @phase2
+@wiki
 Feature: Wiki floating toolbar
 
   As a wiki editor user
