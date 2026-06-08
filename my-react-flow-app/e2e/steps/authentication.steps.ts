@@ -109,7 +109,14 @@ When('the user opens the auth-gated team page {string}', async ({ page }, teamSl
 });
 
 When('they submit the login form with display name {string} and team {string}', async ({ page }, displayName: string, teamName: string) => {
-  await fillAndSubmitAuthForm(page, displayName, teamName);
+  const resolvedDisplayName = resolvePlaceholder(displayName);
+  const resolvedTeamName = resolvePlaceholder(teamName);
+
+  await fillAndSubmitAuthForm(page, displayName, teamName, {
+    // For non-empty submissions, pick a concrete schema so fresh-team logins
+    // are deterministic and do not depend on prior test-created team state.
+    schemaName: resolvedDisplayName && resolvedTeamName ? 'music' : undefined,
+  });
 });
 
 Given('the login API will fail once with status {int}', async ({ page }, statusCode: number) => {

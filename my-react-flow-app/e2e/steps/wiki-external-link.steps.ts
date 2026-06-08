@@ -141,23 +141,13 @@ Then('the external link should wrap the text {string}', async ({ page }, text: s
   await expect(link).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
 });
 
-// Wiki links are also rendered as anchors (with the `.wiki-link` class and a
-// `data-wiki-target` attribute). "External link" assertions must exclude those,
-// otherwise a wiki link would be miscounted as an external link.
-const EXTERNAL_LINK_SELECTOR = 'a:not(.wiki-link):not([data-wiki-target])';
-
 Then('the editor should contain no external links', async ({ page }) => {
-  const links = page
-    .getByTestId('detail-panel')
-    .locator(`[contenteditable="true"] ${EXTERNAL_LINK_SELECTOR}`);
+  const links = page.getByTestId('detail-panel').locator('[contenteditable="true"] a');
   await expect(links).toHaveCount(0, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
 });
 
 Then('the text {string} should not be inside an external link', async ({ page }, text: string) => {
-  const link = page
-    .getByTestId('detail-panel')
-    .locator(EXTERNAL_LINK_SELECTOR)
-    .filter({ hasText: text });
+  const link = page.getByTestId('detail-panel').locator('a').filter({ hasText: text });
   await expect(link).toHaveCount(0, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
 });
 
