@@ -14,7 +14,7 @@ import {
 } from 'lexical';
 import { $createWikiLinkNode } from '../nodes/WikiLinkNode';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
-import { getEntityColor } from '../utils/colorUtils';
+import { getWikiLinkChipStyle } from '../utils/colorUtils';
 import { fuzzyFilter, fuzzyMatchIndices } from '../utils/fuzzyMatch';
 import { isMod } from '../utils/platform';
 import { normalizeExternalUrl } from '../utils/urlUtils';
@@ -23,7 +23,10 @@ import { normalizeExternalUrl } from '../utils/urlUtils';
  * Lexical command to open the wiki-link autocomplete from outside the plugin
  * (e.g. the floating toolbar `[[` / 🔗 buttons or the Ctrl/⌘+Shift+K shortcut).
  *
- * Payload: `{ initialQuery?: string, startInUrlMode?: boolean }`.
+ * Payload: `{ initialQuery?: string, startInUrlMode?: boolean,
+ *            seedFromSelection?: boolean }`. `seedFromSelection` defaults to
+ * true; pass false to open with an empty search field even when text is
+ * selected (the selection still becomes the inserted link's display text).
  */
 export const OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND = createCommand('OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND');
 
@@ -158,7 +161,7 @@ function computeMenuPosition(anchorRect, placement) {
   return { left, top };
 }
 
-export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWiki }) {
+export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWiki, onEnsureRelation }) {
   const [editor] = useLexicalComposerContext();
   const { schema } = useSchemaDiscovery();
 
@@ -270,7 +273,7 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
    * Capture the current range selection and open the floating menu.
    */
   const openMenu = useCallback((initialQuery = '', options = {}) => {
-    const { triggerText = null, startInUrlMode = false } = options;
+    const { triggerText = null, startInUrlMode = false, seedFromSelection = true } = options;
 
     let capturedSelection = null;
     let selectedText = null;
@@ -339,10 +342,12 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
     );
     setPosition(computeMenuPosition(anchorRectRef.current, verticalPlacementRef.current));
     // When opened with a selection (Mod+Shift+K / toolbar button), seed the
-    // search field with the selected text (observation J).
+    // search field with the selected text (observation J) — unless the caller
+    // opts out (observation I: the repair-menu "Link to other concept" opens an
+    // empty field even though the selected text still becomes the display text).
     const seededQuery = (initialQuery && initialQuery.length > 0)
       ? initialQuery
-      : (selectedText ?? '');
+      : (seedFromSelection ? (selectedText ?? '') : '');
     setQuery(seededQuery);
     setHighlightedIndex(0);
     setMode(startInUrlMode ? 'url' : 'search');
@@ -418,13 +423,21 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
     const displayText = selectedDisplayTextRef.current ?? null;
 
     insertWikiLink(targetId, targetTitle, displayText);
+
+    // Linking to an existing concept must also ensure the graph relation exists
+    // (wiki link + edge stay coupled, design §8.2) so the link doesn't render as
+    // orphaned. No-op when an edge already connects the two concepts.
+    if (typeof onEnsureRelation === 'function') {
+      onEnsureRelation({ targetId, targetTitle });
+    }
+
     closeMenu();
 
     // Return focus to the editor so the selected display text is editable.
     window.requestAnimationFrame(() => {
       editor.focus();
     });
-  }, [closeMenu, editor, insertWikiLink]);
+  }, [closeMenu, editor, insertWikiLink, onEnsureRelation]);
 
   const handleCreateNew = useCallback(() => {
     if (typeof onCreateEntityFromWiki !== 'function') {
@@ -582,6 +595,7 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
         openMenu(payload?.initialQuery ?? '', {
           triggerText: null,
           startInUrlMode: payload?.startInUrlMode === true,
+          seedFromSelection: payload?.seedFromSelection !== false,
         });
         return true;
       },
@@ -594,15 +608,25 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
     };
   }, [editor, openMenu]);
 
-  // Focus the active input when the menu opens / switches mode.
+  // Focus the active input when the menu opens / switches mode. When the field
+  // is pre-populated (seeded from a selection), select its text so the user can
+  // immediately overtype it (observation H).
   useEffect(() => {
     if (isOpen) {
       // Defer so the portal node is mounted before focusing.
       window.requestAnimationFrame(() => {
         if (mode === 'url') {
-          urlInputRef.current?.focus();
+          const urlInput = urlInputRef.current;
+          urlInput?.focus();
+          if (urlInput && urlInput.value.length > 0) {
+            urlInput.select();
+          }
         } else {
-          inputRef.current?.focus();
+          const searchInput = inputRef.current;
+          searchInput?.focus();
+          if (searchInput && searchInput.value.length > 0) {
+            searchInput.select();
+          }
         }
       });
     }
@@ -776,7 +800,7 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
 
       <ul className="wiki-link-autocomplete-list" role="listbox">
         {results.map((entity, index) => {
-          const color = getEntityColor(entity.type_name, schema);
+          const chipStyle = getWikiLinkChipStyle(entity.type_name, schema);
           const isHighlighted = index === highlightedIndex;
 
           return (
@@ -791,13 +815,10 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
                 onMouseEnter={() => setHighlightedIndex(index)}
                 onClick={() => handleSelectEntity(entity)}
               >
-                <span
-                  className="wiki-link-autocomplete-dot"
-                  style={{ backgroundColor: color }}
-                  aria-hidden="true"
-                />
                 <span className="wiki-link-autocomplete-label">
-                  <HighlightedLabel text={entity.label ?? ''} query={query} />
+                  <span className="wiki-chip" style={chipStyle}>
+                    <HighlightedLabel text={entity.label ?? ''} query={query} />
+                  </span>
                 </span>
                 <span className="wiki-link-autocomplete-type">{entity.type_name}</span>
               </button>

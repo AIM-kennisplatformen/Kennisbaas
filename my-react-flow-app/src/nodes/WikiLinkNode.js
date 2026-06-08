@@ -20,6 +20,14 @@ export class WikiLinkNode extends ElementNode {
   /** The resolved hex color for this entity type (set by transform) */
   __color;
 
+  /**
+   * Runtime-only link health (Phase 6): 'healthy' | 'orphaned' | 'broken'.
+   * Set by WikiLinkStatusPlugin and reflected as a `data-link-status` DOM
+   * attribute for styling / repair routing. NOT serialized (it is derived from
+   * the live graph, so persisting it would desync collaborators).
+   */
+  __linkStatus;
+
   constructor(target, displayText = null, entityType = null, key, targetId = null) {
     super(key);
     this.__target = target;
@@ -27,6 +35,7 @@ export class WikiLinkNode extends ElementNode {
     this.__displayText = displayText;
     this.__entityType = entityType;
     this.__color = null;
+    this.__linkStatus = 'healthy';
   }
 
   static getType() {
@@ -42,6 +51,7 @@ export class WikiLinkNode extends ElementNode {
       node.__targetId
     );
     cloned.__color = node.__color;
+    cloned.__linkStatus = node.__linkStatus;
     return cloned;
   }
 
@@ -64,7 +74,12 @@ export class WikiLinkNode extends ElementNode {
     if (this.__color) {
       this._applyColorStyles(element, this.__color);
     }
-    
+
+    // Reflect link health (Phase 6) so CSS + the repair menu can target it.
+    if (this.__linkStatus && this.__linkStatus !== 'healthy') {
+      element.setAttribute('data-link-status', this.__linkStatus);
+    }
+
     return element;
   }
 
@@ -100,7 +115,16 @@ export class WikiLinkNode extends ElementNode {
         dom.style.removeProperty('text-decoration-color');
       }
     }
-    
+
+    // Update link-health attribute (Phase 6).
+    if (prevNode.__linkStatus !== this.__linkStatus) {
+      if (this.__linkStatus && this.__linkStatus !== 'healthy') {
+        dom.setAttribute('data-link-status', this.__linkStatus);
+      } else {
+        dom.removeAttribute('data-link-status');
+      }
+    }
+
     return false;
   }
 
@@ -176,6 +200,10 @@ export class WikiLinkNode extends ElementNode {
     return this.__color;
   }
 
+  getLinkStatus() {
+    return this.__linkStatus;
+  }
+
   // Setters (return new node following Lexical immutability)
   setTarget(target) {
     const self = this.getWritable();
@@ -204,6 +232,12 @@ export class WikiLinkNode extends ElementNode {
   setColor(color) {
     const self = this.getWritable();
     self.__color = color;
+    return self;
+  }
+
+  setLinkStatus(linkStatus) {
+    const self = this.getWritable();
+    self.__linkStatus = linkStatus ?? 'healthy';
     return self;
   }
 

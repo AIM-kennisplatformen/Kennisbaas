@@ -21,6 +21,9 @@ export function DetailPanel({
   onClose,
   onWikiLinkClick,
   onCreateEntityFromWiki,
+  onEnsureRelationFromWiki,
+  graphEdges = [],
+  onCreateEdge,
   nodeId,
   nodePosition,
   viewport,
@@ -329,7 +332,10 @@ export function DetailPanel({
             entityId={nodeId}
             onWikiLinkClick={onWikiLinkClick}
             onCreateEntityFromWiki={onCreateEntityFromWiki}
+            onEnsureRelationFromWiki={onEnsureRelationFromWiki}
             entities={entities}
+            edges={graphEdges}
+            onCreateEdge={onCreateEdge}
             isUnfinished={isNodeUnfinished(entity, schema)}
           />
         </div>

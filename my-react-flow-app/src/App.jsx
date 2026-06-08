@@ -1682,6 +1682,58 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     createEntityAndEdge,
   ]);
 
+  // When a wiki link is created to an EXISTING concept, the wiki link and the
+  // graph relation must stay coupled (design §8.2): ensure there is an edge
+  // between the CCN and the linked concept. No-op when the target is the CCN
+  // itself or an edge already connects them in either direction.
+  const handleEnsureRelationFromWiki = useCallback(({ targetId, targetTitle } = {}) => {
+    if (!selectedNode) {
+      return;
+    }
+
+    const ccnId = String(selectedNode.id);
+
+    // Resolve the target concept_uuid (prefer the explicit id, fall back to a
+    // case-insensitive title match against the live nodes).
+    let resolvedTargetId = targetId != null ? String(targetId) : null;
+    if (!resolvedTargetId && targetTitle) {
+      const match = nodes.find((node) => getNodeTitle(node).toLowerCase() === String(targetTitle).toLowerCase());
+      resolvedTargetId = match ? String(match.id) : null;
+    }
+
+    if (!resolvedTargetId || resolvedTargetId === ccnId) {
+      return;
+    }
+
+    const alreadyConnected = graphEdges.some((edge) => {
+      const source = String(edge?.source_concept_uuid ?? '');
+      const target = String(edge?.target_concept_uuid ?? '');
+      return (
+        (source === ccnId && target === resolvedTargetId)
+        || (source === resolvedTargetId && target === ccnId)
+      );
+    });
+
+    if (alreadyConnected) {
+      return;
+    }
+
+    const newEdgeId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+
+    createEdge({
+      arrow_uuid: newEdgeId,
+      type_name: 'generic_arrow',
+      source_concept_uuid: ccnId,
+      target_concept_uuid: resolvedTargetId,
+      label_forward: '????',
+      label_backward: '',
+      flipped_direction: false,
+      description: '',
+    });
+  }, [selectedNode, nodes, graphEdges, createEdge]);
+
   // Handle todo item clicks - select node and highlight field
   const handleTodoSelect = useCallback((nodeId, fieldName) => {
     const targetNode = nodes.find(n => n.id === String(nodeId));
@@ -1762,6 +1814,9 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
             onClose={handleClosePanel}
             onWikiLinkClick={handleWikiLinkClick}
             onCreateEntityFromWiki={handleCreateEntityFromWiki}
+            onEnsureRelationFromWiki={handleEnsureRelationFromWiki}
+            graphEdges={graphEdges}
+            onCreateEdge={createEdge}
             nodeId={selectedNode.id}
             nodePosition={selectedNode.position}
             viewport={getViewport()}

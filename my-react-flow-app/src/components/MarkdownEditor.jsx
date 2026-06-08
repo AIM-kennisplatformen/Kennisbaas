@@ -35,6 +35,7 @@ import { WikiLinkColorPlugin } from '../plugins/WikiLinkColorPlugin';
 import { WikiLinkHoverPlugin } from '../plugins/WikiLinkHoverPlugin';
 import { WikiLinkAutocompletePlugin } from '../plugins/WikiLinkAutocompletePlugin';
 import { LinkEditPlugin } from '../plugins/LinkEditPlugin';
+import { WikiLinkStatusPlugin } from '../plugins/WikiLinkStatusPlugin';
 import * as Y from 'yjs';
 
 const EDITOR_NODES = [
@@ -476,7 +477,10 @@ function CollaborativeMarkdownEditor({
   markdown = '',
   onWikiLinkClick,
   onCreateEntityFromWiki,
+  onEnsureRelationFromWiki,
   entities = [],
+  edges = [],
+  onCreateEdge,
   isUnfinished = false,
 }) {
   const yjsContext = useOptionalYjsContext();
@@ -628,8 +632,19 @@ function CollaborativeMarkdownEditor({
         <KeyboardShortcutPlugin />
         <FloatingToolbarPlugin onOpenChange={setIsFloatingToolbarOpen} />
         <MarkdownShortcutPlugin transformers={MARKDOWN_SHORTCUT_TRANSFORMERS} />
-        <WikiLinkAutocompletePlugin entities={entities} onCreateEntityFromWiki={onCreateEntityFromWiki} />
+        <WikiLinkAutocompletePlugin
+          entities={entities}
+          onCreateEntityFromWiki={onCreateEntityFromWiki}
+          onEnsureRelation={onEnsureRelationFromWiki}
+        />
         <LinkEditPlugin entities={entities} onWikiLinkClick={onWikiLinkClick} />
+        <WikiLinkStatusPlugin
+          entities={entities}
+          edges={edges}
+          ccnId={normalizedEntityId}
+          createEdge={onCreateEdge}
+          onCreateEntityFromWiki={onCreateEntityFromWiki}
+        />
         {onWikiLinkClick && <LinkClickPlugin onLinkClick={onWikiLinkClick} interceptWikiLinks={false} />}
         <WikiLinkColorPlugin entities={entities} />
         {onWikiLinkClick && <WikiLinkHoverPlugin onWikiLinkClick={onWikiLinkClick} suppressHover={isFloatingToolbarOpen} />}
@@ -651,7 +666,10 @@ export function MarkdownEditor({
   entityId = null,
   onWikiLinkClick,
   onCreateEntityFromWiki,
+  onEnsureRelationFromWiki,
   entities = [],
+  edges = [],
+  onCreateEdge,
   isUnfinished = false,
 }) {
   const yjsContext = useOptionalYjsContext();
@@ -673,7 +691,10 @@ export function MarkdownEditor({
       entityId={normalizedEntityId}
       onWikiLinkClick={onWikiLinkClick}
       onCreateEntityFromWiki={onCreateEntityFromWiki}
+      onEnsureRelationFromWiki={onEnsureRelationFromWiki}
       entities={entities}
+      edges={edges}
+      onCreateEdge={onCreateEdge}
       isUnfinished={isUnfinished}
     />
   );

@@ -10,7 +10,7 @@ import {
 } from 'lexical';
 import { $isWikiLinkNode } from '../nodes/WikiLinkNode';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
-import { getEntityColor } from '../utils/colorUtils';
+import { getWikiLinkChipStyle } from '../utils/colorUtils';
 import { normalizeExternalUrl } from '../utils/urlUtils';
 import { OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND } from './WikiLinkAutocompletePlugin';
 
@@ -128,6 +128,11 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
       }
 
       if ($isWikiLinkNode(linkNode)) {
+        // Broken / orphaned wiki links are handled by the repair menu (Phase 6),
+        // so the edit popover must not appear for them.
+        if (typeof linkNode.getLinkStatus === 'function' && linkNode.getLinkStatus() !== 'healthy') {
+          return;
+        }
         nextState = {
           kind: 'internal',
           key: linkNode.getKey(),
@@ -302,12 +307,12 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
 
   const position = computePopoverPosition(linkState.rect, popoverRef.current);
 
-  let chipColor = '#64748b';
+  let chipStyle = { color: '#374151', backgroundColor: 'rgba(107, 114, 128, 0.12)' };
   if (linkState.kind === 'internal') {
     const entity = (linkState.targetId && entityByTarget.byId.get(String(linkState.targetId)))
       || (linkState.target && entityByTarget.byLabel.get(String(linkState.target).toLowerCase()));
     if (entity) {
-      chipColor = getEntityColor(entity.type_name, schema);
+      chipStyle = getWikiLinkChipStyle(entity.type_name, schema);
     }
   }
 
@@ -327,69 +332,85 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
       }}
     >
       {linkState.kind === 'external' ? (
-        <input
-          className="wiki-link-edit-url-input"
-          data-testid="wiki-link-edit-url-input"
-          type="text"
-          value={urlDraft}
-          aria-label="Link URL"
-          placeholder="Paste or type a URL"
-          onChange={(event) => setUrlDraft(event.target.value)}
-          onBlur={applyUrlDraft}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              applyUrlDraft();
-            } else if (event.key === 'Escape') {
-              event.preventDefault();
-              event.stopPropagation();
-              hidePopover();
-            }
-          }}
-        />
-      ) : (
-        <span
-          className="wiki-link-edit-target-chip"
-          data-testid="wiki-link-edit-target-chip"
-          style={{ borderColor: chipColor, color: chipColor }}
-        >
-          <span
-            className="wiki-link-edit-target-dot"
-            style={{ backgroundColor: chipColor }}
-            aria-hidden="true"
+        <>
+          <input
+            className="wiki-link-edit-url-input"
+            data-testid="wiki-link-edit-url-input"
+            type="text"
+            value={urlDraft}
+            aria-label="Link URL"
+            placeholder="Paste or type a URL"
+            onChange={(event) => setUrlDraft(event.target.value)}
+            onBlur={applyUrlDraft}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                applyUrlDraft();
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                hidePopover();
+              }
+            }}
           />
-          {linkState.target}
-        </span>
-      )}
-
-      <div className="wiki-link-edit-actions">
-        <button
-          type="button"
-          className="wiki-link-edit-action"
-          data-testid="wiki-link-edit-open"
-          onClick={openLink}
-        >
-          Open
-        </button>
-        {linkState.kind === 'internal' && (
+          <div className="wiki-link-edit-actions">
+            <button
+              type="button"
+              className="wiki-link-edit-action"
+              data-testid="wiki-link-edit-open"
+              onClick={openLink}
+            >
+              Open
+            </button>
+            <button
+              type="button"
+              className="wiki-link-edit-action wiki-link-edit-action-danger"
+              data-testid="wiki-link-edit-unlink"
+              onClick={removeLink}
+            >
+              Unlink
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          {/* Internal link: a single "Go to <chip>" button (replacing the old
+              chip + Open pair) for consistency with the hover popup. */}
           <button
             type="button"
-            className="wiki-link-edit-action"
-            data-testid="wiki-link-edit-change-target"
-            onClick={changeTarget}
+            className="wiki-link-goto"
+            data-testid="wiki-link-edit-open"
+            onClick={openLink}
           >
-            Change target
+            <span className="wiki-link-goto-label">Go to</span>
+            <span
+              className="wiki-chip"
+              data-testid="wiki-link-edit-target-chip"
+              style={chipStyle}
+            >
+              {linkState.target}
+            </span>
           </button>
-        )}
-        <button
-          type="button"
-          className="wiki-link-edit-action wiki-link-edit-action-danger"
-          data-testid="wiki-link-edit-unlink"
-          onClick={removeLink}
-        >
-          Unlink
-        </button>
-      </div>
+          <div className="wiki-link-edit-actions">
+            <button
+              type="button"
+              className="wiki-link-edit-action"
+              data-testid="wiki-link-edit-change-target"
+              onClick={changeTarget}
+            >
+              Change target
+            </button>
+            <button
+              type="button"
+              className="wiki-link-edit-action wiki-link-edit-action-danger"
+              data-testid="wiki-link-edit-unlink"
+              onClick={removeLink}
+            >
+              Unlink
+            </button>
+          </div>
+        </>
+      )}
     </div>,
     document.body,
   );
