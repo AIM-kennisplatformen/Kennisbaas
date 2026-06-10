@@ -36,6 +36,7 @@ import { WikiLinkHoverPlugin } from '../plugins/WikiLinkHoverPlugin';
 import { WikiLinkAutocompletePlugin } from '../plugins/WikiLinkAutocompletePlugin';
 import { LinkEditPlugin } from '../plugins/LinkEditPlugin';
 import { WikiLinkStatusPlugin } from '../plugins/WikiLinkStatusPlugin';
+import { UnmentionedRelations } from './UnmentionedRelations';
 import * as Y from 'yjs';
 
 const EDITOR_NODES = [
@@ -610,12 +611,14 @@ function CollaborativeMarkdownEditor({
     <LexicalComposer key={normalizedEntityId} initialConfig={initialConfig}>
       <div className="relative h-full flex flex-col">
         {/* Non-flex wrapper keeps the contenteditable out of a flex context.
-            Chrome warns about contenteditable directly inside display:flex. */}
-        <div className="relative flex-1 min-h-0">
+            Chrome warns about contenteditable directly inside display:flex.
+            The wrapper owns the scroll so the unmentioned list scrolls with the
+            wiki content and sits at the end of the page (Phase 7). */}
+        <div className="relative flex-1 min-h-0 overflow-auto pb-52">
           <RichTextPlugin
             contentEditable={
               <ContentEditable
-                className="outline-none h-full overflow-auto pt-4 pb-52 px-8 prose max-w-none text-left leading-[1.8]"
+                className="outline-none min-h-full pt-4 px-8 prose max-w-none text-left leading-[1.8]"
                 style={{
                   fontFamily: isUnfinished ? 'var(--font-handwritten)' : 'var(--font-serif)',
                   fontWeight: isUnfinished ? 300 : 'inherit'
@@ -627,6 +630,15 @@ function CollaborativeMarkdownEditor({
             ErrorBoundary={LexicalErrorBoundary}
           />
           <WhitespaceAwarePlaceholder text="Enter wiki text..." />
+          {/* Unmentioned relations ("Overige relaties") render at the end of the
+              wiki page, inside the composer so they can scan WikiLinkNodes and
+              insert links at the caret (Phase 7). */}
+          <UnmentionedRelations
+            entities={entities}
+            edges={edges}
+            ccnId={normalizedEntityId}
+            onWikiLinkClick={onWikiLinkClick}
+          />
         </div>
         <ClickableLinkPlugin disabled />
         <KeyboardShortcutPlugin />

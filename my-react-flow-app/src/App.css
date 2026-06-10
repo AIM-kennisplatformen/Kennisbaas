@@ -616,6 +616,91 @@
   flex: 0 0 auto;
 }
 
+/* === Unmentioned Relations / "Overige relaties" (Phase 7) === */
+.unmentioned-relations {
+  margin: 24px 32px 0;
+  padding-top: 16px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.unmentioned-relations-heading {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b7280;
+  margin-bottom: 8px;
+}
+
+.unmentioned-relations-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+/* Each item reads "<relation> <target>": a muted relation label followed by an
+   entity-coloured target chip. Hovering the item opens the Insert/Go-to popup. */
+.unmentioned-relation-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 320px;
+  cursor: default;
+}
+
+.unmentioned-relation-item .wiki-chip {
+  cursor: pointer;
+  transition: filter 120ms ease;
+}
+
+.unmentioned-relation-item:hover .wiki-chip {
+  filter: brightness(0.94);
+}
+
+/* Muted relation-label prefix before the coloured target chip. */
+.unmentioned-relation-label {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* The Insert/Go-to popup, portalled to <body>. It reuses the
+   .wiki-link-hover-popup look but stacks its items vertically. */
+.unmentioned-relation-menu {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  min-width: 160px;
+  padding: 4px;
+  z-index: 1200;
+}
+
+.unmentioned-relation-menu-item {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #1f2937;
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.unmentioned-relation-menu-item:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+/* The Go-to button inside the popup should fill the width and left-align. */
+.unmentioned-relation-menu .wiki-link-goto {
+  width: 100%;
+  justify-content: flex-start;
+}
+
 /* === Inline Edge Label Input (story 008) === */
 .inline-edge-label-input {
   min-width: 80px;
