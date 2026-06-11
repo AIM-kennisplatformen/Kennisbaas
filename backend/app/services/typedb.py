@@ -54,13 +54,34 @@ class TypeDBService:
             self._driver = None
 
     def health_check(self) -> tuple[bool, Optional[str]]:
+        """Verify TypeDB is actually responsive, not just that the port is open.
+
+        A bare TCP connect or a cached driver instance can both report "up"
+        while TypeDB is unable to serve queries (e.g. after a restart that
+        leaves the cached driver stale). To avoid false positives for external
+        monitors like Uptime Kuma, we perform a lightweight server round-trip
+        (`databases.all()`) and drop the driver on any failure so the next
+        check reconnects cleanly.
+        """
         try:
+            # Fast pre-check: short timeout so the endpoint fails quickly when
+            # TypeDB is fully down instead of hanging on driver setup.
             with socket.create_connection((self.config.host, self.config.port), timeout=2):
                 pass
 
-            self._get_driver()
+            driver = self._get_driver()
+
+            if not driver.is_open():
+                raise RuntimeError("TypeDB driver connection is not open")
+
+            # Lightweight read action that forces a real request/response with
+            # the server. Confirms TypeDB is reachable at the DB layer.
+            driver.databases.all()
+
             return True, None
         except Exception as exc:
+            # Discard the possibly-stale driver so a recovered server is picked
+            # up on the next health check.
             self.close()
             return False, str(exc)
 
