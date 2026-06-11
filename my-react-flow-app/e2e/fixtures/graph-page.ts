@@ -1,4 +1,5 @@
 import { Page, Locator, expect } from '@playwright/test';
+import { randomUUID } from 'crypto';
 
 /**
  * Page Object for the React Flow knowledge graph.
@@ -18,8 +19,17 @@ export class GraphPage {
   readonly graphCanvas: Locator;
   readonly detailPanel: Locator;
 
+  // Unique per-instance team room. Using a fresh UUID room (instead of the
+  // shared "default" room) ensures every single-client scenario gets a freshly
+  // *seeded* workspace: the auto-layout runs (so nodes get distinct positions),
+  // and no debris from earlier runs — stray "????" nodes/edges left by a failed
+  // drag — leaks in to pollute later scenarios. This mirrors the per-test
+  // isolation already used by createUserSession() for collaboration scenarios.
+  readonly teamSlug: string;
+
   constructor(page: Page) {
     this.page = page;
+    this.teamSlug = randomUUID();
 
     // React Flow renders inside a div with class "react-flow"
     this.graphCanvas = page.locator('.react-flow');
@@ -32,8 +42,8 @@ export class GraphPage {
    * Navigate to the app and wait for the graph to load.
    */
   async goto(): Promise<void> {
-    await this.page.goto('/team/default');
-    await this.authenticateIfNeeded('E2E User', 'default');
+    await this.page.goto(`/team/${encodeURIComponent(this.teamSlug)}`);
+    await this.authenticateIfNeeded('E2E User', this.teamSlug);
   }
 
   async authenticateIfNeeded(displayName: string, teamName: string, schemaName = 'music'): Promise<void> {
@@ -67,6 +77,47 @@ export class GraphPage {
 
     // Wait for at least one node to appear
     await this.page.locator('.react-flow__node').first().waitFor({ state: 'visible' });
+  }
+
+  /**
+   * Wait until the graph layout has positioned nodes at distinct coordinates.
+   *
+   * On a freshly-seeded room the auto-layout (fcose) positions nodes
+   * asynchronously after Y.js sync. Until it completes, every node sits at
+   * the same default position (0,0) and therefore renders stacked on top of
+   * one another. Any interaction that targets a *specific* node by screen
+   * position (e.g. dragging a handle from node A onto node B) is unreliable
+   * while nodes overlap, because the topmost node in z-order — not the DOM
+   * `.nth(n)` node — receives the drop.
+   *
+   * This helper polls the rendered node bounding boxes and resolves once the
+   * first `minDistinct` nodes occupy distinct positions, guaranteeing that
+   * position-based drags hit the intended node.
+   */
+  async waitForNodesLaidOut(minDistinct = 2, timeout = 15000): Promise<void> {
+    await expect
+      .poll(
+        async () =>
+          this.page.evaluate((min) => {
+            const nodes = Array.from(
+              document.querySelectorAll('.react-flow__node'),
+            ).slice(0, Math.max(min, 5));
+            if (nodes.length < min) return 0;
+            const positions = new Set(
+              nodes.map((n) => {
+                const r = n.getBoundingClientRect();
+                // Round to whole pixels so sub-pixel jitter doesn't count as distinct.
+                return `${Math.round(r.x)},${Math.round(r.y)}`;
+              }),
+            );
+            return positions.size;
+          }, minDistinct),
+        {
+          timeout,
+          message: `Graph nodes did not reach ${minDistinct} distinct positions (layout never settled)`,
+        },
+      )
+      .toBeGreaterThanOrEqual(minDistinct);
   }
 
   /**
@@ -448,6 +499,259 @@ export class GraphPage {
       const rect = el.getBoundingClientRect();
       return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
     });
+  }
+
+  /**
+   * Collect rendered node geometry (id + viewport rect) for every node.
+   */
+  private async getNodeRects(): Promise<
+    Array<{ id: string; x: number; y: number; w: number; h: number }>
+  > {
+    return this.page.evaluate(() =>
+      Array.from(document.querySelectorAll('.react-flow__node'))
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            id: el.getAttribute('data-id') ?? '',
+            x: r.x,
+            y: r.y,
+            w: r.width,
+            h: r.height,
+          };
+        })
+        .filter((n) => n.id),
+    );
+  }
+
+  /**
+   * Return the data-ids of "isolated" nodes: nodes whose centre lies inside a
+   * margin-inset safe rectangle of the viewport AND whose bounding box does
+   * not overlap any other node.
+   *
+   * After the auto-layout runs, fcose tends to cluster many nodes into a dense
+   * overlapping pile while pushing a few outliers to the edges. A handle drag
+   * that targets an overlapping node is ambiguous — whichever node is topmost
+   * in z-order (not the one we addressed) receives the drop — so edge-creation
+   * tests connect the wrong pair. Restricting selection to non-overlapping,
+   * on-screen nodes makes position-based drags land on the intended node.
+   */
+  async getIsolatedInViewportNodeIds(margin = 90): Promise<string[]> {
+    const canvasBox = await this.graphCanvas.boundingBox();
+    if (!canvasBox) throw new Error('Cannot get canvas bounding box');
+    const rects = await this.getNodeRects();
+
+    const safe = {
+      left: canvasBox.x + margin,
+      right: canvasBox.x + canvasBox.width - margin,
+      top: canvasBox.y + margin,
+      bottom: canvasBox.y + canvasBox.height - margin,
+    };
+
+    const overlaps = (
+      a: { x: number; y: number; w: number; h: number },
+      b: { x: number; y: number; w: number; h: number },
+    ): boolean =>
+      a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+    return rects
+      .filter((n) => {
+        const cx = n.x + n.w / 2;
+        const cy = n.y + n.h / 2;
+        const inView = cx >= safe.left && cx <= safe.right && cy >= safe.top && cy <= safe.bottom;
+        if (!inView) return false;
+        // Reject if any *other* node overlaps this one.
+        return !rects.some((other) => other.id !== n.id && overlaps(n, other));
+      })
+      .map((n) => n.id);
+  }
+
+  /**
+   * Resolve two isolated, on-screen nodes whose handles are unambiguously
+   * reachable. Falls back to DOM order if fewer than two qualify.
+   */
+  async getTwoInteractableNodes(): Promise<{ first: Locator; second: Locator; firstId: string; secondId: string }> {
+    const ids = await this.getIsolatedInViewportNodeIds();
+    if (ids.length >= 2) {
+      return {
+        first: this.getNodeById(ids[0]),
+        second: this.getNodeById(ids[1]),
+        firstId: ids[0],
+        secondId: ids[1],
+      };
+    }
+    // Fallback: DOM order (pre-layout / degenerate cases).
+    const firstId = (await this.getFirstNode().getAttribute('data-id')) ?? '';
+    const secondId = (await this.getSecondNode().getAttribute('data-id')) ?? '';
+    return {
+      first: this.getFirstNode(),
+      second: this.getSecondNode(),
+      firstId,
+      secondId,
+    };
+  }
+
+  /**
+   * Resolve a single isolated, on-screen node whose handle is reachable.
+   * Falls back to DOM order if none qualifies.
+   */
+  async getInteractableNode(): Promise<{ node: Locator; id: string }> {
+    const ids = await this.getIsolatedInViewportNodeIds();
+    if (ids.length >= 1) {
+      return { node: this.getNodeById(ids[0]), id: ids[0] };
+    }
+    const id = (await this.getFirstNode().getAttribute('data-id')) ?? '';
+    return { node: this.getFirstNode(), id };
+  }
+
+  /**
+   * Wait until the auto-seeded fcose layout has finished. It runs async via
+   * requestAnimationFrame after Y.js sync and would OVERWRITE any positions we
+   * write before it completes, so deterministic placement must gate on it.
+   */
+  async waitForAutoLayoutSettled(timeout = 15000): Promise<void> {
+    await expect
+      .poll(
+        async () =>
+          this.page.evaluate(() => {
+            // @ts-expect-error - exposed by App.jsx
+            const m = window.__layoutMetrics;
+            if (!m) return false;
+            if (m.isAnimating) return false;
+            const completed =
+              m.lastLayoutCompletedSource === 'auto-seeded' || Boolean(m.autoFcoseCompletedAt);
+            if (completed) return true;
+            // Fallback: layout effectively done if nodes already distinct.
+            const nodes = Array.from(document.querySelectorAll('.react-flow__node'));
+            if (nodes.length < 2) return false;
+            const positions = new Set(
+              nodes.map((n) => {
+                const r = n.getBoundingClientRect();
+                return `${Math.round(r.x)},${Math.round(r.y)}`;
+              }),
+            );
+            return positions.size >= 2;
+          }),
+        { timeout, message: 'Auto-seeded layout did not complete in time' },
+      )
+      .toBe(true);
+  }
+
+  /**
+   * Deterministically isolate two nodes for a handle drag: place the two chosen
+   * nodes at two well-separated on-screen points and move every OTHER node out
+   * of the visible canvas so it cannot overlap the test nodes or intercept the
+   * drag. Positions are written into the Y.js `entities` map (entities are
+   * plain objects, the shape the app's binding writes).
+   *
+   * This makes position-based handle drags fully deterministic regardless of
+   * the (non-deterministic) auto-layout. Other nodes are moved just off the
+   * left edge — far enough to clear the viewport, close enough that their
+   * connecting edges don't streak across the drop zone.
+   *
+   * @returns the IDs of the two isolated nodes (source, target)
+   */
+  async spreadTwoNodesForDrag(): Promise<{ firstId: string; secondId: string }> {
+    const canvasBox = await this.graphCanvas.boundingBox();
+    if (!canvasBox) throw new Error('Cannot get canvas bounding box');
+
+    // Gate on the auto-layout so it cannot clobber the positions we write.
+    await this.waitForAutoLayoutSettled();
+
+    const allIds = await this.page.evaluate(() =>
+      Array.from(document.querySelectorAll('.react-flow__node'))
+        .map((el) => el.getAttribute('data-id'))
+        .filter((id): id is string => Boolean(id)),
+    );
+    if (allIds.length < 2) throw new Error('Need at least two nodes to place for drag');
+    const [firstId, secondId] = allIds;
+
+    // Two well-separated on-screen points (left third, right third).
+    const leftScreen = { x: canvasBox.x + canvasBox.width * 0.3, y: canvasBox.y + canvasBox.height * 0.45 };
+    const rightScreen = { x: canvasBox.x + canvasBox.width * 0.7, y: canvasBox.y + canvasBox.height * 0.45 };
+
+    await this.page.evaluate(
+      ({ firstNodeId, secondNodeId, left, right, canvas, canvasW, canvasH }) => {
+        // @ts-expect-error - window.ydoc exposed by the app
+        const ydoc = window.ydoc;
+        if (!ydoc) throw new Error('ydoc not available');
+        const entitiesMap = ydoc.getMap('entities');
+
+        const viewportEl = document.querySelector('.react-flow__viewport');
+        const transform = viewportEl ? window.getComputedStyle(viewportEl).transform : 'none';
+        let zoom = 1;
+        let tx = 0;
+        let ty = 0;
+        const mm = transform.match(/matrix\(([^)]+)\)/);
+        if (mm) {
+          const parts = mm[1].split(',').map((s) => parseFloat(s.trim()));
+          zoom = parts[0] || 1;
+          tx = parts[4] || 0;
+          ty = parts[5] || 0;
+        }
+        const toFlow = (screen: { x: number; y: number }) => ({
+          x: (screen.x - canvas.x - tx) / zoom,
+          y: (screen.y - canvas.y - ty) / zoom,
+        });
+
+        const setPos = (id: string, x: number, y: number) => {
+          const existing = entitiesMap.get(id);
+          if (!existing) return;
+          entitiesMap.set(id, { ...existing, position_x: x, position_y: y });
+        };
+
+        // Stash other nodes just past the LEFT edge of the viewport, stacked in
+        // a vertical column. Off-screen (so they can't intercept the drop) but
+        // close enough that their edges don't streak across the drop zone.
+        const offX = toFlow({ x: canvas.x - 600, y: canvas.y }).x;
+        let row = 0;
+        for (const [key] of entitiesMap) {
+          if (key === firstNodeId || key === secondNodeId) continue;
+          const offY = toFlow({ x: canvas.x, y: canvas.y + 40 + row * 30 }).y;
+          setPos(key, offX, offY);
+          row += 1;
+        }
+
+        const lf = toFlow(left);
+        const rf = toFlow(right);
+        setPos(firstNodeId, lf.x, lf.y);
+        setPos(secondNodeId, rf.x, rf.y);
+      },
+      {
+        firstNodeId: firstId,
+        secondNodeId: secondId,
+        left: leftScreen,
+        right: rightScreen,
+        canvas: { x: canvasBox.x, y: canvasBox.y },
+        canvasW: canvasBox.width,
+        canvasH: canvasBox.height,
+      },
+    );
+
+    // Wait until the two nodes render near their targets, separated, unobstructed.
+    await expect
+      .poll(
+        async () => {
+          const rects = await this.getNodeRects();
+          const a = rects.find((r) => r.id === firstId);
+          const b = rects.find((r) => r.id === secondId);
+          if (!a || !b) return false;
+          const ac = { x: a.x + a.w / 2, y: a.y + a.h / 2 };
+          const bc = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+          const near = (c: { x: number; y: number }, t: { x: number; y: number }) =>
+            Math.abs(c.x - t.x) < 90 && Math.abs(c.y - t.y) < 90;
+          const overlaps = (
+            p: { x: number; y: number; w: number; h: number },
+            q: { x: number; y: number; w: number; h: number },
+          ) => p.x < q.x + q.w && p.x + p.w > q.x && p.y < q.y + q.h && p.y + p.h > q.y;
+          const aClear = !rects.some((r) => r.id !== firstId && overlaps(a, r));
+          const bClear = !rects.some((r) => r.id !== secondId && overlaps(b, r));
+          return near(ac, leftScreen) && near(bc, rightScreen) && aClear && bClear;
+        },
+        { timeout: 8000, message: 'Test nodes did not settle into clear, separated positions' },
+      )
+      .toBe(true);
+
+    return { firstId, secondId };
   }
 
   /**

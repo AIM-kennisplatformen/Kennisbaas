@@ -1,3 +1,4 @@
+@graph
 Feature: Knowledge Graph Rendering
 
   As a user of the knowledge graph application

@@ -45,6 +45,7 @@ import {
   CMD_VIEW_FIT_MAP,
   CMD_VIEW_ZOOM_TO_100,
 } from './commands';
+import { getDetailPanelFrame, getRelatedNodePlacement } from './utils/flowLayoutGeometry';
 
 // Register all built-in commands once at module load time.
 registerBuiltinCommands();
@@ -221,7 +222,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const pendingSelectionTimerRef = useRef(null);
   const contextMenuOpenRef = useRef(false);
   const DOUBLE_CLICK_DELAY = 250; // ms
-  const { setViewport, getViewport, updateNodeInternals, screenToFlowPosition, fitView } = useReactFlow();
+  const { setViewport, getViewport, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
   const { schema, getEntityStyle } = useSchemaDiscovery();
 
   // Y.js operations for syncing graph updates
@@ -1333,7 +1334,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     const frameId = window.requestAnimationFrame(() => {
       handleFcoseLayout({
         source: 'auto-seeded',
-        randomize: false,
+        // Seeded entities all start at position (0,0). fcose needs randomized
+        // initial positions to break that symmetry — with randomize:false it
+        // cannot separate identical points and collapses every node onto the
+        // y=x diagonal (heavy overlap). There are no meaningful starting
+        // positions to preserve here, so randomizing is strictly better.
+        randomize: true,
         onComplete: () => {
           layoutMeta.set(claimKey, {
             status: 'complete',
@@ -1527,13 +1533,25 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     dispatch(CMD_EDGE_DELETE, { edgeId });
   }, [dispatch]);
 
-  // Handle wiki link clicks - select node by title
-  const handleWikiLinkClick = useCallback((linkText) => {
-    // Find node with matching title (case-insensitive)
-    const targetNode = nodes.find(node => {
-      const nodeTitle = getNodeTitle(node);
-      return nodeTitle.toLowerCase() === linkText.toLowerCase();
-    });
+  // Handle wiki link clicks - select node by stable UUID first, title fallback.
+  // Accepts either a plain title string (legacy/external links) or a
+  // { targetId, target } payload from wiki links (UUID-targeting, D-7 Option C).
+  const handleWikiLinkClick = useCallback((payload) => {
+    const targetId = typeof payload === 'object' && payload !== null ? payload.targetId : null;
+    const linkText = typeof payload === 'object' && payload !== null ? payload.target : payload;
+
+    // Prefer rename-safe UUID resolution (node id === concept_uuid).
+    let targetNode = targetId
+      ? nodes.find(node => String(node.id) === String(targetId))
+      : null;
+
+    // Fall back to case-insensitive title matching for legacy links.
+    if (!targetNode && linkText) {
+      targetNode = nodes.find(node => {
+        const nodeTitle = getNodeTitle(node);
+        return nodeTitle.toLowerCase() === String(linkText).toLowerCase();
+      });
+    }
 
     if (targetNode && targetNode.id !== selectedNode?.id) {
       // Programmatically select the node by updating nodes
@@ -1566,6 +1584,155 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       );
     }
   }, [nodes, normalizedGraphEdges, selectedNode, getViewport, setViewport, setNodes]);
+
+  // Phase 4: "Create new…" from the wiki-link autocomplete.
+  // Creates a new (unplaced) concept + a CCN→new edge atomically, opens the TSM
+  // so the user can pick the concept type, and returns the new concept_uuid
+  // synchronously so the caller can insert a WikiLinkNode immediately.
+  //
+  // The new node does NOT become the CCN (selectedNode is left untouched) so
+  // the user keeps editing the current wiki.
+  const handleCreateEntityFromWiki = useCallback(({ label, screenPosition } = {}) => {
+    if (!selectedNode) {
+      return null;
+    }
+
+    const ccnId = String(selectedNode.id);
+    const ccnPosition = selectedNode.position ?? { x: 0, y: 0 };
+    const newLabel = (typeof label === 'string' && label.trim()) ? label.trim() : '????';
+
+    // Visibility-aware placement: prefer SE, then SW, NE, NW — choosing the
+    // first quadrant where the new node would be visible in the graph area
+    // (i.e. to the right of the detail panel, within the window).
+    const windowWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
+    const windowHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
+    const panelFrame = getDetailPanelFrame({
+      viewportWidth: windowWidth,
+      viewportHeight: windowHeight,
+      panelWidth: detailPanelWidth,
+    });
+    const visibleArea = {
+      left: panelFrame.right,
+      top: 0,
+      right: windowWidth,
+      bottom: windowHeight,
+    };
+
+    const placement = getRelatedNodePlacement(ccnPosition, {
+      flowToScreen: flowToScreenPosition,
+      visibleArea,
+    });
+
+    const newNodeId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `entity-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+    const newEdgeId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+
+    createEntityAndEdge(
+      {
+        concept_uuid: newNodeId,
+        type_name: 'unidentified_flying_concept',
+        label: newLabel,
+        description: '',
+        position_x: placement.x,
+        position_y: placement.y,
+        has_wiki: false,
+        is_unplaced: true,
+      },
+      {
+        arrow_uuid: newEdgeId,
+        type_name: 'generic_arrow',
+        source_concept_uuid: ccnId,
+        target_concept_uuid: newNodeId,
+        label_forward: '????',
+        label_backward: '',
+        flipped_direction: false,
+        description: '',
+      },
+    );
+
+    // Open the TSM (creation mode) so the user can refine the concept's type.
+    // The node already exists; handleTsmSelect will update its type_name.
+    tsmEdgeCreationContextRef.current = null;
+    tsmFlowPositionRef.current = { x: placement.x, y: placement.y };
+    tsmPendingNodeRef.current = newNodeId;
+    tsmChangeTypeNodeIdRef.current = null;
+
+    const anchor = (screenPosition && Number.isFinite(screenPosition.x) && Number.isFinite(screenPosition.y))
+      ? { x: screenPosition.x, y: screenPosition.y }
+      : { x: Math.round(windowWidth / 2), y: Math.round(windowHeight / 2) };
+
+    // Defer TSM opening so the WikiLinkNode insertion (triggered by the caller
+    // right after this returns) and the Y.js → Jotai → nodes propagation settle
+    // before the Radix popover mounts.
+    setTimeout(() => {
+      setTsmPosition(anchor);
+      setTsmMode('creation');
+      setTsmCurrentTypeName('unidentified_flying_concept');
+      setTsmOpen(true);
+    }, 80);
+
+    return { conceptUuid: newNodeId, edgeUuid: newEdgeId };
+  }, [
+    selectedNode,
+    detailPanelWidth,
+    flowToScreenPosition,
+    createEntityAndEdge,
+  ]);
+
+  // When a wiki link is created to an EXISTING concept, the wiki link and the
+  // graph relation must stay coupled (design §8.2): ensure there is an edge
+  // between the CCN and the linked concept. No-op when the target is the CCN
+  // itself or an edge already connects them in either direction.
+  const handleEnsureRelationFromWiki = useCallback(({ targetId, targetTitle } = {}) => {
+    if (!selectedNode) {
+      return;
+    }
+
+    const ccnId = String(selectedNode.id);
+
+    // Resolve the target concept_uuid (prefer the explicit id, fall back to a
+    // case-insensitive title match against the live nodes).
+    let resolvedTargetId = targetId != null ? String(targetId) : null;
+    if (!resolvedTargetId && targetTitle) {
+      const match = nodes.find((node) => getNodeTitle(node).toLowerCase() === String(targetTitle).toLowerCase());
+      resolvedTargetId = match ? String(match.id) : null;
+    }
+
+    if (!resolvedTargetId || resolvedTargetId === ccnId) {
+      return;
+    }
+
+    const alreadyConnected = graphEdges.some((edge) => {
+      const source = String(edge?.source_concept_uuid ?? '');
+      const target = String(edge?.target_concept_uuid ?? '');
+      return (
+        (source === ccnId && target === resolvedTargetId)
+        || (source === resolvedTargetId && target === ccnId)
+      );
+    });
+
+    if (alreadyConnected) {
+      return;
+    }
+
+    const newEdgeId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+
+    createEdge({
+      arrow_uuid: newEdgeId,
+      type_name: 'generic_arrow',
+      source_concept_uuid: ccnId,
+      target_concept_uuid: resolvedTargetId,
+      label_forward: '????',
+      label_backward: '',
+      flipped_direction: false,
+      description: '',
+    });
+  }, [selectedNode, nodes, graphEdges, createEdge]);
 
   // Handle todo item clicks - select node and highlight field
   const handleTodoSelect = useCallback((nodeId, fieldName) => {
@@ -1646,6 +1813,10 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
             nodeTitle={getNodeTitle(selectedNode)}
             onClose={handleClosePanel}
             onWikiLinkClick={handleWikiLinkClick}
+            onCreateEntityFromWiki={handleCreateEntityFromWiki}
+            onEnsureRelationFromWiki={handleEnsureRelationFromWiki}
+            graphEdges={graphEdges}
+            onCreateEdge={createEdge}
             nodeId={selectedNode.id}
             nodePosition={selectedNode.position}
             viewport={getViewport()}

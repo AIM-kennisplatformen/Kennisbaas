@@ -32,7 +32,7 @@ function getSerializedRect(element) {
   };
 }
 
-export function WikiLinkHoverPlugin({ onWikiLinkClick }) {
+export function WikiLinkHoverPlugin({ onWikiLinkClick, suppressHover = false }) {
   const [editor] = useLexicalComposerContext();
   const [hoveredLink, setHoveredLink] = useState(null);
   const popupRef = useRef(null);
@@ -62,7 +62,20 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick }) {
   }, [clearHideTimeout]);
 
   const showPopup = useCallback((wikiLinkElement) => {
+    if (suppressHover) {
+      hidePopup();
+      return;
+    }
+
     if (!(wikiLinkElement instanceof HTMLElement)) {
+      return;
+    }
+
+    // Broken / orphaned links route through the repair menu (Phase 6), so the
+    // navigation hover popup must not appear for them.
+    const linkStatus = wikiLinkElement.getAttribute('data-link-status');
+    if (linkStatus && linkStatus !== 'healthy') {
+      hidePopup();
       return;
     }
 
@@ -71,13 +84,25 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick }) {
       return;
     }
 
+    const targetId = wikiLinkElement.getAttribute('data-wiki-target-id') || null;
+
+    // Reuse the link's own computed colours so the popover chip looks exactly
+    // like the inline link it points at.
+    const computed = window.getComputedStyle(wikiLinkElement);
+    const chipStyle = {
+      color: computed.color || undefined,
+      backgroundColor: computed.backgroundColor || undefined,
+    };
+
     clearHideTimeout();
     anchorElementRef.current = wikiLinkElement;
     setHoveredLink({
       target,
+      targetId,
+      chipStyle,
       rect: getSerializedRect(wikiLinkElement),
     });
-  }, [clearHideTimeout]);
+  }, [clearHideTimeout, hidePopup, suppressHover]);
 
   const updatePopupPosition = useCallback(() => {
     const anchorElement = anchorElementRef.current;
@@ -105,9 +130,21 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick }) {
     }
 
     const handleMouseOver = (event) => {
+      if (suppressHover) {
+        hidePopup();
+        return;
+      }
+
       const wikiLinkElement = getWikiLinkElement(event.target);
 
       if (!wikiLinkElement) {
+        return;
+      }
+
+      // Unhealthy links are handled by the repair menu, not the hover popup.
+      const linkStatus = wikiLinkElement.getAttribute('data-link-status');
+      if (linkStatus && linkStatus !== 'healthy') {
+        hidePopup();
         return;
       }
 
@@ -148,7 +185,13 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick }) {
       removeRootListener();
       clearHideTimeout();
     };
-  }, [clearHideTimeout, editor, onWikiLinkClick, scheduleHide, showPopup]);
+  }, [clearHideTimeout, editor, hidePopup, onWikiLinkClick, scheduleHide, showPopup, suppressHover]);
+
+  useEffect(() => {
+    if (suppressHover) {
+      hidePopup();
+    }
+  }, [hidePopup, suppressHover]);
 
   useEffect(() => {
     if (!hoveredLink) {
@@ -195,18 +238,24 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick }) {
           scheduleHide();
         },
       },
-      createElement('span', { className: 'wiki-link-hover-entity' }, hoveredLink.target),
       createElement(
         'button',
         {
           type: 'button',
-          className: 'wiki-link-hover-open',
+          // Keep `wiki-link-hover-open` for backward-compatible selectors; the
+          // single "Go to <chip>" button replaces the old name + Open pair.
+          className: 'wiki-link-goto wiki-link-hover-open',
           onClick: () => {
-            onWikiLinkClick?.(hoveredLink.target);
+            onWikiLinkClick?.({ targetId: hoveredLink.targetId, target: hoveredLink.target });
             hidePopup();
           },
         },
-        'Open →'
+        createElement('span', { className: 'wiki-link-goto-label' }, 'Go to'),
+        createElement(
+          'span',
+          { className: 'wiki-chip', style: hoveredLink.chipStyle || undefined },
+          hoveredLink.target
+        )
       )
     ),
     document.body

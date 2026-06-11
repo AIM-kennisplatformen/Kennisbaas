@@ -10,8 +10,14 @@ import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
 import { BorderBeam } from './ui/border-beam';
 
+// `!z-10` keeps the connectable handles above the node's content. Handles sit
+// centred on the node border, so their inner half overlaps the content div;
+// without an explicit stacking order that content (which has pointer-events)
+// paints on top and swallows the pointerdown, so a drag from the handle never
+// starts a connection. This is most visible when zoomed out (handles render
+// only a few pixels wide), and affects real users — not just E2E drags.
 const handleBaseClass =
-  '!w-2.5 !h-2.5 !border-0 !rounded-full transition-all duration-200 !opacity-0 group-hover:!opacity-100';
+  '!w-2.5 !h-2.5 !border-0 !rounded-full transition-all duration-200 !opacity-0 group-hover:!opacity-100 !z-10';
 
 const sourceHandleClass = `${handleBaseClass} !bg-sky-400/70 hover:!bg-sky-400 hover:!shadow-[0_0_10px_rgba(56,189,248,0.6)]`;
 const targetHandleClass = `${handleBaseClass} !bg-violet-400/70 hover:!bg-violet-400 hover:!shadow-[0_0_10px_rgba(167,139,250,0.6)]`;
@@ -40,6 +46,10 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
 
   const entityType = entity?.type_name || 'nugget';
   const entityColor = getEntityColor(entityType, schema);
+  // Unplaced nodes (created via the wiki "Create new…" flow, §15) get a simple
+  // yellow background until a user manually drags them. The richer treatment
+  // (floating shadow, wobble) is deferred to a later user story.
+  const isUnplaced = entity?.is_unplaced === true;
   // Display title: when editing, show local state; otherwise, entity label from Y.js
   const entityTitle = entity?.label ?? data.label ?? 'Untitled';
   const title = isEditing ? editValue : entityTitle;
@@ -211,6 +221,11 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
       <Handle type="target" position={Position.Left} id="target-left" className={targetHandleClass} />
 
       <div
+        // Test anchor for node-drag E2E: the whole card is draggable by React
+        // Flow (only the rename input / handles opt out via `nodrag`), so this
+        // is the element tests grab to move a node. Purely an attribute — no
+        // visual or behavioural effect.
+        data-testid="node-drag-handle"
         className={`
           relative min-w-[140px] max-w-[220px] overflow-hidden rounded-xl
           transition-all duration-200 ease-out cursor-pointer select-none
@@ -225,11 +240,17 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
                   : 'bg-[#f7f3ed]/92 dark:bg-[#2b2926]/88 shadow-sm hover:shadow-md hover:-translate-y-px'
           }
         `}
-        style={isCCN ? {
-          boxShadow: `0 4px 20px ${entityColor}25, 0 1px 6px rgba(0,0,0,0.06)`,
-        } : isFlowSelected ? {
-          boxShadow: '0 8px 25px rgba(37, 99, 235, 0.15), 0 4px 12px rgba(0,0,0,0.08)',
-        } : undefined}
+        style={{
+          ...(isCCN ? {
+            boxShadow: `0 4px 20px ${entityColor}25, 0 1px 6px rgba(0,0,0,0.06)`,
+          } : isFlowSelected ? {
+            boxShadow: '0 8px 25px rgba(37, 99, 235, 0.15), 0 4px 12px rgba(0,0,0,0.08)',
+          } : {}),
+          // Simple unplaced treatment: yellow background (overrides the
+          // state-based Tailwind bg class). §15 — richer visuals deferred.
+          ...(isUnplaced ? { backgroundColor: '#fdf3c4' } : {}),
+        }}
+        data-unplaced={isUnplaced ? 'true' : undefined}
       >
         <div
           className="pointer-events-none absolute left-0 top-0 right-3 h-[2px]"

@@ -1,10 +1,17 @@
 import { ElementNode, $applyNodeReplacement, TextNode, $createTextNode } from 'lexical';
 
 export class WikiLinkNode extends ElementNode {
-  /** The target page name (what to navigate to) */
+  /** The target page name / title (display fallback, self-heals on rename) */
   __target;
-  
-  /** The display text (what user sees). If null, uses __target */
+
+  /**
+   * The stable concept UUID this link points at (D-7 Option C).
+   * Optional: legacy links and freshly-typed links without a resolved entity
+   * have `null` here and fall back to title-based resolution.
+   */
+  __targetId;
+
+  /** The display text (what user sees). If null, renders the current title */
   __displayText;
   
   /** The entity type for color-coding (set by transform) */
@@ -13,12 +20,22 @@ export class WikiLinkNode extends ElementNode {
   /** The resolved hex color for this entity type (set by transform) */
   __color;
 
-  constructor(target, displayText = null, entityType = null, key) {
+  /**
+   * Runtime-only link health (Phase 6): 'healthy' | 'orphaned' | 'broken'.
+   * Set by WikiLinkStatusPlugin and reflected as a `data-link-status` DOM
+   * attribute for styling / repair routing. NOT serialized (it is derived from
+   * the live graph, so persisting it would desync collaborators).
+   */
+  __linkStatus;
+
+  constructor(target, displayText = null, entityType = null, key, targetId = null) {
     super(key);
     this.__target = target;
+    this.__targetId = targetId ?? null;
     this.__displayText = displayText;
     this.__entityType = entityType;
     this.__color = null;
+    this.__linkStatus = 'healthy';
   }
 
   static getType() {
@@ -30,9 +47,11 @@ export class WikiLinkNode extends ElementNode {
       node.__target,
       node.__displayText,
       node.__entityType,
-      node.__key
+      node.__key,
+      node.__targetId
     );
     cloned.__color = node.__color;
+    cloned.__linkStatus = node.__linkStatus;
     return cloned;
   }
 
@@ -40,6 +59,9 @@ export class WikiLinkNode extends ElementNode {
     const element = document.createElement('span');
     element.classList.add('wiki-link');
     element.setAttribute('data-wiki-target', this.__target);
+    if (this.__targetId) {
+      element.setAttribute('data-wiki-target-id', this.__targetId);
+    }
     element.setAttribute('role', 'link');
     element.setAttribute('tabindex', '0');
     
@@ -52,13 +74,26 @@ export class WikiLinkNode extends ElementNode {
     if (this.__color) {
       this._applyColorStyles(element, this.__color);
     }
-    
+
+    // Reflect link health (Phase 6) so CSS + the repair menu can target it.
+    if (this.__linkStatus && this.__linkStatus !== 'healthy') {
+      element.setAttribute('data-link-status', this.__linkStatus);
+    }
+
     return element;
   }
 
   updateDOM(prevNode, dom) {
     if (prevNode.__target !== this.__target) {
       dom.setAttribute('data-wiki-target', this.__target);
+    }
+
+    if (prevNode.__targetId !== this.__targetId) {
+      if (this.__targetId) {
+        dom.setAttribute('data-wiki-target-id', this.__targetId);
+      } else {
+        dom.removeAttribute('data-wiki-target-id');
+      }
     }
     
     // Update entity type data attribute
@@ -80,7 +115,16 @@ export class WikiLinkNode extends ElementNode {
         dom.style.removeProperty('text-decoration-color');
       }
     }
-    
+
+    // Update link-health attribute (Phase 6).
+    if (prevNode.__linkStatus !== this.__linkStatus) {
+      if (this.__linkStatus && this.__linkStatus !== 'healthy') {
+        dom.setAttribute('data-link-status', this.__linkStatus);
+      } else {
+        dom.removeAttribute('data-link-status');
+      }
+    }
+
     return false;
   }
 
@@ -140,6 +184,10 @@ export class WikiLinkNode extends ElementNode {
     return this.__target;
   }
 
+  getTargetId() {
+    return this.__targetId;
+  }
+
   getDisplayText() {
     return this.__displayText;
   }
@@ -152,10 +200,20 @@ export class WikiLinkNode extends ElementNode {
     return this.__color;
   }
 
+  getLinkStatus() {
+    return this.__linkStatus;
+  }
+
   // Setters (return new node following Lexical immutability)
   setTarget(target) {
     const self = this.getWritable();
     self.__target = target;
+    return self;
+  }
+
+  setTargetId(targetId) {
+    const self = this.getWritable();
+    self.__targetId = targetId ?? null;
     return self;
   }
 
@@ -177,6 +235,12 @@ export class WikiLinkNode extends ElementNode {
     return self;
   }
 
+  setLinkStatus(linkStatus) {
+    const self = this.getWritable();
+    self.__linkStatus = linkStatus ?? 'healthy';
+    return self;
+  }
+
   // Serialization for persistence
   exportJSON() {
     return {
@@ -184,6 +248,7 @@ export class WikiLinkNode extends ElementNode {
       type: 'wiki-link',
       version: 1,
       target: this.__target,
+      targetId: this.__targetId,
       displayText: this.__displayText,
       entityType: this.__entityType,
     };
@@ -192,7 +257,8 @@ export class WikiLinkNode extends ElementNode {
   static importJSON(serializedNode) {
     const node = $createWikiLinkNode(
       serializedNode.target,
-      serializedNode.displayText
+      serializedNode.displayText,
+      serializedNode.targetId ?? null
     );
     if (serializedNode.entityType) {
       node.setEntityType(serializedNode.entityType);
@@ -202,10 +268,10 @@ export class WikiLinkNode extends ElementNode {
 }
 
 // Helper factory function
-export function $createWikiLinkNode(target, displayText = null) {
+export function $createWikiLinkNode(target, displayText = null, targetId = null) {
   const text = displayText || target;
   const node = $applyNodeReplacement(
-    new WikiLinkNode(target, displayText, null)
+    new WikiLinkNode(target, displayText, null, undefined, targetId)
   );
   // Add the display text as a child TextNode
   const textNode = $createTextNode(text);

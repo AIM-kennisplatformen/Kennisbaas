@@ -51,9 +51,37 @@ export async function getViewport(page: Page): Promise<Viewport> {
  * can cause flaky tests if we don't wait for them to complete.
  */
 export async function waitForAnimationComplete(page: Page, timeout = 2000): Promise<void> {
-  // Simple approach: wait a bit for animations
-  // A more robust approach would be to track the animation state
-  await page.waitForTimeout(timeout);
+  // Poll the viewport transform until it stops changing rather than sleeping a
+  // fixed duration. This returns as soon as the animation settles (faster, and
+  // robust to animations that run longer than a fixed sleep). Falls back to the
+  // provided timeout as an upper bound.
+  const pollIntervalMs = 100;
+  const requiredStableReads = 3;
+  const start = Date.now();
+
+  let previous = await getViewport(page);
+  let stableReads = 0;
+
+  while (Date.now() - start < timeout) {
+    await page.waitForTimeout(pollIntervalMs);
+    const current = await getViewport(page);
+
+    const unchanged =
+      Math.abs(current.x - previous.x) < 0.5 &&
+      Math.abs(current.y - previous.y) < 0.5 &&
+      Math.abs(current.zoom - previous.zoom) < 0.001;
+
+    if (unchanged) {
+      stableReads += 1;
+      if (stableReads >= requiredStableReads) {
+        return;
+      }
+    } else {
+      stableReads = 0;
+    }
+
+    previous = current;
+  }
 }
 
 /**

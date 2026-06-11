@@ -152,6 +152,11 @@ class GraphService:
 
     def __init__(self, db: Any, schema_name: str):
         self.db = db
+        # Active connection used by all manager() calls. Defaults to the
+        # Database (one transaction per operation). During upsert_full_graph
+        # this is temporarily swapped to a single write TransactionContext so
+        # every read/write shares ONE transaction (see upsert_full_graph).
+        self._conn = db
         self.schema_name = schema_name
 
     def _all_concept_entities(self) -> list[Concept]:
@@ -164,7 +169,7 @@ class GraphService:
                 concept_type_name,
             )
             try:
-                concept_batch = concept_cls.manager(self.db).all()
+                concept_batch = concept_cls.manager(self._conn).all()
             except Exception:
                 logger.exception(
                     "GraphService._all_concept_entities: manager.all() failed for concept class=%s",
@@ -195,7 +200,7 @@ class GraphService:
                 arrow_type_name,
             )
             try:
-                arrow_batch = arrow_cls.manager(self.db).all()
+                arrow_batch = arrow_cls.manager(self._conn).all()
             except Exception:
                 logger.exception(
                     "GraphService._all_arrow_entities: manager.all() failed for arrow class=%s",
@@ -284,7 +289,7 @@ class GraphService:
         kwargs.update(self._wrap_attribute_values(concept_cls, extra_attributes))
 
         concept = concept_cls(**kwargs)
-        concept_cls.manager(self.db).put(concept)
+        concept_cls.manager(self._conn).put(concept)
 
         stored = self._get_concept_entity(concept_uuid)
         return _concept_to_response(stored or concept)
@@ -344,7 +349,7 @@ class GraphService:
             setattr(concept, field_name, None if value is None else wrapper_cls(value))
 
         concept.updated_at = UpdatedAt(_utc_now())
-        type(concept).manager(self.db).update(concept)
+        type(concept).manager(self._conn).update(concept)
 
         stored = self._get_concept_entity(concept_uuid)
         return _concept_to_response(stored or concept)
@@ -373,9 +378,9 @@ class GraphService:
             connected_arrows.append(arrow)
 
         for arrow in connected_arrows:
-            type(arrow).manager(self.db).delete(arrow)
+            type(arrow).manager(self._conn).delete(arrow)
 
-        type(concept).manager(self.db).delete(concept)
+        type(concept).manager(self._conn).delete(concept)
         return True
 
     def create_arrow(
@@ -448,19 +453,8 @@ class GraphService:
         arrow.__dict__["source"] = source
         arrow.__dict__["target"] = target
 
-        # Debug: verify role players are in __dict__ before put()
-        import sys
-        print(
-            f"[DEBUG] pre-put: _roles={list(GenericArrow._roles.keys()) if hasattr(GenericArrow, '_roles') else 'NO_ROLES'}, "
-            f"__dict__ keys={list(arrow.__dict__.keys())}, "
-            f"source_in_dict={'source' in arrow.__dict__}, "
-            f"target_in_dict={'target' in arrow.__dict__}, "
-            f"pydantic_extra={getattr(arrow, '__pydantic_extra__', None)}",
-            file=sys.stderr, flush=True,
-        )
-
         try:
-            GenericArrow.manager(self.db).put(arrow)
+            GenericArrow.manager(self._conn).put(arrow)
         except Exception:
             logger.exception(
                 "GraphService.create_arrow: TypeBridge put failed for arrow_uuid=%s source_concept_uuid=%s target_concept_uuid=%s",
@@ -532,7 +526,7 @@ class GraphService:
             arrow.target = target
 
         arrow.updated_at = UpdatedAt(_utc_now())
-        type(arrow).manager(self.db).update(arrow)
+        type(arrow).manager(self._conn).update(arrow)
 
         stored = self._get_arrow_entity(arrow_uuid)
         return _arrow_to_response(stored or arrow)
@@ -544,7 +538,7 @@ class GraphService:
         if arrow is None:
             return False
 
-        type(arrow).manager(self.db).delete(arrow)
+        type(arrow).manager(self._conn).delete(arrow)
         return True
 
     def get_full_graph(self) -> dict[str, list[dict[str, Any]]]:
@@ -571,7 +565,16 @@ class GraphService:
         concepts: list[dict[str, Any]],
         arrows: list[dict[str, Any]],
     ) -> dict[str, list[dict[str, Any]]]:
-        """Full-graph reconciliation via upsert."""
+        """Full-graph reconciliation via upsert.
+
+        Performance: the entire reconciliation (existence prefetch, creates,
+        updates, and orphan deletes) runs inside a SINGLE TypeDB write
+        transaction. ``self._conn`` is swapped to that transaction so every
+        ``manager(self._conn)`` call in the helpers below shares it, instead of
+        opening one transaction per record (the previous N+1 behaviour). The
+        transaction commits on clean exit of the ``with`` block and rolls back
+        on any exception, so a failed upsert never leaves a partial graph.
+        """
 
         desired_concept_uuids = [concept["concept_uuid"] for concept in concepts]
         desired_arrow_uuids = [arrow["arrow_uuid"] for arrow in arrows]
@@ -584,6 +587,47 @@ class GraphService:
 
         desired_concept_uuid_set = set(desired_concept_uuids)
         desired_arrow_uuid_set = set(desired_arrow_uuids)
+
+        with self.db.transaction("write") as tx:
+            previous_conn = self._conn
+            self._conn = tx
+            try:
+                self._reconcile_full_graph(
+                    concepts,
+                    arrows,
+                    desired_concept_uuid_set,
+                    desired_arrow_uuid_set,
+                )
+            finally:
+                self._conn = previous_conn
+
+        # Transaction has committed; read the persisted graph back in its own
+        # (default per-call) transaction for the response.
+        return self.get_full_graph()
+
+    def _reconcile_full_graph(
+        self,
+        concepts: list[dict[str, Any]],
+        arrows: list[dict[str, Any]],
+        desired_concept_uuid_set: set[str],
+        desired_arrow_uuid_set: set[str],
+    ) -> None:
+        """Reconcile the graph using ``self._conn`` (the shared write tx).
+
+        Existence is determined up front via a single pass over the existing
+        entities (collected into UUID sets) instead of a per-record polymorphic
+        subclass scan, which also removes the redundant double existence check
+        on the create paths.
+        """
+
+        existing_concepts = self._all_concept_entities()
+        existing_arrows = self._all_arrow_entities()
+        existing_concept_uuid_set = {
+            concept.concept_uuid.value for concept in existing_concepts
+        }
+        existing_arrow_uuid_set = {
+            arrow.arrow_uuid.value for arrow in existing_arrows
+        }
 
         for concept_payload in concepts:
             concept_uuid = str(concept_payload["concept_uuid"])
@@ -607,8 +651,7 @@ class GraphService:
                     continue
                 attributes[field_name] = value
 
-            existing_concept = self._get_concept_entity(concept_uuid)
-            if existing_concept is not None:
+            if concept_uuid in existing_concept_uuid_set:
                 # Update existing concept
                 updates: dict[str, Any] = {
                     "label": concept_payload.get("label"),
@@ -653,8 +696,7 @@ class GraphService:
                     f"Arrow '{arrow_payload['arrow_uuid']}' references missing target concept '{target_uuid}'"
                 )
 
-            existing_arrow = self._get_arrow_entity(arrow_uuid)
-            if existing_arrow is not None:
+            if arrow_uuid in existing_arrow_uuid_set:
                 # Update existing arrow
                 self.update_arrow(arrow_uuid, {
                     "source_concept_uuid": source_uuid,
@@ -678,15 +720,13 @@ class GraphService:
                     flipped_direction=bool(arrow_payload.get("flipped_direction", False)),
                 )
 
-        for arrow in self._all_arrow_entities():
+        for arrow in existing_arrows:
             if arrow.arrow_uuid.value not in desired_arrow_uuid_set:
-                type(arrow).manager(self.db).delete(arrow)
+                type(arrow).manager(self._conn).delete(arrow)
 
-        for concept in self._all_concept_entities():
+        for concept in existing_concepts:
             if concept.concept_uuid.value not in desired_concept_uuid_set:
                 self.delete_concept(concept.concept_uuid.value)
-
-        return self.get_full_graph()
 
     # ── Wiki Content CRUD ────────────────────────────────────────
 
@@ -710,7 +750,7 @@ class GraphService:
 
         concept.wiki_content = ConceptWikiContent(wiki_content)
         concept.updated_at = UpdatedAt(_utc_now())
-        type(concept).manager(self.db).update(concept)
+        type(concept).manager(self._conn).update(concept)
         return True
 
     def bulk_update_wiki_content(
@@ -749,7 +789,7 @@ class GraphService:
 
     def _get_concept_entity(self, concept_uuid: str) -> Concept | None:
         for concept_cls in get_all_concept_classes(self.schema_name):
-            concept = concept_cls.manager(self.db).filter(concept_uuid=ConceptUuid(concept_uuid)).first()
+            concept = concept_cls.manager(self._conn).filter(concept_uuid=ConceptUuid(concept_uuid)).first()
             if concept is not None:
                 return concept
         return None
@@ -763,7 +803,7 @@ class GraphService:
                 arrow_uuid,
             )
             try:
-                arrow = arrow_cls.manager(self.db).filter(arrow_uuid=ArrowUuid(arrow_uuid)).first()
+                arrow = arrow_cls.manager(self._conn).filter(arrow_uuid=ArrowUuid(arrow_uuid)).first()
             except Exception:
                 logger.exception(
                     "GraphService._get_arrow_entity: filter().first() failed for arrow class=%s arrow_uuid=%s",

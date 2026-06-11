@@ -27,3 +27,8 @@
 ---
 
 - I worry that we have lots of logic regarding when a node becomes CCN, and when it mustn't. Review for correctness in edgecases and possible simplifications (code, not functionality)
+
+---
+
+- Graph persistence is slow (~2.4s to write 87 records to TypeDB; ~8s per reload). Root cause is N+1 TypeDB transactions in `upsert_full_graph`, not the Lexical upgrade. Analysis + suggested fixes: [`plans/graph-persistence-performance.md`](graph-persistence-performance.md).
+- Chrome warns "contenteditable inside display:flex" in the wiki editor (`MarkdownEditor.jsx`) — wrap the `ContentEditable` in a non-flex `div`. Analysis + fix: [`plans/contenteditable-flex-warning.md`](contenteditable-flex-warning.md).

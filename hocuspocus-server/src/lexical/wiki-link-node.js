@@ -11,8 +11,11 @@
 import { ElementNode, $applyNodeReplacement, $createTextNode } from 'lexical';
 
 export class WikiLinkNode extends ElementNode {
-  /** The target page name (what to navigate to) */
+  /** The target page name / title (display fallback, self-heals on rename) */
   __target;
+
+  /** Stable concept UUID this link points at (D-7 Option C). Optional. */
+  __targetId;
 
   /** The display text (what user sees). If null, uses __target */
   __displayText;
@@ -20,9 +23,10 @@ export class WikiLinkNode extends ElementNode {
   /** The entity type for color-coding (set by transform) */
   __entityType;
 
-  constructor(target, displayText = null, entityType = null, key) {
+  constructor(target, displayText = null, entityType = null, key, targetId = null) {
     super(key);
     this.__target = target;
+    this.__targetId = targetId ?? null;
     this.__displayText = displayText;
     this.__entityType = entityType;
   }
@@ -37,6 +41,7 @@ export class WikiLinkNode extends ElementNode {
       node.__displayText,
       node.__entityType,
       node.__key,
+      node.__targetId,
     );
   }
 
@@ -46,6 +51,9 @@ export class WikiLinkNode extends ElementNode {
     const element = document.createElement('span');
     element.classList.add('wiki-link');
     element.setAttribute('data-wiki-target', this.__target);
+    if (this.__targetId) {
+      element.setAttribute('data-wiki-target-id', this.__targetId);
+    }
     element.setAttribute('role', 'link');
     element.setAttribute('tabindex', '0');
 
@@ -59,6 +67,14 @@ export class WikiLinkNode extends ElementNode {
   updateDOM(prevNode, dom) {
     if (prevNode.__target !== this.__target) {
       dom.setAttribute('data-wiki-target', this.__target);
+    }
+
+    if (prevNode.__targetId !== this.__targetId) {
+      if (this.__targetId) {
+        dom.setAttribute('data-wiki-target-id', this.__targetId);
+      } else {
+        dom.removeAttribute('data-wiki-target-id');
+      }
     }
 
     if (prevNode.__entityType !== this.__entityType) {
@@ -92,6 +108,10 @@ export class WikiLinkNode extends ElementNode {
     return this.__target;
   }
 
+  getTargetId() {
+    return this.__targetId;
+  }
+
   getDisplayText() {
     return this.__displayText;
   }
@@ -103,6 +123,12 @@ export class WikiLinkNode extends ElementNode {
   setTarget(target) {
     const self = this.getWritable();
     self.__target = target;
+    return self;
+  }
+
+  setTargetId(targetId) {
+    const self = this.getWritable();
+    self.__targetId = targetId ?? null;
     return self;
   }
 
@@ -124,6 +150,7 @@ export class WikiLinkNode extends ElementNode {
       type: 'wiki-link',
       version: 1,
       target: this.__target,
+      targetId: this.__targetId,
       displayText: this.__displayText,
       entityType: this.__entityType,
     };
@@ -133,6 +160,7 @@ export class WikiLinkNode extends ElementNode {
     const node = $createWikiLinkNode(
       serializedNode.target,
       serializedNode.displayText,
+      serializedNode.targetId ?? null,
     );
     if (serializedNode.entityType) {
       node.setEntityType(serializedNode.entityType);
@@ -141,10 +169,10 @@ export class WikiLinkNode extends ElementNode {
   }
 }
 
-export function $createWikiLinkNode(target, displayText = null) {
+export function $createWikiLinkNode(target, displayText = null, targetId = null) {
   const text = displayText || target;
   const node = $applyNodeReplacement(
-    new WikiLinkNode(target, displayText, null),
+    new WikiLinkNode(target, displayText, null, undefined, targetId),
   );
   const textNode = $createTextNode(text);
   node.append(textNode);

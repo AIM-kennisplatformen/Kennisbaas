@@ -1,0 +1,647 @@
+import { expect, Locator, Page } from '@playwright/test';
+import { Given, When, Then, UserSession } from '../fixtures/test';
+import {
+  waitForAwarenessUser,
+  waitForYjsConnection,
+  waitForYjsEntityByLabel,
+} from '../support/yjs-helpers';
+
+const FORMAT_MODIFIER_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
+const DEFAULT_WIKI_TIMEOUT_MS = 15000;
+
+function getSession(userSessions: Map<string, UserSession>, userName: string): UserSession {
+  const session = userSessions.get(userName);
+  if (!session) {
+    throw new Error(`User ${userName} not found`);
+  }
+
+  return session;
+}
+
+function getDetailPanel(page: Page): Locator {
+  return page.getByTestId('detail-panel');
+}
+
+function getWikiEditor(page: Page): Locator {
+  return getDetailPanel(page).locator('[contenteditable="true"]').first();
+}
+
+function getDetailPanelTitle(page: Page): Locator {
+  return getDetailPanel(page).locator('h1').first();
+}
+
+function normalizeText(value: string | null | undefined): string {
+  return (value ?? '').replace(/\s+/g, ' ').trim();
+}
+
+async function waitForWikiEditor(page: Page, timeout = 15000): Promise<Locator> {
+  const detailPanel = getDetailPanel(page);
+  const editor = getWikiEditor(page);
+
+  await expect(detailPanel).toBeVisible({ timeout });
+  await expect(editor).toBeVisible({ timeout });
+  await expect(editor).toBeEditable({ timeout });
+
+  return editor;
+}
+
+function countOccurrences(content: string, search: string): number {
+  if (!search) {
+    return 0;
+  }
+
+  return content.split(search).length - 1;
+}
+
+async function assertPanelTitle(page: Page, expectedTitle: string, timeout = DEFAULT_WIKI_TIMEOUT_MS): Promise<void> {
+  await expect(getDetailPanelTitle(page)).toContainText(expectedTitle, { timeout });
+}
+
+async function getWikiEditorText(page: Page): Promise<string> {
+  const editor = await waitForWikiEditor(page);
+  return normalizeText(await editor.textContent());
+}
+
+async function openWikiForNode(session: UserSession, nodeTitle: string): Promise<void> {
+  await waitForYjsConnection(session.page, DEFAULT_WIKI_TIMEOUT_MS);
+  await waitForYjsEntityByLabel(session.page, nodeTitle, DEFAULT_WIKI_TIMEOUT_MS);
+  await session.graphPage.clickNodeByTitle(nodeTitle);
+  await session.graphPage.waitForDetailPanel();
+  await assertPanelTitle(session.page, nodeTitle, DEFAULT_WIKI_TIMEOUT_MS);
+  await waitForWikiEditor(session.page, DEFAULT_WIKI_TIMEOUT_MS);
+}
+
+async function setCaretPosition(page: Page, position: 'start' | 'end'): Promise<void> {
+  const editor = await waitForWikiEditor(page);
+  await editor.evaluate(
+    (element, caretPosition) => {
+      const editorElement = element as HTMLElement;
+      editorElement.focus();
+
+      const selection = window.getSelection();
+      if (!selection) {
+        return;
+      }
+
+      const range = document.createRange();
+      range.selectNodeContents(editorElement);
+      range.collapse(caretPosition === 'start');
+      selection.removeAllRanges();
+      selection.addRange(range);
+    },
+    position,
+  );
+}
+
+async function typeText(page: Page, text: string): Promise<void> {
+  const editor = await waitForWikiEditor(page);
+  await editor.focus();
+  await page.keyboard.insertText(text);
+}
+
+async function selectTextInWikiEditor(page: Page, targetText: string): Promise<void> {
+  const editor = await waitForWikiEditor(page);
+  const textWasSelected = await editor.evaluate((element, text) => {
+    const editorElement = element as HTMLElement;
+    const selection = window.getSelection();
+
+    if (!selection) {
+      return false;
+    }
+
+    const walker = document.createTreeWalker(editorElement, NodeFilter.SHOW_TEXT);
+    let currentNode = walker.nextNode();
+
+    while (currentNode) {
+      const content = currentNode.textContent ?? '';
+      const startOffset = content.indexOf(text);
+
+      if (startOffset !== -1) {
+        const range = document.createRange();
+        range.setStart(currentNode, startOffset);
+        range.setEnd(currentNode, startOffset + text.length);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        editorElement.focus();
+        return true;
+      }
+
+      currentNode = walker.nextNode();
+    }
+
+    return false;
+  }, targetText);
+
+  if (!textWasSelected) {
+    throw new Error(`Could not select text in wiki editor: ${targetText}`);
+  }
+}
+
+async function applyBoldFormatting(page: Page): Promise<void> {
+  await page.keyboard.press(`${FORMAT_MODIFIER_KEY}+B`);
+}
+
+async function blurWikiEditor(page: Page): Promise<void> {
+  const editor = await waitForWikiEditor(page);
+  await editor.evaluate((element) => {
+    const editorElement = element as HTMLElement;
+    editorElement.blur();
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  });
+}
+
+function getRemoteCursorLayer(page: Page): Locator {
+  return page.locator('.collaboration-cursors-layer');
+}
+
+function getRemoteCursorNameLabel(page: Page, username: string): Locator {
+  return getRemoteCursorLayer(page).locator('span').filter({ hasText: username }).first();
+}
+
+async function hasRemoteCursor(page: Page, username: string): Promise<boolean> {
+  const labelCount = await getRemoteCursorNameLabel(page, username).count();
+  return labelCount > 0;
+}
+
+async function hasVisibleRemoteCursorLabel(page: Page, username: string): Promise<boolean> {
+  const editor = await waitForWikiEditor(page);
+
+  return await editor.evaluate((element, targetUser) => {
+    const rootElement = element as HTMLElement;
+    const cursorLayer = rootElement.ownerDocument.querySelector('.collaboration-cursors-layer');
+
+    if (!(cursorLayer instanceof HTMLElement)) {
+      return false;
+    }
+
+    return Array.from(cursorLayer.querySelectorAll('span')).some((node) => {
+      if (!(node instanceof HTMLElement)) {
+        return false;
+      }
+
+      const text = (node.textContent ?? '').trim();
+      if (text !== targetUser) {
+        return false;
+      }
+
+      const style = window.getComputedStyle(node);
+      const rect = node.getBoundingClientRect();
+
+      return style.visibility !== 'hidden'
+        && style.display !== 'none'
+        && Number.parseFloat(style.opacity || '1') > 0
+        && rect.width > 0
+        && rect.height > 0;
+    });
+  }, username);
+}
+
+async function hasRemoteSelection(page: Page, username: string): Promise<boolean> {
+  const editor = await waitForWikiEditor(page);
+
+  return await editor.evaluate((element, targetUser) => {
+    const rootElement = element as HTMLElement;
+    const cursorLayer = rootElement.ownerDocument.querySelector('.collaboration-cursors-layer');
+    if (!(cursorLayer instanceof HTMLElement)) {
+      return false;
+    }
+
+    const label = Array.from(cursorLayer.querySelectorAll('span')).find((node) => {
+      return (node.textContent ?? '').trim() === targetUser;
+    });
+
+    if (!(label instanceof HTMLElement)) {
+      return false;
+    }
+
+    const selectionContainer = label.parentElement?.parentElement;
+    const highlight = selectionContainer?.firstElementChild;
+    if (!(highlight instanceof HTMLElement)) {
+      return false;
+    }
+
+    const style = window.getComputedStyle(highlight);
+    return Number.parseFloat(style.width) > 0 && Number.parseFloat(style.height) > 0;
+  }, username);
+}
+
+async function hasBoldText(page: Page, targetText: string): Promise<boolean> {
+  const editor = await waitForWikiEditor(page);
+
+  return editor.evaluate((element, text) => {
+    const rootElement = element as HTMLElement;
+    const walker = document.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT);
+    let currentNode = walker.nextNode();
+
+    while (currentNode) {
+      const content = currentNode.textContent ?? '';
+
+      if (content.includes(text)) {
+        let currentElement = currentNode.parentElement;
+
+        while (currentElement && currentElement !== rootElement) {
+          const fontWeight = window.getComputedStyle(currentElement).fontWeight;
+          const numericFontWeight = Number.parseInt(fontWeight, 10);
+
+          if (
+            currentElement.tagName === 'STRONG'
+            || currentElement.tagName === 'B'
+            || fontWeight === 'bold'
+            || (!Number.isNaN(numericFontWeight) && numericFontWeight >= 600)
+          ) {
+            return true;
+          }
+
+          currentElement = currentElement.parentElement;
+        }
+      }
+
+      currentNode = walker.nextNode();
+    }
+
+    return false;
+  }, targetText);
+}
+
+async function appendToWikiEditor(page: Page, text: string): Promise<void> {
+  await setCaretPosition(page, 'end');
+  await typeText(page, text);
+}
+
+async function typeAtBeginning(page: Page, text: string): Promise<void> {
+  await setCaretPosition(page, 'start');
+  await typeText(page, text);
+}
+
+async function typeAtEnd(page: Page, text: string): Promise<void> {
+  await setCaretPosition(page, 'end');
+  await typeText(page, text);
+}
+
+async function waitForEditorText(page: Page, expectedText: string, timeoutMs: number): Promise<void> {
+  await expect.poll(
+    async () => (await getWikiEditorText(page)).includes(expectedText),
+    {
+      timeout: timeoutMs,
+      intervals: [200, 400, 800, 1200],
+    },
+  ).toBe(true);
+}
+
+async function waitForMatchingContentContaining(
+  firstPage: Page,
+  secondPage: Page,
+  expectedText: string,
+  timeoutMs = DEFAULT_WIKI_TIMEOUT_MS,
+): Promise<void> {
+  await expect.poll(
+    async () => {
+      const [firstContent, secondContent] = await Promise.all([
+        getWikiEditorText(firstPage),
+        getWikiEditorText(secondPage),
+      ]);
+
+      return {
+        firstContent,
+        secondContent,
+        matches: firstContent === secondContent
+          && firstContent.length > 0
+          && firstContent.includes(expectedText),
+      };
+    },
+    {
+      timeout: timeoutMs,
+      intervals: [250, 500, 1000, 2000],
+    },
+  ).toMatchObject({ matches: true });
+}
+
+async function assertNoBrowserRuntimeErrors(session: UserSession): Promise<void> {
+  const collaborationConsoleErrors = session.consoleErrors.filter((message) => {
+    const normalized = message.toLowerCase();
+    return normalized.includes('collab')
+      || normalized.includes('lexical')
+      || normalized.includes('yjs')
+      || normalized.includes('wiki')
+      || normalized.includes('cursor');
+  });
+
+  const collaborationPageErrors = session.pageErrors.filter((message) => {
+    const normalized = message.toLowerCase();
+    return normalized.includes('collab')
+      || normalized.includes('lexical')
+      || normalized.includes('yjs')
+      || normalized.includes('wiki')
+      || normalized.includes('cursor');
+  });
+
+  expect(collaborationPageErrors).toEqual([]);
+  expect(collaborationConsoleErrors).toEqual([]);
+}
+
+Given(
+  '{string} and {string} have opened the wiki for node {string}',
+  async ({ userSessions }, firstUser: string, secondUser: string, nodeTitle: string) => {
+    const firstSession = getSession(userSessions, firstUser);
+    const secondSession = getSession(userSessions, secondUser);
+
+    await openWikiForNode(firstSession, nodeTitle);
+    await openWikiForNode(secondSession, nodeTitle);
+  },
+);
+
+When('{string} appends {string} to the wiki editor', async ({ userSessions }, userName: string, text: string) => {
+  const session = getSession(userSessions, userName);
+  await appendToWikiEditor(session.page, text);
+});
+
+When('{string} types {string} in the wiki editor', async ({ userSessions }, userName: string, text: string) => {
+  const session = getSession(userSessions, userName);
+  await appendToWikiEditor(session.page, text);
+});
+
+When('{string} places the caret in the wiki editor', async ({ userSessions }, userName: string) => {
+  const session = getSession(userSessions, userName);
+  await setCaretPosition(session.page, 'start');
+  await session.page.waitForTimeout(250);
+});
+
+When('{string} selects the seeded excerpt {string}', async ({ userSessions }, userName: string, text: string) => {
+  const session = getSession(userSessions, userName);
+  await selectTextInWikiEditor(session.page, text);
+  await session.page.waitForTimeout(250);
+});
+
+When('{string} blurs the wiki editor', async ({ userSessions }, userName: string) => {
+  const session = getSession(userSessions, userName);
+  await blurWikiEditor(session.page);
+});
+
+When(
+  '{string} and {string} type {string} and {string} in the wiki editor simultaneously',
+  async ({ userSessions }, firstUser: string, secondUser: string, firstText: string, secondText: string) => {
+    const firstSession = getSession(userSessions, firstUser);
+    const secondSession = getSession(userSessions, secondUser);
+
+    await Promise.all([
+      (async () => {
+        await typeAtBeginning(firstSession.page, firstText);
+      })(),
+      (async () => {
+        await typeAtEnd(secondSession.page, secondText);
+      })(),
+    ]);
+  },
+);
+
+When('{string} selects {string} and applies bold formatting', async ({ userSessions }, userName: string, text: string) => {
+  const session = getSession(userSessions, userName);
+  await selectTextInWikiEditor(session.page, text);
+  await applyBoldFormatting(session.page);
+});
+
+When(
+  '{string} reloads the page and reopens the wiki for node {string}',
+  async ({ userSessions }, userName: string, nodeTitle: string) => {
+    const session = getSession(userSessions, userName);
+    await session.page.reload({ waitUntil: 'domcontentloaded' });
+    await session.graphPage.waitForGraphLoaded();
+    await openWikiForNode(session, nodeTitle);
+  },
+);
+
+Then('{string} should see the wiki editor and it should be editable', async ({ userSessions }, userName: string) => {
+  const session = getSession(userSessions, userName);
+  await waitForWikiEditor(session.page, DEFAULT_WIKI_TIMEOUT_MS);
+});
+
+Then('{string} and {string} should see the same wiki content', async ({ userSessions }, firstUser: string, secondUser: string) => {
+  const firstSession = getSession(userSessions, firstUser);
+  const secondSession = getSession(userSessions, secondUser);
+
+  await expect.poll(
+    async () => {
+      const [firstContent, secondContent] = await Promise.all([
+        getWikiEditorText(firstSession.page),
+        getWikiEditorText(secondSession.page),
+      ]);
+
+      return firstContent === secondContent;
+    },
+    {
+      timeout: 15000,
+      intervals: [250, 500, 1000, 2000],
+    },
+  ).toBe(true);
+});
+
+Then(
+  '{string} should see wiki content containing the seeded excerpt {string}',
+  async ({ userSessions }, userName: string, excerpt: string) => {
+    const session = getSession(userSessions, userName);
+    await waitForEditorText(session.page, excerpt, DEFAULT_WIKI_TIMEOUT_MS);
+  },
+);
+
+Then(
+  'both {string} and {string} should eventually see matching wiki content containing the seeded excerpt {string}',
+  async ({ userSessions }, firstUser: string, secondUser: string, excerpt: string) => {
+    const firstSession = getSession(userSessions, firstUser);
+    const secondSession = getSession(userSessions, secondUser);
+    await waitForMatchingContentContaining(firstSession.page, secondSession.page, excerpt);
+  },
+);
+
+Then(
+  'both {string} and {string} should eventually see matching wiki content containing {string}',
+  async ({ userSessions }, firstUser: string, secondUser: string, expectedText: string) => {
+    const firstSession = getSession(userSessions, firstUser);
+    const secondSession = getSession(userSessions, secondUser);
+    await waitForMatchingContentContaining(firstSession.page, secondSession.page, expectedText);
+  },
+);
+
+Then('{string} should see {string} in the wiki editor within {int} seconds', async ({ userSessions }, userName: string, text: string, seconds: number) => {
+  const session = getSession(userSessions, userName);
+  await waitForEditorText(session.page, text, seconds * 1000);
+});
+
+Then('{string} should not see {string} in the wiki editor', async ({ userSessions }, userName: string, text: string) => {
+  const session = getSession(userSessions, userName);
+  await waitForWikiEditor(session.page, DEFAULT_WIKI_TIMEOUT_MS);
+  const content = await getWikiEditorText(session.page);
+  expect(content).not.toContain(text);
+});
+
+Then(
+  '{string} should recognize {string} as a collaborator in the shared wiki session within {int} seconds',
+  async ({ userSessions }, userName: string, observedUser: string, seconds: number) => {
+    const session = getSession(userSessions, userName);
+    const awarenessUser = await waitForAwarenessUser(session.page, observedUser, seconds * 1000);
+    expect(awarenessUser.name).toBe(observedUser);
+    expect(awarenessUser.color).toBeTruthy();
+  },
+);
+
+Then(
+  '{string} should see a remote wiki caret for {string} within {int} seconds',
+  async ({ userSessions }, userName: string, observedUser: string, seconds: number) => {
+    const session = getSession(userSessions, userName);
+    await expect.poll(
+      async () => await hasRemoteCursor(session.page, observedUser),
+      {
+        timeout: seconds * 1000,
+        intervals: [200, 400, 800, 1200],
+      },
+    ).toBe(true);
+  },
+);
+
+Then(
+  '{string} should see a remote wiki caret label for {string}',
+  async ({ userSessions }, userName: string, observedUser: string) => {
+    const session = getSession(userSessions, userName);
+    await expect.poll(
+      async () => await hasVisibleRemoteCursorLabel(session.page, observedUser),
+      {
+        timeout: 5000,
+        intervals: [200, 400, 800, 1200],
+      },
+    ).toBe(true);
+  },
+);
+
+Then(
+  '{string} should see a remote wiki selection for {string} within {int} seconds',
+  async ({ userSessions }, userName: string, observedUser: string, seconds: number) => {
+    const session = getSession(userSessions, userName);
+    await expect.poll(
+      async () => await hasRemoteSelection(session.page, observedUser),
+      {
+        timeout: seconds * 1000,
+        intervals: [200, 400, 800, 1200],
+      },
+    ).toBe(true);
+  },
+);
+
+Then(
+  '{string} should not see a remote wiki caret for {string} within {int} seconds',
+  async ({ userSessions }, userName: string, observedUser: string, seconds: number) => {
+    const session = getSession(userSessions, userName);
+    await expect.poll(
+      async () => await hasRemoteCursor(session.page, observedUser),
+      {
+        timeout: seconds * 1000,
+        intervals: [250, 500, 1000, 2000],
+      },
+    ).toBe(false);
+  },
+);
+
+Then(
+  'both {string} and {string} should see wiki content containing {string} and {string}',
+  async ({ userSessions }, firstUser: string, secondUser: string, firstText: string, secondText: string) => {
+    const sessions = [
+      getSession(userSessions, firstUser),
+      getSession(userSessions, secondUser),
+    ];
+
+    for (const session of sessions) {
+      await expect.poll(
+        async () => {
+          const content = await getWikiEditorText(session.page);
+          return content.includes(firstText) && content.includes(secondText);
+        },
+        {
+          timeout: 15000,
+          intervals: [250, 500, 1000, 2000],
+        },
+      ).toBe(true);
+    }
+  },
+);
+
+Then(
+  'both {string} and {string} should converge on identical wiki content containing {string} and {string} exactly once',
+  async ({ userSessions }, firstUser: string, secondUser: string, firstText: string, secondText: string) => {
+    const firstSession = getSession(userSessions, firstUser);
+    const secondSession = getSession(userSessions, secondUser);
+
+    await expect.poll(
+      async () => {
+        const [firstContent, secondContent] = await Promise.all([
+          getWikiEditorText(firstSession.page),
+          getWikiEditorText(secondSession.page),
+        ]);
+
+        return {
+          firstContent,
+          secondContent,
+          contentsMatch: firstContent === secondContent,
+          firstOccurrences: countOccurrences(firstContent, firstText),
+          secondOccurrences: countOccurrences(secondContent, secondText),
+        };
+      },
+      {
+        timeout: DEFAULT_WIKI_TIMEOUT_MS,
+        intervals: [250, 500, 1000, 2000],
+      },
+    ).toMatchObject({
+      contentsMatch: true,
+      firstOccurrences: 1,
+      secondOccurrences: 1,
+    });
+  },
+);
+
+Then(
+  'no wiki collaboration startup or loading error should be shown in either {string} or {string} browser',
+  async ({ userSessions }, firstUser: string, secondUser: string) => {
+    const sessions = [
+      getSession(userSessions, firstUser),
+      getSession(userSessions, secondUser),
+    ];
+
+    for (const session of sessions) {
+      await expect(session.page.getByTestId('collaboration-error-state')).toHaveCount(0);
+      await waitForWikiEditor(session.page, DEFAULT_WIKI_TIMEOUT_MS);
+      await expect(session.page.getByText('Loading collaborative wiki content...')).toHaveCount(0);
+    }
+  },
+);
+
+Then(
+  'neither {string} nor {string} should have browser collaboration runtime errors',
+  async ({ userSessions }, firstUser: string, secondUser: string) => {
+    const sessions = [
+      getSession(userSessions, firstUser),
+      getSession(userSessions, secondUser),
+    ];
+
+    for (const session of sessions) {
+      await assertNoBrowserRuntimeErrors(session);
+    }
+  },
+);
+
+Then(
+  '{string} should see bold text containing {string} within {int} seconds',
+  async ({ userSessions }, userName: string, boldText: string, seconds: number) => {
+    const session = getSession(userSessions, userName);
+
+    // `hasBoldText` already verifies the specific target text is wrapped in a
+    // bold element. The previous trailing `<strong|b>` catch-all on the whole
+    // editor HTML could pass on unrelated bold content, so it is intentionally
+    // dropped to keep this assertion targeted.
+    await expect.poll(
+      async () => hasBoldText(session.page, boldText),
+      {
+        timeout: seconds * 1000,
+        intervals: [200, 400, 800, 1200],
+      },
+    ).toBe(true);
+  },
+);

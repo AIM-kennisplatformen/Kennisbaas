@@ -1,3 +1,4 @@
+@graph
 Feature: Node Dragging
 
   As a user of the knowledge graph

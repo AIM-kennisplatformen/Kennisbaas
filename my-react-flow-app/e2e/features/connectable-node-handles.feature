@@ -14,7 +14,7 @@ Feature: Connectable Node Handles
   @critical
   Scenario: Handles become visible when hovering a node
     Given there is a node on the canvas
-    When I hover my mouse over the first node
+    When I hover over the first node
     Then I should see source handles at the four cardinal positions
     And I should see target handles at the four cardinal positions
     And the handles should be styled as small coloured circles

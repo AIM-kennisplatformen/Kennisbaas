@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
+import type { GraphStepState } from '../fixtures/test';
 import {
   expectPositionChanged,
   getEntityPosition,
@@ -18,15 +19,21 @@ import {
  * - Verifying Y.js position synchronization
  */
 
-type GraphStepState = {
-  initialPositionsById: Map<string, { x: number; y: number }>;
-  initialPositionsByTitle: Map<string, { x: number; y: number }>;
-  entityIdByTitle: Map<string, string>;
-  startPositionsByTitle: Map<string, { x: number; y: number }>;
-};
-
 function getGraphStepState(graphPage: unknown): GraphStepState {
   return (graphPage as { graphStepState: GraphStepState }).graphStepState;
+}
+
+// Position-delta tolerance: drag/sync introduces some slop, but the tolerance
+// must never be so large that it swallows the expected movement itself. Use a
+// small fixed floor and otherwise cap at a fraction of the expected magnitude.
+function positionDeltaTolerance(expectedDeltaX: number, expectedDeltaY: number): number {
+  const expectedMagnitude = Math.max(Math.abs(expectedDeltaX), Math.abs(expectedDeltaY));
+  const MIN_TOLERANCE_PX = 20;
+  const MAX_TOLERANCE_PX = 120;
+  // Half the expected movement, clamped — so a "moved 50px" check can't pass on
+  // a node that didn't move (delta 50 vs 0 would exceed a 25px tolerance).
+  const scaled = expectedMagnitude > 0 ? expectedMagnitude * 0.5 : MIN_TOLERANCE_PX;
+  return Math.min(MAX_TOLERANCE_PX, Math.max(MIN_TOLERANCE_PX, scaled));
 }
 
 // ─────────────────────────────────────────────────
@@ -205,8 +212,13 @@ Then(
   'Y.js node titled {string} should have moved by approximately {int}, {int} pixels',
   async ({ graphPage, page }, title: string, expectedDeltaX: number, expectedDeltaY: number) => {
     const graphStepState = getGraphStepState(graphPage);
-    const startPos = graphStepState.startPositionsByTitle.get(title);
-    if (!startPos) {
+    // The per-drag delta is measured from the last asserted position (defaulting
+    // to the true origin). The origin (`startPositionsByTitle`) is left intact
+    // for the cumulative "...from start" variant.
+    const baseline =
+      graphStepState.lastAssertedPositionsByTitle.get(title) ??
+      graphStepState.startPositionsByTitle.get(title);
+    if (!baseline) {
       throw new Error(`No start position recorded for "${title}". Use "I note the position" first.`);
     }
 
@@ -216,14 +228,16 @@ Then(
       throw new Error(`Entity with label "${title}" not found or has no position`);
     }
 
-    graphStepState.startPositionsByTitle.set(title, currentPos);
-
-    const actualDeltaX = currentPos.x - startPos.x;
-    const actualDeltaY = currentPos.y - startPos.y;
-    const tolerance = 120;
+    const actualDeltaX = currentPos.x - baseline.x;
+    const actualDeltaY = currentPos.y - baseline.y;
+    const tolerance = positionDeltaTolerance(expectedDeltaX, expectedDeltaY);
 
     expect(Math.abs(actualDeltaX - expectedDeltaX)).toBeLessThan(tolerance);
     expect(Math.abs(actualDeltaY - expectedDeltaY)).toBeLessThan(tolerance);
+
+    // Advance only the per-drag baseline so the next incremental delta is
+    // measured from here; do NOT touch the origin baseline.
+    graphStepState.lastAssertedPositionsByTitle.set(title, currentPos);
   }
 );
 
@@ -244,7 +258,7 @@ Then(
 
     const actualDeltaX = currentPos.x - startPos.x;
     const actualDeltaY = currentPos.y - startPos.y;
-    const tolerance = 120;
+    const tolerance = positionDeltaTolerance(expectedDeltaX, expectedDeltaY);
 
     expect(Math.abs(actualDeltaX - expectedDeltaX)).toBeLessThan(tolerance);
     expect(Math.abs(actualDeltaY - expectedDeltaY)).toBeLessThan(tolerance);

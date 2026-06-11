@@ -3,8 +3,9 @@ import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
+import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $convertFromMarkdownString, TRANSFORMERS } from '@lexical/markdown';
+import { $convertFromMarkdownString, ORDERED_LIST, TRANSFORMERS, UNORDERED_LIST } from '@lexical/markdown';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 import { ListItemNode, ListNode } from '@lexical/list';
 import { CodeNode } from '@lexical/code';
@@ -28,8 +29,14 @@ import {
 import { useYjs } from '../contexts/YjsContext';
 import { WikiLinkNode, $isWikiLinkNode } from '../nodes/WikiLinkNode';
 import { WIKI_LINK } from '../transformers/WikiLinkTransformer';
+import { KeyboardShortcutPlugin } from '../plugins/KeyboardShortcutPlugin';
+import { FloatingToolbarPlugin } from '../plugins/FloatingToolbarPlugin';
 import { WikiLinkColorPlugin } from '../plugins/WikiLinkColorPlugin';
 import { WikiLinkHoverPlugin } from '../plugins/WikiLinkHoverPlugin';
+import { WikiLinkAutocompletePlugin } from '../plugins/WikiLinkAutocompletePlugin';
+import { LinkEditPlugin } from '../plugins/LinkEditPlugin';
+import { WikiLinkStatusPlugin } from '../plugins/WikiLinkStatusPlugin';
+import { UnmentionedRelations } from './UnmentionedRelations';
 import * as Y from 'yjs';
 
 const EDITOR_NODES = [
@@ -332,7 +339,7 @@ function WikiCollaborationBridge({
     return () => {
       provider.off('synced', handleSynced);
     };
-  }, [binding, editor, initialEditorState, provider]);
+  }, [binding, editor, entityId, initialEditorState, provider, rootName]);
 
   return <CollaborationCursorLayer binding={binding} />;
 }
@@ -351,23 +358,20 @@ function LinkClickPlugin({ onLinkClick, interceptWikiLinks = true }) {
         return;
       }
       
-      // Check for both <a> tags and wiki-link spans
-      // Also check parent elements since WikiLinkNode is now an ElementNode
-      // and the click might be on the child TextNode's span
-      let isLink = target.tagName === 'A';
+      // Only wiki links are routed through graph navigation. Plain external
+      // <a> links are handled by the LinkEditPlugin popover (Open button).
       let isWikiLink = interceptWikiLinks && (target.classList.contains('wiki-link') || target.hasAttribute('data-wiki-target'));
       
       // If not found, check parent element (for ElementNode children)
-      if (!isLink && !isWikiLink && target.parentElement) {
+      if (!isWikiLink && target.parentElement) {
         const parent = target.parentElement;
-        isLink = parent.tagName === 'A';
         isWikiLink = interceptWikiLinks && (parent.classList.contains('wiki-link') || parent.hasAttribute('data-wiki-target'));
-        if (isLink || isWikiLink) {
+        if (isWikiLink) {
           target = parent;
         }
       }
       
-      if (isLink || isWikiLink) {
+      if (isWikiLink) {
         event.preventDefault();
         
         editor.read(() => {
@@ -382,15 +386,12 @@ function LinkClickPlugin({ onLinkClick, interceptWikiLinks = true }) {
           }
           
           if ($isWikiLinkNode(node)) {
-            // For wiki-links, use the target property
-            const linkTarget = node.getTarget();
-            onLinkClick(linkTarget);
-          } else if ($isLinkNode(node)) {
-            // For regular links, use URL or text
-            const url = node.getURL();
-            const text = node.getTextContent();
-            const linkTarget = url || text;
-            onLinkClick(linkTarget);
+            // For wiki-links, pass both the stable UUID (rename-safe) and the
+            // title fallback so navigation prefers the UUID when present.
+            onLinkClick({
+              targetId: node.getTargetId(),
+              target: node.getTarget(),
+            });
           }
         });
       }
@@ -457,6 +458,7 @@ const createEditorTheme = (isUnfinished) => ({
     ul: `list-disc ml-4 mb-2 text-[0.95rem] leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
     ol: `list-decimal ml-4 mb-2 text-[0.95rem] leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   },
+  quote: `my-4 mx-12 text-[0.9rem] leading-[1.4]  text-slate-700 ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   link: `text-blue-600 hover:underline ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
   text: {
     bold: 'font-bold',
@@ -466,14 +468,20 @@ const createEditorTheme = (isUnfinished) => ({
   code: 'bg-gray-100 p-4 rounded font-mono text-sm block my-2',
 });
 
-// Combine transformers with wiki-link support
-const TRANSFORMERS_WITH_WIKI = [...TRANSFORMERS, WIKI_LINK];
+// Import persisted markdown with the full supported document grammar, but keep
+// live typing shortcuts intentionally narrow per Phase 1 (lists + wiki links).
+const IMPORT_TRANSFORMERS_WITH_WIKI = [...TRANSFORMERS, WIKI_LINK];
+const MARKDOWN_SHORTCUT_TRANSFORMERS = [UNORDERED_LIST, ORDERED_LIST, WIKI_LINK];
 
 function CollaborativeMarkdownEditor({
   entityId,
   markdown = '',
   onWikiLinkClick,
+  onCreateEntityFromWiki,
+  onEnsureRelationFromWiki,
   entities = [],
+  edges = [],
+  onCreateEdge,
   isUnfinished = false,
 }) {
   const yjsContext = useOptionalYjsContext();
@@ -490,6 +498,7 @@ function CollaborativeMarkdownEditor({
   );
   const [initialMarkdown, setInitialMarkdown] = useState(markdown ?? '');
   const [isReady, setIsReady] = useState(false);
+  const [isFloatingToolbarOpen, setIsFloatingToolbarOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -568,7 +577,7 @@ function CollaborativeMarkdownEditor({
   }, [entities, getInitialMarkdown, getWikiXmlFragment, markdown, normalizedEntityId, rootName, ydoc]);
 
   const seedInitialEditorState = useCallback(() => {
-    replaceEditorContentFromMarkdown(initialMarkdown, TRANSFORMERS_WITH_WIKI);
+    replaceEditorContentFromMarkdown(initialMarkdown, IMPORT_TRANSFORMERS_WITH_WIKI);
   }, [initialMarkdown]);
 
   if (!normalizedEntityId || !ydoc || !provider || !rootName) {
@@ -601,25 +610,56 @@ function CollaborativeMarkdownEditor({
   return (
     <LexicalComposer key={normalizedEntityId} initialConfig={initialConfig}>
       <div className="relative h-full flex flex-col">
-        <RichTextPlugin
-          contentEditable={
-            <ContentEditable
-              className="outline-none h-full overflow-auto pt-4 pb-52 px-8 prose max-w-none text-left leading-[1.8]"
-              style={{
-                fontFamily: isUnfinished ? 'var(--font-handwritten)' : 'var(--font-serif)',
-                fontWeight: isUnfinished ? 300 : 'inherit'
-              }}
-              aria-placeholder="Enter wiki text..."
-            />
-          }
-          placeholder={null}
-          ErrorBoundary={LexicalErrorBoundary}
+        {/* Non-flex wrapper keeps the contenteditable out of a flex context.
+            Chrome warns about contenteditable directly inside display:flex.
+            The wrapper owns the scroll so the unmentioned list scrolls with the
+            wiki content and sits at the end of the page (Phase 7). */}
+        <div className="relative flex-1 min-h-0 overflow-auto pb-52">
+          <RichTextPlugin
+            contentEditable={
+              <ContentEditable
+                className="outline-none min-h-full pt-4 px-8 prose max-w-none text-left leading-[1.8]"
+                style={{
+                  fontFamily: isUnfinished ? 'var(--font-handwritten)' : 'var(--font-serif)',
+                  fontWeight: isUnfinished ? 300 : 'inherit'
+                }}
+                aria-placeholder="Enter wiki text..."
+              />
+            }
+            placeholder={null}
+            ErrorBoundary={LexicalErrorBoundary}
+          />
+          <WhitespaceAwarePlaceholder text="Enter wiki text..." />
+          {/* Unmentioned relations ("Overige relaties") render at the end of the
+              wiki page, inside the composer so they can scan WikiLinkNodes and
+              insert links at the caret (Phase 7). */}
+          <UnmentionedRelations
+            entities={entities}
+            edges={edges}
+            ccnId={normalizedEntityId}
+            onWikiLinkClick={onWikiLinkClick}
+          />
+        </div>
+        <ClickableLinkPlugin disabled />
+        <KeyboardShortcutPlugin />
+        <FloatingToolbarPlugin onOpenChange={setIsFloatingToolbarOpen} />
+        <MarkdownShortcutPlugin transformers={MARKDOWN_SHORTCUT_TRANSFORMERS} />
+        <WikiLinkAutocompletePlugin
+          entities={entities}
+          onCreateEntityFromWiki={onCreateEntityFromWiki}
+          onEnsureRelation={onEnsureRelationFromWiki}
         />
-        <WhitespaceAwarePlaceholder text="Enter wiki text..." />
-        <ClickableLinkPlugin />
+        <LinkEditPlugin entities={entities} onWikiLinkClick={onWikiLinkClick} />
+        <WikiLinkStatusPlugin
+          entities={entities}
+          edges={edges}
+          ccnId={normalizedEntityId}
+          createEdge={onCreateEdge}
+          onCreateEntityFromWiki={onCreateEntityFromWiki}
+        />
         {onWikiLinkClick && <LinkClickPlugin onLinkClick={onWikiLinkClick} interceptWikiLinks={false} />}
         <WikiLinkColorPlugin entities={entities} />
-        {onWikiLinkClick && <WikiLinkHoverPlugin onWikiLinkClick={onWikiLinkClick} />}
+        {onWikiLinkClick && <WikiLinkHoverPlugin onWikiLinkClick={onWikiLinkClick} suppressHover={isFloatingToolbarOpen} />}
         <WikiCollaborationBridge
           entityId={normalizedEntityId}
           ydoc={ydoc}
@@ -637,7 +677,11 @@ function CollaborativeMarkdownEditor({
 export function MarkdownEditor({
   entityId = null,
   onWikiLinkClick,
+  onCreateEntityFromWiki,
+  onEnsureRelationFromWiki,
   entities = [],
+  edges = [],
+  onCreateEdge,
   isUnfinished = false,
 }) {
   const yjsContext = useOptionalYjsContext();
@@ -658,7 +702,11 @@ export function MarkdownEditor({
     <CollaborativeMarkdownEditor
       entityId={normalizedEntityId}
       onWikiLinkClick={onWikiLinkClick}
+      onCreateEntityFromWiki={onCreateEntityFromWiki}
+      onEnsureRelationFromWiki={onEnsureRelationFromWiki}
       entities={entities}
+      edges={edges}
+      onCreateEdge={onCreateEdge}
       isUnfinished={isUnfinished}
     />
   );

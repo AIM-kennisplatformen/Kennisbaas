@@ -1,3 +1,4 @@
+@graph
 Feature: Entity Editing
 
   As a user of the knowledge graph

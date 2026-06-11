@@ -91,42 +91,614 @@
 }
 
 .wiki-link-hover-popup {
-  background: rgba(26, 26, 46, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
   border-radius: 6px;
   padding: 6px 10px;
   display: flex;
   align-items: center;
   gap: 8px;
   z-index: 1000;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16), 0 1px 4px rgba(0, 0, 0, 0.08);
   font-size: 13px;
-  color: #e0e0e0;
+  color: #1f2937;
   pointer-events: auto;
   white-space: nowrap;
   animation: wiki-link-hover-fade-in 150ms ease-in;
 }
 
-.wiki-link-hover-entity {
-  color: #e0e0e0;
-  font-weight: 500;
+/* Shared "concept chip" — looks identical to an inline wiki link (no border,
+   entity-coloured text + light background set inline). Slightly more rounded
+   than the inline links so it reads as a pill inside popovers. */
+.wiki-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* color + background-color are applied inline to match the link's entity colour */
+  color: #374151;
+  background-color: rgba(107, 114, 128, 0.12);
 }
 
-.wiki-link-hover-open {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+/* "Go to <chip>" — a single neutral button wrapping the label + chip, used by
+   both the hover popup and the link-edit popover for consistency. */
+.wiki-link-goto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: #374151;
+  padding: 4px 6px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.4;
+  transition: background 150ms ease;
+}
+
+.wiki-link-goto:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.wiki-link-goto-label {
+  flex: 0 0 auto;
+  color: #6b7280;
+}
+
+.wiki-floating-toolbar {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  color: #1f2937;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  z-index: 1100;
+  animation: wiki-link-hover-fade-in 120ms ease-out;
+  user-select: none;
+}
+
+.wiki-floating-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.wiki-floating-toolbar-divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 3px;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.wiki-floating-toolbar-button {
+  min-width: 28px;
+  height: 28px;
+  border: 0;
   border-radius: 4px;
-  color: #8bb4ff;
-  padding: 2px 8px;
+  background: transparent;
+  color: #374151;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.wiki-floating-toolbar-button-wide {
+  min-width: 34px;
+}
+
+.wiki-floating-toolbar-button:hover:not(:disabled),
+.wiki-floating-toolbar-button[data-active='true'] {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+}
+
+.wiki-floating-toolbar-button:disabled {
+  color: rgba(31, 41, 55, 0.32);
+  cursor: not-allowed;
+}
+
+.wiki-floating-toolbar-select-label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.wiki-floating-toolbar-select {
+  height: 28px;
+  max-width: 104px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 4px;
+  background: #ffffff;
+  color: #1f2937;
   cursor: pointer;
   font-size: 12px;
-  line-height: 1.4;
-  transition: background 150ms ease, border-color 150ms ease;
+  line-height: 1;
+  outline: none;
+  padding: 0 7px;
 }
 
-.wiki-link-hover-open:hover {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.3);
+.wiki-floating-toolbar-select:hover,
+.wiki-floating-toolbar-select:focus {
+  background: rgba(59, 130, 246, 0.08);
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
+.wiki-floating-toolbar-select option {
+  color: #111827;
+}
+
+/* === Wiki Link Autocomplete (Phase 4) — light theme to match TSM/menus === */
+.wiki-link-autocomplete {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  color: #1f2937;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  gap: 4px;
+  z-index: 1200;
+  animation: wiki-link-hover-fade-in 120ms ease-out;
+}
+
+.wiki-link-autocomplete-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 5px;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 6px 8px;
+  outline: none;
+}
+
+.wiki-link-autocomplete-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
+}
+
+.wiki-link-autocomplete-input::placeholder {
+  color: #9ca3af;
+}
+
+.wiki-link-autocomplete-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.wiki-link-autocomplete-item {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #1f2937;
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wiki-link-autocomplete-item:hover,
+.wiki-link-autocomplete-item[data-active='true'] {
+  background: rgba(59, 130, 246, 0.12);
+}
+
+.wiki-link-autocomplete-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 400;
+  /* The concept chip inside handles its own max-width + ellipsis, so the label
+     wrapper must not clip the chip's rounded corners. */
+}
+
+/* Matched characters use a heavier weight than the rest (observations D, H). */
+.wiki-link-autocomplete-label strong {
+  font-weight: 900;
+}
+
+.wiki-link-autocomplete-type {
+  flex: 0 0 auto;
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.wiki-link-autocomplete-empty {
+  padding: 8px;
+  font-size: 12px;
+  color: #9ca3af;
+  font-style: italic;
+  text-align: center;
+}
+
+/* Separator above the pinned "Create new…" footer (observation I). */
+.wiki-link-autocomplete-separator {
+  height: 1px;
+  margin: 4px 2px;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+/* "Create new…" shares the item shape (observation G); only the leading icon
+   and accent color distinguish it. It is pinned below the list (not scrolled). */
+.wiki-link-autocomplete-create {
+  color: #2563eb;
+  flex: 0 0 auto;
+}
+
+.wiki-link-autocomplete-create-icon {
+  flex: 0 0 auto;
+  width: 9px;
+  text-align: center;
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.wiki-link-autocomplete-create:disabled {
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+.wiki-link-autocomplete-create:disabled .wiki-link-autocomplete-create-icon {
+  color: #9ca3af;
+}
+
+.wiki-link-autocomplete-create:disabled:hover {
+  background: transparent;
+}
+
+.wiki-link-autocomplete-url {
+  color: #0f766e;
+  margin-top: 2px;
+}
+
+.wiki-link-autocomplete-url:hover {
+  background: rgba(20, 184, 166, 0.12);
+}
+
+/* Leading icon for the "Link to URL…" / "Link to concept…" switch rows. */
+.wiki-link-autocomplete-switch-icon {
+  flex: 0 0 auto;
+  color: inherit;
+}
+
+.wiki-link-autocomplete-switch {
+  color: #1d4ed8;
+}
+
+.wiki-link-autocomplete-switch:hover {
+  background: rgba(59, 130, 246, 0.12);
+}
+
+/* "Fake selection" overlay — keeps the editor selection visibly highlighted
+   while the autocomplete / URL input has DOM focus. */
+.wiki-link-fake-selection {
+  background: rgba(59, 130, 246, 0.28);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 1190;
+}
+
+.wiki-link-url-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wiki-link-url-input {
+  width: 100%;
+}
+
+.wiki-link-url-confirm {
+  justify-content: center;
+  border: 1px solid rgba(20, 184, 166, 0.35);
+  color: #0f766e;
+  font-weight: 600;
+}
+
+.wiki-link-url-confirm:disabled {
+  color: #9ca3af;
+  border-color: rgba(156, 163, 175, 0.35);
+  cursor: not-allowed;
+}
+
+.wiki-link-url-confirm:disabled:hover {
+  background: transparent;
+}
+
+.wiki-link-edit-popover {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  color: #1f2937;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  z-index: 1250;
+  animation: wiki-link-hover-fade-in 120ms ease-out;
+  min-width: 220px;
+}
+
+.wiki-link-edit-url-input {
+  flex: 1 1 auto;
+  min-width: 160px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 5px;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 12px;
+  line-height: 1.3;
+  padding: 5px 7px;
+  outline: none;
+}
+
+.wiki-link-edit-url-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
+}
+
+.wiki-link-edit-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wiki-link-edit-action {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 5px;
+  background: #ffffff;
+  color: #374151;
+  font-size: 12px;
+  line-height: 1.2;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.wiki-link-edit-action:hover {
+  background: rgba(59, 130, 246, 0.08);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: #1d4ed8;
+}
+
+.wiki-link-edit-action-danger {
+  color: #b91c1c;
+}
+
+.wiki-link-edit-action-danger:hover {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #991b1b;
+}
+
+/* === Broken / orphaned wiki links (Phase 6) === */
+/* Both broken (target deleted) and orphaned (relation deleted) render with the
+   same muted/grey treatment — a clearly visible grey strikethrough so they read
+   as "needs attention" rather than fading into the page background. */
+.wiki-link[data-link-status='orphaned'],
+.wiki-link[data-link-status='broken'] {
+  color: #6b7280 !important;
+  background-color: rgba(107, 114, 128, 0.14) !important;
+  text-decoration-line: line-through !important;
+  text-decoration-color: #6b7280 !important;
+  text-decoration-thickness: 1.5px !important;
+}
+
+/* A crisp, high-contrast warning badge (instead of the low-contrast yellow
+   emoji which faded into the parchment background). */
+.wiki-link[data-link-status='orphaned']::after,
+.wiki-link[data-link-status='broken']::after {
+  content: '!';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.05em;
+  height: 1.05em;
+  margin-left: 4px;
+  border-radius: 50%;
+  background-color: #dc2626;
+  color: #ffffff;
+  font-size: 0.72em;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none !important;
+  vertical-align: middle;
+  transform: translateY(-1px);
+}
+
+/* === Wiki-link repair menu (Phase 6) === */
+.wiki-link-repair-menu {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  color: #1f2937;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  z-index: 1300;
+  animation: wiki-link-hover-fade-in 120ms ease-out;
+  min-width: 220px;
+}
+
+.wiki-link-repair-header {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9ca3af;
+  padding: 2px 8px 4px;
+}
+
+.wiki-link-repair-action {
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #374151;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  padding: 7px 8px;
+  cursor: pointer;
+}
+
+.wiki-link-repair-action:hover {
+  background: rgba(59, 130, 246, 0.08);
+  color: #1d4ed8;
+}
+
+.wiki-link-repair-action-danger {
+  color: #b91c1c;
+}
+
+.wiki-link-repair-action-danger:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: #991b1b;
+}
+
+/* "Re-link to <chip>" — the target concept rendered as a coloured chip inside
+   the repair-menu item. */
+.wiki-link-repair-action-relink {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wiki-link-repair-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wiki-link-repair-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+/* === Unmentioned Relations / "Overige relaties" (Phase 7) === */
+.unmentioned-relations {
+  margin: 24px 32px 0;
+  padding-top: 16px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.unmentioned-relations-heading {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b7280;
+  margin-bottom: 8px;
+}
+
+.unmentioned-relations-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+/* Each item reads "<relation> <target>": a muted relation label followed by an
+   entity-coloured target chip. Hovering the item opens the Insert/Go-to popup. */
+.unmentioned-relation-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 320px;
+  cursor: default;
+}
+
+.unmentioned-relation-item .wiki-chip {
+  cursor: pointer;
+  transition: filter 120ms ease;
+}
+
+.unmentioned-relation-item:hover .wiki-chip {
+  filter: brightness(0.94);
+}
+
+/* Muted relation-label prefix before the coloured target chip. */
+.unmentioned-relation-label {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* The Insert/Go-to popup, portalled to <body>. It reuses the
+   .wiki-link-hover-popup look but stacks its items vertically. */
+.unmentioned-relation-menu {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  min-width: 160px;
+  padding: 4px;
+  z-index: 1200;
+}
+
+.unmentioned-relation-menu-item {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #1f2937;
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.unmentioned-relation-menu-item:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+/* The Go-to button inside the popup should fill the width and left-align. */
+.unmentioned-relation-menu .wiki-link-goto {
+  width: 100%;
+  justify-content: flex-start;
 }
 
 /* === Inline Edge Label Input (story 008) === */

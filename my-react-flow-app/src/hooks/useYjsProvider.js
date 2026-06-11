@@ -21,6 +21,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import * as Y from 'yjs';
+import { decodeJwtPayload } from '../utils/authSession';
 
 // Default WebSocket URL - can be overridden by environment variable
 const HOCUSPOCUS_URL = import.meta.env.VITE_HOCUSPOCUS_URL || 'ws://localhost:1234';
@@ -54,6 +55,40 @@ function createStartupError(kind, reason = null) {
   return { kind, reason };
 }
 
+/**
+ * Cheap, network-free check that a token at least looks like a JWT we could
+ * have issued. A malformed/expired token can never authenticate, so there is
+ * no point paying for the (TypeDB-backed) startup-status probe and a WebSocket
+ * handshake just to have the server reject it. Failing fast here re-shows the
+ * auth dialog instantly instead of after two serial round-trips.
+ *
+ * This is intentionally permissive about claim *values* (the server remains
+ * the source of truth for signature/team/schema validity) and only rejects
+ * tokens that are structurally impossible or already past their `exp`.
+ *
+ * @param {string|null|undefined} token
+ * @returns {boolean} true when the token is worth sending to the server.
+ */
+function isTokenStructurallyValid(token) {
+  if (typeof token !== 'string' || token.split('.').length !== 3) {
+    return false;
+  }
+
+  const payload = decodeJwtPayload(token);
+  if (!payload || typeof payload !== 'object') {
+    return false;
+  }
+
+  if (typeof payload.exp === 'number' && Number.isFinite(payload.exp)) {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    if (payload.exp <= nowSeconds) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 function mapCloseReasonToStartupError(reason) {
   if (reason === 'GRAPH_DATA_UNAVAILABLE') {
     return createStartupError(StartupErrorKind.SAVED_GRAPH_UNAVAILABLE, reason);
@@ -62,9 +97,16 @@ function mapCloseReasonToStartupError(reason) {
   return createStartupError(StartupErrorKind.COLLABORATION_UNAVAILABLE, reason);
 }
 
-async function fetchStartupStatus(roomName) {
+// Per-attempt timeout for the startup-status probe. The server can be busy
+// seeding/persisting a freshly-created room on first connect (graph + wiki
+// projection + TypeDB persist), so this is generous and aligned with the
+// surrounding Y.js connection waits rather than the old tight 4s budget.
+const STARTUP_STATUS_TIMEOUT_MS = 10000;
+const STARTUP_STATUS_RETRIES = 1;
+
+async function fetchStartupStatusOnce(roomName) {
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 4000);
+  const timeoutId = window.setTimeout(() => controller.abort(), STARTUP_STATUS_TIMEOUT_MS);
 
   try {
     const response = await fetch(
@@ -97,6 +139,26 @@ async function fetchStartupStatus(roomName) {
   } finally {
     window.clearTimeout(timeoutId);
   }
+}
+
+async function fetchStartupStatus(roomName) {
+  let lastError;
+  for (let attempt = 0; attempt <= STARTUP_STATUS_RETRIES; attempt += 1) {
+    try {
+      return await fetchStartupStatusOnce(roomName);
+    } catch (error) {
+      lastError = error;
+      // Only a transient timeout is worth retrying — the server is likely busy
+      // with first-connect seeding/persistence. Other errors are surfaced.
+      if (error?.reason !== 'STATUS_TIMEOUT' || attempt === STARTUP_STATUS_RETRIES) {
+        throw error;
+      }
+      console.warn(
+        `[YjsProvider] startup-status timed out for ${roomName}; retrying (attempt ${attempt + 1})`,
+      );
+    }
+  }
+  throw lastError;
 }
 
 /**
@@ -179,6 +241,19 @@ export function useYjsProvider({
     setConnectionState(ConnectionState.CONNECTING);
 
     const startProvider = async () => {
+      // Fail fast on a token that can never authenticate. The startup-status
+      // probe is TypeDB-backed and the WebSocket handshake is a second
+      // round-trip, so skipping both for a known-bad token re-shows the auth
+      // dialog immediately instead of after the full reject cycle.
+      if (token && !isTokenStructurallyValid(token)) {
+        if (isCancelled) return;
+        console.warn(`[YjsProvider] Stored token is invalid; skipping startup probe for ${roomName}`);
+        setError(createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, 'INVALID_TOKEN'));
+        setStartupState(StartupState.ERROR);
+        setConnectionState(ConnectionState.DISCONNECTED);
+        return;
+      }
+
       console.log(`[YjsProvider] Checking startup state for ${roomName}`);
       logDocState('before startup check');
 
