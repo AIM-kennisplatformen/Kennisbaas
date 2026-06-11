@@ -7,9 +7,15 @@ dependencies = [
     "fastapi>=0.109.0",
     "uvicorn>=0.27.0",
     "pydantic-settings>=2.6.0",
-    "typedb-driver>=2.27.0",
+    # TypeDB 3.10.x is protocol band-7. type-bridge 1.4.5 pins typedb-driver
+    # ==3.10.0; keep the server (docker-compose) on a band-7 release (3.10.4).
+    "typedb-driver==3.10.0",
+    # AIM fork rebased on upstream 1.4.5 — retains the write-side inherited-role
+    # fix for abstract relations that upstream 1.4.5 alone does not carry for
+    # this schema (GenericArrow with inherited source/target roles). Source is
+    # the git fork below.
     "type-bridge",
-    "type-bridge-core>=1.4.3",
+    "type-bridge-core>=1.4.5",
     "httpx>=0.26.0",
     "python-jose[cryptography]>=3.3.0",
 ]
@@ -33,11 +39,18 @@ name = "pypi"
 url = "https://pypi.org/simple"
 
 [tool.uv]
+# Force type-bridge-core to the PUBLISHED PyPI wheel. The fork's git tree also
+# contains a type-bridge-core workspace member, but it is a Rust/maturin crate
+# that cannot build in the slim backend image (no Rust toolchain). The override
+# wins over the transitive git workspace member so Docker uses the prebuilt wheel.
 override-dependencies = [
-    "type-bridge-core>=1.4.3",
+    "type-bridge-core>=1.4.5",
 ]
 
 [tool.uv.sources]
+# AIM fork rebased on type-bridge 1.4.5 (origin/master). Keeps the write-side
+# inherited-role fix the project depends on. type-bridge-core is taken from
+# PyPI (not the fork workspace) to use the published 1.4.5 wheels.
 type-bridge = { git = "https://github.com/AIM-kennisplatformen/type-bridge-fork", branch = "master" }
 type-bridge-core = { index = "pypi" }
 
