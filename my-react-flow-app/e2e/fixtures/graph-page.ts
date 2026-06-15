@@ -319,6 +319,70 @@ export class GraphPage {
   }
 
   /**
+   * Return the concept UUID of the current central node (CCN), read from the
+   * detail panel's `data-node-id`. Returns null when no node is focused.
+   * (story 031 — back-navigation)
+   */
+  async getCcnNodeId(): Promise<string | null> {
+    const visible = await this.detailPanel.isVisible().catch(() => false);
+    if (!visible) return null;
+    return this.detailPanel.getAttribute('data-node-id');
+  }
+
+  /**
+   * Wait for the React Flow viewport transform to stop changing, so a focus
+   * animation does not drift a node under a point between measuring and clicking.
+   */
+  async waitForViewportStable(timeout = 3000): Promise<void> {
+    const viewport = this.page.locator('.react-flow__viewport');
+    const start = Date.now();
+    let last: string | null = null;
+    while (Date.now() - start < timeout) {
+      const current = await viewport
+        .evaluate((el) => (el as HTMLElement).style.transform)
+        .catch(() => null);
+      if (current !== null && current === last) return;
+      last = current;
+      await this.page.waitForTimeout(120);
+    }
+  }
+
+  /**
+   * Click an empty area of the canvas so the click lands on the React Flow pane
+   * (not a node, edge, the detail panel, or a floating control). Waits for the
+   * viewport to settle, then picks a point whose neighbourhood is all pane
+   * (margin guard) so an animation/sub-pixel drift cannot put a node under it.
+   * (story 031 — clearing the CCN)
+   */
+  async clickEmptyCanvas(): Promise<void> {
+    await this.waitForViewportStable();
+    const point = await this.page.evaluate(() => {
+      const canvas = document.querySelector('.react-flow');
+      if (!canvas) return null;
+      const cb = canvas.getBoundingClientRect();
+      const isPane = (x: number, y: number) => {
+        const el = document.elementFromPoint(x, y);
+        return !!el && el.classList?.contains('react-flow__pane');
+      };
+      const m = 16;
+      const clear = (x: number, y: number) =>
+        isPane(x, y) && isPane(x - m, y) && isPane(x + m, y) && isPane(x, y - m) && isPane(x, y + m);
+      // Scan the area to the right of the detail panel; pane shows through where
+      // no node/edge overlaps.
+      for (let fy = 0.3; fy <= 0.85; fy += 0.04) {
+        for (let fx = 0.45; fx <= 0.9; fx += 0.04) {
+          const x = cb.left + cb.width * fx;
+          const y = cb.top + cb.height * fy;
+          if (clear(x, y)) return { x, y };
+        }
+      }
+      return null;
+    });
+    if (!point) throw new Error('Could not find an empty pane region to click');
+    await this.page.mouse.click(point.x, point.y);
+  }
+
+  /**
    * Wait for the detail panel to appear.
    */
   async waitForDetailPanel(): Promise<void> {

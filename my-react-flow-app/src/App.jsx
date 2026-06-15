@@ -225,6 +225,20 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const { setViewport, getViewport, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
   const { schema, getEntityStyle } = useSchemaDiscovery();
 
+  // Story 031: client-side routing for the currently central node (CCN).
+  // The raw route slug (NOT the display teamSlug prop, which may strip a UUID
+  // suffix) and the node param are the source of truth for back/forward nav.
+  const navigate = useNavigate();
+  const { slug: routeTeamSlug, conceptUuid: routeConceptUuid } = useParams();
+  // Change-detection baselines for the two reconciliation effects below. By
+  // acting only on a genuine transition (and not on every re-render) the sync
+  // is StrictMode-safe: a double-invoked effect sees "no change" and bails,
+  // so it never pushes spuriously nor clobbers a deep-link URL on mount.
+  const prevCcnIdRef = useRef(selectedNode?.id != null ? String(selectedNode.id) : null);
+  const prevRouteIdRef = useRef(routeConceptUuid != null ? String(routeConceptUuid) : null);
+  // Whether the URL's initial conceptUuid has been applied to the CCN once.
+  const hasAppliedInitialRouteRef = useRef(false);
+
   // Y.js operations for syncing graph updates
   const {
     ydoc,
@@ -1356,8 +1370,11 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   }, [entities, handleFcoseLayout, isAnimating, isSeededWorkspace, isSynced, nodes.length, ydoc]);
 
   const handleClosePanel = useCallback(() => {
+    // Closing the panel clears the CCN; navigate imperatively so it is its own
+    // history entry and the route flushes (see onPaneClick). AC-4.
+    if (routeTeamSlug) navigate(`/team/${encodeURIComponent(routeTeamSlug)}`);
     setSelectedNode(null);
-  }, []);
+  }, [routeTeamSlug, navigate]);
 
   // --- Context menu action handlers ---
 
@@ -1584,6 +1601,106 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       );
     }
   }, [nodes, normalizedGraphEdges, selectedNode, getViewport, setViewport, setNodes]);
+
+  // Story 031: select a node as the CCN and animate the viewport to it. Used by
+  // the URL→CCN reconciliation (back/forward, deep links) so a routed focus
+  // looks identical to a click-driven one.
+  const focusNodeId = useCallback((targetNode) => {
+    if (!targetNode) return;
+    setNodes((curr) => curr.map((n) => ({ ...n, selected: n.id === targetNode.id })));
+    setSelectedNode(targetNode);
+    const newViewport = calculateViewportForSelection(
+      targetNode,
+      nodes,
+      normalizedGraphEdges,
+      getViewport(),
+      window.innerWidth,
+      window.innerHeight,
+    );
+    setViewport(newViewport, { duration: 500, easing: (t) => t * (2 - t) });
+  }, [nodes, normalizedGraphEdges, getViewport, setViewport]);
+
+  // Story 031 (CCN→URL): when the CCN changes locally (node click, wiki-link
+  // navigation) reflect it in the URL so each focus is its own browser-history
+  // entry. Acting only on a genuine CCN transition keeps it StrictMode-safe and
+  // prevents a mount-time render from clobbering a deep link. Clearing is
+  // handled imperatively by the gesture handlers (see below). AC-1.
+  useEffect(() => {
+    if (!routeTeamSlug) return;
+    const ccnId = selectedNode?.id != null ? String(selectedNode.id) : null;
+    if (ccnId === prevCcnIdRef.current) return; // no real CCN transition
+    prevCcnIdRef.current = ccnId;
+    // Clearing the CCN (ccnId === null) is navigated imperatively by the gesture
+    // handlers (onPaneClick / handleClosePanel). Issuing that navigate() from
+    // here strands React Router's params: when no follow-up render occurs the
+    // route context never flushes to the team root, so a subsequent Back becomes
+    // a no-op and the previous CCN is not restored. Only mirror *focus* changes.
+    if (!ccnId) return;
+    const routeId = routeConceptUuid != null ? String(routeConceptUuid) : null;
+    if (ccnId === routeId) return; // URL already matches the CCN
+    navigate(`/team/${encodeURIComponent(routeTeamSlug)}/node/${encodeURIComponent(ccnId)}`);
+  }, [selectedNode?.id, routeConceptUuid, routeTeamSlug, navigate]);
+
+  // Story 031 (URL→CCN): derive the CCN from the route for browser back/forward,
+  // deep-link cold loads, and a graceful fallback when the linked node does not
+  // exist. Acting only on a route transition (or the not-yet-applied initial
+  // route) avoids fighting the CCN→URL effect above. AC-2, AC-3, AC-6, AC-7.
+  useEffect(() => {
+    if (!routeTeamSlug) return;
+    const routeId = routeConceptUuid != null ? String(routeConceptUuid) : null;
+    // Bail when the route did not change and the initial route was already
+    // applied (so frequent `nodes` updates do not re-focus).
+    if (routeId === prevRouteIdRef.current && hasAppliedInitialRouteRef.current) return;
+
+    const ccnId = selectedNode?.id != null ? String(selectedNode.id) : null;
+    if (routeId === ccnId) {
+      prevRouteIdRef.current = routeId;
+      hasAppliedInitialRouteRef.current = true;
+      return;
+    }
+
+    if (routeId) {
+      const targetNode = nodes.find((n) => String(n.id) === routeId);
+      if (targetNode) {
+        prevRouteIdRef.current = routeId;
+        hasAppliedInitialRouteRef.current = true;
+        focusNodeId(targetNode);
+      } else if (isSynced && entities.length > 0 && !entities.some((e) => String(e.concept_uuid) === routeId)) {
+        // AC-7: the graph is hydrated and the concept genuinely does not exist
+        // (checked against the Y.js source data, not the possibly-lagging React
+        // Flow `nodes` state). Fall back to the team root without focusing
+        // anything and without surfacing an error.
+        prevRouteIdRef.current = null;
+        hasAppliedInitialRouteRef.current = true;
+        setSelectedNode(null);
+        navigate(`/team/${encodeURIComponent(routeTeamSlug)}`, { replace: true });
+      }
+      // else: the concept exists but its node is not laid out yet, or data is
+      // still hydrating → retry when `nodes`/`entities`/`isSynced` change
+      // (prevRouteIdRef is intentionally left stale so the transition is pending).
+    } else {
+      // Route has no node segment → clear the CCN (e.g. Back to the team root).
+      prevRouteIdRef.current = null;
+      hasAppliedInitialRouteRef.current = true;
+      setSelectedNode((prev) => (prev ? null : prev));
+      setNodes((curr) => (curr.some((n) => n.selected) ? curr.map((n) => ({ ...n, selected: false })) : curr));
+    }
+  }, [routeConceptUuid, nodes, entities, isSynced, routeTeamSlug, navigate, focusNodeId, selectedNode?.id]);
+
+  // Story 031 (AC-4): clicking empty canvas clears the CCN, which the CCN→URL
+  // effect turns into its own `/team/:slug` history entry.
+  const onPaneClick = useCallback(() => {
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
+    }
+    // Navigate imperatively (from the event handler, not the CCN→URL effect) so
+    // the route reliably flushes to the team root and clearing becomes its own
+    // history entry; the URL→CCN effect then clears the CCN to match. AC-4.
+    if (routeTeamSlug) navigate(`/team/${encodeURIComponent(routeTeamSlug)}`);
+    setSelectedNode((prev) => (prev ? null : prev));
+  }, [routeTeamSlug, navigate]);
 
   // Phase 4: "Create new…" from the wiki-link autocomplete.
   // Creates a new (unplaced) concept + a CCN→new edge atomically, opens the TSM
@@ -1853,6 +1970,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           onDoubleClick={onPaneDoubleClick}
           onNodeDoubleClick={onNodeDoubleClick}
           onEdgeDoubleClick={onEdgeDoubleClick}
+          onPaneClick={onPaneClick}
           onPaneContextMenu={onPaneContextMenu}
           onNodeContextMenu={onNodeContextMenu}
           onEdgeContextMenu={onEdgeContextMenu}
@@ -2354,6 +2472,9 @@ export default function App({ store }) {
       <Routes>
         <Route path="/" element={<RootRoute />} />
         <Route path="/team/:slug" element={<TeamRoom />} />
+        {/* Story 031: the currently central node (CCN) lives in the URL as a
+            path param so the browser history drives back/forward navigation. */}
+        <Route path="/team/:slug/node/:conceptUuid" element={<TeamRoom />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Provider>
