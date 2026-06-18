@@ -248,6 +248,7 @@ export function DetailPanel({
     <div
       ref={panelRef}
       data-testid="detail-panel"
+      data-node-id={nodeId}
       className={`@container absolute left-6 top-8 bottom-8 rounded-lg flex flex-col overflow-hidden z-10 ${isDragging ? '' : 'transition-all duration-500 ease-out'}`}
       style={{
         ...initialStyle,

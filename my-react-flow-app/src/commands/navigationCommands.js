@@ -30,7 +30,7 @@ export const closeDetailPanelCommand = {
   canExecute: (ctx) => ctx.detailPanelOpen,
 
   execute: (ctx) => {
-    ctx.ui.setSelectedNode(null);
+    ctx.ui.clearCcn();
   },
 };
 
@@ -96,7 +96,7 @@ export const fitMapCommand = {
 
   execute: (ctx) => {
     ctx.flow.setNodes((ns) => ns.map((n) => ({ ...n, selected: false })));
-    ctx.ui.setSelectedNode(null);
+    ctx.ui.clearCcn({ clearNodeSelection: false });
     ctx.flow.fitView({ padding: 0.1, duration: 500 });
   },
 };

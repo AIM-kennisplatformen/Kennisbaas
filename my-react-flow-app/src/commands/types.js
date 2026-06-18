@@ -98,6 +98,7 @@
  * @property {(menu: Object | null) => void} setContextMenu
  * @property {() => void} closeContextMenu - Closes the context menu and syncs contextMenuOpenRef
  * @property {(open: boolean) => void} setTsmOpen
+ * @property {(options?: {clearNodeSelection?: boolean}) => void} clearCcn
  * @property {() => void} closeDetailPanel
  * @property {(nodeId: string) => void} dispatchRenameNode
  * @property {(options?: Object) => void} [runCleanupLayout]

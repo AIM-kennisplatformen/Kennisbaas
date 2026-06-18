@@ -26,3 +26,4 @@ Feature: Wiki links target concepts by UUID
     When I rename the concept "The Neon Collective" to "Neon Reborn"
     And I open the wiki link for the concept titled "Neon Reborn"
     Then the detail panel should show "Neon Reborn"
+    And the URL should reference the node titled "Neon Reborn"

@@ -37,7 +37,7 @@ services:
       - "1729:1729"
       - "1728:8000"
     volumes:
-      - typedb-data:/var/lib/typedb/data
+      - typedb-data:/opt/typedb-server-linux-arm64/server/data
     restart: "no"
     healthcheck:
       test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/127.0.0.1/1729' || exit 1"]

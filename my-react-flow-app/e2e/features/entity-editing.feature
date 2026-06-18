@@ -1,5 +1,5 @@
 @graph
-Feature: Entity Editing
+Feature: Y.js entity storage
 
   As a user of the knowledge graph
   I want to verify that entities are properly stored in Y.js

@@ -43,6 +43,26 @@ function getWikiLinkByText(page: Page, displayText: string): Locator {
     .filter({ hasText: displayText });
 }
 
+async function expectAllMatchingWikiLinksResolveTo(
+  links: Locator,
+  targetUuid: string,
+  description: string,
+): Promise<void> {
+  await expect.poll(
+    async () => links.count(),
+    { timeout: DEFAULT_WIKI_TIMEOUT_MS },
+  ).toBeGreaterThan(0);
+
+  const targetIds = await links.evaluateAll((elements) => elements.map(
+    (element) => element.getAttribute('data-wiki-target-id'),
+  ));
+
+  expect(
+    targetIds,
+    `${description}: expected every matching wiki link to resolve to ${targetUuid}`,
+  ).toEqual(targetIds.map(() => targetUuid));
+}
+
 /**
  * Locate the wiki-link element whose stored target UUID matches `conceptUuid`.
  */
@@ -133,12 +153,10 @@ Then(
     const conceptUuid = await getConceptUuidByTitle(page, targetTitle);
     const link = getWikiLinkByText(page, linkText);
 
-    // Ensure the display text resolves to exactly one wiki link before asserting
-    // its target, so a duplicate render can't hide an unresolved link.
-    await expect(link).toHaveCount(1, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
-    await expect(link).toHaveAttribute('data-wiki-target-id', conceptUuid, {
-      timeout: DEFAULT_WIKI_TIMEOUT_MS,
-    });
+    // Multiple occurrences of the same concept text are valid (e.g. a seeded
+    // mention plus a newly inserted link). The important behavior is that every
+    // matching rendered link resolves to the intended target UUID.
+    await expectAllMatchingWikiLinksResolveTo(link, conceptUuid, `wiki link text "${linkText}"`);
   },
 );
 
@@ -147,9 +165,17 @@ Then(
   async ({ page }, sourceTitle: string, targetTitle: string) => {
     await waitForWikiEditor(page);
     const targetUuid = await getConceptUuidByTitle(page, targetTitle);
-    const link = getWikiLinkByTargetId(page, targetUuid);
+    const link = getWikiLinkByText(page, sourceTitle);
 
-    await expect(link).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
+    // Use both step parameters: the rendered/source wiki link text must be the
+    // one that resolves to the target UUID. Multiple occurrences are valid, but
+    // they must all point at the same concept so one correct duplicate cannot
+    // hide an unresolved matching link.
+    await expectAllMatchingWikiLinksResolveTo(
+      link,
+      targetUuid,
+      `wiki link for concept title "${sourceTitle}"`,
+    );
   },
 );
 

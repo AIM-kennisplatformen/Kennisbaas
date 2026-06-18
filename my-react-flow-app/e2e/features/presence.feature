@@ -72,7 +72,7 @@ Feature: User presence awareness
     And "Bob" should see different presence colors for "Alice" and "Bob"
 
   # AC: P5-6
-  @skip @manual @multi-user
+  @serial @slow @multi-user
   Scenario: Overflow indicator appears when more than eight users are connected
     Given "Alice" is viewing team "crowd" knowledge graph
     And "Bob" is viewing team "crowd" knowledge graph

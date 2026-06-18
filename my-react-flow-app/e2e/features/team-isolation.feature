@@ -39,9 +39,11 @@ Feature: Multi-Room Team Isolation
   @isolation @critical
   Scenario: Entity created in Team Alpha is only visible in Team Alpha
     Given "Alice" is viewing team "alpha" knowledge graph
+    And "Bob" is viewing team "beta" knowledge graph
     When "Alice" creates an entity titled "Alpha Exclusive Node"
     And "Alice" waits for the Y.js sync
     Then "Alice" should see node "Alpha Exclusive Node" in the graph
+    But "Bob" should not see node "Alpha Exclusive Node" in the graph
 
   # AC: p3-3
   @isolation @critical
@@ -139,7 +141,7 @@ Feature: Multi-Room Team Isolation
 
   # AC: p3-edge
   @edge-case
-  Scenario: Special characters in team slug are handled
+  Scenario: Hyphenated numeric team slug is handled
     Given "Alice" is viewing team "my-team-123" knowledge graph
     Then the Y.js room name should contain "team-my-team-123" for "Alice"
     And the UI should display team name "my-team-123"
