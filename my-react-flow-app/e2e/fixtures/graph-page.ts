@@ -345,6 +345,8 @@ export class GraphPage {
       last = current;
       await this.page.waitForTimeout(120);
     }
+
+    throw new Error(`React Flow viewport did not stabilize within ${timeout}ms`);
   }
 
   /**

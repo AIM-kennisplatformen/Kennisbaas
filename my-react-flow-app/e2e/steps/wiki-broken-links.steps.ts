@@ -216,10 +216,11 @@ Then('the repair menu should offer Recreate relation', async ({ page }) => {
 
 Then('no wiki link {string} should remain in the editor', async ({ page }, displayText: string) => {
   await waitForWikiEditor(page);
-  // The previously broken link must no longer be a wiki link with that text.
-  const brokenLink = page
+  // The text may remain as plain text, but no internal wiki-link element with
+  // that text may remain in any status (healthy/orphaned/broken).
+  const link = page
     .getByTestId('detail-panel')
-    .locator('.wiki-link[data-link-status="broken"]')
+    .locator('.wiki-link')
     .filter({ hasText: displayText });
-  await expect(brokenLink).toHaveCount(0, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
+  await expect(link).toHaveCount(0, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
 });

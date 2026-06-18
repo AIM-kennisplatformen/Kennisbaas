@@ -47,9 +47,21 @@ type StructuredGraphResponse = {
   arrows: GraphArrow[];
 };
 
-// Track state across steps within a scenario
-let trackedEdgeUuid: string | null = null;
-let trackedEntityUuid: string | null = null;
+type SchemaMigrationStepState = {
+  trackedEdgeUuid: string | null;
+  trackedEntityUuid: string | null;
+};
+
+const schemaMigrationState = new WeakMap<Map<string, UserSession>, SchemaMigrationStepState>();
+
+function getSchemaMigrationState(userSessions: Map<string, UserSession>): SchemaMigrationStepState {
+  let state = schemaMigrationState.get(userSessions);
+  if (!state) {
+    state = { trackedEdgeUuid: null, trackedEntityUuid: null };
+    schemaMigrationState.set(userSessions, state);
+  }
+  return state;
+}
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -243,12 +255,12 @@ Then(
 
 Then(
   'the backend response contains an arrow with {string} equal to true',
-  async ({ apiState, userSessions }) => {
+  async ({ userSessions }, fieldName: string) => {
     const teamSlug = getActiveTeamSlug(userSessions);
     const graph = await fetchGraphForTeam(teamSlug);
 
     const match = graph.arrows.find(
-      (a) => (a as Record<string, unknown>)['flipped_direction'] === true,
+      (a) => (a as Record<string, unknown>)[fieldName] === true,
     );
     expect(match).toBeDefined();
   },
@@ -256,12 +268,12 @@ Then(
 
 Then(
   'the backend response contains a concept with {string} equal to true',
-  async ({ apiState, userSessions }) => {
+  async ({ userSessions }, fieldName: string) => {
     const teamSlug = getActiveTeamSlug(userSessions);
     const graph = await fetchGraphForTeam(teamSlug);
 
     const match = graph.concepts.find(
-      (c) => (c as Record<string, unknown>)['is_unplaced'] === true,
+      (c) => (c as Record<string, unknown>)[fieldName] === true,
     );
     expect(match).toBeDefined();
   },
@@ -333,7 +345,7 @@ When(
     await waitForYjsEdges(session.page, 1, 15_000);
 
     const edgeUuid = await getFirstEdgeUuid(session.page);
-    trackedEdgeUuid = edgeUuid;
+    getSchemaMigrationState(userSessions).trackedEdgeUuid = edgeUuid;
     logInfo(`[Phase7] ${userName}: setting ${fieldName}=true on edge ${edgeUuid}`);
 
     await setYjsEdgeField(session.page, edgeUuid, fieldName, true);
@@ -349,7 +361,7 @@ When(
     await waitForYjsEntities(session.page, 1, 15_000);
 
     const entityUuid = await getFirstEntityUuid(session.page);
-    trackedEntityUuid = entityUuid;
+    getSchemaMigrationState(userSessions).trackedEntityUuid = entityUuid;
     logInfo(`[Phase7] ${userName}: setting ${fieldName}=true on entity ${entityUuid}`);
 
     await setYjsEntityField(session.page, entityUuid, fieldName, true);
@@ -364,6 +376,7 @@ Then(
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
 
+    const { trackedEdgeUuid } = getSchemaMigrationState(userSessions);
     if (!trackedEdgeUuid) throw new Error('No tracked edge UUID — run the "sets ... on the first Y.js edge" step first');
 
     const deadline = Date.now() + timeoutSec * 1000;
@@ -390,6 +403,7 @@ Then(
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
 
+    const { trackedEntityUuid } = getSchemaMigrationState(userSessions);
     if (!trackedEntityUuid) throw new Error('No tracked entity UUID — run the "sets ... on the first Y.js entity" step first');
 
     const deadline = Date.now() + timeoutSec * 1000;

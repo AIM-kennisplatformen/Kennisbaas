@@ -35,7 +35,7 @@ Feature: Collaborative Wiki Editing
 
   # AC: P6-4
   @multi-user
-  Scenario: Remote collaborator caret and selection presence are rendered in the shared wiki session
+  Scenario: Remote collaborator caret presence is rendered in the shared wiki session
     Given "Alice" and "Bob" have opened the wiki for node "Luna Rivers"
     When "Alice" places the caret in the wiki editor
     Then "Bob" should recognize "Alice" as a collaborator in the shared wiki session within 3 seconds

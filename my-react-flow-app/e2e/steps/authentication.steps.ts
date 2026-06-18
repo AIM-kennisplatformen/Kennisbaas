@@ -6,6 +6,8 @@ const AUTH_TOKEN_KEY = 'kg.auth.token';
 const AUTH_USERNAME_KEY = 'kg.auth.username';
 const AUTH_TEAM_KEY = 'kg.auth.teamSlug';
 
+const notedAuthTokens = new WeakMap<Page, string>();
+
 function normalizeTeamSlug(value: string): string {
   return value
     .trim()
@@ -145,6 +147,14 @@ Given('the user is logged in as {string} for team {string}', async ({ page }, di
   await waitForYjsReady(page, { timeout: 15000, minEntities: 1 });
 });
 
+Given('I note the current JWT auth token', async ({ page }) => {
+  const storage = await getStorageSnapshot(page);
+  if (!storage.token) {
+    throw new Error('No JWT auth token is present to note');
+  }
+  notedAuthTokens.set(page, storage.token);
+});
+
 When('they reload the page', async ({ page }) => {
   await page.reload({ waitUntil: 'domcontentloaded' });
 });
@@ -200,6 +210,16 @@ Then('session storage should contain a JWT auth token', async ({ page }) => {
   const storage = await getStorageSnapshot(page);
   expect(storage.token).toBeTruthy();
   expect(storage.token?.split('.')).toHaveLength(3);
+});
+
+Then('session storage should still contain the same JWT auth token', async ({ page }) => {
+  const expectedToken = notedAuthTokens.get(page);
+  if (!expectedToken) {
+    throw new Error('No JWT auth token was noted earlier in this scenario');
+  }
+
+  const storage = await getStorageSnapshot(page);
+  expect(storage.token).toBe(expectedToken);
 });
 
 Then('session storage should not contain a JWT auth token', async ({ page }) => {

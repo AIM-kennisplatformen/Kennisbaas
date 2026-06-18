@@ -311,9 +311,9 @@ Then('the Create new option should be disabled', async ({ page }) => {
 });
 
 Then('the node titled {string} should be marked as unplaced', async ({ page, graphPage }, title: string) => {
+  const conceptUuid = await getConceptUuidByTitle(page, title);
   const dragHandle = graphPage
-    .getNodeByTitle(title)
-    .first()
+    .getNodeById(conceptUuid)
     .locator('[data-testid="node-drag-handle"]');
   await expect(dragHandle).toHaveAttribute('data-unplaced', 'true', { timeout: DEFAULT_WIKI_TIMEOUT_MS });
 });

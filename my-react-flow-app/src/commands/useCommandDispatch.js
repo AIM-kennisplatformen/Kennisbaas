@@ -54,6 +54,7 @@ export function useCommandDispatch({
   setContextMenu,
   contextMenuOpenRef,
   setTsmOpen,
+  clearCcn,
   handleFcoseLayout,
 }) {
   // Use a ref so the dispatch closure always reads the latest state
@@ -90,6 +91,7 @@ export function useCommandDispatch({
     setContextMenu,
     contextMenuOpenRef,
     setTsmOpen,
+    clearCcn,
     handleFcoseLayout,
   };
 
@@ -155,7 +157,8 @@ export function useCommandDispatch({
           s.setContextMenu(null);
         },
         setTsmOpen: s.setTsmOpen,
-        closeDetailPanel: () => s.setSelectedNode(null),
+        clearCcn: s.clearCcn,
+        closeDetailPanel: () => s.clearCcn(),
         dispatchRenameNode: (nodeId) => {
           window.dispatchEvent(
             new CustomEvent('graph:rename-node', { detail: { nodeId } }),

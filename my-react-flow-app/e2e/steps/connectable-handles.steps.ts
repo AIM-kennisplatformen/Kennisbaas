@@ -347,7 +347,7 @@ Then('the edge count should have increased by {int}', async ({ graphPage }, delt
 });
 
 Then(
-  'the onConnectEnd event should have fired with drop position coordinates',
+  'the empty-canvas drop position should be recorded',
   async ({ graphPage }) => {
     // Check the window.__lastConnectEnd that we expose in App.jsx
     const connectEnd = await graphPage.page.evaluate(() => {
@@ -376,20 +376,54 @@ Then('the edge count should not have changed', async ({ graphPage }) => {
 Then('client B should see the new edge on the canvas', async ({ userSessions }) => {
   const session = userSessions.get('Bob');
   if (!session) throw new Error('Bob session not found');
+  const firstNodeId = state.firstNodeId;
+  const secondNodeId = state.secondNodeId;
+  if (!firstNodeId || !secondNodeId) {
+    throw new Error('No source/target node pair was recorded for the collaborative handle drag');
+  }
 
-  // Wait for the edge to appear in Y.js on Bob's side
-  const bobEdgeCount = await session.page.evaluate(() => {
-    // @ts-expect-error - window.ydoc is exposed by the app
-    if (!window.ydoc) return 0;
-    // @ts-expect-error - accessing Y.js API
-    return window.ydoc.getMap('edges').size;
-  });
+  // Wait for the specific edge created by Alice to appear in Bob's Y.js doc.
+  await expect.poll(
+    async () => session.page.evaluate(
+      ({ firstId, secondId }) => {
+        // @ts-expect-error - window.ydoc is exposed by the app
+        if (!window.ydoc) return false;
+        // @ts-expect-error - accessing Y.js API
+        const edgesMap = window.ydoc.getMap('edges');
+        for (const [, edge] of edgesMap) {
+          const edgeData = typeof edge?.toJSON === 'function' ? edge.toJSON() : edge;
+          if (
+            (String(edgeData.source_concept_uuid) === firstId && String(edgeData.target_concept_uuid) === secondId) ||
+            (String(edgeData.source_concept_uuid) === secondId && String(edgeData.target_concept_uuid) === firstId)
+          ) {
+            return true;
+          }
+        }
+        return false;
+      },
+      { firstId: firstNodeId, secondId: secondNodeId },
+    ),
+    { timeout: 15000, intervals: [250, 500, 1000, 2000] },
+  ).toBe(true);
 
-  expect(bobEdgeCount).toBeGreaterThan(state.initialEdgeCount);
+  // Also verify that same edge is rendered on Bob's canvas, not just present in
+  // Y.js. This app's React Flow edge elements expose the source/target pair via
+  // their accessible label ("Edge from <source> to <target>"), not via
+  // data-source/data-target attributes.
+  await expect.poll(
+    async () => session.page.evaluate(
+      ({ firstId, secondId }) => {
+        const labels = Array.from(document.querySelectorAll('[aria-label]'))
+          .map((el) => el.getAttribute('aria-label'));
+        return labels.filter(
+          (label) => label === `Edge from ${firstId} to ${secondId}`
+            || label === `Edge from ${secondId} to ${firstId}`,
+        ).length;
+      },
+      { firstId: firstNodeId, secondId: secondNodeId },
+    ),
+    { timeout: 15000, intervals: [250, 500, 1000, 2000] },
+  ).toBeGreaterThan(0);
 
-  // Also verify edges are rendered in the DOM
-  const renderedEdges = await session.graphPage.getRenderedEdgeCount();
-  expect(renderedEdges).toBeGreaterThan(0);
-
-  logInfo(`[Handles] Bob sees ${renderedEdges} rendered edges (Y.js: ${bobEdgeCount})`);
+  logInfo(`[Handles] Bob sees the collaborative edge ${firstNodeId}<->${secondNodeId}`);
 });

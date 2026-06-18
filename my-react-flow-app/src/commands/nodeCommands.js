@@ -58,7 +58,7 @@ export const deleteNodeCommand = {
 
     // Clear CCN if it's being deleted
     if (ctx.selectedNode && nodeIdSet.has(String(ctx.selectedNode.id))) {
-      ctx.ui.setSelectedNode(null);
+      ctx.ui.clearCcn();
     }
 
     // Delegate to existing batched deleteEntities (single Y.js transaction)

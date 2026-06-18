@@ -44,16 +44,51 @@ Feature: Back-Navigation via Client-Side Routing
     Then the URL should reference the node titled "Luna Rivers"
     And node "Luna Rivers" is the current central node
 
-  # AC-5: Team/route changes participate in history
-  Scenario: Switching knowledgebase participates in history
+  # Regression: every command-layer CCN clear path must keep URL and CCN in sync
+  Scenario: Fit Map clears the central node route
     When I focus the node titled "Luna Rivers"
-    And I switch to another knowledgebase
+    And I fit the map from the toolbar
+    Then the URL should be the team root
+    And no node is the current central node
+    When I press the browser back button
+    Then the URL should reference the node titled "Luna Rivers"
+    And node "Luna Rivers" is the current central node
+
+  # Regression: cleanup layout closes the panel through command dispatch
+  Scenario: Clean-up layout clears the central node route
+    When I focus the node titled "Luna Rivers"
+    And I clean up the layout from the toolbar
+    Then the URL should be the team root
+    And no node is the current central node
+    When I press the browser back button
+    Then the URL should reference the node titled "Luna Rivers"
+    And node "Luna Rivers" is the current central node
+
+  # Regression: deleting the routed CCN must not leave a stale node URL
+  Scenario: Deleting the routed central node returns to the team root
+    When I focus the node titled "Luna Rivers"
+    And I delete the current central node from the context menu
+    Then the URL should be the team root
+    And no node is the current central node
+    And the graph should not contain node "Luna Rivers"
+
+  # AC-5: Team/route changes participate in history
+  Scenario: Opening knowledgebase switch participates in history
+    When I focus the node titled "Luna Rivers"
+    And I open the knowledgebase switch flow
     And I press the browser back button
     Then the URL should reference the node titled "Luna Rivers"
     And node "Luna Rivers" is the current central node
 
-  # AC-6: Deep-link cold load focuses the node
-  Scenario: Deep-link load focuses the node
+  # Regression: Switch Team should open the entry flow instead of redirecting
+  # straight back to the remembered team.
+  Scenario: Switching knowledgebase opens the team entry flow
+    When I focus the node titled "Luna Rivers"
+    And I choose to switch knowledgebase
+    Then I should see the team entry flow
+
+  # AC-6: Deep-link navigation focuses the node
+  Scenario: Deep-link navigation focuses the node
     When I open the deep link for node "Rock"
     Then node "Rock" is the current central node
     And the URL should reference the node titled "Rock"

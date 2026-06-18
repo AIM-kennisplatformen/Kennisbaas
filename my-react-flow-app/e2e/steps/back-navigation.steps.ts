@@ -35,6 +35,20 @@ async function uuidForLabel(page: Page, label: string): Promise<string> {
   return String(uuid);
 }
 
+async function currentCcnId(graphPage: GraphPage): Promise<string> {
+  const id = await graphPage.getCcnNodeId();
+  if (!id) throw new Error('No current central node is focused');
+  return id;
+}
+
+async function rightClickCurrentCcn(graphPage: GraphPage): Promise<string> {
+  const id = await currentCcnId(graphPage);
+  const node = graphPage.getNodeById(id);
+  await node.waitFor({ state: 'visible' });
+  await node.click({ button: 'right' });
+  return id;
+}
+
 // ─────────────────────────────────────────────────
 // When steps (actions)
 // ─────────────────────────────────────────────────
@@ -64,14 +78,41 @@ When('I clear the central node by clicking empty canvas', async ({ graphPage }) 
   await graphPage.clickEmptyCanvas();
 });
 
-When('I switch to another knowledgebase', async ({ graphPage, page }) => {
-  // Use the in-app "Switch Team" action, which navigates to the team picker
-  // ("/"). An authenticated user is redirected straight back to their team
-  // root, so this is a real route change that participates in browser history.
+When('I fit the map from the toolbar', async ({ page }) => {
+  await page.getByRole('button', { name: /fit map/i }).click();
+});
+
+When('I clean up the layout from the toolbar', async ({ page }) => {
+  await page.getByTestId('cleanup-layout-button').click();
+});
+
+When('I delete the current central node from the context menu', async ({ graphPage, page }) => {
+  const id = await rightClickCurrentCcn(graphPage);
+  await page.getByTestId('context-menu-delete-concept').click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate((conceptId) => {
+          // @ts-expect-error window.ydoc is exposed by the app
+          return window.ydoc?.getMap('entities')?.has(conceptId) ?? false;
+        }, id),
+      POLL,
+    )
+    .toBe(false);
+});
+
+When('I open the knowledgebase switch flow', async ({ page }) => {
+  // Use the in-app "Switch Team" action, which navigates to the entry flow
+  // and remains a real browser-history entry. Back should restore the previous
+  // routed CCN.
   await page.getByTestId('team-menu-trigger').click();
   await page.getByTestId('switch-team-button').click();
-  await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(teamRootPath(graphPage.teamSlug));
-  await graphPage.waitForGraphLoaded();
+  await expect(page.getByTestId('auth-screen')).toBeVisible();
+});
+
+When('I choose to switch knowledgebase', async ({ page }) => {
+  await page.getByTestId('team-menu-trigger').click();
+  await page.getByTestId('switch-team-button').click();
 });
 
 When('I open the deep link for node {string}', async ({ graphPage, page }, title: string) => {
@@ -122,11 +163,23 @@ Then('node {string} is the current central node', async ({ graphPage, page }, ti
 
 Then('no node is the current central node', async ({ graphPage }) => {
   await expect.poll(() => graphPage.isDetailPanelVisible(), POLL).toBe(false);
+  await expect.poll(() => new URL(graphPage.page.url()).pathname, POLL).toBe(teamRootPath(graphPage.teamSlug));
 });
 
 Then('no application error is shown', async ({ page }) => {
   await expect(page.getByTestId('collaboration-error-state')).toHaveCount(0);
   await expect(page.locator('.react-flow')).toBeVisible();
+});
+
+Then('the graph should not contain node {string}', async ({ page }, title: string) => {
+  await expect
+    .poll(async () => (await getYjsEntityByLabel(page, title).catch(() => null)) === null, POLL)
+    .toBe(true);
+});
+
+Then('I should see the team entry flow', async ({ page }) => {
+  await expect(page.getByTestId('auth-screen')).toBeVisible();
+  await expect(page.getByTestId('auth-team-input')).toBeVisible();
 });
 
 Then('the renamed node is still labeled {string}', async ({ graphPage, page }, label: string) => {

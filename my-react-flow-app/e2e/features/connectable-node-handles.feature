@@ -44,11 +44,11 @@ Feature: Connectable Node Handles
     Then a new edge should exist between the first and second node
     And the edge count should have increased by 1
 
-  # AC-5: Drop on empty canvas triggers onConnectEnd
-  Scenario: Dropping on empty canvas fires onConnectEnd
+  # AC-5: Drop on empty canvas records the drop position
+  Scenario: Dropping on empty canvas records the drop position
     Given there is a node on the canvas
     When I drag from a source handle on the first node to an empty canvas area
-    Then the onConnectEnd event should have fired with drop position coordinates
+    Then the empty-canvas drop position should be recorded
 
   # AC-6: Self-connection prevented
   Scenario: Self-connection is prevented

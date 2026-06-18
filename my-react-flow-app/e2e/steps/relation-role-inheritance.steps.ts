@@ -21,12 +21,23 @@ type GraphConcept = Record<string, unknown> & { concept_uuid: string };
 
 type StructuredGraphResponse = { concepts: GraphConcept[]; arrows: GraphArrow[] };
 
-// Scenario-scoped state. Reset implicitly at the start of each scenario by the
-// first concept-creation step (and the seeded-graph scenario uses none of it).
-let createdConcepts: CreatedConcept[] = [];
-let createdArrowUuid: string | undefined;
-let expectedSourceUuid: string | undefined;
-let expectedTargetUuid: string | undefined;
+type RelationRoleStepState = {
+  createdConcepts: CreatedConcept[];
+  createdArrowUuid?: string;
+  expectedSourceUuid?: string;
+  expectedTargetUuid?: string;
+};
+
+const relationRoleState = new WeakMap<Map<string, UserSession>, RelationRoleStepState>();
+
+function getRelationRoleState(userSessions: Map<string, UserSession>): RelationRoleStepState {
+  let state = relationRoleState.get(userSessions);
+  if (!state) {
+    state = { createdConcepts: [] };
+    relationRoleState.set(userSessions, state);
+  }
+  return state;
+}
 
 function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_PATTERN.test(value);
@@ -67,30 +78,30 @@ async function createConcept(
 
 When('I create a {string} concept {string}', async ({ userSessions }, typeName: string, label: string) => {
   const teamSlug = activeTeamSlug(userSessions);
-  // The first concept-creation step in a scenario resets scenario state so the
-  // module-level fixtures do not leak across scenarios within this serial file.
-  if (createdConcepts.length >= 2) {
-    createdConcepts = [];
-    createdArrowUuid = undefined;
-    expectedSourceUuid = undefined;
-    expectedTargetUuid = undefined;
+  const state = getRelationRoleState(userSessions);
+  if (state.createdConcepts.length >= 2) {
+    state.createdConcepts = [];
+    state.createdArrowUuid = undefined;
+    state.expectedSourceUuid = undefined;
+    state.expectedTargetUuid = undefined;
   }
-  createdConcepts.push(await createConcept(teamSlug, typeName, label));
+  state.createdConcepts.push(await createConcept(teamSlug, typeName, label));
 });
 
 When('I create an arrow between those two concepts', async ({ userSessions }) => {
   const teamSlug = activeTeamSlug(userSessions);
-  expect(createdConcepts.length, 'two concepts must be created before the arrow').toBe(2);
+  const state = getRelationRoleState(userSessions);
+  expect(state.createdConcepts.length, 'two concepts must be created before the arrow').toBe(2);
 
-  const [source, target] = createdConcepts;
-  createdArrowUuid = randomUUID();
-  expectedSourceUuid = source.concept_uuid;
-  expectedTargetUuid = target.concept_uuid;
+  const [source, target] = state.createdConcepts;
+  state.createdArrowUuid = randomUUID();
+  state.expectedSourceUuid = source.concept_uuid;
+  state.expectedTargetUuid = target.concept_uuid;
 
   const response = await apiPostJson<Record<string, unknown>, GraphArrow>(
     `${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/arrows`,
     {
-      arrow_uuid: createdArrowUuid,
+      arrow_uuid: state.createdArrowUuid,
       source_concept_uuid: source.concept_uuid,
       target_concept_uuid: target.concept_uuid,
       label_forward: 'relates to',
@@ -107,25 +118,26 @@ When('I create an arrow between those two concepts', async ({ userSessions }) =>
   // path), so assert the role players survived the create-time readback too.
   expect(isUuid(response.json.source_concept_uuid)).toBe(true);
   expect(isUuid(response.json.target_concept_uuid)).toBe(true);
-  expect(String(response.json.source_concept_uuid)).toBe(expectedSourceUuid);
-  expect(String(response.json.target_concept_uuid)).toBe(expectedTargetUuid);
+  expect(String(response.json.source_concept_uuid)).toBe(state.expectedSourceUuid);
+  expect(String(response.json.target_concept_uuid)).toBe(state.expectedTargetUuid);
 });
 
 Then(
   'the created arrow is present with matching source and target concept UUIDs',
   async ({ userSessions }) => {
     const teamSlug = activeTeamSlug(userSessions);
+    const state = getRelationRoleState(userSessions);
     const graph = await apiGetStructuredGraph(BACKEND_URL, teamSlug);
     const response = graph.json as StructuredGraphResponse;
-    const arrow = response.arrows.find((a) => String(a.arrow_uuid) === createdArrowUuid);
+    const arrow = response.arrows.find((a) => String(a.arrow_uuid) === state.createdArrowUuid);
 
-    expect(arrow, `arrow ${createdArrowUuid} missing from /graph readback`).toBeTruthy();
+    expect(arrow, `arrow ${state.createdArrowUuid} missing from /graph readback`).toBeTruthy();
     // Core regression assertion: inherited, polymorphic role players hydrated
     // to real UUIDs (not str(arrow.source) fallbacks).
     expect(isUuid(arrow!.source_concept_uuid)).toBe(true);
     expect(isUuid(arrow!.target_concept_uuid)).toBe(true);
-    expect(String(arrow!.source_concept_uuid)).toBe(expectedSourceUuid);
-    expect(String(arrow!.target_concept_uuid)).toBe(expectedTargetUuid);
+    expect(String(arrow!.source_concept_uuid)).toBe(state.expectedSourceUuid);
+    expect(String(arrow!.target_concept_uuid)).toBe(state.expectedTargetUuid);
   },
 );
 
@@ -133,12 +145,13 @@ Then(
   "the created arrow's source and target reference existing concepts",
   async ({ userSessions }) => {
     const teamSlug = activeTeamSlug(userSessions);
+    const state = getRelationRoleState(userSessions);
     const graph = await apiGetStructuredGraph(BACKEND_URL, teamSlug);
     const response = graph.json as StructuredGraphResponse;
     const conceptUuids = new Set(response.concepts.map((c) => String(c.concept_uuid)));
-    const arrow = response.arrows.find((a) => String(a.arrow_uuid) === createdArrowUuid);
+    const arrow = response.arrows.find((a) => String(a.arrow_uuid) === state.createdArrowUuid);
 
-    expect(arrow, `arrow ${createdArrowUuid} missing from /graph readback`).toBeTruthy();
+    expect(arrow, `arrow ${state.createdArrowUuid} missing from /graph readback`).toBeTruthy();
     expect(conceptUuids.has(String(arrow!.source_concept_uuid))).toBe(true);
     expect(conceptUuids.has(String(arrow!.target_concept_uuid))).toBe(true);
   },

@@ -32,8 +32,10 @@ Feature: Lightweight JWT authentication
   # AC: p4-3
   Scenario: Reloading the same tab reuses the existing session token
     Given the user is logged in as "Alice" for team "Alpha Team"
+    And I note the current JWT auth token
     When they reload the page
     Then the authentication dialog should not be visible
+    And session storage should still contain the same JWT auth token
     And the Y.js provider should connect to room "team-alpha-team"
     And the graph should become usable
 

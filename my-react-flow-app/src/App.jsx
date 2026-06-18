@@ -51,6 +51,7 @@ import { getDetailPanelFrame, getRelatedNodePlacement } from './utils/flowLayout
 registerBuiltinCommands();
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
+const DEBUG_GRAPH_PROJECTION = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GRAPH_PROJECTION === 'true';
 
 // Helper function to calculate which handles to connect to based on shortest distance
 function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80, sourceScale = 1, targetScale = 1) {
@@ -321,6 +322,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   }, [isSeededWorkspace, isSynced, loadState, nodes.length, startupState, teamSlug]);
 
   useEffect(() => {
+    if (!DEBUG_GRAPH_PROJECTION) return;
+
     console.log('[FlowContent] graph state snapshot', {
       teamSlug,
       startupState,
@@ -363,7 +366,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   useEffect(() => {
     setNodes((currentNodes) => {
       const existingNodeMap = new Map(currentNodes.map((node) => [node.id, node]));
-      const mappingLog = [];
+      const mappingLog = DEBUG_GRAPH_PROJECTION ? [] : null;
 
       const nextNodes = entities.map((entity) => {
         const style = getEntityStyle(entity.type_name);
@@ -377,19 +380,21 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           ? { x: entity.position_x, y: entity.position_y }
           : (existingNode ? existingNode.position : { x: 0, y: 0 });
 
-        mappingLog.push({
-          id: nodeId,
-          positionSource: hasStoredPosition
-            ? 'yjs-stored'
-            : existingNode
-              ? 'existing-local'
-              : 'default-origin',
-          entityPosition: hasStoredPosition
-            ? { x: entity.position_x, y: entity.position_y }
-            : null,
-          existingLocalPosition: existingNode?.position ?? null,
-          resolvedPosition: position,
-        });
+        if (mappingLog) {
+          mappingLog.push({
+            id: nodeId,
+            positionSource: hasStoredPosition
+              ? 'yjs-stored'
+              : existingNode
+                ? 'existing-local'
+                : 'default-origin',
+            entityPosition: hasStoredPosition
+              ? { x: entity.position_x, y: entity.position_y }
+              : null,
+            existingLocalPosition: existingNode?.position ?? null,
+            resolvedPosition: position,
+          });
+        }
 
         return {
           id: nodeId,
@@ -415,12 +420,14 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         };
       });
 
-      console.log('[FlowContent] entity-to-node projection', {
-        ydocClientId: ydoc?.clientID ?? null,
-        entityCount: entities.length,
-        existingNodeCount: currentNodes.length,
-        mappings: mappingLog,
-      });
+      if (DEBUG_GRAPH_PROJECTION) {
+        console.log('[FlowContent] entity-to-node projection', {
+          ydocClientId: ydoc?.clientID ?? null,
+          entityCount: entities.length,
+          existingNodeCount: currentNodes.length,
+          mappings: mappingLog,
+        });
+      }
 
       return nextNodes;
     });
@@ -1369,12 +1376,25 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     };
   }, [entities, handleFcoseLayout, isAnimating, isSeededWorkspace, isSynced, nodes.length, ydoc]);
 
+  const clearCcn = useCallback(({ clearNodeSelection = true } = {}) => {
+    // Keep the reconciliation baselines in lockstep with imperative clears.
+    // Otherwise Back to the just-cleared node route can look like "no route
+    // transition" to URL→CCN and leave the panel closed.
+    prevCcnIdRef.current = null;
+    prevRouteIdRef.current = null;
+    hasAppliedInitialRouteRef.current = true;
+    if (routeTeamSlug) navigate(`/team/${encodeURIComponent(routeTeamSlug)}`);
+    setSelectedNode(null);
+    if (clearNodeSelection) {
+      setNodes((curr) => (curr.some((n) => n.selected) ? curr.map((n) => ({ ...n, selected: false })) : curr));
+    }
+  }, [routeTeamSlug, navigate, setNodes]);
+
   const handleClosePanel = useCallback(() => {
     // Closing the panel clears the CCN; navigate imperatively so it is its own
     // history entry and the route flushes (see onPaneClick). AC-4.
-    if (routeTeamSlug) navigate(`/team/${encodeURIComponent(routeTeamSlug)}`);
-    setSelectedNode(null);
-  }, [routeTeamSlug, navigate]);
+    clearCcn();
+  }, [clearCcn]);
 
   // --- Context menu action handlers ---
 
@@ -1452,6 +1472,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     setContextMenu,
     contextMenuOpenRef,
     setTsmOpen,
+    clearCcn,
     handleFcoseLayout,
   });
 
@@ -1687,8 +1708,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     }
   }, [routeConceptUuid, nodes, entities, isSynced, routeTeamSlug, navigate, focusNodeId, selectedNode?.id]);
 
-  // Story 031 (AC-4): clicking empty canvas clears the CCN, which the CCN→URL
-  // effect turns into its own `/team/:slug` history entry.
+  // Story 031 (AC-4): clicking empty canvas clears the CCN and imperatively
+  // navigates to `/team/:slug`, making the clear action its own history entry.
   const onPaneClick = useCallback(() => {
     if (pendingSelectionTimerRef.current) {
       clearTimeout(pendingSelectionTimerRef.current);
@@ -1698,9 +1719,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     // Navigate imperatively (from the event handler, not the CCN→URL effect) so
     // the route reliably flushes to the team root and clearing becomes its own
     // history entry; the URL→CCN effect then clears the CCN to match. AC-4.
-    if (routeTeamSlug) navigate(`/team/${encodeURIComponent(routeTeamSlug)}`);
-    setSelectedNode((prev) => (prev ? null : prev));
-  }, [routeTeamSlug, navigate]);
+    clearCcn();
+  }, [clearCcn]);
 
   // Phase 4: "Create new…" from the wiki-link autocomplete.
   // Creates a new (unplaced) concept + a CCN→new edge atomically, opens the TSM
@@ -2162,7 +2182,7 @@ function TeamRoom() {
       <ReactFlowProvider>
         <FlowContent
           teamSlug={getDisplayTeamSlug(slug)}
-          onSwitchTeam={() => navigate('/')}
+          onSwitchTeam={() => navigate('/', { state: { forceTeamEntry: true } })}
           onLogout={handleLogout}
         />
       </ReactFlowProvider>
@@ -2172,10 +2192,12 @@ function TeamRoom() {
 
 function RootAuthPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
   const schemaCatalogResult = useAtomValue(schemaCatalogLoadableAtom);
   const remembered = getRememberedAuthIdentity();
   const existingSession = getStoredAuthSession();
+  const forceTeamEntry = location.state?.forceTeamEntry === true;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const schemaOptions = useMemo(
@@ -2208,7 +2230,7 @@ function RootAuthPage() {
     }
   }, [navigate]);
 
-  if (existingSession?.teamSlug) {
+  if (existingSession?.teamSlug && !forceTeamEntry) {
     return <Navigate to={`/team/${encodeURIComponent(existingSession.teamSlug)}`} replace />;
   }
 
