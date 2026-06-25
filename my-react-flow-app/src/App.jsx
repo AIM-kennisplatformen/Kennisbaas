@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow } from '@xyflow/react';
+import { ReactFlow, ReactFlowProvider, SelectionMode, applyNodeChanges, useReactFlow } from '@xyflow/react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import '@xyflow/react/dist/style.css';
 import './App.css';
@@ -13,6 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from './components/ui/dialog';
+import { Checkbox } from './components/ui/checkbox';
+import { Label } from './components/ui/label';
 import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { DetailPanel } from './components/DetailPanel';
@@ -60,6 +62,27 @@ registerBuiltinCommands();
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 const DEBUG_GRAPH_PROJECTION = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GRAPH_PROJECTION === 'true';
+
+// #32 follow-up: persist the user's "don't ask again" choice for the delete
+// confirmation. Stored per-browser (localStorage) so the dialog stays away after
+// a reload. Wrapped in try/catch because localStorage can throw in private mode.
+const SKIP_DELETE_CONFIRM_STORAGE_KEY = 'kb:skip-delete-confirm';
+
+function readSkipDeleteConfirm() {
+  try {
+    return window.localStorage.getItem(SKIP_DELETE_CONFIRM_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeSkipDeleteConfirm(value) {
+  try {
+    window.localStorage.setItem(SKIP_DELETE_CONFIRM_STORAGE_KEY, value ? '1' : '0');
+  } catch {
+    // Ignore: a failed persist just means the dialog reappears next session.
+  }
+}
 
 // Helper function to calculate which handles to connect to based on shortest distance
 function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80, sourceScale = 1, targetScale = 1) {
@@ -230,6 +253,14 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   // buttons settle it with true (delete) or false (cancel).
   const [deleteConfirm, setDeleteConfirm] = useState({ open: false, count: 0 });
   const deleteConfirmResolveRef = useRef(null);
+  // #32 follow-up: "don't ask again" checkbox state (reset each time the dialog
+  // opens) and an in-memory mirror of the persisted opt-out so confirmNodeDeletion
+  // can skip the dialog synchronously without re-reading localStorage every time.
+  const [dontAskAgain, setDontAskAgain] = useState(false);
+  const skipDeleteConfirmRef = useRef(undefined);
+  if (skipDeleteConfirmRef.current === undefined) {
+    skipDeleteConfirmRef.current = readSkipDeleteConfirm();
+  }
 
   // Delayed CCN selection: wait briefly before selecting a node as CCN so
   // double-click can cancel the selection and enter inline edit mode instead.
@@ -237,7 +268,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const pendingSelectionTimerRef = useRef(null);
   const contextMenuOpenRef = useRef(false);
   const DOUBLE_CLICK_DELAY = 250; // ms
-  const { setViewport, getViewport, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
+  const { setViewport, getViewport, getNodes, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
   const { schema, getEntityStyle } = useSchemaDiscovery();
 
   // Story 031: client-side routing for the currently central node (CCN).
@@ -620,6 +651,31 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       window.removeEventListener('keyup', onKeyUp);
     };
   }, []);
+
+  // Clear the multi-selection (React Flow's local `node.selected` state) without
+  // touching the CCN. Shared by the Escape shortcut and the canvas context menu's
+  // "Deselect N concepts" item. (#17 AC-6/7/11)
+  const deselectAllNodes = useCallback(() => {
+    setNodes((ns) => (ns.some((n) => n.selected)
+      ? ns.map((n) => (n.selected ? { ...n, selected: false } : n))
+      : ns));
+  }, [setNodes]);
+
+  // Escape clears the multi-selection (#17 AC-11). Skip while typing in an input
+  // (e.g. inline rename) so Escape there reverts the edit instead — those inputs
+  // stop propagation, but we guard defensively in case focus moved elsewhere.
+  useEffect(() => {
+    const onEscape = (e) => {
+      if (e.key !== 'Escape') return;
+      const el = document.activeElement;
+      const tag = el?.tagName;
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || el?.isContentEditable;
+      if (isTyping) return;
+      deselectAllNodes();
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [deselectAllNodes]);
   
   const onNodesChange = useCallback(
     (changes) => {
@@ -694,15 +750,17 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
             }
           }
         } else if (isMultiSelect) {
-          // During multi-select, cancel any pending CCN selection and clear
-          // the current CCN so multi-selected nodes are just "selected",
-          // not styled as CCN.
+          // Multi-select (Shift-toggle or marquee) is DECOUPLED from the CCN:
+          // adding/removing nodes from the selection must never change which
+          // wiki is focused. We only cancel a still-pending single-click CCN
+          // timer so a plain click immediately followed by a Shift-click does
+          // not later snap the CCN to the plain-clicked node. The existing CCN
+          // (selectedNode) is intentionally left untouched. (#17 AC-2/14)
           if (pendingSelectionTimerRef.current) {
             clearTimeout(pendingSelectionTimerRef.current);
             pendingSelectionTimerRef.current = null;
             pendingSelectionRef.current = null;
           }
-          setSelectedNode(null);
         } else {
           // Check for deselection (all nodes deselected)
           const hasDeselect = selectChanges.some(c => !c.selected);
@@ -1276,17 +1334,33 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       eventType: event?.type,
     });
     setDraggingNodeId(null);
-    // Sync the final position to Y.js
-    updateEntityPosition(node.id, node.position);
-    // Expose for E2E verification
+
+    // Batch move (#17 AC-9/15): when the dragged node is part of a multi-
+    // selection, React Flow moves every selected node together. Persist the
+    // final position of ALL moved nodes to Y.js, not just the one under the
+    // cursor. Read fresh positions from the store so we never write stale
+    // closure state. A solo drag (no selection) falls back to the dragged node.
+    const liveNodes = getNodes();
+    const draggedLive = liveNodes.find((n) => n.id === node.id);
+    const movedNodes = liveNodes.filter((n) => n.selected || n.id === node.id);
+    const nodesToPersist = movedNodes.length > 0 ? movedNodes : [draggedLive ?? node];
+
+    nodesToPersist.forEach((n) => {
+      if (n?.position) {
+        updateEntityPosition(n.id, n.position);
+      }
+    });
+
+    // Expose for E2E verification (the node actually under the cursor).
     if (typeof window !== 'undefined') {
+      const exposed = draggedLive ?? node;
       window.__lastDragUpdate = {
-        id: String(node.id),
-        position: node.position,
+        id: String(exposed.id),
+        position: exposed.position,
         at: Date.now(),
       };
     }
-  }, [updateEntityPosition]);
+  }, [getNodes, updateEntityPosition]);
 
 
   const handleFcoseLayout = useCallback((options = {}) => {
@@ -1409,6 +1483,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   // Delete path (onBeforeDelete) and the context-menu delete handler so both
   // ask for the same confirmation.
   const confirmNodeDeletion = useCallback((count) => {
+    // #32 follow-up: the user opted out — delete straight away, no dialog.
+    if (skipDeleteConfirmRef.current) return Promise.resolve(true);
     // Non-re-entrant: React Flow processes Backspace even while a Radix dialog
     // button is focused (a <button> is not an input/contenteditable), so a
     // second delete can fire mid-confirmation. Ignoring it keeps the first
@@ -1418,6 +1494,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     if (deleteConfirmResolveRef.current) return Promise.resolve(false);
     return new Promise((resolve) => {
       deleteConfirmResolveRef.current = resolve;
+      setDontAskAgain(false); // start each confirmation with the box unchecked
       setDeleteConfirm({ open: true, count });
     });
   }, []);
@@ -1431,6 +1508,16 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     setDeleteConfirm({ open: false, count: 0 });
     if (resolve) resolve(confirmed);
   }, []);
+
+  // Confirm handler for the dialog's "Verwijderen" button: persist the opt-out
+  // first (if checked) so future deletions skip the dialog, then proceed.
+  const handleConfirmDelete = useCallback(() => {
+    if (dontAskAgain) {
+      skipDeleteConfirmRef.current = true;
+      writeSkipDeleteConfirm(true);
+    }
+    resolveDeleteConfirm(true);
+  }, [dontAskAgain, resolveDeleteConfirm]);
 
   // #32: gate React Flow's built-in delete (Backspace/Delete) behind a
   // confirmation. Returning false cancels the deletion. Edge-only deletions
@@ -1522,6 +1609,13 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
   }, []);
+
+  // Canvas context menu → "Deselect N concepts" (#17 AC-6). Clears the selection
+  // (not the CCN) and closes the menu.
+  const handleContextDeselectAll = useCallback(() => {
+    deselectAllNodes();
+    closeContextMenu();
+  }, [deselectAllNodes, closeContextMenu]);
 
   // --- Command layer: dispatch function for executing commands ---
   const { dispatch } = useCommandDispatch({
@@ -2084,6 +2178,19 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           onEdgeContextMenu={onEdgeContextMenu}
           zoomOnDoubleClick={false}
           selectNodesOnDrag={false}
+          // Miro-style interaction (#17): a plain left-drag on the canvas draws a
+          // marquee selection box instead of panning. Panning is done with the
+          // middle mouse button (panOnDrag={[1]}), trackpad/scroll (panOnScroll),
+          // or by holding Space while dragging (panActivationKeyCode). Shift is
+          // the add/remove-from-selection modifier; selectionKeyCode is disabled
+          // so only a plain drag (not Shift-drag) starts a marquee.
+          selectionOnDrag
+          panOnDrag={[1]}
+          panOnScroll
+          panActivationKeyCode="Space"
+          selectionMode={SelectionMode.Partial}
+          multiSelectionKeyCode="Shift"
+          selectionKeyCode={null}
           fitView
           attributionPosition="bottom-left"
           proOptions={{ hideAttribution: true }}
@@ -2102,6 +2209,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         {/* Graph Context Menu — absolutely positioned at the right-click location */}
         <GraphContextMenu
           menuState={contextMenu}
+          selectedCount={nodes.reduce((acc, n) => (n.selected ? acc + 1 : acc), 0)}
+          onDeselectAll={handleContextDeselectAll}
           onClose={closeContextMenu}
           onFitMap={handleContextFitMap}
           onZoomTo100={handleContextZoomTo100}
@@ -2146,6 +2255,20 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
                   : 'Weet je zeker dat je dit concept en zijn relaties wilt verwijderen? Dit kan niet ongedaan worden gemaakt.'}
               </DialogDescription>
             </DialogHeader>
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="delete-dont-ask"
+                checked={dontAskAgain}
+                onCheckedChange={(checked) => setDontAskAgain(checked === true)}
+                data-testid="delete-dont-ask-checkbox"
+              />
+              <Label
+                htmlFor="delete-dont-ask"
+                className="text-sm font-normal text-muted-foreground"
+              >
+                Niet meer vragen
+              </Label>
+            </div>
             <DialogFooter>
               <Button
                 variant="outline"
@@ -2156,7 +2279,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
               </Button>
               <Button
                 variant="destructive"
-                onClick={() => resolveDeleteConfirm(true)}
+                onClick={handleConfirmDelete}
                 data-testid="delete-confirm-button"
               >
                 Verwijderen

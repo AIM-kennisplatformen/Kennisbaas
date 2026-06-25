@@ -65,6 +65,32 @@ When('I press Backspace and cancel the deletion', async ({ page }) => {
   await expect(dialog).toBeHidden();
 });
 
+When('I press Backspace, enable "don\'t ask again", and confirm', async ({ page }) => {
+  await page.keyboard.press('Backspace');
+  const dialog = page.getByTestId('delete-confirm-dialog');
+  await expect(dialog).toBeVisible();
+  const checkbox = page.getByTestId('delete-dont-ask-checkbox');
+  await checkbox.click();
+  await expect(checkbox).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('delete-confirm-button').click();
+  await expect(dialog).toBeHidden();
+});
+
+// Bare Backspace with no dialog interaction — used after the user has opted out
+// of the confirmation, where the deletion should happen immediately.
+When('I press Backspace', async ({ page }) => {
+  await page.keyboard.press('Backspace');
+});
+
+Then('no delete confirmation dialog appears', async ({ page }) => {
+  const dialog = page.getByTestId('delete-confirm-dialog');
+  // The dialog must never mount. Assert it stays absent across a short window so
+  // a late (incorrect) open would still be caught.
+  await expect(dialog).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await expect(dialog).toHaveCount(0);
+});
+
 When('I reload the page', async ({ graphPage, page }) => {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await graphPage.authenticateIfNeeded('E2E User', graphPage.teamSlug);
