@@ -5,6 +5,14 @@ import '@xyflow/react/dist/style.css';
 import './App.css';
 import { Provider, useAtomValue, useSetAtom } from 'jotai';
 import { Button } from './components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './components/ui/dialog';
 import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { DetailPanel } from './components/DetailPanel';
@@ -216,6 +224,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const [detailPanelWidth, setDetailPanelWidth] = useState(null);
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const hasAutoSeededLayoutRunRef = useRef(false);
+
+  // #32: confirmation dialog before a node (concept) is deleted. `resolve` is
+  // the pending promise resolver supplied by confirmNodeDeletion(); the dialog
+  // buttons settle it with true (delete) or false (cancel).
+  const [deleteConfirm, setDeleteConfirm] = useState({ open: false, count: 0 });
+  const deleteConfirmResolveRef = useRef(null);
 
   // Delayed CCN selection: wait briefly before selecting a node as CCN so
   // double-click can cancel the selection and enter inline edit mode instead.
@@ -1390,6 +1404,75 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     }
   }, [routeTeamSlug, navigate, setNodes]);
 
+  // #32: open the "delete concept?" dialog and wait for the user's choice.
+  // Resolves true (confirmed) or false (cancelled). Shared by the Backspace/
+  // Delete path (onBeforeDelete) and the context-menu delete handler so both
+  // ask for the same confirmation.
+  const confirmNodeDeletion = useCallback((count) => {
+    // Non-re-entrant: React Flow processes Backspace even while a Radix dialog
+    // button is focused (a <button> is not an input/contenteditable), so a
+    // second delete can fire mid-confirmation. Ignoring it keeps the first
+    // request's target intact and avoids leaking the pending resolver — without
+    // this, a context-menu delete of X followed by Backspace (CCN Y selected)
+    // could resolve against Y and delete the wrong node.
+    if (deleteConfirmResolveRef.current) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      deleteConfirmResolveRef.current = resolve;
+      setDeleteConfirm({ open: true, count });
+    });
+  }, []);
+
+  // Settle the pending confirmation promise and close the dialog. Safe to call
+  // multiple times (e.g. button click followed by onOpenChange) — the resolver
+  // is consumed once.
+  const resolveDeleteConfirm = useCallback((confirmed) => {
+    const resolve = deleteConfirmResolveRef.current;
+    deleteConfirmResolveRef.current = null;
+    setDeleteConfirm({ open: false, count: 0 });
+    if (resolve) resolve(confirmed);
+  }, []);
+
+  // #32: gate React Flow's built-in delete (Backspace/Delete) behind a
+  // confirmation. Returning false cancels the deletion. Edge-only deletions
+  // proceed immediately — they are less destructive and already persist via
+  // onEdgesChange. React Flow's delete key handler already ignores key presses
+  // originating from inputs/contenteditable, so this never fires while the user
+  // is editing a title, edge label or wiki page.
+  const onBeforeDelete = useCallback(
+    async ({ nodes: nodesToDelete }) => {
+      if (!nodesToDelete || nodesToDelete.length === 0) return true;
+      return confirmNodeDeletion(nodesToDelete.length);
+    },
+    [confirmNodeDeletion],
+  );
+
+  // #35: persist Backspace/Delete node removals to Y.js. React Flow only mutates
+  // local React state for node removals (onNodesChange), so without this the
+  // entity stays in the Y.js maps and the node reappears after a refresh.
+  // #32: also close the wiki/DetailPanel and clear the route when the deleted
+  // set contains the currently central node.
+  const onNodesDelete = useCallback(
+    (deleted) => {
+      if (!deleted || deleted.length === 0) return;
+      const deletedIds = deleted.map((n) => String(n.id));
+      // A node may be deleted while its CCN-activation timer is still pending;
+      // cancel it so the timer cannot select a node that no longer exists.
+      if (pendingSelectionTimerRef.current) {
+        clearTimeout(pendingSelectionTimerRef.current);
+        pendingSelectionTimerRef.current = null;
+        pendingSelectionRef.current = null;
+      }
+      if (selectedNode && deletedIds.includes(String(selectedNode.id))) {
+        clearCcn();
+      }
+      // Persist entity removal (cascade-deletes connected edges in one Y.js
+      // transaction). Idempotent w.r.t. the edge 'remove' changes React Flow
+      // also emits for the same cascade.
+      deleteEntities(deletedIds);
+    },
+    [selectedNode, clearCcn, deleteEntities],
+  );
+
   const handleClosePanel = useCallback(() => {
     // Closing the panel clears the CCN; navigate imperatively so it is its own
     // history entry and the route flushes (see onPaneClick). AC-4.
@@ -1540,7 +1623,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     });
   }, [contextMenu, nodes]);
 
-  const handleContextDeleteNode = useCallback((nodeId) => {
+  const handleContextDeleteNode = useCallback(async (nodeId) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
     // Cancel any pending CCN selection timer
@@ -1549,9 +1632,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       pendingSelectionTimerRef.current = null;
       pendingSelectionRef.current = null;
     }
+    // #32: confirm before deleting (same dialog as the Backspace/Delete path).
+    const confirmed = await confirmNodeDeletion(1);
+    if (!confirmed) return;
     // Delegate to command layer (handles CCN clearing + cascade deletion)
     dispatch(CMD_NODE_DELETE, { nodeId });
-  }, [dispatch]);
+  }, [dispatch, confirmNodeDeletion]);
 
   const handleContextEditLabel = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
@@ -1980,6 +2066,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           nodeTypes={{ custom: CustomNode }}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
+          onBeforeDelete={onBeforeDelete}
+          onNodesDelete={onNodesDelete}
           onConnect={onConnect}
           onConnectStart={onConnectStart}
           onConnectEnd={onConnectEnd}
@@ -2035,6 +2123,47 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           onSelect={handleTsmSelect}
           onCancel={handleTsmCancel}
         />
+
+        {/* #32: confirm before deleting a concept (Backspace/Delete or context menu) */}
+        <Dialog
+          open={deleteConfirm.open}
+          onOpenChange={(open) => {
+            if (!open) resolveDeleteConfirm(false);
+          }}
+        >
+          <DialogContent
+            showCloseButton={false}
+            data-testid="delete-confirm-dialog"
+            className="sm:max-w-md"
+          >
+            <DialogHeader>
+              <DialogTitle>
+                {deleteConfirm.count > 1 ? 'Concepten verwijderen?' : 'Concept verwijderen?'}
+              </DialogTitle>
+              <DialogDescription>
+                {deleteConfirm.count > 1
+                  ? `Weet je zeker dat je ${deleteConfirm.count} concepten en hun relaties wilt verwijderen? Dit kan niet ongedaan worden gemaakt.`
+                  : 'Weet je zeker dat je dit concept en zijn relaties wilt verwijderen? Dit kan niet ongedaan worden gemaakt.'}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => resolveDeleteConfirm(false)}
+                data-testid="delete-cancel-button"
+              >
+                Annuleren
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => resolveDeleteConfirm(true)}
+                data-testid="delete-confirm-button"
+              >
+                Verwijderen
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

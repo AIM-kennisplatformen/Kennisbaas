@@ -89,6 +89,8 @@ When('I clean up the layout from the toolbar', async ({ page }) => {
 When('I delete the current central node from the context menu', async ({ graphPage, page }) => {
   const id = await rightClickCurrentCcn(graphPage);
   await page.getByTestId('context-menu-delete-concept').click();
+  // #32: node deletion now asks for confirmation; accept it.
+  await page.getByTestId('delete-confirm-button').click();
   await expect
     .poll(
       () =>
