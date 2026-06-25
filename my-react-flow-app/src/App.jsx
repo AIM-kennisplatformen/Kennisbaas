@@ -336,6 +336,13 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   // selects multiple nodes at once), selection should NOT trigger CCN.
   const shiftKeyRef = useRef(false);
 
+  // True while the user is dragging a marquee selection box. React Flow adds
+  // nodes to the selection one change-batch at a time as the box grows, so each
+  // batch looks like a single new selection; without this flag onNodesChange
+  // would treat every step as a fresh single click and collapse the marquee to
+  // one node (#17 AC-4).
+  const boxSelectingRef = useRef(false);
+
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
   const graphEdges = useAtomValue(edgesDataAtom);
@@ -691,7 +698,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         // Multi-select detection: shift key held OR selection-box selecting
         // multiple nodes in one batch. In either case CCN must NOT activate
         // and we must NOT force single-selection.
-        const isMultiSelect = shiftKeyRef.current || newSelections.length > 1;
+        const isMultiSelect = shiftKeyRef.current || boxSelectingRef.current || newSelections.length > 1;
         
         // Detect node selection — delay CCN activation to allow double-click
         // to cancel it and enter inline-edit mode instead.
@@ -1509,7 +1516,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     if (resolve) resolve(confirmed);
   }, []);
 
-  // Confirm handler for the dialog's "Verwijderen" button: persist the opt-out
+  // Confirm handler for the dialog's "Delete" button: persist the opt-out
   // first (if checked) so future deletions skip the dialog, then proceed.
   const handleConfirmDelete = useCallback(() => {
     if (dontAskAgain) {
@@ -1890,6 +1897,22 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
 
   // Story 031 (AC-4): clicking empty canvas clears the CCN and imperatively
   // navigates to `/team/:slug`, making the clear action its own history entry.
+  // Marquee selection lifecycle (#17 AC-4): flag the box drag so onNodesChange
+  // treats the incremental per-node selection changes as a multi-select and
+  // never collapses them to a single node or activates the CCN.
+  const onSelectionStart = useCallback(() => {
+    boxSelectingRef.current = true;
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
+    }
+  }, []);
+
+  const onSelectionEnd = useCallback(() => {
+    boxSelectingRef.current = false;
+  }, []);
+
   const onPaneClick = useCallback(() => {
     if (pendingSelectionTimerRef.current) {
       clearTimeout(pendingSelectionTimerRef.current);
@@ -2173,6 +2196,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           onNodeDoubleClick={onNodeDoubleClick}
           onEdgeDoubleClick={onEdgeDoubleClick}
           onPaneClick={onPaneClick}
+          onSelectionStart={onSelectionStart}
+          onSelectionEnd={onSelectionEnd}
           onPaneContextMenu={onPaneContextMenu}
           onNodeContextMenu={onNodeContextMenu}
           onEdgeContextMenu={onEdgeContextMenu}
@@ -2247,12 +2272,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           >
             <DialogHeader>
               <DialogTitle>
-                {deleteConfirm.count > 1 ? 'Concepten verwijderen?' : 'Concept verwijderen?'}
+                {deleteConfirm.count > 1 ? 'Delete concepts?' : 'Delete concept?'}
               </DialogTitle>
               <DialogDescription>
                 {deleteConfirm.count > 1
-                  ? `Weet je zeker dat je ${deleteConfirm.count} concepten en hun relaties wilt verwijderen? Dit kan niet ongedaan worden gemaakt.`
-                  : 'Weet je zeker dat je dit concept en zijn relaties wilt verwijderen? Dit kan niet ongedaan worden gemaakt.'}
+                  ? `Are you sure you want to delete ${deleteConfirm.count} concepts and their relations? This cannot be undone.`
+                  : 'Are you sure you want to delete this concept and its relations? This cannot be undone.'}
               </DialogDescription>
             </DialogHeader>
             <div className="flex items-center gap-2">
@@ -2266,7 +2291,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
                 htmlFor="delete-dont-ask"
                 className="text-sm font-normal text-muted-foreground"
               >
-                Niet meer vragen
+                Don&apos;t ask again
               </Label>
             </div>
             <DialogFooter>
@@ -2275,14 +2300,14 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
                 onClick={() => resolveDeleteConfirm(false)}
                 data-testid="delete-cancel-button"
               >
-                Annuleren
+                Cancel
               </Button>
               <Button
                 variant="destructive"
                 onClick={handleConfirmDelete}
                 data-testid="delete-confirm-button"
               >
-                Verwijderen
+                Delete
               </Button>
             </DialogFooter>
           </DialogContent>
