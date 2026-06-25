@@ -87,12 +87,31 @@ class TypeDBService:
 
     def ensure_database(self, team_slug: str) -> str:
         db_name = self.config.database_name(team_slug)
+        return self.ensure_named_database(db_name)
+
+    def ensure_named_database(self, db_name: str) -> str:
+        """Create ``db_name`` if it does not already exist; return its name.
+
+        Used both for per-team graph databases (via ``ensure_database``) and
+        for fixed-name databases such as the global users registry.
+        """
+
         driver = self._get_driver()
         try:
             driver.databases.get(db_name)
         except Exception:
             driver.databases.create(db_name)
         return db_name
+
+    def drop_database(self, db_name: str) -> None:
+        """Delete ``db_name`` if it exists. Used by the test-only reset path."""
+
+        driver = self._get_driver()
+        try:
+            database = driver.databases.get(db_name)
+        except Exception:
+            return
+        database.delete()
 
 
 typedb_service = TypeDBService()

@@ -47,9 +47,14 @@ export class GraphPage {
   }
 
   async authenticateIfNeeded(displayName: string, teamName: string, schemaName = 'music'): Promise<void> {
-    const authScreen = this.page.getByTestId('auth-screen');
     await this.page.waitForLoadState('domcontentloaded');
 
+    // Issue #82: a real email/password login (Stage 1) now gates the app. If the
+    // login screen is showing, sign in as the bootstrap admin first, then the
+    // team-entry screen (Stage 2) appears.
+    await this.loginIfNeeded();
+
+    const authScreen = this.page.getByTestId('auth-screen');
     const authVisible = await authScreen.isVisible().catch(() => false);
     if (!authVisible) {
       return;
@@ -65,6 +70,41 @@ export class GraphPage {
     }
 
     await this.page.getByTestId('auth-submit-button').click();
+  }
+
+  /**
+   * Sign in with the bootstrap admin credentials if the Stage-1 login screen is
+   * visible (issue #82). No-op when already authenticated.
+   *
+   * Navigating to /team/:slug while logged out triggers a client-side redirect
+   * to /login. To avoid racing that redirect, wait briefly for EITHER the login
+   * screen or the team-entry/graph UI to settle before deciding.
+   */
+  async loginIfNeeded(): Promise<void> {
+    const email = process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@example.com';
+    const password = process.env.BOOTSTRAP_ADMIN_PASSWORD || 'change-me-admin';
+
+    const loginScreen = this.page.getByTestId('login-screen');
+
+    // Wait until the login screen, the team-entry screen, or the graph canvas
+    // is present, so a mid-redirect check doesn't falsely conclude "no login".
+    await this.page
+      .locator(
+        '[data-testid="login-screen"], [data-testid="auth-screen"], .react-flow',
+      )
+      .first()
+      .waitFor({ state: 'visible', timeout: 15000 })
+      .catch(() => undefined);
+
+    const loginVisible = await loginScreen.isVisible().catch(() => false);
+    if (!loginVisible) {
+      return;
+    }
+
+    await this.page.getByTestId('login-email-input').fill(email);
+    await this.page.getByTestId('login-password-input').fill(password);
+    await this.page.getByTestId('login-submit-button').click();
+    await loginScreen.waitFor({ state: 'hidden' }).catch(() => undefined);
   }
 
   /**

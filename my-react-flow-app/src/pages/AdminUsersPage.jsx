@@ -1,0 +1,298 @@
+import { useCallback, useEffect, useState } from 'react';
+
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Checkbox } from '../components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import { authedFetch, authedJson } from '../utils/apiClient';
+
+/**
+ * Admin users-registry management screen (issue #82). Gated on the admin claim
+ * by the route in App.jsx; the backend independently enforces admin on every
+ * /admin/users call (AC-16).
+ */
+export function AdminUsersPage({ onClose }) {
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createEmail, setCreateEmail] = useState('');
+  const [createName, setCreateName] = useState('');
+  const [createPassword, setCreatePassword] = useState('');
+  const [createIsAdmin, setCreateIsAdmin] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const loadUsers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await authedJson('/admin/users');
+      setUsers(Array.isArray(data) ? data : []);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Failed to load users.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
+
+  const handleCreate = useCallback(async () => {
+    setBusy(true);
+    try {
+      const response = await authedFetch('/admin/users', {
+        method: 'POST',
+        json: {
+          email: createEmail,
+          name: createName,
+          password: createPassword,
+          is_admin: createIsAdmin,
+        },
+      });
+      if (!response.ok) {
+        let detail = `Failed to create user (${response.status}).`;
+        try {
+          const data = await response.json();
+          if (data && typeof data.detail === 'string') {
+            detail = data.detail;
+          }
+        } catch {
+          /* keep default */
+        }
+        setError(detail);
+        return;
+      }
+      setCreateOpen(false);
+      setCreateEmail('');
+      setCreateName('');
+      setCreatePassword('');
+      setCreateIsAdmin(false);
+      setError('');
+      await loadUsers();
+    } finally {
+      setBusy(false);
+    }
+  }, [createEmail, createName, createPassword, createIsAdmin, loadUsers]);
+
+  const handleToggleAdmin = useCallback(
+    async (user) => {
+      const response = await authedFetch(`/admin/users/${encodeURIComponent(user.user_id)}`, {
+        method: 'PATCH',
+        json: { is_admin: !user.is_admin },
+      });
+      if (!response.ok) {
+        let detail = `Failed to update user (${response.status}).`;
+        try {
+          const data = await response.json();
+          if (data && typeof data.detail === 'string') {
+            detail = data.detail;
+          }
+        } catch {
+          /* keep default */
+        }
+        setError(detail);
+        return;
+      }
+      setError('');
+      await loadUsers();
+    },
+    [loadUsers],
+  );
+
+  const handleDelete = useCallback(
+    async (user) => {
+      const response = await authedFetch(`/admin/users/${encodeURIComponent(user.user_id)}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) {
+        let detail = `Failed to delete user (${response.status}).`;
+        try {
+          const data = await response.json();
+          if (data && typeof data.detail === 'string') {
+            detail = data.detail;
+          }
+        } catch {
+          /* keep default */
+        }
+        setError(detail);
+        return;
+      }
+      setError('');
+      await loadUsers();
+    },
+    [loadUsers],
+  );
+
+  return (
+    <div className="min-h-screen bg-[#f3efe8] p-6" data-testid="admin-screen">
+      <div className="mx-auto max-w-3xl space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold text-stone-800">User administration</h1>
+            <p className="text-sm text-stone-500">Manage accounts across the application.</p>
+          </div>
+          <div className="flex gap-2">
+            <Button data-testid="admin-create-user-button" onClick={() => setCreateOpen(true)}>
+              Add user
+            </Button>
+            {onClose ? (
+              <Button variant="outline" data-testid="admin-close-button" onClick={onClose}>
+                Close
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        {error ? (
+          <div
+            data-testid="admin-error-message"
+            role="alert"
+            className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
+          >
+            {error}
+          </div>
+        ) : null}
+
+        <div className="overflow-hidden rounded-xl border border-[#ddd5c8] bg-[#f7f3ed]">
+          <table className="w-full text-left text-sm" data-testid="admin-users-table">
+            <thead className="border-b border-[#ddd5c8] text-stone-500">
+              <tr>
+                <th className="px-4 py-3 font-medium">Email</th>
+                <th className="px-4 py-3 font-medium">Name</th>
+                <th className="px-4 py-3 font-medium">Admin</th>
+                <th className="px-4 py-3 font-medium text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td className="px-4 py-3 text-stone-400" colSpan={4}>
+                    Loading…
+                  </td>
+                </tr>
+              ) : (
+                users.map((user) => (
+                  <tr
+                    key={user.user_id}
+                    className="border-b border-[#e6dfd3] last:border-0"
+                    data-testid={`admin-user-row-${user.email}`}
+                  >
+                    <td className="px-4 py-3 text-stone-800">{user.email}</td>
+                    <td className="px-4 py-3 text-stone-600">{user.name}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        data-testid={`admin-user-admin-flag-${user.email}`}
+                        data-admin={user.is_admin ? 'true' : 'false'}
+                        className={
+                          user.is_admin
+                            ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-700'
+                            : 'rounded-full bg-stone-200 px-2 py-0.5 text-xs text-stone-600'
+                        }
+                      >
+                        {user.is_admin ? 'Admin' : 'Member'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          data-testid={`admin-toggle-admin-${user.email}`}
+                          onClick={() => handleToggleAdmin(user)}
+                        >
+                          {user.is_admin ? 'Revoke admin' : 'Make admin'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          data-testid={`admin-delete-user-${user.email}`}
+                          onClick={() => handleDelete(user)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add a user</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-stone-600" htmlFor="admin-create-email-input">
+                Email
+              </label>
+              <Input
+                id="admin-create-email-input"
+                data-testid="admin-create-email-input"
+                type="email"
+                value={createEmail}
+                onChange={(event) => setCreateEmail(event.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-stone-600" htmlFor="admin-create-name-input">
+                Name
+              </label>
+              <Input
+                id="admin-create-name-input"
+                data-testid="admin-create-name-input"
+                value={createName}
+                onChange={(event) => setCreateName(event.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <label
+                className="text-sm font-medium text-stone-600"
+                htmlFor="admin-create-password-input"
+              >
+                Initial password
+              </label>
+              <Input
+                id="admin-create-password-input"
+                data-testid="admin-create-password-input"
+                type="password"
+                value={createPassword}
+                onChange={(event) => setCreatePassword(event.target.value)}
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm text-stone-600">
+              <Checkbox
+                data-testid="admin-create-admin-checkbox"
+                checked={createIsAdmin}
+                onCheckedChange={(checked) => setCreateIsAdmin(checked === true)}
+              />
+              Grant admin rights
+            </label>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              data-testid="admin-create-submit"
+              disabled={busy}
+              onClick={handleCreate}
+            >
+              {busy ? 'Creating…' : 'Create user'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, status
@@ -7,13 +8,33 @@ from fastapi.responses import JSONResponse
 from app.config import get_settings
 
 from app.routers import graph_v2
+from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
 from app.routers.schema import router as schema_router
 from app.services.typedb import typedb_service
+from app.services.user_registry import user_registry_service
+
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # First-admin bootstrap (AC-7): ensure the users-registry database/schema
+    # exist and create the env-configured admin when the registry is empty.
+    # TypeDB may not be reachable yet at startup, so failures are logged and the
+    # registry is lazily ensured again on the first auth call.
+    try:
+        user_registry_service.ensure_registry()
+        created = user_registry_service.bootstrap_first_admin()
+        if created is not None:
+            logger.info("Bootstrapped first admin account: %s", created.email)
+    except Exception:  # noqa: BLE001 - startup must not crash if TypeDB is cold
+        logger.warning(
+            "Users registry bootstrap deferred (TypeDB not ready); will retry lazily.",
+            exc_info=True,
+        )
+
     yield
     typedb_service.close()
 
@@ -62,5 +83,6 @@ def typedb_health_check():
     )
 
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
+app.include_router(admin_router, prefix="/admin", tags=["admin"])
 app.include_router(schema_router)
 app.include_router(graph_v2.router, tags=["graph-v2"])

@@ -1,0 +1,303 @@
+"""TypeDB-backed users registry service (issue #82).
+
+Mirrors the shape of ``team_registry`` (get / require / ensure helpers and a
+module-level singleton) but persists ``User`` entities in a dedicated TypeDB
+database instead of an on-disk JSON file.
+
+Each public method opens a short-lived ``Database`` connection via the
+type-bridge context manager — the same per-operation connection pattern used by
+``get_team_db`` / ``GraphService`` elsewhere in the backend.
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from threading import Lock
+
+from type_bridge import Database
+
+from app.config import get_settings
+from app.models.auth_registry import (
+    EmailVerified,
+    IsAdmin,
+    PasswordHash,
+    User,
+    UserEmail,
+    UserId,
+    UserName,
+    register_auth_schema,
+)
+from app.services.typedb import typedb_service
+from app.utils.passwords import hash_password, verify_password
+
+
+@dataclass(frozen=True)
+class UserRecord:
+    user_id: str
+    email: str
+    name: str
+    is_admin: bool
+    email_verified: bool
+
+    def to_public_dict(self) -> dict[str, object]:
+        """Serialize WITHOUT the password hash (never exposed via the API)."""
+
+        return {
+            "user_id": self.user_id,
+            "email": self.email,
+            "name": self.name,
+            "is_admin": self.is_admin,
+            "email_verified": self.email_verified,
+        }
+
+
+class DuplicateEmailError(ValueError):
+    """Raised when an email collides with an existing account (AC-13)."""
+
+
+class LastAdminError(ValueError):
+    """Raised when an action would leave the registry with no admin (AC-12)."""
+
+
+class UserNotFoundError(LookupError):
+    """Raised when a user cannot be located by id or email."""
+
+
+def normalize_email(value: str) -> str:
+    """Lower-case + trim so uniqueness is case-insensitive (AC-13)."""
+
+    return (value or "").strip().lower()
+
+
+class UserRegistryService:
+    def __init__(self) -> None:
+        self._lock = Lock()
+
+    # ── Connection helper ────────────────────────────────────────
+
+    def _address(self) -> str:
+        return f"{typedb_service.config.host}:{typedb_service.config.port}"
+
+    def _db_name(self) -> str:
+        return get_settings().registry_database_name
+
+    def ensure_registry(self) -> None:
+        """Ensure the registry database exists and its schema is synced."""
+
+        db_name = typedb_service.ensure_named_database(self._db_name())
+        with Database(address=self._address(), database=db_name) as db:
+            register_auth_schema(db)
+
+    # ── Serialization ────────────────────────────────────────────
+
+    @staticmethod
+    def _to_record(user: User) -> UserRecord:
+        return UserRecord(
+            user_id=user.user_id.value,
+            email=user.email.value,
+            name=user.name.value,
+            is_admin=bool(user.is_admin.value),
+            email_verified=bool(user.email_verified.value),
+        )
+
+    def _open(self) -> Database:
+        return Database(address=self._address(), database=self._db_name())
+
+    @staticmethod
+    def _get_by_email(db, email: str) -> User | None:
+        return User.manager(db).filter(email=UserEmail(email)).first()
+
+    @staticmethod
+    def _get_by_id(db, user_id: str) -> User | None:
+        return User.manager(db).filter(user_id=UserId(user_id)).first()
+
+    @staticmethod
+    def _count_admins(db) -> int:
+        return sum(1 for user in User.manager(db).all() if bool(user.is_admin.value))
+
+    # ── Reads ────────────────────────────────────────────────────
+
+    def list_users(self) -> list[UserRecord]:
+        self.ensure_registry()
+        with self._open() as db:
+            return [self._to_record(user) for user in User.manager(db).all()]
+
+    def get_user_by_email(self, email: str) -> UserRecord | None:
+        normalized = normalize_email(email)
+        if not normalized:
+            return None
+        self.ensure_registry()
+        with self._open() as db:
+            user = self._get_by_email(db, normalized)
+            return self._to_record(user) if user is not None else None
+
+    def get_user_by_id(self, user_id: str) -> UserRecord | None:
+        if not user_id:
+            return None
+        self.ensure_registry()
+        with self._open() as db:
+            user = self._get_by_id(db, user_id)
+            return self._to_record(user) if user is not None else None
+
+    def count_users(self) -> int:
+        self.ensure_registry()
+        with self._open() as db:
+            return len(User.manager(db).all())
+
+    # ── Authentication ───────────────────────────────────────────
+
+    def authenticate(self, email: str, password: str) -> UserRecord | None:
+        """Return the user record iff the credentials are valid, else None."""
+
+        normalized = normalize_email(email)
+        if not normalized or not password:
+            return None
+        self.ensure_registry()
+        with self._open() as db:
+            user = self._get_by_email(db, normalized)
+            if user is None:
+                return None
+            if not verify_password(password, user.password_hash.value):
+                return None
+            return self._to_record(user)
+
+    # ── Writes ───────────────────────────────────────────────────
+
+    def create_user(
+        self,
+        email: str,
+        password: str,
+        name: str,
+        is_admin: bool = False,
+        email_verified: bool = False,
+    ) -> UserRecord:
+        normalized_email = normalize_email(email)
+        if not normalized_email:
+            raise ValueError("Email is required.")
+        if not password:
+            raise ValueError("Password is required.")
+        if not name or not name.strip():
+            raise ValueError("Name is required.")
+
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                if self._get_by_email(db, normalized_email) is not None:
+                    raise DuplicateEmailError(
+                        f"A user with email '{normalized_email}' already exists."
+                    )
+
+                user = User(
+                    user_id=UserId(str(uuid.uuid4())),
+                    email=UserEmail(normalized_email),
+                    name=UserName(name.strip()),
+                    password_hash=PasswordHash(hash_password(password)),
+                    is_admin=IsAdmin(bool(is_admin)),
+                    email_verified=EmailVerified(bool(email_verified)),
+                )
+                User.manager(db).put(user)
+                stored = self._get_by_email(db, normalized_email)
+                if stored is None:
+                    raise RuntimeError("User creation failed to persist.")
+                return self._to_record(stored)
+
+    def set_admin_flag(self, user_id: str, is_admin: bool) -> UserRecord:
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                user = self._get_by_id(db, user_id)
+                if user is None:
+                    raise UserNotFoundError(f"User '{user_id}' was not found.")
+
+                # Last-admin protection: refuse to demote the final admin (AC-12).
+                if not is_admin and bool(user.is_admin.value):
+                    if self._count_admins(db) <= 1:
+                        raise LastAdminError(
+                            "Cannot remove admin rights from the last remaining admin."
+                        )
+
+                user.is_admin = IsAdmin(bool(is_admin))
+                User.manager(db).update(user)
+                refreshed = self._get_by_id(db, user_id)
+                return self._to_record(refreshed)  # type: ignore[arg-type]
+
+    def set_email_verified(self, user_id: str, verified: bool = True) -> UserRecord:
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                user = self._get_by_id(db, user_id)
+                if user is None:
+                    raise UserNotFoundError(f"User '{user_id}' was not found.")
+                user.email_verified = EmailVerified(bool(verified))
+                User.manager(db).update(user)
+                refreshed = self._get_by_id(db, user_id)
+                return self._to_record(refreshed)  # type: ignore[arg-type]
+
+    def set_password(self, user_id: str, new_password: str) -> None:
+        if not new_password:
+            raise ValueError("New password is required.")
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                user = self._get_by_id(db, user_id)
+                if user is None:
+                    raise UserNotFoundError(f"User '{user_id}' was not found.")
+                user.password_hash = PasswordHash(hash_password(new_password))
+                User.manager(db).update(user)
+
+    def delete_user(self, user_id: str) -> None:
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                user = self._get_by_id(db, user_id)
+                if user is None:
+                    raise UserNotFoundError(f"User '{user_id}' was not found.")
+
+                # Last-admin protection: refuse to delete the final admin (AC-12).
+                if bool(user.is_admin.value) and self._count_admins(db) <= 1:
+                    raise LastAdminError("Cannot delete the last remaining admin.")
+
+                User.manager(db).delete(user)
+
+    # ── Bootstrap + test reset ───────────────────────────────────
+
+    def bootstrap_first_admin(self) -> UserRecord | None:
+        """Create the first admin from env config when the registry is empty.
+
+        Returns the created record, or None when users already exist (AC-7).
+        """
+
+        settings = get_settings()
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                if len(User.manager(db).all()) > 0:
+                    return None
+                email = normalize_email(settings.bootstrap_admin_email)
+                user = User(
+                    user_id=UserId(str(uuid.uuid4())),
+                    email=UserEmail(email),
+                    name=UserName(settings.bootstrap_admin_name.strip() or "Admin"),
+                    password_hash=PasswordHash(
+                        hash_password(settings.bootstrap_admin_password)
+                    ),
+                    is_admin=IsAdmin(True),
+                    email_verified=EmailVerified(True),
+                )
+                User.manager(db).put(user)
+                stored = self._get_by_email(db, email)
+                return self._to_record(stored) if stored is not None else None
+
+    def reset_to_bootstrap_admin(self) -> None:
+        """Test-only: drop and recreate the registry with only the admin.
+
+        Guarded by the caller (``Settings.allow_test_reset``).
+        """
+
+        with self._lock:
+            typedb_service.drop_database(self._db_name())
+        self.bootstrap_first_admin()
+
+
+user_registry_service = UserRegistryService()

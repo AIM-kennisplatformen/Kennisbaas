@@ -79,7 +79,7 @@ scenario, traceable to `../../user-stories/`.
 | `@wiki` | Wiki rich-text editor. |
 | `@collaboration` / `@sync` | Real-time multi-user sync. |
 | `@presence` | Presence awareness (avatars, carets). |
-| `@auth` | Authentication. |
+| `@auth` | Authentication. `@user-auth` (email/password login) and `@admin` (users-registry management) are the issue #82 surface; both are `@serial` because they share the single global users-registry database, which the Background resets via `POST /auth/test-reset`. |
 | `@api` / `@persistence` / `@typedb` | Backend graph API / persistence / TypeDB storage. |
 | `@schema-migrations` | Schema field defaults & cross-layer flow. |
 | `@connectable-handles`, `@layout-cleanup`, `@ui`, `@routing`, `@isolation`, `@edge-case` | Narrower domain markers. |

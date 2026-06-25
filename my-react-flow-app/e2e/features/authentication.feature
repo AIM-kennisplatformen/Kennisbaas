@@ -1,12 +1,18 @@
-@auth
-Feature: Lightweight JWT authentication
+@auth @serial
+Feature: Team-entry session (post-login team token)
 
-  As a collaborator
-  I want lightweight identity before entering a team graph
-  So that presence and authorship can rely on a canonical session identity
+  As a collaborator who has already authenticated
+  I want lightweight team identity before entering a team graph
+  So that presence and authorship can rely on a canonical team session identity
+
+  # Issue #82: a real email/password login (Stage 1) now gates the app. These
+  # scenarios cover the team-entry screen (Stage 2), so the Background first
+  # signs in as the bootstrap admin to get past Stage 1.
 
   Background:
-    Given auth storage is cleared for the test browser
+    Given the users registry is reset to the bootstrap admin
+    And auth storage is cleared for the test browser
+    And the account is signed in as the bootstrap admin
 
   # AC: p4-1
   @smoke

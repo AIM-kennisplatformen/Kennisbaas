@@ -1,0 +1,82 @@
+@auth @admin @serial
+Feature: Admin users registry management
+
+  As an application admin
+  I want to manage user accounts from an admin screen
+  So that identities can be administered across the whole application
+
+  # The users registry is a single global TypeDB database, so these scenarios
+  # share backend state and must run serially. The Background resets the
+  # registry to a known state (bootstrap admin + one non-admin member) and
+  # logs in as the admin unless a scenario states otherwise.
+
+  Background:
+    Given the users registry is reset to the bootstrap admin
+    And a registered user "member@example.com" with password "Sup3rSecret!" and name "Mona Member" exists
+    And auth storage is cleared for the test browser
+
+  # AC: 82-7
+  @smoke
+  Scenario: The bootstrap admin can reach the admin screen
+    Given the user has logged in as the bootstrap admin
+    When the user opens the admin screen
+    Then the admin users screen should be visible
+    And the admin users list should include "member@example.com"
+
+  # AC: 82-8
+  Scenario: An admin sees users with their email and admin flag
+    Given the user has logged in as the bootstrap admin
+    When the user opens the admin screen
+    Then the admin users list should include "member@example.com" with admin flag "false"
+    And the admin users list should include the bootstrap admin with admin flag "true"
+
+  # AC: 82-9
+  Scenario: An admin creates a user who can then log in
+    Given the user has logged in as the bootstrap admin
+    And the admin screen is open
+    When they create a user with email "newbie@example.com" name "New Bie" and password "Welcome123!"
+    Then the admin users list should include "newbie@example.com"
+    And login with email "newbie@example.com" and password "Welcome123!" should succeed
+
+  # AC: 82-10
+  Scenario: An admin grants admin rights by toggling the admin flag
+    Given the user has logged in as the bootstrap admin
+    And the admin screen is open
+    When they toggle the admin flag for "member@example.com"
+    Then the admin users list should include "member@example.com" with admin flag "true"
+
+  # AC: 82-11
+  Scenario: An admin deletes a user, who can no longer log in
+    Given the user has logged in as the bootstrap admin
+    And the admin screen is open
+    When they delete the user "member@example.com"
+    Then the admin users list should not include "member@example.com"
+    And login with email "member@example.com" and password "Sup3rSecret!" should be rejected
+
+  # AC: 82-12
+  Scenario: The last remaining admin cannot be deleted or demoted
+    Given the user has logged in as the bootstrap admin
+    And the admin screen is open
+    When they attempt to delete the bootstrap admin
+    Then the action should be refused with a last-admin error
+    When they attempt to remove the admin flag from the bootstrap admin
+    Then the action should be refused with a last-admin error
+
+  # AC: 82-13
+  Scenario: Email addresses are unique and compared case-insensitively
+    Given the user has logged in as the bootstrap admin
+    And the admin screen is open
+    When they create a user with email "MEMBER@Example.com" name "Dup Licate" and password "Welcome123!"
+    Then the user creation should be refused as a duplicate email
+
+  # AC: 82-16
+  Scenario: A non-admin cannot reach the admin screen
+    Given the user has logged in with email "member@example.com" and password "Sup3rSecret!"
+    When the user opens the admin screen
+    Then access to the admin screen should be denied
+
+  # AC: 82-16
+  Scenario: The admin API rejects non-admin callers
+    Given the user has logged in with email "member@example.com" and password "Sup3rSecret!"
+    When the admin users API is called with the current user token
+    Then the admin API response status should be 403

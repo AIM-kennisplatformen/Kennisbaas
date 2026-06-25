@@ -45,12 +45,33 @@ async function getStorageSnapshot(page: Page) {
   });
 }
 
+const BOOTSTRAP_ADMIN_EMAIL = process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@example.com';
+const BOOTSTRAP_ADMIN_PASSWORD = process.env.BOOTSTRAP_ADMIN_PASSWORD || 'change-me-admin';
+
+/**
+ * Issue #82: a real email/password login (Stage 1) now gates the app. When the
+ * login screen is showing, sign in as the bootstrap admin so the team-entry
+ * screen (Stage 2) appears. No-op when already past Stage 1.
+ */
+async function loginStage1IfNeeded(page: Page): Promise<void> {
+  const loginScreen = page.getByTestId('login-screen');
+  const visible = await loginScreen.isVisible().catch(() => false);
+  if (!visible) {
+    return;
+  }
+  await page.getByTestId('login-email-input').fill(BOOTSTRAP_ADMIN_EMAIL);
+  await page.getByTestId('login-password-input').fill(BOOTSTRAP_ADMIN_PASSWORD);
+  await page.getByTestId('login-submit-button').click();
+  await loginScreen.waitFor({ state: 'hidden' }).catch(() => undefined);
+}
+
 async function fillAndSubmitAuthForm(
   page: Page,
   displayName: string,
   teamName: string,
   options: { schemaName?: string } = {},
 ): Promise<void> {
+  await loginStage1IfNeeded(page);
   await expect(page.getByTestId('auth-screen')).toBeVisible();
   await page.getByTestId('auth-name-input').fill(resolvePlaceholder(displayName));
   await page.getByTestId('auth-team-input').fill(resolvePlaceholder(teamName));
@@ -121,8 +142,20 @@ When('they submit the login form with display name {string} and team {string}', 
   });
 });
 
+Given('the account is signed in as the bootstrap admin', async ({ page }) => {
+  // Establish the Stage-1 user identity token so the team-entry screen is the
+  // first thing the team scenarios encounter. Logs in via the real backend.
+  await page.goto('/login');
+  await page.getByTestId('login-email-input').fill(BOOTSTRAP_ADMIN_EMAIL);
+  await page.getByTestId('login-password-input').fill(BOOTSTRAP_ADMIN_PASSWORD);
+  await page.getByTestId('login-submit-button').click();
+  await page.getByTestId('login-screen').waitFor({ state: 'hidden' }).catch(() => undefined);
+});
+
 Given('the login API will fail once with status {int}', async ({ page }, statusCode: number) => {
-  await page.route('**/auth/login', async (route) => {
+  // The team-entry screen posts to /auth/team-login (issue #82 renamed the old
+  // single-stage /auth/login to /auth/team-login).
+  await page.route('**/auth/team-login', async (route) => {
     await route.fulfill({
       status: statusCode,
       contentType: 'application/json',

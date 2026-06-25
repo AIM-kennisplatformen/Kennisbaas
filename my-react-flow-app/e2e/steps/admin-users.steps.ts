@@ -1,0 +1,160 @@
+import { expect, request as playwrightRequest } from '@playwright/test';
+import { Given, When, Then } from '../fixtures/test';
+import {
+  BACKEND_URL,
+  BOOTSTRAP_ADMIN_EMAIL,
+  BOOTSTRAP_ADMIN_PASSWORD,
+  getUserToken,
+  submitLoginForm,
+} from './user-authentication.steps';
+
+/**
+ * Step definitions for the admin users registry management screen (issue #82).
+ *
+ * The admin screen lives at `/admin`, gated on the `is_admin` JWT claim both in
+ * the UI and at the API layer. Testids used:
+ *   admin-screen, admin-users-table, admin-user-row-<email>,
+ *   admin-user-admin-flag-<email>, admin-create-user-button,
+ *   admin-create-email-input / -name-input / -password-input / -admin-checkbox /
+ *   -submit, admin-toggle-admin-<email>, admin-delete-user-<email>,
+ *   admin-error-message, admin-access-denied.
+ */
+
+// ── Givens ──────────────────────────────────────────────────────
+
+Given('the user has logged in as the bootstrap admin', async ({ page }) => {
+  await page.goto('/login');
+  await submitLoginForm(page, BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD);
+  await expect(page.getByTestId('login-screen')).toHaveCount(0);
+});
+
+When('the user opens the admin screen', async ({ page }) => {
+  await page.goto('/admin');
+});
+
+Given('the admin screen is open', async ({ page }) => {
+  await page.goto('/admin');
+  await expect(page.getByTestId('admin-screen')).toBeVisible({ timeout: 15000 });
+});
+
+// ── Whens ───────────────────────────────────────────────────────
+
+When(
+  'they create a user with email {string} name {string} and password {string}',
+  async ({ page }, email: string, name: string, password: string) => {
+    await page.getByTestId('admin-create-user-button').click();
+    await page.getByTestId('admin-create-email-input').fill(email);
+    await page.getByTestId('admin-create-name-input').fill(name);
+    await page.getByTestId('admin-create-password-input').fill(password);
+    await page.getByTestId('admin-create-submit').click();
+  },
+);
+
+When('they toggle the admin flag for {string}', async ({ page }, email: string) => {
+  await page.getByTestId(`admin-toggle-admin-${email}`).click();
+});
+
+When('they delete the user {string}', async ({ page }, email: string) => {
+  await page.getByTestId(`admin-delete-user-${email}`).click();
+  // Confirm if a confirmation dialog is shown.
+  const confirm = page.getByTestId('admin-delete-confirm');
+  if (await confirm.isVisible().catch(() => false)) {
+    await confirm.click();
+  }
+});
+
+When('they attempt to delete the bootstrap admin', async ({ page }) => {
+  await page.getByTestId(`admin-delete-user-${BOOTSTRAP_ADMIN_EMAIL}`).click();
+  const confirm = page.getByTestId('admin-delete-confirm');
+  if (await confirm.isVisible().catch(() => false)) {
+    await confirm.click();
+  }
+});
+
+When('they attempt to remove the admin flag from the bootstrap admin', async ({ page }) => {
+  await page.getByTestId(`admin-toggle-admin-${BOOTSTRAP_ADMIN_EMAIL}`).click();
+});
+
+When('the admin users API is called with the current user token', async ({ page }) => {
+  const token = await getUserToken(page);
+  const request = await playwrightRequest.newContext();
+  try {
+    const response = await request.get(`${BACKEND_URL}/admin/users`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    (page as unknown as { __lastAdminApiStatus?: number }).__lastAdminApiStatus =
+      response.status();
+  } finally {
+    await request.dispose();
+  }
+});
+
+// ── Thens ───────────────────────────────────────────────────────
+
+Then('the admin users screen should be visible', async ({ page }) => {
+  await expect(page.getByTestId('admin-screen')).toBeVisible({ timeout: 15000 });
+});
+
+Then('the admin users list should include {string}', async ({ page }, email: string) => {
+  await expect(page.getByTestId(`admin-user-row-${email}`)).toBeVisible();
+});
+
+Then('the admin users list should not include {string}', async ({ page }, email: string) => {
+  await expect(page.getByTestId(`admin-user-row-${email}`)).toHaveCount(0);
+});
+
+Then(
+  'the admin users list should include {string} with admin flag {string}',
+  async ({ page }, email: string, flag: string) => {
+    const row = page.getByTestId(`admin-user-row-${email}`);
+    await expect(row).toBeVisible();
+    await expect(page.getByTestId(`admin-user-admin-flag-${email}`)).toHaveAttribute(
+      'data-admin',
+      flag,
+    );
+  },
+);
+
+Then(
+  'the admin users list should include the bootstrap admin with admin flag {string}',
+  async ({ page }, flag: string) => {
+    await expect(page.getByTestId(`admin-user-admin-flag-${BOOTSTRAP_ADMIN_EMAIL}`)).toHaveAttribute(
+      'data-admin',
+      flag,
+    );
+  },
+);
+
+Then('the action should be refused with a last-admin error', async ({ page }) => {
+  const error = page.getByTestId('admin-error-message');
+  await expect(error).toBeVisible();
+  await expect(error).toContainText(/admin/i);
+  // The bootstrap admin must still be present and still an admin.
+  await expect(page.getByTestId(`admin-user-row-${BOOTSTRAP_ADMIN_EMAIL}`)).toBeVisible();
+  await expect(page.getByTestId(`admin-user-admin-flag-${BOOTSTRAP_ADMIN_EMAIL}`)).toHaveAttribute(
+    'data-admin',
+    'true',
+  );
+});
+
+Then('the user creation should be refused as a duplicate email', async ({ page }) => {
+  const error = page.getByTestId('admin-error-message');
+  await expect(error).toBeVisible();
+  await expect(error).toContainText(/email/i);
+});
+
+Then('access to the admin screen should be denied', async ({ page }) => {
+  // A non-admin must not see the admin table. Either an explicit denial element
+  // is shown, or they are redirected away from /admin.
+  const denied = page.getByTestId('admin-access-denied');
+  const adminTable = page.getByTestId('admin-users-table');
+  await expect(adminTable).toHaveCount(0);
+  const deniedVisible = await denied.isVisible().catch(() => false);
+  const redirected = !page.url().includes('/admin');
+  expect(deniedVisible || redirected).toBe(true);
+});
+
+Then('the admin API response status should be {int}', async ({ page }, expectedStatus: number) => {
+  const status = (page as unknown as { __lastAdminApiStatus?: number }).__lastAdminApiStatus;
+  expect(status).toBe(expectedStatus);
+});

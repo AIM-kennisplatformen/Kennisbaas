@@ -3,6 +3,10 @@ export const AUTH_USERNAME_STORAGE_KEY = 'kg.auth.username';
 export const AUTH_TEAM_STORAGE_KEY = 'kg.auth.teamSlug';
 export const AUTH_SCHEMA_STORAGE_KEY = 'kg.auth.schemaName';
 
+// Real user-identity token (issue #82). Stored in localStorage so the session
+// survives a tab reload (AC-4), distinct from the per-tab team token above.
+export const USER_TOKEN_STORAGE_KEY = 'kg.auth.userToken';
+
 function isBrowser() {
   return typeof window !== 'undefined';
 }
@@ -70,6 +74,75 @@ export function rememberAuthIdentity({ username, teamSlug, schemaName }) {
   window.localStorage.setItem(AUTH_USERNAME_STORAGE_KEY, username);
   window.localStorage.setItem(AUTH_TEAM_STORAGE_KEY, teamSlug);
   window.localStorage.setItem(AUTH_SCHEMA_STORAGE_KEY, schemaName || '');
+}
+
+// ── User-identity session (issue #82) ───────────────────────────
+
+export function getStoredUserToken() {
+  if (!isBrowser()) {
+    return null;
+  }
+  return window.localStorage.getItem(USER_TOKEN_STORAGE_KEY);
+}
+
+export function setStoredUserToken(token) {
+  if (!isBrowser()) {
+    return;
+  }
+  window.localStorage.setItem(USER_TOKEN_STORAGE_KEY, token);
+}
+
+export function clearStoredUserToken() {
+  if (!isBrowser()) {
+    return;
+  }
+  window.localStorage.removeItem(USER_TOKEN_STORAGE_KEY);
+}
+
+/**
+ * Returns true when a JWT is structurally a 3-segment token whose `exp` claim
+ * (if present) is still in the future. Used to treat expired tokens as logged
+ * out without a server round-trip (AC-6).
+ */
+export function isUserTokenValid(token) {
+  if (!token || token.split('.').length !== 3) {
+    return false;
+  }
+  const payload = decodeJwtPayload(token);
+  if (!payload) {
+    return false;
+  }
+  if (typeof payload.exp === 'number') {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    if (payload.exp <= nowSeconds) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Returns the authenticated user session ({ token, userId, email, name,
+ * isAdmin }) or null. Expired/structurally-invalid tokens are cleared and
+ * treated as no session.
+ */
+export function getStoredUserSession() {
+  const token = getStoredUserToken();
+  if (!token) {
+    return null;
+  }
+  if (!isUserTokenValid(token)) {
+    clearStoredUserToken();
+    return null;
+  }
+  const payload = decodeJwtPayload(token) || {};
+  return {
+    token,
+    userId: typeof payload.sub === 'string' ? payload.sub : '',
+    email: typeof payload.email === 'string' ? payload.email : '',
+    name: typeof payload.name === 'string' ? payload.name : '',
+    isAdmin: payload.is_admin === true,
+  };
 }
 
 export function getStoredAuthSession() {

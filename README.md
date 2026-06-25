@@ -59,6 +59,50 @@ docker compose up --build -d frontend
 
 > Note: `docker compose down -v` also removes the `typedb-data` volume, wiping persisted graph data. That is usually fine for local dev / E2E (the stack re-seeds), but use the targeted commands if you need to keep TypeDB data.
 
+## Authentication & the users registry
+
+Users authenticate with **email + password**. Accounts live in a dedicated
+TypeDB **users registry** database (`auth_registry_kb`); passwords are stored as
+salted **bcrypt** hashes, never plaintext. A user marked **admin** has
+application-wide rights and can manage all accounts from the `/admin` screen.
+
+The login flow is two-stage: a real email/password sign-in establishes the user
+identity (stored as a JWT in `localStorage`), then the existing team-entry screen
+selects a team/knowledge base.
+
+### First-admin bootstrap
+
+On startup, when the users registry is **empty**, the backend creates the first
+admin account from environment variables. Configure these on the `backend`
+service (defaults shown):
+
+| Env var | Default | Purpose |
+| --- | --- | --- |
+| `BOOTSTRAP_ADMIN_EMAIL` | `admin@example.com` | First admin's email |
+| `BOOTSTRAP_ADMIN_PASSWORD` | `change-me-admin` | First admin's password — **override in any real deployment** |
+| `BOOTSTRAP_ADMIN_NAME` | `Bootstrap Admin` | First admin's display name |
+| `REGISTRY_DATABASE_NAME` | `auth_registry_kb` | TypeDB database holding `User` records |
+| `ALLOW_TEST_RESET` | `false` | When `true`, exposes `POST /auth/test-reset` (E2E only — never enable in production) |
+
+For local dev and E2E, `docker-compose.override.yml` already sets these (and
+enables `ALLOW_TEST_RESET`). The base `docker-compose.yml` (demo/Dokploy) leaves
+them at the secure defaults, so reset is never exposed in deployments.
+
+After first boot you can sign in as the bootstrap admin, open `/admin`, and
+create additional users (and grant/revoke admin). The last remaining admin
+cannot be deleted or demoted.
+
+### Auth API summary
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `POST /auth/login` | — | Email + password → user identity JWT |
+| `GET /auth/me` | Bearer | Current user profile |
+| `POST /auth/change-password` | Bearer | Change own password (requires current password) |
+| `POST /auth/team-login` | — | Team-entry token (used by the team screen + Hocuspocus) |
+| `POST /auth/verify` | — | Verify a team/document token (Hocuspocus authorization) |
+| `GET/POST /admin/users`, `PATCH/DELETE /admin/users/{id}` | Bearer (admin) | User registry CRUD |
+
 ## Project Structure
 
 ### my-react-flow-app/

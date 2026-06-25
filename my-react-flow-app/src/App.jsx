@@ -33,6 +33,8 @@ import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsPr
 import { YjsContext, useYjs } from './contexts/YjsContext';
 import { useSchemaDiscovery } from './hooks/useSchemaDiscovery';
 import { AuthScreen } from './components/AuthScreen';
+import { LoginScreen } from './components/LoginScreen';
+import { AdminUsersPage } from './pages/AdminUsersPage';
 import { pickDistinctColor } from './utils/collaboratorColors';
 import { getDisplayTeamSlug, normalizeTeamSlug } from './utils/teamSlug';
 import {
@@ -41,7 +43,11 @@ import {
   getStoredAuthSession,
   rememberAuthIdentity,
   setStoredAuthToken,
+  clearStoredUserToken,
+  getStoredUserSession,
+  setStoredUserToken,
 } from './utils/authSession';
+import { loginWithEmailPassword } from './utils/apiClient';
 import {
   registerBuiltinCommands,
   useCommandDispatch,
@@ -2197,7 +2203,7 @@ async function loginWithBackend(displayName, teamName) {
     throw new Error('Team is required.');
   }
 
-  const response = await fetch(`${BACKEND_URL}/auth/login`, {
+  const response = await fetch(`${BACKEND_URL}/auth/team-login`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -2359,20 +2365,50 @@ function RootAuthPage() {
     }
   }, [navigate]);
 
+  const userSession = getStoredUserSession();
+
+  const handleAccountLogout = useCallback(() => {
+    clearStoredUserToken();
+    clearStoredAuthToken();
+    navigate('/login', { replace: true });
+  }, [navigate]);
+
   if (existingSession?.teamSlug && !forceTeamEntry) {
     return <Navigate to={`/team/${encodeURIComponent(existingSession.teamSlug)}`} replace />;
   }
 
   return (
-    <AuthScreen
-      initialDisplayName={remembered.username}
-      initialTeamName={remembered.teamSlug}
-      initialSchemaName={remembered.schemaName}
-      schemaOptions={schemaOptions}
-      submitting={submitting}
-      error={error}
-      onSubmit={handleSubmit}
-    />
+    <div className="relative">
+      <div className="absolute right-4 top-4 z-10 flex items-center gap-2">
+        {userSession?.isAdmin ? (
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="account-admin-link"
+            onClick={() => navigate('/admin')}
+          >
+            Admin
+          </Button>
+        ) : null}
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="account-logout-button"
+          onClick={handleAccountLogout}
+        >
+          Sign out
+        </Button>
+      </div>
+      <AuthScreen
+        initialDisplayName={remembered.username || userSession?.name || ''}
+        initialTeamName={remembered.teamSlug}
+        initialSchemaName={remembered.schemaName}
+        schemaOptions={schemaOptions}
+        submitting={submitting}
+        error={error}
+        onSubmit={handleSubmit}
+      />
+    </div>
   );
 }
 
@@ -2385,6 +2421,88 @@ function RootRoute() {
   }
 
   return <RootAuthPage />;
+}
+
+// ── User-identity gating (issue #82) ─────────────────────────────
+
+/**
+ * Email/password login page (Stage 1). On success it stores the user identity
+ * token (localStorage) and navigates to the post-login destination.
+ */
+function LoginPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const existing = getStoredUserSession();
+  const redirectTo = location.state?.from || '/';
+
+  const handleSubmit = useCallback(async ({ email, password }) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      const result = await loginWithEmailPassword(email, password);
+      setStoredUserToken(result.token);
+      navigate(redirectTo, { replace: true });
+    } catch (loginError) {
+      clearStoredUserToken();
+      setError(loginError?.message || 'Invalid email or password.');
+    } finally {
+      setSubmitting(false);
+    }
+  }, [navigate, redirectTo]);
+
+  if (existing?.token) {
+    return <Navigate to={redirectTo} replace />;
+  }
+
+  return <LoginScreen submitting={submitting} error={error} onSubmit={handleSubmit} />;
+}
+
+/**
+ * Wraps a protected element: redirects to /login when there is no valid user
+ * session (covers expired tokens — AC-6 — since getStoredUserSession clears and
+ * returns null for expired tokens).
+ */
+function RequireUserSession({ children }) {
+  const location = useLocation();
+  const session = getStoredUserSession();
+  if (!session?.token) {
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  }
+  return children;
+}
+
+/** Admin users screen (/admin), gated on the admin claim (AC-16). */
+function AdminPage() {
+  const navigate = useNavigate();
+  const session = getStoredUserSession();
+
+  if (!session?.token) {
+    return <Navigate to="/login" replace state={{ from: '/admin' }} />;
+  }
+
+  if (!session.isAdmin) {
+    return (
+      <div
+        className="min-h-screen bg-[#f3efe8] flex items-center justify-center p-6"
+        data-testid="admin-access-denied"
+      >
+        <div className="w-full max-w-md rounded-2xl border border-[#ddd5c8] bg-[#f7f3ed] p-8 text-center shadow-xl">
+          <h1 className="mb-2 text-xl font-semibold text-stone-800">Access denied</h1>
+          <p className="text-sm text-stone-500">
+            You need administrator rights to view this page.
+          </p>
+          <Button className="mt-4" variant="outline" onClick={() => navigate('/')}>
+            Back
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return <AdminUsersPage onClose={() => navigate('/')} />;
 }
 
 function CollaborationStartupScreen({ startupState, error, onRetry }) {
@@ -2621,11 +2739,35 @@ export default function App({ store }) {
   return (
     <Provider store={store}>
       <Routes>
-        <Route path="/" element={<RootRoute />} />
-        <Route path="/team/:slug" element={<TeamRoom />} />
+        {/* Issue #82: real email/password login gates the whole app. */}
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/admin" element={<AdminPage />} />
+        <Route
+          path="/"
+          element={(
+            <RequireUserSession>
+              <RootRoute />
+            </RequireUserSession>
+          )}
+        />
+        <Route
+          path="/team/:slug"
+          element={(
+            <RequireUserSession>
+              <TeamRoom />
+            </RequireUserSession>
+          )}
+        />
         {/* Story 031: the currently central node (CCN) lives in the URL as a
             path param so the browser history drives back/forward navigation. */}
-        <Route path="/team/:slug/node/:conceptUuid" element={<TeamRoom />} />
+        <Route
+          path="/team/:slug/node/:conceptUuid"
+          element={(
+            <RequireUserSession>
+              <TeamRoom />
+            </RequireUserSession>
+          )}
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Provider>
