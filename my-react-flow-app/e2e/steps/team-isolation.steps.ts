@@ -5,12 +5,10 @@ import type { StructuredGraphPayload } from '../support/api-helpers';
 import { logInfo } from '../support/logging';
 import { waitForYjsConnection } from '../support/yjs-helpers';
 import { SEED_MIN_ENTITY_COUNT, SEED_REPRESENTATIVE_TITLES } from '../support/seed-data';
+import { loginStage1IfNeeded } from '../support/auth-helpers';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
 const HOCUSPOCUS_HEALTH_URL = 'http://localhost:1235';
-
-const BOOTSTRAP_ADMIN_EMAIL = process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@example.com';
-const BOOTSTRAP_ADMIN_PASSWORD = process.env.BOOTSTRAP_ADMIN_PASSWORD || 'change-me-admin';
 
 function getSession(userSessions: Map<string, UserSession>, userName: string) {
   const session = userSessions.get(userName);
@@ -18,32 +16,6 @@ function getSession(userSessions: Map<string, UserSession>, userName: string) {
     throw new Error(`User ${userName} not found`);
   }
   return session;
-}
-
-/**
- * Issue #82: sign in as the bootstrap admin if the Stage-1 login screen gates
- * the page. No-op once authenticated.
- */
-async function loginStage1IfNeeded(page: Page) {
-  const loginScreen = page.getByTestId('login-screen');
-
-  // Navigating to a protected route while logged out triggers a client-side
-  // redirect to /login. Wait for the login screen, team-entry screen, or graph
-  // canvas to settle so a mid-redirect check doesn't miss the login gate.
-  await page
-    .locator('[data-testid="login-screen"], [data-testid="auth-screen"], [data-testid="team-selector"], .react-flow')
-    .first()
-    .waitFor({ state: 'visible', timeout: 15000 })
-    .catch(() => undefined);
-
-  const visible = await loginScreen.isVisible().catch(() => false);
-  if (!visible) {
-    return;
-  }
-  await page.getByTestId('login-email-input').fill(BOOTSTRAP_ADMIN_EMAIL);
-  await page.getByTestId('login-password-input').fill(BOOTSTRAP_ADMIN_PASSWORD);
-  await page.getByTestId('login-submit-button').click();
-  await loginScreen.waitFor({ state: 'hidden' }).catch(() => undefined);
 }
 
 async function expectRootEntryScreen(page: Page) {

@@ -119,6 +119,10 @@ def decode_user_access_token(token: str) -> dict[str, object]:
     except JWTError as exc:
         raise TokenValidationError("We could not verify your session.", "INVALID_TOKEN") from exc
 
+    # A password-reset token must never be accepted as an identity/access token.
+    if payload.get("token_type") not in (None, "user"):
+        raise TokenValidationError("Wrong token type.", "INVALID_TOKEN")
+
     user_id = str(payload.get("sub", "")).strip()
     email = str(payload.get("email", "")).strip().lower()
 
@@ -134,3 +138,97 @@ def decode_user_access_token(token: str) -> dict[str, object]:
         "name": str(payload.get("name", "")),
         "is_admin": bool(payload.get("is_admin", False)),
     }
+
+
+# ── Password-reset tokens (issue #82, AC-14 reset flow) ──────────
+#
+# Short-lived, single-purpose tokens used by the password-reset path for a user
+# who cannot log in. The token is the verified channel: it is issued for a known
+# email and must be presented to set a new password. In this POC the transport
+# is "token surfacing" (the reset token is returned by the request endpoint)
+# rather than email; swapping in real email delivery does not change the model.
+
+RESET_TOKEN_TYPE = "password_reset"
+
+
+def create_password_reset_token(email: str) -> str:
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(minutes=settings.password_reset_token_minutes)
+
+    payload = {
+        "email": email.strip().lower(),
+        "token_type": RESET_TOKEN_TYPE,
+        "iat": int(now.timestamp()),
+        "exp": int(expires_at.timestamp()),
+    }
+
+    return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
+
+
+def decode_password_reset_token(token: str) -> str:
+    """Return the email a reset token authorizes, or raise TokenValidationError."""
+
+    settings = get_settings()
+
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
+    except ExpiredSignatureError as exc:
+        raise TokenValidationError("Reset link expired. Request a new one.", "TOKEN_EXPIRED") from exc
+    except JWTError as exc:
+        raise TokenValidationError("Invalid reset token.", "INVALID_TOKEN") from exc
+
+    if payload.get("token_type") != RESET_TOKEN_TYPE:
+        raise TokenValidationError("Wrong token type.", "INVALID_TOKEN")
+
+    email = str(payload.get("email", "")).strip().lower()
+    if not email:
+        raise TokenValidationError("Reset token is missing the email claim.", "INVALID_USER_CLAIM")
+
+    return email
+
+
+# ── Invite tokens (admin-provisioned accounts) ───────────────────
+#
+# An invite token authorizes the holder to set the initial password for a known
+# email. Same single-purpose model as the reset token, with its own type so the
+# two are never interchangeable, and a longer default lifetime.
+
+INVITE_TOKEN_TYPE = "invite"
+
+
+def create_invite_token(email: str) -> str:
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(minutes=settings.invite_token_minutes)
+
+    payload = {
+        "email": email.strip().lower(),
+        "token_type": INVITE_TOKEN_TYPE,
+        "iat": int(now.timestamp()),
+        "exp": int(expires_at.timestamp()),
+    }
+
+    return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
+
+
+def decode_invite_token(token: str) -> str:
+    """Return the email an invite token authorizes, or raise TokenValidationError."""
+
+    settings = get_settings()
+
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
+    except ExpiredSignatureError as exc:
+        raise TokenValidationError("Invite link expired. Ask an admin to re-invite you.", "TOKEN_EXPIRED") from exc
+    except JWTError as exc:
+        raise TokenValidationError("Invalid invite token.", "INVALID_TOKEN") from exc
+
+    if payload.get("token_type") != INVITE_TOKEN_TYPE:
+        raise TokenValidationError("Wrong token type.", "INVALID_TOKEN")
+
+    email = str(payload.get("email", "")).strip().lower()
+    if not email:
+        raise TokenValidationError("Invite token is missing the email claim.", "INVALID_USER_CLAIM")
+
+    return email

@@ -123,16 +123,14 @@ export function isUserTokenValid(token) {
 
 /**
  * Returns the authenticated user session ({ token, userId, email, name,
- * isAdmin }) or null. Expired/structurally-invalid tokens are cleared and
- * treated as no session.
+ * isAdmin }) or null. PURE: expired/structurally-invalid tokens are treated as
+ * "no session" but are NOT cleared here — clearing is a side-effect and must
+ * not happen during render. Call `purgeExpiredUserToken()` from an effect (or
+ * rely on the apiClient 401 handler) to remove a stale token from storage.
  */
 export function getStoredUserSession() {
   const token = getStoredUserToken();
-  if (!token) {
-    return null;
-  }
-  if (!isUserTokenValid(token)) {
-    clearStoredUserToken();
+  if (!token || !isUserTokenValid(token)) {
     return null;
   }
   const payload = decodeJwtPayload(token) || {};
@@ -143,6 +141,20 @@ export function getStoredUserSession() {
     name: typeof payload.name === 'string' ? payload.name : '',
     isAdmin: payload.is_admin === true,
   };
+}
+
+/**
+ * Side-effecting cleanup: removes the stored user token when it is expired or
+ * structurally invalid. Safe to call from a React effect; never from render.
+ * Returns true when a token was purged.
+ */
+export function purgeExpiredUserToken() {
+  const token = getStoredUserToken();
+  if (token && !isUserTokenValid(token)) {
+    clearStoredUserToken();
+    return true;
+  }
+  return false;
 }
 
 export function getStoredAuthSession() {

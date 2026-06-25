@@ -71,3 +71,9 @@ Feature: Email and password authentication
     Then the password change should succeed
     And login with email "member@example.com" and password "Sup3rSecret!" should be rejected
     And login with email "member@example.com" and password "EvenStr0nger!" should succeed
+
+  # AC: 82-14
+  Scenario: A locked-out user resets their password through the reset flow
+    When a locked-out user "member@example.com" resets their password to "BrandN3wPass!" via the reset flow
+    Then login with email "member@example.com" and password "Sup3rSecret!" should be rejected
+    And login with email "member@example.com" and password "BrandN3wPass!" should succeed

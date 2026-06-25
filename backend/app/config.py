@@ -21,9 +21,39 @@ class Settings(BaseSettings):
     bootstrap_admin_password: str = "change-me-admin"
     bootstrap_admin_name: str = "Bootstrap Admin"
 
+    # Lifetime of single-use password-reset tokens (AC-14 reset flow).
+    password_reset_token_minutes: int = 30
+    # Lifetime of single-use invite tokens (admin-provisioned accounts).
+    invite_token_minutes: int = 60 * 24 * 7  # 7 days
+
+    # ── Email / outbound transport ───────────────────────────────
+    # Backend selection: "smtp" sends real mail (MailPit in dev, a real provider
+    # in prod — deployment transport is tracked in a separate user story);
+    # "console" logs the message instead of sending (safe default for tests and
+    # any environment without SMTP configured).
+    email_backend: str = "console"
+    smtp_host: str = "mailpit"
+    smtp_port: int = 1025
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = False
+    smtp_timeout_seconds: int = 10
+    email_from: str = "Kennisbaas <no-reply@kennisbaas.local>"
+    # Public base URL of the frontend, used to build links in emails. Falls back
+    # to localhost for dev.
+    frontend_base_url: str = "http://localhost:5173"
+
     # Guards the test-only registry reset endpoint (POST /auth/test-reset).
     # MUST remain false in production; only the E2E stack enables it.
     allow_test_reset: bool = False
+
+    # The insecure default bootstrap password; used to warn loudly when a
+    # deployment forgets to override it (see main.lifespan).
+    DEFAULT_BOOTSTRAP_ADMIN_PASSWORD: str = "change-me-admin"
+
+    @property
+    def is_bootstrap_password_default(self) -> bool:
+        return self.bootstrap_admin_password == self.DEFAULT_BOOTSTRAP_ADMIN_PASSWORD
 
     class Config:
         env_file = ".env"

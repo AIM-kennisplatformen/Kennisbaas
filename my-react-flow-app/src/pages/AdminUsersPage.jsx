@@ -27,6 +27,8 @@ export function AdminUsersPage({ onClose }) {
   const [createPassword, setCreatePassword] = useState('');
   const [createIsAdmin, setCreateIsAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The user pending deletion confirmation (null = no confirm dialog open).
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -107,8 +109,19 @@ export function AdminUsersPage({ onClose }) {
     [loadUsers],
   );
 
-  const handleDelete = useCallback(
-    async (user) => {
+  // Delete is a destructive action, so the row button only opens a confirmation
+  // dialog; the request is issued from `performDelete` after the admin confirms.
+  const requestDelete = useCallback((user) => {
+    setDeleteTarget(user);
+  }, []);
+
+  const performDelete = useCallback(async () => {
+    const user = deleteTarget;
+    if (!user) {
+      return;
+    }
+    setBusy(true);
+    try {
       const response = await authedFetch(`/admin/users/${encodeURIComponent(user.user_id)}`, {
         method: 'DELETE',
       });
@@ -127,9 +140,11 @@ export function AdminUsersPage({ onClose }) {
       }
       setError('');
       await loadUsers();
-    },
-    [loadUsers],
-  );
+    } finally {
+      setBusy(false);
+      setDeleteTarget(null);
+    }
+  }, [deleteTarget, loadUsers]);
 
   return (
     <div className="min-h-screen bg-[#f3efe8] p-6" data-testid="admin-screen">
@@ -214,7 +229,7 @@ export function AdminUsersPage({ onClose }) {
                           size="sm"
                           variant="destructive"
                           data-testid={`admin-delete-user-${user.email}`}
-                          onClick={() => handleDelete(user)}
+                          onClick={() => requestDelete(user)}
                         >
                           Delete
                         </Button>
@@ -289,6 +304,45 @@ export function AdminUsersPage({ onClose }) {
               onClick={handleCreate}
             >
               {busy ? 'Creating…' : 'Create user'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+          }
+        }}
+      >
+        <DialogContent data-testid="admin-delete-dialog">
+          <DialogHeader>
+            <DialogTitle>Delete user</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-stone-600">
+            Delete <span className="font-medium text-stone-800">{deleteTarget?.email}</span>?
+            This permanently removes the account and they can no longer sign in.
+          </p>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              data-testid="admin-delete-cancel"
+              disabled={busy}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              data-testid="admin-delete-confirm"
+              disabled={busy}
+              onClick={performDelete}
+            >
+              {busy ? 'Deleting…' : 'Delete user'}
             </Button>
           </DialogFooter>
         </DialogContent>

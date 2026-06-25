@@ -1,5 +1,9 @@
 import { expect, Page, request as playwrightRequest } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
+import {
+  BOOTSTRAP_ADMIN_EMAIL,
+  BOOTSTRAP_ADMIN_PASSWORD,
+} from '../support/auth-helpers';
 
 /**
  * Step definitions for real email + password authentication (issue #82).
@@ -17,8 +21,9 @@ import { Given, When, Then } from '../fixtures/test';
 
 export const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 
-export const BOOTSTRAP_ADMIN_EMAIL = process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@example.com';
-export const BOOTSTRAP_ADMIN_PASSWORD = process.env.BOOTSTRAP_ADMIN_PASSWORD || 'change-me-admin';
+// Re-exported from the shared helper so existing importers (admin-users.steps)
+// keep working while the credentials live in one place (support/auth-helpers).
+export { BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD };
 
 export const USER_TOKEN_STORAGE_KEY = 'kg.auth.userToken';
 
@@ -206,6 +211,32 @@ When(
   },
 );
 
+When(
+  'a locked-out user {string} resets their password to {string} via the reset flow',
+  async ({}, email: string, newPassword: string) => {
+    // AC-14 reset flow for a user who cannot log in. The verified channel is the
+    // single-use reset token: request it, then redeem it to set a new password.
+    const request = await backendRequest();
+    try {
+      const reqResponse = await request.post(`${BACKEND_URL}/auth/request-password-reset`, {
+        data: { email },
+      });
+      expect(reqResponse.status()).toBe(200);
+      const { reset_token: resetToken } = (await reqResponse.json()) as {
+        reset_token: string | null;
+      };
+      expect(resetToken).toBeTruthy();
+
+      const resetResponse = await request.post(`${BACKEND_URL}/auth/reset-password`, {
+        data: { reset_token: resetToken, new_password: newPassword },
+      });
+      expect(resetResponse.status()).toBe(200);
+    } finally {
+      await request.dispose();
+    }
+  },
+);
+
 // ── Thens ───────────────────────────────────────────────────────
 
 Then('the login dialog should be visible', async ({ page }) => {
@@ -254,6 +285,7 @@ Then(
   async ({}, email: string, plaintext: string) => {
     const request = await backendRequest();
     try {
+      // 1) The admin API must NOT expose the hash (or plaintext) at all.
       const loginResponse = await request.post(`${BACKEND_URL}/auth/login`, {
         data: { email: BOOTSTRAP_ADMIN_EMAIL, password: BOOTSTRAP_ADMIN_PASSWORD },
       });
@@ -267,10 +299,22 @@ Then(
         (u) => String(u.email).toLowerCase() === email.toLowerCase(),
       );
       expect(record).toBeTruthy();
-      // The password hash must never be exposed via the admin API.
       expect(JSON.stringify(record)).not.toContain(plaintext);
       expect(record).not.toHaveProperty('password');
       expect(record).not.toHaveProperty('password_hash');
+
+      // 2) Inspect the ACTUAL stored credential (test-only endpoint) and assert
+      //    it is a salted bcrypt hash, never the plaintext (AC-3).
+      const inspect = await request.get(
+        `${BACKEND_URL}/auth/test-inspect-credential?email=${encodeURIComponent(email)}`,
+      );
+      expect(inspect.status()).toBe(200);
+      const { password_hash: hash } = (await inspect.json()) as { password_hash: string | null };
+      expect(hash).toBeTruthy();
+      // bcrypt modular-crypt prefix ($2a$ / $2b$ / $2y$) + cost + 53-char tail.
+      expect(hash).toMatch(/^\$2[aby]\$\d{2}\$.{53}$/);
+      expect(hash).not.toContain(plaintext);
+      expect(hash).not.toBe(plaintext);
     } finally {
       await request.dispose();
     }

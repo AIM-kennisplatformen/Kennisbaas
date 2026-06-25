@@ -11,7 +11,6 @@ type-bridge context manager — the same per-operation connection pattern used b
 
 from __future__ import annotations
 
-import uuid
 from dataclasses import dataclass
 from threading import Lock
 
@@ -19,7 +18,6 @@ from type_bridge import Database
 
 from app.config import get_settings
 from app.models.auth_registry import (
-    EmailVerified,
     IsAdmin,
     PasswordHash,
     User,
@@ -29,6 +27,7 @@ from app.models.auth_registry import (
     register_auth_schema,
 )
 from app.services.typedb import typedb_service
+from app.utils.identifiers import new_user_id
 from app.utils.passwords import hash_password, verify_password
 
 
@@ -38,7 +37,6 @@ class UserRecord:
     email: str
     name: str
     is_admin: bool
-    email_verified: bool
 
     def to_public_dict(self) -> dict[str, object]:
         """Serialize WITHOUT the password hash (never exposed via the API)."""
@@ -48,7 +46,6 @@ class UserRecord:
             "email": self.email,
             "name": self.name,
             "is_admin": self.is_admin,
-            "email_verified": self.email_verified,
         }
 
 
@@ -98,7 +95,6 @@ class UserRegistryService:
             email=user.email.value,
             name=user.name.value,
             is_admin=bool(user.is_admin.value),
-            email_verified=bool(user.email_verified.value),
         )
 
     def _open(self) -> Database:
@@ -114,7 +110,8 @@ class UserRegistryService:
 
     @staticmethod
     def _count_admins(db) -> int:
-        return sum(1 for user in User.manager(db).all() if bool(user.is_admin.value))
+        # Server-side reduce-count, not a full-table fetch+hydrate.
+        return User.manager(db).count(is_admin=IsAdmin(True))
 
     # ── Reads ────────────────────────────────────────────────────
 
@@ -143,7 +140,7 @@ class UserRegistryService:
     def count_users(self) -> int:
         self.ensure_registry()
         with self._open() as db:
-            return len(User.manager(db).all())
+            return User.manager(db).count()
 
     # ── Authentication ───────────────────────────────────────────
 
@@ -170,7 +167,6 @@ class UserRegistryService:
         password: str,
         name: str,
         is_admin: bool = False,
-        email_verified: bool = False,
     ) -> UserRecord:
         normalized_email = normalize_email(email)
         if not normalized_email:
@@ -183,20 +179,31 @@ class UserRegistryService:
         self.ensure_registry()
         with self._lock:
             with self._open() as db:
+                # In-process pre-check (cheap, friendly error). The TypeDB
+                # @unique constraint on email is the real cross-process guard;
+                # we translate any insert failure that turns out to be a
+                # duplicate below so callers always get DuplicateEmailError
+                # rather than a raw 500.
                 if self._get_by_email(db, normalized_email) is not None:
                     raise DuplicateEmailError(
                         f"A user with email '{normalized_email}' already exists."
                     )
 
                 user = User(
-                    user_id=UserId(str(uuid.uuid4())),
+                    user_id=UserId(new_user_id()),
                     email=UserEmail(normalized_email),
                     name=UserName(name.strip()),
                     password_hash=PasswordHash(hash_password(password)),
                     is_admin=IsAdmin(bool(is_admin)),
-                    email_verified=EmailVerified(bool(email_verified)),
                 )
-                User.manager(db).put(user)
+                try:
+                    User.manager(db).put(user)
+                except Exception as exc:  # noqa: BLE001 - inspect for dup race
+                    if self._get_by_email(db, normalized_email) is not None:
+                        raise DuplicateEmailError(
+                            f"A user with email '{normalized_email}' already exists."
+                        ) from exc
+                    raise
                 stored = self._get_by_email(db, normalized_email)
                 if stored is None:
                     raise RuntimeError("User creation failed to persist.")
@@ -222,18 +229,6 @@ class UserRegistryService:
                 refreshed = self._get_by_id(db, user_id)
                 return self._to_record(refreshed)  # type: ignore[arg-type]
 
-    def set_email_verified(self, user_id: str, verified: bool = True) -> UserRecord:
-        self.ensure_registry()
-        with self._lock:
-            with self._open() as db:
-                user = self._get_by_id(db, user_id)
-                if user is None:
-                    raise UserNotFoundError(f"User '{user_id}' was not found.")
-                user.email_verified = EmailVerified(bool(verified))
-                User.manager(db).update(user)
-                refreshed = self._get_by_id(db, user_id)
-                return self._to_record(refreshed)  # type: ignore[arg-type]
-
     def set_password(self, user_id: str, new_password: str) -> None:
         if not new_password:
             raise ValueError("New password is required.")
@@ -245,6 +240,29 @@ class UserRegistryService:
                     raise UserNotFoundError(f"User '{user_id}' was not found.")
                 user.password_hash = PasswordHash(hash_password(new_password))
                 User.manager(db).update(user)
+
+    def set_password_for_email(self, email: str, new_password: str) -> UserRecord:
+        """Reset a user's password by email (AC-14 reset flow).
+
+        Used by the verified password-reset path. Returns the updated record so
+        the caller can confirm the target without a second read.
+        """
+
+        if not new_password:
+            raise ValueError("New password is required.")
+        normalized = normalize_email(email)
+        if not normalized:
+            raise ValueError("Email is required.")
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                user = self._get_by_email(db, normalized)
+                if user is None:
+                    raise UserNotFoundError(f"User '{normalized}' was not found.")
+                user.password_hash = PasswordHash(hash_password(new_password))
+                User.manager(db).update(user)
+                refreshed = self._get_by_email(db, normalized)
+                return self._to_record(refreshed)  # type: ignore[arg-type]
 
     def delete_user(self, user_id: str) -> None:
         self.ensure_registry()
@@ -272,18 +290,17 @@ class UserRegistryService:
         self.ensure_registry()
         with self._lock:
             with self._open() as db:
-                if len(User.manager(db).all()) > 0:
+                if User.manager(db).count() > 0:
                     return None
                 email = normalize_email(settings.bootstrap_admin_email)
                 user = User(
-                    user_id=UserId(str(uuid.uuid4())),
+                    user_id=UserId(new_user_id()),
                     email=UserEmail(email),
                     name=UserName(settings.bootstrap_admin_name.strip() or "Admin"),
                     password_hash=PasswordHash(
                         hash_password(settings.bootstrap_admin_password)
                     ),
                     is_admin=IsAdmin(True),
-                    email_verified=EmailVerified(True),
                 )
                 User.manager(db).put(user)
                 stored = self._get_by_email(db, email)
@@ -298,6 +315,23 @@ class UserRegistryService:
         with self._lock:
             typedb_service.drop_database(self._db_name())
         self.bootstrap_first_admin()
+
+    def peek_password_hash(self, email: str) -> str | None:
+        """Test-only: return the raw stored password hash for ``email``.
+
+        The hash is deliberately NOT exposed by any production endpoint; this
+        helper exists solely so the E2E suite can assert the stored credential
+        is a salted bcrypt hash (AC-3). Guarded by the caller via
+        ``Settings.allow_test_reset``.
+        """
+
+        normalized = normalize_email(email)
+        if not normalized:
+            return None
+        self.ensure_registry()
+        with self._open() as db:
+            user = self._get_by_email(db, normalized)
+            return user.password_hash.value if user is not None else None
 
 
 user_registry_service = UserRegistryService()

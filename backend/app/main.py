@@ -24,6 +24,12 @@ async def lifespan(_: FastAPI):
     # exist and create the env-configured admin when the registry is empty.
     # TypeDB may not be reachable yet at startup, so failures are logged and the
     # registry is lazily ensured again on the first auth call.
+    if get_settings().is_bootstrap_password_default:
+        logger.warning(
+            "BOOTSTRAP_ADMIN_PASSWORD is set to the insecure default; override it "
+            "via the BOOTSTRAP_ADMIN_PASSWORD env var in any real deployment."
+        )
+
     try:
         user_registry_service.ensure_registry()
         created = user_registry_service.bootstrap_first_admin()

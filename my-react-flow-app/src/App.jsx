@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow } from '@xyflow/react';
-import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import '@xyflow/react/dist/style.css';
 import './App.css';
 import { Provider, useAtomValue, useSetAtom } from 'jotai';
@@ -34,6 +34,8 @@ import { YjsContext, useYjs } from './contexts/YjsContext';
 import { useSchemaDiscovery } from './hooks/useSchemaDiscovery';
 import { AuthScreen } from './components/AuthScreen';
 import { LoginScreen } from './components/LoginScreen';
+import { ForgotPasswordScreen } from './components/ForgotPasswordScreen';
+import { SetPasswordScreen } from './components/SetPasswordScreen';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { pickDistinctColor } from './utils/collaboratorColors';
 import { getDisplayTeamSlug, normalizeTeamSlug } from './utils/teamSlug';
@@ -45,9 +47,15 @@ import {
   setStoredAuthToken,
   clearStoredUserToken,
   getStoredUserSession,
+  purgeExpiredUserToken,
   setStoredUserToken,
 } from './utils/authSession';
-import { loginWithEmailPassword } from './utils/apiClient';
+import {
+  acceptInvite,
+  loginWithEmailPassword,
+  requestPasswordReset,
+  resetPassword,
+} from './utils/apiClient';
 import {
   registerBuiltinCommands,
   useCommandDispatch,
@@ -2457,17 +2465,116 @@ function LoginPage() {
     return <Navigate to={redirectTo} replace />;
   }
 
-  return <LoginScreen submitting={submitting} error={error} onSubmit={handleSubmit} />;
+  return (
+    <LoginScreen
+      submitting={submitting}
+      error={error}
+      onSubmit={handleSubmit}
+      onForgotPassword={() => navigate('/forgot-password')}
+    />
+  );
+}
+
+/**
+ * "Forgot password" request page (issue #82, AC-14). Posts the email to the
+ * backend, which emails a reset link. The confirmation is shown regardless of
+ * whether the email exists (no account enumeration). In dev the backend may
+ * return the reset link directly; we surface it so the flow is clickable.
+ */
+function ForgotPasswordPage() {
+  const navigate = useNavigate();
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState('');
+  const [devResetUrl, setDevResetUrl] = useState('');
+
+  const handleSubmit = useCallback(async ({ email }) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      const result = await requestPasswordReset(email);
+      // Dev convenience: when the backend surfaces the token, build a clickable link.
+      if (result?.reset_token) {
+        setDevResetUrl(`/reset-password?token=${encodeURIComponent(result.reset_token)}`);
+      }
+      setSubmitted(true);
+    } catch (err) {
+      setError(err?.message || 'Could not start password reset.');
+    } finally {
+      setSubmitting(false);
+    }
+  }, []);
+
+  return (
+    <ForgotPasswordScreen
+      submitting={submitting}
+      submitted={submitted}
+      error={error}
+      devResetUrl={devResetUrl}
+      onSubmit={handleSubmit}
+      onBackToLogin={() => navigate('/login')}
+    />
+  );
+}
+
+/**
+ * Token-driven "set a new password" page, shared by the reset and invite flows
+ * (issue #82, AC-14). The token comes from the email link (`?token=`).
+ */
+function SetPasswordPage({ variant }) {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token') || '';
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = useCallback(async ({ password }) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      if (variant === 'invite') {
+        await acceptInvite(token, password);
+      } else {
+        await resetPassword(token, password);
+      }
+      setDone(true);
+    } catch (err) {
+      setError(err?.message || 'Could not set your password. The link may have expired.');
+    } finally {
+      setSubmitting(false);
+    }
+  }, [variant, token]);
+
+  return (
+    <SetPasswordScreen
+      variant={variant}
+      hasToken={Boolean(token)}
+      submitting={submitting}
+      done={done}
+      error={error}
+      onSubmit={handleSubmit}
+      onGoToLogin={() => navigate('/login')}
+    />
+  );
 }
 
 /**
  * Wraps a protected element: redirects to /login when there is no valid user
- * session (covers expired tokens — AC-6 — since getStoredUserSession clears and
- * returns null for expired tokens).
+ * session (covers expired tokens — AC-6 — since getStoredUserSession returns
+ * null for expired tokens). The stale token is purged in an effect (not during
+ * render) so the read stays side-effect free.
  */
 function RequireUserSession({ children }) {
   const location = useLocation();
   const session = getStoredUserSession();
+
+  useEffect(() => {
+    if (!session?.token) {
+      purgeExpiredUserToken();
+    }
+  }, [session?.token]);
+
   if (!session?.token) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
@@ -2478,6 +2585,12 @@ function RequireUserSession({ children }) {
 function AdminPage() {
   const navigate = useNavigate();
   const session = getStoredUserSession();
+
+  useEffect(() => {
+    if (!session?.token) {
+      purgeExpiredUserToken();
+    }
+  }, [session?.token]);
 
   if (!session?.token) {
     return <Navigate to="/login" replace state={{ from: '/admin' }} />;
@@ -2741,6 +2854,9 @@ export default function App({ store }) {
       <Routes>
         {/* Issue #82: real email/password login gates the whole app. */}
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<SetPasswordPage variant="reset" />} />
+        <Route path="/accept-invite" element={<SetPasswordPage variant="invite" />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route
           path="/"

@@ -20,7 +20,7 @@ dependencies = [
     "python-jose[cryptography]>=3.3.0",
     # Password hashing for the users registry (issue #82). bcrypt embeds a
     # per-password salt in the hash; no separate salt column needed.
-    "bcrypt>=4.1.0",
+    "bcrypt>=5.0.0",
 ]
 
 [project.optional-dependencies]

@@ -8,7 +8,7 @@ import { Input } from './ui/input';
  * gate that sits in front of the team-entry screen. On success the parent
  * stores the user identity token and proceeds to team selection.
  */
-export function LoginScreen({ submitting = false, error = '', onSubmit }) {
+export function LoginScreen({ submitting = false, error = '', onSubmit, onForgotPassword }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -84,6 +84,19 @@ export function LoginScreen({ submitting = false, error = '', onSubmit }) {
           >
             {submitting ? 'Signing in…' : 'Sign in'}
           </Button>
+
+          {onForgotPassword ? (
+            <div className="text-center">
+              <button
+                type="button"
+                data-testid="login-forgot-password-link"
+                className="text-sm text-stone-500 underline-offset-2 hover:text-stone-700 hover:underline"
+                onClick={onForgotPassword}
+              >
+                Forgot your password?
+              </button>
+            </div>
+          ) : null}
         </form>
       </div>
     </div>

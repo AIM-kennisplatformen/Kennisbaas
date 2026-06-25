@@ -13,23 +13,76 @@
 # the whole team, so `npm run test:e2e` works the same everywhere.
 #
 # NOTE: `environment` is map-style here and in the base file, so Compose merges
-# key-by-key. We only override the three URL keys; CHOKIDAR_USEPOLLING and any
-# other base keys are inherited automatically.
+# key-by-key — we only set the keys we change; other base keys are inherited.
+#
+# The frontend is also BIND-MOUNTED here (dev/E2E only) so source edits are live
+# via Vite HMR without rebuilding the image. The base (demo/Dokploy) file has no
+# frontend volumes, so deployments run the self-contained baked image instead.
 
 services:
+  # MailPit: local SMTP sink + web UI for inspecting outbound mail in dev/E2E.
+  # SMTP on 1025 (backend sends here), web UI + REST API on 8025. The base
+  # (demo/Dokploy) file has no mailpit service and leaves EMAIL_BACKEND=console,
+  # so deployments never depend on it. Real-provider transport is a separate
+  # user story (user-stories/email-transport-deployment).
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    environment:
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "--no-verbose", "--tries=1", "--spider", "http://localhost:8025/livez"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
   backend:
     # Local/E2E only: enable the guarded test-only users-registry reset endpoint
     # and pin the bootstrap admin credentials the E2E suite logs in with. The
     # base (demo/Dokploy) file leaves ALLOW_TEST_RESET unset (false), so the
-    # reset endpoint is never exposed in deployments.
+    # reset endpoint is never exposed in deployments. Also route outbound email
+    # through the local MailPit SMTP sink.
     environment:
       ALLOW_TEST_RESET: "true"
       BOOTSTRAP_ADMIN_EMAIL: admin@example.com
       BOOTSTRAP_ADMIN_PASSWORD: change-me-admin
       BOOTSTRAP_ADMIN_NAME: Bootstrap Admin
+      EMAIL_BACKEND: smtp
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_USE_TLS: "false"
+      EMAIL_FROM: "Kennisbaas <no-reply@kennisbaas.local>"
+      FRONTEND_BASE_URL: http://localhost:5173
+    depends_on:
+      mailpit:
+        condition: service_started
 
   frontend:
     environment:
       VITE_HOCUSPOCUS_URL: ws://localhost:1234
       VITE_HOCUSPOCUS_STATUS_URL: http://localhost:1235
       VITE_BACKEND_URL: http://localhost:8000
+      # Vite's file watcher misses host edits over some Docker bind mounts
+      # (macOS/Windows). Polling makes HMR pick them up reliably.
+      CHOKIDAR_USEPOLLING: "true"
+    # Bind-mount the host source so edits are live in the container (HMR) for
+    # local dev/E2E — no rebuild needed. The base (demo/Dokploy) file has NO
+    # volumes, so deployments run the self-contained baked image instead.
+    #
+    # The named `frontend-node_modules` volume MASKS /app/node_modules so the
+    # image's installed deps (correct for the container's platform) are NOT
+    # shadowed by the host's (which may be absent or built for a different OS).
+    # ⚠️ After changing package.json/package-lock.json you must refresh this
+    # volume — see AGENTS.md "stale frontend-node_modules volume".
+    volumes:
+      - ./my-react-flow-app:/app
+      - frontend-node_modules:/app/node_modules
+
+# Top-level volume declarations merge with the base file (which defines
+# typedb-data). This named volume backs the node_modules mask above.
+volumes:
+  frontend-node_modules:

@@ -92,6 +92,34 @@ After first boot you can sign in as the bootstrap admin, open `/admin`, and
 create additional users (and grant/revoke admin). The last remaining admin
 cannot be deleted or demoted.
 
+### Email (invites & password resets)
+
+Account invites and password resets are delivered through a small pluggable
+email module (`backend/app/services/email.py`). The backend is selected by
+`EMAIL_BACKEND`:
+
+| Env var | Default | Purpose |
+| --- | --- | --- |
+| `EMAIL_BACKEND` | `console` | `console` logs the message (tests/no-SMTP); `smtp` sends via SMTP |
+| `SMTP_HOST` / `SMTP_PORT` | `mailpit` / `1025` | SMTP server (MailPit in dev) |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` / `SMTP_USE_TLS` | empty / empty / `false` | SMTP auth + TLS |
+| `EMAIL_FROM` | `Kennisbaas <no-reply@kennisbaas.local>` | From header |
+| `FRONTEND_BASE_URL` | `http://localhost:5173` | Base URL for links in emails |
+
+**Local dev / E2E:** `docker-compose.override.yml` runs a **MailPit** container
+(SMTP `:1025`, web UI + REST API `:8025`) and points the backend at it
+(`EMAIL_BACKEND=smtp`). Open <http://localhost:8025> to inspect sent mail. The
+base `docker-compose.yml` (demo/Dokploy) has no MailPit and leaves
+`EMAIL_BACKEND=console`. **Choosing a production transport is deferred to a
+user story** (`user-stories/031-email-transport-for-deployment.md`).
+
+**Frontend screens:** the flow is clickable in the browser — the login screen
+has a **“Forgot your password?”** link → `/forgot-password` (request a reset),
+and the emailed link opens `/reset-password?token=…`. Invited accounts land on
+`/accept-invite?token=…` to set their initial password. In dev the
+`/forgot-password` screen also surfaces the reset link directly (since
+`ALLOW_TEST_RESET` is on) so you can test without opening MailPit.
+
 ### Auth API summary
 
 | Endpoint | Auth | Purpose |
@@ -99,9 +127,17 @@ cannot be deleted or demoted.
 | `POST /auth/login` | — | Email + password → user identity JWT |
 | `GET /auth/me` | Bearer | Current user profile |
 | `POST /auth/change-password` | Bearer | Change own password (requires current password) |
+| `POST /auth/request-password-reset` | — | Begin reset for a locked-out user; emails a single-use reset link (token also surfaced in the response only when `ALLOW_TEST_RESET` is on) |
+| `POST /auth/reset-password` | reset token | Set a new password using a single-use reset token |
+| `POST /auth/accept-invite` | invite token | Activate an invited account by setting its initial password |
 | `POST /auth/team-login` | — | Team-entry token (used by the team screen + Hocuspocus) |
 | `POST /auth/verify` | — | Verify a team/document token (Hocuspocus authorization) |
 | `GET/POST /admin/users`, `PATCH/DELETE /admin/users/{id}` | Bearer (admin) | User registry CRUD |
+| `POST /admin/users/{id}/invite` | Bearer (admin) | (Re)send an account-invite email |
+
+Admin user creation (`POST /admin/users`) accepts `"invite": true` (or an
+omitted password) to provision an account with a random password and email an
+invite instead of setting a password directly.
 
 ## Project Structure
 

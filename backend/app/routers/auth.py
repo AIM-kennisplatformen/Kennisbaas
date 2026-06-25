@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
@@ -7,6 +9,7 @@ from type_bridge import Database
 
 from app.config import get_settings
 from app.models.registry import register_schema
+from app.services.email import EmailDeliveryError, email_service
 from app.services.team_registry import team_registry_service
 from app.services.typedb import typedb_service
 from app.services.user_registry import (
@@ -17,13 +20,19 @@ from app.services.user_registry import (
 from app.utils.auth import (
     TokenValidationError,
     create_access_token,
+    create_invite_token,
+    create_password_reset_token,
     create_user_access_token,
     decode_access_token,
+    decode_invite_token,
+    decode_password_reset_token,
     normalize_team_slug,
     normalize_username,
 )
 from app.utils.deps import get_current_user
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -49,12 +58,32 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
+class RequestPasswordResetRequest(BaseModel):
+    email: str
+
+
+class RequestPasswordResetResponse(BaseModel):
+    # The reset link is delivered by email. The raw token is additionally
+    # surfaced here ONLY in test/dev (ALLOW_TEST_RESET); in production it is
+    # always null and travels via email only.
+    reset_token: str | None = None
+
+
+class ResetPasswordRequest(BaseModel):
+    reset_token: str
+    new_password: str
+
+
+class AcceptInviteRequest(BaseModel):
+    invite_token: str
+    new_password: str
+
+
 class MeResponse(BaseModel):
     user_id: str
     email: str
     name: str
     is_admin: bool
-    email_verified: bool
 
 
 def _user_login_response(user: UserRecord) -> LoginResponse:
@@ -99,13 +128,12 @@ async def login(payload: LoginRequest) -> LoginResponse:
 
 
 @router.get("/me", response_model=MeResponse)
-def me(current_user: UserRecord = Depends(get_current_user)) -> MeResponse:
+async def me(current_user: UserRecord = Depends(get_current_user)) -> MeResponse:
     return MeResponse(
         user_id=current_user.user_id,
         email=current_user.email,
         name=current_user.name,
         is_admin=current_user.is_admin,
-        email_verified=current_user.email_verified,
     )
 
 
@@ -126,9 +154,16 @@ async def change_password(
         )
 
     def _change() -> dict[str, bool]:
-        authenticated = user_registry_service.authenticate(
-            current_user.email, payload.current_password
-        )
+        try:
+            authenticated = user_registry_service.authenticate(
+                current_user.email, payload.current_password
+            )
+        except Exception as exc:  # registry/TypeDB unavailable
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Password change is temporarily unavailable: {exc}",
+            ) from exc
+
         if authenticated is None:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -146,6 +181,127 @@ async def change_password(
         return {"changed": True}
 
     return await run_in_threadpool(_change)
+
+
+@router.post("/request-password-reset", response_model=RequestPasswordResetResponse)
+async def request_password_reset(
+    payload: RequestPasswordResetRequest,
+) -> RequestPasswordResetResponse:
+    """Begin the password-reset flow for a user who cannot log in (AC-14).
+
+    Always returns 200 with no indication of whether the email exists (avoids
+    account enumeration). When the email is known, a single-use reset token is
+    issued; in this POC it is surfaced in the response rather than emailed.
+    """
+
+    def _request() -> RequestPasswordResetResponse:
+        settings = get_settings()
+        try:
+            user = user_registry_service.get_user_by_email(payload.email)
+        except Exception as exc:  # registry/TypeDB unavailable
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Password reset is temporarily unavailable: {exc}",
+            ) from exc
+
+        if user is None:
+            # No account enumeration: respond the same as the success case.
+            return RequestPasswordResetResponse(reset_token=None)
+
+        reset_token = create_password_reset_token(user.email)
+
+        # Deliver the reset link by email. Delivery is best-effort: a transport
+        # failure must not reveal whether the account exists, so it is logged
+        # rather than surfaced as an error.
+        try:
+            email_service.send_password_reset(user.email, reset_token)
+        except EmailDeliveryError:
+            logger.warning("Password-reset email delivery failed for %s", user.email, exc_info=True)
+
+        # The raw token is only surfaced to the caller in test/dev environments
+        # (where ALLOW_TEST_RESET is on). In production it travels via email only.
+        surfaced = reset_token if settings.allow_test_reset else None
+        return RequestPasswordResetResponse(reset_token=surfaced)
+
+    return await run_in_threadpool(_request)
+
+
+@router.post("/reset-password")
+async def reset_password(payload: ResetPasswordRequest) -> dict[str, bool]:
+    """Complete the password reset using a single-use reset token (AC-14)."""
+
+    if not payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A new password is required.",
+        )
+
+    try:
+        email = decode_password_reset_token(payload.reset_token)
+    except TokenValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=exc.detail,
+            headers={"X-Auth-Error-Code": exc.code},
+        ) from exc
+
+    def _reset() -> dict[str, bool]:
+        try:
+            user_registry_service.set_password_for_email(email, payload.new_password)
+        except UserNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except Exception as exc:  # registry/TypeDB unavailable
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Password reset is temporarily unavailable: {exc}",
+            ) from exc
+        return {"reset": True}
+
+    return await run_in_threadpool(_reset)
+
+
+@router.post("/accept-invite")
+async def accept_invite(payload: AcceptInviteRequest) -> dict[str, bool]:
+    """Activate an invited account by setting its initial password.
+
+    The invite token (emailed by an admin via POST /admin/users/{id}/invite) is
+    the verified channel: it authorizes setting the password for a known email.
+    """
+
+    if not payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A new password is required.",
+        )
+
+    try:
+        email = decode_invite_token(payload.invite_token)
+    except TokenValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=exc.detail,
+            headers={"X-Auth-Error-Code": exc.code},
+        ) from exc
+
+    def _accept() -> dict[str, bool]:
+        try:
+            user_registry_service.set_password_for_email(email, payload.new_password)
+        except UserNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except Exception as exc:  # registry/TypeDB unavailable
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Invite acceptance is temporarily unavailable: {exc}",
+            ) from exc
+        return {"accepted": True}
+
+    return await run_in_threadpool(_accept)
 
 
 # ── Team / document login (legacy lightweight path) ──────────────
@@ -321,3 +477,28 @@ async def test_reset():
         return {"reset": True}
 
     return await run_in_threadpool(_reset)
+
+
+class InspectCredentialResponse(BaseModel):
+    email: str
+    password_hash: str | None
+
+
+@router.get("/test-inspect-credential", response_model=InspectCredentialResponse)
+async def test_inspect_credential(email: str) -> InspectCredentialResponse:
+    """Return the RAW stored password hash for an email (E2E only).
+
+    Lets the test suite assert the stored credential is a salted bcrypt hash and
+    not plaintext (AC-3). Guarded by ``Settings.allow_test_reset`` — 404 unless
+    explicitly enabled. The production API never exposes the hash.
+    """
+
+    settings = get_settings()
+    if not settings.allow_test_reset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    def _inspect() -> InspectCredentialResponse:
+        stored = user_registry_service.peek_password_hash(email)
+        return InspectCredentialResponse(email=email.strip().lower(), password_hash=stored)
+
+    return await run_in_threadpool(_inspect)

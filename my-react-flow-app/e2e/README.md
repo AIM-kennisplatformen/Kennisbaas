@@ -79,7 +79,7 @@ scenario, traceable to `../../user-stories/`.
 | `@wiki` | Wiki rich-text editor. |
 | `@collaboration` / `@sync` | Real-time multi-user sync. |
 | `@presence` | Presence awareness (avatars, carets). |
-| `@auth` | Authentication. `@user-auth` (email/password login) and `@admin` (users-registry management) are the issue #82 surface; both are `@serial` because they share the single global users-registry database, which the Background resets via `POST /auth/test-reset`. |
+| `@auth` | Authentication. `@user-auth` (email/password login), `@admin` (users-registry management), `@email` (invite/reset email delivery), and `@password-reset-ui` (the clickable forgot-password / invite screens) are the issue #82 surface; all are `@serial` because they share the single global users-registry database, which the Background resets via `POST /auth/test-reset`. `@email` and `@password-reset-ui` scenarios additionally require the MailPit SMTP sink (docker-compose.override.yml) and read the reset/invite link via its REST API on :8025. |
 | `@api` / `@persistence` / `@typedb` | Backend graph API / persistence / TypeDB storage. |
 | `@schema-migrations` | Schema field defaults & cross-layer flow. |
 | `@connectable-handles`, `@layout-cleanup`, `@ui`, `@routing`, `@isolation`, `@edge-case` | Narrower domain markers. |

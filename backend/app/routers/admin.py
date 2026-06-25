@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import logging
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
+from app.services.email import EmailDeliveryError, email_service
 from app.services.user_registry import (
     DuplicateEmailError,
     LastAdminError,
@@ -11,8 +15,11 @@ from app.services.user_registry import (
     UserRecord,
     user_registry_service,
 )
+from app.utils.auth import create_invite_token
 from app.utils.deps import require_admin
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -22,20 +29,21 @@ class AdminUserResponse(BaseModel):
     email: str
     name: str
     is_admin: bool
-    email_verified: bool
 
 
 class CreateUserRequest(BaseModel):
     email: str
     name: str
-    password: str
+    # Optional: when omitted (or when ``invite`` is true) the account is created
+    # with an unusable random password and an invite email is sent so the user
+    # sets their own password via the accept-invite flow.
+    password: str | None = None
     is_admin: bool = False
-    email_verified: bool = False
+    invite: bool = False
 
 
 class UpdateUserRequest(BaseModel):
     is_admin: bool | None = None
-    email_verified: bool | None = None
 
 
 def _to_response(record: UserRecord) -> AdminUserResponse:
@@ -55,18 +63,27 @@ async def list_users(_: UserRecord = Depends(require_admin)) -> list[AdminUserRe
 @router.post("/users", response_model=AdminUserResponse, status_code=status.HTTP_201_CREATED)
 async def create_user(
     payload: CreateUserRequest,
-    _: UserRecord = Depends(require_admin),
+    inviter: UserRecord = Depends(require_admin),
 ) -> AdminUserResponse:
-    """Create a user who can then log in (AC-9). Enforces unique email (AC-13)."""
+    """Create a user who can then log in (AC-9). Enforces unique email (AC-13).
+
+    When ``invite`` is true (or no password is provided) the account is created
+    with an unusable random password and an invite email is sent so the user
+    can set their own password via the accept-invite flow.
+    """
+
+    use_invite = payload.invite or not payload.password
+    # A user with no chosen password still needs a credential row; use a strong
+    # random one they can never guess (replaced when they accept the invite).
+    effective_password = payload.password or secrets.token_urlsafe(32)
 
     def _create() -> AdminUserResponse:
         try:
             record = user_registry_service.create_user(
                 email=payload.email,
-                password=payload.password,
+                password=effective_password,
                 name=payload.name,
                 is_admin=payload.is_admin,
-                email_verified=payload.email_verified,
             )
         except DuplicateEmailError as exc:
             raise HTTPException(
@@ -79,9 +96,51 @@ async def create_user(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=str(exc),
             ) from exc
+
+        if use_invite:
+            # Best-effort: a failed invite email must not undo a created account.
+            try:
+                email_service.send_invite(
+                    record.email,
+                    create_invite_token(record.email),
+                    inviter_name=inviter.name,
+                )
+            except EmailDeliveryError:
+                logger.warning("Invite email delivery failed for %s", record.email, exc_info=True)
+
         return _to_response(record)
 
     return await run_in_threadpool(_create)
+
+
+@router.post("/users/{user_id}/invite", status_code=status.HTTP_202_ACCEPTED)
+async def resend_invite(
+    user_id: str,
+    inviter: UserRecord = Depends(require_admin),
+) -> dict[str, bool]:
+    """(Re)send an account-invite email to an existing user."""
+
+    def _invite() -> dict[str, bool]:
+        record = user_registry_service.get_user_by_id(user_id)
+        if record is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"User '{user_id}' was not found.",
+            )
+        try:
+            email_service.send_invite(
+                record.email,
+                create_invite_token(record.email),
+                inviter_name=inviter.name,
+            )
+        except EmailDeliveryError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Invite email could not be sent: {exc}",
+            ) from exc
+        return {"invited": True}
+
+    return await run_in_threadpool(_invite)
 
 
 @router.patch("/users/{user_id}", response_model=AdminUserResponse)
@@ -90,17 +149,20 @@ async def update_user(
     payload: UpdateUserRequest,
     _: UserRecord = Depends(require_admin),
 ) -> AdminUserResponse:
-    """Toggle admin / email-verified flags (AC-10). Last-admin protected (AC-12)."""
+    """Toggle the admin flag (AC-10). Last-admin protected (AC-12)."""
 
     def _update() -> AdminUserResponse:
-        record: UserRecord | None = None
         try:
             if payload.is_admin is not None:
                 record = user_registry_service.set_admin_flag(user_id, payload.is_admin)
-            if payload.email_verified is not None:
-                record = user_registry_service.set_email_verified(
-                    user_id, payload.email_verified
-                )
+            else:
+                # No-op update; return the current state.
+                record = user_registry_service.get_user_by_id(user_id)
+                if record is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        detail=f"User '{user_id}' was not found.",
+                    )
         except LastAdminError as exc:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -112,16 +174,6 @@ async def update_user(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=str(exc),
             ) from exc
-
-        if record is None:
-            # No-op update; return the current state.
-            current = user_registry_service.get_user_by_id(user_id)
-            if current is None:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail=f"User '{user_id}' was not found.",
-                )
-            record = current
         return _to_response(record)
 
     return await run_in_threadpool(_update)

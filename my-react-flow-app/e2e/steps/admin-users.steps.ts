@@ -32,6 +32,14 @@ When('the user opens the admin screen', async ({ page }) => {
   await page.goto('/admin');
 });
 
+When('the user opens the root screen', async ({ page }) => {
+  await page.goto('/');
+});
+
+When('they follow the admin link from the root screen', async ({ page }) => {
+  await page.getByTestId('account-admin-link').click();
+});
+
 Given('the admin screen is open', async ({ page }) => {
   await page.goto('/admin');
   await expect(page.getByTestId('admin-screen')).toBeVisible({ timeout: 15000 });
@@ -56,19 +64,17 @@ When('they toggle the admin flag for {string}', async ({ page }, email: string) 
 
 When('they delete the user {string}', async ({ page }, email: string) => {
   await page.getByTestId(`admin-delete-user-${email}`).click();
-  // Confirm if a confirmation dialog is shown.
+  // Deletion is destructive and always goes through a confirmation dialog.
   const confirm = page.getByTestId('admin-delete-confirm');
-  if (await confirm.isVisible().catch(() => false)) {
-    await confirm.click();
-  }
+  await expect(confirm).toBeVisible();
+  await confirm.click();
 });
 
 When('they attempt to delete the bootstrap admin', async ({ page }) => {
   await page.getByTestId(`admin-delete-user-${BOOTSTRAP_ADMIN_EMAIL}`).click();
   const confirm = page.getByTestId('admin-delete-confirm');
-  if (await confirm.isVisible().catch(() => false)) {
-    await confirm.click();
-  }
+  await expect(confirm).toBeVisible();
+  await confirm.click();
 });
 
 When('they attempt to remove the admin flag from the bootstrap admin', async ({ page }) => {
@@ -93,6 +99,17 @@ When('the admin users API is called with the current user token', async ({ page 
 
 Then('the admin users screen should be visible', async ({ page }) => {
   await expect(page.getByTestId('admin-screen')).toBeVisible({ timeout: 15000 });
+});
+
+Then('the admin link should be visible on the root screen', async ({ page }) => {
+  await expect(page.getByTestId('account-admin-link')).toBeVisible({ timeout: 15000 });
+});
+
+Then('the admin link should not be visible on the root screen', async ({ page }) => {
+  // The root screen must have settled first (auth/team-entry visible), then the
+  // admin link must be absent for a non-admin.
+  await expect(page.getByTestId('auth-screen')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('account-admin-link')).toHaveCount(0);
 });
 
 Then('the admin users list should include {string}', async ({ page }, email: string) => {

@@ -69,6 +69,20 @@ Feature: Admin users registry management
     When they create a user with email "MEMBER@Example.com" name "Dup Licate" and password "Welcome123!"
     Then the user creation should be refused as a duplicate email
 
+  # AC: 82-7
+  Scenario: The admin link is offered to an admin on the root screen
+    Given the user has logged in as the bootstrap admin
+    When the user opens the root screen
+    Then the admin link should be visible on the root screen
+    When they follow the admin link from the root screen
+    Then the admin users screen should be visible
+
+  # AC: 82-16
+  Scenario: A non-admin is not offered the admin link on the root screen
+    Given the user has logged in with email "member@example.com" and password "Sup3rSecret!"
+    When the user opens the root screen
+    Then the admin link should not be visible on the root screen
+
   # AC: 82-16
   Scenario: A non-admin cannot reach the admin screen
     Given the user has logged in with email "member@example.com" and password "Sup3rSecret!"

@@ -1,5 +1,6 @@
 import { Page, Locator, expect } from '@playwright/test';
 import { randomUUID } from 'crypto';
+import { loginStage1IfNeeded } from '../support/auth-helpers';
 
 /**
  * Page Object for the React Flow knowledge graph.
@@ -74,37 +75,11 @@ export class GraphPage {
 
   /**
    * Sign in with the bootstrap admin credentials if the Stage-1 login screen is
-   * visible (issue #82). No-op when already authenticated.
-   *
-   * Navigating to /team/:slug while logged out triggers a client-side redirect
-   * to /login. To avoid racing that redirect, wait briefly for EITHER the login
-   * screen or the team-entry/graph UI to settle before deciding.
+   * visible (issue #82). No-op when already authenticated. Delegates to the
+   * shared helper in support/auth-helpers.
    */
   async loginIfNeeded(): Promise<void> {
-    const email = process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@example.com';
-    const password = process.env.BOOTSTRAP_ADMIN_PASSWORD || 'change-me-admin';
-
-    const loginScreen = this.page.getByTestId('login-screen');
-
-    // Wait until the login screen, the team-entry screen, or the graph canvas
-    // is present, so a mid-redirect check doesn't falsely conclude "no login".
-    await this.page
-      .locator(
-        '[data-testid="login-screen"], [data-testid="auth-screen"], .react-flow',
-      )
-      .first()
-      .waitFor({ state: 'visible', timeout: 15000 })
-      .catch(() => undefined);
-
-    const loginVisible = await loginScreen.isVisible().catch(() => false);
-    if (!loginVisible) {
-      return;
-    }
-
-    await this.page.getByTestId('login-email-input').fill(email);
-    await this.page.getByTestId('login-password-input').fill(password);
-    await this.page.getByTestId('login-submit-button').click();
-    await loginScreen.waitFor({ state: 'hidden' }).catch(() => undefined);
+    await loginStage1IfNeeded(this.page);
   }
 
   /**

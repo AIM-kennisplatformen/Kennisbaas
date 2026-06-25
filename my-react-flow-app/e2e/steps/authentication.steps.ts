@@ -1,6 +1,11 @@
 import { expect, Page } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
 import { getYjsConnectionState, waitForYjsReady } from '../support/yjs-helpers';
+import {
+  BOOTSTRAP_ADMIN_EMAIL,
+  BOOTSTRAP_ADMIN_PASSWORD,
+  loginStage1IfNeeded,
+} from '../support/auth-helpers';
 
 const AUTH_TOKEN_KEY = 'kg.auth.token';
 const AUTH_USERNAME_KEY = 'kg.auth.username';
@@ -43,26 +48,6 @@ async function getStorageSnapshot(page: Page) {
     usernameKey: AUTH_USERNAME_KEY,
     teamKey: AUTH_TEAM_KEY,
   });
-}
-
-const BOOTSTRAP_ADMIN_EMAIL = process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@example.com';
-const BOOTSTRAP_ADMIN_PASSWORD = process.env.BOOTSTRAP_ADMIN_PASSWORD || 'change-me-admin';
-
-/**
- * Issue #82: a real email/password login (Stage 1) now gates the app. When the
- * login screen is showing, sign in as the bootstrap admin so the team-entry
- * screen (Stage 2) appears. No-op when already past Stage 1.
- */
-async function loginStage1IfNeeded(page: Page): Promise<void> {
-  const loginScreen = page.getByTestId('login-screen');
-  const visible = await loginScreen.isVisible().catch(() => false);
-  if (!visible) {
-    return;
-  }
-  await page.getByTestId('login-email-input').fill(BOOTSTRAP_ADMIN_EMAIL);
-  await page.getByTestId('login-password-input').fill(BOOTSTRAP_ADMIN_PASSWORD);
-  await page.getByTestId('login-submit-button').click();
-  await loginScreen.waitFor({ state: 'hidden' }).catch(() => undefined);
 }
 
 async function fillAndSubmitAuthForm(
