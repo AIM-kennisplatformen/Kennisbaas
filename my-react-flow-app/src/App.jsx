@@ -274,6 +274,29 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   const pendingSelectionTimerRef = useRef(null);
   const contextMenuOpenRef = useRef(false);
   const DOUBLE_CLICK_DELAY = 250; // ms
+  // Double-click (#17): a rename should never open/change the wiki. A double
+  // click is two single clicks, so its first click can let the deferred CCN
+  // timer fire *before* onNodeDoubleClick runs (whenever the gap between the two
+  // clicks exceeds DOUBLE_CLICK_DELAY). These refs let the double-click handler
+  // recognise a CCN it just opened and revert it:
+  //  - selectedNodeRef: synchronous mirror of the CCN (selectedNode).
+  //  - ccnBeforePendingRef: the CCN captured at the moment a pending single-click
+  //    selection was scheduled (i.e. the CCN before this click sequence).
+  //  - ccnActivatedAtRef: when the pending timer last committed a CCN, so we only
+  //    revert a *fresh* activation (not a double-click on the existing CCN).
+  const selectedNodeRef = useRef(null);
+  const ccnBeforePendingRef = useRef(null);
+  const ccnActivatedAtRef = useRef(0);
+  // The node id the deferred CCN timer last committed, set synchronously in the
+  // timer so onNodeDoubleClick can detect "this double-click's first click just
+  // opened the wiki" without waiting for the (lagging) selectedNodeRef effect.
+  const lastActivatedNodeIdRef = useRef(null);
+  // Viewport captured before the CCN timer's centering animation, so a trailing
+  // double-click can restore it (avoids the wiki revert leaving a jumped camera).
+  const viewportBeforePendingRef = useRef(null);
+  // clearCcn is defined further down; hold it in a ref so earlier callbacks
+  // (onNodeDoubleClick) can use it without a temporal-dead-zone reference.
+  const clearCcnRef = useRef(null);
   const { setViewport, getViewport, getNodes, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
   const { schema, getEntityStyle } = useSchemaDiscovery();
 
@@ -726,6 +749,10 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
               // Capture viewport data now (inside setNodes callback where we have nodesSnapshot)
               const currentViewport = getViewport();
 
+              // Remember the focus that existed before this click so a following
+              // double-click can revert to it if the timer below opens the wiki.
+              ccnBeforePendingRef.current = selectedNodeRef.current;
+
               // Store pending selection
               pendingSelectionRef.current = {
                 node: newSelectedNode,
@@ -738,6 +765,13 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
                 const pending = pendingSelectionRef.current;
                 if (pending) {
                   setSelectedNode(pending.node);
+                  // Synchronous bookkeeping so a trailing double-click can tell
+                  // it was *this* timer that just opened the wiki, and revert it
+                  // (focus + camera) cleanly.
+                  selectedNodeRef.current = pending.node;
+                  lastActivatedNodeIdRef.current = String(pending.node.id);
+                  ccnActivatedAtRef.current = Date.now();
+                  viewportBeforePendingRef.current = pending.currentViewport;
 
                   const windowWidth = window.innerWidth;
                   const windowHeight = window.innerHeight;
@@ -897,31 +931,58 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     setEditingEdgeId(edge.id);
   }, []);
 
-  // Double-click on a node → enter inline title editing (cancel pending CCN selection)
+  // Double-click on a node → rename it, clear the multi-selection, and leave the
+  // wiki untouched (#17). A rename must never navigate/open the wiki, so we both
+  // cancel a still-pending CCN timer AND undo a CCN this double-click's own first
+  // click may have already opened (when the click gap exceeds DOUBLE_CLICK_DELAY).
   const onNodeDoubleClick = useCallback((_event, node) => {
-    // Cancel the pending CCN selection from the first click
-    if (pendingSelectionTimerRef.current) {
+    const nodeId = String(node.id);
+
+    // 1) Fast double-click: the first click's CCN timer is still pending. Cancel
+    //    it so the wiki never opens. (No revert needed — the CCN never changed.)
+    const timerWasPending = pendingSelectionTimerRef.current != null;
+    if (timerWasPending) {
       clearTimeout(pendingSelectionTimerRef.current);
       pendingSelectionTimerRef.current = null;
       pendingSelectionRef.current = null;
     }
 
-    // Also revert the visual selection state that React Flow applied
-    // (deselect the double-clicked node so it doesn't appear selected)
-    setNodes((ns) => {
-      const prev = selectedNode;
-      // If a previous CCN existed, re-select it; otherwise deselect all
-      return ns.map((n) => ({
-        ...n,
-        selected: prev ? n.id === prev.id : false,
-      }));
-    });
+    // 2) Block any imminent CCN activation triggered by this double-click's clicks
+    //    (e.g. the trailing select change after we clear the selection below).
+    suppressCcnUntilRef.current = Date.now() + 600;
 
-    // Trigger inline editing on the node
+    // 3) Slow double-click: the first click's CCN timer already fired and opened
+    //    THIS node's wiki before we got here. A rename must not navigate, so undo
+    //    that focus change — restore the previously-focused node, or close the
+    //    panel if nothing was focused before.
+    const justOpenedThisNode =
+      !timerWasPending &&
+      lastActivatedNodeIdRef.current === nodeId &&
+      Date.now() - ccnActivatedAtRef.current < DOUBLE_CLICK_DELAY + 600;
+    if (justOpenedThisNode) {
+      const ccnBefore = ccnBeforePendingRef.current;
+      if (ccnBefore && String(ccnBefore.id) !== nodeId) {
+        setSelectedNode(ccnBefore); // restore the previously-focused node
+      } else if (!ccnBefore) {
+        clearCcnRef.current?.({ clearNodeSelection: false }); // no focus before
+      }
+      // Undo the timer's centering animation so the camera stays put.
+      if (viewportBeforePendingRef.current) {
+        setViewport(viewportBeforePendingRef.current, { duration: 0 });
+      }
+      lastActivatedNodeIdRef.current = null; // consume so it can't re-trigger
+    }
+
+    // 4) Undo the multi-selection so only the rename remains.
+    setNodes((ns) =>
+      ns.some((n) => n.selected) ? ns.map((n) => ({ ...n, selected: false })) : ns
+    );
+
+    // 5) Enter inline rename on the double-clicked node.
     window.dispatchEvent(
       new CustomEvent('graph:rename-node', { detail: { nodeId: node.id } })
     );
-  }, [selectedNode, setNodes]);
+  }, [setNodes, setViewport]);
 
   // Clean up pending selection timer on unmount
   useEffect(() => {
@@ -931,6 +992,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       }
     };
   }, []);
+
+  // Keep a synchronous mirror of the CCN so click/double-click handlers can read
+  // the current focus without going through a stale render closure.
+  useEffect(() => {
+    selectedNodeRef.current = selectedNode;
+  }, [selectedNode]);
 
   // Stable callbacks for InlineEdgeLabelInput (avoids re-render on every App render)
   const handleEdgeLabelClose = useCallback(() => {
@@ -1490,6 +1557,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       setNodes((curr) => (curr.some((n) => n.selected) ? curr.map((n) => ({ ...n, selected: false })) : curr));
     }
   }, [routeTeamSlug, navigate, setNodes]);
+
+  // Expose clearCcn to earlier callbacks (onNodeDoubleClick) via a ref to dodge
+  // the temporal-dead-zone on this `const` declared after them.
+  useEffect(() => {
+    clearCcnRef.current = clearCcn;
+  }, [clearCcn]);
 
   // #32: open the "delete concept?" dialog and wait for the user's choice.
   // Resolves true (confirmed) or false (cancelled). Shared by the Backspace/

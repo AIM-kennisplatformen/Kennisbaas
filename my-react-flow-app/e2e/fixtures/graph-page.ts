@@ -385,6 +385,104 @@ export class GraphPage {
   }
 
   /**
+   * Right-click an empty area of the canvas so the context menu opens on the
+   * React Flow pane (mirrors clickEmptyCanvas but with the secondary button).
+   */
+  async contextClickEmptyCanvas(): Promise<void> {
+    await this.waitForViewportStable();
+    const point = await this.page.evaluate(() => {
+      const canvas = document.querySelector('.react-flow');
+      if (!canvas) return null;
+      const cb = canvas.getBoundingClientRect();
+      const isPane = (x: number, y: number) => {
+        const el = document.elementFromPoint(x, y);
+        return !!el && el.classList?.contains('react-flow__pane');
+      };
+      const m = 16;
+      const clear = (x: number, y: number) =>
+        isPane(x, y) && isPane(x - m, y) && isPane(x + m, y) && isPane(x, y - m) && isPane(x, y + m);
+      for (let fy = 0.3; fy <= 0.85; fy += 0.04) {
+        for (let fx = 0.45; fx <= 0.9; fx += 0.04) {
+          const x = cb.left + cb.width * fx;
+          const y = cb.top + cb.height * fy;
+          if (clear(x, y)) return { x, y };
+        }
+      }
+      return null;
+    });
+    if (!point) throw new Error('Could not find an empty pane region to right-click');
+    await this.page.mouse.click(point.x, point.y, { button: 'right' });
+  }
+
+  /**
+   * Draw a rubber-band selection box on the pane between two fractional points
+   * of the canvas (Miro-style marquee). Relies on `selectionOnDrag` so a plain
+   * left-drag on the pane selects instead of panning. The start point must be on
+   * empty pane; callers typically place known nodes first (spreadTwoNodesForDrag).
+   */
+  async dragSelectionBox(
+    fromXFrac: number,
+    fromYFrac: number,
+    toXFrac: number,
+    toYFrac: number,
+  ): Promise<void> {
+    const box = await this.graphCanvas.boundingBox();
+    if (!box) throw new Error('Cannot get canvas bounding box');
+    const fx = box.x + box.width * fromXFrac;
+    const fy = box.y + box.height * fromYFrac;
+    const tx = box.x + box.width * toXFrac;
+    const ty = box.y + box.height * toYFrac;
+
+    await this.page.mouse.move(fx, fy);
+    await this.page.mouse.down();
+    // Intermediate moves so React Flow registers a selection drag, not a click.
+    await this.page.mouse.move(fx + (tx - fx) / 2, fy + (ty - fy) / 2, { steps: 10 });
+    await this.page.mouse.move(tx, ty, { steps: 10 });
+    await this.page.waitForTimeout(50);
+    await this.page.mouse.up();
+    await this.page.waitForTimeout(150);
+  }
+
+  /**
+   * Click empty space *inside* the marquee selection's bounding box (React Flow's
+   * `.react-flow__nodesselection-rect`, the "blue" overlay) but NOT on any node.
+   * Miro-style this must clear the selection just like clicking bare canvas — the
+   * overlay must let the click fall through to the pane (#17). Scans the overlay
+   * for a point that isn't covered by a node before clicking it.
+   */
+  async clickSelectionOverlayGap(): Promise<void> {
+    const point = await this.page.evaluate(() => {
+      const rect = document.querySelector('.react-flow__nodesselection-rect');
+      if (!rect) return null;
+      const rb = rect.getBoundingClientRect();
+      const nodeRects = Array.from(document.querySelectorAll('.react-flow__node')).map((n) =>
+        n.getBoundingClientRect(),
+      );
+      const overNode = (x: number, y: number) =>
+        nodeRects.some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
+      // Scan the overlay (centre row first) for a point not covered by any node.
+      for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+        for (let fx = 0.1; fx <= 0.9; fx += 0.05) {
+          const x = rb.left + rb.width * fx;
+          const y = rb.top + rb.height * fy;
+          if (!overNode(x, y)) return { x, y };
+        }
+      }
+      return { x: rb.left + rb.width * 0.5, y: rb.top + rb.height * 0.5 };
+    });
+    if (!point) throw new Error('No selection overlay present to click inside');
+    await this.page.mouse.click(point.x, point.y);
+    await this.page.waitForTimeout(100);
+  }
+
+  /**
+   * Count nodes currently marked selected by React Flow (`.selected` class).
+   */
+  async getSelectedNodeCount(): Promise<number> {
+    return this.page.locator('.react-flow__node.selected').count();
+  }
+
+  /**
    * Wait for the detail panel to appear.
    */
   async waitForDetailPanel(): Promise<void> {

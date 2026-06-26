@@ -52,6 +52,34 @@
   --xy-node-boxshadow-selected: none;
 }
 
+/* Cursor (#17, Miro-style): the canvas should show the normal arrow by default.
+   Enabling `selectionOnDrag` puts the pane in React Flow's "selection" mode,
+   whose default style is `cursor: pointer` — that is the stray "finger" cursor
+   over empty canvas. We only want a pointer on actually-clickable things
+   (nodes carry their own `cursor-pointer`, edges/links too). Panning still shows
+   the grab/grabbing hand because `.draggable`/`.dragging` keep their own rules. */
+.react-flow__pane,
+.react-flow__pane.selection {
+  cursor: default;
+}
+
+/* While actively dragging a marquee box, a crosshair makes the selection
+   gesture legible without reintroducing the finger on idle canvas. */
+.react-flow__pane.selection.dragging {
+  cursor: crosshair;
+}
+
+/* After a marquee selection React Flow drops a `NodesSelection` overlay
+   (`.react-flow__nodesselection-rect`, z-index 3, `pointer-events: all`) on top
+   of the selected nodes so the whole group can be dragged by its bounding box.
+   That overlay also swallows clicks/double-clicks aimed at the nodes underneath,
+   which broke "double-click one selected node → rename + clear selection" after a
+   marquee (#17). We move the group by dragging any selected node instead, so make
+   the overlay click-through: pointer events fall through to the real nodes/pane. */
+.react-flow__nodesselection-rect {
+  pointer-events: none !important;
+}
+
 /* Ensure edges animate smoothly */
 .react-flow__edge-path {
   transition: stroke 300ms ease-out, stroke-width 300ms ease-out;

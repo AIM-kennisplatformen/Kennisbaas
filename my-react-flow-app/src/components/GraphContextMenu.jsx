@@ -6,6 +6,7 @@ import {
   Pencil,
   ArrowLeftRight,
   Trash2,
+  SquareDashedMousePointer,
 } from 'lucide-react';
 
 /**
@@ -17,6 +18,8 @@ import {
  */
 export function GraphContextMenu({
   menuState,
+  selectedCount = 0,
+  onDeselectAll,
   onClose,
   onFitMap,
   onZoomTo100,
@@ -84,6 +87,17 @@ export function GraphContextMenu({
       icon: ZoomIn,
       action: () => onZoomTo100(),
     },
+    // Only offered while a multi-selection exists (#17 AC-6/7).
+    ...(selectedCount > 0
+      ? [
+          {
+            label: `Deselect ${selectedCount} ${selectedCount === 1 ? 'concept' : 'concepts'}`,
+            testid: 'context-menu-deselect-all',
+            icon: SquareDashedMousePointer,
+            action: () => onDeselectAll?.(),
+          },
+        ]
+      : []),
   ];
 
   const nodeItems = [
@@ -148,7 +162,7 @@ export function GraphContextMenu({
           <button
             key={item.label}
             type="button"
-            data-testid={`context-menu-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
+            data-testid={item.testid ?? `context-menu-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
             className={[
               'flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none',
               'hover:bg-accent hover:text-accent-foreground',
