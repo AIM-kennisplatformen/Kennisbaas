@@ -64,3 +64,14 @@ Feature: Node deletion via Backspace/Delete
     And I press Backspace
     Then no delete confirmation dialog appears
     And the graph should not contain node "Midnight Dreams"
+
+  # The opt-out can be reverted from the user menu: a "Re-enable delete
+  # confirmation" item appears only while the opt-out is active, and using it
+  # brings the confirmation dialog back for the next deletion.
+  Scenario: Re-enabling the confirmation from the menu brings the dialog back
+    When I select the node titled "Luna Rivers"
+    And I press Backspace, enable "don't ask again", and confirm
+    And I re-enable the delete confirmation from the menu
+    And I select the node titled "Midnight Dreams"
+    And I press Backspace
+    Then the delete confirmation dialog appears

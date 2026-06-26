@@ -12,7 +12,7 @@ import {
   MenubarSeparator,
   MenubarTrigger,
 } from './ui/menubar';
-import { ArrowLeftRight, ChevronDown, LogOut, Maximize, Sparkles } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, LogOut, Maximize, RotateCcw, Sparkles } from 'lucide-react';
 
 /**
  * FloatingButtonBar - A floating toolbar that sits on top of the graph area
@@ -26,6 +26,8 @@ export function FloatingButtonBar({
   onLogout,
   presence = null,
   isAnimating = false,
+  deleteConfirmSkipped = false,
+  onReenableDeleteConfirm,
 }) {
   const handleFitMap = () => {
     dispatch(CMD_VIEW_FIT_MAP);
@@ -59,6 +61,18 @@ export function FloatingButtonBar({
                 <ChevronDown className="size-4 text-slate-500" />
               </MenubarTrigger>
               <MenubarContent align="end" sideOffset={10} className="min-w-48">
+                {deleteConfirmSkipped && (
+                  <>
+                    <MenubarItem
+                      data-testid="reenable-delete-confirm-button"
+                      onSelect={onReenableDeleteConfirm}
+                    >
+                      <RotateCcw className="size-4" />
+                      <span>Re-enable delete confirmation</span>
+                    </MenubarItem>
+                    <MenubarSeparator />
+                  </>
+                )}
                 <MenubarItem data-testid="switch-team-button" onSelect={onSwitchTeam}>
                   <ArrowLeftRight className="size-4" />
                   <span>Switch Team</span>

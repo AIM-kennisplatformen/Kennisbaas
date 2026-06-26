@@ -91,6 +91,20 @@ Then('no delete confirmation dialog appears', async ({ page }) => {
   await expect(dialog).toHaveCount(0);
 });
 
+Then('the delete confirmation dialog appears', async ({ page }) => {
+  await expect(page.getByTestId('delete-confirm-dialog')).toBeVisible();
+});
+
+When('I re-enable the delete confirmation from the menu', async ({ page }) => {
+  await page.getByTestId('team-menu-trigger').click();
+  const item = page.getByTestId('reenable-delete-confirm-button');
+  await expect(item).toBeVisible();
+  await item.click();
+  // The item only exists while the opt-out is active, so it disappears once the
+  // confirmation has been restored (and the menu closes).
+  await expect(item).toBeHidden();
+});
+
 When('I reload the page', async ({ graphPage, page }) => {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await graphPage.authenticateIfNeeded('E2E User', graphPage.teamSlug);

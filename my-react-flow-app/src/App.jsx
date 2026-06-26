@@ -257,10 +257,16 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   // opens) and an in-memory mirror of the persisted opt-out so confirmNodeDeletion
   // can skip the dialog synchronously without re-reading localStorage every time.
   const [dontAskAgain, setDontAskAgain] = useState(false);
-  const skipDeleteConfirmRef = useRef(undefined);
-  if (skipDeleteConfirmRef.current === undefined) {
-    skipDeleteConfirmRef.current = readSkipDeleteConfirm();
-  }
+  // Mirror of the persisted opt-out. The ref gives confirmNodeDeletion a
+  // synchronous read (no callback churn); the state drives the user-menu
+  // affordance that lets the user re-enable the confirmation later.
+  const [deleteConfirmSkipped, setDeleteConfirmSkipped] = useState(readSkipDeleteConfirm);
+  const skipDeleteConfirmRef = useRef(deleteConfirmSkipped);
+  const setSkipDeleteConfirm = useCallback((value) => {
+    skipDeleteConfirmRef.current = value;
+    writeSkipDeleteConfirm(value);
+    setDeleteConfirmSkipped(value);
+  }, []);
 
   // Delayed CCN selection: wait briefly before selecting a node as CCN so
   // double-click can cancel the selection and enter inline edit mode instead.
@@ -1520,11 +1526,16 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   // first (if checked) so future deletions skip the dialog, then proceed.
   const handleConfirmDelete = useCallback(() => {
     if (dontAskAgain) {
-      skipDeleteConfirmRef.current = true;
-      writeSkipDeleteConfirm(true);
+      setSkipDeleteConfirm(true);
     }
     resolveDeleteConfirm(true);
-  }, [dontAskAgain, resolveDeleteConfirm]);
+  }, [dontAskAgain, setSkipDeleteConfirm, resolveDeleteConfirm]);
+
+  // Re-enable the delete confirmation (undo "don't ask again"). Surfaced in the
+  // user menu only while the opt-out is active.
+  const handleReenableDeleteConfirm = useCallback(() => {
+    setSkipDeleteConfirm(false);
+  }, [setSkipDeleteConfirm]);
 
   // #32: gate React Flow's built-in delete (Backspace/Delete) behind a
   // confirmation. Returning false cancels the deletion. Edge-only deletions
@@ -2175,6 +2186,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
           onLogout={onLogout}
           presence={<UserPresence />}
           isAnimating={isAnimating}
+          deleteConfirmSkipped={deleteConfirmSkipped}
+          onReenableDeleteConfirm={handleReenableDeleteConfirm}
         />
         
         <ReactFlow
