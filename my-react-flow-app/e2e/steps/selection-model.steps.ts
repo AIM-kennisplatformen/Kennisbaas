@@ -4,6 +4,7 @@ import {
   expectPositionChangedByTitle,
   getEntityPosition,
   getYjsEntity,
+  getYjsEntityPosition,
   waitForYjsConnection,
   waitForYjsEntityByLabel,
 } from '../support/yjs-helpers';
@@ -24,6 +25,9 @@ const POLL = { timeout: 15_000 } as const;
 
 // Pre-move baselines for collaborative batch-move assertions, keyed by label.
 const collabSelectionBaselines = new Map<string, { x: number; y: number }>();
+
+// Pre-move baselines (id → position) for the single-client bounding-box drag.
+let bboxDragBaselines: { id: string; x: number; y: number }[] = [];
 
 // ─────────────────────────────────────────────────
 // Single-client actions
@@ -59,11 +63,16 @@ When('I marquee-select across the canvas', async ({ graphPage }) => {
 });
 
 When('I double-click the first selected node', async ({ page }) => {
-  // Whichever node the marquee selected first. The double-click must land on the
-  // node itself, not React Flow's NodesSelection overlay sitting on top of it.
+  // Whichever node the marquee selected first. After a marquee, React Flow's
+  // NodesSelection overlay sits on top of the node (kept interactive for group
+  // drag / keyboard). A coordinate-based double-click goes THROUGH that overlay
+  // (App.jsx forwards it to the node beneath); a locator dblclick would be
+  // refused by Playwright because the overlay covers the node.
   const node = page.locator('.react-flow__node.selected').first();
   await node.waitFor({ state: 'visible' });
-  await node.dblclick();
+  const box = await node.boundingBox();
+  if (!box) throw new Error('Selected node has no bounding box');
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
 });
 
 When('I click an empty area of the canvas', async ({ graphPage }) => {
@@ -73,6 +82,23 @@ When('I click an empty area of the canvas', async ({ graphPage }) => {
 When('I click empty space inside the selection box', async ({ graphPage }) => {
   await graphPage.clickSelectionOverlayGap();
 });
+
+When(
+  'I drag the selection bounding box by {int}, {int} pixels',
+  async ({ graphPage, page }, deltaX: number, deltaY: number) => {
+    // Snapshot every selected node's Y.js position before the group drag so we
+    // can assert the whole selection moved together and persisted.
+    const selectedIds = await page.$$eval('.react-flow__node.selected', (els) =>
+      els.map((el) => el.getAttribute('data-id')).filter((id): id is string => Boolean(id)),
+    );
+    bboxDragBaselines = [];
+    for (const id of selectedIds) {
+      const pos = await getYjsEntityPosition(page, id);
+      if (pos) bboxDragBaselines.push({ id, x: pos.x, y: pos.y });
+    }
+    await graphPage.dragSelectionOverlayBy(deltaX, deltaY);
+  },
+);
 
 When('I press the Escape key', async ({ page }) => {
   await page.keyboard.press('Escape');
@@ -124,6 +150,28 @@ Then('the context menu offers to deselect {int} concepts', async ({ page }, coun
 Then('the context menu does not offer to deselect', async ({ page }) => {
   await expect(page.getByTestId('graph-context-menu')).toBeVisible();
   await expect(page.getByTestId('context-menu-deselect-all')).toHaveCount(0);
+});
+
+Then('the selected nodes should have moved together', async ({ page }) => {
+  expect(bboxDragBaselines.length, 'no pre-drag baselines captured').toBeGreaterThanOrEqual(2);
+  await expect
+    .poll(async () => {
+      const deltas: { dx: number; dy: number }[] = [];
+      for (const b of bboxDragBaselines) {
+        const pos = await getYjsEntityPosition(page, b.id);
+        if (!pos) return false;
+        deltas.push({ dx: pos.x - b.x, dy: pos.y - b.y });
+      }
+      // Every selected node moved a non-trivial amount AND by the same delta
+      // (i.e. the group translated as one), proving the bounding-box drag both
+      // moved the whole selection and persisted it to Y.js. Zoom-agnostic.
+      const movedEnough = deltas.every((d) => Math.hypot(d.dx, d.dy) > 20);
+      const sameDelta = deltas.every(
+        (d) => Math.abs(d.dx - deltas[0].dx) < 5 && Math.abs(d.dy - deltas[0].dy) < 5,
+      );
+      return movedEnough && sameDelta;
+    }, POLL)
+    .toBe(true);
 });
 
 // ─────────────────────────────────────────────────

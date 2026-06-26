@@ -426,12 +426,36 @@ export class GraphPage {
     toXFrac: number,
     toYFrac: number,
   ): Promise<void> {
+    await this.waitForViewportStable();
     const box = await this.graphCanvas.boundingBox();
     if (!box) throw new Error('Cannot get canvas bounding box');
-    const fx = box.x + box.width * fromXFrac;
-    const fy = box.y + box.height * fromYFrac;
+    let fx = box.x + box.width * fromXFrac;
+    let fy = box.y + box.height * fromYFrac;
     const tx = box.x + box.width * toXFrac;
     const ty = box.y + box.height * toYFrac;
+
+    // Guard: the marquee must START on empty pane (a left-drag that begins on a
+    // node would drag the node instead). If the requested start sits on a node or
+    // control, scan outward for a nearby point that is the bare pane.
+    const startPoint = await this.page.evaluate(
+      ({ x, y }) => {
+        const isPane = (px: number, py: number) => {
+          const el = document.elementFromPoint(px, py);
+          return !!el && el.classList?.contains('react-flow__pane');
+        };
+        if (isPane(x, y)) return { x, y };
+        for (let r = 12; r <= 160; r += 12) {
+          for (const [dx, dy] of [[0, -r], [r, 0], [0, r], [-r, 0], [r, r], [-r, r], [r, -r], [-r, -r]]) {
+            if (isPane(x + dx, y + dy)) return { x: x + dx, y: y + dy };
+          }
+        }
+        return null;
+      },
+      { x: fx, y: fy },
+    );
+    if (!startPoint) throw new Error('Could not find an empty pane point to start the marquee');
+    fx = startPoint.x;
+    fy = startPoint.y;
 
     await this.page.mouse.move(fx, fy);
     await this.page.mouse.down();
@@ -473,6 +497,40 @@ export class GraphPage {
     if (!point) throw new Error('No selection overlay present to click inside');
     await this.page.mouse.click(point.x, point.y);
     await this.page.waitForTimeout(100);
+  }
+
+  /**
+   * Drag the NodesSelection bounding box (the blue overlay) by a pixel delta,
+   * starting from an EMPTY spot inside it (not over a node). This exercises
+   * React Flow's group-drag-by-bounding-box (#17) — moving the whole selection
+   * by its overlay rather than by an individual node handle.
+   */
+  async dragSelectionOverlayBy(deltaX: number, deltaY: number): Promise<void> {
+    const point = await this.page.evaluate(() => {
+      const rect = document.querySelector('.react-flow__nodesselection-rect');
+      if (!rect) return null;
+      const rb = rect.getBoundingClientRect();
+      const nodeRects = Array.from(document.querySelectorAll('.react-flow__node')).map((n) =>
+        n.getBoundingClientRect(),
+      );
+      const overNode = (x: number, y: number) =>
+        nodeRects.some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
+      for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+        for (let fx = 0.1; fx <= 0.9; fx += 0.05) {
+          const x = rb.left + rb.width * fx;
+          const y = rb.top + rb.height * fy;
+          if (!overNode(x, y)) return { x, y };
+        }
+      }
+      return { x: rb.left + rb.width * 0.5, y: rb.top + rb.height * 0.5 };
+    });
+    if (!point) throw new Error('No selection overlay present to drag');
+    await this.page.mouse.move(point.x, point.y);
+    await this.page.mouse.down();
+    await this.page.mouse.move(point.x + deltaX / 2, point.y + deltaY / 2, { steps: 8 });
+    await this.page.mouse.move(point.x + deltaX, point.y + deltaY, { steps: 8 });
+    await this.page.mouse.up();
+    await this.page.waitForTimeout(300);
   }
 
   /**

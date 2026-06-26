@@ -125,6 +125,16 @@ Feature: Selection model (multi-select with Miro-style interaction)
     Then Y.js node titled "Luna Rivers" should have moved by approximately 140, 0 pixels from start
     And Y.js node titled "Rock" should have moved by approximately 140, 0 pixels from start
 
+  # AC-9 (Miro variant): the selection's bounding box (the blue overlay) is itself
+  # a drag handle — dragging its empty area moves the whole group and persists,
+  # not only dragging an individual node. The overlay stays interactive for this
+  # while still letting double-click/empty-click reach the nodes/pane (#17).
+  Scenario: Dragging the selection bounding box moves the whole selection (batch move)
+    When I marquee-select across the canvas
+    Then at least 2 nodes should be selected
+    When I drag the selection bounding box by 120, 40 pixels
+    Then the selected nodes should have moved together
+
   # AC-10: pressing Backspace with several nodes selected deletes them all.
   @critical
   Scenario: Deleting with several nodes selected removes them all (batch delete)

@@ -71,14 +71,14 @@
 
 /* After a marquee selection React Flow drops a `NodesSelection` overlay
    (`.react-flow__nodesselection-rect`, z-index 3, `pointer-events: all`) on top
-   of the selected nodes so the whole group can be dragged by its bounding box.
-   That overlay also swallows clicks/double-clicks aimed at the nodes underneath,
-   which broke "double-click one selected node → rename + clear selection" after a
-   marquee (#17). We move the group by dragging any selected node instead, so make
-   the overlay click-through: pointer events fall through to the real nodes/pane. */
-.react-flow__nodesselection-rect {
-  pointer-events: none !important;
-}
+   of the selected nodes. We KEEP it interactive on purpose: it is the drag handle
+   for moving the whole group by its bounding box, and it stays keyboard-focusable
+   for arrow-key nudging (a11y). The catch is that it also sits over the nodes and
+   would swallow clicks/double-clicks meant for them (double-click = rename, click
+   on empty blue area = deselect). Rather than disable the overlay, App.jsx
+   forwards a *non-drag* click/double-click on this rect to the element beneath it
+   (see the "NodesSelection overlay → forward clicks" effect), so drag + keyboard
+   keep working while rename/deselect still reach the node/pane (#17). */
 
 /* Ensure edges animate smoothly */
 .react-flow__edge-path {
