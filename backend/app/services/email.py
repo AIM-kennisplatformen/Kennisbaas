@@ -182,6 +182,46 @@ class EmailService:
         )
         self.send(EmailMessageData(to=to, subject=subject, text_body=text, html_body=html))
 
+    def send_team_invite(
+        self,
+        to: str,
+        invite_token: str,
+        team_name: str,
+        inviter_name: str | None = None,
+    ) -> None:
+        """Email a team-invitation link carrying a single-use team-invite token.
+
+        Goes to someone being invited to collaborate on a specific team. They
+        may or may not already have an account — the accept-invitation flow
+        handles both (creating/linking the account on acceptance), so the copy
+        stays neutral about whether they need to register.
+        """
+
+        link = self._link("/accept-invitation", invite_token, "token")
+        who = inviter_name or "Someone"
+        subject = f"{who} invited you to the {team_name} team on Kennisbaas"
+        text = (
+            "Hi,\n\n"
+            f"{who} invited you to join the \"{team_name}\" team on Kennisbaas. "
+            "Accept the invitation to start collaborating:\n\n"
+            f"{link}\n\n"
+            "If you don't have an account yet, you'll set a password when you "
+            "accept. This link is personal to you and expires after a while.\n\n"
+            "Didn't expect this? You can safely ignore this email.\n\n"
+            "— The Kennisbaas team"
+        )
+        html = (
+            "<p>Hi,</p>"
+            f"<p>{who} invited you to join the <strong>{team_name}</strong> team "
+            "on Kennisbaas. Accept the invitation to start collaborating:</p>"
+            f'<p><a href="{link}">Accept invitation</a></p>'
+            "<p>If you don&rsquo;t have an account yet, you&rsquo;ll set a password "
+            "when you accept. This link is personal to you and expires after a while.</p>"
+            "<p>Didn&rsquo;t expect this? You can safely ignore this email.</p>"
+            "<p>— The Kennisbaas team</p>"
+        )
+        self.send(EmailMessageData(to=to, subject=subject, text_body=text, html_body=html))
+
 
 # Module-level singleton, mirroring the other services in this package.
 email_service = EmailService()

@@ -11,6 +11,8 @@ from app.routers import graph_v2
 from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
 from app.routers.schema import router as schema_router
+from app.routers.teams import router as teams_router
+from app.services.team_membership import team_membership_service
 from app.services.typedb import typedb_service
 from app.services.user_registry import user_registry_service
 
@@ -32,6 +34,9 @@ async def lifespan(_: FastAPI):
 
     try:
         user_registry_service.ensure_registry()
+        # Teams/membership/invitations live in the same registry database (#43);
+        # ensure their schema is synced too.
+        team_membership_service.ensure_registry()
         created = user_registry_service.bootstrap_first_admin()
         if created is not None:
             logger.info("Bootstrapped first admin account: %s", created.email)
@@ -90,5 +95,6 @@ def typedb_health_check():
 
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(admin_router, prefix="/admin", tags=["admin"])
+app.include_router(teams_router, prefix="/registry/teams", tags=["teams"])
 app.include_router(schema_router)
 app.include_router(graph_v2.router, tags=["graph-v2"])

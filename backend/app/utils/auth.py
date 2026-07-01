@@ -232,3 +232,59 @@ def decode_invite_token(token: str) -> str:
         raise TokenValidationError("Invite token is missing the email claim.", "INVALID_USER_CLAIM")
 
     return email
+
+
+# ── Team-invite tokens (issue #43) ───────────────────────────────
+#
+# A team-invite token authorizes its holder to accept a specific invitation
+# (join a specific team). It carries the invitation id, team id and target email
+# so acceptance can locate the invitation without a separate lookup channel, and
+# uses its own token type so it can never be swapped for an account-invite or a
+# reset/identity token.
+
+TEAM_INVITE_TOKEN_TYPE = "team_invite"
+
+
+def create_team_invite_token(invitation_id: str, team_id: str, email: str) -> str:
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(minutes=settings.invite_token_minutes)
+
+    payload = {
+        "invitation_id": invitation_id,
+        "team_id": team_id,
+        "email": email.strip().lower(),
+        "token_type": TEAM_INVITE_TOKEN_TYPE,
+        "iat": int(now.timestamp()),
+        "exp": int(expires_at.timestamp()),
+    }
+
+    return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
+
+
+def decode_team_invite_token(token: str) -> dict[str, str]:
+    """Return the invitation/team/email a team-invite token authorizes."""
+
+    settings = get_settings()
+
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
+    except ExpiredSignatureError as exc:
+        raise TokenValidationError(
+            "Invitation link expired. Ask the team to re-invite you.", "TOKEN_EXPIRED"
+        ) from exc
+    except JWTError as exc:
+        raise TokenValidationError("Invalid invitation token.", "INVALID_TOKEN") from exc
+
+    if payload.get("token_type") != TEAM_INVITE_TOKEN_TYPE:
+        raise TokenValidationError("Wrong token type.", "INVALID_TOKEN")
+
+    invitation_id = str(payload.get("invitation_id", "")).strip()
+    team_id = str(payload.get("team_id", "")).strip()
+    email = str(payload.get("email", "")).strip().lower()
+    if not invitation_id or not team_id or not email:
+        raise TokenValidationError(
+            "Invitation token is missing required claims.", "INVALID_INVITE_CLAIM"
+        )
+
+    return {"invitation_id": invitation_id, "team_id": team_id, "email": email}

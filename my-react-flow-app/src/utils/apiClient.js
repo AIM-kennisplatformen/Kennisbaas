@@ -121,3 +121,116 @@ export async function acceptInvite(inviteToken, newPassword) {
     'Could not activate your account.',
   );
 }
+
+// ── Teams / membership / invitations (issue #43) ─────────────────
+//
+// All endpoints live under /registry/teams (distinct from the legacy slug-based
+// /teams/{slug} graph path). They require the user identity token, so they go
+// through authedFetch/authedJson — except accept-invitation, which is driven by
+// a token from the invite email and so is a public POST.
+
+/** List the teams the current user can see (own teams, or all for an admin). */
+export async function listTeams() {
+  return authedJson('/registry/teams');
+}
+
+/** Create a team; the creator becomes its owner. */
+export async function createTeam(name) {
+  return authedJson('/registry/teams', { method: 'POST', json: { name } });
+}
+
+/** Rename a team (owner/admin). */
+export async function renameTeam(teamId, name) {
+  return authedJson(`/registry/teams/${encodeURIComponent(teamId)}`, {
+    method: 'PATCH',
+    json: { name },
+  });
+}
+
+/** Delete a team and cascade its memberships/invitations (owner/admin). */
+export async function deleteTeam(teamId) {
+  const response = await authedFetch(`/registry/teams/${encodeURIComponent(teamId)}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) {
+    return parseJsonOrThrow(response, 'Could not delete the team.');
+  }
+  return true;
+}
+
+/** List a team's members with their owner flags. */
+export async function listTeamMembers(teamId) {
+  return authedJson(`/registry/teams/${encodeURIComponent(teamId)}/members`);
+}
+
+/** List a team's invitations. */
+export async function listTeamInvitations(teamId) {
+  return authedJson(`/registry/teams/${encodeURIComponent(teamId)}/invitations`);
+}
+
+/** Invite an email to a team you own or belong to. */
+export async function inviteToTeam(teamId, email) {
+  return authedJson(`/registry/teams/${encodeURIComponent(teamId)}/invitations`, {
+    method: 'POST',
+    json: { email },
+  });
+}
+
+/** Promote/transfer ownership of a member (owner/admin). */
+export async function setTeamOwner(teamId, userId, isOwner = true) {
+  return authedJson(`/registry/teams/${encodeURIComponent(teamId)}/owners`, {
+    method: 'POST',
+    json: { user_id: userId, is_owner: isOwner },
+  });
+}
+
+/** Admin: add a user to any team. */
+export async function addTeamMember(teamId, userId, isOwner = false) {
+  return authedJson(`/registry/teams/${encodeURIComponent(teamId)}/members`, {
+    method: 'POST',
+    json: { user_id: userId, is_owner: isOwner },
+  });
+}
+
+/** Remove a member from a team (owner/admin). */
+export async function removeTeamMember(teamId, userId) {
+  const response = await authedFetch(
+    `/registry/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`,
+    { method: 'DELETE' },
+  );
+  if (!response.ok) {
+    return parseJsonOrThrow(response, 'Could not remove the member.');
+  }
+  return true;
+}
+
+/** Revoke a pending invitation (inviter/owner/admin). */
+export async function revokeTeamInvitation(invitationId) {
+  return authedJson(
+    `/registry/teams/invitations/${encodeURIComponent(invitationId)}/revoke`,
+    { method: 'POST' },
+  );
+}
+
+/** Decline a pending invitation (invitee). Public — no identity token needed. */
+export async function declineTeamInvitation(invitationId) {
+  return publicPost(
+    `/registry/teams/invitations/${encodeURIComponent(invitationId)}/decline`,
+    {},
+    'Could not decline the invitation.',
+  );
+}
+
+/**
+ * Accept a team invitation via its email token. `newPassword` is required only
+ * when the invitee has no account yet (the backend creates it then). Public —
+ * the token is the authorization.
+ */
+export async function acceptTeamInvitation(token, newPassword) {
+  const body = newPassword ? { token, new_password: newPassword } : { token };
+  return publicPost(
+    '/registry/teams/invitations/accept',
+    body,
+    'Could not accept the invitation.',
+  );
+}

@@ -1,0 +1,566 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import {
+  createTeam,
+  deleteTeam,
+  inviteToTeam,
+  listTeamInvitations,
+  listTeamMembers,
+  listTeams,
+  removeTeamMember,
+  renameTeam,
+  revokeTeamInvitation,
+  setTeamOwner,
+} from '../utils/apiClient';
+
+/**
+ * Teams / membership / invitations management screen (issue #43), reachable at
+ * `/teams`. Any signed-in user can create a team (becoming its owner), view the
+ * teams they belong to, invite people, and — when they own a team — manage
+ * members, transfer ownership, and delete the team. Admins see every team.
+ *
+ * The backend independently enforces all permissions; the UI only hides actions
+ * the user cannot perform to keep the surface tidy.
+ *
+ * Testids: teams-screen, teams-create-button, teams-create-dialog,
+ * teams-create-name-input, teams-create-submit, teams-list, teams-team-<name>,
+ * teams-select-<name>, teams-error-message, team-detail, team-detail-name,
+ * team-members-list, team-member-<userId>, team-member-owner-<userId>,
+ * team-make-owner-<userId>, team-remove-member-<userId>,
+ * team-invite-email-input, team-invite-submit, team-invitations-list,
+ * team-invitation-<email>, team-revoke-invitation-<email>, team-rename-input,
+ * team-rename-submit, team-delete-button, team-delete-dialog,
+ * team-delete-confirm, team-delete-cancel.
+ */
+export function TeamsPage({ session, onClose }) {
+  const currentUserId = session?.userId || '';
+  const isAdmin = session?.isAdmin === true;
+
+  const [teams, setTeams] = useState([]);
+  const [selectedTeamId, setSelectedTeamId] = useState(null);
+  const [members, setMembers] = useState([]);
+  const [invitations, setInvitations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createName, setCreateName] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [renameValue, setRenameValue] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const selectedTeam = useMemo(
+    () => teams.find((team) => team.team_id === selectedTeamId) || null,
+    [teams, selectedTeamId],
+  );
+
+  const isOwnerOfSelected = useMemo(() => {
+    if (isAdmin) {
+      return true;
+    }
+    return members.some((member) => member.user_id === currentUserId && member.is_owner);
+  }, [isAdmin, members, currentUserId]);
+
+  const loadTeams = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await listTeams();
+      const list = Array.isArray(data) ? data : [];
+      setTeams(list);
+      setError('');
+      // Keep the current selection if still present; otherwise select the first.
+      setSelectedTeamId((prev) => {
+        if (prev && list.some((team) => team.team_id === prev)) {
+          return prev;
+        }
+        return list.length > 0 ? list[0].team_id : null;
+      });
+    } catch (err) {
+      setError(err.message || 'Failed to load teams.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadDetail = useCallback(async (teamId) => {
+    if (!teamId) {
+      setMembers([]);
+      setInvitations([]);
+      return;
+    }
+    try {
+      const [memberData, inviteData] = await Promise.all([
+        listTeamMembers(teamId),
+        listTeamInvitations(teamId),
+      ]);
+      setMembers(Array.isArray(memberData) ? memberData : []);
+      setInvitations(Array.isArray(inviteData) ? inviteData : []);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Failed to load the team.');
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTeams();
+  }, [loadTeams]);
+
+  useEffect(() => {
+    loadDetail(selectedTeamId);
+  }, [selectedTeamId, loadDetail]);
+
+  useEffect(() => {
+    setRenameValue(selectedTeam?.name || '');
+  }, [selectedTeam?.name]);
+
+  const runAction = useCallback(
+    async (action, fallback) => {
+      setBusy(true);
+      try {
+        await action();
+        setError('');
+        return true;
+      } catch (err) {
+        setError(err.message || fallback);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [],
+  );
+
+  const handleCreate = useCallback(async () => {
+    const ok = await runAction(async () => {
+      const team = await createTeam(createName);
+      setCreateOpen(false);
+      setCreateName('');
+      await loadTeams();
+      setSelectedTeamId(team.team_id);
+    }, 'Could not create the team.');
+    return ok;
+  }, [createName, runAction, loadTeams]);
+
+  const handleInvite = useCallback(async () => {
+    if (!selectedTeamId) {
+      return;
+    }
+    await runAction(async () => {
+      await inviteToTeam(selectedTeamId, inviteEmail);
+      setInviteEmail('');
+      await loadDetail(selectedTeamId);
+    }, 'Could not send the invitation.');
+  }, [selectedTeamId, inviteEmail, runAction, loadDetail]);
+
+  const handleMakeOwner = useCallback(
+    async (userId) => {
+      if (!selectedTeamId) {
+        return;
+      }
+      await runAction(async () => {
+        await setTeamOwner(selectedTeamId, userId, true);
+        await loadDetail(selectedTeamId);
+      }, 'Could not change ownership.');
+    },
+    [selectedTeamId, runAction, loadDetail],
+  );
+
+  const handleRemoveMember = useCallback(
+    async (userId) => {
+      if (!selectedTeamId) {
+        return;
+      }
+      await runAction(async () => {
+        await removeTeamMember(selectedTeamId, userId);
+        await loadDetail(selectedTeamId);
+      }, 'Could not remove the member.');
+    },
+    [selectedTeamId, runAction, loadDetail],
+  );
+
+  const handleRevoke = useCallback(
+    async (invitationId) => {
+      await runAction(async () => {
+        await revokeTeamInvitation(invitationId);
+        await loadDetail(selectedTeamId);
+      }, 'Could not revoke the invitation.');
+    },
+    [selectedTeamId, runAction, loadDetail],
+  );
+
+  const handleRename = useCallback(async () => {
+    if (!selectedTeamId) {
+      return;
+    }
+    await runAction(async () => {
+      await renameTeam(selectedTeamId, renameValue);
+      await loadTeams();
+    }, 'Could not rename the team.');
+  }, [selectedTeamId, renameValue, runAction, loadTeams]);
+
+  const handleDelete = useCallback(async () => {
+    if (!selectedTeamId) {
+      return;
+    }
+    const ok = await runAction(async () => {
+      await deleteTeam(selectedTeamId);
+      setDeleteOpen(false);
+      setSelectedTeamId(null);
+      await loadTeams();
+    }, 'Could not delete the team.');
+    if (!ok) {
+      setDeleteOpen(false);
+    }
+  }, [selectedTeamId, runAction, loadTeams]);
+
+  // Prefer a human-readable identity (name, then email) over the raw UUID, and
+  // always show "You" for the signed-in user. Falls back to the UUID only when
+  // the backend could not resolve the account (e.g. it was deleted).
+  const memberLabel = useCallback(
+    (member) => {
+      if (member.user_id === currentUserId) {
+        return 'You';
+      }
+      return member.name || member.email || member.user_id;
+    },
+    [currentUserId],
+  );
+
+  const pendingInvitations = invitations.filter((invite) => invite.status === 'pending');
+
+  return (
+    <div className="min-h-screen bg-[#f3efe8] p-6" data-testid="teams-screen">
+      <div className="mx-auto max-w-5xl space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold text-stone-800">Teams</h1>
+            <p className="text-sm text-stone-500">
+              Create teams, invite collaborators, and manage membership.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button data-testid="teams-create-button" onClick={() => setCreateOpen(true)}>
+              New team
+            </Button>
+            {onClose ? (
+              <Button variant="outline" data-testid="teams-close-button" onClick={onClose}>
+                Close
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        {error ? (
+          <div
+            data-testid="teams-error-message"
+            role="alert"
+            className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
+          >
+            {error}
+          </div>
+        ) : null}
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-[16rem_1fr]">
+          {/* Team list */}
+          <div
+            className="overflow-hidden rounded-xl border border-[#ddd5c8] bg-[#f7f3ed]"
+            data-testid="teams-list"
+          >
+            <div className="border-b border-[#ddd5c8] px-4 py-3 text-xs font-medium uppercase tracking-wide text-stone-500">
+              Your teams
+            </div>
+            {loading ? (
+              <div className="px-4 py-3 text-sm text-stone-400">Loading…</div>
+            ) : teams.length === 0 ? (
+              <div className="px-4 py-3 text-sm text-stone-400" data-testid="teams-empty">
+                No teams yet. Create one to get started.
+              </div>
+            ) : (
+              <ul>
+                {teams.map((team) => (
+                  <li key={team.team_id} data-testid={`teams-team-${team.name}`}>
+                    <button
+                      type="button"
+                      data-testid={`teams-select-${team.name}`}
+                      onClick={() => setSelectedTeamId(team.team_id)}
+                      className={`block w-full border-b border-[#e6dfd3] px-4 py-3 text-left text-sm last:border-0 hover:bg-[#efe9df] ${
+                        team.team_id === selectedTeamId
+                          ? 'bg-[#efe9df] font-medium text-stone-800'
+                          : 'text-stone-600'
+                      }`}
+                    >
+                      {team.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Team detail */}
+          {selectedTeam ? (
+            <div className="space-y-6" data-testid="team-detail">
+              <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h2
+                    className="text-lg font-semibold text-stone-800"
+                    data-testid="team-detail-name"
+                  >
+                    {selectedTeam.name}
+                  </h2>
+                  {isOwnerOfSelected ? (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      data-testid="team-delete-button"
+                      onClick={() => setDeleteOpen(true)}
+                    >
+                      Delete team
+                    </Button>
+                  ) : null}
+                </div>
+
+                {isOwnerOfSelected ? (
+                  <div className="mt-4 flex items-end gap-2">
+                    <div className="flex-1 space-y-1">
+                      <label
+                        className="text-xs font-medium text-stone-500"
+                        htmlFor="team-rename-input"
+                      >
+                        Team name
+                      </label>
+                      <Input
+                        id="team-rename-input"
+                        data-testid="team-rename-input"
+                        value={renameValue}
+                        onChange={(event) => setRenameValue(event.target.value)}
+                      />
+                    </div>
+                    <Button
+                      variant="outline"
+                      data-testid="team-rename-submit"
+                      disabled={busy || !renameValue.trim() || renameValue === selectedTeam.name}
+                      onClick={handleRename}
+                    >
+                      Rename
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Members */}
+              <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-5">
+                <h3 className="mb-3 text-sm font-medium text-stone-700">Members</h3>
+                <ul className="space-y-2" data-testid="team-members-list">
+                  {members.map((member) => (
+                    <li
+                      key={member.user_id}
+                      data-testid={`team-member-${member.user_id}`}
+                      className="flex items-center justify-between gap-3 rounded-md border border-[#e6dfd3] bg-[#fbf8f3] px-3 py-2 text-sm"
+                    >
+                      <span
+                        className="flex min-w-0 flex-col"
+                        title={member.email || member.user_id}
+                      >
+                        <span className="truncate text-stone-700">
+                          {memberLabel(member)}
+                        </span>
+                        {member.name && member.email && member.user_id !== currentUserId ? (
+                          <span className="truncate text-xs text-stone-400">
+                            {member.email}
+                          </span>
+                        ) : null}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {member.is_owner ? (
+                          <span
+                            data-testid={`team-member-owner-${member.user_id}`}
+                            className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-700"
+                          >
+                            Owner
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-stone-200 px-2 py-0.5 text-xs text-stone-600">
+                            Member
+                          </span>
+                        )}
+                        {isOwnerOfSelected && !member.is_owner ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            data-testid={`team-make-owner-${member.user_id}`}
+                            onClick={() => handleMakeOwner(member.user_id)}
+                            disabled={busy}
+                          >
+                            Make owner
+                          </Button>
+                        ) : null}
+                        {isOwnerOfSelected && member.user_id !== currentUserId ? (
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            data-testid={`team-remove-member-${member.user_id}`}
+                            onClick={() => handleRemoveMember(member.user_id)}
+                            disabled={busy}
+                          >
+                            Remove
+                          </Button>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Invitations */}
+              <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-5">
+                <h3 className="mb-3 text-sm font-medium text-stone-700">Invitations</h3>
+                <div className="mb-4 flex items-end gap-2">
+                  <div className="flex-1 space-y-1">
+                    <label
+                      className="text-xs font-medium text-stone-500"
+                      htmlFor="team-invite-email-input"
+                    >
+                      Invite by email
+                    </label>
+                    <Input
+                      id="team-invite-email-input"
+                      data-testid="team-invite-email-input"
+                      type="email"
+                      placeholder="person@example.com"
+                      value={inviteEmail}
+                      onChange={(event) => setInviteEmail(event.target.value)}
+                    />
+                  </div>
+                  <Button
+                    data-testid="team-invite-submit"
+                    disabled={busy || !inviteEmail.trim()}
+                    onClick={handleInvite}
+                  >
+                    Invite
+                  </Button>
+                </div>
+                <ul className="space-y-2" data-testid="team-invitations-list">
+                  {pendingInvitations.length === 0 ? (
+                    <li className="text-sm text-stone-400" data-testid="team-invitations-empty">
+                      No pending invitations.
+                    </li>
+                  ) : (
+                    pendingInvitations.map((invite) => (
+                      <li
+                        key={invite.invitation_id}
+                        data-testid={`team-invitation-${invite.email}`}
+                        className="flex items-center justify-between gap-3 rounded-md border border-[#e6dfd3] bg-[#fbf8f3] px-3 py-2 text-sm"
+                      >
+                        <span className="truncate text-stone-700">{invite.email}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">
+                            Pending
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            data-testid={`team-revoke-invitation-${invite.email}`}
+                            onClick={() => handleRevoke(invite.invitation_id)}
+                            disabled={busy}
+                          >
+                            Revoke
+                          </Button>
+                        </div>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              </div>
+            </div>
+          ) : (
+            <div
+              className="flex items-center justify-center rounded-xl border border-dashed border-[#ddd5c8] bg-[#f7f3ed] p-10 text-sm text-stone-400"
+              data-testid="team-detail-empty"
+            >
+              Select a team to manage it.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Create-team dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent data-testid="teams-create-dialog">
+          <DialogHeader>
+            <DialogTitle>Create a team</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-stone-600" htmlFor="teams-create-name-input">
+              Team name
+            </label>
+            <Input
+              id="teams-create-name-input"
+              data-testid="teams-create-name-input"
+              value={createName}
+              onChange={(event) => setCreateName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && createName.trim()) {
+                  handleCreate();
+                }
+              }}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              data-testid="teams-create-submit"
+              disabled={busy || !createName.trim()}
+              onClick={handleCreate}
+            >
+              {busy ? 'Creating…' : 'Create team'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete-team confirmation */}
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent data-testid="team-delete-dialog">
+          <DialogHeader>
+            <DialogTitle>Delete team</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-stone-600">
+            Delete <span className="font-medium text-stone-800">{selectedTeam?.name}</span>? This
+            removes the team and all of its memberships and invitations. This cannot be undone.
+          </p>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              data-testid="team-delete-cancel"
+              disabled={busy}
+              onClick={() => setDeleteOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              data-testid="team-delete-confirm"
+              disabled={busy}
+              onClick={handleDelete}
+            >
+              {busy ? 'Deleting…' : 'Delete team'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

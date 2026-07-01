@@ -36,7 +36,9 @@ import { AuthScreen } from './components/AuthScreen';
 import { LoginScreen } from './components/LoginScreen';
 import { ForgotPasswordScreen } from './components/ForgotPasswordScreen';
 import { SetPasswordScreen } from './components/SetPasswordScreen';
+import { AcceptInvitationScreen } from './components/AcceptInvitationScreen';
 import { AdminUsersPage } from './pages/AdminUsersPage';
+import { TeamsPage } from './pages/TeamsPage';
 import { pickDistinctColor } from './utils/collaboratorColors';
 import { getDisplayTeamSlug, normalizeTeamSlug } from './utils/teamSlug';
 import {
@@ -52,6 +54,7 @@ import {
 } from './utils/authSession';
 import {
   acceptInvite,
+  acceptTeamInvitation,
   loginWithEmailPassword,
   requestPasswordReset,
   resetPassword,
@@ -2388,6 +2391,14 @@ function RootAuthPage() {
   return (
     <div className="relative">
       <div className="absolute right-4 top-4 z-10 flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="account-teams-link"
+          onClick={() => navigate('/teams')}
+        >
+          Teams
+        </Button>
         {userSession?.isAdmin ? (
           <Button
             variant="outline"
@@ -2557,6 +2568,72 @@ function SetPasswordPage({ variant }) {
       onGoToLogin={() => navigate('/login')}
     />
   );
+}
+
+/**
+ * Team-invitation acceptance page (issue #43). Reached from the invite email
+ * link `/accept-invitation?token=…`. Accepting joins the team; if the invitee
+ * has no account yet the backend asks for a password (AC-5), which we surface
+ * by retrying with the password fields shown.
+ */
+function AcceptInvitationPage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token') || '';
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState(false);
+  const [needsPassword, setNeedsPassword] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = useCallback(async ({ password }) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      await acceptTeamInvitation(token, password);
+      setDone(true);
+    } catch (err) {
+      // A brand-new invitee (no account yet) gets a 400 from the password-less
+      // attempt; switch the form to collect a password and let them retry (AC-5).
+      if (!needsPassword && err?.status === 400 && !password) {
+        setNeedsPassword(true);
+        setError('Set a password to create your account and join the team.');
+      } else {
+        setError(err?.message || 'Could not accept the invitation. The link may have expired.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }, [token, needsPassword]);
+
+  return (
+    <AcceptInvitationScreen
+      hasToken={Boolean(token)}
+      submitting={submitting}
+      done={done}
+      needsPassword={needsPassword}
+      error={error}
+      onSubmit={handleSubmit}
+      onGoToLogin={() => navigate('/login')}
+    />
+  );
+}
+
+/** Teams management screen (/teams), gated on a valid user session (issue #43). */
+function TeamsManagementPage() {
+  const navigate = useNavigate();
+  const session = getStoredUserSession();
+
+  useEffect(() => {
+    if (!session?.token) {
+      purgeExpiredUserToken();
+    }
+  }, [session?.token]);
+
+  if (!session?.token) {
+    return <Navigate to="/login" replace state={{ from: '/teams' }} />;
+  }
+
+  return <TeamsPage session={session} onClose={() => navigate('/')} />;
 }
 
 /**
@@ -2857,7 +2934,11 @@ export default function App({ store }) {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<SetPasswordPage variant="reset" />} />
         <Route path="/accept-invite" element={<SetPasswordPage variant="invite" />} />
+        {/* Issue #43: team invitation acceptance (public; token from the email). */}
+        <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
         <Route path="/admin" element={<AdminPage />} />
+        {/* Issue #43: teams management screen, gated on a user session. */}
+        <Route path="/teams" element={<TeamsManagementPage />} />
         <Route
           path="/"
           element={(

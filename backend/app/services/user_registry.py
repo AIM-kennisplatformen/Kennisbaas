@@ -17,14 +17,14 @@ from threading import Lock
 from type_bridge import Database
 
 from app.config import get_settings
-from app.models.auth_registry import (
+from app.models.registry_schema import (
     IsAdmin,
     PasswordHash,
     User,
     UserEmail,
     UserId,
     UserName,
-    register_auth_schema,
+    register_registry_schema,
 )
 from app.services.typedb import typedb_service
 from app.utils.identifiers import new_user_id
@@ -84,7 +84,7 @@ class UserRegistryService:
 
         db_name = typedb_service.ensure_named_database(self._db_name())
         with Database(address=self._address(), database=db_name) as db:
-            register_auth_schema(db)
+            register_registry_schema(db)
 
     # ── Serialization ────────────────────────────────────────────
 

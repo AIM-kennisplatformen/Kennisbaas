@@ -45,3 +45,21 @@ def new_user_id() -> str:
     """Canonical string id for a ``User`` record (UUIDv7)."""
 
     return str(uuid7())
+
+
+def new_team_id() -> str:
+    """Canonical string id for a ``Team`` record (UUIDv7)."""
+
+    return str(uuid7())
+
+
+def new_membership_id() -> str:
+    """Canonical string id for a ``TeamMembership`` record (UUIDv7)."""
+
+    return str(uuid7())
+
+
+def new_invitation_id() -> str:
+    """Canonical string id for an ``Invitation`` record (UUIDv7)."""
+
+    return str(uuid7())
