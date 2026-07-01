@@ -46,6 +46,16 @@ Feature: Teams, membership and invitations (issue #43)
     Then a pending invitation to "Research" exists for "bob@example.com"
     And "bob@example.com" is not a member of "Research"
 
+  # AC-4: Regular members can invite too (not just owners)
+  Scenario: A non-owner member can invite another user
+    Given "alice@example.com" is signed in
+    And "alice@example.com" owns a team named "Research"
+    And "bob@example.com" has been added to "Research"
+    And a registered user "carol@example.com" named "Carol" with password "carol-pass-123"
+    And "bob@example.com" is signed in
+    When "bob@example.com" invites "carol@example.com" to "Research"
+    Then a pending invitation to "Research" exists for "carol@example.com"
+
   # AC-5: Invite an email with no account yet
   Scenario: Inviting an email with no account, who becomes a member on acceptance
     Given "alice@example.com" is signed in
@@ -84,6 +94,16 @@ Feature: Teams, membership and invitations (issue #43)
     Then "bob@example.com" is not a member of "Research"
     And the invitation can no longer be accepted
 
+  # AC-6: Expire leaves no membership and is no longer actionable
+  Scenario: Expiring a pending invitation creates no account or membership
+    Given "alice@example.com" is signed in
+    And "alice@example.com" owns a team named "Research"
+    And "alice@example.com" has invited "newperson@example.com" to "Research"
+    When the invitation expires
+    Then "newperson@example.com" is not a member of "Research"
+    And the invitation can no longer be accepted
+    And no account exists for "newperson@example.com"
+
   # AC-7: Cannot invite to a team you don't belong to
   Scenario: A non-member, non-admin cannot invite to a team
     Given "alice@example.com" is signed in
@@ -121,3 +141,14 @@ Feature: Teams, membership and invitations (issue #43)
     Then "bob@example.com" is an owner of "Research"
     When the admin removes "alice@example.com" from "Research"
     Then "alice@example.com" is not a member of "Research"
+
+  # AC-10: Admin can repair an ownerless team
+  Scenario: An admin repairs ownership on an ownerless team
+    Given "alice@example.com" is signed in
+    And "alice@example.com" owns a team named "Research"
+    And "bob@example.com" has been added to "Research"
+    And the bootstrap admin is signed in
+    When the admin makes "alice@example.com" a non-owner of "Research"
+    Then "Research" has no owners
+    When the admin makes "bob@example.com" an owner of "Research"
+    Then "bob@example.com" is an owner of "Research"

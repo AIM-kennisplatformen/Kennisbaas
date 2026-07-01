@@ -236,16 +236,20 @@ def decode_invite_token(token: str) -> str:
 
 # ── Team-invite tokens (issue #43) ───────────────────────────────
 #
-# A team-invite token authorizes its holder to accept a specific invitation
-# (join a specific team). It carries the invitation id, team id and target email
-# so acceptance can locate the invitation without a separate lookup channel, and
-# uses its own token type so it can never be swapped for an account-invite or a
-# reset/identity token.
+# Team invite acceptance and decline are both authorized by signed tokens from
+# the invite email. The invitation id remains an internal database identifier;
+# knowing it is not sufficient to accept or decline an invitation.
 
 TEAM_INVITE_TOKEN_TYPE = "team_invite"
+TEAM_INVITE_DECLINE_TOKEN_TYPE = "team_invite_decline"
 
 
-def create_team_invite_token(invitation_id: str, team_id: str, email: str) -> str:
+def _create_team_invitation_token(
+    token_type: str,
+    invitation_id: str,
+    team_id: str,
+    email: str,
+) -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     expires_at = now + timedelta(minutes=settings.invite_token_minutes)
@@ -254,7 +258,7 @@ def create_team_invite_token(invitation_id: str, team_id: str, email: str) -> st
         "invitation_id": invitation_id,
         "team_id": team_id,
         "email": email.strip().lower(),
-        "token_type": TEAM_INVITE_TOKEN_TYPE,
+        "token_type": token_type,
         "iat": int(now.timestamp()),
         "exp": int(expires_at.timestamp()),
     }
@@ -262,9 +266,25 @@ def create_team_invite_token(invitation_id: str, team_id: str, email: str) -> st
     return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
 
 
-def decode_team_invite_token(token: str) -> dict[str, str]:
-    """Return the invitation/team/email a team-invite token authorizes."""
+def create_team_invite_token(invitation_id: str, team_id: str, email: str) -> str:
+    return _create_team_invitation_token(
+        TEAM_INVITE_TOKEN_TYPE,
+        invitation_id,
+        team_id,
+        email,
+    )
 
+
+def create_team_decline_token(invitation_id: str, team_id: str, email: str) -> str:
+    return _create_team_invitation_token(
+        TEAM_INVITE_DECLINE_TOKEN_TYPE,
+        invitation_id,
+        team_id,
+        email,
+    )
+
+
+def _decode_team_invitation_token(token: str, expected_type: str) -> dict[str, str]:
     settings = get_settings()
 
     try:
@@ -276,7 +296,7 @@ def decode_team_invite_token(token: str) -> dict[str, str]:
     except JWTError as exc:
         raise TokenValidationError("Invalid invitation token.", "INVALID_TOKEN") from exc
 
-    if payload.get("token_type") != TEAM_INVITE_TOKEN_TYPE:
+    if payload.get("token_type") != expected_type:
         raise TokenValidationError("Wrong token type.", "INVALID_TOKEN")
 
     invitation_id = str(payload.get("invitation_id", "")).strip()
@@ -288,3 +308,15 @@ def decode_team_invite_token(token: str) -> dict[str, str]:
         )
 
     return {"invitation_id": invitation_id, "team_id": team_id, "email": email}
+
+
+def decode_team_invite_token(token: str) -> dict[str, str]:
+    """Return the invitation/team/email a team-invite token authorizes."""
+
+    return _decode_team_invitation_token(token, TEAM_INVITE_TOKEN_TYPE)
+
+
+def decode_team_decline_token(token: str) -> dict[str, str]:
+    """Return the invitation/team/email a team-decline token authorizes."""
+
+    return _decode_team_invitation_token(token, TEAM_INVITE_DECLINE_TOKEN_TYPE)

@@ -17,11 +17,13 @@ Per the story's explicit non-goal there is no zero-owner guard.
 from __future__ import annotations
 
 import logging
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
+from app.config import get_settings
 from app.services.email import EmailDeliveryError, email_service
 from app.services.team_membership import (
     InvitationNotActionableError,
@@ -42,7 +44,9 @@ from app.services.user_registry import (
 )
 from app.utils.auth import (
     TokenValidationError,
+    create_team_decline_token,
     create_team_invite_token,
+    decode_team_decline_token,
     decode_team_invite_token,
 )
 from app.utils.deps import get_current_user
@@ -110,6 +114,10 @@ class AcceptInvitationRequest(BaseModel):
     new_password: str | None = None
 
 
+class DeclineInvitationRequest(BaseModel):
+    token: str
+
+
 def _team_response(record: TeamRecord) -> TeamResponse:
     return TeamResponse(**record.to_public_dict())
 
@@ -133,25 +141,6 @@ def _member_response(record: MemberRecord) -> MemberResponse:
 
 def _invitation_response(record: InvitationRecord) -> InvitationResponse:
     return InvitationResponse(**record.to_public_dict())
-
-
-# ── Permission helpers (run inside the worker thread) ────────────
-
-
-def _require_owner_or_admin(team_id: str, actor: UserRecord) -> None:
-    if actor.is_admin:
-        return
-    if not team_membership_service.is_owner(team_id, actor.user_id):
-        raise PermissionDeniedError("Owner or admin rights are required.")
-
-
-def _require_member_or_admin(team_id: str, actor: UserRecord) -> None:
-    if actor.is_admin:
-        return
-    if not team_membership_service.is_member(team_id, actor.user_id):
-        raise PermissionDeniedError(
-            "You must be a member or owner of this team."
-        )
 
 
 def _require_admin(actor: UserRecord) -> None:
@@ -218,15 +207,11 @@ async def get_team(
     actor: UserRecord = Depends(get_current_user),
 ) -> TeamResponse:
     def _get() -> TeamResponse:
-        record = team_membership_service.get_team(team_id)
-        if record is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Team '{team_id}' was not found.",
-            )
         try:
-            _require_member_or_admin(team_id, actor)
-        except PermissionDeniedError as exc:
+            record = team_membership_service.get_team_authorized(
+                team_id, actor.user_id, actor.is_admin
+            )
+        except Exception as exc:  # noqa: BLE001
             raise _map_service_error(exc) from exc
         return _team_response(record)
 
@@ -243,8 +228,9 @@ async def rename_team(
 
     def _rename() -> TeamResponse:
         try:
-            _require_owner_or_admin(team_id, actor)
-            record = team_membership_service.rename_team(team_id, payload.name)
+            record = team_membership_service.rename_team_authorized(
+                team_id, payload.name, actor.user_id, actor.is_admin
+            )
         except Exception as exc:  # noqa: BLE001 - mapped to HTTP below
             raise _map_service_error(exc) from exc
         return _team_response(record)
@@ -261,8 +247,9 @@ async def delete_team(
 
     def _delete() -> None:
         try:
-            _require_owner_or_admin(team_id, actor)
-            team_membership_service.delete_team(team_id)
+            team_membership_service.delete_team_authorized(
+                team_id, actor.user_id, actor.is_admin
+            )
         except Exception as exc:  # noqa: BLE001
             raise _map_service_error(exc) from exc
 
@@ -281,8 +268,9 @@ async def list_members(
 
     def _list() -> list[MemberResponse]:
         try:
-            _require_member_or_admin(team_id, actor)
-            records = team_membership_service.list_members(team_id)
+            records = team_membership_service.list_members_authorized(
+                team_id, actor.user_id, actor.is_admin
+            )
         except Exception as exc:  # noqa: BLE001
             raise _map_service_error(exc) from exc
         return [_member_response(r) for r in records]
@@ -321,8 +309,9 @@ async def remove_member(
 
     def _remove() -> None:
         try:
-            _require_owner_or_admin(team_id, actor)
-            team_membership_service.remove_member(team_id, user_id)
+            team_membership_service.remove_member_authorized(
+                team_id, user_id, actor.user_id, actor.is_admin
+            )
         except Exception as exc:  # noqa: BLE001
             raise _map_service_error(exc) from exc
 
@@ -339,9 +328,12 @@ async def set_owner(
 
     def _set() -> MemberResponse:
         try:
-            _require_owner_or_admin(team_id, actor)
-            record = team_membership_service.set_owner(
-                team_id, payload.user_id, payload.is_owner
+            record = team_membership_service.set_owner_authorized(
+                team_id,
+                payload.user_id,
+                payload.is_owner,
+                actor.user_id,
+                actor.is_admin,
             )
         except Exception as exc:  # noqa: BLE001
             raise _map_service_error(exc) from exc
@@ -360,8 +352,9 @@ async def list_invitations(
 ) -> list[InvitationResponse]:
     def _list() -> list[InvitationResponse]:
         try:
-            _require_member_or_admin(team_id, actor)
-            records = team_membership_service.list_invitations(team_id)
+            records = team_membership_service.list_invitations_authorized(
+                team_id, actor.user_id, actor.is_admin
+            )
         except Exception as exc:  # noqa: BLE001
             raise _map_service_error(exc) from exc
         return [_invitation_response(r) for r in records]
@@ -384,11 +377,9 @@ async def invite(
     def _invite() -> InvitationResponse:
         try:
             # AC-7: must be a member/owner of THIS team (or an admin) to invite.
-            _require_member_or_admin(team_id, actor)
-            record = team_membership_service.create_invitation(
-                team_id, payload.email, actor.user_id
+            record, team = team_membership_service.create_invitation_authorized(
+                team_id, payload.email, actor.user_id, actor.is_admin
             )
-            team = team_membership_service.get_team(team_id)
         except Exception as exc:  # noqa: BLE001
             raise _map_service_error(exc) from exc
 
@@ -398,10 +389,14 @@ async def invite(
             token = create_team_invite_token(
                 record.invitation_id, record.team_id, record.email
             )
+            decline_token = create_team_decline_token(
+                record.invitation_id, record.team_id, record.email
+            )
             email_service.send_team_invite(
                 record.email,
                 token,
-                team_name=team.name if team else "your team",
+                decline_token,
+                team_name=team.name,
                 inviter_name=actor.name,
             )
         except EmailDeliveryError:
@@ -435,6 +430,28 @@ async def accept_invitation(payload: AcceptInvitationRequest) -> MemberResponse:
     def _accept() -> MemberResponse:
         email = normalize_email(claims["email"])
         invitation_id = claims["invitation_id"]
+        invitation = team_membership_service.get_invitation(invitation_id)
+        if invitation is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Invitation '{invitation_id}' was not found.",
+            )
+        if invitation.team_id != claims["team_id"] or invitation.email != email:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invitation token does not match this invitation.",
+                headers={"X-Auth-Error-Code": "INVALID_INVITE_CLAIM"},
+            )
+        if invitation.status != "pending":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This invitation is no longer actionable.",
+            )
+        if invitation.expires_at_epoch and invitation.expires_at_epoch < int(time.time()):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This invitation is no longer actionable.",
+            )
 
         # Resolve or create the invitee's account (AC-5).
         user = user_registry_service.get_user_by_email(email)
@@ -477,12 +494,30 @@ async def accept_invitation(payload: AcceptInvitationRequest) -> MemberResponse:
     return await run_in_threadpool(_accept)
 
 
-@router.post("/invitations/{invitation_id}/decline", response_model=InvitationResponse)
-async def decline_invitation(invitation_id: str) -> InvitationResponse:
-    """Decline a pending invitation (AC-6). Open to the invitee (token-free POC)."""
+@router.post("/invitations/decline", response_model=InvitationResponse)
+async def decline_invitation(payload: DeclineInvitationRequest) -> InvitationResponse:
+    """Decline a pending invitation using the invitee's signed email token (AC-6)."""
+
+    try:
+        claims = decode_team_decline_token(payload.token)
+    except TokenValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=exc.detail,
+            headers={"X-Auth-Error-Code": exc.code},
+        ) from exc
 
     def _decline() -> InvitationResponse:
         try:
+            invitation_id = claims["invitation_id"]
+            existing = team_membership_service.get_invitation(invitation_id)
+            if existing is None:
+                raise InvitationNotFoundError(f"Invitation '{invitation_id}' was not found.")
+            if (
+                existing.team_id != claims["team_id"]
+                or existing.email != normalize_email(claims["email"])
+            ):
+                raise ValueError("Invitation token does not match this invitation.")
             record = team_membership_service.decline_invitation(invitation_id)
         except Exception as exc:  # noqa: BLE001
             raise _map_service_error(exc) from exc
@@ -499,25 +534,29 @@ async def revoke_invitation(
     """Revoke a pending invitation (inviter/owner/admin) (AC-6)."""
 
     def _revoke() -> InvitationResponse:
-        record = team_membership_service.get_invitation(invitation_id)
-        if record is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Invitation '{invitation_id}' was not found.",
-            )
         try:
-            # Inviter, a team owner, or an admin may revoke.
-            if not (
-                actor.is_admin
-                or record.invited_by_user_id == actor.user_id
-                or team_membership_service.is_owner(record.team_id, actor.user_id)
-            ):
-                raise PermissionDeniedError(
-                    "Only the inviter, a team owner, or an admin can revoke this invitation."
-                )
-            revoked = team_membership_service.revoke_invitation(invitation_id)
+            revoked = team_membership_service.revoke_invitation_authorized(
+                invitation_id, actor.user_id, actor.is_admin
+            )
         except Exception as exc:  # noqa: BLE001
             raise _map_service_error(exc) from exc
         return _invitation_response(revoked)
 
     return await run_in_threadpool(_revoke)
+
+
+@router.post("/invitations/{invitation_id}/test-expire", response_model=InvitationResponse)
+async def test_expire_invitation(invitation_id: str) -> InvitationResponse:
+    """Test-only hook to force an invitation into the expired terminal state."""
+
+    if not get_settings().allow_test_reset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    def _expire() -> InvitationResponse:
+        try:
+            record = team_membership_service.expire_invitation(invitation_id)
+        except Exception as exc:  # noqa: BLE001
+            raise _map_service_error(exc) from exc
+        return _invitation_response(record)
+
+    return await run_in_threadpool(_expire)

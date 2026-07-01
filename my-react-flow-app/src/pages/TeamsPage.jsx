@@ -237,6 +237,10 @@ export function TeamsPage({ session, onClose }) {
   );
 
   const pendingInvitations = invitations.filter((invite) => invite.status === 'pending');
+  const canRevokeInvitation = useCallback(
+    (invite) => isOwnerOfSelected || invite.invited_by_user_id === currentUserId,
+    [currentUserId, isOwnerOfSelected],
+  );
 
   return (
     <div className="min-h-screen bg-[#f3efe8] p-6" data-testid="teams-screen">
@@ -467,15 +471,17 @@ export function TeamsPage({ session, onClose }) {
                           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">
                             Pending
                           </span>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            data-testid={`team-revoke-invitation-${invite.email}`}
-                            onClick={() => handleRevoke(invite.invitation_id)}
-                            disabled={busy}
-                          >
-                            Revoke
-                          </Button>
+                          {canRevokeInvitation(invite) ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              data-testid={`team-revoke-invitation-${invite.email}`}
+                              onClick={() => handleRevoke(invite.invitation_id)}
+                              disabled={busy}
+                            >
+                              Revoke
+                            </Button>
+                          ) : null}
                         </div>
                       </li>
                     ))

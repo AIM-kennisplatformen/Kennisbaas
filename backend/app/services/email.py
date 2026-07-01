@@ -21,6 +21,7 @@ import logging
 import smtplib
 from dataclasses import dataclass
 from email.message import EmailMessage
+from html import escape
 
 from app.config import Settings, get_settings
 
@@ -113,12 +114,7 @@ class EmailService:
     # ── Transactional templates ──────────────────────────────────
 
     def send_password_reset(self, to: str, reset_token: str) -> None:
-        """Email a password-reset link carrying a single-use reset token.
-
-        Tone: reassuring + security-aware. This goes to someone who already has
-        an account and is trying to get back in, so it leads with the action,
-        notes expiry, and reassures them they can ignore it if it wasn't them.
-        """
+        """Email a password-reset link carrying a single-use reset token."""
 
         link = self._link("/reset-password", reset_token, "token")
         subject = "Reset your Kennisbaas password"
@@ -145,12 +141,7 @@ class EmailService:
         self.send(EmailMessageData(to=to, subject=subject, text_body=text, html_body=html))
 
     def send_invite(self, to: str, invite_token: str, inviter_name: str | None = None) -> None:
-        """Email an account-invite link carrying a single-use invite token.
-
-        Tone: welcoming + onboarding. This goes to a brand-new user who has no
-        account yet, so it leads with the welcome/who-invited-them and frames
-        the action as activating a new account rather than recovering one.
-        """
+        """Email an account-invite link carrying a single-use invite token."""
 
         link = self._link("/accept-invite", invite_token, "token")
         intro = (
@@ -163,6 +154,7 @@ class EmailService:
             if inviter_name
             else "Welcome to Kennisbaas — activate your account"
         )
+        safe_intro = escape(intro)
         text = (
             "Welcome!\n\n"
             f"{intro}. To get started, set a password and activate your account:\n\n"
@@ -174,7 +166,7 @@ class EmailService:
         )
         html = (
             "<p>Welcome!</p>"
-            f"<p>{intro}. To get started, set a password and activate your account:</p>"
+            f"<p>{safe_intro}. To get started, set a password and activate your account:</p>"
             f'<p><a href="{link}">Activate my account</a></p>'
             "<p>This invitation link is personal to you and expires in a few days, "
             "so finish setting up before then.</p>"
@@ -186,25 +178,25 @@ class EmailService:
         self,
         to: str,
         invite_token: str,
+        decline_token: str,
         team_name: str,
         inviter_name: str | None = None,
     ) -> None:
-        """Email a team-invitation link carrying a single-use team-invite token.
+        """Email a team-invitation link carrying signed accept/decline tokens."""
 
-        Goes to someone being invited to collaborate on a specific team. They
-        may or may not already have an account — the accept-invitation flow
-        handles both (creating/linking the account on acceptance), so the copy
-        stays neutral about whether they need to register.
-        """
-
-        link = self._link("/accept-invitation", invite_token, "token")
+        accept_link = self._link("/accept-invitation", invite_token, "token")
+        decline_link = self._link("/decline-invitation", decline_token, "token")
         who = inviter_name or "Someone"
+        safe_who = escape(who)
+        safe_team_name = escape(team_name)
         subject = f"{who} invited you to the {team_name} team on Kennisbaas"
         text = (
             "Hi,\n\n"
             f"{who} invited you to join the \"{team_name}\" team on Kennisbaas. "
             "Accept the invitation to start collaborating:\n\n"
-            f"{link}\n\n"
+            f"{accept_link}\n\n"
+            "If you don't want to join this team, you can decline the invitation here:\n\n"
+            f"{decline_link}\n\n"
             "If you don't have an account yet, you'll set a password when you "
             "accept. This link is personal to you and expires after a while.\n\n"
             "Didn't expect this? You can safely ignore this email.\n\n"
@@ -212,9 +204,11 @@ class EmailService:
         )
         html = (
             "<p>Hi,</p>"
-            f"<p>{who} invited you to join the <strong>{team_name}</strong> team "
+            f"<p>{safe_who} invited you to join the <strong>{safe_team_name}</strong> team "
             "on Kennisbaas. Accept the invitation to start collaborating:</p>"
-            f'<p><a href="{link}">Accept invitation</a></p>'
+            f'<p><a href="{accept_link}">Accept invitation</a></p>'
+            "<p>If you don&rsquo;t want to join this team, you can decline the invitation here:</p>"
+            f'<p><a href="{decline_link}">Decline invitation</a></p>'
             "<p>If you don&rsquo;t have an account yet, you&rsquo;ll set a password "
             "when you accept. This link is personal to you and expires after a while.</p>"
             "<p>Didn&rsquo;t expect this? You can safely ignore this email.</p>"

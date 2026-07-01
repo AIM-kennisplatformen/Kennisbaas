@@ -93,3 +93,10 @@ export function extractTokenFromBody(body: string): string | null {
   const match = body.match(/[?&]token=([^\s"'&<>]+)/);
   return match ? decodeURIComponent(match[1]) : null;
 }
+
+/** Extract the `token=...` query value for a specific link path. */
+export function extractTokenForPathFromBody(body: string, path: string): string | null {
+  const escapedPath = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = body.match(new RegExp(`${escapedPath}\\?token=([^\\s"'&<>]+)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}

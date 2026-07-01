@@ -47,6 +47,7 @@ from app.models.registry_schema import (
     TeamId,
     TeamName,
     User,
+    UserEmail,
     UserId,
     register_registry_schema,
 )
@@ -179,24 +180,29 @@ class TeamMembershipService:
         return User.manager(db).filter(user_id=UserId(user_id)).first()
 
     @staticmethod
-    def _memberships_for_team(db, team_id: str) -> list[Membership]:
-        return [
-            m
-            for m in Membership.manager(db).all()
-            if m.team is not None and m.team.team_id.value == team_id
-        ]
+    def _memberships_for_team_entity(db, team: Team) -> list[Membership]:
+        return Membership.manager(db).filter(team=team).all()
+
+    @classmethod
+    def _memberships_for_team(cls, db, team_id: str) -> list[Membership]:
+        team = cls._get_team(db, team_id)
+        if team is None:
+            return []
+        return cls._memberships_for_team_entity(db, team)
 
     @staticmethod
-    def _membership(db, team_id: str, user_id: str) -> Membership | None:
-        for m in Membership.manager(db).all():
-            if (
-                m.team is not None
-                and m.member is not None
-                and m.team.team_id.value == team_id
-                and m.member.user_id.value == user_id
-            ):
-                return m
-        return None
+    def _membership_for_entities(db, team: Team, user: User) -> Membership | None:
+        return Membership.manager(db).filter(team=team, member=user).first()
+
+    @classmethod
+    def _membership(cls, db, team_id: str, user_id: str) -> Membership | None:
+        team = cls._get_team(db, team_id)
+        if team is None:
+            return None
+        user = cls._get_user(db, user_id)
+        if user is None:
+            return None
+        return cls._membership_for_entities(db, team, user)
 
     @staticmethod
     def _invitation(db, invitation_id: str) -> Invitation | None:
@@ -207,12 +213,107 @@ class TeamMembershipService:
         )
 
     @staticmethod
-    def _invitations_for_team(db, team_id: str) -> list[Invitation]:
-        return [
-            i
-            for i in Invitation.manager(db).all()
-            if i.team is not None and i.team.team_id.value == team_id
-        ]
+    def _invitations_for_team_entity(db, team: Team) -> list[Invitation]:
+        return Invitation.manager(db).filter(team=team).all()
+
+    @classmethod
+    def _invitations_for_team(cls, db, team_id: str) -> list[Invitation]:
+        team = cls._get_team(db, team_id)
+        if team is None:
+            return []
+        return cls._invitations_for_team_entity(db, team)
+
+    @staticmethod
+    def _pending_invitations_for_team_email(
+        db, team: Team, normalized_email: str
+    ) -> list[Invitation]:
+        return (
+            Invitation.manager(db)
+            .filter(
+                team=team,
+                target_email=TargetEmail(normalized_email),
+                status=InvitationStatus(INVITATION_PENDING),
+            )
+            .all()
+        )
+
+    @classmethod
+    def _require_member_or_admin(
+        cls,
+        db,
+        team_id: str,
+        actor_user_id: str,
+        actor_is_admin: bool,
+    ) -> Team:
+        team = cls._get_team(db, team_id)
+        if team is None:
+            raise TeamNotFoundError(f"Team '{team_id}' was not found.")
+        if actor_is_admin:
+            return team
+        actor = cls._get_user(db, actor_user_id)
+        if actor is None or cls._membership_for_entities(db, team, actor) is None:
+            raise PermissionDeniedError("You must be a member or owner of this team.")
+        return team
+
+    @classmethod
+    def _require_owner_or_admin(
+        cls,
+        db,
+        team_id: str,
+        actor_user_id: str,
+        actor_is_admin: bool,
+    ) -> Team:
+        team = cls._get_team(db, team_id)
+        if team is None:
+            raise TeamNotFoundError(f"Team '{team_id}' was not found.")
+        if actor_is_admin:
+            return team
+        actor = cls._get_user(db, actor_user_id)
+        membership = cls._membership_for_entities(db, team, actor) if actor is not None else None
+        if membership is None or not bool(membership.is_owner.value):
+            raise PermissionDeniedError("Owner or admin rights are required.")
+        return team
+
+    def _create_invitation_in_db(
+        self,
+        db,
+        team: Team,
+        email: str,
+        inviter_user_id: str,
+    ) -> InvitationRecord:
+        normalized = normalize_email(email)
+        if not normalized:
+            raise ValueError("An invitee email is required.")
+
+        existing_user = User.manager(db).filter(email=UserEmail(normalized)).first()
+        if (
+            existing_user is not None
+            and self._membership_for_entities(db, team, existing_user) is not None
+        ):
+            raise MembershipError(
+                f"User '{normalized}' is already a member of team '{team.team_id.value}'."
+            )
+
+        now = int(time.time())
+        for i in self._pending_invitations_for_team_email(db, team, normalized):
+            expires = int(i.expires_at_epoch.value)
+            if expires and expires < now:
+                i.status = InvitationStatus(INVITATION_EXPIRED)
+                Invitation.manager(db).update(i)
+                continue
+            return self._invitation_record(i)
+
+        expires_at = now + get_settings().invite_token_minutes * 60
+        invitation = Invitation(
+            team=team,
+            invitation_id=InvitationId(new_invitation_id()),
+            target_email=TargetEmail(normalized),
+            status=InvitationStatus(INVITATION_PENDING),
+            invited_by_user_id=InvitedByUserId(inviter_user_id),
+            expires_at_epoch=ExpiresAtEpoch(expires_at),
+        )
+        Invitation.manager(db).put(invitation)
+        return self._invitation_record(invitation)
 
     # ── Permission predicates ────────────────────────────────────
 
@@ -235,6 +336,17 @@ class TeamMembershipService:
             team = self._get_team(db, team_id)
             return self._team_record(team) if team is not None else None
 
+    def get_team_authorized(
+        self,
+        team_id: str,
+        actor_user_id: str,
+        actor_is_admin: bool,
+    ) -> TeamRecord:
+        self.ensure_registry()
+        with self._open() as db:
+            team = self._require_member_or_admin(db, team_id, actor_user_id, actor_is_admin)
+            return self._team_record(team)
+
     def list_teams(self) -> list[TeamRecord]:
         """All teams (admin view)."""
 
@@ -247,37 +359,60 @@ class TeamMembershipService:
 
         self.ensure_registry()
         with self._open() as db:
-            team_ids = {
-                m.team.team_id.value
-                for m in Membership.manager(db).all()
-                if m.member is not None
-                and m.team is not None
-                and m.member.user_id.value == user_id
-            }
-            return [
-                self._team_record(t)
-                for t in Team.manager(db).all()
-                if t.team_id.value in team_ids
-            ]
+            user = self._get_user(db, user_id)
+            if user is None:
+                return []
+            memberships = Membership.manager(db).filter(member=user).all()
+            return [self._team_record(m.team) for m in memberships if m.team is not None]
 
     def list_members(self, team_id: str) -> list[MemberRecord]:
         self.ensure_registry()
         with self._open() as db:
-            if self._get_team(db, team_id) is None:
+            team = self._get_team(db, team_id)
+            if team is None:
                 raise TeamNotFoundError(f"Team '{team_id}' was not found.")
             return [
                 self._membership_record(m)
-                for m in self._memberships_for_team(db, team_id)
+                for m in self._memberships_for_team_entity(db, team)
+            ]
+
+    def list_members_authorized(
+        self,
+        team_id: str,
+        actor_user_id: str,
+        actor_is_admin: bool,
+    ) -> list[MemberRecord]:
+        self.ensure_registry()
+        with self._open() as db:
+            team = self._require_member_or_admin(db, team_id, actor_user_id, actor_is_admin)
+            return [
+                self._membership_record(m)
+                for m in self._memberships_for_team_entity(db, team)
             ]
 
     def list_invitations(self, team_id: str) -> list[InvitationRecord]:
         self.ensure_registry()
         with self._open() as db:
-            if self._get_team(db, team_id) is None:
+            team = self._get_team(db, team_id)
+            if team is None:
                 raise TeamNotFoundError(f"Team '{team_id}' was not found.")
             return [
                 self._invitation_record(i)
-                for i in self._invitations_for_team(db, team_id)
+                for i in self._invitations_for_team_entity(db, team)
+            ]
+
+    def list_invitations_authorized(
+        self,
+        team_id: str,
+        actor_user_id: str,
+        actor_is_admin: bool,
+    ) -> list[InvitationRecord]:
+        self.ensure_registry()
+        with self._open() as db:
+            team = self._require_member_or_admin(db, team_id, actor_user_id, actor_is_admin)
+            return [
+                self._invitation_record(i)
+                for i in self._invitations_for_team_entity(db, team)
             ]
 
     # ── Team CRUD ────────────────────────────────────────────────
@@ -325,6 +460,25 @@ class TeamMembershipService:
                 refreshed = self._get_team(db, team_id)
                 return self._team_record(refreshed)  # type: ignore[arg-type]
 
+    def rename_team_authorized(
+        self,
+        team_id: str,
+        name: str,
+        actor_user_id: str,
+        actor_is_admin: bool,
+    ) -> TeamRecord:
+        clean_name = (name or "").strip()
+        if not clean_name:
+            raise ValueError("Team name is required.")
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                team = self._require_owner_or_admin(db, team_id, actor_user_id, actor_is_admin)
+                team.name = TeamName(clean_name)
+                Team.manager(db).update(team)
+                refreshed = self._get_team(db, team_id)
+                return self._team_record(refreshed)  # type: ignore[arg-type]
+
     def delete_team(self, team_id: str) -> None:
         """Delete a team and cascade its memberships + invitations (AC-9)."""
 
@@ -334,9 +488,25 @@ class TeamMembershipService:
                 team = self._get_team(db, team_id)
                 if team is None:
                     raise TeamNotFoundError(f"Team '{team_id}' was not found.")
-                for m in self._memberships_for_team(db, team_id):
+                for m in self._memberships_for_team_entity(db, team):
                     Membership.manager(db).delete(m)
-                for i in self._invitations_for_team(db, team_id):
+                for i in self._invitations_for_team_entity(db, team):
+                    Invitation.manager(db).delete(i)
+                Team.manager(db).delete(team)
+
+    def delete_team_authorized(
+        self,
+        team_id: str,
+        actor_user_id: str,
+        actor_is_admin: bool,
+    ) -> None:
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                team = self._require_owner_or_admin(db, team_id, actor_user_id, actor_is_admin)
+                for m in self._memberships_for_team_entity(db, team):
+                    Membership.manager(db).delete(m)
+                for i in self._invitations_for_team_entity(db, team):
                     Invitation.manager(db).delete(i)
                 Team.manager(db).delete(team)
 
@@ -351,15 +521,15 @@ class TeamMembershipService:
                 team = self._get_team(db, team_id)
                 if team is None:
                     raise TeamNotFoundError(f"Team '{team_id}' was not found.")
-                existing = self._membership(db, team_id, user_id)
+                user = self._get_user(db, user_id)
+                if user is None:
+                    raise MembershipError(f"User '{user_id}' was not found.")
+                existing = self._membership_for_entities(db, team, user)
                 if existing is not None:
                     if bool(existing.is_owner.value) != bool(is_owner):
                         existing.is_owner = IsOwner(bool(is_owner))
                         Membership.manager(db).update(existing)
                     return self._membership_record(existing)
-                user = self._get_user(db, user_id)
-                if user is None:
-                    raise MembershipError(f"User '{user_id}' was not found.")
                 membership = Membership(
                     member=user,
                     team=team,
@@ -373,9 +543,30 @@ class TeamMembershipService:
         self.ensure_registry()
         with self._lock:
             with self._open() as db:
-                if self._get_team(db, team_id) is None:
+                team = self._get_team(db, team_id)
+                if team is None:
                     raise TeamNotFoundError(f"Team '{team_id}' was not found.")
-                membership = self._membership(db, team_id, user_id)
+                user = self._get_user(db, user_id)
+                membership = self._membership_for_entities(db, team, user) if user is not None else None
+                if membership is None:
+                    raise MembershipError(
+                        f"User '{user_id}' is not a member of team '{team_id}'."
+                    )
+                Membership.manager(db).delete(membership)
+
+    def remove_member_authorized(
+        self,
+        team_id: str,
+        user_id: str,
+        actor_user_id: str,
+        actor_is_admin: bool,
+    ) -> None:
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                team = self._require_owner_or_admin(db, team_id, actor_user_id, actor_is_admin)
+                user = self._get_user(db, user_id)
+                membership = self._membership_for_entities(db, team, user) if user is not None else None
                 if membership is None:
                     raise MembershipError(
                         f"User '{user_id}' is not a member of team '{team_id}'."
@@ -392,9 +583,11 @@ class TeamMembershipService:
         self.ensure_registry()
         with self._lock:
             with self._open() as db:
-                if self._get_team(db, team_id) is None:
+                team = self._get_team(db, team_id)
+                if team is None:
                     raise TeamNotFoundError(f"Team '{team_id}' was not found.")
-                membership = self._membership(db, team_id, user_id)
+                user = self._get_user(db, user_id)
+                membership = self._membership_for_entities(db, team, user) if user is not None else None
                 if membership is None:
                     raise MembershipError(
                         f"User '{user_id}' is not a member of team '{team_id}'."
@@ -402,6 +595,29 @@ class TeamMembershipService:
                 membership.is_owner = IsOwner(bool(is_owner))
                 Membership.manager(db).update(membership)
                 refreshed = self._membership(db, team_id, user_id)
+                return self._membership_record(refreshed)  # type: ignore[arg-type]
+
+    def set_owner_authorized(
+        self,
+        team_id: str,
+        user_id: str,
+        is_owner: bool,
+        actor_user_id: str,
+        actor_is_admin: bool,
+    ) -> MemberRecord:
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                team = self._require_owner_or_admin(db, team_id, actor_user_id, actor_is_admin)
+                user = self._get_user(db, user_id)
+                membership = self._membership_for_entities(db, team, user) if user is not None else None
+                if membership is None:
+                    raise MembershipError(
+                        f"User '{user_id}' is not a member of team '{team_id}'."
+                    )
+                membership.is_owner = IsOwner(bool(is_owner))
+                Membership.manager(db).update(membership)
+                refreshed = self._membership_for_entities(db, team, user)
                 return self._membership_record(refreshed)  # type: ignore[arg-type]
 
     # ── Invitations ──────────────────────────────────────────────
@@ -422,35 +638,35 @@ class TeamMembershipService:
         if not normalized:
             raise ValueError("An invitee email is required.")
 
-        settings = get_settings()
-        expires_at = int(time.time()) + settings.invite_token_minutes * 60
-
         self.ensure_registry()
         with self._lock:
             with self._open() as db:
                 team = self._get_team(db, team_id)
                 if team is None:
                     raise TeamNotFoundError(f"Team '{team_id}' was not found.")
+                return self._create_invitation_in_db(db, team, normalized, inviter_user_id)
 
-                for i in self._invitations_for_team(db, team_id):
-                    if (
-                        i.target_email.value == normalized
-                        and i.status.value == INVITATION_PENDING
-                    ):
-                        return self._invitation_record(i)
+    def create_invitation_authorized(
+        self,
+        team_id: str,
+        email: str,
+        inviter_user_id: str,
+        inviter_is_admin: bool,
+    ) -> tuple[InvitationRecord, TeamRecord]:
+        normalized = normalize_email(email)
+        if not normalized:
+            raise ValueError("An invitee email is required.")
 
-                # A pending invite has no ``invitee`` role player yet — the
-                # addressee's account may not exist. It is attached on accept.
-                invitation = Invitation(
-                    team=team,
-                    invitation_id=InvitationId(new_invitation_id()),
-                    target_email=TargetEmail(normalized),
-                    status=InvitationStatus(INVITATION_PENDING),
-                    invited_by_user_id=InvitedByUserId(inviter_user_id),
-                    expires_at_epoch=ExpiresAtEpoch(expires_at),
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                team = self._require_member_or_admin(
+                    db, team_id, inviter_user_id, inviter_is_admin
                 )
-                Invitation.manager(db).put(invitation)
-                return self._invitation_record(invitation)
+                invitation = self._create_invitation_in_db(
+                    db, team, normalized, inviter_user_id
+                )
+                return invitation, self._team_record(team)
 
     def get_invitation(self, invitation_id: str) -> InvitationRecord | None:
         self.ensure_registry()
@@ -464,13 +680,50 @@ class TeamMembershipService:
         normalized = normalize_email(email)
         self.ensure_registry()
         with self._open() as db:
-            for i in self._invitations_for_team(db, team_id):
-                if (
-                    i.target_email.value == normalized
-                    and i.status.value == INVITATION_PENDING
-                ):
-                    return self._invitation_record(i)
+            team = self._get_team(db, team_id)
+            if team is None:
+                return None
+            for invitation in self._pending_invitations_for_team_email(db, team, normalized):
+                expires = int(invitation.expires_at_epoch.value)
+                if expires and expires < int(time.time()):
+                    continue
+                return self._invitation_record(invitation)
         return None
+
+    def revoke_invitation_authorized(
+        self,
+        invitation_id: str,
+        actor_user_id: str,
+        actor_is_admin: bool,
+    ) -> InvitationRecord:
+        self.ensure_registry()
+        self._expire_if_needed(invitation_id)
+        with self._lock:
+            with self._open() as db:
+                inv = self._invitation(db, invitation_id)
+                if inv is None:
+                    raise InvitationNotFoundError(
+                        f"Invitation '{invitation_id}' was not found."
+                    )
+                if inv.status.value in INVITATION_TERMINAL_STATUSES:
+                    raise InvitationNotActionableError(
+                        "This invitation is no longer actionable."
+                    )
+                if not actor_is_admin and inv.invited_by_user_id.value != actor_user_id:
+                    actor = self._get_user(db, actor_user_id)
+                    membership = (
+                        self._membership_for_entities(db, inv.team, actor)
+                        if actor is not None and inv.team is not None
+                        else None
+                    )
+                    if membership is None or not bool(membership.is_owner.value):
+                        raise PermissionDeniedError(
+                            "Only the inviter, a team owner, or an admin can revoke this invitation."
+                        )
+                inv.status = InvitationStatus(INVITATION_REVOKED)
+                Invitation.manager(db).update(inv)
+                refreshed = self._invitation(db, invitation_id)
+                return self._invitation_record(refreshed)  # type: ignore[arg-type]
 
     def _set_invitation_status(self, invitation_id: str, status: str) -> InvitationRecord:
         with self._lock:
@@ -511,7 +764,7 @@ class TeamMembershipService:
 
     def _mark_invitation_accepted(
         self, invitation_id: str, user_id: str
-    ) -> InvitationRecord:
+    ) -> tuple[InvitationRecord, MemberRecord]:
         """Transition an invitation to accepted and attach the ``invitee`` role.
 
         type-bridge cannot add a role player to an existing relation via
@@ -533,11 +786,27 @@ class TeamMembershipService:
                 user = self._get_user(db, user_id)
                 if user is None:
                     raise MembershipError(f"User '{user_id}' was not found.")
+                if user.email.value != inv.target_email.value:
+                    raise PermissionDeniedError(
+                        "This invitation is for a different email address."
+                    )
 
                 team = inv.team
                 target_email = inv.target_email.value
                 invited_by = inv.invited_by_user_id.value
                 expires_at = int(inv.expires_at_epoch.value)
+                existing_membership = self._membership(db, team.team_id.value, user_id)
+                if existing_membership is not None:
+                    member_record = self._membership_record(existing_membership)
+                else:
+                    membership = Membership(
+                        member=user,
+                        team=team,
+                        membership_id=MembershipId(new_membership_id()),
+                        is_owner=IsOwner(False),
+                    )
+                    Membership.manager(db).put(membership)
+                    member_record = self._membership_record(membership)
 
                 Invitation.manager(db).delete(inv)
                 reinserted = Invitation(
@@ -551,7 +820,7 @@ class TeamMembershipService:
                 )
                 Invitation.manager(db).put(reinserted)
                 refreshed = self._invitation(db, invitation_id)
-                return self._invitation_record(refreshed)  # type: ignore[arg-type]
+                return self._invitation_record(refreshed), member_record  # type: ignore[arg-type]
 
     def accept_invitation(self, invitation_id: str, user_id: str) -> MemberRecord:
         """Accept a pending invitation: the user becomes a member (AC-6).
@@ -564,13 +833,19 @@ class TeamMembershipService:
 
         self.ensure_registry()
         self._expire_if_needed(invitation_id)
-        record = self._mark_invitation_accepted(invitation_id, user_id)
-        return self.add_member(record.team_id, user_id, is_owner=False)
+        _, member = self._mark_invitation_accepted(invitation_id, user_id)
+        return member
 
     def decline_invitation(self, invitation_id: str) -> InvitationRecord:
         self.ensure_registry()
         self._expire_if_needed(invitation_id)
         return self._set_invitation_status(invitation_id, INVITATION_DECLINED)
+
+    def expire_invitation(self, invitation_id: str) -> InvitationRecord:
+        """Test/support hook: mark a pending invitation as expired."""
+
+        self.ensure_registry()
+        return self._set_invitation_status(invitation_id, INVITATION_EXPIRED)
 
     def revoke_invitation(self, invitation_id: str) -> InvitationRecord:
         self.ensure_registry()

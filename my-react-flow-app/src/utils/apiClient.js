@@ -63,6 +63,7 @@ async function parseJsonOrThrow(response, fallbackDetail) {
     const error = new Error(detail);
     error.status = response.status;
     error.data = data;
+    error.code = response.headers.get('X-Auth-Error-Code') || data?.code || '';
     throw error;
   }
   return data;
@@ -123,11 +124,6 @@ export async function acceptInvite(inviteToken, newPassword) {
 }
 
 // ── Teams / membership / invitations (issue #43) ─────────────────
-//
-// All endpoints live under /registry/teams (distinct from the legacy slug-based
-// /teams/{slug} graph path). They require the user identity token, so they go
-// through authedFetch/authedJson — except accept-invitation, which is driven by
-// a token from the invite email and so is a public POST.
 
 /** List the teams the current user can see (own teams, or all for an admin). */
 export async function listTeams() {
@@ -212,20 +208,16 @@ export async function revokeTeamInvitation(invitationId) {
   );
 }
 
-/** Decline a pending invitation (invitee). Public — no identity token needed. */
-export async function declineTeamInvitation(invitationId) {
+/** Decline a pending invitation using the signed email token. */
+export async function declineTeamInvitation(token) {
   return publicPost(
-    `/registry/teams/invitations/${encodeURIComponent(invitationId)}/decline`,
-    {},
+    '/registry/teams/invitations/decline',
+    { token },
     'Could not decline the invitation.',
   );
 }
 
-/**
- * Accept a team invitation via its email token. `newPassword` is required only
- * when the invitee has no account yet (the backend creates it then). Public —
- * the token is the authorization.
- */
+/** Accept a team invitation via its email token. */
 export async function acceptTeamInvitation(token, newPassword) {
   const body = newPassword ? { token, new_password: newPassword } : { token };
   return publicPost(

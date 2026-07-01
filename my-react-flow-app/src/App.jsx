@@ -55,6 +55,7 @@ import {
 import {
   acceptInvite,
   acceptTeamInvitation,
+  declineTeamInvitation,
   loginWithEmailPassword,
   requestPasswordReset,
   resetPassword,
@@ -2570,12 +2571,7 @@ function SetPasswordPage({ variant }) {
   );
 }
 
-/**
- * Team-invitation acceptance page (issue #43). Reached from the invite email
- * link `/accept-invitation?token=…`. Accepting joins the team; if the invitee
- * has no account yet the backend asks for a password (AC-5), which we surface
- * by retrying with the password fields shown.
- */
+/** Team-invitation acceptance page (issue #43). */
 function AcceptInvitationPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -2592,9 +2588,7 @@ function AcceptInvitationPage() {
       await acceptTeamInvitation(token, password);
       setDone(true);
     } catch (err) {
-      // A brand-new invitee (no account yet) gets a 400 from the password-less
-      // attempt; switch the form to collect a password and let them retry (AC-5).
-      if (!needsPassword && err?.status === 400 && !password) {
+      if (!needsPassword && err?.code === 'PASSWORD_REQUIRED' && !password) {
         setNeedsPassword(true);
         setError('Set a password to create your account and join the team.');
       } else {
@@ -2615,6 +2609,61 @@ function AcceptInvitationPage() {
       onSubmit={handleSubmit}
       onGoToLogin={() => navigate('/login')}
     />
+  );
+}
+
+/** Team-invitation decline page reached from the signed email token. */
+function DeclineInvitationPage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token') || '';
+  const [state, setState] = useState({ status: token ? 'pending' : 'missing', error: '' });
+
+  useEffect(() => {
+    if (!token) {
+      return;
+    }
+    let cancelled = false;
+    setState({ status: 'submitting', error: '' });
+    declineTeamInvitation(token)
+      .then(() => {
+        if (!cancelled) {
+          setState({ status: 'done', error: '' });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setState({ status: 'error', error: err?.message || 'Could not decline the invitation.' });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  const isDone = state.status === 'done';
+  const isLoading = state.status === 'pending' || state.status === 'submitting';
+
+  return (
+    <div className="min-h-screen bg-[#f3efe8] flex items-center justify-center p-6" data-testid="decline-invitation-screen">
+      <div className="w-full max-w-md rounded-2xl border border-[#ddd5c8] bg-[#f7f3ed] p-8 text-center shadow-xl">
+        <h1 className="mb-2 text-2xl font-semibold text-stone-800">Decline invitation</h1>
+        {isLoading ? (
+          <p className="text-sm text-stone-500" data-testid="decline-invitation-loading">Declining your invitation…</p>
+        ) : isDone ? (
+          <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700" data-testid="decline-invitation-success">
+            Invitation declined. No membership was created.
+          </p>
+        ) : (
+          <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700" data-testid="decline-invitation-error">
+            {state.error || 'This invitation link is missing or invalid.'}
+          </p>
+        )}
+        <Button className="mt-4 w-full" variant="outline" onClick={() => navigate('/login')}>
+          Back to sign in
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -2934,10 +2983,9 @@ export default function App({ store }) {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<SetPasswordPage variant="reset" />} />
         <Route path="/accept-invite" element={<SetPasswordPage variant="invite" />} />
-        {/* Issue #43: team invitation acceptance (public; token from the email). */}
         <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+        <Route path="/decline-invitation" element={<DeclineInvitationPage />} />
         <Route path="/admin" element={<AdminPage />} />
-        {/* Issue #43: teams management screen, gated on a user session. */}
         <Route path="/teams" element={<TeamsManagementPage />} />
         <Route
           path="/"

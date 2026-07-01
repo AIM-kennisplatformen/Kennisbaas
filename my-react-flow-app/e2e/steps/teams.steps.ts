@@ -10,6 +10,7 @@ import {
 import {
   clearMailbox,
   extractTokenFromBody,
+  extractTokenForPathFromBody,
   waitForEmailTo,
 } from '../support/mailpit-helpers';
 
@@ -34,6 +35,7 @@ let activeEmail: string | null = null; // who is "signed in"
 // target it without re-deriving ids.
 let lastInvitationId: string | null = null;
 let lastInvitationToken: string | null = null;
+let lastDeclineToken: string | null = null;
 let lastResponseStatus = 0;
 
 function resetScenarioState(): void {
@@ -43,6 +45,7 @@ function resetScenarioState(): void {
   activeEmail = null;
   lastInvitationId = null;
   lastInvitationToken = null;
+  lastDeclineToken = null;
   lastResponseStatus = 0;
 }
 
@@ -162,7 +165,12 @@ async function isMember(team: string, email: string): Promise<boolean> {
   if (members === null) {
     return false;
   }
-  const userId = await userIdByEmail(email);
+  let userId: string;
+  try {
+    userId = await userIdByEmail(email);
+  } catch {
+    return false;
+  }
   return members.some((m) => m.user_id === userId);
 }
 
@@ -221,9 +229,21 @@ async function fetchInviteToken(inviteeEmail: string): Promise<string> {
   const message = await waitForEmailTo(inviteeEmail, {
     linkPathContains: '/accept-invitation',
   });
-  const token = extractTokenFromBody(message.Text || message.HTML || '');
+  const body = message.Text || message.HTML || '';
+  const token = extractTokenForPathFromBody(body, '/accept-invitation') || extractTokenFromBody(body);
   if (!token) {
     throw new Error(`No accept-invitation token found in email to ${inviteeEmail}`);
+  }
+  return token;
+}
+
+async function fetchDeclineToken(inviteeEmail: string): Promise<string> {
+  const message = await waitForEmailTo(inviteeEmail, {
+    linkPathContains: '/decline-invitation',
+  });
+  const token = extractTokenForPathFromBody(message.Text || message.HTML || '', '/decline-invitation');
+  if (!token) {
+    throw new Error(`No decline-invitation token found in email to ${inviteeEmail}`);
   }
   return token;
 }
@@ -296,6 +316,7 @@ Given(
     const status = await inviteAs(email, inviteeEmail, team);
     expect(status).toBe(201);
     lastInvitationToken = await fetchInviteToken(inviteeEmail);
+    lastDeclineToken = await fetchDeclineToken(inviteeEmail);
   },
 );
 
@@ -367,8 +388,10 @@ When(
     // Capture the token for later accept steps (when present).
     try {
       lastInvitationToken = await fetchInviteToken(inviteeEmail);
+      lastDeclineToken = await fetchDeclineToken(inviteeEmail);
     } catch {
       lastInvitationToken = null;
+      lastDeclineToken = null;
     }
   },
 );
@@ -417,13 +440,29 @@ When(
 );
 
 When('{string} declines the invitation', async ({}, _email: string) => {
+  if (!lastDeclineToken) {
+    throw new Error('No decline token captured to decline.');
+  }
+  const request = await ctx();
+  try {
+    const res = await request.post(`${BACKEND_URL}/registry/teams/invitations/decline`, {
+      data: { token: lastDeclineToken },
+    });
+    lastResponseStatus = res.status();
+    expect(res.status()).toBe(200);
+  } finally {
+    await request.dispose();
+  }
+});
+
+When('the invitation expires', async () => {
   if (!lastInvitationId) {
-    throw new Error('No invitation id captured to decline.');
+    throw new Error('No invitation id captured to expire.');
   }
   const request = await ctx();
   try {
     const res = await request.post(
-      `${BACKEND_URL}/registry/teams/invitations/${lastInvitationId}/decline`,
+      `${BACKEND_URL}/registry/teams/invitations/${lastInvitationId}/test-expire`,
     );
     lastResponseStatus = res.status();
     expect(res.status()).toBe(200);
@@ -495,6 +534,22 @@ When('the admin makes {string} an owner of {string}', async ({}, email: string, 
     const res = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/owners`, {
       headers: authHeader(BOOTSTRAP_ADMIN_EMAIL),
       data: { user_id: userId, is_owner: true },
+    });
+    lastResponseStatus = res.status();
+    expect(res.status()).toBe(200);
+  } finally {
+    await request.dispose();
+  }
+});
+
+When('the admin makes {string} a non-owner of {string}', async ({}, email: string, team: string) => {
+  const teamId = await teamIdByName(team);
+  const userId = await userIdByEmail(email);
+  const request = await ctx();
+  try {
+    const res = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/owners`, {
+      headers: authHeader(BOOTSTRAP_ADMIN_EMAIL),
+      data: { user_id: userId, is_owner: false },
     });
     lastResponseStatus = res.status();
     expect(res.status()).toBe(200);
@@ -636,6 +691,12 @@ Then('{string} can log in with password {string}', async ({}, email: string, pas
 
 Then('the action is not permitted', async () => {
   expect(lastResponseStatus).toBe(403);
+});
+
+Then('{string} has no owners', async ({}, team: string) => {
+  const members = await adminMembers(team);
+  expect(members).not.toBeNull();
+  expect((members || []).some((member) => member.is_owner)).toBe(false);
 });
 
 Then('the invitation can no longer be accepted', async () => {
