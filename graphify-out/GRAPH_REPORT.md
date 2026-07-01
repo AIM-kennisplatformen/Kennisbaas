@@ -1,363 +1,423 @@
-# Graph Report - .  (2026-06-07)
+# Graph Report - .  (2026-07-01)
 
 ## Corpus Check
-- 17 files · ~234,587 words
+- 67 files · ~268,683 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1392 nodes · 2955 edges · 72 communities (62 shown, 10 thin omitted)
-- Extraction: 82% EXTRACTED · 18% INFERRED · 0% AMBIGUOUS · INFERRED: 544 edges (avg confidence: 0.61)
+- 1463 nodes · 2928 edges · 98 communities (71 shown, 27 thin omitted)
+- Extraction: 80% EXTRACTED · 20% INFERRED · 0% AMBIGUOUS · INFERRED: 574 edges (avg confidence: 0.62)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
 - [[_COMMUNITY_Culinary Domain Model|Culinary Domain Model]]
-- [[_COMMUNITY_TypeDB Graph Schema Types|TypeDB Graph Schema Types]]
-- [[_COMMUNITY_FastAPI Backend & Health|FastAPI Backend & Health]]
-- [[_COMMUNITY_Auth & TypeDB Sync (JS)|Auth & TypeDB Sync (JS)]]
-- [[_COMMUNITY_Lexical Wiki-Link Node|Lexical Wiki-Link Node]]
-- [[_COMMUNITY_GraphPage E2E Page Object|GraphPage E2E Page Object]]
-- [[_COMMUNITY_Backend Config & Settings|Backend Config & Settings]]
-- [[_COMMUNITY_Phase3 Team-Isolation Steps|Phase3 Team-Isolation Steps]]
-- [[_COMMUNITY_Frontend Dependencies|Frontend Dependencies]]
-- [[_COMMUNITY_Structured Graph Persistence|Structured Graph Persistence]]
-- [[_COMMUNITY_Architecture & Design Rationale|Architecture & Design Rationale]]
-- [[_COMMUNITY_Collaboration E2E Steps|Collaboration E2E Steps]]
-- [[_COMMUNITY_Phase2 API E2E Steps|Phase2 API E2E Steps]]
-- [[_COMMUNITY_Graph Editing Command Layer|Graph Editing Command Layer]]
-- [[_COMMUNITY_Todo Drawer & Type Selector|Todo Drawer & Type Selector]]
-- [[_COMMUNITY_Collaborative Markdown Editor|Collaborative Markdown Editor]]
-- [[_COMMUNITY_Hocuspocus Server Deps|Hocuspocus Server Deps]]
-- [[_COMMUNITY_shadcn Form UI Primitives|shadcn Form UI Primitives]]
-- [[_COMMUNITY_App Shell & Command Dispatch|App Shell & Command Dispatch]]
-- [[_COMMUNITY_Custom Node & Inline Edge Label|Custom Node & Inline Edge Label]]
-- [[_COMMUNITY_components.json Config|components.json Config]]
-- [[_COMMUNITY_Detail Panel & Entity Atoms|Detail Panel & Entity Atoms]]
-- [[_COMMUNITY_Global Teardown & Persistence Flush|Global Teardown & Persistence Flush]]
-- [[_COMMUNITY_Playwright BDD Fixtures|Playwright BDD Fixtures]]
-- [[_COMMUNITY_Graph Y.js Binding|Graph Y.js Binding]]
-- [[_COMMUNITY_Floating Button Bar & Menubar|Floating Button Bar & Menubar]]
-- [[_COMMUNITY_Wiki Y.js Binding|Wiki Y.js Binding]]
+- [[_COMMUNITY_Graph Base Data Model|Graph Base Data Model]]
+- [[_COMMUNITY_Auth & Onboarding Screens|Auth & Onboarding Screens]]
+- [[_COMMUNITY_Graph V2 API Service|Graph V2 API Service]]
+- [[_COMMUNITY_Y.js Graph Sync Layer|Y.js Graph Sync Layer]]
+- [[_COMMUNITY_Lexical WikiLink Node|Lexical WikiLink Node]]
+- [[_COMMUNITY_GraphPage E2E Fixture|GraphPage E2E Fixture]]
+- [[_COMMUNITY_Phase 3 E2E Steps|Phase 3 E2E Steps]]
+- [[_COMMUNITY_Login & Session Backend|Login & Session Backend]]
+- [[_COMMUNITY_Command Layer Registry|Command Layer Registry]]
+- [[_COMMUNITY_Structured Graph Persistence Architecture|Structured Graph Persistence Architecture]]
+- [[_COMMUNITY_Runtime Dependencies|Runtime Dependencies]]
+- [[_COMMUNITY_Design & Architecture Concepts|Design & Architecture Concepts]]
+- [[_COMMUNITY_Phase 2 E2E Steps|Phase 2 E2E Steps]]
+- [[_COMMUNITY_Handle & Auth Test Helpers|Handle & Auth Test Helpers]]
 - [[_COMMUNITY_Floating Toolbar Plugin|Floating Toolbar Plugin]]
-- [[_COMMUNITY_Schema Discovery & Completeness|Schema Discovery & Completeness]]
-- [[_COMMUNITY_Wiki External-Link E2E + StepState|Wiki External-Link E2E + StepState]]
-- [[_COMMUNITY_Context Menu UI|Context Menu UI]]
-- [[_COMMUNITY_Keyboard Shortcut Plugin|Keyboard Shortcut Plugin]]
-- [[_COMMUNITY_Phase7 Schema-Migration Steps|Phase7 Schema-Migration Steps]]
-- [[_COMMUNITY_Dev Dependencies & ESLint|Dev Dependencies & ESLint]]
-- [[_COMMUNITY_Phase5 Presence E2E Steps|Phase5 Presence E2E Steps]]
+- [[_COMMUNITY_WikiLink Editing Plugins|WikiLink Editing Plugins]]
+- [[_COMMUNITY_Schema Discovery & Todos|Schema Discovery & Todos]]
+- [[_COMMUNITY_shadcn Component Config|shadcn Component Config]]
+- [[_COMMUNITY_Form Field UI Components|Form Field UI Components]]
+- [[_COMMUNITY_Graph Y.js Binding & Seed Data|Graph Y.js Binding & Seed Data]]
+- [[_COMMUNITY_Collaboration & Entity Steps|Collaboration & Entity Steps]]
+- [[_COMMUNITY_API & Logging Test Setup|API & Logging Test Setup]]
+- [[_COMMUNITY_Menubar UI Components|Menubar UI Components]]
+- [[_COMMUNITY_Collaborative Markdown Editor|Collaborative Markdown Editor]]
+- [[_COMMUNITY_WikiLink Autocomplete Steps|WikiLink Autocomplete Steps]]
+- [[_COMMUNITY_Schema Discovery Concepts|Schema Discovery Concepts]]
+- [[_COMMUNITY_Docker Compose Test Helpers|Docker Compose Test Helpers]]
+- [[_COMMUNITY_Y.js EdgeEntity Field Steps|Y.js Edge/Entity Field Steps]]
+- [[_COMMUNITY_Presence Avatar Steps|Presence Avatar Steps]]
+- [[_COMMUNITY_HocuspocusLexical Deps|Hocuspocus/Lexical Deps]]
+- [[_COMMUNITY_DetailPanel & Node Validation|DetailPanel & Node Validation]]
+- [[_COMMUNITY_Dev Dependencies|Dev Dependencies]]
 - [[_COMMUNITY_VS Code Settings|VS Code Settings]]
-- [[_COMMUNITY_Wiki-Link Autocomplete Plugin|Wiki-Link Autocomplete Plugin]]
-- [[_COMMUNITY_Anthropic Env Vars|Anthropic Env Vars]]
+- [[_COMMUNITY_User & Team Admin Backend|User & Team Admin Backend]]
+- [[_COMMUNITY_Anthropic Env Config|Anthropic Env Config]]
+- [[_COMMUNITY_Custom Node & Presence UI|Custom Node & Presence UI]]
+- [[_COMMUNITY_Hocuspocus package.json|Hocuspocus package.json]]
 - [[_COMMUNITY_NPM Scripts|NPM Scripts]]
-- [[_COMMUNITY_React Flow E2E Helpers|React Flow E2E Helpers]]
-- [[_COMMUNITY_Community 40|Community 40]]
-- [[_COMMUNITY_Community 41|Community 41]]
-- [[_COMMUNITY_Community 42|Community 42]]
-- [[_COMMUNITY_Community 43|Community 43]]
-- [[_COMMUNITY_Community 44|Community 44]]
-- [[_COMMUNITY_Community 45|Community 45]]
-- [[_COMMUNITY_Community 46|Community 46]]
-- [[_COMMUNITY_Community 47|Community 47]]
-- [[_COMMUNITY_Community 48|Community 48]]
-- [[_COMMUNITY_Community 49|Community 49]]
-- [[_COMMUNITY_Community 50|Community 50]]
-- [[_COMMUNITY_Community 51|Community 51]]
-- [[_COMMUNITY_Community 52|Community 52]]
-- [[_COMMUNITY_Community 53|Community 53]]
-- [[_COMMUNITY_Community 54|Community 54]]
-- [[_COMMUNITY_Community 55|Community 55]]
-- [[_COMMUNITY_Community 56|Community 56]]
-- [[_COMMUNITY_Community 57|Community 57]]
-- [[_COMMUNITY_Community 58|Community 58]]
-- [[_COMMUNITY_Community 59|Community 59]]
-- [[_COMMUNITY_Community 60|Community 60]]
-- [[_COMMUNITY_Community 62|Community 62]]
-- [[_COMMUNITY_Community 63|Community 63]]
-- [[_COMMUNITY_Community 64|Community 64]]
-- [[_COMMUNITY_Community 66|Community 66]]
+- [[_COMMUNITY_React Flow Test Helpers|React Flow Test Helpers]]
+- [[_COMMUNITY_Dialog UI Components|Dialog UI Components]]
+- [[_COMMUNITY_Email & Teams Steps|Email & Teams Steps]]
+- [[_COMMUNITY_TypeDB Database Client|TypeDB Database Client]]
+- [[_COMMUNITY_Command Palette UI|Command Palette UI]]
+- [[_COMMUNITY_Context Menu UI|Context Menu UI]]
+- [[_COMMUNITY_Email Transport Service|Email Transport Service]]
+- [[_COMMUNITY_TypeDB Service Layer|TypeDB Service Layer]]
+- [[_COMMUNITY_E2E Testing Conventions|E2E Testing Conventions]]
+- [[_COMMUNITY_WikiLink UUID Steps|WikiLink UUID Steps]]
+- [[_COMMUNITY_Backend Config & TypeDB Settings|Backend Config & TypeDB Settings]]
+- [[_COMMUNITY_Auth & Membership Backend|Auth & Membership Backend]]
+- [[_COMMUNITY_Auth & Navigation Steps|Auth & Navigation Steps]]
+- [[_COMMUNITY_Registry Schema Entities|Registry Schema Entities]]
+- [[_COMMUNITY_AdminTeams UI Steps|Admin/Teams UI Steps]]
+- [[_COMMUNITY_Docker Compose Stack Concepts|Docker Compose Stack Concepts]]
+- [[_COMMUNITY_Backend E2E Steps|Backend E2E Steps]]
+- [[_COMMUNITY_Input Group UI|Input Group UI]]
+- [[_COMMUNITY_Y.Doc Shared Maps|Y.Doc Shared Maps]]
+- [[_COMMUNITY_Backend Health Endpoints|Backend Health Endpoints]]
+- [[_COMMUNITY_WikiLink Hover Plugin|WikiLink Hover Plugin]]
+- [[_COMMUNITY_App package.json|App package.json]]
+- [[_COMMUNITY_Presence & Wiki Steps|Presence & Wiki Steps]]
+- [[_COMMUNITY_Popover UI|Popover UI]]
+- [[_COMMUNITY_Collab V2 Versioning Concepts|Collab V2 Versioning Concepts]]
+- [[_COMMUNITY_Graph Traversal & Selection|Graph Traversal & Selection]]
+- [[_COMMUNITY_jsconfig Path Aliases|jsconfig Path Aliases]]
+- [[_COMMUNITY_HoverCard UI|HoverCard UI]]
+- [[_COMMUNITY_Community 67|Community 67]]
+- [[_COMMUNITY_Community 68|Community 68]]
+- [[_COMMUNITY_Community 69|Community 69]]
+- [[_COMMUNITY_Community 71|Community 71]]
+- [[_COMMUNITY_Community 72|Community 72]]
+- [[_COMMUNITY_Community 73|Community 73]]
+- [[_COMMUNITY_Community 74|Community 74]]
+- [[_COMMUNITY_Community 75|Community 75]]
+- [[_COMMUNITY_Community 76|Community 76]]
+- [[_COMMUNITY_Community 77|Community 77]]
+- [[_COMMUNITY_Community 79|Community 79]]
+- [[_COMMUNITY_Community 82|Community 82]]
+- [[_COMMUNITY_Community 85|Community 85]]
+- [[_COMMUNITY_Community 86|Community 86]]
+- [[_COMMUNITY_Community 87|Community 87]]
+- [[_COMMUNITY_Community 88|Community 88]]
+- [[_COMMUNITY_Community 89|Community 89]]
+- [[_COMMUNITY_Community 90|Community 90]]
+- [[_COMMUNITY_Community 91|Community 91]]
+- [[_COMMUNITY_Community 92|Community 92]]
+- [[_COMMUNITY_Community 93|Community 93]]
+- [[_COMMUNITY_Community 94|Community 94]]
+- [[_COMMUNITY_Community 95|Community 95]]
+- [[_COMMUNITY_Community 96|Community 96]]
 
 ## God Nodes (most connected - your core abstractions)
 1. `Concept` - 90 edges
-2. `cn()` - 79 edges
-3. `DisplayMeta` - 73 edges
-4. `GraphService` - 55 edges
-5. `GraphPage` - 48 edges
-6. `Any` - 36 edges
-7. `WikiLinkNode` - 28 edges
-8. `datetime` - 25 edges
-9. `GraphService` - 23 edges
-10. `Arrow` - 23 edges
+2. `DisplayMeta` - 73 edges
+3. `cn()` - 69 edges
+4. `GraphService` - 54 edges
+5. `Any` - 36 edges
+6. `datetime` - 24 edges
+7. `GraphService` - 23 edges
+8. `Arrow` - 23 edges
+9. `Concept` - 22 edges
+10. `WikiLinkNode` - 22 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `WikiLinkNode v2 UUID Targeting` --semantically_similar_to--> `uuid7`  [INFERRED] [semantically similar]
+  plans/plan-richTextEditingUx.prompt.md → backend/app/utils/identifiers.py
+- `backend service` --conceptually_related_to--> `Settings`  [INFERRED]
+  docker-compose.yml → backend/app/config.py
+- `Pending Invites (accept/decline)` --conceptually_related_to--> `Invitation`  [INFERRED]
+  plans/auth-team-kb-issue-reorg.md → backend/app/models/registry_schema.py
 - `UX Design + Agile Integration` --conceptually_related_to--> `Graph Editing UX (immediate-persist edit model)`  [INFERRED]
   my-react-flow-app/public/fonts/User_Experience_Design_and_Agile_Development_From_.pdf → plans/graph-editing-UX.md
-- `Hocuspocus Lifecycle Hooks (onLoad/onStore Document)` --references--> `TypeDB Structured Persistence`  [INFERRED]
-  hocuspocus-server/README.md → my-react-flow-app/ARCHITECTURE.md
-- `US-019 Node Drag Locking` --implements--> `Y.js + Hocuspocus Realtime CRDT`  [INFERRED]
-  user-stories/019-node-drag-locking.md → my-react-flow-app/ARCHITECTURE.md
-- `US-020 Concurrent Edge Deduplication` --implements--> `Y.js + Hocuspocus Realtime CRDT`  [INFERRED]
-  user-stories/020-concurrent-edge-deduplication.md → my-react-flow-app/ARCHITECTURE.md
-- `Nugget (Base Entity Type)` --conceptually_related_to--> `Two-Layer Schema (Concept/Arrow base + subtypes)`  [INFERRED]
-  knowledge-graph/schema.md → my-react-flow-app/ARCHITECTURE.md
+- `Kennisbaas Full Stack` --references--> `TypeDBService`  [EXTRACTED]
+  README.md → backend/app/services/typedb.py
 
 ## Import Cycles
 - 1-file cycle: `backend/app/main.py -> backend/app/main.py`
-- 1-file cycle: `backend/app/services/graph_service.py -> backend/app/services/graph_service.py`
 - 3-file cycle: `my-react-flow-app/src/App.jsx -> my-react-flow-app/src/hooks/useGraphYjsBinding.js -> my-react-flow-app/src/main.jsx -> my-react-flow-app/src/App.jsx`
 
 ## Hyperedges (group relationships)
-- **Docker Compose Full Stack Orchestration** — root_readme_my_react_flow_app, root_readme_backend, root_readme_hocuspocus_server, architecture_typedb_persistence [EXTRACTED 1.00]
-- **Collaborative Edit-to-Persistence Flow** — claude_jotai_state, architecture_yjs_hocuspocus, architecture_debounced_reconciliation, architecture_structured_api, architecture_typedb_persistence [INFERRED 0.85]
-- **Music Domain Entity Types** — schema_musician, schema_band, schema_genre, schema_instrument, schema_song [EXTRACTED 1.00]
-- **Architecture Migration Design Docs** — plans_typedb_migration_structured, plans_wiki_migration_db, plans_collaborative_editing_technical_design_plan [INFERRED 0.75]
-- **E2E Test Quality & Isolation Plans** — plans_e2e_test_fixes, plans_e2e_test_isolation_uuid_rooms, plans_phase5_e2e_handoff, plans_phase6_wiki_collab_fix [INFERRED 0.75]
-- **Node Creation Feature Cluster** — user_stories_003_type_selector_menu, user_stories_006_node_creation_double_click, user_stories_007_node_creation_context_menu, user_stories_004_inline_node_title_editing [INFERRED 0.75]
-- **Edge Creation & Direction Feature Cluster** — user_stories_002_connectable_handles, user_stories_008_inline_edge_label_input, user_stories_009_edge_creation_drop_existing, user_stories_010_edge_creation_drop_empty, user_stories_014_edge_direction_model [INFERRED 0.75]
-- **Broken Wiki Link Lifecycle** — user_stories_016_edge_deletion_cascade, user_stories_027_broken_link_detection, user_stories_028_broken_link_repair, user_stories_029_broken_links_unfinished [INFERRED 0.85]
-- **Centralized seed-data module and its consumers** — support_seed_data, steps_phase3_steps, steps_phase2_steps, support_api_helpers [EXTRACTED 0.90]
-- **Scenario-scoped GraphStepState shared across step files** — fixtures_test_graphstepstate, steps_graph_steps_getgraphstepstate, steps_wiki_link_autocomplete_steps_getgraphstepstate [INFERRED 0.85]
+- **User Login + Identity Token Flow** — auth_login, user_registry_user_registry_service, auth_create_user_access_token, deps_get_current_user [INFERRED 0.85]
+- **Admin Account Invite Provisioning** — admin_create_user, email_email_service, auth_create_invite_token, auth_accept_invite [INFERRED 0.85]
+- **Shared Registry Database Schema** — registry_schema_user, registry_schema_team, registry_schema_membership, registry_schema_invitation, register_schema_register_registry_schema [EXTRACTED 0.75]
+- **Issue #82 Auth Test Surface** — auth_helpers_loginstage1ifneeded, user_authentication_steps, admin_users_steps, email_steps [INFERRED 0.85]
+- **Structured Graph Persistence Flow** — graph_backend_steps, hocuspocus_flush_endpoint, yjs_window_ydoc, relation_role_inheritance_steps [INFERRED 0.75]
+- **MailPit Email Token Verification Flow** — email_steps, teams_steps, mailpit_helpers_waitforemailto, mailpit_helpers_extracttokenfrombody [INFERRED 0.85]
+- **Wiki Link Editing Pipeline** — components_markdowneditor_markdowneditor, plugins_wikilinkautocompleteplugin_wikilinkautocompleteplugin, plugins_wikilinkstatusplugin_wikilinkstatusplugin, plugins_wikilinkhoverplugin_wikilinkhoverplugin, nodes_wikilinknode_wikilinknode [INFERRED 0.85]
+- **Command Dispatch Flow** — commands_usecommanddispatch_usecommanddispatch, commands_usecommanddispatch_buildcontext, commands_registry_commandregistry, commands_types_commandcontext [INFERRED 0.85]
+- **Authenticated API Client Layer** — utils_apiclient_authedfetch, utils_apiclient_authedjson, utils_apiclient_parsejsonorthrow, utils_authsession_getstoredusertoken [INFERRED 0.75]
 
-## Communities (72 total, 10 thin omitted)
+## Communities (98 total, 27 thin omitted)
 
 ### Community 0 - "Culinary Domain Model"
 Cohesion: 0.06
 Nodes (103): str, Concept, Entity, Integer, Chef, ChefActiveYears, ChefAwards, ChefBirthPlace (+95 more)
 
-### Community 1 - "TypeDB Graph Schema Types"
+### Community 1 - "Graph Base Data Model"
 Cohesion: 0.09
-Nodes (70): Any, Arrow, bool, Concept, datetime, str, Boolean, Double (+62 more)
+Nodes (68): Any, Arrow, bool, Concept, datetime, str, Boolean, Double (+60 more)
 
-### Community 2 - "FastAPI Backend & Health"
-Cohesion: 0.06
-Nodes (75): health_check(), lifespan(), typedb_health_check(), str, Exception, str, Any, Arrow (+67 more)
+### Community 2 - "Auth & Onboarding Screens"
+Cohesion: 0.05
+Nodes (55): AcceptInvitationScreen, ForgotPasswordScreen, LoginScreen, SetPasswordScreen, Set Password From Token Flow, useYjs(), getEntityFromSource(), normalizeEntityId() (+47 more)
 
-### Community 3 - "Auth & TypeDB Sync (JS)"
+### Community 3 - "Graph V2 API Service"
+Cohesion: 0.08
+Nodes (59): Exception, str, Any, Arrow, bool, str, BaseModel, GraphService (+51 more)
+
+### Community 4 - "Y.js Graph Sync Layer"
 Cohesion: 0.06
 Nodes (38): verifyTokenWithBackend(), buildGraphUrl(), createTypeDBSyncExtension(), extractGraphFromYDoc(), fetchAllWikiContent(), fetchGraphFromBackend(), getTeamSlug(), graphHasData() (+30 more)
 
-### Community 4 - "Lexical Wiki-Link Node"
+### Community 5 - "Lexical WikiLink Node"
 Cohesion: 0.06
-Nodes (8): EDITOR_NODES, TRANSFORMERS_WITH_WIKI, $createWikiLinkNode(), $isWikiLinkNode(), WikiLinkNode, WIKI_LINK, $createWikiLinkNode(), WikiLinkNode
+Nodes (7): EDITOR_NODES, TRANSFORMERS_WITH_WIKI, $createWikiLinkNode(), $isWikiLinkNode(), WikiLinkNode, WIKI_LINK, $createWikiLinkNode()
 
-### Community 6 - "Backend Config & Settings"
+### Community 7 - "Phase 3 E2E Steps"
+Cohesion: 0.07
+Nodes (36): backendGraph(), expectRootEntryScreen(), fillRootEntryForm(), appendToWikiEditor(), assertPanelTitle(), blurWikiEditor(), getDetailPanel(), getEditorHtml() (+28 more)
+
+### Community 8 - "Login & Session Backend"
 Cohesion: 0.08
-Nodes (27): Config, get_settings(), Settings, str, bool, str, str, BaseSettings (+19 more)
+Nodes (32): create_user_access_token, login, str, str, str, getUserKey(), Path, _extract_team_slug_from_document_name() (+24 more)
 
-### Community 7 - "Phase3 Team-Isolation Steps"
+### Community 9 - "Command Layer Registry"
 Cohesion: 0.08
-Nodes (34): expectRootEntryScreen(), fillRootEntryForm(), appendToWikiEditor(), assertPanelTitle(), blurWikiEditor(), getEditorHtml(), getRemoteCursorLayer(), getRemoteCursorNameLabel() (+26 more)
+Nodes (26): deleteEdgeCommand, flipEdgeDirectionCommand, startEditEdgeLabelCommand, assertUniqueBuiltinIds(), builtinCommands, registerBuiltinCommands(), closeContextMenuCommand, closeDetailPanelCommand (+18 more)
 
-### Community 8 - "Frontend Dependencies"
-Cohesion: 0.05
-Nodes (44): dependencies, class-variance-authority, clsx, cmdk, cytoscape, cytoscape-avsdf, cytoscape-cola, cytoscape-fcose (+36 more)
-
-### Community 9 - "Structured Graph Persistence"
+### Community 10 - "Structured Graph Persistence Architecture"
 Cohesion: 0.05
 Nodes (43): Debounced Full-Graph Reconciliation, Structured Graph API (FastAPI), Team Isolation (per-team TypeDB database), TypeDB Structured Persistence, createTypeDBSyncExtension, UUIDv7 Identity (concept_uuid/arrow_uuid), Wiki Content Persistence (wiki_content attribute), wiki-root-{entityId} Y.XmlElement (+35 more)
 
-### Community 10 - "Architecture & Design Rationale"
+### Community 11 - "Runtime Dependencies"
+Cohesion: 0.05
+Nodes (43): dependencies, class-variance-authority, clsx, cmdk, cytoscape, cytoscape-avsdf, cytoscape-cola, cytoscape-fcose (+35 more)
+
+### Community 12 - "Design & Architecture Concepts"
 Cohesion: 0.05
 Nodes (39): Mandatory BDD-E2E Test-First Rule, Headless Cytoscape Layout Computation, Jotai Fine-Grained State (entityAtomFamily), React Flow DOM Rendering, useFlowAnimation (cubic ease-out interpolation), Phase 2 Structured Graph Persistence Tests, UX Design and Agile Development: From Theory to Practice (paper), UX Design + Agile Integration (+31 more)
 
-### Community 11 - "Collaboration E2E Steps"
-Cohesion: 0.11
-Nodes (30): entityUuidsByOriginalTitle, positionsBeforeDrag, waitForSync(), getComparableEntityFieldValue(), GraphStepState, renameYjsEntityLabel(), AwarenessUser, expectEntityExists() (+22 more)
-
-### Community 12 - "Phase2 API E2E Steps"
+### Community 13 - "Phase 2 E2E Steps"
 Cohesion: 0.08
 Nodes (21): ApiState, assertArrowShape(), assertComposeServicesRunning(), assertConceptShape(), ConceptTypeResponse, EXPECTED_COMPOSE_SERVICES, getMissingComposeServices(), GraphArrow (+13 more)
 
-### Community 13 - "Graph Editing Command Layer"
+### Community 14 - "Handle & Auth Test Helpers"
 Cohesion: 0.10
-Nodes (16): deleteEdgeCommand, flipEdgeDirectionCommand, startEditEdgeLabelCommand, assertUniqueBuiltinIds(), builtinCommands, registerBuiltinCommands(), closeContextMenuCommand, closeDetailPanelCommand (+8 more)
+Nodes (21): Connectable Handles Steps, GraphPage.waitForNodesLaidOut, waitForSync(), HandleTestState, state, fillAndSubmitAuthForm(), resolvePlaceholder(), AwarenessUser (+13 more)
 
-### Community 14 - "Todo Drawer & Type Selector"
-Cohesion: 0.13
-Nodes (23): TodoDrawer(), TodoItem(), TodoTabButton(), TypeSelectorMenu(), useSchemaDiscovery(), useUnfinishedNodes(), WikiLinkColorPlugin(), activeTeamSlugAtom (+15 more)
+### Community 15 - "Floating Toolbar Plugin"
+Cohesion: 0.09
+Nodes (17): DEFAULT_TOOLBAR_RECT, getBlockTypeForSelection(), getElementFromNode(), getListAncestor(), getNativeSelectionRect(), INITIAL_TOOLBAR_STATE, isSelectionInsideRoot(), normalizeCurrentListBeforeBlockChange() (+9 more)
 
-### Community 15 - "Collaborative Markdown Editor"
-Cohesion: 0.11
-Nodes (13): CollaborativeMarkdownEditor(), EDITOR_NODES, IMPORT_TRANSFORMERS_WITH_WIKI, MARKDOWN_SHORTCUT_TRANSFORMERS, MarkdownEditor(), normalizeEntityId(), useOptionalYjsContext(), useWikiCollaborationV2() (+5 more)
+### Community 16 - "WikiLink Editing Plugins"
+Cohesion: 0.12
+Nodes (14): LinkClickPlugin(), resolveRelation, UnmentionedRelations, $isWikiLinkNode(), getNearestLinkNode(), HighlightedLabel(), OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND, buildGraphIndex (+6 more)
 
-### Community 16 - "Hocuspocus Server Deps"
-Cohesion: 0.08
-Nodes (23): dependencies, dotenv, @hocuspocus/server, lexical, @lexical/code, @lexical/headless, @lexical/link, @lexical/list (+15 more)
-
-### Community 17 - "shadcn Form UI Primitives"
-Cohesion: 0.13
-Nodes (18): cn(), Checkbox(), Field(), FieldContent(), FieldDescription(), FieldError(), FieldGroup(), FieldLabel() (+10 more)
-
-### Community 18 - "App Shell & Command Dispatch"
+### Community 17 - "Schema Discovery & Todos"
 Cohesion: 0.14
-Nodes (11): useCommandDispatch(), GraphContextMenu(), useFlowAnimation(), FlowContent(), loginWithBackend(), getRelatedNodePlacement(), calculateNodeDistances(), getDisplayTeamSlug() (+3 more)
+Nodes (18): TodoDrawer(), TodoItem(), TodoTabButton(), activeTeamSlugAtom, availableTypeNamesAtom, conceptTypesAtom, DEFAULT_SCHEMA_STYLE, getBaseAttributesFromSchema() (+10 more)
 
-### Community 19 - "Custom Node & Inline Edge Label"
-Cohesion: 0.15
-Nodes (13): CustomNode, InlineEdgeLabelInput(), getUserKey(), normalizeUser(), UserPresence(), useYjs(), YjsContext, BorderBeam() (+5 more)
-
-### Community 20 - "components.json Config"
+### Community 18 - "shadcn Component Config"
 Cohesion: 0.09
 Nodes (22): aliases, components, hooks, lib, ui, utils, iconLibrary, registries (+14 more)
 
-### Community 21 - "Detail Panel & Entity Atoms"
+### Community 19 - "Form Field UI Components"
+Cohesion: 0.17
+Nodes (14): InlineInput(), InlineSelect(), cn(), Field(), FieldContent(), FieldDescription(), FieldError(), FieldGroup() (+6 more)
+
+### Community 20 - "Graph Y.js Binding & Seed Data"
+Cohesion: 0.13
+Nodes (11): nuggets, relationships, nuggets, jotaiStore, edgesDataAtom, entityAtomFamily, entityIdsAtom, initializeEntitiesAtom (+3 more)
+
+### Community 21 - "Collaboration & Entity Steps"
 Cohesion: 0.19
-Nodes (18): DetailPanel(), getDetailPanel(), entityAtomFamily, getAttributesFromSchema(), getNeededAttributesFromSchema(), getDefaultDetailPanelWidth(), getDetailPanelFrame(), getNodeCenter() (+10 more)
+Nodes (16): entityUuidsByOriginalTitle, positionsBeforeDrag, getComparableEntityFieldValue(), GraphStepState, logInfo(), expectEntityExists(), expectPositionChanged(), expectPositionChangedByTitle() (+8 more)
 
-### Community 22 - "Global Teardown & Persistence Flush"
-Cohesion: 0.22
-Nodes (19): globalTeardown(), waitForPersistenceFlush(), flushTeamDocument(), clearDockerComposeUsageMarker(), ComposeArgs, composeDown(), composePs(), composeRestart() (+11 more)
-
-### Community 23 - "Playwright BDD Fixtures"
-Cohesion: 0.13
-Nodes (13): ApiTestState, { Given, When, Then }, test, UserSession, testDir, HandleTestState, state, assertValidLoggingEnv() (+5 more)
-
-### Community 24 - "Graph Y.js Binding"
-Cohesion: 0.13
-Nodes (11): useGraphYjsBinding(), nuggets, relationships, jotaiStore, allEntitiesAtom, edgesDataAtom, entityIdsAtom, initializeEntitiesAtom (+3 more)
-
-### Community 25 - "Floating Button Bar & Menubar"
-Cohesion: 0.14
-Nodes (13): FloatingButtonBar(), Menubar(), MenubarCheckboxItem(), MenubarContent(), MenubarItem(), MenubarLabel(), MenubarMenu(), MenubarRadioItem() (+5 more)
-
-### Community 26 - "Wiki Y.js Binding"
-Cohesion: 0.16
-Nodes (16): getEntityFromSource(), normalizeEntityId(), useOptionalYjsContext(), useWikiYjsBinding(), ConnectionState, createStartupError(), fetchStartupStatus(), fetchStartupStatusOnce() (+8 more)
-
-### Community 27 - "Floating Toolbar Plugin"
+### Community 22 - "API & Logging Test Setup"
 Cohesion: 0.15
-Nodes (12): DEFAULT_TOOLBAR_RECT, FloatingToolbarPlugin(), getBlockTypeForSelection(), getElementFromNode(), getListAncestor(), getNativeSelectionRect(), INITIAL_TOOLBAR_STATE, isSelectionInsideRoot() (+4 more)
+Nodes (13): ApiTestState, { Given, When, Then }, test, UserSession, testDir, flushTeamDocument(), assertValidLoggingEnv(), isE2EQuiet (+5 more)
 
-### Community 28 - "Schema Discovery & Completeness"
+### Community 23 - "Menubar UI Components"
+Cohesion: 0.15
+Nodes (12): Menubar(), MenubarCheckboxItem(), MenubarContent(), MenubarItem(), MenubarLabel(), MenubarMenu(), MenubarRadioItem(), MenubarSeparator() (+4 more)
+
+### Community 24 - "Collaborative Markdown Editor"
+Cohesion: 0.14
+Nodes (9): CollaborativeMarkdownEditor(), EDITOR_NODES, IMPORT_TRANSFORMERS_WITH_WIKI, MARKDOWN_SHORTCUT_TRANSFORMERS, normalizeEntityId(), useOptionalYjsContext(), useWikiCollaborationV2(), WikiCollaborationBridge() (+1 more)
+
+### Community 25 - "WikiLink Autocomplete Steps"
+Cohesion: 0.17
+Nodes (13): GraphStepState, getGraphStepState(), getAutocomplete(), getWikiEditor(), placeCaretInside(), waitForWikiEditor(), focusEditorAtEnd(), getConceptUuidByTitle() (+5 more)
+
+### Community 26 - "Schema Discovery Concepts"
 Cohesion: 0.12
 Nodes (16): Dynamic Schema Discovery (GET /schema/concept-types), Two-Layer Schema (Concept/Arrow base + subtypes), has_wiki Completeness Signal, Band Entity Type, Entity Completeness Criteria, Genre Entity Type, Instrument Entity Type, Musician Entity Type (+8 more)
 
-### Community 29 - "Wiki External-Link E2E + StepState"
-Cohesion: 0.18
-Nodes (11): GraphStepState, getGraphStepState(), getAutocomplete(), getWikiEditor(), placeCaretInside(), waitForWikiEditor(), focusEditorAtEnd(), getGraphStepState() (+3 more)
+### Community 27 - "Docker Compose Test Helpers"
+Cohesion: 0.28
+Nodes (13): clearDockerComposeUsageMarker(), ComposeArgs, composeDown(), composePs(), composeStart(), composeStop(), composeUp(), markDockerComposeUsed() (+5 more)
 
-### Community 30 - "Context Menu UI"
-Cohesion: 0.12
-Nodes (9): ContextMenuCheckboxItem(), ContextMenuContent(), ContextMenuItem(), ContextMenuLabel(), ContextMenuRadioItem(), ContextMenuSeparator(), ContextMenuShortcut(), ContextMenuSubContent() (+1 more)
-
-### Community 31 - "Keyboard Shortcut Plugin"
-Cohesion: 0.17
-Nodes (7): exitEmptyListItem(), isPlainFormattingShortcut(), isSelectionInEmptyListItem(), isShiftShortcut(), KeyboardShortcutPlugin(), IS_MAC, isMod()
-
-### Community 32 - "Phase7 Schema-Migration Steps"
+### Community 28 - "Y.js Edge/Entity Field Steps"
 Cohesion: 0.14
 Nodes (8): getActiveTeamSlug(), getActiveTeamSlug(), getAllYjsEdges(), GraphArrow, GraphConcept, StructuredGraphResponse, getAllYjsEdges(), waitForYjsEdges()
 
-### Community 33 - "Dev Dependencies & ESLint"
-Cohesion: 0.14
-Nodes (14): devDependencies, baseline-browser-mapping, eslint, @eslint/js, eslint-plugin-react-hooks, eslint-plugin-react-refresh, globals, playwright-bdd (+6 more)
-
-### Community 34 - "Phase5 Presence E2E Steps"
+### Community 29 - "Presence Avatar Steps"
 Cohesion: 0.21
 Nodes (9): escapeCssAttributeValue(), expectPresenceAvatarCount(), getPresenceAvatarByUsername(), getPresenceAvatarInitials(), getPresenceAvatars(), waitForPresenceBar(), getAwarenessUserCount(), getAwarenessUsers() (+1 more)
 
-### Community 35 - "VS Code Settings"
-Cohesion: 0.14
-Nodes (13): css.lint.unknownAtRules, favorites.resources, favorites.sortOrder, python.analysis.extraPaths, python.defaultInterpreterPath, python-envs.defaultEnvManager, python-envs.pythonProjects, workbench.colorCustomizations (+5 more)
+### Community 30 - "Hocuspocus/Lexical Deps"
+Cohesion: 0.15
+Nodes (13): dependencies, dotenv, @hocuspocus/server, lexical, @lexical/code, @lexical/headless, @lexical/link, @lexical/list (+5 more)
 
-### Community 36 - "Wiki-Link Autocomplete Plugin"
-Cohesion: 0.23
-Nodes (6): HighlightedLabel(), WikiLinkAutocompletePlugin(), fuzzyFilter(), fuzzyMatchIndices(), isValidExternalUrl(), normalizeExternalUrl()
+### Community 31 - "DetailPanel & Node Validation"
+Cohesion: 0.29
+Nodes (9): allEntitiesAtom, getAttributesFromSchema(), getNeededAttributesFromSchema(), ensureUniqueLabel(), formatTypeName(), getUnfinishedCount(), getUnfinishedNodes(), isNodeUnfinished() (+1 more)
 
-### Community 37 - "Anthropic Env Vars"
+### Community 32 - "Dev Dependencies"
+Cohesion: 0.17
+Nodes (12): devDependencies, baseline-browser-mapping, eslint, @eslint/js, eslint-plugin-react-hooks, eslint-plugin-react-refresh, globals, @playwright/test (+4 more)
+
+### Community 33 - "VS Code Settings"
+Cohesion: 0.17
+Nodes (11): css.lint.unknownAtRules, favorites.resources, favorites.sortOrder, python.analysis.extraPaths, python.defaultInterpreterPath, python-envs.defaultEnvManager, python-envs.pythonProjects, workbench.colorCustomizations (+3 more)
+
+### Community 34 - "User & Team Admin Backend"
+Cohesion: 0.22
+Nodes (11): delete_user, list_users, update_user, accept_invite, reset_password, FastAPI app, TeamMembershipService, ensure_named_database (+3 more)
+
+### Community 35 - "Anthropic Env Config"
 Cohesion: 0.18
 Nodes (10): env, ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_BASE_URL, ANTHROPIC_DEFAULT_HAIKU_MODEL, ANTHROPIC_DEFAULT_OPUS_MODEL, ANTHROPIC_DEFAULT_SONNET_MODEL, permissions (+2 more)
+
+### Community 36 - "Custom Node & Presence UI"
+Cohesion: 0.31
+Nodes (5): CustomNode, BorderBeam(), Tooltip(), TooltipContent(), TooltipTrigger()
+
+### Community 37 - "Hocuspocus package.json"
+Cohesion: 0.18
+Nodes (10): description, engines, node, main, name, scripts, dev, start (+2 more)
 
 ### Community 38 - "NPM Scripts"
 Cohesion: 0.18
 Nodes (11): scripts, build, dev, lint, preview, test:e2e, test:e2e:debug, test:e2e:demo (+3 more)
 
-### Community 39 - "React Flow E2E Helpers"
+### Community 39 - "React Flow Test Helpers"
 Cohesion: 0.22
 Nodes (5): edgeExists(), getEdge(), getViewport(), Viewport, waitForAnimationComplete()
 
-### Community 40 - "Community 40"
+### Community 40 - "Dialog UI Components"
 Cohesion: 0.18
 Nodes (6): DialogContent(), DialogDescription(), DialogFooter(), DialogHeader(), DialogOverlay(), DialogTitle()
 
-### Community 41 - "Community 41"
-Cohesion: 0.58
-Nodes (9): RootAuthPage(), TeamRoom(), clearStoredAuthToken(), getRememberedAuthIdentity(), getStoredAuthSession(), getStoredAuthToken(), isBrowser(), rememberAuthIdentity() (+1 more)
+### Community 41 - "Email & Teams Steps"
+Cohesion: 0.22
+Nodes (10): Email Steps, clearMailbox, extractTokenForPathFromBody, extractTokenFromBody, MailPit SMTP Sink, waitForEmailTo, Teams Steps, ensureRegisteredUser (+2 more)
 
-### Community 42 - "Community 42"
+### Community 42 - "TypeDB Database Client"
 Cohesion: 0.49
 Nodes (7): connect(), disconnect(), demonstrateDatabaseUsage(), main(), testQueryTypes(), executeReadQuery(), isConnected()
 
-### Community 43 - "Community 43"
+### Community 43 - "Command Palette UI"
 Cohesion: 0.20
 Nodes (8): Command(), CommandDialog(), CommandGroup(), CommandInput(), CommandItem(), CommandList(), CommandSeparator(), CommandShortcut()
 
-### Community 44 - "Community 44"
-Cohesion: 0.22
-Nodes (5): AttributeForm(), InlineInput(), InlineSelect(), FloatingLabelInput, FloatingLabelSelect
+### Community 44 - "Context Menu UI"
+Cohesion: 0.20
+Nodes (7): ContextMenuCheckboxItem(), ContextMenuContent(), ContextMenuItem(), ContextMenuRadioItem(), ContextMenuSeparator(), ContextMenuShortcut(), ContextMenuSubContent()
 
-### Community 45 - "Community 45"
-Cohesion: 0.39
-Nodes (4): AuthScreen(), Button(), buttonVariants, Input()
+### Community 45 - "Email Transport Service"
+Cohesion: 0.33
+Nodes (9): Production Email Transport for Deployment, create_user, resend_invite, create_invite_token, create_password_reset_token, request_password_reset, MailPit SMTP sink, email_service singleton (+1 more)
 
-### Community 46 - "Community 46"
+### Community 46 - "TypeDB Service Layer"
+Cohesion: 0.36
+Nodes (4): bool, str, Driver, TypeDBService
+
+### Community 47 - "E2E Testing Conventions"
+Cohesion: 0.25
+Nodes (9): E2E Tests README, Docker Compose Single Source of Truth, playwright-bdd, Project Routing by Tag, @smoke Contract, E2E Tag Taxonomy, Y.js State Verification, Playwright BDD Config (+1 more)
+
+### Community 48 - "WikiLink UUID Steps"
 Cohesion: 0.28
-Nodes (6): LinkClickPlugin(), $isWikiLinkNode(), computePopoverPosition(), getNearestLinkNode(), LinkEditPlugin(), OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND
+Nodes (6): renameYjsEntityLabel(), getConceptUuidByTitle(), getWikiEditor(), waitForWikiEditor(), getYjsEntityByLabel(), Wiki Link UUID Steps
 
-### Community 47 - "Community 47"
-Cohesion: 0.28
-Nodes (5): getConceptUuidByTitle(), getConceptUuidByTitle(), getWikiEditor(), waitForWikiEditor(), getYjsEntityByLabel()
+### Community 49 - "Backend Config & TypeDB Settings"
+Cohesion: 0.32
+Nodes (5): Config, BaseSettings, get_settings, Settings, TypeDBConfig
 
-### Community 48 - "Community 48"
-Cohesion: 0.28
-Nodes (8): InputGroup(), InputGroupAddon(), inputGroupAddonVariants, InputGroupButton(), inputGroupButtonVariants, InputGroupInput(), InputGroupText(), InputGroupTextarea()
+### Community 50 - "Auth & Membership Backend"
+Cohesion: 0.25
+Nodes (8): change_password, decode_user_access_token, Pending Invites (accept/decline), get_current_user, require_admin, team_membership_service singleton, add_member, create_team
 
-### Community 49 - "Community 49"
-Cohesion: 0.46
-Nodes (4): applyAvsdfLayout(), applyColaLayout(), applyFcoseLayout(), reactFlowToCytoscape()
-
-### Community 50 - "Community 50"
+### Community 51 - "Auth & Navigation Steps"
 Cohesion: 0.29
-Nodes (3): fillAndSubmitAuthForm(), resolvePlaceholder(), getYjsConnectionState()
+Nodes (8): BOOTSTRAP_ADMIN_EMAIL, loginStage1IfNeeded, Authentication Steps, Back-Navigation Steps, GraphPage.authenticateIfNeeded, GraphPage.clickEmptyCanvas, GraphPage.loginIfNeeded, Node Deletion Steps
 
-### Community 51 - "Community 51"
+### Community 52 - "Registry Schema Entities"
+Cohesion: 0.43
+Nodes (7): Global Teams Assigned to KBs, Merged Authentication + Users Registry Story, Invitation, Membership, register_registry_schema, Team, User
+
+### Community 53 - "Admin/Teams UI Steps"
+Cohesion: 0.33
+Nodes (6): Admin Users Steps, Issue #82 Email/Password Auth Gate, Teams UI Steps, User Authentication Steps, getUserToken, submitLoginForm
+
+### Community 54 - "Docker Compose Stack Concepts"
+Cohesion: 0.33
+Nodes (6): Demo vs Local Docker Compose Configuration, Kennisbaas Full Stack, Stale frontend-node_modules Volume Gotcha, backend service, frontend service, hocuspocus service
+
+### Community 55 - "Backend E2E Steps"
+Cohesion: 0.33
+Nodes (6): Backend/API E2E Tests, Graph Backend Steps, Hocuspocus Flush Endpoint, Relation Role Inheritance Steps, Schema Migrations Steps, Team Isolation Steps
+
+### Community 56 - "Input Group UI"
+Cohesion: 0.47
+Nodes (5): InputGroupAddon(), inputGroupAddonVariants, InputGroupButton(), inputGroupButtonVariants, InputGroupText()
+
+### Community 57 - "Y.Doc Shared Maps"
 Cohesion: 0.33
 Nodes (5): edgesMap, entitiesMap, entityIdsArray, wikisMap, ydoc
 
-### Community 52 - "Community 52"
+### Community 58 - "Backend Health Endpoints"
+Cohesion: 0.60
+Nodes (4): health_check(), typedb_health_check(), FastAPI, lifespan
+
+### Community 59 - "WikiLink Hover Plugin"
+Cohesion: 0.50
+Nodes (3): Wiki Link Health Status, getElementFromTarget(), getWikiLinkElement()
+
+### Community 60 - "App package.json"
 Cohesion: 0.40
 Nodes (4): name, private, type, version
 
-### Community 54 - "Community 54"
+### Community 61 - "Presence & Wiki Steps"
+Cohesion: 0.40
+Nodes (5): Presence Steps, Wiki Broken Links Steps, Wiki Collaboration Steps, Wiki Unmentioned Steps, window.ydoc Y.js Document
+
+### Community 63 - "Collab V2 Versioning Concepts"
+Cohesion: 0.50
+Nodes (4): Lexical Collab V2 Lockstep Versioning, new_user_id, uuid7, WikiLinkNode v2 UUID Targeting
+
+### Community 64 - "Graph Traversal & Selection"
 Cohesion: 0.67
 Nodes (4): BFS Distance Highlighting (graphTraversal), US-017 Selection Model (multi-select), US-030 CCN Click Logic Refinement, Currently Central Node (CCN)
 
-### Community 55 - "Community 55"
+### Community 65 - "jsconfig Path Aliases"
 Cohesion: 0.50
 Nodes (3): compilerOptions, paths, @/*
 
-### Community 57 - "Community 57"
-Cohesion: 0.50
-Nodes (3): ResizableHandle(), ResizablePanel(), ResizablePanelGroup()
-
 ## Knowledge Gaps
-- **237 isolated node(s):** `allow`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_DEFAULT_SONNET_MODEL` (+232 more)
+- **272 isolated node(s):** `allow`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_DEFAULT_SONNET_MODEL` (+267 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **10 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **27 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `normalize_username()` connect `Backend Config & Settings` to `FastAPI Backend & Health`, `Custom Node & Inline Edge Label`?**
-  _High betweenness centrality (0.138) - this node is a cross-community bridge._
-- **Why does `datetime` connect `TypeDB Graph Schema Types` to `Culinary Domain Model`, `FastAPI Backend & Health`, `Backend Config & Settings`?**
-  _High betweenness centrality (0.125) - this node is a cross-community bridge._
-- **Why does `normalize_team_slug()` connect `Backend Config & Settings` to `FastAPI Backend & Health`, `Community 50`?**
-  _High betweenness centrality (0.117) - this node is a cross-community bridge._
+- **Why does `normalize_team_slug()` connect `Login & Session Backend` to `Auth & Onboarding Screens`, `Handle & Auth Test Helpers`?**
+  _High betweenness centrality (0.284) - this node is a cross-community bridge._
+- **Why does `getDetailPanel()` connect `Phase 3 E2E Steps` to `Command Layer Registry`, `Auth & Onboarding Screens`, `DetailPanel & Node Validation`?**
+  _High betweenness centrality (0.136) - this node is a cross-community bridge._
+- **Why does `Wiki Link UUID Steps` connect `WikiLink UUID Steps` to `Presence & Wiki Steps`, `API & Logging Test Setup`, `Handle & Auth Test Helpers`?**
+  _High betweenness centrality (0.127) - this node is a cross-community bridge._
 - **Are the 86 inferred relationships involving `Concept` (e.g. with `str` and `Any`) actually correct?**
   _`Concept` has 86 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 69 inferred relationships involving `cn()` (e.g. with `BorderBeam()` and `Button()`) actually correct?**
-  _`cn()` has 69 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 71 inferred relationships involving `DisplayMeta` (e.g. with `Chef` and `ChefActiveYears`) actually correct?**
   _`DisplayMeta` has 71 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 60 inferred relationships involving `cn()` (e.g. with `BorderBeam()` and `Button()`) actually correct?**
+  _`cn()` has 60 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 30 inferred relationships involving `GraphService` (e.g. with `Exception` and `str`) actually correct?**
   _`GraphService` has 30 INFERRED edges - model-reasoned connections that need verification._

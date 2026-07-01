@@ -5,9 +5,9 @@
     "semantic_hash": "13982258325fad3a2c84ba0d1e3c9f15"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/.vscode/settings.json": {
-    "mtime": 1779785302.7755568,
-    "ast_hash": "3085847c9d4b7d45291eb5035a6f6e57",
-    "semantic_hash": "3085847c9d4b7d45291eb5035a6f6e57"
+    "mtime": 1782915651.865398,
+    "ast_hash": "c039a42185f11d691233a05981d1b839",
+    "semantic_hash": "c039a42185f11d691233a05981d1b839"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/__init__.py": {
     "mtime": 1779785302.79242,
@@ -15,14 +15,14 @@
     "semantic_hash": "da2af8d11abe4119f5a5f3f8c104ee4e"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/config.py": {
-    "mtime": 1779785302.7942169,
-    "ast_hash": "576003281571670c423720628885516a",
-    "semantic_hash": "576003281571670c423720628885516a"
+    "mtime": 1782412982.0335865,
+    "ast_hash": "8733cd47e2357365133043c93ff82b86",
+    "semantic_hash": "8733cd47e2357365133043c93ff82b86"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/main.py": {
-    "mtime": 1779785302.7961526,
-    "ast_hash": "87f746e39a9f15c648065a2ffb182380",
-    "semantic_hash": "87f746e39a9f15c648065a2ffb182380"
+    "mtime": 1782909220.212647,
+    "ast_hash": "e81f218243d1edbf14d37fe7754b5b86",
+    "semantic_hash": "e81f218243d1edbf14d37fe7754b5b86"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/models/__init__.py": {
     "mtime": 1779785302.7991912,
@@ -65,9 +65,9 @@
     "semantic_hash": "22a53a3723b4f578fb7b229913890f2d"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/routers/auth.py": {
-    "mtime": 1780577748.2157571,
-    "ast_hash": "af0d1b1cf8be167e839766b6b64b0eb5",
-    "semantic_hash": "af0d1b1cf8be167e839766b6b64b0eb5"
+    "mtime": 1782412982.03361,
+    "ast_hash": "b2a90195a1fe3fd009092652d33f3c99",
+    "semantic_hash": "b2a90195a1fe3fd009092652d33f3c99"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/routers/graph_v2.py": {
     "mtime": 1779785302.8233275,
@@ -85,7 +85,7 @@
     "semantic_hash": "7b933ece82b73122eb58cf631a384f06"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/services/graph_service.py": {
-    "mtime": 1780580196.3027334,
+    "mtime": 1781174501.5106688,
     "ast_hash": "e16d5b89e1c040335d075c3c96eaa327",
     "semantic_hash": "e16d5b89e1c040335d075c3c96eaa327"
   },
@@ -95,9 +95,9 @@
     "semantic_hash": "7f566ff704083dc0f525b9a39feb3ad1"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/services/typedb.py": {
-    "mtime": 1779785302.8379226,
-    "ast_hash": "95d6705e535497dda19d3b029e086912",
-    "semantic_hash": "95d6705e535497dda19d3b029e086912"
+    "mtime": 1782915864.8005178,
+    "ast_hash": "5cc7de4c0461604f7ab6f3be70ebe02b",
+    "semantic_hash": "5cc7de4c0461604f7ab6f3be70ebe02b"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/utils/__init__.py": {
     "mtime": 1779785302.8382556,
@@ -105,12 +105,12 @@
     "semantic_hash": "68b329da9893e34099c7d8ad5cb9c940"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/utils/auth.py": {
-    "mtime": 1779785302.8418493,
-    "ast_hash": "87a4beab191bd8292d84a51479b4375f",
-    "semantic_hash": "87a4beab191bd8292d84a51479b4375f"
+    "mtime": 1782915655.5140786,
+    "ast_hash": "e36bde0a371ac16709b7fbf7237a7ed2",
+    "semantic_hash": "e36bde0a371ac16709b7fbf7237a7ed2"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/hocuspocus-server/package.json": {
-    "mtime": 1780577749.2827566,
+    "mtime": 1781174502.3028367,
     "ast_hash": "b7bdbec648cca419a78875de90b187d7",
     "semantic_hash": "b7bdbec648cca419a78875de90b187d7"
   },
@@ -120,12 +120,12 @@
     "semantic_hash": "9d8c17fce084f5a605aaab82f2e57113"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/hocuspocus-server/src/extensions/typedb-sync.js": {
-    "mtime": 1780488699.5138843,
+    "mtime": 1781174502.3461761,
     "ast_hash": "a604724db7dd1035ca72aa6655ed0e29",
     "semantic_hash": "a604724db7dd1035ca72aa6655ed0e29"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/hocuspocus-server/src/index.js": {
-    "mtime": 1780577748.6776402,
+    "mtime": 1781174502.384173,
     "ast_hash": "f944bff4cfd85a215431dc6dc41f5f0f",
     "semantic_hash": "f944bff4cfd85a215431dc6dc41f5f0f"
   },
@@ -135,7 +135,7 @@
     "semantic_hash": "e0287175922e8f428713ff416de5d877"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/hocuspocus-server/src/lexical/wiki-link-node.js": {
-    "mtime": 1780696233.273212,
+    "mtime": 1781174502.4268286,
     "ast_hash": "278701d4d0481e5b713ef85238711ee8",
     "semantic_hash": "278701d4d0481e5b713ef85238711ee8"
   },
@@ -170,12 +170,12 @@
     "semantic_hash": "70e670d44cf6a0e0ca914b0b3902f7f9"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/fixtures/graph-page.ts": {
-    "mtime": 1780577748.9578793,
-    "ast_hash": "b396acdb477046e0cd72a36b11b810e8",
-    "semantic_hash": "b396acdb477046e0cd72a36b11b810e8"
+    "mtime": 1782412982.0337508,
+    "ast_hash": "ee4f825db3ce3bde3f25fde2b947b684",
+    "semantic_hash": "ee4f825db3ce3bde3f25fde2b947b684"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/fixtures/test.ts": {
-    "mtime": 1780829168.4949193,
+    "mtime": 1781174502.967904,
     "ast_hash": "684bae29b8d4cd2b9285415b027a1776",
     "semantic_hash": "684bae29b8d4cd2b9285415b027a1776"
   },
@@ -185,19 +185,19 @@
     "semantic_hash": "e50981e69e0ea0795471cb4e939f9c5d"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/collaboration.steps.ts": {
-    "mtime": 1780828746.8675656,
+    "mtime": 1781174502.9953904,
     "ast_hash": "214be2fb71de3846a6f50e33b2d9c8b4",
     "semantic_hash": "214be2fb71de3846a6f50e33b2d9c8b4"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/common.steps.ts": {
-    "mtime": 1780577748.877597,
+    "mtime": 1781174503.026129,
     "ast_hash": "09cc959bd6fde20ceb43d4a32bd07c67",
     "semantic_hash": "09cc959bd6fde20ceb43d4a32bd07c67"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/connectable-handles.steps.ts": {
-    "mtime": 1780831164.636869,
-    "ast_hash": "893d350977306822047e52b9616638ed",
-    "semantic_hash": "893d350977306822047e52b9616638ed"
+    "mtime": 1782388610.303802,
+    "ast_hash": "6e16e85aa04930a47b88f77a4b3ea1d2",
+    "semantic_hash": "6e16e85aa04930a47b88f77a4b3ea1d2"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/entity.steps.ts": {
     "mtime": 1779785302.9931426,
@@ -205,7 +205,7 @@
     "semantic_hash": "c3c80df4caeac791e91ec7797fcdd6cb"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/graph.steps.ts": {
-    "mtime": 1780829214.1729333,
+    "mtime": 1781174503.1358566,
     "ast_hash": "f9fe07653df70c5de40fde119a9e384c",
     "semantic_hash": "f9fe07653df70c5de40fde119a9e384c"
   },
@@ -214,58 +214,28 @@
     "ast_hash": "d29f13aaed395f4c215523edfd009fa9",
     "semantic_hash": "d29f13aaed395f4c215523edfd009fa9"
   },
-  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/phase2.steps.ts": {
-    "mtime": 1780828946.8865223,
-    "ast_hash": "01ac7ce01c595384d8a888d22bb6e32e",
-    "semantic_hash": "01ac7ce01c595384d8a888d22bb6e32e"
-  },
-  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/phase3.steps.ts": {
-    "mtime": 1780828579.3660963,
-    "ast_hash": "609aeb2db7d085f8386f0a0495c7d629",
-    "semantic_hash": "609aeb2db7d085f8386f0a0495c7d629"
-  },
-  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/phase4.steps.ts": {
-    "mtime": 1780577748.782879,
-    "ast_hash": "54585dba7854449b75602fc959cf0cfa",
-    "semantic_hash": "54585dba7854449b75602fc959cf0cfa"
-  },
-  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/phase5.steps.ts": {
-    "mtime": 1780829268.6036022,
-    "ast_hash": "509f17882b2a7938bd04ce7f98a01258",
-    "semantic_hash": "509f17882b2a7938bd04ce7f98a01258"
-  },
-  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/phase6.steps.ts": {
-    "mtime": 1780828841.9967053,
-    "ast_hash": "8a9d22f4f696097affee10a5f8e0b9e4",
-    "semantic_hash": "8a9d22f4f696097affee10a5f8e0b9e4"
-  },
-  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/phase7.steps.ts": {
-    "mtime": 1780829025.624032,
-    "ast_hash": "7e669138eb4a6e7602e9655a9291d2a4",
-    "semantic_hash": "7e669138eb4a6e7602e9655a9291d2a4"
-  },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/wiki-external-link.steps.ts": {
-    "mtime": 1780829051.6554704,
-    "ast_hash": "2d3bddd1805a1d562ee5419abb7154e2",
-    "semantic_hash": "2d3bddd1805a1d562ee5419abb7154e2"
+    "mtime": 1781174503.2034988,
+    "ast_hash": "682c63c1881f45df446a747474276167",
+    "semantic_hash": "682c63c1881f45df446a747474276167"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/wiki-formatting-shortcuts.steps.ts": {
-    "mtime": 1780696233.3010168,
+    "mtime": 1781174503.2179391,
     "ast_hash": "34db9b6d8ad24354c147d63807eab4ab",
     "semantic_hash": "34db9b6d8ad24354c147d63807eab4ab"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/wiki-link-autocomplete.steps.ts": {
-    "mtime": 1780828789.803848,
+    "mtime": 1782915647.246674,
     "ast_hash": "59929d7be14243541804812419b83d64",
     "semantic_hash": "59929d7be14243541804812419b83d64"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/wiki-link-uuid.steps.ts": {
-    "mtime": 1780829076.7571938,
-    "ast_hash": "0878c8061a6e597603de9c005f7a5f1e",
-    "semantic_hash": "0878c8061a6e597603de9c005f7a5f1e"
+    "mtime": 1782388610.3070984,
+    "ast_hash": "b2c1dc15cbc4c9e6137fee94e1cb0a89",
+    "semantic_hash": "b2c1dc15cbc4c9e6137fee94e1cb0a89"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/support/api-helpers.ts": {
-    "mtime": 1780828928.9760318,
+    "mtime": 1781174503.252726,
     "ast_hash": "b45aa59983be162682ccac2ed46cc5e0",
     "semantic_hash": "b45aa59983be162682ccac2ed46cc5e0"
   },
@@ -280,12 +250,12 @@
     "semantic_hash": "c6ab05a69ffab0562af80a562de5b8a1"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/support/react-flow-helpers.ts": {
-    "mtime": 1780829100.7416317,
+    "mtime": 1781174503.2627125,
     "ast_hash": "ce0720de20ffd9918227461b7e1abbe2",
     "semantic_hash": "ce0720de20ffd9918227461b7e1abbe2"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/support/yjs-helpers.ts": {
-    "mtime": 1780829116.5972939,
+    "mtime": 1781174503.281224,
     "ast_hash": "9bca676b95eaa1744c74d9fecef62d74",
     "semantic_hash": "9bca676b95eaa1744c74d9fecef62d74"
   },
@@ -300,19 +270,19 @@
     "semantic_hash": "373b4d3b81ad935084b8292c8233423e"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/package.json": {
-    "mtime": 1780694342.7500734,
+    "mtime": 1781174503.2970648,
     "ast_hash": "047388f784b252cee8a43a8528c08c37",
     "semantic_hash": "047388f784b252cee8a43a8528c08c37"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/playwright.config.ts": {
-    "mtime": 1779785303.058291,
-    "ast_hash": "0a5f043ce419f2b0b569b1f4e863575e",
-    "semantic_hash": "0a5f043ce419f2b0b569b1f4e863575e"
+    "mtime": 1781174503.3021624,
+    "ast_hash": "67670fde2236511c08eaf80696d7910d",
+    "semantic_hash": "67670fde2236511c08eaf80696d7910d"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/App.jsx": {
-    "mtime": 1780696232.6504662,
-    "ast_hash": "c9279b8551a9c8d88f77001f557d47e4",
-    "semantic_hash": "c9279b8551a9c8d88f77001f557d47e4"
+    "mtime": 1782909533.7629044,
+    "ast_hash": "0b87b7858f5e1c83f2aebbdb3fd98b2a",
+    "semantic_hash": "0b87b7858f5e1c83f2aebbdb3fd98b2a"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/commands/edgeCommands.js": {
     "mtime": 1779785303.0694535,
@@ -325,14 +295,14 @@
     "semantic_hash": "b27da4d8c47780749ad56985d45043e5"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/commands/navigationCommands.js": {
-    "mtime": 1779785303.0734503,
-    "ast_hash": "058148688715c8fefb483f10347e3b0f",
-    "semantic_hash": "058148688715c8fefb483f10347e3b0f"
+    "mtime": 1782388610.3087728,
+    "ast_hash": "0a4b876a0c72c6539c624492f0915b28",
+    "semantic_hash": "0a4b876a0c72c6539c624492f0915b28"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/commands/nodeCommands.js": {
-    "mtime": 1779785303.0752616,
-    "ast_hash": "6ee81c31cfe157b7fc00f94f7598e187",
-    "semantic_hash": "6ee81c31cfe157b7fc00f94f7598e187"
+    "mtime": 1782388610.3092723,
+    "ast_hash": "672bbe940539e22562b7ff5285b910c4",
+    "semantic_hash": "672bbe940539e22562b7ff5285b910c4"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/commands/registry.js": {
     "mtime": 1779785303.0770712,
@@ -340,14 +310,14 @@
     "semantic_hash": "bb6848d01e5fc63dfb6c36a0d315e14a"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/commands/types.js": {
-    "mtime": 1779785303.0789785,
-    "ast_hash": "1359ad8d35e852973c1a8701566aba7b",
-    "semantic_hash": "1359ad8d35e852973c1a8701566aba7b"
+    "mtime": 1782388610.3097749,
+    "ast_hash": "c1d8fce781b665eaafcd054b5edbdc70",
+    "semantic_hash": "c1d8fce781b665eaafcd054b5edbdc70"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/commands/useCommandDispatch.js": {
-    "mtime": 1779785303.0807152,
-    "ast_hash": "52edd5dbe5ec90fdd64e28c808fdae08",
-    "semantic_hash": "52edd5dbe5ec90fdd64e28c808fdae08"
+    "mtime": 1782388610.3105564,
+    "ast_hash": "82b0ab82ce3d414dfbd372518fb85bc5",
+    "semantic_hash": "82b0ab82ce3d414dfbd372518fb85bc5"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/components/AttributeForm.jsx": {
     "mtime": 1779785303.0842788,
@@ -360,14 +330,14 @@
     "semantic_hash": "fcab2619fc1a891de4a22cfc5f1f938f"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/components/CustomNode.jsx": {
-    "mtime": 1780696232.669199,
+    "mtime": 1781174503.320203,
     "ast_hash": "7faf40df8884bf72e7df715f148f9f4b",
     "semantic_hash": "7faf40df8884bf72e7df715f148f9f4b"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/components/DetailPanel.jsx": {
-    "mtime": 1780696232.6491413,
-    "ast_hash": "2b7a203f4dcb154f403e27edc0828a87",
-    "semantic_hash": "2b7a203f4dcb154f403e27edc0828a87"
+    "mtime": 1782388610.3112586,
+    "ast_hash": "912ae7cfec5d60335f30a804aa0d4f28",
+    "semantic_hash": "912ae7cfec5d60335f30a804aa0d4f28"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/components/FloatingButtonBar.jsx": {
     "mtime": 1779785303.0946984,
@@ -395,14 +365,9 @@
     "semantic_hash": "4e844fc3043a763ba47eff586b0b0e75"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/components/MarkdownEditor.jsx": {
-    "mtime": 1780823028.6818407,
-    "ast_hash": "e8ff3d8e1771cb51b5f344ddf9ece270",
-    "semantic_hash": "e8ff3d8e1771cb51b5f344ddf9ece270"
-  },
-  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/components/TeamSelector.jsx": {
-    "mtime": 1779785303.1147354,
-    "ast_hash": "c35edc4ca87b7cefbef958d9f6c7b835",
-    "semantic_hash": "c35edc4ca87b7cefbef958d9f6c7b835"
+    "mtime": 1781174503.3316667,
+    "ast_hash": "8aff71c060b9efe882a25a77476a6743",
+    "semantic_hash": "8aff71c060b9efe882a25a77476a6743"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/components/TodoDrawer.jsx": {
     "mtime": 1779785303.1181548,
@@ -555,7 +520,7 @@
     "semantic_hash": "961c626c9a529d9dac1dc9eb988245c3"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/hooks/useYjsProvider.js": {
-    "mtime": 1780577748.7828898,
+    "mtime": 1781174503.337065,
     "ast_hash": "0e180494ffa317e79812b7a640916be6",
     "semantic_hash": "0e180494ffa317e79812b7a640916be6"
   },
@@ -570,39 +535,39 @@
     "semantic_hash": "adb68b4c9dc8ebcfdc3a2507fb636584"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/nodes/WikiLinkNode.js": {
-    "mtime": 1780696233.2732885,
-    "ast_hash": "f704c1b76af487660af4c0437c0a7daa",
-    "semantic_hash": "f704c1b76af487660af4c0437c0a7daa"
+    "mtime": 1781174503.352117,
+    "ast_hash": "dfde6c3b53afb22199ac8dac297221b2",
+    "semantic_hash": "dfde6c3b53afb22199ac8dac297221b2"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/plugins/FloatingToolbarPlugin.jsx": {
-    "mtime": 1780823028.6714115,
+    "mtime": 1781174503.368733,
     "ast_hash": "fda3c76269cf98fa704b40b5d294570c",
     "semantic_hash": "fda3c76269cf98fa704b40b5d294570c"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/plugins/KeyboardShortcutPlugin.js": {
-    "mtime": 1780672635.6431625,
+    "mtime": 1781174503.3749049,
     "ast_hash": "b6fde74a9b36d5b8183dce83c214d70f",
     "semantic_hash": "b6fde74a9b36d5b8183dce83c214d70f"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/plugins/LinkEditPlugin.jsx": {
-    "mtime": 1780823028.6713903,
-    "ast_hash": "b46a1a053a0abd958a17725cfaa0f7ac",
-    "semantic_hash": "b46a1a053a0abd958a17725cfaa0f7ac"
+    "mtime": 1781174503.3785117,
+    "ast_hash": "1078e010b16251bee593851b83b64eda",
+    "semantic_hash": "1078e010b16251bee593851b83b64eda"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/plugins/WikiLinkAutocompletePlugin.jsx": {
-    "mtime": 1780823028.671426,
-    "ast_hash": "00a7706f3acf755c6c10ded05ee678b8",
-    "semantic_hash": "00a7706f3acf755c6c10ded05ee678b8"
+    "mtime": 1781174503.380763,
+    "ast_hash": "7466655d646d1a813fbfc2459ba23e1a",
+    "semantic_hash": "7466655d646d1a813fbfc2459ba23e1a"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/plugins/WikiLinkColorPlugin.js": {
-    "mtime": 1780696233.2732475,
+    "mtime": 1781174503.383979,
     "ast_hash": "8e1a14a361f133f4ec3553385c280517",
     "semantic_hash": "8e1a14a361f133f4ec3553385c280517"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/plugins/WikiLinkHoverPlugin.js": {
-    "mtime": 1780696233.2966452,
-    "ast_hash": "faaabbbe297c06b56d6ec57a3f7e3aae",
-    "semantic_hash": "faaabbbe297c06b56d6ec57a3f7e3aae"
+    "mtime": 1781174503.3865244,
+    "ast_hash": "a2cd380b8f5cec44415bb394be91e84a",
+    "semantic_hash": "a2cd380b8f5cec44415bb394be91e84a"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/store/knowledgeGraphAtoms.js": {
     "mtime": 1779785303.1633866,
@@ -620,9 +585,9 @@
     "semantic_hash": "055de8533c42ac445037da82e87c32e3"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/utils/authSession.js": {
-    "mtime": 1779785303.1678739,
-    "ast_hash": "7c5b72e2c7247a34ee593986b0a50101",
-    "semantic_hash": "7c5b72e2c7247a34ee593986b0a50101"
+    "mtime": 1782412982.0336301,
+    "ast_hash": "616e70bb0e50edabaf0f7b6d201d54b8",
+    "semantic_hash": "616e70bb0e50edabaf0f7b6d201d54b8"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/utils/collaboratorColors.js": {
     "mtime": 1779785303.1699305,
@@ -630,22 +595,22 @@
     "semantic_hash": "ab5b9f913dcde080f29fff3be39f2171"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/utils/colorUtils.js": {
-    "mtime": 1779785303.1720812,
-    "ast_hash": "e7299b613c7dd7fde5006419304e3ae5",
-    "semantic_hash": "e7299b613c7dd7fde5006419304e3ae5"
+    "mtime": 1781174503.3972201,
+    "ast_hash": "45e425950172c7fd6b1095fc7fa168ae",
+    "semantic_hash": "45e425950172c7fd6b1095fc7fa168ae"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/utils/cytoscapeLayout.js": {
-    "mtime": 1780577748.9578905,
+    "mtime": 1781174503.3998487,
     "ast_hash": "b6642428b7dbd5e6c87c253606c1db17",
     "semantic_hash": "b6642428b7dbd5e6c87c253606c1db17"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/utils/flowLayoutGeometry.js": {
-    "mtime": 1780696232.6491761,
+    "mtime": 1781174503.4039457,
     "ast_hash": "0d7369cb63c7acc232dbef21bc863687",
     "semantic_hash": "0d7369cb63c7acc232dbef21bc863687"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/utils/fuzzyMatch.js": {
-    "mtime": 1780696232.6109664,
+    "mtime": 1781174503.4061646,
     "ast_hash": "15b6d06091feedbab4dd74e714881c55",
     "semantic_hash": "15b6d06091feedbab4dd74e714881c55"
   },
@@ -665,7 +630,7 @@
     "semantic_hash": "ceb2733ec5e471566d9469ca2b3a8230"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/utils/platform.js": {
-    "mtime": 1780672635.6431735,
+    "mtime": 1781174503.4094813,
     "ast_hash": "cb9704885755f5484702027cbcdea472",
     "semantic_hash": "cb9704885755f5484702027cbcdea472"
   },
@@ -675,7 +640,7 @@
     "semantic_hash": "f9c46b640e9b8be87db6b6645b1fca23"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/utils/urlUtils.js": {
-    "mtime": 1780823028.67129,
+    "mtime": 1781174503.4135864,
     "ast_hash": "8d65cf7eb222433340a9bb8ecc5808c1",
     "semantic_hash": "8d65cf7eb222433340a9bb8ecc5808c1"
   },
@@ -700,24 +665,24 @@
     "semantic_hash": "9042b7fd9ac5f9137a43bfd0adc13adf"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/AGENTS.md": {
-    "mtime": 1780488699.5138652,
-    "ast_hash": "7e9ed26c7661d05a32679c9a2ebff393",
-    "semantic_hash": "7e9ed26c7661d05a32679c9a2ebff393"
+    "mtime": 1781174501.4997604,
+    "ast_hash": "6d8ec5ef8acb20184d6e9db79ddeaf2f",
+    "semantic_hash": "6d8ec5ef8acb20184d6e9db79ddeaf2f"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/README.md": {
-    "mtime": 1780577749.2882679,
-    "ast_hash": "c9af556a570f15c0b4586d2914cb5d03",
-    "semantic_hash": "c9af556a570f15c0b4586d2914cb5d03"
+    "mtime": 1782412982.0337944,
+    "ast_hash": "1f1428731bf0a0448748509d6dc3f432",
+    "semantic_hash": "1f1428731bf0a0448748509d6dc3f432"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/docker-compose.override.yml": {
-    "mtime": 1780488699.513896,
-    "ast_hash": "d1d8aa75213e925d5d99b82199023bac",
-    "semantic_hash": "d1d8aa75213e925d5d99b82199023bac"
+    "mtime": 1782412982.0338082,
+    "ast_hash": "97c021d8c38cf018cb7b359324ebd6d9",
+    "semantic_hash": "97c021d8c38cf018cb7b359324ebd6d9"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/docker-compose.yml": {
-    "mtime": 1780577749.0282958,
-    "ast_hash": "f662457019c58ef82061c9328482b1d5",
-    "semantic_hash": "f662457019c58ef82061c9328482b1d5"
+    "mtime": 1782915869.183258,
+    "ast_hash": "89a32a987de266490f246855fcd55f8b",
+    "semantic_hash": "89a32a987de266490f246855fcd55f8b"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/hocuspocus-server/README.md": {
     "mtime": 1779785302.8612785,
@@ -740,7 +705,7 @@
     "semantic_hash": "78c129e655fa1f4be0e0077a168f6822"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/CLAUDE.md": {
-    "mtime": 1780577749.288294,
+    "mtime": 1781174502.485058,
     "ast_hash": "86792e41954aa324060c945bda0db03a",
     "semantic_hash": "86792e41954aa324060c945bda0db03a"
   },
@@ -749,18 +714,13 @@
     "ast_hash": "169bef33e01f918cec7a68d815dbfe93",
     "semantic_hash": "169bef33e01f918cec7a68d815dbfe93"
   },
-  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/README-phase2.md": {
-    "mtime": 1779785302.9306414,
-    "ast_hash": "d581fcad5cd0a0d1b9502cad304bb524",
-    "semantic_hash": "d581fcad5cd0a0d1b9502cad304bb524"
-  },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/index.html": {
     "mtime": 1779785303.0449045,
     "ast_hash": "a75b256819d28bf1f1123affb556e2f4",
     "semantic_hash": "a75b256819d28bf1f1123affb556e2f4"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/plans/TODOs.md": {
-    "mtime": 1780577749.171929,
+    "mtime": 1781174503.4261644,
     "ast_hash": "d3b15055d19dcb05af480bb26e474ed2",
     "semantic_hash": "d3b15055d19dcb05af480bb26e474ed2"
   },
@@ -780,14 +740,9 @@
     "semantic_hash": "4a83f7fd33f60880162c459772014073"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/plans/contenteditable-flex-warning.md": {
-    "mtime": 1780577749.1719167,
+    "mtime": 1781174503.4305637,
     "ast_hash": "15039e075e5413e70dc2a0b6b901857f",
     "semantic_hash": "15039e075e5413e70dc2a0b6b901857f"
-  },
-  "/Users/robert/repos/lecters/POC-Robert-react-flow/plans/e2e-step-function-review.md": {
-    "mtime": 1780823028.4341447,
-    "ast_hash": "76eb64688755ea7f265b676cd49b0ad8",
-    "semantic_hash": "76eb64688755ea7f265b676cd49b0ad8"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/plans/e2e-test-fixes.md": {
     "mtime": 1779785303.2043765,
@@ -805,7 +760,7 @@
     "semantic_hash": "1b4103930a796a074ff46bfa7b9a34dc"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/plans/graph-persistence-performance.md": {
-    "mtime": 1780577749.1713228,
+    "mtime": 1781174503.4337955,
     "ast_hash": "1bc1d35c933529297ac32f3727027347",
     "semantic_hash": "1bc1d35c933529297ac32f3727027347"
   },
@@ -819,23 +774,18 @@
     "ast_hash": "b0cf538651add67dd8155491844eba45",
     "semantic_hash": "b0cf538651add67dd8155491844eba45"
   },
-  "/Users/robert/repos/lecters/POC-Robert-react-flow/plans/phase5-e2e-handoff.md": {
-    "mtime": 1780823028.692113,
-    "ast_hash": "8a05aac792cc9c6fe828b67e32fcf084",
-    "semantic_hash": "8a05aac792cc9c6fe828b67e32fcf084"
-  },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/plans/phase6-wiki-collab-fix.md": {
     "mtime": 1779785303.2227218,
     "ast_hash": "3e57873ad1118222ea6389f267d3050a",
     "semantic_hash": "3e57873ad1118222ea6389f267d3050a"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/plans/plan-richTextEditingUx.prompt.md": {
-    "mtime": 1780823028.4907355,
-    "ast_hash": "f9abb5ce7b72dcd051f4ce24cbbebaea",
-    "semantic_hash": "f9abb5ce7b72dcd051f4ce24cbbebaea"
+    "mtime": 1781174503.4380155,
+    "ast_hash": "447e2c64ef972b53ddf9a4b05b41c741",
+    "semantic_hash": "447e2c64ef972b53ddf9a4b05b41c741"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/plans/rich-text-editing-UX.md": {
-    "mtime": 1780577748.0380785,
+    "mtime": 1781174503.4395292,
     "ast_hash": "6a672702cefef5f9bfc3a8c4f69d889d",
     "semantic_hash": "6a672702cefef5f9bfc3a8c4f69d889d"
   },
@@ -1020,13 +970,203 @@
     "semantic_hash": "f0402b67b6ce880f65666bb49e841696"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/support/seed-data.ts": {
-    "mtime": 1780828528.5559418,
+    "mtime": 1781174503.2781372,
     "ast_hash": "6cd5d971d24872768c728a6b9ecd78e4",
     "semantic_hash": "6cd5d971d24872768c728a6b9ecd78e4"
   },
   "/Users/robert/repos/lecters/POC-Robert-react-flow/graphify-out/converted/pwac beoordelingshulp-e94df678d4671549de91b5e4f200bfc6_a9f318f6.md": {
-    "mtime": 1780835812.391473,
+    "mtime": 1782914683.1397257,
     "ast_hash": "809876e4c1dd018bbe718158cde10fb9",
     "semantic_hash": "809876e4c1dd018bbe718158cde10fb9"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/models/registry_schema.py": {
+    "mtime": 1782902130.675335,
+    "ast_hash": "3119df63a3430d7e55ef4ee9c6194f91",
+    "semantic_hash": "3119df63a3430d7e55ef4ee9c6194f91"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/routers/admin.py": {
+    "mtime": 1782412982.0336215,
+    "ast_hash": "46b84d3d2b593ec82966de7f6834c478",
+    "semantic_hash": "46b84d3d2b593ec82966de7f6834c478"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/routers/teams.py": {
+    "mtime": 1782915655.5140936,
+    "ast_hash": "02067892960139fc9efb33932edb6009",
+    "semantic_hash": "02067892960139fc9efb33932edb6009"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/services/email.py": {
+    "mtime": 1782915655.524049,
+    "ast_hash": "89eb57d09c3bcdad468d1bd718fc2fce",
+    "semantic_hash": "89eb57d09c3bcdad468d1bd718fc2fce"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/services/team_membership.py": {
+    "mtime": 1782915655.5140653,
+    "ast_hash": "49026e00b18fdc90234cdf7a47de9868",
+    "semantic_hash": "49026e00b18fdc90234cdf7a47de9868"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/services/user_registry.py": {
+    "mtime": 1782909220.2250218,
+    "ast_hash": "cfecbed94899ec3e4d9e9a5113f5168e",
+    "semantic_hash": "cfecbed94899ec3e4d9e9a5113f5168e"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/utils/deps.py": {
+    "mtime": 1782400149.059878,
+    "ast_hash": "8770e0111ed87d3959eba2e651b17014",
+    "semantic_hash": "8770e0111ed87d3959eba2e651b17014"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/backend/app/utils/identifiers.py": {
+    "mtime": 1782910942.9812756,
+    "ast_hash": "03c8836b489de9d2bdcc56b695c22457",
+    "semantic_hash": "03c8836b489de9d2bdcc56b695c22457"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/admin-users.steps.ts": {
+    "mtime": 1782412982.033712,
+    "ast_hash": "ea1fe026ea2f625c00c28a026b5a0dbc",
+    "semantic_hash": "ea1fe026ea2f625c00c28a026b5a0dbc"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/authentication.steps.ts": {
+    "mtime": 1782412982.033739,
+    "ast_hash": "f02d8759412d4c1949bb3da5b66cb41b",
+    "semantic_hash": "f02d8759412d4c1949bb3da5b66cb41b"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/back-navigation.steps.ts": {
+    "mtime": 1782388610.303074,
+    "ast_hash": "24efd6fa4dbf004e1cb90392bdfbb470",
+    "semantic_hash": "24efd6fa4dbf004e1cb90392bdfbb470"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/email.steps.ts": {
+    "mtime": 1782412982.0338414,
+    "ast_hash": "82519b0f377b9d1c42feaa9d61958d43",
+    "semantic_hash": "82519b0f377b9d1c42feaa9d61958d43"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/graph-backend.steps.ts": {
+    "mtime": 1781174503.061525,
+    "ast_hash": "d777c7b19f4398038aa53f6f86884210",
+    "semantic_hash": "d777c7b19f4398038aa53f6f86884210"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/node-deletion.steps.ts": {
+    "mtime": 1782388610.3045895,
+    "ast_hash": "e2f0186e9f41284fffc99580afc9ac7d",
+    "semantic_hash": "e2f0186e9f41284fffc99580afc9ac7d"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/presence.steps.ts": {
+    "mtime": 1781174503.161371,
+    "ast_hash": "509f17882b2a7938bd04ce7f98a01258",
+    "semantic_hash": "509f17882b2a7938bd04ce7f98a01258"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/relation-role-inheritance.steps.ts": {
+    "mtime": 1782388610.3051696,
+    "ast_hash": "d7dbaea3d905176a3e1cd949efe749f1",
+    "semantic_hash": "d7dbaea3d905176a3e1cd949efe749f1"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/schema-migrations.steps.ts": {
+    "mtime": 1782388610.3057628,
+    "ast_hash": "18a6fc4a01df9215fbd8d8f8acdc02b3",
+    "semantic_hash": "18a6fc4a01df9215fbd8d8f8acdc02b3"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/team-isolation.steps.ts": {
+    "mtime": 1782412982.0337648,
+    "ast_hash": "f98eabc60acdc83b3b63277a7adc09dc",
+    "semantic_hash": "f98eabc60acdc83b3b63277a7adc09dc"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/teams-ui.steps.ts": {
+    "mtime": 1782902130.9640617,
+    "ast_hash": "19c658a13aa5c3a487d33f0e76bc1a51",
+    "semantic_hash": "19c658a13aa5c3a487d33f0e76bc1a51"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/teams.steps.ts": {
+    "mtime": 1782915647.63696,
+    "ast_hash": "7a536af65746a8cf9db5b350cac96305",
+    "semantic_hash": "7a536af65746a8cf9db5b350cac96305"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/user-authentication.steps.ts": {
+    "mtime": 1782412982.0337002,
+    "ast_hash": "f3de015ef131348e334517c148365b57",
+    "semantic_hash": "f3de015ef131348e334517c148365b57"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/wiki-broken-links.steps.ts": {
+    "mtime": 1782388610.3062022,
+    "ast_hash": "5f8407778c60731d1b78654c498f207e",
+    "semantic_hash": "5f8407778c60731d1b78654c498f207e"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/wiki-collaboration.steps.ts": {
+    "mtime": 1781174503.2006552,
+    "ast_hash": "8a9d22f4f696097affee10a5f8e0b9e4",
+    "semantic_hash": "8a9d22f4f696097affee10a5f8e0b9e4"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/steps/wiki-unmentioned.steps.ts": {
+    "mtime": 1781174503.236903,
+    "ast_hash": "12404cafc91b090015c6657aca16bb55",
+    "semantic_hash": "12404cafc91b090015c6657aca16bb55"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/support/auth-helpers.ts": {
+    "mtime": 1782412982.0337276,
+    "ast_hash": "bc2814283d99543ab7a06773fff411c7",
+    "semantic_hash": "bc2814283d99543ab7a06773fff411c7"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/support/mailpit-helpers.ts": {
+    "mtime": 1782915647.6271873,
+    "ast_hash": "ffe4768926c32b0db0b64577eddd912e",
+    "semantic_hash": "ffe4768926c32b0db0b64577eddd912e"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/components/AcceptInvitationScreen.jsx": {
+    "mtime": 1782902130.9377792,
+    "ast_hash": "8f736e4e17967619edadd0a957f15e85",
+    "semantic_hash": "8f736e4e17967619edadd0a957f15e85"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/components/ForgotPasswordScreen.jsx": {
+    "mtime": 1782412982.0338762,
+    "ast_hash": "e8ce39ebfd2a1833d333b50e859824b6",
+    "semantic_hash": "e8ce39ebfd2a1833d333b50e859824b6"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/components/LoginScreen.jsx": {
+    "mtime": 1782412982.0338612,
+    "ast_hash": "02dc84d8ba8fb69d289bce6deaa661cf",
+    "semantic_hash": "02dc84d8ba8fb69d289bce6deaa661cf"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/components/SetPasswordScreen.jsx": {
+    "mtime": 1782412982.0338917,
+    "ast_hash": "888aa6ce69d4783408468e2fb82f33c0",
+    "semantic_hash": "888aa6ce69d4783408468e2fb82f33c0"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/components/UnmentionedRelations.jsx": {
+    "mtime": 1781174503.3345063,
+    "ast_hash": "a7e5ce2066098625ecce2c73995ed744",
+    "semantic_hash": "a7e5ce2066098625ecce2c73995ed744"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/pages/AdminUsersPage.jsx": {
+    "mtime": 1782412982.0336895,
+    "ast_hash": "055a96a18a4ecd21f4a7494e931004d8",
+    "semantic_hash": "055a96a18a4ecd21f4a7494e931004d8"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/pages/TeamsPage.jsx": {
+    "mtime": 1782915647.6271765,
+    "ast_hash": "3efad89eb7e18f55bb9ba8aaaed73aac",
+    "semantic_hash": "3efad89eb7e18f55bb9ba8aaaed73aac"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/plugins/WikiLinkStatusPlugin.jsx": {
+    "mtime": 1781174503.3947773,
+    "ast_hash": "a6279c68071a16bbbfd219cc9c02660b",
+    "semantic_hash": "a6279c68071a16bbbfd219cc9c02660b"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/src/utils/apiClient.js": {
+    "mtime": 1782915647.615016,
+    "ast_hash": "9cbc0b92091b8c5be6c43339a7ae2b87",
+    "semantic_hash": "9cbc0b92091b8c5be6c43339a7ae2b87"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/my-react-flow-app/e2e/README.md": {
+    "mtime": 1782412982.0338688,
+    "ast_hash": "8b6ebc3e7a664941254c25f1c2f31267",
+    "semantic_hash": "8b6ebc3e7a664941254c25f1c2f31267"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/plans/auth-team-kb-issue-reorg.md": {
+    "mtime": 1782388610.3301427,
+    "ast_hash": "a7ecd92fabacbdb14a8cdca115d1066b",
+    "semantic_hash": "a7ecd92fabacbdb14a8cdca115d1066b"
+  },
+  "/Users/robert/repos/lecters/POC-Robert-react-flow/user-stories/031-email-transport-for-deployment.md": {
+    "mtime": 1782412982.0338316,
+    "ast_hash": "4894b6ad06b6acfbcbc7f3e4eec31ed6",
+    "semantic_hash": "4894b6ad06b6acfbcbc7f3e4eec31ed6"
   }
 }
