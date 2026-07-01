@@ -32,7 +32,7 @@
 
 services:
   typedb:
-    image: typedb/typedb:3.10.4
+    image: typedb/typedb:3.11.5
     ports:
       - "1729:1729"
       - "1728:8000"

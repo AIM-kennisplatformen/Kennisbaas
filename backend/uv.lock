@@ -2,9 +2,6 @@ version = 1
 revision = 3
 requires-python = ">=3.13"
 
-[manifest]
-overrides = [{ name = "type-bridge-core", specifier = ">=1.4.5", index = "https://pypi.org/simple" }]
-
 [[package]]
 name = "annotated-doc"
 version = "0.0.4"
@@ -372,9 +369,9 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23.0" },
     { name = "python-jose", extras = ["cryptography"], specifier = ">=3.3.0" },
-    { name = "type-bridge", git = "https://github.com/AIM-kennisplatformen/type-bridge-fork?branch=master" },
-    { name = "type-bridge-core", specifier = ">=1.4.5", index = "https://pypi.org/simple" },
-    { name = "typedb-driver", specifier = "==3.10.0" },
+    { name = "type-bridge", specifier = "==1.5.5" },
+    { name = "type-bridge-core", specifier = ">=1.5.5" },
+    { name = "typedb-driver", specifier = ">=3.11,<3.12" },
     { name = "uvicorn", specifier = ">=0.27.0" },
 ]
 provides-extras = ["dev"]
@@ -383,15 +380,6 @@ provides-extras = ["dev"]
 dev = [
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-asyncio", specifier = ">=0.23.0" },
-]
-
-[[package]]
-name = "lark"
-version = "1.3.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/da/34/28fff3ab31ccff1fd4f6c7c7b0ceb2b6968d8ea4950663eadcb5720591a0/lark-1.3.1.tar.gz", hash = "sha256:b426a7a6d6d53189d318f2b6236ab5d6429eaf09259f1ca33eb716eed10d2905", size = 382732, upload-time = "2025-10-27T18:25:56.653Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/82/3d/14ce75ef66813643812f3093ab17e46d3a206942ce7376d31ec2d36229e7/lark-1.3.1-py3-none-any.whl", hash = "sha256:c629b661023a014c37da873b4ff58a817398d12635d3bbb2c5a03be7fe5d1e12", size = 113151, upload-time = "2025-10-27T18:25:54.882Z" },
 ]
 
 [[package]]
@@ -713,64 +701,66 @@ wheels = [
 
 [[package]]
 name = "type-bridge"
-version = "1.4.5"
-source = { git = "https://github.com/AIM-kennisplatformen/type-bridge-fork?branch=master#059ae7601e55d4f43a25603546d22981dd055d18" }
+version = "1.5.5"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "isodate" },
     { name = "jinja2" },
-    { name = "lark" },
     { name = "pydantic" },
     { name = "type-bridge-core" },
-    { name = "typedb-driver" },
     { name = "typer" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/76/9e/485681fc9a3000df8a2526dbd4e6ba581645a07331ebe8dff46c5f883b3e/type_bridge-1.5.5.tar.gz", hash = "sha256:939c309bff79397b1cec253f25da42e8c7f4c6bcf5d7b6fb1dc8b03dfe9e5eb1", size = 1451333, upload-time = "2026-06-30T07:58:08.23Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a6/f5/c9234f9b4f13902e77e15b526d362c63cfffcf81b2a075a4b3ce9eeb90c3/type_bridge-1.5.5-py3-none-any.whl", hash = "sha256:e7d4fa0b12bcd961aa9f0f77542b71a64e327b0919200e26bf8d4be237c98606", size = 256993, upload-time = "2026-06-30T07:58:06.63Z" },
 ]
 
 [[package]]
 name = "type-bridge-core"
-version = "1.4.5"
+version = "1.5.5"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/9e/78/70910d4d52f344625d9bfc267b203b915747227f9371caccf5878aa26e05/type_bridge_core-1.4.5.tar.gz", hash = "sha256:bb9e933d978d73b2a7d781b5c65d5e5b814fe3371c369cf28ad79fd127da77fd", size = 91901, upload-time = "2026-05-21T07:23:18.241Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0d/47/0f241ae2b14e8a4878ef67dd6ac8813635983ad23696b6b5aa517524f214/type_bridge_core-1.5.5.tar.gz", hash = "sha256:507ca4965cba2bf4fc803e7cc29b13d96b6ca08391b7ab01f5e4e4d961971728", size = 441766, upload-time = "2026-06-30T07:57:43.625Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e1/3e/166946861338952251a157adef664bfcd311df350f06c3805068d7bf4a2e/type_bridge_core-1.4.5-cp313-cp313-macosx_10_12_x86_64.whl", hash = "sha256:304d61f85b6bb461b92647f425e2572ed1c98b391b725047f0a68415fc1344dc", size = 1617553, upload-time = "2026-05-21T07:23:09.532Z" },
-    { url = "https://files.pythonhosted.org/packages/51/34/9e4cea196b017883f94a5a8469f3ad5bc189398369dc3ced32cdf449f64c/type_bridge_core-1.4.5-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:f2256071a71dfdbaba272ad664103b69970ce4b7f1d8847a1160cf8de733e97f", size = 1541966, upload-time = "2026-05-21T07:23:11.161Z" },
-    { url = "https://files.pythonhosted.org/packages/12/6f/708960d3954b7b5edcdd00da858a4c19c936ef62fbc2940eebfab3430e98/type_bridge_core-1.4.5-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:b35542930c1c40de1a6865cfb901e1d4d67a2f355c07525106f8b17dd6b0924f", size = 1715615, upload-time = "2026-05-21T07:23:12.863Z" },
-    { url = "https://files.pythonhosted.org/packages/7c/c6/0187f6467554309cbd146987bb7108ef5cca19809e7b61ed3b23eaad4e79/type_bridge_core-1.4.5-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:755a08eb8bc441974372e40c0b381052d87c1e14da391d71a5f5b8d56b4a0a17", size = 1730784, upload-time = "2026-05-21T07:23:14.761Z" },
-    { url = "https://files.pythonhosted.org/packages/83/67/10a98290e757bc5f0760c1dac4167c97a3dc1424bdac1ae4bb8d7a715a0e/type_bridge_core-1.4.5-cp313-cp313-win_amd64.whl", hash = "sha256:942a4abbaeab5e72d21c85a4283d9b1174df18cca5d6b7d7231854063d353e3c", size = 1441522, upload-time = "2026-05-21T07:23:16.804Z" },
+    { url = "https://files.pythonhosted.org/packages/da/9c/9660118ead5e8fec679bcf9e0bd693f9eaa25b71276b878e7a3ef7ad610c/type_bridge_core-1.5.5-cp312-abi3-macosx_10_12_x86_64.whl", hash = "sha256:747d0f86cd9cdb931934527af8a6e7e0ab8f44eb506f824a9873002ecd606c08", size = 7271165, upload-time = "2026-06-30T07:57:34.527Z" },
+    { url = "https://files.pythonhosted.org/packages/66/8c/70b97b6496cd87b18080b9248fd30af7db5a382be06ebdc02e254bb48c10/type_bridge_core-1.5.5-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:9a38053d62a55af22d3689f2373eb6bde55414f606a862e7827bdcae36712a01", size = 7031469, upload-time = "2026-06-30T07:57:36.298Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/ff/6f10308af2bb092188a4dfb89f2645b3e8bae008df9b0b31ad3424eaa92c/type_bridge_core-1.5.5-cp312-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:2ee81d7e20991cabc6413aec8806bb2eba2b0faf5eb6142e6162e242e33897aa", size = 7778668, upload-time = "2026-06-30T07:57:38.001Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/8a/b7464e0eea4321d7a88d838da2c7ae375c98c8dcc7b743f274f7a5f12510/type_bridge_core-1.5.5-cp312-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:3b30fb4c702c033a261f9728777979bfa156d2ea4b161cba8025acb0fd30eac6", size = 7703086, upload-time = "2026-06-30T07:57:39.953Z" },
+    { url = "https://files.pythonhosted.org/packages/93/6d/3a4db74436290335431a9015ce8cb892ef922ba60d79189f9d1bc28b335e/type_bridge_core-1.5.5-cp312-abi3-win_amd64.whl", hash = "sha256:a67932eb28dfb6a402c8907824e0ac6dcebb8cb9ead7967faa117b68afa177e4", size = 6815384, upload-time = "2026-06-30T07:57:41.833Z" },
 ]
 
 [[package]]
 name = "typedb-driver"
-version = "3.10.0"
+version = "3.11.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "parse" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ee/4a/adaca8496d97caef6a3631f75331095e82b2360e1e83a4c7ebcdb5423f41/typedb_driver-3.10.0-py310-none-macosx_11_0_arm64.whl", hash = "sha256:acebaeda49e959c9f57eba383d7fa867085ea7634b44caf643311bad4b28fb10", size = 5419643, upload-time = "2026-04-22T16:41:06.794Z" },
-    { url = "https://files.pythonhosted.org/packages/17/40/7785ef709e01c5339c32745eee2332bb6a85d00e9590015c0fb3a6545244/typedb_driver-3.10.0-py310-none-macosx_11_0_x86_64.whl", hash = "sha256:d10c909691fe97d7ea4f54dbb5456300deb489dec9db5f2aed40d7d028c35d54", size = 5541171, upload-time = "2026-04-22T16:55:50.285Z" },
-    { url = "https://files.pythonhosted.org/packages/b2/b1/6f0792186580d588223be2fd2df08ce44c494b83a76685e01bf9e0593985/typedb_driver-3.10.0-py310-none-manylinux_2_17_aarch64.whl", hash = "sha256:ec8fbd527891289626cf2030dddfa3fd9bd3c745d9cbdb411cd1857057f32a41", size = 6941239, upload-time = "2026-04-22T16:54:12.621Z" },
-    { url = "https://files.pythonhosted.org/packages/83/1d/5f0d856d681584e46e72b582c0c43adf58bfd72fa95e6fb201fb4b5ffb87/typedb_driver-3.10.0-py310-none-manylinux_2_17_x86_64.whl", hash = "sha256:3af34eff2acc06eaad08dc6a254f7cd13320f069bcd08a05c6c6f619aa0038dc", size = 7148876, upload-time = "2026-04-22T16:48:18.326Z" },
-    { url = "https://files.pythonhosted.org/packages/56/62/8da8e1b22aae9adff72a7c065c74b72c224654666124023e68f485bc049c/typedb_driver-3.10.0-py310-none-win_amd64.whl", hash = "sha256:ccdde41ce86eb79cf09a8305854c3b82a4449a6a5afe65da9e5e1f2e40d4de80", size = 3177331, upload-time = "2026-04-22T16:51:20.924Z" },
-    { url = "https://files.pythonhosted.org/packages/01/f6/c01f326cd4129f827829ceb86f3fcac3e09bd26d3ffec2f40b6b75946f09/typedb_driver-3.10.0-py311-none-macosx_11_0_arm64.whl", hash = "sha256:5fa754d97a183742d4db90d85443b574e8203357983fefef257020155c083d0f", size = 5419651, upload-time = "2026-04-22T16:41:14.508Z" },
-    { url = "https://files.pythonhosted.org/packages/5f/94/7680d7b00dd924047c7b3d9150a4d47eac66b7ba5726e6575f99a40e76d4/typedb_driver-3.10.0-py311-none-macosx_11_0_x86_64.whl", hash = "sha256:4bc61002fbc437cd2a5d78853172b0e771513edd500bcc6d154955fe1f372851", size = 5541168, upload-time = "2026-04-22T16:56:06.592Z" },
-    { url = "https://files.pythonhosted.org/packages/93/77/8bf99b1daeddccb38a588caf2d1f96e965fc6972b7908107c7cc55ef614d/typedb_driver-3.10.0-py311-none-manylinux_2_17_aarch64.whl", hash = "sha256:e68691f7d5ffc0c3cf281aab13fc11a15caf58c26756862727f98e7bf005afed", size = 6941523, upload-time = "2026-04-22T16:54:32.736Z" },
-    { url = "https://files.pythonhosted.org/packages/2d/80/744eae307a4a0edd7fcffb9e5dcd2efc6dee0c73457b174a6e513b903479/typedb_driver-3.10.0-py311-none-manylinux_2_17_x86_64.whl", hash = "sha256:92d64539a7df746662abb733b4c447c0c88b22b8f3bc1145d9a5d93e0a4290f0", size = 7148361, upload-time = "2026-04-22T16:48:43.293Z" },
-    { url = "https://files.pythonhosted.org/packages/3a/5d/438b506af0dc2712a10ac05c9e58b5cdbcee87ac571cd6c689b3d09ce648/typedb_driver-3.10.0-py311-none-win_amd64.whl", hash = "sha256:f94a6418b719a9928e99f7c43223318a5e74217e3703c26bb83e041a145a8122", size = 3177162, upload-time = "2026-04-22T16:52:06.897Z" },
-    { url = "https://files.pythonhosted.org/packages/cc/4b/73c3cc6e821997824d37dcf63a0211208f50c51d22498a77f1a94f18ef36/typedb_driver-3.10.0-py312-none-macosx_11_0_arm64.whl", hash = "sha256:fb32bb7c3d826c7cb45100f21dffd0c354f975b8ec6d046586e0596704acf963", size = 5420247, upload-time = "2026-04-22T16:41:22.427Z" },
-    { url = "https://files.pythonhosted.org/packages/eb/12/5f8d19ff4a46c55f0976bce6a14cc50e5f9056cc1326134719dc5a3d4e91/typedb_driver-3.10.0-py312-none-macosx_11_0_x86_64.whl", hash = "sha256:626f5729d8cb8191bbaa3e1f851e43dc2bb85487d749faf81c426579d61c8237", size = 5541907, upload-time = "2026-04-22T16:56:24.275Z" },
-    { url = "https://files.pythonhosted.org/packages/8d/69/d53e10db561b76753b5697630a0de16d128add91041d2d9e66807baabdf7/typedb_driver-3.10.0-py312-none-manylinux_2_17_aarch64.whl", hash = "sha256:98fea7a4eb06af6b11618a7a10aeb485a4e838639adbbfe960a4ecb6042acbc1", size = 6941711, upload-time = "2026-04-22T16:54:54.751Z" },
-    { url = "https://files.pythonhosted.org/packages/08/57/4c34c7d5d5caf2c96bb72e47c58776da39048f1b8e285fa3df2546cd96c5/typedb_driver-3.10.0-py312-none-manylinux_2_17_x86_64.whl", hash = "sha256:7f28a7da36b445d963b8f4c4a0002b247af25a79fa1c110a94640d711afca0a1", size = 7148106, upload-time = "2026-04-22T16:49:11.562Z" },
-    { url = "https://files.pythonhosted.org/packages/4a/06/18a01c1da86ec1df6c1ce3a2a4ad8f42ee4ec8541ef7018c2ea69046e473/typedb_driver-3.10.0-py312-none-win_amd64.whl", hash = "sha256:54c07ea6b57878dc52406d8d78a24249978abd4983a3a4b473559c56bdd9d08a", size = 3177779, upload-time = "2026-04-22T16:52:56.481Z" },
-    { url = "https://files.pythonhosted.org/packages/48/7d/5c7baa663868a26614c83ed4928a206f27b5ce9ab059b1fe3c67e3c761d9/typedb_driver-3.10.0-py313-none-macosx_11_0_arm64.whl", hash = "sha256:47bb9ab32e6c6a0ee3a19a1517ad910d731a69c3caf1fc323a7b0c934696df93", size = 5420249, upload-time = "2026-04-22T16:41:30.17Z" },
-    { url = "https://files.pythonhosted.org/packages/88/9f/0d1e78138e14493e359a65f94539435c00f25dba429ba21df7fd7c1d3794/typedb_driver-3.10.0-py313-none-macosx_11_0_x86_64.whl", hash = "sha256:4c7d10345fb380dfa92663e3887c46a37565537fbf935ce5154a3d54af7da13d", size = 5541901, upload-time = "2026-04-22T16:56:42.556Z" },
-    { url = "https://files.pythonhosted.org/packages/5c/77/f4b6d9e304e3b289ac4f2fa271152f813ee60fd3ebea7c3d57f507d7e6f7/typedb_driver-3.10.0-py313-none-manylinux_2_17_aarch64.whl", hash = "sha256:a4713d42ec3018c4d85160f16295b308fccddf28044be68db9583c1377efe1ca", size = 6941659, upload-time = "2026-04-22T16:55:16.931Z" },
-    { url = "https://files.pythonhosted.org/packages/37/6f/5f4d0aa3128a74ce61f4a386ac4762c69b285a72204a0da4342180174d5a/typedb_driver-3.10.0-py313-none-manylinux_2_17_x86_64.whl", hash = "sha256:ac2299613ee8b4d3be0bf74138b10b9ee3d8944056cc427b866e63eb2bee4b75", size = 7148170, upload-time = "2026-04-22T16:49:38.705Z" },
-    { url = "https://files.pythonhosted.org/packages/3e/d0/aedc0632097c726a48b3cfe60dab92ea56a80e168c9680ed3373eadce0a8/typedb_driver-3.10.0-py313-none-win_amd64.whl", hash = "sha256:cbe85d11c0a14cc80619e8e0edd02a85d8257e9f39b3996208da35472434ff42", size = 3177892, upload-time = "2026-04-22T16:53:48.666Z" },
-    { url = "https://files.pythonhosted.org/packages/0f/c7/d3c63dc0b9a6ad1df5c79bb39b48078eaa069e754013269e3e0a9a740fb0/typedb_driver-3.10.0-py39-none-macosx_11_0_arm64.whl", hash = "sha256:b3d81992e05ce9c7f70662fd01edc8bccbb80ea66201b4b3c5072f1e546873fe", size = 5419323, upload-time = "2026-04-22T16:40:57.531Z" },
-    { url = "https://files.pythonhosted.org/packages/08/0b/5334841784399952d4fa84211a7fbfda6a5454dacd004446cbae58fbdaab/typedb_driver-3.10.0-py39-none-macosx_11_0_x86_64.whl", hash = "sha256:d3c6dde601197626e8d651292485dc1a9ab1f0fc68397154dc2c6597ed3672fb", size = 5541091, upload-time = "2026-04-22T16:55:25.159Z" },
-    { url = "https://files.pythonhosted.org/packages/cb/c5/8387409805eb350248d1e375bd26cd763c46014dab211a380043ae77c494/typedb_driver-3.10.0-py39-none-manylinux_2_17_aarch64.whl", hash = "sha256:4050669631df77827853d7c43c3b17a9c3a14534b8584833d77f9b6b681e72e3", size = 6941496, upload-time = "2026-04-22T16:53:47.555Z" },
-    { url = "https://files.pythonhosted.org/packages/40/ef/c7c638de9119b2613a4930239b5867aef9107d38308571d00a47cf373b82/typedb_driver-3.10.0-py39-none-manylinux_2_17_x86_64.whl", hash = "sha256:79bd371303580438929ec671e0af07e3695e0edb3db7e0835fc92fbf9e622c28", size = 7148466, upload-time = "2026-04-22T16:47:50.038Z" },
-    { url = "https://files.pythonhosted.org/packages/23/ec/44121d9f8e29dce3ffd59dcdf8bdf8245c76dc953dbbb36b5eaba2679d54/typedb_driver-3.10.0-py39-none-win_amd64.whl", hash = "sha256:edc91c50a076e25b09d6e5142d8ac8bdae9276b14dee49cf5973b2ca5a587e7f", size = 3177050, upload-time = "2026-04-22T16:50:23.061Z" },
+    { url = "https://files.pythonhosted.org/packages/42/9a/49c4a66c52e9c713d48a5c9a6ccfd3bff21dc7bdfb95ca95c2ab4f8aeb03/typedb_driver-3.11.5-py310-none-macosx_11_0_arm64.whl", hash = "sha256:fb827c9cde0a61d7ff8371a015f6df406e87c1f277bff23b3e8bcbb6b1bbc5c7", size = 5564048, upload-time = "2026-05-26T15:21:28.711Z" },
+    { url = "https://files.pythonhosted.org/packages/49/45/e942c41a7799b2b9a8238bee3d7b89375e823a719181a3ca99c52a1096d9/typedb_driver-3.11.5-py310-none-macosx_11_0_x86_64.whl", hash = "sha256:439856fc6df9436aede5c6db26ae9a5fd252a695f91996e5ba67d23c49180d1d", size = 5703610, upload-time = "2026-05-26T15:35:20.485Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/f2/8de54c45df9deac52f57253ebd22befd28272c39c244cf18ad2ce3199786/typedb_driver-3.11.5-py310-none-manylinux_2_17_aarch64.whl", hash = "sha256:71aee481e3e54289527e926c68ff9f95129d80f05161ad7b4dd1ee0b51e3be5f", size = 6947508, upload-time = "2026-05-26T15:35:22.041Z" },
+    { url = "https://files.pythonhosted.org/packages/4d/62/9c65733e09d6169d071ee85cb534ee9cc0b271eb3696df3813644cfda1b0/typedb_driver-3.11.5-py310-none-manylinux_2_17_x86_64.whl", hash = "sha256:142d66757219e528e89106806e1acb7664fc2e9b96e51068708d600eff2ae045", size = 7073379, upload-time = "2026-05-26T15:28:34.25Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/e7/4e0ced714101a896667541b4be1a8e0b6ebcec2caa1ac472e9cbde332d7c/typedb_driver-3.11.5-py310-none-win_amd64.whl", hash = "sha256:f51559dd1bad95c90972217522c58bcef82d99d2e62bb776dca51e9217f33ca3", size = 3281101, upload-time = "2026-05-26T15:30:36.499Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/9e/4c041804eb012e8ba8c283189fb8a88a0abd376e677a1ae81d88b93c1357/typedb_driver-3.11.5-py311-none-macosx_11_0_arm64.whl", hash = "sha256:355d4716446e6711703fdf3d2b31fda3b6420f4563692db9bcbbaceed449204c", size = 5564038, upload-time = "2026-05-26T15:21:35.684Z" },
+    { url = "https://files.pythonhosted.org/packages/46/5f/e872213207b6b865cc1f3a87d66a1eb406adf794d112537bc13b4bfae659/typedb_driver-3.11.5-py311-none-macosx_11_0_x86_64.whl", hash = "sha256:9145a7ecd89a200388c0bd9ce81d3b415d282319f9898e049fbd65a13a171e53", size = 5703605, upload-time = "2026-05-26T15:35:39.036Z" },
+    { url = "https://files.pythonhosted.org/packages/2f/e5/824901751155536e02a85ace049eb9450c6c293048c42ee418a821ec05ff/typedb_driver-3.11.5-py311-none-manylinux_2_17_aarch64.whl", hash = "sha256:3b455857391d70f85b4133a129d94b6a54778a4660205708f41746c2b72a10fe", size = 6947852, upload-time = "2026-05-26T15:35:43.438Z" },
+    { url = "https://files.pythonhosted.org/packages/a1/05/7eb83524d0f4d00027fd9a9b8cf9b30d77e4167143d4f6db68ddf348c9f1/typedb_driver-3.11.5-py311-none-manylinux_2_17_x86_64.whl", hash = "sha256:333773534d66fd7d2731f652e673ab207f82a0effade977037b99939380da299", size = 7073383, upload-time = "2026-05-26T15:29:00.105Z" },
+    { url = "https://files.pythonhosted.org/packages/c8/a7/d4437770da761dfd48b331c4e27630d0bed68a1e2696aac0ae5f9ee26fcb/typedb_driver-3.11.5-py311-none-win_amd64.whl", hash = "sha256:43996c2a18c26719d4d3b998251f7e1140b7e515f77a951343067f8f8f9a91dd", size = 3281152, upload-time = "2026-05-26T15:31:20.599Z" },
+    { url = "https://files.pythonhosted.org/packages/01/40/39fc94239f9a7fb85018db458d6ed8fdbd445668b7ef8c27210ec43c0186/typedb_driver-3.11.5-py312-none-macosx_11_0_arm64.whl", hash = "sha256:5b38c6579c5601b2993443c0eb815e85320e95ec788b5cbb9aaeae5cf51a87a8", size = 5563881, upload-time = "2026-05-26T15:21:43.663Z" },
+    { url = "https://files.pythonhosted.org/packages/75/c2/bea84d524fa3ff02900a42994be5c1426ce7540564c2d19bb8dbb3363495/typedb_driver-3.11.5-py312-none-macosx_11_0_x86_64.whl", hash = "sha256:73c55f5ad43bfda686f0fa656e9d07c96ace5e2ee49e06cd8eec4672c0b8dd5c", size = 5705446, upload-time = "2026-05-26T15:36:01.369Z" },
+    { url = "https://files.pythonhosted.org/packages/26/bf/ed9e99c53a5daf3ae2b577515c4889d925de32ad5f9c64524c3b20522849/typedb_driver-3.11.5-py312-none-manylinux_2_17_aarch64.whl", hash = "sha256:621a3fd6376bd99fedfd28454d3a5110d61d4c44db33a2c96bf13e1f5ca0dc88", size = 6948188, upload-time = "2026-05-26T15:36:06.409Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/9f/e07636ec1326a1aeffb819ce9d6656758ef67543da3805d08c8c554eace6/typedb_driver-3.11.5-py312-none-manylinux_2_17_x86_64.whl", hash = "sha256:b3f3e3e7578c64b9b4e32633c557864b3f25fb72d50aff168665660676ea30ae", size = 7073413, upload-time = "2026-05-26T15:29:26.472Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/33/d76e2a5cd28ad219653c8f56e9e7d4d5e14609e34bb11850436f76f938ce/typedb_driver-3.11.5-py312-none-win_amd64.whl", hash = "sha256:e3ebc5cd67d4ec8347a600512dd9347f32b0c952738947f433982ef72675be30", size = 3281429, upload-time = "2026-05-26T15:32:08.401Z" },
+    { url = "https://files.pythonhosted.org/packages/24/59/ecbcd67f76b3ffbb22a761daf6ada29eba944b32033d6e14f0b09100b246/typedb_driver-3.11.5-py313-none-macosx_11_0_arm64.whl", hash = "sha256:c7682792bef148e7685a2e6a5c2bbd86fce9cffc9320826da498eb60a169f751", size = 5563882, upload-time = "2026-05-26T15:21:53.081Z" },
+    { url = "https://files.pythonhosted.org/packages/d8/75/bb7cacbd359b7b06728ff8d858df1a21c4d03c7fc170564ac8f64e46b9ff/typedb_driver-3.11.5-py313-none-macosx_11_0_x86_64.whl", hash = "sha256:942bc972ebf3984b80beb4e4c79033e433be007214db7ef4d5083989d70c21b3", size = 5705443, upload-time = "2026-05-26T15:36:20.751Z" },
+    { url = "https://files.pythonhosted.org/packages/f9/68/e74ca7e8274a23d867c9298f1d760867abad3f731bd3d6a2cbb02169b198/typedb_driver-3.11.5-py313-none-manylinux_2_17_aarch64.whl", hash = "sha256:62a8dd029d8c556135528150b734ea536da860cc3bb8292d918fab4eba1b692c", size = 6948217, upload-time = "2026-05-26T15:36:29.6Z" },
+    { url = "https://files.pythonhosted.org/packages/78/6f/6af87104269b24f1e48a75dffb36557912d5aed392644407cf66724720dd/typedb_driver-3.11.5-py313-none-manylinux_2_17_x86_64.whl", hash = "sha256:59e91635742970119fa266535f83f9d80f652b6059712dd86f79da124b8fb50e", size = 7073437, upload-time = "2026-05-26T15:29:52.7Z" },
+    { url = "https://files.pythonhosted.org/packages/23/8c/c4a69975725b52dcbd39495d25506a96f22ebd78b5881b4c7e26a29125ca/typedb_driver-3.11.5-py313-none-win_amd64.whl", hash = "sha256:53428663638067f4f2543295173cddd561e02edfed75538719fa4db06ea3d263", size = 3281454, upload-time = "2026-05-26T15:32:59.794Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/75/b8821aa564420901962e1348afee4d53088bd0e8fd0ad384638fb778082d/typedb_driver-3.11.5-py39-none-macosx_11_0_arm64.whl", hash = "sha256:99605a9af97063b21ae2365ee3c25e0dfe7ed4bef74a85a4253feadb590c5189", size = 5563640, upload-time = "2026-05-26T15:21:19.471Z" },
+    { url = "https://files.pythonhosted.org/packages/42/13/c7fdef0f06d157ff073a73fa8b7ed4f889e3bd6e37d650f7c4476bc8a802/typedb_driver-3.11.5-py39-none-macosx_11_0_x86_64.whl", hash = "sha256:2b8aa459955e6e933ea3381abf78821f8efed1be593fc376ef531996a595cafa", size = 5704033, upload-time = "2026-05-26T15:34:50.166Z" },
+    { url = "https://files.pythonhosted.org/packages/f8/88/565ca5a4296279d78c44533285591c5fc01d5d22c9134f2a25f0e859a446/typedb_driver-3.11.5-py39-none-manylinux_2_17_aarch64.whl", hash = "sha256:78a63bfb944ba16e8773e68477b996c7b361086f8656078990a73b7a609aec39", size = 6947760, upload-time = "2026-05-26T15:34:56.196Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/f5/490e7ce6b59201995c516e381ab107d8448e5e7ee8ea73df2edcae65d1f9/typedb_driver-3.11.5-py39-none-manylinux_2_17_x86_64.whl", hash = "sha256:807387601acd6db48e66e81095f79a5314b91acc290e0317bb5a4ee0e74b215f", size = 7073195, upload-time = "2026-05-26T15:27:59.044Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/4d/9f71274ff3fffd3a9860a1b63c4ac3285c9b53aae89d09033fae468b5103/typedb_driver-3.11.5-py39-none-win_amd64.whl", hash = "sha256:86db2e0ada8cc95bc4db7502984be6e32c7732b1e5e127ae3ccd5071f099fc1d", size = 3281116, upload-time = "2026-05-26T15:29:42.988Z" },
 ]
 
 [[package]]

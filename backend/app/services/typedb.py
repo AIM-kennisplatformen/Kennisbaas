@@ -9,6 +9,23 @@ from typedb.driver import TypeDB, Driver, TransactionType, Credentials, DriverOp
 from app.config import get_settings
 
 
+def _driver_options_no_tls() -> DriverOptions:
+    """Construct DriverOptions with TLS disabled, across driver protocol bands.
+
+    The band-8 driver (TypeDB 3.11.x) requires a ``DriverTlsConfig``
+    (``DriverOptions(DriverTlsConfig.disabled())``), whereas the band-7 driver
+    (3.8/3.10) took a positional boolean (``DriverOptions(False)``). Prefer the
+    band-8 form and fall back to the band-7 form so this code works regardless
+    of which driver line is installed.
+    """
+    try:
+        from typedb.driver import DriverTlsConfig  # type: ignore[attr-defined]
+
+        return DriverOptions(DriverTlsConfig.disabled())
+    except (ImportError, TypeError):
+        return DriverOptions(False)
+
+
 @dataclass
 class TypeDBConfig:
     host: str
@@ -44,7 +61,7 @@ class TypeDBService:
             self._driver = TypeDB.driver(
                 address,
                 Credentials("admin", "password"),
-                DriverOptions(False),  # Disable TLS for local/Docker connections
+                _driver_options_no_tls(),  # Disable TLS for local/Docker connections
             )
         return self._driver
 
