@@ -4,6 +4,7 @@ from typing import get_args
 from type_bridge import Boolean, DateTime, Double, Integer, SchemaManager, String
 
 from app.models.culinary_domain import Chef, Cuisine, Dish, Restaurant, Technique
+from app.models.demand_domain import Problem, Solution
 from app.models.graph_base import Arrow, Concept, GenericArrow, UnidentifiedFlyingConcept
 from app.models.music_domain import Band, Genre, Instrument, Musician, Song
 
@@ -33,6 +34,13 @@ SCHEMA_DEFINITIONS: dict[str, SchemaDefinition] = {
         label="Culinary",
         description="Chefs, restaurants, dishes, cuisines, and techniques.",
         concept_types=(Chef, Restaurant, Cuisine, Technique, Dish) + COMMON_CONCEPT_TYPES,
+        arrow_types=COMMON_ARROW_TYPES,
+    ),
+    "demand": SchemaDefinition(
+        schema_name="demand",
+        label="DEMAND",
+        description="Problem/solution knowledge graph for the DEMAND data-competence domains.",
+        concept_types=(Problem, Solution) + COMMON_CONCEPT_TYPES,
         arrow_types=COMMON_ARROW_TYPES,
     ),
 }
@@ -113,7 +121,7 @@ def register_schema(db, schema_name: str):
 
 # Fields that are internal metadata and should be excluded from attribute introspection.
 _INTROSPECTION_SKIP_FIELDS = frozenset(
-    {"flags", "display_meta", "form_attributes", "needed_attributes"}
+    {"flags", "display_meta", "form_attributes", "needed_attributes", "wiki_template"}
 )
 
 
@@ -182,6 +190,10 @@ def introspect_concept_type(cls):
     needed_attrs = getattr(cls, "needed_attributes", None)
     if needed_attrs and isinstance(needed_attrs, (list, tuple)):
         result["needed_attributes"] = list(needed_attrs)
+
+    # Markdown template used to prefill a node's wiki content on creation.
+    # Always emitted (empty string when the type declares no template).
+    result["wiki_template"] = getattr(cls, "wiki_template", "") or ""
 
     return result
 

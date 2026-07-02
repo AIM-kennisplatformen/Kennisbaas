@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Y from 'yjs';
+import { useAtomValue } from 'jotai';
 import { useYjs } from '../contexts/YjsContext';
 import { loadWikiContent } from '../utils/wikiLoader';
 import { getYjsTypes } from './useYjsProvider';
+import { getWikiTemplateFromSchema, schemaLoadableAtom } from '../store/schemaAtom';
 
 function useOptionalYjsContext() {
   try {
@@ -89,6 +91,9 @@ export function useWikiYjsBinding(inputYdoc = null, inputTeamSlug = null) {
   const seedingPromiseRef = useRef(null);
   const [isSeeded, setIsSeeded] = useState(false);
 
+  const schemaResult = useAtomValue(schemaLoadableAtom);
+  const schema = schemaResult.state === 'hasData' ? schemaResult.data : null;
+
   const { wikisMap, entitiesMap } = useMemo(() => {
     if (!ydoc) {
       return {
@@ -157,16 +162,24 @@ export function useWikiYjsBinding(inputYdoc = null, inputTeamSlug = null) {
     return wikiRoot;
   }, [ydoc, wikisMap]);
 
-  const getInitialMarkdown = useCallback(async (entityId) => {
+  const getInitialMarkdown = useCallback(async (entityId, entitiesSource = null) => {
     const normalizedId = normalizeEntityId(entityId);
 
     if (!normalizedId) {
       return '';
     }
 
+    // Resolve this entity's type template up front so we can fall back to it
+    // when no wiki content exists yet (fresh/typed node). The template is the
+    // starting point authors edit; the server treats template-only content as
+    // "no wiki" so such a node still shows up as unfinished.
+    const entity = getEntityFromSource(normalizedId, entitiesSource, entitiesMap);
+    const typeName = entity?.type_name ?? entity?.data?.type_name ?? null;
+    const template = getWikiTemplateFromSchema(schema, typeName);
+
     if (!teamSlug) {
       console.warn('[useWikiYjsBinding] Cannot load wiki content without teamSlug');
-      return '';
+      return template;
     }
 
     console.log('[useWikiYjsBinding] Loading initial markdown from backend API', {
@@ -175,17 +188,20 @@ export function useWikiYjsBinding(inputYdoc = null, inputTeamSlug = null) {
     });
 
     const markdown = await loadWikiContent(normalizedId, teamSlug);
+    const resolved = markdown && markdown.trim().length > 0 ? markdown : template;
 
     console.log('[useWikiYjsBinding] Initial markdown result', {
       entityId: normalizedId,
       teamSlug,
+      typeName,
       markdownLength: markdown.length,
-      hasVisibleText: markdown.trim().length > 0,
-      preview: markdown.slice(0, 80),
+      usedTemplateFallback: !(markdown && markdown.trim().length > 0) && template.length > 0,
+      hasVisibleText: resolved.trim().length > 0,
+      preview: resolved.slice(0, 80),
     });
 
-    return markdown;
-  }, [teamSlug]);
+    return resolved;
+  }, [teamSlug, entitiesMap, schema]);
 
     const seedWikisIfEmpty = useCallback(async (entityIds = [], entitiesSource = null) => {
     if (!ydoc || !wikisMap) {

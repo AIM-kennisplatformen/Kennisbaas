@@ -7,23 +7,21 @@ import types
 
 from app.models.graph_base import (
     Arrow,
-    ArrowDescription,
-    ArrowLabelBackward,
-    ArrowLabelForward,
-    ArrowUuid,
     Concept,
-    ConceptDescription,
-    ConceptLabel,
-    ConceptUuid,
-    ConceptWikiContent,
     CreatedAt,
+    Description,
     FlippedDirection,
     GenericArrow,
+    Id,
     IsUnplaced,
+    Label,
+    LabelBackward,
+    LabelForward,
     PositionX,
     PositionY,
     UnidentifiedFlyingConcept,
     UpdatedAt,
+    WikiContent,
 )
 from app.models.registry import (
     get_all_arrow_classes,
@@ -36,9 +34,9 @@ logger = logging.getLogger(__name__)
 
 
 BASE_CONCEPT_FIELDS = {
-    "label": ConceptLabel,
-    "description": ConceptDescription,
-    "wiki_content": ConceptWikiContent,
+    "label": Label,
+    "description": Description,
+    "wiki_content": WikiContent,
     "position_x": PositionX,
     "position_y": PositionY,
     "is_unplaced": IsUnplaced,
@@ -270,9 +268,9 @@ class GraphService:
         updated_at_value = _normalize_datetime_for_typedb(updated_at) or now
 
         kwargs: dict[str, Any] = {
-            "concept_uuid": ConceptUuid(concept_uuid),
-            "label": ConceptLabel(label),
-            "description": ConceptDescription(description),
+            "concept_uuid": Id(concept_uuid),
+            "label": Label(label),
+            "description": Description(description),
             "position_x": PositionX(position_x),
             "position_y": PositionY(position_y),
             "is_unplaced": IsUnplaced(bool(is_unplaced)),
@@ -280,7 +278,7 @@ class GraphService:
             "updated_at": UpdatedAt(updated_at_value),
         }
         if wiki_content is not None:
-            kwargs["wiki_content"] = ConceptWikiContent(wiki_content)
+            kwargs["wiki_content"] = WikiContent(wiki_content)
         kwargs.update(self._wrap_attribute_values(concept_cls, extra_attributes))
 
         concept = concept_cls(**kwargs)
@@ -431,12 +429,12 @@ class GraphService:
         updated_at_value = _normalize_datetime_for_typedb(updated_at) or now
 
         arrow = GenericArrow(
-            arrow_uuid=ArrowUuid(arrow_uuid),
+            arrow_uuid=Id(arrow_uuid),
             source=source,
             target=target,
-            label_forward=ArrowLabelForward(label_forward),
-            label_backward=ArrowLabelBackward(label_backward),
-            description=ArrowDescription(description),
+            label_forward=LabelForward(label_forward),
+            label_backward=LabelBackward(label_backward),
+            description=Description(description),
             flipped_direction=FlippedDirection(bool(flipped_direction)),
             created_at=CreatedAt(created_at_value),
             updated_at=UpdatedAt(updated_at_value),
@@ -503,9 +501,9 @@ class GraphService:
             return None
 
         field_map: dict[str, type] = {
-            "label_forward": ArrowLabelForward,
-            "label_backward": ArrowLabelBackward,
-            "description": ArrowDescription,
+            "label_forward": LabelForward,
+            "label_backward": LabelBackward,
+            "description": Description,
             "flipped_direction": FlippedDirection,
         }
 
@@ -708,7 +706,7 @@ class GraphService:
         if concept is None:
             return False
 
-        concept.wiki_content = ConceptWikiContent(wiki_content)
+        concept.wiki_content = WikiContent(wiki_content)
         concept.updated_at = UpdatedAt(_utc_now())
         type(concept).manager(self.db).update(concept)
         return True
@@ -749,7 +747,7 @@ class GraphService:
 
     def _get_concept_entity(self, concept_uuid: str) -> Concept | None:
         for concept_cls in get_all_concept_classes(self.schema_name):
-            concept = concept_cls.manager(self.db).filter(concept_uuid=ConceptUuid(concept_uuid)).first()
+            concept = concept_cls.manager(self.db).filter(concept_uuid=Id(concept_uuid)).first()
             if concept is not None:
                 return concept
         return None
@@ -763,7 +761,7 @@ class GraphService:
                 arrow_uuid,
             )
             try:
-                arrow = arrow_cls.manager(self.db).filter(arrow_uuid=ArrowUuid(arrow_uuid)).first()
+                arrow = arrow_cls.manager(self.db).filter(arrow_uuid=Id(arrow_uuid)).first()
             except Exception:
                 logger.exception(
                     "GraphService._get_arrow_entity: filter().first() failed for arrow class=%s arrow_uuid=%s",

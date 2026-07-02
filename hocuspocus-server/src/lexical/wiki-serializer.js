@@ -248,6 +248,40 @@ export function markdownHasVisibleText(markdown) {
 }
 
 /**
+ * Normalize markdown for whitespace-insensitive equality comparison:
+ * collapse every run of whitespace to a single space and trim.
+ *
+ * @param {string | null | undefined} markdown
+ * @returns {string}
+ */
+export function normalizeMarkdown(markdown) {
+  if (!markdown || typeof markdown !== 'string') {
+    return '';
+  }
+  return markdown.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Returns `true` if the given markdown is equal to `template` after
+ * normalizing whitespace. A non-empty template that still matches the wiki
+ * content means the user has not written anything real yet, so the node
+ * should be treated as "does not have a wiki article yet".
+ *
+ * Returns `false` when `template` is empty/absent (nothing to match against).
+ *
+ * @param {string | null | undefined} markdown
+ * @param {string | null | undefined} template
+ * @returns {boolean}
+ */
+export function markdownEqualsTemplate(markdown, template) {
+  const normalizedTemplate = normalizeMarkdown(template);
+  if (normalizedTemplate.length === 0) {
+    return false;
+  }
+  return normalizeMarkdown(markdown) === normalizedTemplate;
+}
+
+/**
  * Returns `true` if the wiki root in the given Y.Doc contains visible text.
  *
  * Safe to call at any time — never creates a missing root as a side effect.

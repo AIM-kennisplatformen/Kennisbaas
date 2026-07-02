@@ -9,8 +9,10 @@ import {
   createTypeDBSyncExtension,
   extractGraphFromYDoc,
   fetchGraphFromBackend,
+  fetchTeamConceptTemplates,
   graphHasData,
   getTeamSlug,
+  makeTemplateResolver,
   persistGraphToBackend,
   persistWikiToBackend,
   populateYDocFromGraph,
@@ -498,7 +500,8 @@ const healthServer = http.createServer(async (request, response) => {
         return;
       }
 
-      populateYDocFromGraph(doc, graph.concepts, graph.arrows);
+      const templates = await fetchTeamConceptTemplates(teamSlug);
+      populateYDocFromGraph(doc, graph.concepts, graph.arrows, makeTemplateResolver(templates));
 
       console.log(
         `[RELOAD] Applied structured graph from backend → ${graph.concepts.length} entities, ${graph.arrows.length} edges for ${docName}`,
