@@ -7,8 +7,27 @@ export const AUTH_SCHEMA_STORAGE_KEY = 'kg.auth.schemaName';
 // survives a tab reload (AC-4), distinct from the per-tab team token above.
 export const USER_TOKEN_STORAGE_KEY = 'kg.auth.userToken';
 
+// Last knowledgebase the user entered (issue #44, AC-6 default destination).
+export const LAST_KB_STORAGE_KEY = 'kg.kb.lastSlug';
+
 function isBrowser() {
   return typeof window !== 'undefined';
+}
+
+/** Record the last knowledgebase the user entered (AC-6 default destination). */
+export function setLastKnowledgebaseSlug(slug) {
+  if (!isBrowser() || !slug) {
+    return;
+  }
+  window.localStorage.setItem(LAST_KB_STORAGE_KEY, slug);
+}
+
+/** Read the last knowledgebase the user entered, or null. */
+export function getLastKnowledgebaseSlug() {
+  if (!isBrowser()) {
+    return null;
+  }
+  return window.localStorage.getItem(LAST_KB_STORAGE_KEY);
 }
 
 export function decodeJwtPayload(token) {

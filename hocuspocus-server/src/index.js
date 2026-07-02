@@ -516,6 +516,39 @@ const healthServer = http.createServer(async (request, response) => {
     return;
   }
 
+  // POST /unload/<documentName> — evict a room/document from memory (issue #44,
+  // AC-7). Called by the backend when a knowledgebase is deleted so the live
+  // Y.js room is cleaned up alongside its TypeDB database. Idempotent: a room
+  // that is not loaded is treated as already-cleaned.
+  const unloadMatch = request.url?.match(/^\/unload\/([^?]+)$/);
+  if (unloadMatch && request.method === 'POST') {
+    const docName = decodeURIComponent(unloadMatch[1]);
+    try {
+      const doc = server.documents.get(docName);
+      if (!doc) {
+        writeJson(response, 200, { status: 'ok', unloaded: false, docName });
+        return;
+      }
+      // Prefer the Hocuspocus document-unload API when available; fall back to
+      // removing it from the in-memory map so it is no longer served.
+      if (typeof server.documents.delete === 'function') {
+        server.documents.delete(docName);
+      }
+      if (doc && typeof doc.destroy === 'function') {
+        try {
+          doc.destroy();
+        } catch {
+          /* best-effort */
+        }
+      }
+      console.log(`[UNLOAD] Evicted room ${docName} (knowledgebase deleted)`);
+      writeJson(response, 200, { status: 'ok', unloaded: true, docName });
+    } catch (err) {
+      writeJson(response, 500, { error: err.message });
+    }
+    return;
+  }
+
   response.writeHead(404, { 'content-type': 'text/plain' });
   response.end('Not Found');
 });

@@ -1,0 +1,518 @@
+"""TypeDB-backed knowledgebase service (issue #44 / story 036).
+
+A *knowledgebase* (KB) is the top-level container: it owns its own TypeDB graph
+database and (later) its Y.js room. This service persists ``Knowledgebase``
+entities in the shared registry database (alongside ``User``/``Team``) and
+provisions/tears down the KB's backing graph database.
+
+It mirrors the structure of :class:`TeamMembershipService`: a module-level
+singleton, per-operation short-lived ``Database`` connections, an in-process
+lock around writes, and ensure-on-use of the schema.
+
+Phase 1 (this file) covers admin CRUD: create (with a backing graph DB),
+rename, delete (dropping the backing graph DB), and list. Team↔KB assignment
+and access resolution land in Phase 2.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from threading import Lock
+
+from type_bridge import Database
+
+from app.config import get_settings
+from app.models.registry import require_schema_definition
+from app.models.registry import register_schema
+from app.models.registry_schema import (
+    AssignmentId,
+    Knowledgebase,
+    KnowledgebaseId,
+    KnowledgebaseName,
+    KnowledgebaseSchemaName,
+    KnowledgebaseSlug,
+    Membership,
+    Team,
+    TeamId,
+    TeamKnowledgebaseAssignment,
+    TeamName,
+    User,
+    UserId,
+    register_registry_schema,
+)
+from app.services.typedb import typedb_service
+from app.utils.auth import normalize_team_slug
+from app.utils.identifiers import (
+    new_assignment_id,
+    new_knowledgebase_id,
+    new_team_id,
+)
+
+
+# ── Records ──────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class KnowledgebaseRecord:
+    kb_id: str
+    name: str
+    slug: str
+    schema_name: str
+
+    def to_public_dict(self) -> dict[str, object]:
+        return {
+            "kb_id": self.kb_id,
+            "name": self.name,
+            "slug": self.slug,
+            "schema_name": self.schema_name,
+        }
+
+
+@dataclass(frozen=True)
+class AssignedTeamRecord:
+    team_id: str
+    name: str
+
+    def to_public_dict(self) -> dict[str, object]:
+        return {"team_id": self.team_id, "name": self.name}
+
+
+# ── Errors ───────────────────────────────────────────────────────
+
+
+class KnowledgebaseNotFoundError(LookupError):
+    """Raised when a knowledgebase cannot be located by id."""
+
+
+class DuplicateKnowledgebaseSlugError(ValueError):
+    """Raised when a knowledgebase slug collides with an existing one."""
+
+
+class KnowledgebaseError(ValueError):
+    """Raised for invalid knowledgebase operations (bad name/schema)."""
+
+
+class TeamNotFoundError(LookupError):
+    """Raised when a team cannot be located by id for assignment."""
+
+
+class KnowledgebaseService:
+    def __init__(self) -> None:
+        self._lock = Lock()
+
+    # ── Connection helpers ───────────────────────────────────────
+
+    def _address(self) -> str:
+        return f"{typedb_service.config.host}:{typedb_service.config.port}"
+
+    def _db_name(self) -> str:
+        return get_settings().registry_database_name
+
+    def ensure_registry(self) -> None:
+        db_name = typedb_service.ensure_named_database(self._db_name())
+        with Database(address=self._address(), database=db_name) as db:
+            register_registry_schema(db)
+
+    def _open(self) -> Database:
+        return Database(address=self._address(), database=self._db_name())
+
+    # ── Serialization ────────────────────────────────────────────
+
+    @staticmethod
+    def _record(kb: Knowledgebase) -> KnowledgebaseRecord:
+        return KnowledgebaseRecord(
+            kb_id=kb.kb_id.value,
+            name=kb.name.value,
+            slug=kb.slug.value,
+            schema_name=kb.schema_name.value,
+        )
+
+    # ── Low-level fetch helpers ──────────────────────────────────
+
+    @staticmethod
+    def _get_kb(db, kb_id: str) -> Knowledgebase | None:
+        return Knowledgebase.manager(db).filter(kb_id=KnowledgebaseId(kb_id)).first()
+
+    @staticmethod
+    def _get_kb_by_slug(db, slug: str) -> Knowledgebase | None:
+        return Knowledgebase.manager(db).filter(slug=KnowledgebaseSlug(slug)).first()
+
+    @classmethod
+    def _slug_exists(cls, db, slug: str) -> bool:
+        return cls._get_kb_by_slug(db, slug) is not None
+
+    @classmethod
+    def _unique_slug(cls, db, base: str) -> str:
+        """Return ``base`` (or a ``-2``/``-3``… suffixed variant) not yet taken."""
+
+        if not cls._slug_exists(db, base):
+            return base
+        n = 2
+        while cls._slug_exists(db, f"{base}-{n}"):
+            n += 1
+        return f"{base}-{n}"
+
+    # ── Provisioning ─────────────────────────────────────────────
+
+    def _provision_graph_db(self, slug: str, schema_name: str) -> None:
+        """Ensure the KB's backing graph database exists and has its schema."""
+
+        db_name = typedb_service.ensure_database(slug)
+        with Database(address=self._address(), database=db_name) as db:
+            register_schema(db, schema_name)
+
+    # ── CRUD ─────────────────────────────────────────────────────
+
+    def create_kb(self, name: str, schema_name: str) -> KnowledgebaseRecord:
+        """Create a knowledgebase and provision its backing graph DB (AC-1)."""
+
+        clean_name = (name or "").strip()
+        if not clean_name:
+            raise KnowledgebaseError("Knowledgebase name is required.")
+
+        # Validate the domain schema up front so a bad schema fails fast before
+        # any database is created.
+        try:
+            definition = require_schema_definition(schema_name)
+        except ValueError as exc:
+            raise KnowledgebaseError(str(exc)) from exc
+        clean_schema = definition.schema_name
+
+        base_slug = normalize_team_slug(clean_name) or "kb"
+
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                slug = self._unique_slug(db, base_slug)
+                kb = Knowledgebase(
+                    kb_id=KnowledgebaseId(new_knowledgebase_id()),
+                    name=KnowledgebaseName(clean_name),
+                    slug=KnowledgebaseSlug(slug),
+                    schema_name=KnowledgebaseSchemaName(clean_schema),
+                )
+                Knowledgebase.manager(db).put(kb)
+                record = self._record(kb)
+
+            # Provision the backing graph DB outside the registry connection but
+            # inside the write lock so concurrent creates don't race the slug.
+            self._provision_graph_db(record.slug, record.schema_name)
+            return record
+
+    def rename_kb(self, kb_id: str, name: str) -> KnowledgebaseRecord:
+        """Rename a knowledgebase's display name (AC-1/AC-8).
+
+        The slug (and therefore the backing DB + room) is kept STABLE so live
+        sessions and stored data are not orphaned; only the human-readable name
+        changes.
+        """
+
+        clean_name = (name or "").strip()
+        if not clean_name:
+            raise KnowledgebaseError("Knowledgebase name is required.")
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                kb = self._get_kb(db, kb_id)
+                if kb is None:
+                    raise KnowledgebaseNotFoundError(
+                        f"Knowledgebase '{kb_id}' was not found."
+                    )
+                kb.name = KnowledgebaseName(clean_name)
+                Knowledgebase.manager(db).update(kb)
+                refreshed = self._get_kb(db, kb_id)
+                return self._record(refreshed)  # type: ignore[arg-type]
+
+    def delete_kb(self, kb_id: str) -> None:
+        """Delete a knowledgebase, drop its graph DB, evict its room (AC-1/AC-7)."""
+
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                kb = self._get_kb(db, kb_id)
+                if kb is None:
+                    raise KnowledgebaseNotFoundError(
+                        f"Knowledgebase '{kb_id}' was not found."
+                    )
+                slug = kb.slug.value
+                # Cascade: remove any team↔KB assignments first.
+                for a in self._assignments_for_kb(db, kb):
+                    TeamKnowledgebaseAssignment.manager(db).delete(a)
+                Knowledgebase.manager(db).delete(kb)
+
+            # Drop the backing graph database (AC-7).
+            typedb_service.drop_database(typedb_service.config.database_name(slug))
+
+        # Best-effort: evict the live Y.js room from Hocuspocus so a deleted KB
+        # leaves no live session behind (AC-7). Never fail the delete on this.
+        self._unload_room(slug)
+
+    @staticmethod
+    def _unload_room(slug: str) -> None:
+        """Ask Hocuspocus to evict the KB's Y.js room (best-effort, AC-7)."""
+
+        import urllib.error
+        import urllib.request
+
+        base = get_settings().hocuspocus_control_url.rstrip("/")
+        # KB rooms are named ``kb-<slug>``; also unload the legacy ``team-<slug>``
+        # room name so a migrated container's live session is cleaned up too.
+        for room in (f"kb-{slug}", f"team-{slug}"):
+            url = f"{base}/unload/{room}"
+            try:
+                request = urllib.request.Request(url, method="POST", data=b"")
+                with urllib.request.urlopen(request, timeout=3) as resp:  # noqa: S310
+                    resp.read()
+            except (urllib.error.URLError, OSError, ValueError):
+                # Hocuspocus may be down or the room never loaded — that's fine.
+                continue
+
+    # ── Reads ────────────────────────────────────────────────────
+
+    def list_kbs(self) -> list[KnowledgebaseRecord]:
+        """All knowledgebases (admin view)."""
+
+        self.ensure_registry()
+        with self._open() as db:
+            return [self._record(kb) for kb in Knowledgebase.manager(db).all()]
+
+    def get_kb(self, kb_id: str) -> KnowledgebaseRecord | None:
+        self.ensure_registry()
+        with self._open() as db:
+            kb = self._get_kb(db, kb_id)
+            return self._record(kb) if kb is not None else None
+
+    def get_kb_by_slug(self, slug: str) -> KnowledgebaseRecord | None:
+        self.ensure_registry()
+        with self._open() as db:
+            kb = self._get_kb_by_slug(db, slug)
+            return self._record(kb) if kb is not None else None
+
+    # ── Team↔KB assignment (Phase 2, AC-2/AC-5) ──────────────────
+
+    @staticmethod
+    def _get_team(db, team_id: str) -> Team | None:
+        return Team.manager(db).filter(team_id=TeamId(team_id)).first()
+
+    @staticmethod
+    def _get_user(db, user_id: str) -> User | None:
+        return User.manager(db).filter(user_id=UserId(user_id)).first()
+
+    @staticmethod
+    def _assignments_for_kb(db, kb: Knowledgebase) -> list[TeamKnowledgebaseAssignment]:
+        return TeamKnowledgebaseAssignment.manager(db).filter(knowledgebase=kb).all()
+
+    @classmethod
+    def _assignment(
+        cls, db, kb: Knowledgebase, team: Team
+    ) -> TeamKnowledgebaseAssignment | None:
+        return (
+            TeamKnowledgebaseAssignment.manager(db)
+            .filter(knowledgebase=kb, team=team)
+            .first()
+        )
+
+    @staticmethod
+    def _teams_for_user(db, user: User) -> list[Team]:
+        memberships = Membership.manager(db).filter(member=user).all()
+        return [m.team for m in memberships if m.team is not None]
+
+    def assign_team(self, kb_id: str, team_id: str) -> AssignedTeamRecord:
+        """Assign a team to a knowledgebase (idempotent) (AC-2)."""
+
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                kb = self._get_kb(db, kb_id)
+                if kb is None:
+                    raise KnowledgebaseNotFoundError(
+                        f"Knowledgebase '{kb_id}' was not found."
+                    )
+                team = self._get_team(db, team_id)
+                if team is None:
+                    raise TeamNotFoundError(f"Team '{team_id}' was not found.")
+
+                existing = self._assignment(db, kb, team)
+                if existing is None:
+                    assignment = TeamKnowledgebaseAssignment(
+                        team=team,
+                        knowledgebase=kb,
+                        assignment_id=AssignmentId(new_assignment_id()),
+                    )
+                    TeamKnowledgebaseAssignment.manager(db).put(assignment)
+                return AssignedTeamRecord(team_id=team.team_id.value, name=team.name.value)
+
+    def unassign_team(self, kb_id: str, team_id: str) -> None:
+        """Remove a team's assignment from a knowledgebase (AC-2). Idempotent."""
+
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                kb = self._get_kb(db, kb_id)
+                if kb is None:
+                    raise KnowledgebaseNotFoundError(
+                        f"Knowledgebase '{kb_id}' was not found."
+                    )
+                team = self._get_team(db, team_id)
+                if team is None:
+                    raise TeamNotFoundError(f"Team '{team_id}' was not found.")
+                assignment = self._assignment(db, kb, team)
+                if assignment is not None:
+                    TeamKnowledgebaseAssignment.manager(db).delete(assignment)
+
+    def teams_for_kb(self, kb_id: str) -> list[AssignedTeamRecord]:
+        """Teams assigned to a knowledgebase (AC-2)."""
+
+        self.ensure_registry()
+        with self._open() as db:
+            kb = self._get_kb(db, kb_id)
+            if kb is None:
+                raise KnowledgebaseNotFoundError(
+                    f"Knowledgebase '{kb_id}' was not found."
+                )
+            records: list[AssignedTeamRecord] = []
+            for a in self._assignments_for_kb(db, kb):
+                if a.team is not None:
+                    records.append(
+                        AssignedTeamRecord(
+                            team_id=a.team.team_id.value, name=a.team.name.value
+                        )
+                    )
+            return records
+
+    def kbs_for_user(self, user_id: str) -> list[KnowledgebaseRecord]:
+        """Knowledgebases the user can access via an assigned team (AC-5).
+
+        The user's teams → their KB assignments → the distinct KBs. An admin
+        override (see the router) is handled at the API layer.
+        """
+
+        self.ensure_registry()
+        with self._open() as db:
+            user = self._get_user(db, user_id)
+            if user is None:
+                return []
+            teams = self._teams_for_user(db, user)
+            seen: set[str] = set()
+            records: list[KnowledgebaseRecord] = []
+            for team in teams:
+                assignments = (
+                    TeamKnowledgebaseAssignment.manager(db).filter(team=team).all()
+                )
+                for a in assignments:
+                    kb = a.knowledgebase
+                    if kb is None:
+                        continue
+                    kb_id = kb.kb_id.value
+                    if kb_id in seen:
+                        continue
+                    seen.add(kb_id)
+                    records.append(self._record(kb))
+            return records
+
+    def eligible_teams_for_user_in_kb(
+        self, user_id: str, kb_id: str
+    ) -> list[AssignedTeamRecord]:
+        """The user's teams that are assigned to the given KB (AC-3 setup).
+
+        These are the teams the user may enter the KB *as*.
+        """
+
+        self.ensure_registry()
+        with self._open() as db:
+            kb = self._get_kb(db, kb_id)
+            if kb is None:
+                raise KnowledgebaseNotFoundError(
+                    f"Knowledgebase '{kb_id}' was not found."
+                )
+            user = self._get_user(db, user_id)
+            if user is None:
+                return []
+            user_team_ids = {t.team_id.value for t in self._teams_for_user(db, user)}
+            records: list[AssignedTeamRecord] = []
+            for a in self._assignments_for_kb(db, kb):
+                team = a.team
+                if team is None:
+                    continue
+                if team.team_id.value in user_team_ids:
+                    records.append(
+                        AssignedTeamRecord(
+                            team_id=team.team_id.value, name=team.name.value
+                        )
+                    )
+            return records
+
+    def user_can_access_kb(self, user_id: str, kb_id: str) -> bool:
+        """True if the user has at least one team assigned to the KB (AC-4)."""
+
+        return len(self.eligible_teams_for_user_in_kb(user_id, kb_id)) > 0
+
+    # ── Migration from the legacy "team == DB/room" model (AC-9) ──
+
+    def migrate_legacy_team_containers(
+        self, legacy_teams: list[tuple[str, str]]
+    ) -> dict[str, int]:
+        """Reconcile legacy ``(team_slug, schema_name)`` containers into KBs.
+
+        For each legacy container this creates (idempotently):
+
+        * a ``Knowledgebase`` whose slug **equals** the old team slug — so its
+          backing graph DB (``{slug}_kb``) is the *same* database the legacy
+          team already used; no graph/wiki data is moved or lost;
+        * a global ``Team`` named after the slug (so existing users of that
+          container retain a team to enter as); and
+        * a ``TeamKnowledgebaseAssignment`` linking them.
+
+        Returns counts of what was created. Safe to run repeatedly.
+        """
+
+        self.ensure_registry()
+        created = {"knowledgebases": 0, "teams": 0, "assignments": 0}
+
+        with self._lock:
+            for raw_slug, raw_schema in legacy_teams:
+                slug = normalize_team_slug(raw_slug)
+                if not slug:
+                    continue
+                try:
+                    definition = require_schema_definition(raw_schema)
+                except ValueError:
+                    # Skip containers whose schema is unknown to this build.
+                    continue
+                schema_name = definition.schema_name
+
+                with self._open() as db:
+                    kb = self._get_kb_by_slug(db, slug)
+                    if kb is None:
+                        kb = Knowledgebase(
+                            kb_id=KnowledgebaseId(new_knowledgebase_id()),
+                            name=KnowledgebaseName(slug),
+                            slug=KnowledgebaseSlug(slug),
+                            schema_name=KnowledgebaseSchemaName(schema_name),
+                        )
+                        Knowledgebase.manager(db).put(kb)
+                        created["knowledgebases"] += 1
+
+                    # A global team named after the slug (idempotent by name).
+                    team = Team.manager(db).filter(name=TeamName(slug)).first()
+                    if team is None:
+                        team = Team(team_id=TeamId(new_team_id()), name=TeamName(slug))
+                        Team.manager(db).put(team)
+                        created["teams"] += 1
+
+                    if self._assignment(db, kb, team) is None:
+                        assignment = TeamKnowledgebaseAssignment(
+                            team=team,
+                            knowledgebase=kb,
+                            assignment_id=AssignmentId(new_assignment_id()),
+                        )
+                        TeamKnowledgebaseAssignment.manager(db).put(assignment)
+                        created["assignments"] += 1
+
+                # Ensure the backing graph DB + schema exist (idempotent). The DB
+                # name matches the legacy team's, so existing data is preserved.
+                self._provision_graph_db(slug, schema_name)
+
+        return created
+
+
+knowledgebase_service = KnowledgebaseService()

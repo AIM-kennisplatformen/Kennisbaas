@@ -92,6 +92,34 @@ class TeamName(String):
     """Human-readable team name."""
 
 
+# ── Knowledgebase attributes ─────────────────────
+
+
+class KnowledgebaseId(String):
+    """UUIDv7 canonical identity for a knowledgebase."""
+
+
+class KnowledgebaseName(String):
+    """Human-readable knowledgebase name."""
+
+
+class KnowledgebaseSlug(String):
+    """URL/room/DB-safe identifier for a knowledgebase (unique).
+
+    Drives the KB's TypeDB graph database name (``{slug}_kb``) and its Y.js room
+    (``kb-{slug}``). Kept stable across renames where possible so live sessions
+    and stored data are not orphaned (AC-8).
+    """
+
+
+class KnowledgebaseSchemaName(String):
+    """Domain schema (e.g. ``music``, ``culinary``) applied to the KB's graph DB."""
+
+
+class AssignmentId(String):
+    """UUIDv7 canonical identity for a team↔knowledgebase assignment relation."""
+
+
 # ── Membership attributes ────────────────────────────────────────
 
 
@@ -161,6 +189,24 @@ class Team(Entity):
     name: TeamName
 
 
+class Knowledgebase(Entity):
+    """A knowledgebase: the top-level container (issue #44 / story 036).
+
+    Each knowledgebase owns its own TypeDB graph database and Y.js room. Global
+    teams are assigned to knowledgebases (story 036 / Phase 2) and a user enters
+    a KB as one of their assigned teams. This entity lives in the shared registry
+    database alongside ``User``/``Team``; it does *not* hold graph content, only
+    the container's identity + domain schema.
+    """
+
+    flags = TypeFlags(name="knowledgebase")
+
+    kb_id: KnowledgebaseId = Flag(Key)
+    name: KnowledgebaseName
+    slug: KnowledgebaseSlug = Flag(Unique)
+    schema_name: KnowledgebaseSchemaName
+
+
 # ── Relations ────────────────────────────────────────────────────
 
 
@@ -204,6 +250,23 @@ class Invitation(Relation):
     expires_at_epoch: ExpiresAtEpoch = ExpiresAtEpoch(0)
 
 
+class TeamKnowledgebaseAssignment(Relation):
+    """Assigns a global ``Team`` to a ``Knowledgebase`` (issue #44 / story 036).
+
+    A team may be assigned to many knowledgebases and a knowledgebase may have
+    many assigned teams. Both role players are always present; assignment is a
+    plain create/delete (no in-place role-player mutation), so the type-bridge
+    ``update`` limitation does not apply here.
+    """
+
+    flags = TypeFlags(name="team_knowledgebase_assignment")
+
+    team: Role[Team] = Role("team", Team)
+    knowledgebase: Role[Knowledgebase] = Role("knowledgebase", Knowledgebase)
+
+    assignment_id: AssignmentId = Flag(Key)
+
+
 def register_registry_schema(db) -> SchemaManager:
     """Register and sync the full registry schema (idempotent).
 
@@ -211,6 +274,13 @@ def register_registry_schema(db) -> SchemaManager:
     """
 
     schema = SchemaManager(db)
-    schema.register(User, Team, Membership, Invitation)
+    schema.register(
+        User,
+        Team,
+        Knowledgebase,
+        Membership,
+        Invitation,
+        TeamKnowledgebaseAssignment,
+    )
     schema.sync_schema(skip_if_exists=True)
     return schema

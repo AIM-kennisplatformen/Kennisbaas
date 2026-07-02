@@ -63,3 +63,15 @@ def new_invitation_id() -> str:
     """Canonical string id for an ``Invitation`` record (UUIDv7)."""
 
     return str(uuid7())
+
+
+def new_knowledgebase_id() -> str:
+    """Canonical string id for a ``Knowledgebase`` record (UUIDv7)."""
+
+    return str(uuid7())
+
+
+def new_assignment_id() -> str:
+    """Canonical string id for a ``TeamKnowledgebaseAssignment`` relation (UUIDv7)."""
+
+    return str(uuid7())

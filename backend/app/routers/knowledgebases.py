@@ -1,0 +1,289 @@
+"""Knowledgebases + team-assignment API (issue #44 / story 036).
+
+Mounted at ``/registry/knowledgebases`` — a *different* prefix from both the
+#43 ``/registry/teams`` API and the legacy slug-based ``/teams/{slug}/...``
+graph/document path, so the three never collide.
+
+Phase 1 (this file) exposes admin CRUD for knowledgebases: create (which
+provisions a backing graph DB), rename, delete (which drops the backing DB), and
+a list. Creating/renaming/deleting require the global admin flag (AC-1); listing
+requires only an authenticated user (Phase 2 will filter the list to the KBs a
+user can access, AC-5).
+"""
+
+from __future__ import annotations
+
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel
+
+from app.config import get_settings
+from app.services.knowledgebase import (
+    DuplicateKnowledgebaseSlugError,
+    KnowledgebaseError,
+    KnowledgebaseNotFoundError,
+    TeamNotFoundError,
+    knowledgebase_service,
+)
+from app.services.team_registry import team_registry_service
+from app.services.user_registry import UserRecord
+from app.utils.deps import get_current_user, require_admin
+
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+
+# ── Schemas ──────────────────────────────────────────────────────
+
+
+class KnowledgebaseResponse(BaseModel):
+    kb_id: str
+    name: str
+    slug: str
+    schema_name: str
+
+
+class CreateKnowledgebaseRequest(BaseModel):
+    name: str
+    schema_name: str
+
+
+class RenameKnowledgebaseRequest(BaseModel):
+    name: str
+
+
+class AssignedTeamResponse(BaseModel):
+    team_id: str
+    name: str
+
+
+class AssignTeamRequest(BaseModel):
+    team_id: str
+
+
+# ── Endpoints ────────────────────────────────────────────────────
+
+
+@router.get("", response_model=list[KnowledgebaseResponse])
+async def list_knowledgebases(
+    current_user: UserRecord = Depends(get_current_user),
+) -> list[KnowledgebaseResponse]:
+    """List knowledgebases the caller can access (AC-5).
+
+    Admins see every knowledgebase (admin override). Non-admins see exactly the
+    knowledgebases for which they have an eligible (assigned) team.
+    """
+
+    if current_user.is_admin:
+        records = await run_in_threadpool(knowledgebase_service.list_kbs)
+    else:
+        records = await run_in_threadpool(
+            knowledgebase_service.kbs_for_user, current_user.user_id
+        )
+    return [KnowledgebaseResponse(**r.to_public_dict()) for r in records]
+
+
+@router.post("", response_model=KnowledgebaseResponse, status_code=status.HTTP_201_CREATED)
+async def create_knowledgebase(
+    body: CreateKnowledgebaseRequest,
+    _admin: UserRecord = Depends(require_admin),
+) -> KnowledgebaseResponse:
+    """Create a knowledgebase and provision its backing graph DB (AC-1)."""
+
+    try:
+        record = await run_in_threadpool(
+            knowledgebase_service.create_kb, body.name, body.schema_name
+        )
+    except DuplicateKnowledgebaseSlugError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except KnowledgebaseError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    return KnowledgebaseResponse(**record.to_public_dict())
+
+
+@router.patch("/{kb_id}", response_model=KnowledgebaseResponse)
+async def rename_knowledgebase(
+    kb_id: str,
+    body: RenameKnowledgebaseRequest,
+    _admin: UserRecord = Depends(require_admin),
+) -> KnowledgebaseResponse:
+    """Rename a knowledgebase (AC-1/AC-8)."""
+
+    try:
+        record = await run_in_threadpool(
+            knowledgebase_service.rename_kb, kb_id, body.name
+        )
+    except KnowledgebaseNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except KnowledgebaseError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    return KnowledgebaseResponse(**record.to_public_dict())
+
+
+@router.delete("/{kb_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_knowledgebase(
+    kb_id: str,
+    _admin: UserRecord = Depends(require_admin),
+) -> Response:
+    """Delete a knowledgebase and drop its backing graph DB (AC-1/AC-7)."""
+
+    try:
+        await run_in_threadpool(knowledgebase_service.delete_kb, kb_id)
+    except KnowledgebaseNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ── Team↔KB assignment (Phase 2, AC-2/AC-5) ──────────────────────
+
+
+@router.get("/{kb_id}/teams", response_model=list[AssignedTeamResponse])
+async def list_assigned_teams(
+    kb_id: str,
+    _current_user: UserRecord = Depends(get_current_user),
+) -> list[AssignedTeamResponse]:
+    """List the teams assigned to a knowledgebase (AC-2)."""
+
+    try:
+        records = await run_in_threadpool(knowledgebase_service.teams_for_kb, kb_id)
+    except KnowledgebaseNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return [AssignedTeamResponse(**r.to_public_dict()) for r in records]
+
+
+@router.post(
+    "/{kb_id}/teams",
+    response_model=AssignedTeamResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def assign_team(
+    kb_id: str,
+    body: AssignTeamRequest,
+    _admin: UserRecord = Depends(require_admin),
+) -> AssignedTeamResponse:
+    """Assign a global team to a knowledgebase (AC-2)."""
+
+    try:
+        record = await run_in_threadpool(
+            knowledgebase_service.assign_team, kb_id, body.team_id
+        )
+    except KnowledgebaseNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except TeamNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return AssignedTeamResponse(**record.to_public_dict())
+
+
+@router.delete("/{kb_id}/teams/{team_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def unassign_team(
+    kb_id: str,
+    team_id: str,
+    _admin: UserRecord = Depends(require_admin),
+) -> Response:
+    """Remove a team's assignment from a knowledgebase (AC-2)."""
+
+    try:
+        await run_in_threadpool(knowledgebase_service.unassign_team, kb_id, team_id)
+    except KnowledgebaseNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except TeamNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{kb_id}/eligible-teams", response_model=list[AssignedTeamResponse])
+async def list_eligible_teams(
+    kb_id: str,
+    current_user: UserRecord = Depends(get_current_user),
+) -> list[AssignedTeamResponse]:
+    """List the caller's teams that are assigned to the KB (AC-3 setup).
+
+    These are the teams the user may enter the knowledgebase *as*. Admins get
+    every assigned team (admin override, AC-10).
+    """
+
+    try:
+        if current_user.is_admin:
+            records = await run_in_threadpool(knowledgebase_service.teams_for_kb, kb_id)
+        else:
+            records = await run_in_threadpool(
+                knowledgebase_service.eligible_teams_for_user_in_kb,
+                current_user.user_id,
+                kb_id,
+            )
+    except KnowledgebaseNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return [AssignedTeamResponse(**r.to_public_dict()) for r in records]
+
+
+# ── Migration from the legacy "team == DB/room" model (Phase 4, AC-9) ──
+
+
+class MigrateLegacyResponse(BaseModel):
+    knowledgebases: int
+    teams: int
+    assignments: int
+
+
+@router.post("/migrate-legacy", response_model=MigrateLegacyResponse)
+async def migrate_legacy(
+    _admin: UserRecord = Depends(require_admin),
+) -> MigrateLegacyResponse:
+    """Migrate legacy team containers into knowledgebases + teams + assignments.
+
+    Reset-and-reseed migration (AC-9): each legacy ``(team_slug, schema_name)``
+    container in the on-disk registry becomes a knowledgebase whose slug — and
+    therefore its backing graph DB — matches the old team's, so no graph/wiki
+    data is lost. A global team + assignment are created so existing users
+    retain access. Idempotent. Admin-only.
+    """
+
+    legacy = [
+        (t.team_slug, t.schema_name)
+        for t in await run_in_threadpool(team_registry_service.list_all)
+    ]
+    created = await run_in_threadpool(
+        knowledgebase_service.migrate_legacy_team_containers, legacy
+    )
+    return MigrateLegacyResponse(**created)
+
+
+# ── Test-only helpers (E2E) ──────────────────────────────────────
+
+
+class CreateLegacyTeamRequest(BaseModel):
+    team_slug: str
+    schema_name: str
+
+
+@router.post("/test-create-legacy-team", status_code=status.HTTP_201_CREATED)
+async def test_create_legacy_team(
+    body: CreateLegacyTeamRequest,
+    _admin: UserRecord = Depends(require_admin),
+) -> dict[str, str]:
+    """Register a legacy team container in the on-disk registry (E2E only).
+
+    Guarded by ``Settings.allow_test_reset`` — 404 unless explicitly enabled.
+    Lets the migration scenario set up a pre-existing legacy container.
+    """
+
+    if not get_settings().allow_test_reset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    try:
+        record = await run_in_threadpool(
+            team_registry_service.ensure_team, body.team_slug, body.schema_name
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    return {"team_slug": record.team_slug, "schema_name": record.schema_name}

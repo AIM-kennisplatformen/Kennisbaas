@@ -140,6 +140,96 @@ def decode_user_access_token(token: str) -> dict[str, object]:
     }
 
 
+# ── Knowledgebase room/entry tokens (issue #44 / story 036) ──────
+#
+# The KB room token folds the user's identity together with the knowledgebase
+# and the team they entered as, so the Y.js room gate (/auth/verify) and the
+# graph API can enforce membership → KB-assignment server-side (AC-4) without a
+# second lookup. It supersedes the legacy team/document token for KB rooms.
+
+KB_TOKEN_TYPE = "kb"
+
+
+def create_kb_access_token(
+    *,
+    user_id: str,
+    email: str,
+    name: str,
+    is_admin: bool,
+    kb_slug: str,
+    schema_name: str,
+    team_id: str | None,
+    is_admin_context: bool = False,
+) -> str:
+    """Issue a KB room/entry token.
+
+    ``team_id`` is the team the user entered as; it is ``None`` for an admin
+    context (AC-10). ``is_admin_context`` records that entry was granted via the
+    global-admin override rather than a real membership.
+    """
+
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(days=settings.jwt_expiration_days)
+
+    payload = {
+        "sub": user_id,
+        "email": email,
+        "name": name,
+        "is_admin": bool(is_admin),
+        "token_type": KB_TOKEN_TYPE,
+        "kb_slug": kb_slug,
+        "schema_name": schema_name,
+        "team_id": team_id,
+        "is_admin_context": bool(is_admin_context),
+        "iat": int(now.timestamp()),
+        "exp": int(expires_at.timestamp()),
+    }
+
+    return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
+
+
+def decode_kb_access_token(token: str) -> dict[str, object]:
+    """Decode + validate a KB room/entry token, or raise TokenValidationError."""
+
+    settings = get_settings()
+
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
+    except ExpiredSignatureError as exc:
+        raise TokenValidationError("Session expired. Please log in again.", "TOKEN_EXPIRED") from exc
+    except JWTError as exc:
+        raise TokenValidationError("We could not verify your session.", "INVALID_TOKEN") from exc
+
+    if payload.get("token_type") != KB_TOKEN_TYPE:
+        raise TokenValidationError("Wrong token type.", "INVALID_TOKEN")
+
+    user_id = str(payload.get("sub", "")).strip()
+    kb_slug = normalize_team_slug(str(payload.get("kb_slug", "")))
+    schema_name = normalize_schema_name(str(payload.get("schema_name", "")))
+
+    if not user_id:
+        raise TokenValidationError("Token is missing the user id claim.", "INVALID_USER_CLAIM")
+    if not kb_slug:
+        raise TokenValidationError("Token is missing the knowledgebase claim.", "INVALID_KB_CLAIM")
+    if not schema_name or get_schema_definition(schema_name) is None:
+        raise TokenValidationError("Token is missing the schema claim.", "INVALID_SCHEMA_CLAIM")
+
+    team_id_raw = payload.get("team_id")
+    team_id = str(team_id_raw) if team_id_raw else None
+
+    return {
+        "user_id": user_id,
+        "email": str(payload.get("email", "")).strip().lower(),
+        "name": str(payload.get("name", "")),
+        "is_admin": bool(payload.get("is_admin", False)),
+        "kb_slug": kb_slug,
+        "schema_name": schema_name,
+        "team_id": team_id,
+        "is_admin_context": bool(payload.get("is_admin_context", False)),
+    }
+
+
 # ── Password-reset tokens (issue #82, AC-14 reset flow) ──────────
 #
 # Short-lived, single-purpose tokens used by the password-reset path for a user

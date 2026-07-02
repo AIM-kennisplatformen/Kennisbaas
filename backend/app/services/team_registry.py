@@ -45,6 +45,19 @@ class TeamRegistryService:
             raise LookupError(f"Team '{normalized_team_slug}' was not found")
         return team
 
+    def list_all(self) -> list[TeamSchemaRecord]:
+        """All legacy team containers registered in the JSON file.
+
+        Used by the #44 migration (AC-9) to enumerate the old ``team == DB/room``
+        containers so each can become a knowledgebase.
+        """
+
+        registry = self._read_registry()
+        return [
+            TeamSchemaRecord(team_slug=slug, schema_name=entry["schema_name"])
+            for slug, entry in sorted(registry.items())
+        ]
+
     def ensure_team(self, team_slug: str, schema_name: str | None) -> TeamSchemaRecord:
         normalized_team_slug = normalize_team_slug(team_slug)
         if not normalized_team_slug:

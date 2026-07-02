@@ -9,8 +9,11 @@ from type_bridge import Database
 
 from app.models.registry import register_schema
 from app.services.graph_service import GraphService
+from app.services.knowledgebase import knowledgebase_service
 from app.services.team_registry import team_registry_service
 from app.services.typedb import typedb_service
+from app.services.user_registry import UserRecord
+from app.utils.deps import get_current_user
 
 
 router = APIRouter()
@@ -103,6 +106,60 @@ def get_team_db(team_slug: str):
 
 
 def get_graph_service(context: TeamDatabaseContext = Depends(get_team_db)) -> GraphService:
+    return GraphService(context.db, context.schema_name)
+
+
+def get_kb_db(
+    kb_slug: str,
+    current_user: UserRecord = Depends(get_current_user),
+):
+    """Return a schema-aware TypeBridge connection for a knowledgebase (#44).
+
+    Backend-enforced access control (AC-4): the caller must be authenticated
+    (``get_current_user`` → 401 otherwise) and must either be a global admin or
+    have a team assigned to this knowledgebase (403 otherwise). Only then is the
+    KB's backing graph database opened with its domain schema.
+    """
+
+    kb = knowledgebase_service.get_kb_by_slug(kb_slug)
+    if kb is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Knowledgebase '{kb_slug}' was not found.",
+        )
+
+    if not current_user.is_admin and not knowledgebase_service.user_can_access_kb(
+        current_user.user_id, kb.kb_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to this knowledgebase.",
+            headers={"X-Auth-Error-Code": "KB_ACCESS_DENIED"},
+        )
+
+    try:
+        db_name = typedb_service.ensure_database(kb.slug)
+        address = f"{typedb_service.config.host}:{typedb_service.config.port}"
+
+        with Database(address=address, database=db_name) as db:
+            register_schema(db, kb.schema_name)
+            yield TeamDatabaseContext(
+                team_slug=kb.slug,
+                schema_name=kb.schema_name,
+                db=db,
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"TypeDB is unavailable for knowledgebase '{kb_slug}': {exc}",
+        ) from exc
+
+
+def get_kb_graph_service(
+    context: TeamDatabaseContext = Depends(get_kb_db),
+) -> GraphService:
     return GraphService(context.db, context.schema_name)
 
 
@@ -372,6 +429,23 @@ async def get_full_graph(
     service: GraphService = Depends(get_graph_service),
 ):
     """Get full graph (concepts + arrows)."""
+
+    try:
+        return service.get_full_graph()
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.get("/knowledgebases/{kb_slug}/graph")
+async def get_kb_full_graph(
+    kb_slug: str,
+    service: GraphService = Depends(get_kb_graph_service),
+):
+    """Get a knowledgebase's full graph (concepts + arrows) (#44).
+
+    KB-keyed equivalent of the team graph read. Backend-enforced access control
+    is layered on in Phase 3.
+    """
 
     try:
         return service.get_full_graph()

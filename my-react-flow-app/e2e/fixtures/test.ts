@@ -247,4 +247,4 @@ export const test = base.extend<{
  * The `Given`, `When`, `Then` functions returned here are bound to
  * our custom fixtures, so step definitions can access `graphPage`.
  */
-export const { Given, When, Then } = createBdd(test);
+export const { Given, When, Then, Before, After } = createBdd(test);

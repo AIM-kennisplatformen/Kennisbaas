@@ -226,3 +226,86 @@ export async function acceptTeamInvitation(token, newPassword) {
     'Could not accept the invitation.',
   );
 }
+
+// ── Knowledgebases (issue #44 / story 036) ───────────────────────
+
+/** List knowledgebases (admin sees all; Phase 2 filters to accessible). */
+export async function listKnowledgebases() {
+  return authedJson('/registry/knowledgebases');
+}
+
+/** Create a knowledgebase with a domain schema; provisions its graph DB (admin). */
+export async function createKnowledgebase(name, schemaName) {
+  return authedJson('/registry/knowledgebases', {
+    method: 'POST',
+    json: { name, schema_name: schemaName },
+  });
+}
+
+/** Rename a knowledgebase (admin). */
+export async function renameKnowledgebase(kbId, name) {
+  return authedJson(`/registry/knowledgebases/${encodeURIComponent(kbId)}`, {
+    method: 'PATCH',
+    json: { name },
+  });
+}
+
+/** Delete a knowledgebase and drop its backing graph DB (admin). */
+export async function deleteKnowledgebase(kbId) {
+  const response = await authedFetch(
+    `/registry/knowledgebases/${encodeURIComponent(kbId)}`,
+    { method: 'DELETE' },
+  );
+  if (!response.ok) {
+    return parseJsonOrThrow(response, 'Could not delete the knowledgebase.');
+  }
+  return true;
+}
+
+/** List the teams assigned to a knowledgebase. */
+export async function listAssignedTeams(kbId) {
+  return authedJson(`/registry/knowledgebases/${encodeURIComponent(kbId)}/teams`);
+}
+
+/** Assign a global team to a knowledgebase (admin). */
+export async function assignTeamToKnowledgebase(kbId, teamId) {
+  return authedJson(`/registry/knowledgebases/${encodeURIComponent(kbId)}/teams`, {
+    method: 'POST',
+    json: { team_id: teamId },
+  });
+}
+
+/** Remove a team's assignment from a knowledgebase (admin). */
+export async function unassignTeamFromKnowledgebase(kbId, teamId) {
+  const response = await authedFetch(
+    `/registry/knowledgebases/${encodeURIComponent(kbId)}/teams/${encodeURIComponent(teamId)}`,
+    { method: 'DELETE' },
+  );
+  if (!response.ok) {
+    return parseJsonOrThrow(response, 'Could not unassign the team.');
+  }
+  return true;
+}
+
+/** List the caller's eligible teams for entering a knowledgebase. */
+export async function listEligibleTeams(kbId) {
+  return authedJson(
+    `/registry/knowledgebases/${encodeURIComponent(kbId)}/eligible-teams`,
+  );
+}
+
+/**
+ * Enter a knowledgebase, obtaining a KB room/entry token (issue #44, AC-3/AC-10).
+ * Pass `teamId` to enter as that team, or `adminContext: true` (admins only) to
+ * enter without a membership. The backend enforces eligibility (AC-4).
+ */
+export async function knowledgebaseLogin(kbSlug, { teamId, adminContext } = {}) {
+  const json = { kb_slug: kbSlug };
+  if (adminContext) {
+    json.admin_context = true;
+  }
+  if (teamId) {
+    json.team_id = teamId;
+  }
+  return authedJson('/auth/kb-login', { method: 'POST', json });
+}

@@ -10,6 +10,11 @@ from type_bridge import Database
 from app.config import get_settings
 from app.models.registry import register_schema
 from app.services.email import EmailDeliveryError, email_service
+from app.services.knowledgebase import (
+    KnowledgebaseNotFoundError,
+    TeamNotFoundError,
+    knowledgebase_service,
+)
 from app.services.team_registry import team_registry_service
 from app.services.typedb import typedb_service
 from app.services.user_registry import (
@@ -21,10 +26,12 @@ from app.utils.auth import (
     TokenValidationError,
     create_access_token,
     create_invite_token,
+    create_kb_access_token,
     create_password_reset_token,
     create_user_access_token,
     decode_access_token,
     decode_invite_token,
+    decode_kb_access_token,
     decode_password_reset_token,
     normalize_team_slug,
     normalize_username,
@@ -334,6 +341,11 @@ class VerifyResponse(BaseModel):
     username: str
     team_slug: str
     schema_name: str
+    # KB rooms (issue #44) also carry the knowledgebase slug and the entering
+    # team; these stay None/echoes for legacy team rooms.
+    kb_slug: str | None = None
+    team_id: str | None = None
+    is_admin_context: bool = False
 
 
 def _extract_team_slug_from_document_name(document_name: str | None) -> str | None:
@@ -345,6 +357,17 @@ def _extract_team_slug_from_document_name(document_name: str | None) -> str | No
 
     extracted_team_slug = normalize_team_slug(document_name.removeprefix("team-"))
     return extracted_team_slug or None
+
+
+def _extract_kb_slug_from_document_name(document_name: str | None) -> str | None:
+    if document_name is None:
+        return None
+
+    if not document_name.startswith("kb-"):
+        return None
+
+    extracted = normalize_team_slug(document_name.removeprefix("kb-"))
+    return extracted or None
 
 
 def validate_team_login_request(payload: TeamLoginRequest) -> tuple[str, str, str | None]:
@@ -403,13 +426,193 @@ def team_login(payload: TeamLoginRequest):
     )
 
 
+# ── Knowledgebase entry (issue #44 / story 036) ──────────────────
+#
+# The KB-aware replacement for team-login. It requires an authenticated user
+# (issue #82 identity token) and enforces membership → KB-assignment before
+# issuing a KB room token (AC-3/AC-4). A global admin may enter any KB as an
+# admin context (AC-10).
+
+
+class KbLoginRequest(BaseModel):
+    kb_slug: str
+    # The team the user is entering as. Omitted (or ignored) for an admin
+    # context; required for a regular member.
+    team_id: str | None = None
+    admin_context: bool = False
+
+
+class KbLoginResponse(BaseModel):
+    token: str
+    kb_slug: str
+    schema_name: str
+    team_id: str | None
+    is_admin_context: bool
+
+
+def _kb_login(payload: KbLoginRequest, current_user: UserRecord) -> KbLoginResponse:
+    kb_slug = normalize_team_slug(payload.kb_slug)
+    if not kb_slug:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A knowledgebase is required.",
+        )
+
+    kb = knowledgebase_service.get_kb_by_slug(kb_slug)
+    if kb is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Knowledgebase '{kb_slug}' was not found.",
+        )
+
+    admin_context = bool(payload.admin_context and current_user.is_admin)
+    team_id: str | None = None
+
+    if admin_context:
+        # AC-10: global-admin override — enter without a real membership.
+        team_id = None
+    else:
+        # AC-3/AC-4: the user must present a team of theirs assigned to this KB.
+        eligible = knowledgebase_service.eligible_teams_for_user_in_kb(
+            current_user.user_id, kb.kb_id
+        )
+        eligible_ids = {t.team_id for t in eligible}
+        requested = (payload.team_id or "").strip()
+
+        if not eligible_ids:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You have no team assigned to this knowledgebase.",
+                headers={"X-Auth-Error-Code": "KB_ACCESS_DENIED"},
+            )
+
+        if requested:
+            if requested not in eligible_ids:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="That team is not eligible for this knowledgebase.",
+                    headers={"X-Auth-Error-Code": "KB_TEAM_NOT_ELIGIBLE"},
+                )
+            team_id = requested
+        else:
+            # No explicit team given: enter as the sole eligible team, else 400.
+            if len(eligible_ids) == 1:
+                team_id = next(iter(eligible_ids))
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Choose which team to enter as.",
+                    headers={"X-Auth-Error-Code": "KB_TEAM_REQUIRED"},
+                )
+
+    token = create_kb_access_token(
+        user_id=current_user.user_id,
+        email=current_user.email,
+        name=current_user.name,
+        is_admin=current_user.is_admin,
+        kb_slug=kb.slug,
+        schema_name=kb.schema_name,
+        team_id=team_id,
+        is_admin_context=admin_context,
+    )
+
+    return KbLoginResponse(
+        token=token,
+        kb_slug=kb.slug,
+        schema_name=kb.schema_name,
+        team_id=team_id,
+        is_admin_context=admin_context,
+    )
+
+
+@router.post("/kb-login", response_model=KbLoginResponse)
+async def kb_login(
+    payload: KbLoginRequest,
+    current_user: UserRecord = Depends(get_current_user),
+) -> KbLoginResponse:
+    return await run_in_threadpool(_kb_login, payload, current_user)
+
+
+def _verify_kb_token(payload: VerifyRequest) -> VerifyResponse:
+    """Verify a knowledgebase room token and enforce KB access (AC-4).
+
+    The token carries the user's identity plus the KB slug and the team they
+    entered as. Access is re-checked here (defence in depth): the entering team
+    must still be assigned to the KB, unless the token was minted as an admin
+    context (AC-10).
+    """
+
+    try:
+        claims = decode_kb_access_token(payload.token)
+    except TokenValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=exc.detail,
+            headers={"X-Auth-Error-Code": exc.code},
+        ) from exc
+
+    kb_slug = str(claims["kb_slug"])
+
+    # The room the client is opening must match the token's KB.
+    document_kb_slug = _extract_kb_slug_from_document_name(payload.document_name)
+    if payload.document_name is not None and document_kb_slug != kb_slug:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Document access is not authorized for this knowledgebase.",
+            headers={"X-Auth-Error-Code": "KB_DOCUMENT_MISMATCH"},
+        )
+
+    kb = knowledgebase_service.get_kb_by_slug(kb_slug)
+    if kb is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Knowledgebase '{kb_slug}' was not found.",
+            headers={"X-Auth-Error-Code": "KB_NOT_FOUND"},
+        )
+
+    if kb.schema_name != claims["schema_name"]:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token schema does not match the knowledgebase schema.",
+            headers={"X-Auth-Error-Code": "KB_SCHEMA_MISMATCH"},
+        )
+
+    is_admin_context = bool(claims["is_admin_context"]) and bool(claims["is_admin"])
+    if not is_admin_context:
+        # Re-verify membership → assignment (the assignment may have been
+        # revoked after the token was issued).
+        if not knowledgebase_service.user_can_access_kb(
+            str(claims["user_id"]), kb.kb_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="You no longer have access to this knowledgebase.",
+                headers={"X-Auth-Error-Code": "KB_ACCESS_DENIED"},
+            )
+
+    return VerifyResponse(
+        username=str(claims["name"]) or str(claims["email"]),
+        team_slug=kb_slug,
+        schema_name=str(claims["schema_name"]),
+        kb_slug=kb_slug,
+        team_id=claims["team_id"],  # type: ignore[arg-type]
+        is_admin_context=is_admin_context,
+    )
+
+
 def _verify_token(payload: VerifyRequest) -> VerifyResponse:
     """Synchronous verification body.
 
     Decoding the JWT and reading the team registry (a small on-disk JSON file)
     are blocking operations, so this runs in a worker thread (see ``verify``)
     to keep the event loop free for concurrent requests.
+
+    KB rooms (``kb-<slug>``, issue #44) are verified via the KB token path;
+    legacy team rooms (``team-<slug>``) keep the original behaviour.
     """
+
+    if _extract_kb_slug_from_document_name(payload.document_name) is not None:
+        return _verify_kb_token(payload)
 
     try:
         claims = decode_access_token(payload.token)
@@ -444,7 +647,11 @@ def _verify_token(payload: VerifyRequest) -> VerifyResponse:
             headers={"X-Auth-Error-Code": "TEAM_DOCUMENT_MISMATCH"},
         )
 
-    return VerifyResponse(**claims)
+    return VerifyResponse(
+        username=claims["username"],
+        team_slug=claims["team_slug"],
+        schema_name=claims["schema_name"],
+    )
 
 
 @router.post("/verify", response_model=VerifyResponse)

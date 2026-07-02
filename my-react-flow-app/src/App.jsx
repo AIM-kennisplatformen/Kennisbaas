@@ -39,6 +39,9 @@ import { SetPasswordScreen } from './components/SetPasswordScreen';
 import { AcceptInvitationScreen } from './components/AcceptInvitationScreen';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { TeamsPage } from './pages/TeamsPage';
+import { KnowledgebasesPage } from './pages/KnowledgebasesPage';
+import { KnowledgebaseChooser } from './components/KnowledgebaseChooser';
+import { KnowledgebaseEntry } from './components/KnowledgebaseEntry';
 import { pickDistinctColor } from './utils/collaboratorColors';
 import { getDisplayTeamSlug, normalizeTeamSlug } from './utils/teamSlug';
 import {
@@ -51,6 +54,7 @@ import {
   getStoredUserSession,
   purgeExpiredUserToken,
   setStoredUserToken,
+  setLastKnowledgebaseSlug,
 } from './utils/authSession';
 import {
   acceptInvite,
@@ -2685,6 +2689,70 @@ function TeamsManagementPage() {
   return <TeamsPage session={session} onClose={() => navigate('/')} />;
 }
 
+function KnowledgebasesManagementPage() {
+  const navigate = useNavigate();
+  const session = getStoredUserSession();
+
+  useEffect(() => {
+    if (!session?.token) {
+      purgeExpiredUserToken();
+    }
+  }, [session?.token]);
+
+  if (!session?.token) {
+    return <Navigate to="/login" replace state={{ from: '/knowledgebases' }} />;
+  }
+
+  return <KnowledgebasesPage session={session} onClose={() => navigate('/')} />;
+}
+
+function KnowledgebaseChooserPage() {
+  const navigate = useNavigate();
+  const session = getStoredUserSession();
+
+  useEffect(() => {
+    if (!session?.token) {
+      purgeExpiredUserToken();
+    }
+  }, [session?.token]);
+
+  if (!session?.token) {
+    return <Navigate to="/login" replace state={{ from: '/kb' }} />;
+  }
+
+  return <KnowledgebaseChooser onSelect={(kb) => navigate(`/kb/${kb.slug}`)} />;
+}
+
+function KnowledgebaseEntryPage() {
+  const navigate = useNavigate();
+  const { kbSlug } = useParams();
+  const session = getStoredUserSession();
+
+  useEffect(() => {
+    if (!session?.token) {
+      purgeExpiredUserToken();
+    }
+  }, [session?.token]);
+
+  if (!session?.token) {
+    return <Navigate to="/login" replace state={{ from: `/kb/${kbSlug}` }} />;
+  }
+
+  return (
+    <KnowledgebaseEntry
+      kbSlug={kbSlug}
+      isAdmin={session.isAdmin === true}
+      onEntered={() => {
+        // Record the default destination (AC-6) and open the graph room. The
+        // KB slug is also the graph DB key, so the existing room path serves it
+        // (full kb-{slug} room rename lands in Phase 4).
+        setLastKnowledgebaseSlug(kbSlug);
+        navigate(`/team/${kbSlug}`);
+      }}
+    />
+  );
+}
+
 /**
  * Wraps a protected element: redirects to /login when there is no valid user
  * session (covers expired tokens — AC-6 — since getStoredUserSession returns
@@ -2987,6 +3055,9 @@ export default function App({ store }) {
         <Route path="/decline-invitation" element={<DeclineInvitationPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/teams" element={<TeamsManagementPage />} />
+        <Route path="/knowledgebases" element={<KnowledgebasesManagementPage />} />
+        <Route path="/kb" element={<KnowledgebaseChooserPage />} />
+        <Route path="/kb/:kbSlug" element={<KnowledgebaseEntryPage />} />
         <Route
           path="/"
           element={(
