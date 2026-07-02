@@ -16,6 +16,7 @@ and access resolution land in Phase 2.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from threading import Lock
 
@@ -47,6 +48,9 @@ from app.utils.identifiers import (
     new_knowledgebase_id,
     new_team_id,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 # ── Records ──────────────────────────────────────────────────────
@@ -82,10 +86,6 @@ class AssignedTeamRecord:
 
 class KnowledgebaseNotFoundError(LookupError):
     """Raised when a knowledgebase cannot be located by id."""
-
-
-class DuplicateKnowledgebaseSlugError(ValueError):
-    """Raised when a knowledgebase slug collides with an existing one."""
 
 
 class KnowledgebaseError(ValueError):
@@ -194,8 +194,20 @@ class KnowledgebaseService:
                 record = self._record(kb)
 
             # Provision the backing graph DB outside the registry connection but
-            # inside the write lock so concurrent creates don't race the slug.
-            self._provision_graph_db(record.slug, record.schema_name)
+            # inside the write lock so concurrent creates don't race the slug. If
+            # provisioning fails, roll back the registry row so we never leave a
+            # knowledgebase without a backing database.
+            try:
+                self._provision_graph_db(record.slug, record.schema_name)
+            except Exception as exc:
+                with self._open() as db:
+                    orphan = self._get_kb(db, record.kb_id)
+                    if orphan is not None:
+                        Knowledgebase.manager(db).delete(orphan)
+                raise KnowledgebaseError(
+                    f"Could not provision the backing database for "
+                    f"'{record.slug}': {exc}"
+                ) from exc
             return record
 
     def rename_kb(self, kb_id: str, name: str) -> KnowledgebaseRecord:
@@ -248,7 +260,13 @@ class KnowledgebaseService:
 
     @staticmethod
     def _unload_room(slug: str) -> None:
-        """Ask Hocuspocus to evict the KB's Y.js room (best-effort, AC-7)."""
+        """Ask Hocuspocus to evict the KB's Y.js room (best-effort, AC-7).
+
+        Never raises: the KB and its backing DB are already gone by the time
+        this runs, so a down/misconfigured Hocuspocus must not fail the delete.
+        Failures are logged (not silent) so an unreachable control plane is
+        visible in the backend logs.
+        """
 
         import urllib.error
         import urllib.request
@@ -262,8 +280,12 @@ class KnowledgebaseService:
                 request = urllib.request.Request(url, method="POST", data=b"")
                 with urllib.request.urlopen(request, timeout=3) as resp:  # noqa: S310
                     resp.read()
-            except (urllib.error.URLError, OSError, ValueError):
-                # Hocuspocus may be down or the room never loaded — that's fine.
+            except (urllib.error.URLError, OSError, ValueError) as exc:
+                # Hocuspocus may be down or the room never loaded — that's fine,
+                # but log it so a persistently-unreachable control plane shows up.
+                logger.warning(
+                    "Could not evict Y.js room %r via %s: %s", room, url, exc
+                )
                 continue
 
     # ── Reads ────────────────────────────────────────────────────

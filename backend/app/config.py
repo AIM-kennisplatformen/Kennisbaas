@@ -14,6 +14,13 @@ class Settings(BaseSettings):
     # Dedicated TypeDB database holding the global User records.
     registry_database_name: str = "auth_registry_kb"
 
+    # ── Collaboration server control plane (issue #44) ───────────
+    # Base URL of the Hocuspocus HTTP control endpoint. The backend calls
+    # ``POST {hocuspocus_control_url}/unload/<room>`` when a knowledgebase is
+    # deleted so its live Y.js room is evicted alongside its TypeDB database
+    # (AC-7). Defaults to the in-cluster service name used by docker-compose.
+    hocuspocus_control_url: str = "http://hocuspocus:1235"
+
     # First-admin bootstrap (AC-7). When the registry is empty on startup, an
     # admin account is created from these credentials. Document overriding them
     # via env in any real deployment.

@@ -49,14 +49,21 @@ class TeamRegistryService:
         """All legacy team containers registered in the JSON file.
 
         Used by the #44 migration (AC-9) to enumerate the old ``team == DB/room``
-        containers so each can become a knowledgebase.
+        containers so each can become a knowledgebase. Malformed entries (not a
+        mapping, or missing ``schema_name``) are skipped rather than raising, so
+        one bad record cannot break the whole migration.
         """
 
         registry = self._read_registry()
-        return [
-            TeamSchemaRecord(team_slug=slug, schema_name=entry["schema_name"])
-            for slug, entry in sorted(registry.items())
-        ]
+        records: list[TeamSchemaRecord] = []
+        for slug, entry in sorted(registry.items()):
+            if not isinstance(entry, dict):
+                continue
+            schema_name = entry.get("schema_name")
+            if not schema_name:
+                continue
+            records.append(TeamSchemaRecord(team_slug=slug, schema_name=schema_name))
+        return records
 
     def ensure_team(self, team_slug: str, schema_name: str | None) -> TeamSchemaRecord:
         normalized_team_slug = normalize_team_slug(team_slug)

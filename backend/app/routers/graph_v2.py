@@ -443,8 +443,16 @@ async def get_kb_full_graph(
 ):
     """Get a knowledgebase's full graph (concepts + arrows) (#44).
 
-    KB-keyed equivalent of the team graph read. Backend-enforced access control
-    is layered on in Phase 3.
+    KB-keyed equivalent of the team graph read. Access control is enforced by
+    ``get_kb_graph_service`` → ``get_kb_db``: the caller must be authenticated
+    and either be a global admin or have a team assigned to this KB (AC-4).
+
+    NOTE: this is currently the only KB-keyed graph endpoint. Writes still flow
+    through the legacy, unauthenticated ``POST /teams/{team_slug}/...`` routes
+    used by the Hocuspocus server-to-server collaboration transport (which has
+    no user token). Routing KB writes to an authenticated server-to-server KB
+    path is tracked by the "KB-native live collaboration" follow-up; until then
+    KB-level enforcement applies to reads only.
     """
 
     try:

@@ -348,26 +348,29 @@ class VerifyResponse(BaseModel):
     is_admin_context: bool = False
 
 
+def _extract_slug_from_document_name(
+    document_name: str | None, prefix: str
+) -> str | None:
+    """Return the normalized slug from a ``{prefix}<slug>`` room/document name.
+
+    Returns ``None`` when the name is missing, does not carry the given prefix,
+    or normalizes to empty. Shared by the legacy ``team-`` and the KB ``kb-``
+    room-name parsing so the two cannot drift.
+    """
+
+    if document_name is None or not document_name.startswith(prefix):
+        return None
+
+    extracted = normalize_team_slug(document_name.removeprefix(prefix))
+    return extracted or None
+
+
 def _extract_team_slug_from_document_name(document_name: str | None) -> str | None:
-    if document_name is None:
-        return None
-
-    if not document_name.startswith("team-"):
-        return None
-
-    extracted_team_slug = normalize_team_slug(document_name.removeprefix("team-"))
-    return extracted_team_slug or None
+    return _extract_slug_from_document_name(document_name, "team-")
 
 
 def _extract_kb_slug_from_document_name(document_name: str | None) -> str | None:
-    if document_name is None:
-        return None
-
-    if not document_name.startswith("kb-"):
-        return None
-
-    extracted = normalize_team_slug(document_name.removeprefix("kb-"))
-    return extracted or None
+    return _extract_slug_from_document_name(document_name, "kb-")
 
 
 def validate_team_login_request(payload: TeamLoginRequest) -> tuple[str, str, str | None]:
@@ -591,6 +594,10 @@ def _verify_kb_token(payload: VerifyRequest) -> VerifyResponse:
             )
 
     return VerifyResponse(
+        # ``team_slug`` echoes the KB slug purely for backward compatibility
+        # with the legacy verify response shape (Hocuspocus keys the room by
+        # this field). The KB slug is also surfaced explicitly as ``kb_slug``;
+        # new consumers should read that instead.
         username=str(claims["name"]) or str(claims["email"]),
         team_slug=kb_slug,
         schema_name=str(claims["schema_name"]),

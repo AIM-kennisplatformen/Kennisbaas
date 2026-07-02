@@ -21,7 +21,6 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.services.knowledgebase import (
-    DuplicateKnowledgebaseSlugError,
     KnowledgebaseError,
     KnowledgebaseNotFoundError,
     TeamNotFoundError,
@@ -98,8 +97,6 @@ async def create_knowledgebase(
         record = await run_in_threadpool(
             knowledgebase_service.create_kb, body.name, body.schema_name
         )
-    except DuplicateKnowledgebaseSlugError as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except KnowledgebaseError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)

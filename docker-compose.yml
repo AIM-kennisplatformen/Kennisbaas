@@ -57,6 +57,8 @@ services:
       ALLOWED_ORIGINS: "*"
       JWT_SECRET: dev-secret-key
       JWT_EXPIRATION_DAYS: 7
+      # Backend → Hocuspocus HTTP control plane (room eviction on KB delete, #44).
+      HOCUSPOCUS_CONTROL_URL: http://hocuspocus:1235
     depends_on:
       typedb:
         condition: service_healthy
