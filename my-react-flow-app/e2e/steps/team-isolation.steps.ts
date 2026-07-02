@@ -177,18 +177,16 @@ async function flushTeamDocument(teamSlug: string, timeoutMs = 10_000, intervalM
   throw new Error(`Flush not confirmed within ${timeoutMs}ms for ${docName}: ${lastError}`);
 }
 
-function decodeTitles(graph: StructuredGraphPayload): string[] {
+function decodeLabels(graph: StructuredGraphPayload): string[] {
   return graph.concepts
     .map((concept) => {
       const label = (concept as { label?: unknown }).label;
       if (typeof label === 'string') {
         return label;
       }
-
-      const legacyTitle = (concept as { title?: unknown }).title;
-      return typeof legacyTitle === 'string' ? legacyTitle : null;
+      return null;
     })
-    .filter((title): title is string => Boolean(title));
+    .filter((label): label is string => Boolean(label));
 }
 
 Given('{string} is viewing team {string} knowledge graph', async ({ createUserSession }, userName: string, teamSlug: string) => {
@@ -364,7 +362,7 @@ When('{string} completes the entry form for team {string}', async ({ userSession
   await fillRootEntryForm(session.page, teamSlug, userName);
 });
 
-Then('the backend should have a Y.Doc for team {string}', async ({ userSessions }, teamSlug: string) => {
+Then('the backend should expose a structured graph for team {string}', async ({ userSessions }, teamSlug: string) => {
   const effectiveTeamSlug = resolveEffectiveTeamSlug(userSessions, teamSlug);
   await flushTeamDocument(effectiveTeamSlug);
 
@@ -378,7 +376,7 @@ Then('the backend should have a Y.Doc for team {string}', async ({ userSessions 
   }, { timeout: 10000 }).toEqual(expect.objectContaining({ status: 200 }));
 });
 
-Then('the backend Y.Doc for team {string} should contain {string}', async ({ userSessions }, teamSlug: string, title: string) => {
+Then('the backend structured graph for team {string} should contain label {string}', async ({ userSessions }, teamSlug: string, label: string) => {
   const effectiveTeamSlug = resolveEffectiveTeamSlug(userSessions, teamSlug);
   await flushTeamDocument(effectiveTeamSlug);
 
@@ -387,11 +385,11 @@ Then('the backend Y.Doc for team {string} should contain {string}', async ({ use
     // Fail closed: surface the backend status so a non-200 fetch can never
     // satisfy the positive containment check by returning an empty list.
     expect(response.status, `Backend graph fetch for team ${effectiveTeamSlug} must succeed`).toBe(200);
-    return decodeTitles(response.json);
-  }, { timeout: 10000 }).toContain(title);
+    return decodeLabels(response.json);
+  }, { timeout: 10000 }).toContain(label);
 });
 
-Then('the backend Y.Doc for team {string} should not contain {string}', async ({ userSessions }, teamSlug: string, title: string) => {
+Then('the backend structured graph for team {string} should not contain label {string}', async ({ userSessions }, teamSlug: string, label: string) => {
   const effectiveTeamSlug = resolveEffectiveTeamSlug(userSessions, teamSlug);
   await flushTeamDocument(effectiveTeamSlug);
 
@@ -400,6 +398,6 @@ Then('the backend Y.Doc for team {string} should not contain {string}', async ({
     // Fail closed: a failed fetch must not satisfy this negative-isolation
     // assertion. Assert the precondition (200) holds before checking absence.
     expect(response.status, `Backend graph fetch for team ${effectiveTeamSlug} must succeed`).toBe(200);
-    return decodeTitles(response.json);
-  }, { timeout: 10000 }).not.toContain(title);
+    return decodeLabels(response.json);
+  }, { timeout: 10000 }).not.toContain(label);
 });

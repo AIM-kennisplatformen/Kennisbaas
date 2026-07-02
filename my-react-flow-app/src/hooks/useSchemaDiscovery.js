@@ -6,6 +6,7 @@ import {
   getFormAttributesFromSchema,
   getNeededAttributesFromSchema,
   getStyleFromSchema,
+  getWikiTemplateFromSchema,
   schemaLoadableAtom,
 } from '../store/schemaAtom';
 
@@ -44,6 +45,10 @@ export function useSchemaDiscovery() {
     return getNeededAttributesFromSchema(schema, typeName);
   }, [schema]);
 
+  const getWikiTemplate = useCallback((typeName) => {
+    return getWikiTemplateFromSchema(schema, typeName);
+  }, [schema]);
+
   return useMemo(() => ({
     schema,
     loading,
@@ -54,5 +59,6 @@ export function useSchemaDiscovery() {
     getBaseAttributes,
     getFormAttributes,
     getNeededAttributes,
-  }), [error, getAvailableTypes, getBaseAttributes, getEntityStyle, getFormAttributes, getNeededAttributes, getSchemaForType, loading, schema]);
+    getWikiTemplate,
+  }), [error, getAvailableTypes, getBaseAttributes, getEntityStyle, getFormAttributes, getNeededAttributes, getWikiTemplate, getSchemaForType, loading, schema]);
 }

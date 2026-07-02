@@ -53,7 +53,7 @@ export interface YjsReadinessSnapshot extends YjsConnectionState {
   hasEntitiesMap: boolean;
   entityIdsCount: number;
   entitiesMapSize: number;
-  sampleTitles: string[];
+  sampleLabels: string[];
 }
 
 export interface AwarenessUser {
@@ -76,13 +76,9 @@ function toPlainYjsValue<T>(value: T): T {
   return value;
 }
 
-export function getEntityLabel(entity: Partial<YjsEntity> & { title?: unknown }): string | null {
+export function getEntityLabel(entity: Partial<YjsEntity>): string | null {
   if (typeof entity.label === 'string' && entity.label.length > 0) {
     return entity.label;
-  }
-
-  if (typeof entity.title === 'string' && entity.title.length > 0) {
-    return entity.title;
   }
 
   return null;
@@ -134,7 +130,7 @@ export async function getYjsEntityByLabel(page: Page, label: string): Promise<Yj
     const entitiesMap = window.ydoc.getMap('entities');
     for (const [, entity] of entitiesMap.entries()) {
       const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-      if (entityData?.label === searchLabel || entityData?.title === searchLabel) {
+      if (entityData?.label === searchLabel) {
         return entityData;
       }
     }
@@ -248,7 +244,7 @@ export async function getYjsReadinessSnapshot(page: Page): Promise<YjsReadinessS
         hasEntitiesMap: false,
         entityIdsCount: 0,
         entitiesMapSize: 0,
-        sampleTitles: [],
+        sampleLabels: [],
       };
     }
 
@@ -256,10 +252,10 @@ export async function getYjsReadinessSnapshot(page: Page): Promise<YjsReadinessS
     const entityIds = window.ydoc.getArray('entityIds').toArray();
     // @ts-expect-error - accessing Y.js API
     const entitiesMap = window.ydoc.getMap('entities');
-    const sampleTitles: string[] = [];
+    const sampleLabels: string[] = [];
 
     entitiesMap.forEach((entity: unknown) => {
-      if (sampleTitles.length >= 5) return;
+      if (sampleLabels.length >= 5) return;
 
       const entityData = typeof (entity as { toJSON?: () => unknown })?.toJSON === 'function'
         ? (entity as { toJSON: () => unknown }).toJSON()
@@ -267,12 +263,10 @@ export async function getYjsReadinessSnapshot(page: Page): Promise<YjsReadinessS
 
       const label = typeof (entityData as { label?: unknown })?.label === 'string'
         ? (entityData as { label: string }).label
-        : typeof (entityData as { title?: unknown })?.title === 'string'
-          ? (entityData as { title: string }).title
-          : null;
+        : null;
 
       if (label) {
-        sampleTitles.push(label);
+        sampleLabels.push(label);
       }
     });
 
@@ -289,7 +283,7 @@ export async function getYjsReadinessSnapshot(page: Page): Promise<YjsReadinessS
       hasEntitiesMap: true,
       entityIdsCount: entityIds.length,
       entitiesMapSize: entitiesMap.size,
-      sampleTitles,
+      sampleLabels,
     };
   });
 }
@@ -397,7 +391,7 @@ export async function waitForAwarenessUserCount(
 }
 
 export function formatYjsReadinessSnapshot(snapshot: YjsReadinessSnapshot): string {
-  const sampleTitles = snapshot.sampleTitles.length > 0 ? snapshot.sampleTitles.join(', ') : '<none>';
+  const sampleLabels = snapshot.sampleLabels.length > 0 ? snapshot.sampleLabels.join(', ') : '<none>';
 
   return [
     'Y.js readiness snapshot',
@@ -413,7 +407,7 @@ export function formatYjsReadinessSnapshot(snapshot: YjsReadinessSnapshot): stri
     `hasEntitiesMap=${snapshot.hasEntitiesMap}`,
     `entityIdsCount=${snapshot.entityIdsCount}`,
     `entitiesMapSize=${snapshot.entitiesMapSize}`,
-    `sampleTitles=${sampleTitles}`,
+    `sampleLabels=${sampleLabels}`,
   ].join(' | ');
 }
 
@@ -520,8 +514,7 @@ export async function waitForYjsEntityByLabel(page: Page, label: string, timeout
         const entityData = typeof (entity as { toJSON?: () => unknown })?.toJSON === 'function'
           ? (entity as { toJSON: () => unknown }).toJSON()
           : entity;
-        if ((entityData as { label?: string; title?: string })?.label === searchLabel
-          || (entityData as { label?: string; title?: string })?.title === searchLabel) {
+        if ((entityData as { label?: string })?.label === searchLabel) {
           found = true;
         }
       });
@@ -624,7 +617,7 @@ export async function expectPositionChangedByTitle(
       const entitiesMap = window.ydoc.getMap('entities');
       for (const [, entity] of entitiesMap.entries()) {
         const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-        if (entityData?.label !== searchTitle && entityData?.title !== searchTitle) continue;
+        if (entityData?.label !== searchTitle) continue;
 
         const posX = typeof entityData?.position_x === 'number' ? entityData.position_x : entityData?.position?.x;
         const posY = typeof entityData?.position_y === 'number' ? entityData.position_y : entityData?.position?.y;
@@ -675,7 +668,7 @@ export async function expectPositionMatchesByTitle(
       const entitiesMap = window.ydoc.getMap('entities');
       for (const [, entity] of entitiesMap.entries()) {
         const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-        if (entityData?.label !== searchTitle && entityData?.title !== searchTitle) continue;
+        if (entityData?.label !== searchTitle) continue;
 
         const posX = typeof entityData?.position_x === 'number' ? entityData.position_x : entityData?.position?.x;
         const posY = typeof entityData?.position_y === 'number' ? entityData.position_y : entityData?.position?.y;

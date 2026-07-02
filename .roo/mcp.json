@@ -1,0 +1,13 @@
+{
+	"mcpServers": {
+		"typedb": {
+			"type": "streamable-http",
+			"url": "http://localhost:8001/mcp",
+			"alwaysAllow": [
+				"database_list",
+				"query",
+				"database_schema"
+			]
+		}
+	}
+}

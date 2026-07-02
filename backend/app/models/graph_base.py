@@ -15,6 +15,7 @@ from type_bridge import (
     Unique,
     Card,
     TypeFlags,
+    AttributeFlags,
 )
 
 
@@ -30,7 +31,7 @@ class DisplayMeta:
 # ── Shared Attributes ────────────────────────────────────────────
 
 
-class ConceptUuid(String):
+class Id(String):
     """UUIDv7 for portable identification and future cross-database merging.
     Generated client-side at entity creation time. Used as Y.js map key
     and as the canonical public identity across all layers."""
@@ -38,19 +39,36 @@ class ConceptUuid(String):
     pass
 
 
-class ConceptLabel(String):
-    """Human-readable display label."""
+class Label(String):
+    """Human-readable display label for a concept (node title).
+
+    Note: the TypeDB attribute name is 'label_value' because 'label' is a
+    TypeQL reserved word."""
+
+    flags = AttributeFlags(name="label_value")
+
+
+class LabelForward(String):
+    """Edge label from source to target. A distinct attribute type from
+    LabelBackward so the two directions are unambiguous at the DB level."""
+
+    flags = AttributeFlags(name="label_forward_value")
+
+
+class LabelBackward(String):
+    """Edge label from target to source. A distinct attribute type from
+    LabelForward so the two directions are unambiguous at the DB level."""
+
+    flags = AttributeFlags(name="label_backward_value")
+
+
+class Description(String):
+    """Longer description text. Shared by concepts and arrows."""
 
     pass
 
 
-class ConceptDescription(String):
-    """Longer description text."""
-
-    pass
-
-
-class ConceptWikiContent(String):
+class WikiContent(String):
     """Full wiki-page markdown content for a concept entity.
     Supports [[wiki-link]] syntax. May be empty for newly created entities."""
 
@@ -74,30 +92,6 @@ class CreatedAt(DateTime):
 
 
 class UpdatedAt(DateTime):
-    pass
-
-
-class ArrowUuid(String):
-    """UUIDv7 for portable identification of edges."""
-
-    pass
-
-
-class ArrowLabelForward(String):
-    """Label from source to target."""
-
-    pass
-
-
-class ArrowLabelBackward(String):
-    """Label from target to source."""
-
-    pass
-
-
-class ArrowDescription(String):
-    """Description of the relationship."""
-
     pass
 
 
@@ -134,10 +128,15 @@ class Concept(Entity):
 
     flags = TypeFlags(name="concept", abstract=True)
 
-    concept_uuid: ConceptUuid = Flag(Key)
-    label: ConceptLabel
-    description: ConceptDescription
-    wiki_content: ConceptWikiContent | None = None
+    # Markdown used to prefill a node's wiki page on creation. Concrete
+    # domain types override this. Empty by default (e.g. for
+    # UnidentifiedFlyingConcept). Not a persisted attribute.
+    wiki_template: ClassVar[str] = ""
+
+    concept_uuid: Id = Flag(Key)
+    label: Label
+    description: Description
+    wiki_content: WikiContent | None = None
     position_x: PositionX
     position_y: PositionY
     is_unplaced: IsUnplaced | None = None
@@ -160,11 +159,11 @@ class Arrow(Relation):
     source: Role[Concept] = Role("source", Concept)
     target: Role[Concept] = Role("target", Concept)
 
-    arrow_uuid: ArrowUuid = Flag(Key)
-    label_forward: ArrowLabelForward
-    label_backward: ArrowLabelBackward
-    description: ArrowDescription
-    flipped_direction: FlippedDirection = FlippedDirection(False)
+    arrow_uuid: Id = Flag(Key)
+    label_forward: LabelForward
+    label_backward: LabelBackward
+    description: Description
+    flipped_direction: FlippedDirection | None = None
     created_at: CreatedAt
     updated_at: UpdatedAt
 

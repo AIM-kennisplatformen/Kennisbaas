@@ -109,12 +109,12 @@ Feature: Multi-Room Team Isolation
     And "Alice" waits for the Y.js sync
     And "Bob" creates an entity titled "DB Beta Entity"
     And "Bob" waits for the Y.js sync
-    Then the backend should have a Y.Doc for team "db-test-alpha"
-    And the backend should have a Y.Doc for team "db-test-beta"
-    And the backend Y.Doc for team "db-test-alpha" should contain "DB Alpha Entity"
-    And the backend Y.Doc for team "db-test-alpha" should not contain "DB Beta Entity"
-    And the backend Y.Doc for team "db-test-beta" should contain "DB Beta Entity"
-    And the backend Y.Doc for team "db-test-beta" should not contain "DB Alpha Entity"
+    Then the backend should expose a structured graph for team "db-test-alpha"
+    And the backend should expose a structured graph for team "db-test-beta"
+    And the backend structured graph for team "db-test-alpha" should contain label "DB Alpha Entity"
+    And the backend structured graph for team "db-test-alpha" should not contain label "DB Beta Entity"
+    And the backend structured graph for team "db-test-beta" should contain label "DB Beta Entity"
+    And the backend structured graph for team "db-test-beta" should not contain label "DB Alpha Entity"
 
   # ─────────────────────────────────────────────────
   # UI Elements

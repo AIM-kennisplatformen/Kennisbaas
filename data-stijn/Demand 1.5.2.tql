@@ -1,0 +1,63 @@
+define
+
+attribute name, value string;
+attribute story, value string;
+attribute url-primary, value string @regex("^https://.*");
+attribute url-source, value string @regex("^https://.*");
+attribute notes, value string;
+attribute domain, value string;
+attribute solution-kind, value string;
+
+relation link @abstract,
+relates origin,
+relates destination;
+owns name @card(0..),
+owns url-primary @card(0..),
+owns url-source @card(0..),
+owns notes;
+
+relation p-p-link,
+sub link;
+
+relation s-s-link,
+sub link;
+
+relation p-s-link,
+sub link,
+
+relation s-p-link,
+sub link,
+
+entity problem,
+owns name @card(1..),
+owns story @card(1..),
+owns url-primary @card(0..),
+owns url-source @card(0..),
+owns notes,
+owns domain @card(0..);
+
+entity solution,
+owns name @card(1..),
+owns story @card(1..),
+owns url-primary @card(0..),
+owns url-source @card(0..),
+owns notes,
+owns domain @card(0..),
+owns solution-kind @card(0..);
+
+problem plays p-p-link:origin;
+problem plays p-p-link:destination;
+
+solution plays s-s-link:origin;
+solution plays s-s-link:destination;
+
+problem plays p-s-link:origin;
+solution plays p-s-link:destination;
+
+solution plays s-p-link:origin;
+problem plays s-p-link:destination;
+
+problem plays link:origin;
+problem plays link:destination;
+solution plays link:origin;
+solution plays link: destination;

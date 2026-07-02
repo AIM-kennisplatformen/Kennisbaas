@@ -1,11 +1,108 @@
 import * as Y from 'yjs';
 import { markdownToYDoc, yDocToMarkdown } from '../lexical/wiki-serializer.js';
-import { markdownHasVisibleText, wikiRootHasVisibleText } from '../lexical/wiki-serializer.js';
+import {
+  markdownHasVisibleText,
+  markdownEqualsTemplate,
+} from '../lexical/wiki-serializer.js';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 
 function buildGraphUrl(teamSlug) {
   return `${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/graph`;
+}
+
+// ---------------------------------------------------------------------------
+// Per-concept-type wiki templates
+// ---------------------------------------------------------------------------
+//
+// A node is considered to "have a wiki" only when its wiki content contains
+// real, user-authored text. Content that is empty OR still equal to the
+// concept type's prefill template (modulo whitespace) counts as "no wiki".
+//
+// Templates are owned by the backend (Python domain modules) and served via
+// GET /schema/teams/{slug}/concept-types. We fetch them once per team and
+// cache the resulting Map<type_name, wiki_template>.
+
+/** @type {Map<string, Map<string, string>>} teamSlug -> (type_name -> template) */
+const _templateCacheByTeam = new Map();
+
+/**
+ * Fetch the per-concept-type wiki templates for a team from the backend.
+ * Memoized per teamSlug. Returns an empty Map on any failure so callers can
+ * safely treat "no templates" as "only empty content counts as no wiki".
+ *
+ * @param {string} teamSlug
+ * @returns {Promise<Map<string, string>>}
+ */
+export async function fetchTeamConceptTemplates(teamSlug) {
+  if (_templateCacheByTeam.has(teamSlug)) {
+    return _templateCacheByTeam.get(teamSlug);
+  }
+
+  const templates = new Map();
+  try {
+    const response = await fetch(
+      `${BACKEND_URL}/schema/teams/${encodeURIComponent(teamSlug)}/concept-types`,
+    );
+    if (response.ok) {
+      const payload = await response.json();
+      for (const conceptType of payload?.concept_types ?? []) {
+        if (
+          conceptType
+          && typeof conceptType.type_name === 'string'
+          && typeof conceptType.wiki_template === 'string'
+        ) {
+          templates.set(conceptType.type_name, conceptType.wiki_template);
+        }
+      }
+    } else {
+      console.warn(
+        `[TypeDB Sync] Could not fetch concept templates for team "${teamSlug}": HTTP ${response.status}`,
+      );
+    }
+  } catch (error) {
+    console.warn(
+      `[TypeDB Sync] Failed to fetch concept templates for team "${teamSlug}": ${error.message}`,
+    );
+  }
+
+  _templateCacheByTeam.set(teamSlug, templates);
+  return templates;
+}
+
+/**
+ * Build a resolver that maps a concept type_name to its wiki template string.
+ * A missing type or missing template resolves to '' (nothing to match).
+ *
+ * @param {Map<string, string> | null | undefined} templates
+ * @returns {(typeName: string | null | undefined) => string}
+ */
+export function makeTemplateResolver(templates) {
+  return (typeName) => {
+    if (!templates || !typeName) {
+      return '';
+    }
+    return templates.get(typeName) ?? '';
+  };
+}
+
+/**
+ * Decide whether a wiki markdown string represents real, user-authored
+ * content for a node of the given type. Empty content and template-only
+ * content both count as "no wiki".
+ *
+ * @param {string | null | undefined} markdown
+ * @param {string | null | undefined} template
+ * @returns {boolean}
+ */
+function wikiCountsAsPresent(markdown, template) {
+  if (!markdownHasVisibleText(markdown)) {
+    return false;
+  }
+  if (markdownEqualsTemplate(markdown, template)) {
+    return false;
+  }
+  return true;
 }
 
 function toPlainObject(value) {
@@ -49,10 +146,11 @@ export function graphHasData(graph) {
  * Populate a Y.Doc from structured graph data (from backend API).
  * Uses schema-aligned field names throughout.
  */
-export function populateYDocFromGraph(document, concepts = [], arrows = []) {
+export function populateYDocFromGraph(document, concepts = [], arrows = [], templateFor = null) {
   const entitiesMap = document.getMap('entities');
   const entityIdsArray = document.getArray('entityIds');
   const edgesMap = document.getMap('edges');
+  const resolveTemplate = typeof templateFor === 'function' ? templateFor : () => '';
 
   document.transact(() => {
     entitiesMap.forEach((_, key) => entitiesMap.delete(key));
@@ -68,9 +166,10 @@ export function populateYDocFromGraph(document, concepts = [], arrows = []) {
       // If wiki_content is present (backend load path), derive from the durable
       // source of truth.  Otherwise preserve the incoming has_wiki value (seed
       // path where transformSeedData already computed it).  Default to false.
+      // Content that still equals the type's prefill template counts as "no wiki".
       const derivedHasWiki =
         typeof wiki_content === 'string'
-          ? markdownHasVisibleText(wiki_content)
+          ? wikiCountsAsPresent(wiki_content, resolveTemplate(rest.type_name))
           : Boolean(incomingHasWiki);
 
       const cleaned = { ...rest, has_wiki: derivedHasWiki };
@@ -404,13 +503,22 @@ const WIKI_ROOT_PREFIX = 'wiki-root-';
  * authoritative, regardless of which client edited the wiki.
  */
 class WikiProjectionManager {
-  constructor() {
+  /**
+   * @param {Object} [options]
+   * @param {(typeName: string | null | undefined) => string} [options.templateFor]
+   *   Resolves a concept type_name to its wiki template string. Content that
+   *   still equals this template (modulo whitespace) counts as "no wiki".
+   */
+  constructor(options = {}) {
     /** @type {Y.Doc | null} */
     this._document = null;
     /** @type {NodeJS.Timeout | null} */
     this._rescanTimer = null;
     /** @type {(() => void) | null} */
     this._updateHandler = null;
+    /** @type {(typeName: string | null | undefined) => string} */
+    this._templateFor =
+      typeof options.templateFor === 'function' ? options.templateFor : () => '';
   }
 
   /**
@@ -485,7 +593,6 @@ class WikiProjectionManager {
       const entityId = name.slice(WIKI_ROOT_PREFIX.length);
       if (!entityId) continue;
 
-      const hasWiki = wikiRootHasVisibleText(document, name);
       const currentEntity = entitiesMap.get(entityId);
       if (!currentEntity) continue;
 
@@ -494,12 +601,20 @@ class WikiProjectionManager {
       const root = document.share.get(name);
       const rootString = typeof root?.toString === 'function' ? root.toString() : '';
 
+      // Serialize the root once and decide whether it counts as real content.
+      // Empty content and template-only content both mean "no wiki".
+      const markdown = yDocToMarkdown(document, name);
+      const template = this._templateFor(currentValue.type_name);
+      const hasWiki = wikiCountsAsPresent(markdown, template);
+
       console.log('[Wiki Projection] root state', {
         entityId,
         rootName: name,
         label: currentValue.label ?? null,
+        typeName: currentValue.type_name ?? null,
         currentHasWiki,
         derivedHasWiki: hasWiki,
+        matchesTemplate: markdownEqualsTemplate(markdown, template),
         rootLength: typeof root?.length === 'number' ? root.length : null,
         rootStringLength: rootString.length,
       });
@@ -565,6 +680,11 @@ export function createTypeDBSyncExtension(options = {}) {
     async onLoadDocument({ document, documentName }) {
       const teamSlug = getTeamSlug(documentName);
 
+      // Per-concept-type wiki templates for this team. Used to treat
+      // template-only wiki content as "no wiki" when deriving has_wiki.
+      const templates = await fetchTeamConceptTemplates(teamSlug);
+      const templateFor = makeTemplateResolver(templates);
+
       try {
         const graph = await fetchGraphFromBackend(teamSlug);
 
@@ -572,7 +692,7 @@ export function createTypeDBSyncExtension(options = {}) {
           console.log(
             `[TypeDB Sync] Loaded ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for team "${teamSlug}"`,
           );
-          populateYDocFromGraph(document, graph.concepts, graph.arrows);
+          populateYDocFromGraph(document, graph.concepts, graph.arrows, templateFor);
 
           // Hydrate wiki roots from backend wiki content.
           // This runs in the background so it doesn't block the document load.
@@ -591,7 +711,7 @@ export function createTypeDBSyncExtension(options = {}) {
       // Attach the wiki projection manager so that entity.has_wiki stays
       // in sync with actual wiki-root content for the lifetime of this doc.
       if (!document.__wikiProjectionManager) {
-        const manager = new WikiProjectionManager();
+        const manager = new WikiProjectionManager({ templateFor });
         manager.attach(document);
         document.__wikiProjectionManager = manager;
       }

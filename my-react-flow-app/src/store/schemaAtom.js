@@ -116,6 +116,33 @@ export function getNeededAttributesFromSchema(schema, typeName) {
   return conceptType?.needed_attributes ?? null;
 }
 
+/**
+ * Get the wiki_template markdown for a given type.
+ * Returns the template string used to prefill a node's wiki content on
+ * creation, or '' if the type declares no template (or is unknown).
+ */
+export function getWikiTemplateFromSchema(schema, typeName) {
+  if (!schema || !typeName) {
+    return '';
+  }
+
+  const conceptType = schema.concept_types?.find((type) => type.type_name === typeName);
+  return conceptType?.wiki_template ?? '';
+}
+
+/**
+ * Normalize wiki markdown for whitespace-insensitive comparison.
+ * Collapses all runs of whitespace to a single space and trims, so that a
+ * node whose wiki content still equals its template (modulo whitespace) can
+ * be detected regardless of trailing/leading blank lines.
+ */
+export function normalizeWikiText(text) {
+  if (typeof text !== 'string') {
+    return '';
+  }
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 export function getBaseAttributesFromSchema(schema) {
   if (!schema) {
     return [];
