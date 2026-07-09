@@ -18,6 +18,7 @@ COPY hocuspocus-server/src/ ./src/
 # from /app/src/index.js inside the container.
 COPY knowledge-graph/music-seed-data.json /knowledge-graph/music-seed-data.json
 COPY knowledge-graph/culinary-seed-data.json /knowledge-graph/culinary-seed-data.json
+COPY knowledge-graph/demand-seed-data.json /knowledge-graph/demand-seed-data.json
 
 # Expose the WebSocket and health-check ports
 EXPOSE 1234 1235

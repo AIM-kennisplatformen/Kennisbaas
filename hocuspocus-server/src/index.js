@@ -138,6 +138,7 @@ function transformSeedData(knowledgeGraph) {
 const SEED_FILES = {
   music: 'music-seed-data.json',
   culinary: 'culinary-seed-data.json',
+  demand: 'demand-seed-data.json',
 };
 
 /**

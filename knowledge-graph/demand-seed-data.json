@@ -1,0 +1,299 @@
+{
+  "nuggets": [
+    {
+      "id": 1,
+      "type": "problem",
+      "title": "Interoperable, sovereign data sharing between organizations",
+      "description": "Organizations need to share data across boundaries while retaining control, but there is no shared blueprint for how a data space should be structured.",
+      "domain": "Data spaces",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Problem Story\n\nOrganizations increasingly need to exchange data across organizational and national boundaries, yet each participant wants to retain sovereignty over how its data is used after sharing. Without a shared reference architecture, every organization approaches data sharing differently, which makes interoperability difficult or even impossible. Newcomers also struggle with where to begin, which technologies and standards to adopt, and how to align their efforts with the broader European data strategy.\n\n## Notes\n\nThis problem sits at the heart of the European data space movement. It has both a technical dimension (how do participants publish, negotiate, and access data?) and a governance dimension (under which legal and operational conditions can data be shared?).\n\n## References\n\n- [European data strategy](https://digital-strategy.ec.europa.eu/en/policies/strategy-data)\n"
+    },
+    {
+      "id": 2,
+      "type": "problem",
+      "title": "Inconsistent terminology and fragmented business knowledge",
+      "description": "Different departments and organizations define the same concepts differently, causing integration failures, poor data quality, and miscommunication between business and IT.",
+      "domain": "Data semantics",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Problem Story\n\nOrganizations frequently encounter inconsistencies in terminology. Different departments or organizations may use different definitions for the same concept, or use the same term with different meanings. This makes it hard to exchange information, integrate systems, and interpret data consistently. Traditional conceptual modeling approaches force early implementation decisions about entities and attributes, and business experts often cannot validate the resulting models because they require technical knowledge.\n\n## Notes\n\nThe core need is a shared, technology-independent semantic foundation that both domain experts and engineers can understand and validate, and that can later be transformed into concrete implementations (relational, graph, XML, JSON).\n\n## References\n\n- [Semantic interoperability](https://en.wikipedia.org/wiki/Semantic_interoperability)\n"
+    },
+    {
+      "id": 3,
+      "type": "problem",
+      "title": "Assuring quality and trustworthiness of LLM-based systems",
+      "description": "LLMs are non-deterministic and sensitive to natural-language input, leading to hallucinations and inconsistent behavior that traditional software quality models do not capture.",
+      "domain": "LLM Engineering",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Problem Story\n\nLarge Language Models are increasingly used as core components in software systems, but they are inherently non-deterministic and highly sensitive to natural-language input. This leads to hallucinations, inconsistent behavior, and unintended or harmful outputs. Existing quality frameworks such as ISO/IEC 25010 (and AI extensions like 25059) provide a foundation, but do not fully capture the unique risks LLMs introduce. On top of that, the LLM ecosystem evolves so rapidly that the relevant tools, frameworks, and best practices are fragmented and hard to navigate.\n\n## Notes\n\nTwo intertwined needs: (1) a way to define and assess LLM-specific quality/trustworthiness, and (2) a curated, structured overview of the engineering knowledge required to build and operate LLM systems.\n\n## References\n\n- [ISO/IEC 25010](https://www.iso.org/standard/78176.html)\n- [ISO/IEC 25059](https://www.iso.org/standard/80655.html)\n"
+    },
+    {
+      "id": 4,
+      "type": "problem",
+      "title": "Building production-ready, reproducible AI and data systems",
+      "description": "Turning experimental ML models and raw data into reproducible, testable, evolvable production software requires treating data and models as first-class citizens.",
+      "domain": "MLOps",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Problem Story\n\nMoving machine learning from experimentation to production is hard: unlike rule-based software, datasets and models become first-class citizens in the development process. Teams need an end-to-end process to design, build, and manage reproducible, testable, and evolvable ML-powered software. Data-driven architectures also depend on many data pipelines that must be automated, orchestrated, and monitored to deliver high-quality, consistent information for downstream analysis and ML.\n\n## Notes\n\nThis is the MLOps / AI Engineering and DataOps space: professionalizing data engineering the same way MLOps professionalized ML engineering.\n\n## References\n\n- [The DataOps Manifesto](https://dataopsmanifesto.org/en/)\n"
+    },
+
+    {
+      "id": 10,
+      "type": "solution",
+      "title": "IDSA – International Data Spaces Association",
+      "description": "Independent non-profit that provides the core data space reference architecture, standards, and protocols underpinning every major data space.",
+      "domain": "Data spaces",
+      "solution_kind": "standard, framework",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Solution Description\n\nIDSA provides the International Data Spaces framework, defining the technical and governance building blocks for creating, running, and joining a data space. Its central artefact is the IDS Reference Architecture Model (IDS-RAM), which describes roles (data providers/consumers), components, and interactions so that data sharing is secure, decentralized, and interoperable.\n\nThe best-known concept from the IDS-RAM is the **connector**: a secure gateway between participants responsible for data exchange, contract negotiation, and enforcement of usage policies, typically separating a control layer from a data layer. IDSA also defines the **Dataspace Protocol (DSP)** for publishing, negotiating, and accessing data, the **IDSA Rulebook** for legal/operational/organizational governance, and **certification schemes** for connectors and data spaces.\n\n## Notes\n\nAligning with IDSA standards makes it easier to interoperate with other data spaces and fit into the broader European data strategy. Parts of the ecosystem (e.g. DSP) are moving toward formal standardization (ISO).\n\n## References\n\n- [International Data Spaces Association](https://internationaldataspaces.org/)\n- [IDS Reference Architecture Model](https://internationaldataspaces.org/offers/reference-architecture/)\n- [IDSA Rulebook](https://internationaldataspaces.org/idsa-rulebook/)\n- [Certification](https://internationaldataspaces.org/offers/certification/)\n- [International Standards](https://internationaldataspaces.org/why/international-standards/)\n- [Data Space Connector Report](https://internationaldataspaces.org/data-space-connector-report/)\n"
+    },
+    {
+      "id": 11,
+      "type": "solution",
+      "title": "DSSC – Data Spaces Support Centre",
+      "description": "EU-funded initiative providing practical guidance, tools, and coordination to help organizations design, build, and operate data spaces in line with the European data strategy.",
+      "domain": "Data spaces",
+      "solution_kind": "framework, method",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Solution Description\n\nThe DSSC is a European Commission-funded initiative that supports the practical rollout of data spaces across Europe. Where IDSA focuses on standards and architecture, the DSSC focuses on practical guidance and coordination, acting as a central hub that helps organizations move from high-level concepts to actual implementation.\n\nKey assets include the **Blueprint** (guidance on designing a data space across governance, business models, and technical architecture), the **Toolbox** (reusable technical building blocks), the **Starter Kit for Data Space Designers** (an entry point for newcomers), and the **Co-creation method** (aligning stakeholders and structuring collaboration).\n\n## Notes\n\nThe DSSC complements more technical frameworks such as IDSA by translating them into actionable steps — an enabling layer that bridges conceptual frameworks and operational implementation.\n\n## References\n\n- [Data Spaces Support Centre](https://dssc.eu/)\n- [Blueprint for Data Spaces](https://blueprint.dssc.eu/)\n- [DSSC Toolbox](https://toolbox.dssc.eu/)\n- [Co-creation Method](https://blueprint.dssc.eu/?pane=co-creation)\n"
+    },
+    {
+      "id": 12,
+      "type": "solution",
+      "title": "EDC – Eclipse Dataspace Connector",
+      "description": "Open-source, actively maintained data space connector aligned with the IDSA Dataspace Protocol, enabling secure, policy-driven data exchange between participants.",
+      "domain": "Data spaces",
+      "solution_kind": "tool, product",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Solution Description\n\nThe Eclipse Dataspace Connector (EDC) is an open-source project under the Eclipse Foundation for secure, policy-driven data sharing in decentralized environments. The connector is the component that turns architecture into a working system: a secure gateway between an organization's internal systems and the external data space, responsible for managing data exchange, supporting contract negotiation, and enforcing policies.\n\nA key feature is its alignment with the **Dataspace Protocol (DSP)** defined by IDSA, which standardizes how participants publish, negotiate, and access data and ensures interoperability across connectors built by different organizations. Eclipse also provides a broader ecosystem of **Eclipse Dataspace Components** that can be reused and combined per use case.\n\n## Notes\n\nUnlike many deprecated IDS-based connectors, EDC is actively maintained by a broad community. The IDSA Data Space Connector Report highlights that EDC-based connectors are strongly represented and some achieve IDSA certification.\n\n## References\n\n- [Dataspace Protocol Specification (2025-1)](https://eclipse-dataspace-protocol-base.github.io/DataspaceProtocol/2025-1-err1/)\n- [Eclipse Dataspace Connector (GitHub)](https://github.com/eclipse-edc/Connector)\n- [Eclipse Dataspace Connector Project Proposal](https://projects.eclipse.org/proposals/eclipse-dataspace-connector)\n- [Data Space Connector Report](https://internationaldataspaces.org/data-space-connector-report/)\n"
+    },
+    {
+      "id": 13,
+      "type": "solution",
+      "title": "Fact-Based Modeling (FBM)",
+      "description": "Attribute-free conceptual modeling approach that represents information as elementary natural-language facts, keeping models understandable to domain experts and independent of implementation.",
+      "domain": "Data semantics",
+      "solution_kind": "method",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Solution Description\n\nFact-Based Modeling (FBM), also called fact-oriented modeling, represents a domain as a collection of elementary fact types, where each fact describes a relationship between one or more objects. Instead of a *Person* entity with a *BirthDate* attribute, FBM states the fact \"Person was born on Date\". It is a family of techniques including Object-Role Modeling (ORM), NIAM, and FCO-IM.\n\nBecause it is attribute-free, FBM postpones implementation decisions and produces technology-independent conceptual models that can later be transformed into relational databases, UML class models, XML schemas, or graph databases.\n\n## Notes\n\nBenefits: captures business knowledge as natural-language facts, lets domain experts validate models without technical knowledge, reduces ambiguity by expressing rules as constraints, and improves business/developer communication via a shared vocabulary.\n\n## References\n\n- [Object–Role Modeling (Wikipedia)](https://en.wikipedia.org/wiki/Object%E2%80%93role_modeling)\n- [FCO-IM (Wikipedia)](https://en.wikipedia.org/wiki/FCO-IM)\n- [ORM in Detail](https://www.orm.net/overview)\n"
+    },
+    {
+      "id": 14,
+      "type": "solution",
+      "title": "NL-SBB – Nederlandse Standaard voor het Beschrijven van Begrippen",
+      "description": "Dutch standard for describing concepts in glossaries, taxonomies, and thesauri, aligned with SKOS/Linked Data to improve semantic interoperability.",
+      "domain": "Data semantics",
+      "solution_kind": "standard",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Solution Description\n\nNL-SBB provides a uniform framework for documenting the meaning of concepts: preferred and alternative terms, clear natural-language definitions (B1 level), explanatory notes, broader/narrower/related relationships, references to authoritative sources such as legislation, and illustrative examples. It is based on Semantic Web principles and can be published as Linked Data using SKOS, while remaining usable in non-Linked-Data environments.\n\n## Notes\n\nWithin the Dutch public sector it is a building block for the Federated Data Infrastructure (NDS) and complements information modeling standards such as MIM by focusing specifically on semantic description and governance of concepts.\n\n## References\n\n- [NL-SBB – Standaard voor het beschrijven van begrippen (Geonovum)](https://docs.geostandaarden.nl/nl-sbb/nl-sbb/)\n- [NL-SBB (Forum Standaardisatie)](https://www.forumstandaardisatie.nl/open-standaarden/nl-sbb)\n"
+    },
+    {
+      "id": 15,
+      "type": "solution",
+      "title": "CaseTalk",
+      "description": "Enterprise information modeling platform for capturing business knowledge with fact-oriented modeling, producing shared glossaries, conceptual models, and technical artefacts.",
+      "domain": "Data semantics",
+      "solution_kind": "tool, platform",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Solution Description\n\nCaseTalk is an enterprise information modeling platform that lets organizations capture, structure, and manage business knowledge using fact-oriented modeling. It establishes a common business vocabulary and conceptual information model before implementation, reducing ambiguity in requirements.\n\nIt has three integrated components: **CaseTalk Modeler** (fact-oriented models, glossaries, taxonomies, ontologies, business rules in natural language), **CaseTalk Manager** (central repository, collaborative modeling, version control, impact analysis, governance), and **CaseTalk Portal** (publishes models and glossaries as searchable web portals, including generated XML/JSON artefacts).\n\n## Notes\n\nIntended for business analysts, enterprise/information/data architects, domain experts, and software engineers who need consistent business semantics across the lifecycle.\n\n## References\n\n- [CaseTalk](https://www.casetalk.com/)\n- [CaseTalk Modeler](https://www.casetalk.com/products/modeler)\n- [CaseTalk Manager](https://www.casetalk.com/products/manager)\n- [CaseTalk Portal](https://www.casetalk.com/products/portal)\n"
+    },
+    {
+      "id": 16,
+      "type": "solution",
+      "title": "Quality Model for LLM systems",
+      "description": "A quality model that defines LLM-specific quality and trustworthiness characteristics as extensions of existing standards (ISO/IEC 25010, 25059).",
+      "domain": "LLM Engineering",
+      "solution_kind": "model, framework",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Solution Description\n\nThis model addresses the gap that traditional software quality models leave open for LLM-based systems. It explores the challenges and risks of LLMs, analyzes existing quality models (ISO/IEC 25010 and its AI extension 25059), and defines a set of LLM-specific quality characteristics interpreted as extensions of existing quality dimensions.\n\n## Notes\n\nAuthor: Leon Schrijvers. Useful for reasoning about reliability and trustworthiness of LLM systems beyond what generic AI quality models cover.\n\n## References\n\n- [ISO/IEC 25010](https://www.iso.org/standard/78176.html)\n- [ISO/IEC 25059](https://www.iso.org/standard/80655.html)\n- [A Quality Model for Trustworthy AI Systems](https://fontysblogt.nl/a-quality-model-for-trustworthy-ai-systems/)\n"
+    },
+    {
+      "id": 17,
+      "type": "solution",
+      "title": "Awesome-LLM Engineering List",
+      "description": "Curated, opinionated collection of resources, frameworks, tools, and best practices focused on the engineering and operation of LLM systems.",
+      "domain": "LLM Engineering",
+      "solution_kind": "resource list",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Solution Description\n\nThe Awesome-LLM Engineering List consolidates the rapidly expanding and fragmented body of LLM knowledge into a focused, accessible reference emphasizing engineering and operational aspects. It covers architecture, evaluation, observability, deployment, and operations, informed by applied research and real-world project experience.\n\n## Notes\n\nAuthor: Leon Schrijvers. The list can be maintained and published on the DEMAND website/wiki.\n\n## References\n\n- [Awesome-LLM](https://github.com/hannibal046/awesome-llm)\n- [Awesome-LLM-Resources-List](https://github.com/ilsilfverskiold/Awesome-LLM-Resources-List)\n"
+    },
+    {
+      "id": 18,
+      "type": "solution",
+      "title": "Agentic Engineering Overview",
+      "description": "Structured overview mapping software engineering tools, patterns, and practices for AI-assisted and agentic development, with human-vs-AI involvement indicators.",
+      "domain": "LLM Engineering",
+      "solution_kind": "resource, method",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Solution Description\n\nThe Agentic Engineering Overview is a curated reference that maps software engineering tools, patterns, and practices relevant to agentic and AI-assisted development. For each item it provides a description, an indication of the balance between human and AI involvement, and an assessment of its position on the spectrum from traditional to emerging approaches.\n\n## Notes\n\nAuthor: Leon Schrijvers. Helps engineers and decision-makers understand where and how AI contributes across the software development lifecycle.\n\n## References\n\n- [Rethinking Software Engineering for Agentic AI Systems](https://arxiv.org/abs/2604.10599)\n- [LLM-Based Human-Agent Collaboration and Interaction Systems: A Survey](https://arxiv.org/abs/2505.00753v4)\n"
+    },
+    {
+      "id": 19,
+      "type": "solution",
+      "title": "MLOps / AI Engineering",
+      "description": "An end-to-end machine learning development process to design, build, and manage reproducible, testable, and evolvable ML-powered software.",
+      "domain": "MLOps",
+      "solution_kind": "method, framework",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Solution Description\n\nMLOps (also called AI Engineering) is an end-to-end machine learning development process to design, build, and manage reproducible, testable, and evolvable ML-powered software. Instead of just code, datasets and machine learning models become first-class citizens in the development process. It differs from software engineering for rule-based software in how it treats data and models.\n\n## Notes\n\nAuthor: Petra Heck. The 'Toolbox for the Applied AI Engineer' summarizes useful methods, techniques, libraries, frameworks, and tools; a companion post analyses tools for testing ML applications.\n\n## References\n\n- [Software Engineering for Machine Learning Applications](https://fontysblogt.nl/software-engineering-for-machine-learning-applications/)\n- [AI Engineering and MLOps](https://fontysblogt.nl/ai-engineering-and-mlops/)\n- [A Toolbox for the Applied AI Engineer](https://fontysblogt.nl/a-toolbox-for-the-applied-ai-engineer/)\n- [Testing Machine Learning Applications](https://fontysblogt.nl/testing-machine-learning-applications/)\n"
+    },
+    {
+      "id": 20,
+      "type": "solution",
+      "title": "DataOps",
+      "description": "An approach that accelerates delivery of high-quality data results through automation and orchestration of data lifecycle stages.",
+      "domain": "MLOps",
+      "solution_kind": "method",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Solution Description\n\nDataOps is \"an approach that accelerates the delivery of high quality results by automation and orchestration of data life cycle stages\" (Munappy et al., 2020). It professionalizes an organization's data engineering the same way MLOps did for ML engineering. Data engineering is the intersection of security, data management, DataOps, data architecture, orchestration, and software engineering.\n\n## Notes\n\nAuthor: Petra Heck. A companion blogpost extends MLOps to DataOps and includes a special section on data engineering for LLM-based systems.\n\n## References\n\n- [From MLOps to DataOps](https://fontysblogt.nl/from-mlops-to-dataops-data-engineering-for-ai-based-systems/)\n- [The DataOps Manifesto](https://dataopsmanifesto.org/en/)\n- [DataOps Maturity Model](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
+    },
+    {
+      "id": 21,
+      "type": "solution",
+      "title": "Data Orchestration Platforms",
+      "description": "A new generation of automation and data management tools that provide modular orchestration of data pipelines (e.g. Mage.AI, Dagster, Prefect, Airflow).",
+      "domain": "MLOps",
+      "solution_kind": "tool, platform",
+      "position": { "x": 0, "y": 0 },
+      "wiki_content": "## Solution Description\n\nData-driven software architectures typically consist of several data pipelines. Data orchestration platforms are a new generation of automation and data management tools specifically for those architectures, offering easy orchestration and modular setup of (data) pipelines. They are, in practice, a prerequisite for the higher stages of DataOps maturity.\n\nExamples include Mage.AI (used as a workflow engine to manage, monitor, and serve data pipelines in a DataOps architecture experiment), as well as Dagster, Prefect, and Airflow.\n\n## Notes\n\nAuthor: Petra Heck.\n\n## References\n\n- [Mage.AI](https://www.mage.ai/)\n- [Dagster](https://dagster.io/)\n- [Prefect](https://www.prefect.io/)\n- [Airflow](https://airflow.apache.org/)\n"
+    }
+  ],
+  "relationships": [
+    {
+      "id": 100,
+      "source_id": 1,
+      "target_id": 10,
+      "label_forward": "is addressed by",
+      "label_backward": "addresses",
+      "description": "IDSA provides the reference architecture and standards for interoperable, sovereign data sharing."
+    },
+    {
+      "id": 101,
+      "source_id": 1,
+      "target_id": 11,
+      "label_forward": "is addressed by",
+      "label_backward": "addresses",
+      "description": "The DSSC provides practical guidance to design, build, and operate data spaces."
+    },
+    {
+      "id": 102,
+      "source_id": 1,
+      "target_id": 12,
+      "label_forward": "is addressed by",
+      "label_backward": "addresses",
+      "description": "EDC implements the connector that makes data sharing actually work."
+    },
+    {
+      "id": 103,
+      "source_id": 2,
+      "target_id": 13,
+      "label_forward": "is addressed by",
+      "label_backward": "addresses",
+      "description": "Fact-Based Modeling captures business knowledge as validated natural-language facts."
+    },
+    {
+      "id": 104,
+      "source_id": 2,
+      "target_id": 14,
+      "label_forward": "is addressed by",
+      "label_backward": "addresses",
+      "description": "NL-SBB standardizes how concepts are described and made interoperable."
+    },
+    {
+      "id": 105,
+      "source_id": 2,
+      "target_id": 15,
+      "label_forward": "is addressed by",
+      "label_backward": "addresses",
+      "description": "CaseTalk operationalizes fact-oriented modeling for enterprise information management."
+    },
+    {
+      "id": 106,
+      "source_id": 3,
+      "target_id": 16,
+      "label_forward": "is addressed by",
+      "label_backward": "addresses",
+      "description": "The Quality Model defines LLM-specific quality and trustworthiness characteristics."
+    },
+    {
+      "id": 107,
+      "source_id": 3,
+      "target_id": 17,
+      "label_forward": "is addressed by",
+      "label_backward": "addresses",
+      "description": "The Awesome-LLM Engineering List structures the fragmented body of LLM engineering knowledge."
+    },
+    {
+      "id": 108,
+      "source_id": 3,
+      "target_id": 18,
+      "label_forward": "is addressed by",
+      "label_backward": "addresses",
+      "description": "The Agentic Engineering Overview maps tools and practices for AI-assisted development."
+    },
+    {
+      "id": 109,
+      "source_id": 4,
+      "target_id": 19,
+      "label_forward": "is addressed by",
+      "label_backward": "addresses",
+      "description": "MLOps / AI Engineering provides the end-to-end process for production-ready ML systems."
+    },
+    {
+      "id": 110,
+      "source_id": 4,
+      "target_id": 20,
+      "label_forward": "is addressed by",
+      "label_backward": "addresses",
+      "description": "DataOps professionalizes data engineering for AI-based systems."
+    },
+    {
+      "id": 111,
+      "source_id": 4,
+      "target_id": 21,
+      "label_forward": "is addressed by",
+      "label_backward": "addresses",
+      "description": "Data orchestration platforms automate and orchestrate the data pipelines these systems depend on."
+    },
+    {
+      "id": 112,
+      "source_id": 12,
+      "target_id": 10,
+      "label_forward": "implements",
+      "label_backward": "is implemented by",
+      "description": "EDC is an open-source connector compliant with the IDSA reference architecture and Dataspace Protocol."
+    },
+    {
+      "id": 113,
+      "source_id": 11,
+      "target_id": 10,
+      "label_forward": "builds on / complements",
+      "label_backward": "is complemented by",
+      "description": "The DSSC translates IDSA standards and architecture into practical guidance."
+    },
+    {
+      "id": 114,
+      "source_id": 15,
+      "target_id": 13,
+      "label_forward": "uses",
+      "label_backward": "is used by",
+      "description": "CaseTalk operationalizes fact-oriented (Fact-Based) modeling."
+    },
+    {
+      "id": 115,
+      "source_id": 20,
+      "target_id": 19,
+      "label_forward": "extends",
+      "label_backward": "is extended by",
+      "description": "DataOps applies the MLOps way of thinking to data engineering."
+    },
+    {
+      "id": 116,
+      "source_id": 21,
+      "target_id": 20,
+      "label_forward": "enables",
+      "label_backward": "is enabled by",
+      "description": "Data orchestration platforms are a prerequisite for higher DataOps maturity."
+    }
+  ]
+}
