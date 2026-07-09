@@ -65,6 +65,48 @@ When('I press Backspace and cancel the deletion', async ({ page }) => {
   await expect(dialog).toBeHidden();
 });
 
+When('I press Backspace, enable "don\'t ask again", and confirm', async ({ page }) => {
+  await page.keyboard.press('Backspace');
+  const dialog = page.getByTestId('delete-confirm-dialog');
+  await expect(dialog).toBeVisible();
+  const checkbox = page.getByTestId('delete-dont-ask-checkbox');
+  await checkbox.click();
+  await expect(checkbox).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('delete-confirm-button').click();
+  await expect(dialog).toBeHidden();
+});
+
+// Bare Backspace with no dialog interaction — used after the user has opted out
+// of the confirmation, where the deletion should happen immediately.
+When('I press Backspace', async ({ page }) => {
+  await page.keyboard.press('Backspace');
+});
+
+Then('no delete confirmation dialog appears', async ({ page }) => {
+  const dialog = page.getByTestId('delete-confirm-dialog');
+  // The dialog must never mount. Assert it stays absent across a short window so
+  // a late (incorrect) open would still be caught.
+  await expect(dialog).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await expect(dialog).toHaveCount(0);
+});
+
+Then('the delete confirmation dialog appears', async ({ page }) => {
+  await expect(page.getByTestId('delete-confirm-dialog')).toBeVisible();
+});
+
+When('I re-enable the delete confirmation from the menu', async ({ page }) => {
+  // The user menu now lives in the integrated identity panel: clicking the
+  // self avatar opens the logout popover, which hosts the re-enable item.
+  await page.getByTestId('identity-self').click();
+  const item = page.getByTestId('reenable-delete-confirm-button');
+  await expect(item).toBeVisible();
+  await item.click();
+  // The item only exists while the opt-out is active, so it disappears once the
+  // confirmation has been restored (and the menu closes).
+  await expect(item).toBeHidden();
+});
+
 When('I reload the page', async ({ graphPage, page }) => {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await graphPage.authenticateIfNeeded('E2E User', graphPage.teamSlug);

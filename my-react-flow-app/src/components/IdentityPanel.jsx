@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LogOut } from 'lucide-react';
+import { LogOut, RotateCcw } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
@@ -167,6 +167,8 @@ export function IdentityPanel({
   otherUsers = [],
   onEnter,
   onLogout,
+  deleteConfirmSkipped = false,
+  onReenableDeleteConfirm,
 }) {
   const [switchOpen, setSwitchOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -266,7 +268,21 @@ export function IdentityPanel({
               {currentUser?.name || username}
             </TooltipContent>
           </Tooltip>
-          <PopoverContent align="end" sideOffset={10} className="w-48 p-1" data-testid="identity-logout-popover">
+          <PopoverContent align="end" sideOffset={10} className="w-56 p-1" data-testid="identity-logout-popover">
+            {deleteConfirmSkipped && (
+              <button
+                type="button"
+                data-testid="reenable-delete-confirm-button"
+                onClick={() => {
+                  setLogoutOpen(false);
+                  onReenableDeleteConfirm?.();
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100"
+              >
+                <RotateCcw className="size-4" />
+                <span>Re-enable delete confirmation</span>
+              </button>
+            )}
             <button
               type="button"
               data-testid="identity-logout-button"

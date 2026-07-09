@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow } from '@xyflow/react';
+import { ReactFlow, ReactFlowProvider, SelectionMode, applyNodeChanges, useReactFlow } from '@xyflow/react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import '@xyflow/react/dist/style.css';
 import './App.css';
@@ -13,6 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from './components/ui/dialog';
+import { Checkbox } from './components/ui/checkbox';
+import { Label } from './components/ui/label';
 import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { DetailPanel } from './components/DetailPanel';
@@ -86,6 +88,27 @@ registerBuiltinCommands();
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 const DEBUG_GRAPH_PROJECTION = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GRAPH_PROJECTION === 'true';
+
+// #32 follow-up: persist the user's "don't ask again" choice for the delete
+// confirmation. Stored per-browser (localStorage) so the dialog stays away after
+// a reload. Wrapped in try/catch because localStorage can throw in private mode.
+const SKIP_DELETE_CONFIRM_STORAGE_KEY = 'kb:skip-delete-confirm';
+
+function readSkipDeleteConfirm() {
+  try {
+    return window.localStorage.getItem(SKIP_DELETE_CONFIRM_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeSkipDeleteConfirm(value) {
+  try {
+    window.localStorage.setItem(SKIP_DELETE_CONFIRM_STORAGE_KEY, value ? '1' : '0');
+  } catch {
+    // Ignore: a failed persist just means the dialog reappears next session.
+  }
+}
 
 // Helper function to calculate which handles to connect to based on shortest distance
 function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80, sourceScale = 1, targetScale = 1) {
@@ -256,6 +279,20 @@ function FlowContent({ teamSlug, onLogout }) {
   // buttons settle it with true (delete) or false (cancel).
   const [deleteConfirm, setDeleteConfirm] = useState({ open: false, count: 0 });
   const deleteConfirmResolveRef = useRef(null);
+  // #32 follow-up: "don't ask again" checkbox state (reset each time the dialog
+  // opens) and an in-memory mirror of the persisted opt-out so confirmNodeDeletion
+  // can skip the dialog synchronously without re-reading localStorage every time.
+  const [dontAskAgain, setDontAskAgain] = useState(false);
+  // Mirror of the persisted opt-out. The ref gives confirmNodeDeletion a
+  // synchronous read (no callback churn); the state drives the user-menu
+  // affordance that lets the user re-enable the confirmation later.
+  const [deleteConfirmSkipped, setDeleteConfirmSkipped] = useState(readSkipDeleteConfirm);
+  const skipDeleteConfirmRef = useRef(deleteConfirmSkipped);
+  const setSkipDeleteConfirm = useCallback((value) => {
+    skipDeleteConfirmRef.current = value;
+    writeSkipDeleteConfirm(value);
+    setDeleteConfirmSkipped(value);
+  }, []);
 
   // Delayed CCN selection: wait briefly before selecting a node as CCN so
   // double-click can cancel the selection and enter inline edit mode instead.
@@ -263,7 +300,41 @@ function FlowContent({ teamSlug, onLogout }) {
   const pendingSelectionTimerRef = useRef(null);
   const contextMenuOpenRef = useRef(false);
   const DOUBLE_CLICK_DELAY = 250; // ms
-  const { setViewport, getViewport, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
+  // Double-click (#17): a rename should never open/change the wiki. A double
+  // click is two single clicks, so its first click can let the deferred CCN
+  // timer fire *before* onNodeDoubleClick runs (whenever the gap between the two
+  // clicks exceeds DOUBLE_CLICK_DELAY). These refs let the double-click handler
+  // recognise a CCN it just opened and revert it:
+  //  - selectedNodeRef: synchronous mirror of the CCN (selectedNode).
+  //  - ccnBeforePendingRef: the CCN captured at the moment a pending single-click
+  //    selection was scheduled (i.e. the CCN before this click sequence).
+  //  - ccnActivatedAtRef: when the pending timer last committed a CCN, so we only
+  //    revert a *fresh* activation (not a double-click on the existing CCN).
+  const selectedNodeRef = useRef(null);
+  const ccnBeforePendingRef = useRef(null);
+  const ccnActivatedAtRef = useRef(0);
+  // The node id the deferred CCN timer last committed, set synchronously in the
+  // timer so onNodeDoubleClick can detect "this double-click's first click just
+  // opened the wiki" without waiting for the (lagging) selectedNodeRef effect.
+  const lastActivatedNodeIdRef = useRef(null);
+  // Viewport captured before the CCN timer's centering animation, so a trailing
+  // double-click can restore it (avoids the wiki revert leaving a jumped camera).
+  const viewportBeforePendingRef = useRef(null);
+  // Timestamps of the last two node pointer-downs. A double-click is two clicks
+  // in quick succession, so prevNodeDownAtRef marks when THIS double-click's first
+  // click happened. onNodeDoubleClick uses it to revert a CCN only when the timer
+  // that opened it belongs to this click sequence — not an earlier, independent
+  // click that legitimately opened a wiki before the user decided to rename.
+  const lastNodeDownAtRef = useRef(0);
+  const prevNodeDownAtRef = useRef(0);
+  // clearCcn is defined further down; hold it in a ref so earlier callbacks
+  // (onNodeDoubleClick) can use it without a temporal-dead-zone reference.
+  const clearCcnRef = useRef(null);
+  // deselectAllNodes is defined further down; ref it so the (mount-once)
+  // NodesSelection-overlay forwarder can clear the selection without a stale
+  // closure or a temporal-dead-zone reference.
+  const deselectAllNodesRef = useRef(null);
+  const { setViewport, getViewport, getNodes, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
   const { schema, getEntityStyle } = useSchemaDiscovery();
 
   // Story 031: client-side routing for the currently central node (CCN).
@@ -332,6 +403,13 @@ function FlowContent({ teamSlug, onLogout }) {
   // Track shift key for multi-select: when shift is held (or a selection box
   // selects multiple nodes at once), selection should NOT trigger CCN.
   const shiftKeyRef = useRef(false);
+
+  // True while the user is dragging a marquee selection box. React Flow adds
+  // nodes to the selection one change-batch at a time as the box grows, so each
+  // batch looks like a single new selection; without this flag onNodesChange
+  // would treat every step as a fresh single click and collapse the marquee to
+  // one node (#17 AC-4).
+  const boxSelectingRef = useRef(false);
 
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
@@ -648,6 +726,31 @@ function FlowContent({ teamSlug, onLogout }) {
       window.removeEventListener('keyup', onKeyUp);
     };
   }, []);
+
+  // Clear the multi-selection (React Flow's local `node.selected` state) without
+  // touching the CCN. Shared by the Escape shortcut and the canvas context menu's
+  // "Deselect N concepts" item. (#17 AC-6/7/11)
+  const deselectAllNodes = useCallback(() => {
+    setNodes((ns) => (ns.some((n) => n.selected)
+      ? ns.map((n) => (n.selected ? { ...n, selected: false } : n))
+      : ns));
+  }, [setNodes]);
+
+  // Escape clears the multi-selection (#17 AC-11). Skip while typing in an input
+  // (e.g. inline rename) so Escape there reverts the edit instead — those inputs
+  // stop propagation, but we guard defensively in case focus moved elsewhere.
+  useEffect(() => {
+    const onEscape = (e) => {
+      if (e.key !== 'Escape') return;
+      const el = document.activeElement;
+      const tag = el?.tagName;
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || el?.isContentEditable;
+      if (isTyping) return;
+      deselectAllNodes();
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [deselectAllNodes]);
   
   const onNodesChange = useCallback(
     (changes) => {
@@ -663,7 +766,7 @@ function FlowContent({ teamSlug, onLogout }) {
         // Multi-select detection: shift key held OR selection-box selecting
         // multiple nodes in one batch. In either case CCN must NOT activate
         // and we must NOT force single-selection.
-        const isMultiSelect = shiftKeyRef.current || newSelections.length > 1;
+        const isMultiSelect = shiftKeyRef.current || boxSelectingRef.current || newSelections.length > 1;
         
         // Detect node selection — delay CCN activation to allow double-click
         // to cancel it and enter inline-edit mode instead.
@@ -685,6 +788,10 @@ function FlowContent({ teamSlug, onLogout }) {
               // Capture viewport data now (inside setNodes callback where we have nodesSnapshot)
               const currentViewport = getViewport();
 
+              // Remember the focus that existed before this click so a following
+              // double-click can revert to it if the timer below opens the wiki.
+              ccnBeforePendingRef.current = selectedNodeRef.current;
+
               // Store pending selection
               pendingSelectionRef.current = {
                 node: newSelectedNode,
@@ -697,6 +804,13 @@ function FlowContent({ teamSlug, onLogout }) {
                 const pending = pendingSelectionRef.current;
                 if (pending) {
                   setSelectedNode(pending.node);
+                  // Synchronous bookkeeping so a trailing double-click can tell
+                  // it was *this* timer that just opened the wiki, and revert it
+                  // (focus + camera) cleanly.
+                  selectedNodeRef.current = pending.node;
+                  lastActivatedNodeIdRef.current = String(pending.node.id);
+                  ccnActivatedAtRef.current = Date.now();
+                  viewportBeforePendingRef.current = pending.currentViewport;
 
                   const windowWidth = window.innerWidth;
                   const windowHeight = window.innerHeight;
@@ -722,15 +836,17 @@ function FlowContent({ teamSlug, onLogout }) {
             }
           }
         } else if (isMultiSelect) {
-          // During multi-select, cancel any pending CCN selection and clear
-          // the current CCN so multi-selected nodes are just "selected",
-          // not styled as CCN.
+          // Multi-select (Shift-toggle or marquee) is DECOUPLED from the CCN:
+          // adding/removing nodes from the selection must never change which
+          // wiki is focused. We only cancel a still-pending single-click CCN
+          // timer so a plain click immediately followed by a Shift-click does
+          // not later snap the CCN to the plain-clicked node. The existing CCN
+          // (selectedNode) is intentionally left untouched. (#17 AC-2/14)
           if (pendingSelectionTimerRef.current) {
             clearTimeout(pendingSelectionTimerRef.current);
             pendingSelectionTimerRef.current = null;
             pendingSelectionRef.current = null;
           }
-          setSelectedNode(null);
         } else {
           // Check for deselection (all nodes deselected)
           const hasDeselect = selectChanges.some(c => !c.selected);
@@ -778,10 +894,6 @@ function FlowContent({ teamSlug, onLogout }) {
           positionChanges.forEach(change => {
             const movedNode = updatedNodes.find(node => node.id === change.id);
             if (movedNode?.position) {
-              console.log('[Drag] onNodesChange position', {
-                id: movedNode.id,
-                position: movedNode.position,
-              });
               if (typeof window !== 'undefined') {
                 window.__lastDragUpdate = {
                   id: String(movedNode.id),
@@ -854,31 +966,63 @@ function FlowContent({ teamSlug, onLogout }) {
     setEditingEdgeId(edge.id);
   }, []);
 
-  // Double-click on a node → enter inline title editing (cancel pending CCN selection)
+  // Double-click on a node → rename it, clear the multi-selection, and leave the
+  // wiki untouched (#17). A rename must never navigate/open the wiki, so we both
+  // cancel a still-pending CCN timer AND undo a CCN this double-click's own first
+  // click may have already opened (when the click gap exceeds DOUBLE_CLICK_DELAY).
   const onNodeDoubleClick = useCallback((_event, node) => {
-    // Cancel the pending CCN selection from the first click
-    if (pendingSelectionTimerRef.current) {
+    const nodeId = String(node.id);
+
+    // 1) Fast double-click: the first click's CCN timer is still pending. Cancel
+    //    it so the wiki never opens. (No revert needed — the CCN never changed.)
+    const timerWasPending = pendingSelectionTimerRef.current != null;
+    if (timerWasPending) {
       clearTimeout(pendingSelectionTimerRef.current);
       pendingSelectionTimerRef.current = null;
       pendingSelectionRef.current = null;
     }
 
-    // Also revert the visual selection state that React Flow applied
-    // (deselect the double-clicked node so it doesn't appear selected)
-    setNodes((ns) => {
-      const prev = selectedNode;
-      // If a previous CCN existed, re-select it; otherwise deselect all
-      return ns.map((n) => ({
-        ...n,
-        selected: prev ? n.id === prev.id : false,
-      }));
-    });
+    // 2) Block any imminent CCN activation triggered by this double-click's clicks
+    //    (e.g. the trailing select change after we clear the selection below).
+    suppressCcnUntilRef.current = Date.now() + 600;
 
-    // Trigger inline editing on the node
+    // 3) Slow double-click: the first click's CCN timer already fired and opened
+    //    THIS node's wiki before we got here. A rename must not navigate, so undo
+    //    that focus change — restore the previously-focused node, or close the
+    //    panel if nothing was focused before.
+    //    Crucially this must only fire when the wiki was opened by *this*
+    //    double-click's own first click, not by an earlier independent click on
+    //    the same node (e.g. click A → read its wiki → later double-click A to
+    //    rename). We gate on the CCN having been committed at/after the first
+    //    click of the current double-click sequence (prevNodeDownAtRef).
+    const justOpenedThisNode =
+      !timerWasPending &&
+      lastActivatedNodeIdRef.current === nodeId &&
+      ccnActivatedAtRef.current >= prevNodeDownAtRef.current;
+    if (justOpenedThisNode) {
+      const ccnBefore = ccnBeforePendingRef.current;
+      if (ccnBefore && String(ccnBefore.id) !== nodeId) {
+        setSelectedNode(ccnBefore); // restore the previously-focused node
+      } else if (!ccnBefore) {
+        clearCcnRef.current?.({ clearNodeSelection: false }); // no focus before
+      }
+      // Undo the timer's centering animation so the camera stays put.
+      if (viewportBeforePendingRef.current) {
+        setViewport(viewportBeforePendingRef.current, { duration: 0 });
+      }
+      lastActivatedNodeIdRef.current = null; // consume so it can't re-trigger
+    }
+
+    // 4) Undo the multi-selection so only the rename remains.
+    setNodes((ns) =>
+      ns.some((n) => n.selected) ? ns.map((n) => ({ ...n, selected: false })) : ns
+    );
+
+    // 5) Enter inline rename on the double-clicked node.
     window.dispatchEvent(
       new CustomEvent('graph:rename-node', { detail: { nodeId: node.id } })
     );
-  }, [selectedNode, setNodes]);
+  }, [setNodes, setViewport]);
 
   // Clean up pending selection timer on unmount
   useEffect(() => {
@@ -886,6 +1030,90 @@ function FlowContent({ teamSlug, onLogout }) {
       if (pendingSelectionTimerRef.current) {
         clearTimeout(pendingSelectionTimerRef.current);
       }
+    };
+  }, []);
+
+  // Keep a synchronous mirror of the CCN so click/double-click handlers can read
+  // the current focus without going through a stale render closure.
+  useEffect(() => {
+    selectedNodeRef.current = selectedNode;
+  }, [selectedNode]);
+
+  // Track the last two node pointer-downs (#17): lets onNodeDoubleClick tell a
+  // "double-click to rename" sequence apart from an earlier independent click
+  // that opened a wiki, so the slow-double-click revert never targets a stale CCN.
+  useEffect(() => {
+    const onPointerDown = (e) => {
+      const t = e.target;
+      if (!(t instanceof Element) || !t.closest('.react-flow__node')) return;
+      prevNodeDownAtRef.current = lastNodeDownAtRef.current;
+      lastNodeDownAtRef.current = Date.now();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, []);
+
+  // NodesSelection overlay → forward clicks (#17). After a marquee, React Flow
+  // lays a `.react-flow__nodesselection-rect` over the selected nodes. We keep it
+  // interactive (group drag-by-bounding-box + keyboard arrow-nudge), but a plain
+  // click / double-click on it must still act on what's underneath — otherwise
+  // "double-click = rename" and "click empty blue area = deselect" break:
+  //  - double-click over a node → re-dispatch to that node (→ onNodeDoubleClick).
+  //  - single click over empty space (a non-drag) → clear the selection directly.
+  //  - single click over a node, or a drag → leave it to React Flow.
+  useEffect(() => {
+    const RECT = 'react-flow__nodesselection-rect';
+    const isOverlay = (t) => t instanceof Element && t.classList.contains(RECT);
+    let downAt = null;
+
+    const onDown = (e) => {
+      if (isOverlay(e.target)) downAt = { x: e.clientX, y: e.clientY };
+    };
+
+    const elementBelowOverlay = (overlay, x, y) => {
+      overlay.style.pointerEvents = 'none';
+      const below = document.elementFromPoint(x, y);
+      overlay.style.pointerEvents = '';
+      return below;
+    };
+
+    const onDblClick = (e) => {
+      if (!isOverlay(e.target)) return;
+      const below = elementBelowOverlay(e.target, e.clientX, e.clientY);
+      const nodeBelow = below?.closest?.('.react-flow__node');
+      if (!nodeBelow) return; // double-click on empty selection space: ignore
+      e.stopPropagation();
+      nodeBelow.dispatchEvent(
+        new MouseEvent('dblclick', {
+          bubbles: true,
+          cancelable: true,
+          view: window,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          detail: 2,
+        }),
+      );
+    };
+
+    const onClick = (e) => {
+      if (!isOverlay(e.target)) return;
+      // A click that ended a group drag must not deselect.
+      if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 4) return;
+      const below = elementBelowOverlay(e.target, e.clientX, e.clientY);
+      if (below?.closest?.('.react-flow__node')) return; // click on a node: keep selection
+      // Empty space inside the selection box → clear it (Miro-style).
+      e.stopPropagation();
+      deselectAllNodesRef.current?.();
+      clearCcnRef.current?.();
+    };
+
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('click', onClick, true);
+    document.addEventListener('dblclick', onDblClick, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('click', onClick, true);
+      document.removeEventListener('dblclick', onDblClick, true);
     };
   }, []);
 
@@ -1304,17 +1532,56 @@ function FlowContent({ teamSlug, onLogout }) {
       eventType: event?.type,
     });
     setDraggingNodeId(null);
-    // Sync the final position to Y.js
-    updateEntityPosition(node.id, node.position);
-    // Expose for E2E verification
+
+    // Batch move (#17 AC-9/15): when the dragged node is part of a multi-
+    // selection, React Flow moves every selected node together. Persist the
+    // final position of ALL moved nodes to Y.js, not just the one under the
+    // cursor. Read fresh positions from the store so we never write stale
+    // closure state. A solo drag (no selection) falls back to the dragged node.
+    const liveNodes = getNodes();
+    const draggedLive = liveNodes.find((n) => n.id === node.id);
+    // React Flow only moves the whole selection when the dragged node is itself
+    // part of it; dragging an unselected node moves only that node. Persist
+    // accordingly so we never write stationary (selected-but-not-moved) nodes.
+    const draggedIsSelected = !!draggedLive?.selected;
+    const movedNodes = draggedIsSelected
+      ? liveNodes.filter((n) => n.selected)
+      : [draggedLive ?? node];
+    const nodesToPersist = movedNodes.length > 0 ? movedNodes : [draggedLive ?? node];
+
+    nodesToPersist.forEach((n) => {
+      if (n?.position) {
+        updateEntityPosition(n.id, n.position);
+      }
+    });
+
+    // Expose for E2E verification (the node actually under the cursor).
     if (typeof window !== 'undefined') {
+      const exposed = draggedLive ?? node;
       window.__lastDragUpdate = {
-        id: String(node.id),
-        position: node.position,
+        id: String(exposed.id),
+        position: exposed.position,
         at: Date.now(),
       };
     }
-  }, [updateEntityPosition]);
+  }, [getNodes, updateEntityPosition]);
+
+  // Group drag via the NodesSelection bounding box (#17): React Flow fires this
+  // instead of onNodeDragStop when the whole selection is moved by its overlay.
+  // Persist every selected node's final position so the batch move survives reload
+  // and reaches collaborators, exactly like a node-handle drag.
+  const onSelectionDragStop = useCallback(() => {
+    setDraggingNodeId(null);
+    const selected = getNodes().filter((n) => n.selected && n.position);
+    selected.forEach((n) => updateEntityPosition(n.id, n.position));
+    if (typeof window !== 'undefined' && selected[0]) {
+      window.__lastDragUpdate = {
+        id: String(selected[0].id),
+        position: selected[0].position,
+        at: Date.now(),
+      };
+    }
+  }, [getNodes, updateEntityPosition]);
 
 
   const handleFcoseLayout = useCallback((options = {}) => {
@@ -1432,11 +1699,24 @@ function FlowContent({ teamSlug, onLogout }) {
     }
   }, [routeTeamSlug, navigate, setNodes]);
 
+  // Expose clearCcn to earlier callbacks (onNodeDoubleClick) via a ref to dodge
+  // the temporal-dead-zone on this `const` declared after them.
+  useEffect(() => {
+    clearCcnRef.current = clearCcn;
+  }, [clearCcn]);
+
+  // Same trick for deselectAllNodes, used by the NodesSelection-overlay forwarder.
+  useEffect(() => {
+    deselectAllNodesRef.current = deselectAllNodes;
+  }, [deselectAllNodes]);
+
   // #32: open the "delete concept?" dialog and wait for the user's choice.
   // Resolves true (confirmed) or false (cancelled). Shared by the Backspace/
   // Delete path (onBeforeDelete) and the context-menu delete handler so both
   // ask for the same confirmation.
   const confirmNodeDeletion = useCallback((count) => {
+    // #32 follow-up: the user opted out — delete straight away, no dialog.
+    if (skipDeleteConfirmRef.current) return Promise.resolve(true);
     // Non-re-entrant: React Flow processes Backspace even while a Radix dialog
     // button is focused (a <button> is not an input/contenteditable), so a
     // second delete can fire mid-confirmation. Ignoring it keeps the first
@@ -1446,6 +1726,7 @@ function FlowContent({ teamSlug, onLogout }) {
     if (deleteConfirmResolveRef.current) return Promise.resolve(false);
     return new Promise((resolve) => {
       deleteConfirmResolveRef.current = resolve;
+      setDontAskAgain(false); // start each confirmation with the box unchecked
       setDeleteConfirm({ open: true, count });
     });
   }, []);
@@ -1459,6 +1740,21 @@ function FlowContent({ teamSlug, onLogout }) {
     setDeleteConfirm({ open: false, count: 0 });
     if (resolve) resolve(confirmed);
   }, []);
+
+  // Confirm handler for the dialog's "Delete" button: persist the opt-out
+  // first (if checked) so future deletions skip the dialog, then proceed.
+  const handleConfirmDelete = useCallback(() => {
+    if (dontAskAgain) {
+      setSkipDeleteConfirm(true);
+    }
+    resolveDeleteConfirm(true);
+  }, [dontAskAgain, setSkipDeleteConfirm, resolveDeleteConfirm]);
+
+  // Re-enable the delete confirmation (undo "don't ask again"). Surfaced in the
+  // user menu only while the opt-out is active.
+  const handleReenableDeleteConfirm = useCallback(() => {
+    setSkipDeleteConfirm(false);
+  }, [setSkipDeleteConfirm]);
 
   // #32: gate React Flow's built-in delete (Backspace/Delete) behind a
   // confirmation. Returning false cancels the deletion. Edge-only deletions
@@ -1550,6 +1846,13 @@ function FlowContent({ teamSlug, onLogout }) {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
   }, []);
+
+  // Canvas context menu → "Deselect N concepts" (#17 AC-6). Clears the selection
+  // (not the CCN) and closes the menu.
+  const handleContextDeselectAll = useCallback(() => {
+    deselectAllNodes();
+    closeContextMenu();
+  }, [deselectAllNodes, closeContextMenu]);
 
   // --- Command layer: dispatch function for executing commands ---
   const { dispatch } = useCommandDispatch({
@@ -1824,7 +2127,29 @@ function FlowContent({ teamSlug, onLogout }) {
 
   // Story 031 (AC-4): clicking empty canvas clears the CCN and imperatively
   // navigates to `/team/:slug`, making the clear action its own history entry.
+  // Marquee selection lifecycle (#17 AC-4): flag the box drag so onNodesChange
+  // treats the incremental per-node selection changes as a multi-select and
+  // never collapses them to a single node or activates the CCN.
+  const onSelectionStart = useCallback(() => {
+    boxSelectingRef.current = true;
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
+    }
+  }, []);
+
+  const onSelectionEnd = useCallback(() => {
+    boxSelectingRef.current = false;
+  }, []);
+
   const onPaneClick = useCallback(() => {
+    // Defensive reset: if onSelectionEnd ever failed to fire (cancelled drag,
+    // window blur mid-marquee), boxSelectingRef could stay stuck true and make
+    // every later click look like a multi-select, permanently blocking the CCN.
+    // A pane click only happens when no marquee is in progress, so clearing it
+    // here is safe and recovers the stuck state. (#17)
+    boxSelectingRef.current = false;
     if (pendingSelectionTimerRef.current) {
       clearTimeout(pendingSelectionTimerRef.current);
       pendingSelectionTimerRef.current = null;
@@ -2088,6 +2413,8 @@ function FlowContent({ teamSlug, onLogout }) {
       otherUsers={otherUsers}
       onEnter={(kbSlug) => navigate(`/team/${encodeURIComponent(kbSlug)}`)}
       onLogout={onLogout}
+      deleteConfirmSkipped={deleteConfirmSkipped}
+      onReenableDeleteConfirm={handleReenableDeleteConfirm}
     />
   );
 
@@ -2166,15 +2493,31 @@ function FlowContent({ teamSlug, onLogout }) {
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
           onNodeDragStop={onNodeDragStop}
+          onSelectionDragStop={onSelectionDragStop}
           onDoubleClick={onPaneDoubleClick}
           onNodeDoubleClick={onNodeDoubleClick}
           onEdgeDoubleClick={onEdgeDoubleClick}
           onPaneClick={onPaneClick}
+          onSelectionStart={onSelectionStart}
+          onSelectionEnd={onSelectionEnd}
           onPaneContextMenu={onPaneContextMenu}
           onNodeContextMenu={onNodeContextMenu}
           onEdgeContextMenu={onEdgeContextMenu}
           zoomOnDoubleClick={false}
           selectNodesOnDrag={false}
+          // Miro-style interaction (#17): a plain left-drag on the canvas draws a
+          // marquee selection box instead of panning. Panning is done with the
+          // middle mouse button (panOnDrag={[1]}), trackpad/scroll (panOnScroll),
+          // or by holding Space while dragging (panActivationKeyCode). Shift is
+          // the add/remove-from-selection modifier; selectionKeyCode is disabled
+          // so only a plain drag (not Shift-drag) starts a marquee.
+          selectionOnDrag
+          panOnDrag={[1]}
+          panOnScroll
+          panActivationKeyCode="Space"
+          selectionMode={SelectionMode.Partial}
+          multiSelectionKeyCode="Shift"
+          selectionKeyCode={null}
           fitView
           attributionPosition="bottom-left"
           proOptions={{ hideAttribution: true }}
@@ -2193,6 +2536,8 @@ function FlowContent({ teamSlug, onLogout }) {
         {/* Graph Context Menu — absolutely positioned at the right-click location */}
         <GraphContextMenu
           menuState={contextMenu}
+          selectedCount={nodes.reduce((acc, n) => (n.selected ? acc + 1 : acc), 0)}
+          onDeselectAll={handleContextDeselectAll}
           onClose={closeContextMenu}
           onFitMap={handleContextFitMap}
           onZoomTo100={handleContextZoomTo100}
@@ -2229,28 +2574,42 @@ function FlowContent({ teamSlug, onLogout }) {
           >
             <DialogHeader>
               <DialogTitle>
-                {deleteConfirm.count > 1 ? 'Concepten verwijderen?' : 'Concept verwijderen?'}
+                {deleteConfirm.count > 1 ? 'Delete concepts?' : 'Delete concept?'}
               </DialogTitle>
               <DialogDescription>
                 {deleteConfirm.count > 1
-                  ? `Weet je zeker dat je ${deleteConfirm.count} concepten en hun relaties wilt verwijderen? Dit kan niet ongedaan worden gemaakt.`
-                  : 'Weet je zeker dat je dit concept en zijn relaties wilt verwijderen? Dit kan niet ongedaan worden gemaakt.'}
+                  ? `Are you sure you want to delete ${deleteConfirm.count} concepts and their relations? This cannot be undone.`
+                  : 'Are you sure you want to delete this concept and its relations? This cannot be undone.'}
               </DialogDescription>
             </DialogHeader>
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="delete-dont-ask"
+                checked={dontAskAgain}
+                onCheckedChange={(checked) => setDontAskAgain(checked === true)}
+                data-testid="delete-dont-ask-checkbox"
+              />
+              <Label
+                htmlFor="delete-dont-ask"
+                className="text-sm font-normal text-muted-foreground"
+              >
+                Don&apos;t ask again
+              </Label>
+            </div>
             <DialogFooter>
               <Button
                 variant="outline"
                 onClick={() => resolveDeleteConfirm(false)}
                 data-testid="delete-cancel-button"
               >
-                Annuleren
+                Cancel
               </Button>
               <Button
                 variant="destructive"
-                onClick={() => resolveDeleteConfirm(true)}
+                onClick={handleConfirmDelete}
                 data-testid="delete-confirm-button"
               >
-                Verwijderen
+                Delete
               </Button>
             </DialogFooter>
           </DialogContent>
