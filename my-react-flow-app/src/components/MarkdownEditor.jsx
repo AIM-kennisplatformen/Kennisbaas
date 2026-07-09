@@ -429,7 +429,12 @@ function WhitespaceAwarePlaceholder({ text = 'Enter wiki text...' }) {
       editorState.read(() => {
         const root = $getRoot();
         const textContent = root.getTextContent();
-        setShowPlaceholder(textContent.trim().length === 0);
+        // Strip zero-width chars (esp. U+200B, seeded by the wiki templates to
+        // create empty paragraphs) before deciding emptiness — trim() does NOT
+        // remove them, so a template-only doc would otherwise hide the
+        // placeholder. Matches normalizeWikiText / server markdownHasVisibleText.
+        const visible = textContent.replace(/[\u200B\u200C\u200D\uFEFF]/g, '').trim();
+        setShowPlaceholder(visible.length === 0);
       });
     });
   }, [editor]);

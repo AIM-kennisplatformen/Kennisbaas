@@ -36,8 +36,16 @@ class Problem(Concept):
     # Markdown used to prefill the wiki page when a node of this type is
     # created. A node stays "unfinished" while its wiki content is empty or
     # still equal to this template (modulo whitespace).
-    wiki_template: ClassVar[str] = "## Problem Story\n\n\n## Notes\n\n\n## References\n\n"
-
+    #
+    # NOTE: blank lines here use a ZERO-WIDTH SPACE (\u200B), not an empty line
+    # or a non-breaking space (\u00A0). Lexical's markdown importer runs each
+    # line through String.trim() and drops any line that trims to ""; JS trim()
+    # strips \u00A0 (and of course truly empty lines), so those produce NO
+    # paragraph. \u200B is NOT stripped by trim(), so it survives as a real
+    # empty paragraph node and renders as a visible blank line.
+    wiki_template: ClassVar[str] = (
+        "## Problem Story\n\n\u200b\n\n## Notes\n\n\u200b\n\n## References\n\n\u200b\n"
+    )
     domain: DomainName | None = None
 
 
@@ -49,8 +57,10 @@ class Solution(Concept):
 
     form_attributes: ClassVar[list[str]] = ["domain", "solution_kind"]
     needed_attributes: ClassVar[list[str]] = ["domain"]
+    # See the Problem.wiki_template note above: blank lines must use a
+    # zero-width space (\u200B) so Lexical preserves them as empty paragraphs.
     wiki_template: ClassVar[str] = (
-        "## Solution Description\n\n\n## Notes\n\n\n## References\n\n"
+        "## Solution Description\n\n\u200b\n\n## Notes\n\n\u200b\n\n## References\n\n\u200b\n"
     )
 
     domain: DomainName | None = None

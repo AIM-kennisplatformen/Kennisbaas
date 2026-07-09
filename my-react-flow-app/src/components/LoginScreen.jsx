@@ -8,14 +8,32 @@ import { Input } from './ui/input';
  * gate that sits in front of the team-entry screen. On success the parent
  * stores the user identity token and proceeds to team selection.
  */
-export function LoginScreen({ submitting = false, error = '', onSubmit, onForgotPassword }) {
+export function LoginScreen({
+  submitting = false,
+  error = '',
+  onSubmit,
+  onForgotPassword,
+  devUsers = [],
+  onDevLogin,
+}) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+
+  // Dev-only affordance: only rendered under the Vite dev server, and only
+  // when the backend actually returned users (ALLOW_DEV_LOGIN enabled).
+  const showDevLogin = import.meta.env.DEV && devUsers.length > 0 && Boolean(onDevLogin);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (onSubmit) {
       await onSubmit({ email, password });
+    }
+  };
+
+  const handleDevSelect = async (event) => {
+    const userId = event.target.value;
+    if (userId && onDevLogin) {
+      await onDevLogin(userId);
     }
   };
 
@@ -31,6 +49,40 @@ export function LoginScreen({ submitting = false, error = '', onSubmit, onForgot
             Enter your email and password to access the knowledge base.
           </p>
         </div>
+
+        {showDevLogin ? (
+          <div
+            className="mb-6 space-y-2 rounded-lg border border-dashed border-amber-300 bg-amber-50/60 p-3"
+            data-testid="dev-login-panel"
+          >
+            <label
+              className="text-xs font-semibold uppercase tracking-wide text-amber-700"
+              htmlFor="dev-login-select"
+            >
+              Dev login — log in as
+            </label>
+            <select
+              id="dev-login-select"
+              data-testid="dev-login-select"
+              className="w-full rounded-md border border-amber-300 bg-white px-3 py-2 text-sm text-stone-700 focus:outline-none focus:ring-2 focus:ring-amber-300 disabled:opacity-60"
+              defaultValue=""
+              disabled={submitting}
+              onChange={handleDevSelect}
+            >
+              <option value="" disabled>
+                Select a user…
+              </option>
+              {devUsers.map((user) => (
+                <option key={user.user_id} value={user.user_id}>
+                  {user.name} ({user.email}){user.is_admin ? ' — admin' : ''}
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-amber-700/80">
+              Development only. Logs in without a password.
+            </p>
+          </div>
+        ) : null}
 
         <form className="space-y-4" onSubmit={handleSubmit}>
           <div className="space-y-2">

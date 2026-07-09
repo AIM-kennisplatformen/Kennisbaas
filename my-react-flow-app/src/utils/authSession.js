@@ -10,6 +10,12 @@ export const USER_TOKEN_STORAGE_KEY = 'kg.auth.userToken';
 // Last knowledgebase the user entered (issue #44, AC-6 default destination).
 export const LAST_KB_STORAGE_KEY = 'kg.kb.lastSlug';
 
+// The knowledgebase + team the user is currently entered into, captured at
+// entry so the graph editor's identity panel can show human-readable names
+// (the room slug alone can't tell KB name or which team was chosen). Stored in
+// sessionStorage, keyed by KB slug, so a reload restores the right labels.
+export const CURRENT_ENTRY_STORAGE_KEY = 'kg.kb.currentEntry';
+
 function isBrowser() {
   return typeof window !== 'undefined';
 }
@@ -28,6 +34,48 @@ export function getLastKnowledgebaseSlug() {
     return null;
   }
   return window.localStorage.getItem(LAST_KB_STORAGE_KEY);
+}
+
+/**
+ * Record the knowledgebase + team the user just entered, so the graph editor
+ * can label them. `{ kbSlug, kbName, teamId, teamName }`.
+ */
+export function setCurrentEntry(entry) {
+  if (!isBrowser() || !entry?.kbSlug) {
+    return;
+  }
+  window.sessionStorage.setItem(
+    CURRENT_ENTRY_STORAGE_KEY,
+    JSON.stringify({
+      kbSlug: entry.kbSlug,
+      kbName: entry.kbName || '',
+      teamId: entry.teamId || '',
+      teamName: entry.teamName || '',
+    }),
+  );
+}
+
+/**
+ * Read the current entry context for the given KB slug, or null when absent or
+ * for a different KB (a stale record from a previous room is ignored).
+ */
+export function getCurrentEntry(kbSlug) {
+  if (!isBrowser()) {
+    return null;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(CURRENT_ENTRY_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw);
+    if (kbSlug && parsed?.kbSlug && parsed.kbSlug !== kbSlug) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 export function decodeJwtPayload(token) {

@@ -244,12 +244,33 @@ export function markdownHasVisibleText(markdown) {
     // Remove strikethrough
     .replace(/~~(.*?)~~/g, '$1');
 
-  return stripped.trim().length > 0;
+  // Zero-width characters (esp. U+200B, used in the concept wiki templates to
+  // seed visible-but-empty paragraphs) are NOT matched by \s nor removed by
+  // trim(), so strip them explicitly before deciding if any real text remains.
+  return stripZeroWidth(stripped).trim().length > 0;
+}
+
+/**
+ * Remove zero-width / invisible formatting characters. These are treated as
+ * insignificant for both the "has visible text" check and the whitespace-
+ * insensitive template comparison, because the wiki templates use U+200B
+ * (zero-width space) to seed empty paragraphs that Lexical would otherwise
+ * drop on markdown import.
+ *
+ * Covers: U+200B ZERO WIDTH SPACE, U+200C ZWNJ, U+200D ZWJ, U+FEFF BOM/ZWNBSP.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+function stripZeroWidth(text) {
+  return text.replace(/[\u200B\u200C\u200D\uFEFF]/g, '');
 }
 
 /**
  * Normalize markdown for whitespace-insensitive equality comparison:
- * collapse every run of whitespace to a single space and trim.
+ * strip zero-width characters, collapse every run of whitespace to a single
+ * space, and trim. Zero-width chars are stripped so a template that seeds
+ * blank paragraphs with U+200B compares equal "modulo whitespace".
  *
  * @param {string | null | undefined} markdown
  * @returns {string}
@@ -258,7 +279,7 @@ export function normalizeMarkdown(markdown) {
   if (!markdown || typeof markdown !== 'string') {
     return '';
   }
-  return markdown.replace(/\s+/g, ' ').trim();
+  return stripZeroWidth(markdown).replace(/\s+/g, ' ').trim();
 }
 
 /**

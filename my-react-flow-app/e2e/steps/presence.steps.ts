@@ -240,23 +240,25 @@ Then('the team panel and presence bar should be aligned at the top right', async
   const assertionPage = userSessions.size > 0 ? Array.from(userSessions.values())[0].page : page;
   await waitForPresenceBar(assertionPage, 15000);
 
+  // The KB/team labels and the presence avatars now live inside a single
+  // integrated identity panel (top-right). Assert the panel is top-right and
+  // that the presence region sits within it, to the right of the KB/team label.
+  const panelBox = await assertionPage.getByTestId('identity-panel').boundingBox();
   const teamBox = await getTeamBadge(assertionPage).boundingBox();
   const presenceBox = await getPresenceBar(assertionPage).boundingBox();
   const viewport = assertionPage.viewportSize();
 
+  expect(panelBox).not.toBeNull();
   expect(teamBox).not.toBeNull();
   expect(presenceBox).not.toBeNull();
   expect(viewport).not.toBeNull();
 
-  // Both controls live in the top-right cluster.
-  expect(teamBox.x).toBeGreaterThan(viewport.width / 2);
-  expect(presenceBox.x).toBeGreaterThan(viewport.width / 2);
-  // Vertical alignment: tops within roughly one line-height (allows for the
-  // controls having slightly different heights/padding).
-  const VERTICAL_ALIGNMENT_TOLERANCE_PX = 24;
-  // Horizontal adjacency: the presence bar sits just past the team panel's
-  // right edge, within about one gutter/gap of spacing.
-  const HORIZONTAL_GAP_TOLERANCE_PX = 40;
+  // The integrated panel lives in the top-right cluster.
+  expect(panelBox.x).toBeGreaterThan(viewport.width / 2);
+  // Presence sits to the right of the KB/team label, both within the panel.
+  expect(presenceBox.x).toBeGreaterThanOrEqual(teamBox.x);
+  expect(presenceBox.x + presenceBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1);
+  // Vertically aligned within the shared panel.
+  const VERTICAL_ALIGNMENT_TOLERANCE_PX = 40;
   expect(Math.abs(teamBox.y - presenceBox.y)).toBeLessThanOrEqual(VERTICAL_ALIGNMENT_TOLERANCE_PX);
-  expect(Math.abs(teamBox.x + teamBox.width - presenceBox.x)).toBeLessThanOrEqual(HORIZONTAL_GAP_TOLERANCE_PX);
 });

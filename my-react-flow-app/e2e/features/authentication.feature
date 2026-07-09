@@ -78,19 +78,17 @@ Feature: Team-entry session (post-login team token)
     And Y.js should not be connected to the server
 
   # AC: p4-8
-  Scenario: Logout clears the session token but keeps remembered login fields
+  Scenario: Logout signs the user out fully and returns to the sign-in screen
     Given the user is logged in as "Alice" for team "Alpha Team"
     When they log out
-    Then the authentication dialog should be visible
+    Then the login dialog should be visible
     And session storage should not contain a JWT auth token
-    And the login form should be prefilled with display name "Alice" and team "alpha-team"
     And local storage should remember display name "Alice" and team slug "alpha-team"
 
   # AC: p4-ui
   @ui
-  Scenario: Team panel menu exposes switch team and logout actions
+  Scenario: Identity panel exposes switch knowledge base and logout actions
     Given the user is logged in as "Alice" for team "Alpha Team"
     Then the team menu trigger should be visible
-    When they open the team menu
-    Then the team menu should show action "Switch Team"
-    And the team menu should show action "Log out"
+    And the identity panel should offer switching knowledge base
+    And the identity panel should offer logging out

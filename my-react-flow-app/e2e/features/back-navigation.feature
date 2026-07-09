@@ -72,17 +72,16 @@ Feature: Back-Navigation via Client-Side Routing
     And no node is the current central node
     And the graph should not contain node "Luna Rivers"
 
-  # AC-5: Team/route changes participate in history
-  Scenario: Opening knowledgebase switch participates in history
+  # The knowledge base / team switcher opens in-place as a popover (grouped by
+  # team) rather than navigating away, so focus/history are preserved.
+  Scenario: Opening the knowledgebase switcher preserves the focused node
     When I focus the node titled "Luna Rivers"
     And I open the knowledgebase switch flow
-    And I press the browser back button
     Then the URL should reference the node titled "Luna Rivers"
     And node "Luna Rivers" is the current central node
 
-  # Regression: Switch Team should open the entry flow instead of redirecting
-  # straight back to the remembered team.
-  Scenario: Switching knowledgebase opens the team entry flow
+  # The switcher shows the knowledgebases grouped by team (the entry flow).
+  Scenario: Switching knowledgebase opens the grouped switcher
     When I focus the node titled "Luna Rivers"
     And I choose to switch knowledgebase
     Then I should see the team entry flow

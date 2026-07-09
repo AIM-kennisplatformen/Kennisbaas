@@ -56,7 +56,7 @@ export function KnowledgebaseEntry({ kbSlug, isAdmin, onEntered, onError }) {
       setBusy(true);
       try {
         const entry = await knowledgebaseLogin(kbSlug, { teamId, adminContext });
-        onEntered?.(entry);
+        await onEntered?.(entry);
       } catch (err) {
         setError(err.message || 'Could not enter the knowledgebase.');
         onError?.(err);

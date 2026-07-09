@@ -72,8 +72,12 @@ async function fillAndSubmitAuthForm(
   const { schemaName } = options;
   if (schemaName) {
     const schemaSelect = page.getByTestId('auth-schema-input');
-    const hasOption = await schemaSelect
-      .locator(`option[value="${schemaName}"]`)
+    // The schema catalog loads asynchronously; wait for the requested option to
+    // appear before selecting so a fresh-team login is not submitted without a
+    // schema (which the backend rejects, leaving the form stuck on "Opening…").
+    const option = schemaSelect.locator(`option[value="${schemaName}"]`);
+    await option.waitFor({ state: 'attached', timeout: 15000 }).catch(() => undefined);
+    const hasOption = await option
       .count()
       .then((count) => count > 0)
       .catch(() => false);
@@ -109,7 +113,11 @@ Given('auth storage is cleared for the test browser', async ({ page }) => {
 });
 
 When('the user opens the root login page', async ({ page }) => {
-  await page.goto('/');
+  // The team-entry (Stage 2) auth screen now lives on the team route; the root
+  // screen (`/`) shows the KB chooser. These scenarios exercise the team-entry
+  // form, so open a team page to surface it. The team field on the form stays
+  // editable so scenarios can still submit an arbitrary team name.
+  await page.goto('/team/alpha');
 });
 
 When('the user opens the auth-gated team page {string}', async ({ page }, teamSlug: string) => {
@@ -157,7 +165,9 @@ Given('session storage contains an invalid JWT auth token', async ({ page }) => 
 
 Given('the user is logged in as {string} for team {string}', async ({ page }, displayName: string, teamName: string) => {
   await clearAuthStorage(page);
-  await page.goto('/');
+  // The team-entry (Stage 2) auth screen now lives on the team route (`/` shows
+  // the KB chooser). Open the team page directly so the team-entry form appears.
+  await page.goto(`/team/${encodeURIComponent(normalizeTeamSlug(teamName))}`);
   // This fixture must reach a *usable* graph (it waits for entities below), so it
   // may be creating a brand-new team room — select a seedable schema so the
   // backend accepts the login and the workspace seeds.
@@ -178,11 +188,13 @@ When('they reload the page', async ({ page }) => {
 });
 
 When('they log out', async ({ page }) => {
-  const logoutAction = page.getByTestId('auth-logout-button');
+  // Logout now lives in the identity panel: click your avatar to open the
+  // logout popover, then confirm.
+  const logoutAction = page.getByTestId('identity-logout-button');
   const logoutVisible = await logoutAction.isVisible().catch(() => false);
 
   if (!logoutVisible) {
-    await page.getByTestId('team-menu-trigger').click();
+    await page.getByTestId('identity-self').click();
     await expect(logoutAction).toBeVisible();
   }
 
@@ -190,7 +202,8 @@ When('they log out', async ({ page }) => {
 });
 
 When('they open the team menu', async ({ page }) => {
-  await page.getByTestId('team-menu-trigger').click();
+  // The identity panel exposes the switcher via the knowledge base label.
+  await page.getByTestId('identity-kb-name').click();
 });
 
 Then('the authentication dialog should be visible', async ({ page }) => {
@@ -279,9 +292,19 @@ Then('the URL should contain the normalized auth team path for {string}', async 
 });
 
 Then('the team menu trigger should be visible', async ({ page }) => {
-  await expect(page.getByTestId('team-menu-trigger')).toBeVisible();
+  // The integrated identity panel replaces the old team menu trigger.
+  await expect(page.getByTestId('identity-panel')).toBeVisible();
 });
 
-Then('the team menu should show action {string}', async ({ page }, actionLabel: string) => {
-  await expect(page.getByRole('menuitem', { name: actionLabel })).toBeVisible();
+Then('the identity panel should offer switching knowledge base', async ({ page }) => {
+  await page.getByTestId('identity-kb-name').click();
+  await expect(page.getByTestId('identity-switch-popover')).toBeVisible();
+  // Close the popover so a subsequent avatar-click isn't intercepted.
+  await page.keyboard.press('Escape');
+});
+
+Then('the identity panel should offer logging out', async ({ page }) => {
+  await page.getByTestId('identity-self').click();
+  await expect(page.getByTestId('identity-logout-button')).toBeVisible();
+  await page.keyboard.press('Escape');
 });

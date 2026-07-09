@@ -6,6 +6,10 @@ requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.109.0",
     "uvicorn>=0.27.0",
+    # uvicorn --reload (local dev HMR, wired in docker-compose.override.yml)
+    # needs watchfiles, which ships only with the uvicorn[standard] extra. Add
+    # it explicitly so it survives `uv sync --no-dev` in the image build.
+    "watchfiles>=0.21.0",
     "pydantic-settings>=2.6.0",
     # TypeDB 3.11.x is protocol band-8. app/services/typedb.py uses the raw
     # typedb.driver API directly for database lifecycle, so typedb-driver stays

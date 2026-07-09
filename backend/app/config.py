@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     # MUST remain false in production; only the E2E stack enables it.
     allow_test_reset: bool = False
 
+    # Guards the dev-only passwordless login endpoints (GET /auth/dev-users and
+    # POST /auth/dev-login) that back the "log in as user" select shown on the
+    # sign-in screen during local development. MUST remain false in production;
+    # only the local dev/E2E stack enables it.
+    allow_dev_login: bool = False
+
     # The insecure default bootstrap password; used to warn loudly when a
     # deployment forgets to override it (see main.lifespan).
     DEFAULT_BOOTSTRAP_ADMIN_PASSWORD: str = "change-me-admin"

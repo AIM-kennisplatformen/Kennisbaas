@@ -17,11 +17,11 @@ import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
+import { IdentityPanel } from './components/IdentityPanel';
 import { TodoDrawer } from './components/TodoDrawer';
 import { TypeSelectorMenu } from './components/TypeSelectorMenu';
 import { GraphContextMenu } from './components/GraphContextMenu';
 import { InlineEdgeLabelInput } from './components/InlineEdgeLabelInput';
-import { UserPresence } from './components/UserPresence';
 import { getNodeTitle } from './utils/wikiLoader';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
@@ -41,6 +41,7 @@ import { AdminUsersPage } from './pages/AdminUsersPage';
 import { TeamsPage } from './pages/TeamsPage';
 import { KnowledgebasesPage } from './pages/KnowledgebasesPage';
 import { KnowledgebaseChooser } from './components/KnowledgebaseChooser';
+import { KnowledgebaseTeamChooser } from './components/KnowledgebaseTeamChooser';
 import { KnowledgebaseEntry } from './components/KnowledgebaseEntry';
 import { pickDistinctColor } from './utils/collaboratorColors';
 import { getDisplayTeamSlug, normalizeTeamSlug } from './utils/teamSlug';
@@ -55,11 +56,14 @@ import {
   purgeExpiredUserToken,
   setStoredUserToken,
   setLastKnowledgebaseSlug,
+  getCurrentEntry,
 } from './utils/authSession';
 import {
   acceptInvite,
   acceptTeamInvitation,
   declineTeamInvitation,
+  devLoginAs,
+  fetchDevUsers,
   loginWithEmailPassword,
   requestPasswordReset,
   resetPassword,
@@ -239,7 +243,7 @@ function calculateViewportForSelection(selectedNode, allNodes, allEdges, current
   return { x: newViewportX, y: newViewportY, zoom: newZoom };
 }
 
-function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
+function FlowContent({ teamSlug, onLogout }) {
   const [nodes, setNodes] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -295,6 +299,8 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     loadState,
     startupState,
     isSeededWorkspace,
+    users: connectedUsers = [],
+    awareness,
   } = useYjs();
 
   // Type Selector Menu state
@@ -2019,6 +2025,72 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     setFieldToHighlight(null);
   }, []);
 
+  // ── Identity panel data ──────────────────────────────────────
+  // Human-readable KB + team labels captured at entry (the room slug alone
+  // can't recover the KB display name or which team the user entered as).
+  const currentEntry = useMemo(
+    () => getCurrentEntry(routeTeamSlug) || {},
+    [routeTeamSlug],
+  );
+  // The awareness/presence identity is the team-session username (what
+  // YjsInitializer publishes to awareness), which is the right key for the
+  // "you vs others" split. Fall back to the user-account name/email.
+  const identityUsername = useMemo(
+    () =>
+      getStoredAuthSession()?.username
+      || getStoredUserSession()?.name
+      || getStoredUserSession()?.email
+      || 'User',
+    [],
+  );
+  // Split awareness presence into "you" vs "others". The current user is
+  // identified by the local awareness client id; as a safety net (the client
+  // id can briefly mismatch across a reconnect) we also treat any entry sharing
+  // our own username as self, so the current user is never double-listed under
+  // "others".
+  const localClientId = awareness?.clientID;
+  const { currentUser, otherUsers } = useMemo(() => {
+    let self = null;
+    const others = [];
+    (connectedUsers || []).forEach((user) => {
+      if (!user?.name) {
+        return;
+      }
+      const entry = {
+        id: String(user.clientId ?? user.name),
+        name: user.name,
+        color: user.color,
+      };
+      const isSelf =
+        (localClientId != null && user.clientId === localClientId) ||
+        user.name === identityUsername;
+      if (isSelf) {
+        // Keep the first self match (prefer its color for the "You" avatar).
+        if (self === null) {
+          self = entry;
+        }
+      } else {
+        others.push(entry);
+      }
+    });
+    others.sort((a, b) => a.name.localeCompare(b.name));
+    return { currentUser: self, otherUsers: others };
+  }, [connectedUsers, localClientId, identityUsername]);
+
+  const identityPanel = (
+    <IdentityPanel
+      kbName={currentEntry.kbName || teamSlug}
+      teamName={currentEntry.teamName}
+      currentKbSlug={routeTeamSlug}
+      currentTeamId={currentEntry.teamId}
+      username={identityUsername}
+      currentUser={currentUser || { name: identityUsername }}
+      otherUsers={otherUsers}
+      onEnter={(kbSlug) => navigate(`/team/${encodeURIComponent(kbSlug)}`)}
+      onLogout={onLogout}
+    />
+  );
+
   return (
     <div style={{
       width: '100vw',
@@ -2075,10 +2147,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         <FloatingButtonBar
           onFcoseLayout={() => handleFcoseLayout({ source: 'cleanup-button' })}
           dispatch={dispatch}
-          teamSlug={teamSlug}
-          onSwitchTeam={onSwitchTeam}
-          onLogout={onLogout}
-          presence={<UserPresence />}
+          identityPanel={identityPanel}
           isAnimating={isAnimating}
         />
         
@@ -2294,10 +2363,16 @@ function TeamRoom() {
   }, [navigate, slug]);
 
   const handleLogout = useCallback(() => {
+    // Full sign-out: clear BOTH the user identity token (gates the whole app
+    // via RequireUserSession) and the team/KB token, then return to the login
+    // screen. Clearing only the team token would leave the user session intact
+    // and merely fall back to the team-entry screen (same as Switch Team).
+    clearStoredUserToken();
     clearStoredAuthToken();
     setAuthSession(null);
     setAuthError('');
-  }, []);
+    navigate('/login', { replace: true });
+  }, [navigate]);
 
   const handleAuthFailure = useCallback((error) => {
     clearStoredAuthToken();
@@ -2333,7 +2408,6 @@ function TeamRoom() {
       <ReactFlowProvider>
         <FlowContent
           teamSlug={getDisplayTeamSlug(slug)}
-          onSwitchTeam={() => navigate('/', { state: { forceTeamEntry: true } })}
           onLogout={handleLogout}
         />
       </ReactFlowProvider>
@@ -2345,41 +2419,12 @@ function RootAuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
-  const schemaCatalogResult = useAtomValue(schemaCatalogLoadableAtom);
-  const remembered = getRememberedAuthIdentity();
   const existingSession = getStoredAuthSession();
   const forceTeamEntry = location.state?.forceTeamEntry === true;
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const schemaOptions = useMemo(
-    () => (schemaCatalogResult.state === 'hasData' ? schemaCatalogResult.data : []),
-    [schemaCatalogResult],
-  );
 
   useEffect(() => {
     setActiveTeamSlug(null);
   }, [setActiveTeamSlug]);
-
-  const handleSubmit = useCallback(async ({ displayName, teamName, schemaName }) => {
-    setSubmitting(true);
-    setError('');
-
-    try {
-      const session = await loginWithBackend(displayName, teamName, schemaName);
-      setStoredAuthToken(session.token);
-      rememberAuthIdentity({
-        username: session.username,
-        teamSlug: session.teamSlug,
-        schemaName: session.schemaName,
-      });
-      navigate(`/team/${encodeURIComponent(session.teamSlug)}`, { replace: true });
-    } catch (loginError) {
-      clearStoredAuthToken();
-      setError(getAuthErrorMessage(loginError));
-    } finally {
-      setSubmitting(false);
-    }
-  }, [navigate]);
 
   const userSession = getStoredUserSession();
 
@@ -2408,6 +2453,16 @@ function RootAuthPage() {
           <Button
             variant="outline"
             size="sm"
+            data-testid="account-knowledgebases-link"
+            onClick={() => navigate('/knowledgebases')}
+          >
+            Knowledge bases
+          </Button>
+        ) : null}
+        {userSession?.isAdmin ? (
+          <Button
+            variant="outline"
+            size="sm"
             data-testid="account-admin-link"
             onClick={() => navigate('/admin')}
           >
@@ -2423,14 +2478,15 @@ function RootAuthPage() {
           Sign out
         </Button>
       </div>
-      <AuthScreen
-        initialDisplayName={remembered.username || userSession?.name || ''}
-        initialTeamName={remembered.teamSlug}
-        initialSchemaName={remembered.schemaName}
-        schemaOptions={schemaOptions}
-        submitting={submitting}
-        error={error}
-        onSubmit={handleSubmit}
+      {/* Combined landing screen: knowledgebases grouped by the team the user
+          would enter as. Selection screens collapse automatically — a single
+          (team, KB) pair enters directly; a single team drops the team heading.
+          The signed-in username is used as identity — no display-name entry.
+          The schema is only asked when creating a new knowledgebase. */}
+      <KnowledgebaseTeamChooser
+        username={userSession?.name || userSession?.email || 'User'}
+        canCreate={userSession?.isAdmin === true}
+        onEntered={(kbSlug) => navigate(`/team/${encodeURIComponent(kbSlug)}`)}
       />
     </div>
   );
@@ -2458,9 +2514,28 @@ function LoginPage() {
   const location = useLocation();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [devUsers, setDevUsers] = useState([]);
 
   const existing = getStoredUserSession();
   const redirectTo = location.state?.from || '/';
+
+  // Dev-only: fetch the list of users for the "log in as user" select. The
+  // helper returns [] when the backend dev-login endpoint is disabled, so the
+  // select stays hidden outside local development.
+  useEffect(() => {
+    if (!import.meta.env.DEV) {
+      return;
+    }
+    let cancelled = false;
+    fetchDevUsers().then((users) => {
+      if (!cancelled) {
+        setDevUsers(users);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSubmit = useCallback(async ({ email, password }) => {
     setSubmitting(true);
@@ -2477,6 +2552,21 @@ function LoginPage() {
     }
   }, [navigate, redirectTo]);
 
+  const handleDevLogin = useCallback(async (userId) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      const result = await devLoginAs({ userId });
+      setStoredUserToken(result.token);
+      navigate(redirectTo, { replace: true });
+    } catch (loginError) {
+      clearStoredUserToken();
+      setError(loginError?.message || 'Dev login failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  }, [navigate, redirectTo]);
+
   if (existing?.token) {
     return <Navigate to={redirectTo} replace />;
   }
@@ -2487,6 +2577,8 @@ function LoginPage() {
       error={error}
       onSubmit={handleSubmit}
       onForgotPassword={() => navigate('/forgot-password')}
+      devUsers={devUsers}
+      onDevLogin={handleDevLogin}
     />
   );
 }
@@ -2742,11 +2834,35 @@ function KnowledgebaseEntryPage() {
     <KnowledgebaseEntry
       kbSlug={kbSlug}
       isAdmin={session.isAdmin === true}
-      onEntered={() => {
+      onEntered={async (entry) => {
         // Record the default destination (AC-6) and open the graph room. The
-        // KB slug is also the graph DB key, so the existing room path serves it
-        // (full kb-{slug} room rename lands in Phase 4).
+        // KB slug is also the graph DB key, so the existing team room path
+        // (`team-<slug>`) serves it.
         setLastKnowledgebaseSlug(kbSlug);
+
+        // Bridge the KB entry into the team-room session that `TeamRoom` reads.
+        // Without this the KB entry token is discarded and `TeamRoom` re-prompts
+        // with the legacy "Open knowledge base" form. Minting a team session for
+        // the KB slug + schema (idempotent: the team registry reuses the KB's
+        // existing backing DB) lets `TeamRoom` open the graph directly. The
+        // signed-in username is used as identity — no display-name entry.
+        try {
+          const username = (session.name || session.email || 'User').trim();
+          const teamSession = await loginWithBackend(
+            username,
+            kbSlug,
+            entry?.schema_name,
+          );
+          setStoredAuthToken(teamSession.token);
+          rememberAuthIdentity({
+            username: teamSession.username,
+            teamSlug: teamSession.teamSlug,
+            schemaName: teamSession.schemaName,
+          });
+        } catch {
+          // Fall through to navigation; `TeamRoom` will surface any auth error.
+        }
+
         navigate(`/team/${kbSlug}`);
       }}
     />

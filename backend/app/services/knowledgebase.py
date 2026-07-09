@@ -81,6 +81,22 @@ class AssignedTeamRecord:
         return {"team_id": self.team_id, "name": self.name}
 
 
+@dataclass(frozen=True)
+class TeamAccessGroup:
+    """A team the user belongs to plus the knowledgebases it can access."""
+
+    team_id: str
+    team_name: str
+    knowledgebases: tuple[KnowledgebaseRecord, ...]
+
+    def to_public_dict(self) -> dict[str, object]:
+        return {
+            "team_id": self.team_id,
+            "team_name": self.team_name,
+            "knowledgebases": [kb.to_public_dict() for kb in self.knowledgebases],
+        }
+
+
 # ── Errors ───────────────────────────────────────────────────────
 
 
@@ -467,6 +483,54 @@ class KnowledgebaseService:
         """True if the user has at least one team assigned to the KB (AC-4)."""
 
         return len(self.eligible_teams_for_user_in_kb(user_id, kb_id)) > 0
+
+    def access_map_for_user(self, user_id: str) -> list[TeamAccessGroup]:
+        """The user's teams, each with the knowledgebases that team can access.
+
+        Drives the combined entry screen: one group per team the user belongs
+        to, listing the KBs assigned to that team. A KB assigned to several of
+        the user's teams appears under each of those teams (that is intentional
+        — the entry is a (team, KB) pair). Teams with no assigned KB are omitted
+        so the screen never shows an empty group.
+        """
+
+        self.ensure_registry()
+        with self._open() as db:
+            user = self._get_user(db, user_id)
+            if user is None:
+                return []
+
+            groups: list[TeamAccessGroup] = []
+            # Stable ordering by team name keeps the screen deterministic.
+            teams = sorted(
+                self._teams_for_user(db, user), key=lambda t: t.name.value.lower()
+            )
+            for team in teams:
+                assignments = (
+                    TeamKnowledgebaseAssignment.manager(db).filter(team=team).all()
+                )
+                kbs: list[KnowledgebaseRecord] = []
+                seen: set[str] = set()
+                for a in assignments:
+                    kb = a.knowledgebase
+                    if kb is None:
+                        continue
+                    kb_id = kb.kb_id.value
+                    if kb_id in seen:
+                        continue
+                    seen.add(kb_id)
+                    kbs.append(self._record(kb))
+                if not kbs:
+                    continue
+                kbs.sort(key=lambda r: r.name.lower())
+                groups.append(
+                    TeamAccessGroup(
+                        team_id=team.team_id.value,
+                        team_name=team.name.value,
+                        knowledgebases=tuple(kbs),
+                    )
+                )
+            return groups
 
     # ── Migration from the legacy "team == DB/room" model (AC-9) ──
 

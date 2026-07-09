@@ -132,15 +132,23 @@ export function getWikiTemplateFromSchema(schema, typeName) {
 
 /**
  * Normalize wiki markdown for whitespace-insensitive comparison.
- * Collapses all runs of whitespace to a single space and trims, so that a
- * node whose wiki content still equals its template (modulo whitespace) can
- * be detected regardless of trailing/leading blank lines.
+ * Strips zero-width characters, collapses all runs of whitespace to a single
+ * space, and trims, so that a node whose wiki content still equals its
+ * template (modulo whitespace) can be detected regardless of trailing/leading
+ * blank lines.
+ *
+ * Zero-width chars (esp. U+200B, used by the concept wiki templates to seed
+ * empty paragraphs that Lexical would otherwise drop on markdown import) are
+ * NOT matched by \s nor removed by trim(), so they must be stripped explicitly
+ * — otherwise a freshly-seeded, still-template node would not compare equal to
+ * its template "modulo whitespace". Must stay in parity with normalizeMarkdown
+ * in hocuspocus-server/src/lexical/wiki-serializer.js.
  */
 export function normalizeWikiText(text) {
   if (typeof text !== 'string') {
     return '';
   }
-  return text.replace(/\s+/g, ' ').trim();
+  return text.replace(/[\u200B\u200C\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
 }
 
 export function getBaseAttributesFromSchema(schema) {

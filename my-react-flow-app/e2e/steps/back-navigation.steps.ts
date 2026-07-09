@@ -104,17 +104,15 @@ When('I delete the current central node from the context menu', async ({ graphPa
 });
 
 When('I open the knowledgebase switch flow', async ({ page }) => {
-  // Use the in-app "Switch Team" action, which navigates to the entry flow
-  // and remains a real browser-history entry. Back should restore the previous
-  // routed CCN.
-  await page.getByTestId('team-menu-trigger').click();
-  await page.getByTestId('switch-team-button').click();
-  await expect(page.getByTestId('auth-screen')).toBeVisible();
+  // The KB/team switcher now opens in-place as a popover from the integrated
+  // identity panel (clicking the knowledge base name). It does not navigate
+  // away, so the focused node / URL are preserved.
+  await page.getByTestId('identity-kb-name').click();
+  await expect(page.getByTestId('identity-switch-popover')).toBeVisible();
 });
 
 When('I choose to switch knowledgebase', async ({ page }) => {
-  await page.getByTestId('team-menu-trigger').click();
-  await page.getByTestId('switch-team-button').click();
+  await page.getByTestId('identity-kb-name').click();
 });
 
 When('I open the deep link for node {string}', async ({ graphPage, page }, title: string) => {
@@ -180,8 +178,9 @@ Then('the graph should not contain node {string}', async ({ page }, title: strin
 });
 
 Then('I should see the team entry flow', async ({ page }) => {
-  await expect(page.getByTestId('auth-screen')).toBeVisible();
-  await expect(page.getByTestId('auth-team-input')).toBeVisible();
+  // The switcher popover shows the knowledgebases grouped by team (the in-place
+  // entry flow) rather than navigating to a separate screen.
+  await expect(page.getByTestId('identity-switch-popover')).toBeVisible();
 });
 
 Then('the renamed node is still labeled {string}', async ({ graphPage, page }, label: string) => {

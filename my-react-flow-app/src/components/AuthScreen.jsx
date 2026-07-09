@@ -45,7 +45,7 @@ export function AuthScreen({
         <div className="mb-6 space-y-2">
           <h1 className="text-2xl font-semibold text-stone-800">Open knowledge base</h1>
           <p className="text-sm text-stone-500">
-            Choose a display name and team room to start collaborating.
+            Choose a display name and knowledge base to start collaborating.
           </p>
         </div>
 
@@ -67,7 +67,7 @@ export function AuthScreen({
 
           <div className="space-y-2">
             <label className="text-sm font-medium text-stone-600" htmlFor="auth-team-input">
-              Team
+              Knowledge base
             </label>
             <Input
               id="auth-team-input"
@@ -90,7 +90,7 @@ export function AuthScreen({
               onChange={(event) => setSchemaName(event.target.value)}
               className="flex h-10 w-full rounded-md border border-[#d4cdc2] bg-[rgba(247,243,237,0.88)] px-3 py-2 text-sm text-stone-800 shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-[#b8ad9e] focus-visible:ring-[3px] focus-visible:ring-[rgba(107,94,84,0.18)]"
             >
-              <option value="">Use existing team schema</option>
+              <option value="">Use existing knowledge base schema</option>
               {schemaOptions.map((option) => (
                 <option key={option.schema_name} value={option.schema_name}>
                   {option.label}
@@ -98,7 +98,7 @@ export function AuthScreen({
               ))}
             </select>
             <p className="text-xs text-stone-400">
-              Required when creating a new knowledge base. Existing teams keep their original schema.
+              Required when creating a new knowledge base. Existing knowledge bases keep their original schema.
             </p>
           </div>
 

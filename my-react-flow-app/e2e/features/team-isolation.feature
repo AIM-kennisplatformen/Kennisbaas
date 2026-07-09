@@ -18,15 +18,14 @@ Feature: Multi-Room Team Isolation
 
   # AC: p3-1b
   @routing
-  Scenario: Root URL redirects to team selector
+  Scenario: Root URL shows the knowledgebase chooser
     When a user navigates to the root URL
-    Then they should see the root entry screen
-    And they should see a team name input
+    Then they should see the knowledgebase chooser
 
   # AC: p3-1c
   @routing
-  Scenario: Team selector navigates to the correct team
-    Given a user is on the team selector page
+  Scenario: Entering a team URL navigates to the correct team
+    Given a user is entering team "gamma" from its team page
     When they complete the entry form for team "gamma"
     Then the URL should contain "/team/gamma"
     And the Y.js provider should connect to a room containing "team-gamma"

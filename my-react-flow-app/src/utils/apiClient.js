@@ -85,6 +85,40 @@ export async function loginWithEmailPassword(email, password) {
   return parseJsonOrThrow(response, 'Invalid email or password.');
 }
 
+/**
+ * DEV-ONLY: list users for the sign-in "log in as user" select.
+ * Backed by `GET /auth/dev-users`, which only exists when the backend has
+ * `ALLOW_DEV_LOGIN=true`. Returns [] if the endpoint is disabled/unreachable so
+ * the caller can simply hide the select.
+ */
+export async function fetchDevUsers() {
+  try {
+    const response = await fetch(`${BACKEND_URL}/auth/dev-users`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) {
+      return [];
+    }
+    const data = await response.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * DEV-ONLY: log in as the given user without a password via `POST /auth/dev-login`.
+ * Returns the same login response shape as `loginWithEmailPassword`.
+ */
+export async function devLoginAs({ userId, email } = {}) {
+  const response = await fetch(`${BACKEND_URL}/auth/dev-login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ user_id: userId ?? null, email: email ?? null }),
+  });
+  return parseJsonOrThrow(response, 'Dev login failed.');
+}
+
 /** Unauthenticated POST helper that parses JSON and throws on non-2xx. */
 async function publicPost(path, body, fallbackDetail) {
   const response = await fetch(`${BACKEND_URL}${path}`, {
@@ -234,6 +268,15 @@ export async function listKnowledgebases() {
   return authedJson('/registry/knowledgebases');
 }
 
+/**
+ * The caller's teams, each with the knowledgebases that team can access.
+ * Shape: `[{ team_id, team_name, knowledgebases: [{ kb_id, name, slug,
+ * schema_name }] }]`. Drives the combined entry screen (KBs grouped by team).
+ */
+export async function listMyKnowledgebaseAccess() {
+  return authedJson('/registry/knowledgebases/my-access');
+}
+
 /** Create a knowledgebase with a domain schema; provisions its graph DB (admin). */
 export async function createKnowledgebase(name, schemaName) {
   return authedJson('/registry/knowledgebases', {
@@ -308,4 +351,30 @@ export async function knowledgebaseLogin(kbSlug, { teamId, adminContext } = {}) 
     json.team_id = teamId;
   }
   return authedJson('/auth/kb-login', { method: 'POST', json });
+}
+
+/**
+ * Mint a team-room session token (legacy `/auth/team-login`). Used to bridge a
+ * knowledgebase entry into the `team-<slug>` room that the graph view opens:
+ * the KB slug doubles as the team slug and its backing DB, so this is
+ * idempotent for an existing KB. Returns `{ token, username, teamSlug,
+ * schemaName }`.
+ */
+export async function teamLogin(username, teamSlug, schemaName) {
+  const response = await fetch(`${BACKEND_URL}/auth/team-login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      username: (username || '').trim(),
+      team_slug: teamSlug,
+      schema_name: schemaName || null,
+    }),
+  });
+  const payload = await parseJsonOrThrow(response, 'Unable to open the knowledgebase.');
+  return {
+    token: payload.token,
+    username: payload.username || username,
+    teamSlug: payload.team_slug || teamSlug,
+    schemaName: payload.schema_name || schemaName,
+  };
 }

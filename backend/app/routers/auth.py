@@ -9,6 +9,7 @@ from type_bridge import Database
 
 from app.config import get_settings
 from app.models.registry import register_schema
+from app.services.dev_seed import ensure_demo_teams_and_knowledgebases
 from app.services.email import EmailDeliveryError, email_service
 from app.services.knowledgebase import (
     KnowledgebaseNotFoundError,
@@ -716,3 +717,87 @@ async def test_inspect_credential(email: str) -> InspectCredentialResponse:
         return InspectCredentialResponse(email=email.strip().lower(), password_hash=stored)
 
     return await run_in_threadpool(_inspect)
+
+
+# ── Dev-only passwordless login (local development) ──────────────
+#
+# Back the "log in as user" select shown on the sign-in screen during local
+# development. Both endpoints are guarded by ``Settings.allow_dev_login`` and
+# return 404 unless it is explicitly enabled (only the local dev/E2E stack sets
+# ``ALLOW_DEV_LOGIN=true``). They MUST never be enabled in production: dev-login
+# issues a valid user token WITHOUT a password check.
+
+
+class DevUserResponse(BaseModel):
+    user_id: str
+    email: str
+    name: str
+    is_admin: bool
+
+
+class DevLoginRequest(BaseModel):
+    # Identify the target user by id (preferred) or email. Exactly one is used;
+    # user_id wins when both are supplied.
+    user_id: str | None = None
+    email: str | None = None
+
+
+def _require_dev_login() -> None:
+    if not get_settings().allow_dev_login:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+
+@router.get("/dev-users", response_model=list[DevUserResponse])
+async def dev_users() -> list[DevUserResponse]:
+    """List every user in the registry for the dev-only login select.
+
+    Provisions a few non-admin demo users first so the select is useful on a
+    fresh registry. Guarded by ``Settings.allow_dev_login`` (404 otherwise).
+    Never exposes password hashes.
+    """
+
+    _require_dev_login()
+
+    def _list() -> list[DevUserResponse]:
+        # Seed demo users and, alongside them, a handful of teams,
+        # memberships and knowledgebases so a fresh dev stack has meaningful
+        # data to choose from. Both are idempotent and dev-only.
+        ensure_demo_teams_and_knowledgebases()
+        return [
+            DevUserResponse(
+                user_id=record.user_id,
+                email=record.email,
+                name=record.name,
+                is_admin=record.is_admin,
+            )
+            for record in user_registry_service.list_users()
+        ]
+
+    return await run_in_threadpool(_list)
+
+
+@router.post("/dev-login", response_model=LoginResponse)
+async def dev_login(payload: DevLoginRequest) -> LoginResponse:
+    """Issue a user token for the selected user WITHOUT a password (dev only).
+
+    Guarded by ``Settings.allow_dev_login`` (404 otherwise). Resolves the user
+    by ``user_id`` (preferred) or ``email`` and mints the same token a normal
+    password login would, so the rest of the app is unaffected.
+    """
+
+    _require_dev_login()
+
+    def _login() -> LoginResponse:
+        user = None
+        if payload.user_id:
+            user = user_registry_service.get_user_by_id(payload.user_id)
+        if user is None and payload.email:
+            user = user_registry_service.get_user_by_email(payload.email)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No such user.",
+            )
+        return _user_login_response(user)
+
+    return await run_in_threadpool(_login)

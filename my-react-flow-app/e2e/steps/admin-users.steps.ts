@@ -106,9 +106,9 @@ Then('the admin link should be visible on the root screen', async ({ page }) => 
 });
 
 Then('the admin link should not be visible on the root screen', async ({ page }) => {
-  // The root screen must have settled first (auth/team-entry visible), then the
+  // The root screen must have settled first (KB chooser visible), then the
   // admin link must be absent for a non-admin.
-  await expect(page.getByTestId('auth-screen')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('kb-chooser')).toBeVisible({ timeout: 15000 });
   await expect(page.getByTestId('account-admin-link')).toHaveCount(0);
 });
 

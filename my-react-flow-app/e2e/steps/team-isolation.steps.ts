@@ -217,6 +217,15 @@ Then('they should see the root entry screen', async ({ page }) => {
   await expectRootEntryScreen(page);
 });
 
+Then('they should see the knowledgebase chooser', async ({ page }) => {
+  // A real email/password login (Stage 1) gates the app; sign in as the
+  // bootstrap admin if the login screen is showing, then the KB chooser (the
+  // new root landing screen) appears.
+  await page.waitForLoadState('domcontentloaded');
+  await loginStage1IfNeeded(page);
+  await expect(page.getByTestId('kb-chooser')).toBeVisible({ timeout: 15000 });
+});
+
 Then('they should see a team name input', async ({ page }) => {
   const authInput = page.getByTestId('auth-team-input');
   if (await authInput.isVisible().catch(() => false)) {
@@ -229,6 +238,13 @@ Then('they should see a team name input', async ({ page }) => {
 
 Given('a user is on the team selector page', async ({ page }) => {
   await page.goto('/');
+  await expectRootEntryScreen(page);
+});
+
+Given('a user is entering team {string} from its team page', async ({ page }, teamSlug: string) => {
+  // The team-entry (Stage 2) screen now lives on the team route; the root
+  // screen shows the KB chooser. Open the team page so the entry form appears.
+  await page.goto(`/team/${encodeURIComponent(teamSlug)}`);
   await expectRootEntryScreen(page);
 });
 

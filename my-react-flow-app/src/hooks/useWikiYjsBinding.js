@@ -4,7 +4,7 @@ import { useAtomValue } from 'jotai';
 import { useYjs } from '../contexts/YjsContext';
 import { loadWikiContent } from '../utils/wikiLoader';
 import { getYjsTypes } from './useYjsProvider';
-import { getWikiTemplateFromSchema, schemaLoadableAtom } from '../store/schemaAtom';
+import { getWikiTemplateFromSchema, normalizeWikiText, schemaLoadableAtom } from '../store/schemaAtom';
 
 function useOptionalYjsContext() {
   try {
@@ -188,15 +188,19 @@ export function useWikiYjsBinding(inputYdoc = null, inputTeamSlug = null) {
     });
 
     const markdown = await loadWikiContent(normalizedId, teamSlug);
-    const resolved = markdown && markdown.trim().length > 0 ? markdown : template;
+    // Use normalizeWikiText (strips zero-width chars + whitespace) to decide
+    // whether stored content is "real": raw trim() leaves U+200B, so a doc
+    // that is only template scaffolding would falsely count as having content.
+    const hasStoredContent = normalizeWikiText(markdown).length > 0;
+    const resolved = hasStoredContent ? markdown : template;
 
     console.log('[useWikiYjsBinding] Initial markdown result', {
       entityId: normalizedId,
       teamSlug,
       typeName,
       markdownLength: markdown.length,
-      usedTemplateFallback: !(markdown && markdown.trim().length > 0) && template.length > 0,
-      hasVisibleText: resolved.trim().length > 0,
+      usedTemplateFallback: !hasStoredContent && template.length > 0,
+      hasVisibleText: normalizeWikiText(resolved).length > 0,
       preview: resolved.slice(0, 80),
     });
 

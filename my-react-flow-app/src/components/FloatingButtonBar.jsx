@@ -4,27 +4,16 @@ import {
   CMD_NAV_DESELECT_ALL,
   CMD_NAV_CLOSE_DETAIL_PANEL,
 } from '../commands';
-import {
-  Menubar,
-  MenubarContent,
-  MenubarItem,
-  MenubarMenu,
-  MenubarSeparator,
-  MenubarTrigger,
-} from './ui/menubar';
-import { ArrowLeftRight, ChevronDown, LogOut, Maximize, Sparkles } from 'lucide-react';
+import { Maximize, Sparkles } from 'lucide-react';
 
 /**
- * FloatingButtonBar - A floating toolbar that sits on top of the graph area
- * Contains "Fit Map" and "Layout" buttons
+ * FloatingButtonBar - A floating toolbar that sits on top of the graph area.
+ * Hosts the top-right identity panel and the bottom-right layout buttons.
  */
 export function FloatingButtonBar({
   onFcoseLayout,
   dispatch,
-  teamSlug,
-  onSwitchTeam,
-  onLogout,
-  presence = null,
+  identityPanel = null,
   isAnimating = false,
 }) {
   const handleFitMap = () => {
@@ -45,34 +34,7 @@ export function FloatingButtonBar({
         className="absolute right-6 top-6 z-50 flex items-start gap-3"
         style={{ pointerEvents: 'auto' }}
       >
-        <div
-          data-testid="team-badge"
-          className="rounded-xl border border-slate-300 bg-white/95 shadow-lg backdrop-blur-sm"
-        >
-          <Menubar className="h-auto border-0 bg-transparent p-0 shadow-none">
-            <MenubarMenu>
-              <MenubarTrigger
-                data-testid="team-menu-trigger"
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-800"
-              >
-                <span className="max-w-[16rem] truncate">Team: {teamSlug}</span>
-                <ChevronDown className="size-4 text-slate-500" />
-              </MenubarTrigger>
-              <MenubarContent align="end" sideOffset={10} className="min-w-48">
-                <MenubarItem data-testid="switch-team-button" onSelect={onSwitchTeam}>
-                  <ArrowLeftRight className="size-4" />
-                  <span>Switch Team</span>
-                </MenubarItem>
-                <MenubarSeparator />
-                <MenubarItem data-testid="auth-logout-button" onSelect={onLogout} variant="destructive">
-                  <LogOut className="size-4" />
-                  <span>Log out</span>
-                </MenubarItem>
-              </MenubarContent>
-            </MenubarMenu>
-          </Menubar>
-        </div>
-        {presence}
+        {identityPanel}
       </div>
 
       <div

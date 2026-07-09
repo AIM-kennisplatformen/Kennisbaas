@@ -103,6 +103,9 @@ Feature: User presence awareness
 
   @edge
   Scenario: Presence bar stays hidden or empty before collaboration starts
+    # A real email/password login (Stage 1) gates the app, so sign in first;
+    # the team-entry screen (Stage 2) is what should be gating collaboration.
+    Given the account is signed in as the bootstrap admin
     When the user opens the auth-gated team page "presence"
     Then the authentication dialog should be visible
     And the presence bar should be hidden or empty

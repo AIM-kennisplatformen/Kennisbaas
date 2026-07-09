@@ -64,6 +64,12 @@ class AssignTeamRequest(BaseModel):
     team_id: str
 
 
+class TeamAccessGroupResponse(BaseModel):
+    team_id: str
+    team_name: str
+    knowledgebases: list[KnowledgebaseResponse]
+
+
 # ── Endpoints ────────────────────────────────────────────────────
 
 
@@ -84,6 +90,25 @@ async def list_knowledgebases(
             knowledgebase_service.kbs_for_user, current_user.user_id
         )
     return [KnowledgebaseResponse(**r.to_public_dict()) for r in records]
+
+
+@router.get("/my-access", response_model=list[TeamAccessGroupResponse])
+async def my_access(
+    current_user: UserRecord = Depends(get_current_user),
+) -> list[TeamAccessGroupResponse]:
+    """The caller's teams, each with the knowledgebases that team can access.
+
+    Drives the combined entry screen: knowledgebases grouped by the team the
+    user would enter as. A KB reachable via multiple of the user's teams appears
+    once per team (each entry is a (team, KB) pair). This is membership-based
+    for everyone — including admins — so the groups always reflect a real team
+    the user can enter *as*; the admin-override entry path is unaffected.
+    """
+
+    groups = await run_in_threadpool(
+        knowledgebase_service.access_map_for_user, current_user.user_id
+    )
+    return [TeamAccessGroupResponse(**g.to_public_dict()) for g in groups]
 
 
 @router.post("", response_model=KnowledgebaseResponse, status_code=status.HTTP_201_CREATED)
