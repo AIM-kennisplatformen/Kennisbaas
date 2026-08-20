@@ -266,6 +266,23 @@ function calculateViewportForSelection(selectedNode, allNodes, allEdges, current
   return { x: newViewportX, y: newViewportY, zoom: newZoom };
 }
 
+/**
+ * Where a key press landed: the wiki editor (the app's only contenteditable),
+ * some other text field, or the canvas.
+ *
+ * Classify by the event's target, never by `document.activeElement`: Chromium
+ * routes a key press to whatever holds the selection, and after a programmatic
+ * caret placement `activeElement` can still report `<body>` while the keys
+ * genuinely reach the editor.
+ */
+function keyTargetKind(e) {
+  const el = e.composedPath?.()[0] ?? e.target;
+  if (el?.isContentEditable) return 'wiki';
+  const tag = el?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return 'input';
+  return 'canvas';
+}
+
 function FlowContent({ teamSlug, onLogout }) {
   const [nodes, setNodes] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
@@ -732,16 +749,24 @@ function FlowContent({ teamSlug, onLogout }) {
       : ns));
   }, [setNodes]);
 
-  // Escape clears the multi-selection (#17 AC-11). Skip while typing in an input
-  // (e.g. inline rename) so Escape there reverts the edit instead — those inputs
-  // stop propagation, but we guard defensively in case focus moved elsewhere.
+  // Context-dependent Escape (#17 AC-11, #18 AC-6). Priority, top down:
+  //  - a sub-UI already handled it (wiki floating toolbar, link popover, wiki
+  //    link autocomplete): they either preventDefault or stop propagation.
+  //  - inside the wiki editor: close the editor panel.
+  //  - inside any other text field (inline rename, edge label, panel title):
+  //    leave it to that field, which reverts its own edit.
+  //  - otherwise: clear the multi-selection.
   useEffect(() => {
     const onEscape = (e) => {
-      if (e.key !== 'Escape') return;
-      const el = document.activeElement;
-      const tag = el?.tagName;
-      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || el?.isContentEditable;
-      if (isTyping) return;
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const kind = keyTargetKind(e);
+      // The wiki needs no explicit commit — every keystroke already persisted
+      // to Y.js — so Escape just closes the panel, like its close button does.
+      if (kind === 'wiki') {
+        if (selectedNodeRef.current) clearCcnRef.current?.();
+        return;
+      }
+      if (kind === 'input') return;
       deselectAllNodes();
     };
     window.addEventListener('keydown', onEscape);
@@ -1878,6 +1903,36 @@ function FlowContent({ teamSlug, onLogout }) {
     // Delegate to command layer (handles CCN clearing + cascade deletion)
     dispatch(CMD_NODE_DELETE, { nodeId });
   }, [dispatch, confirmNodeDeletion]);
+
+  // Delete/Backspace with nothing selected removes the focused concept (#18
+  // AC-2). React Flow's built-in delete only takes nodes carrying `selected`,
+  // so after an Escape-deselect the still-open wiki's concept had no keyboard
+  // route to deletion. Same confirmation and command as the context menu.
+  useEffect(() => {
+    const onDeleteKey = async (e) => {
+      if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+      // No `defaultPrevented` guard here: React Flow's own key watcher already
+      // calls preventDefault on every canvas Backspace (to stop the browser
+      // navigating back), so it says nothing about whether anything was deleted.
+      // AC-3: inside a text field the key edits text, never a concept.
+      if (keyTargetKind(e) !== 'canvas') return;
+      // A multi-selection is React Flow's own path; don't delete twice.
+      if (getNodes().some((n) => n.selected)) return;
+      const ccn = selectedNodeRef.current;
+      if (!ccn) return;
+      // The deferred CCN timer must not resurrect a node we are deleting.
+      if (pendingSelectionTimerRef.current) {
+        clearTimeout(pendingSelectionTimerRef.current);
+        pendingSelectionTimerRef.current = null;
+        pendingSelectionRef.current = null;
+      }
+      const confirmed = await confirmNodeDeletion(1);
+      if (!confirmed) return;
+      dispatch(CMD_NODE_DELETE, { nodeId: ccn.id });
+    };
+    window.addEventListener('keydown', onDeleteKey);
+    return () => window.removeEventListener('keydown', onDeleteKey);
+  }, [getNodes, confirmNodeDeletion, dispatch]);
 
   const handleContextEditLabel = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
