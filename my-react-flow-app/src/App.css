@@ -70,15 +70,16 @@
 }
 
 /* After a marquee selection React Flow drops a `NodesSelection` overlay
-   (`.react-flow__nodesselection-rect`, z-index 3, `pointer-events: all`) on top
-   of the selected nodes. We KEEP it interactive on purpose: it is the drag handle
-   for moving the whole group by its bounding box, and it stays keyboard-focusable
-   for arrow-key nudging (a11y). The catch is that it also sits over the nodes and
-   would swallow clicks/double-clicks meant for them (double-click = rename, click
-   on empty blue area = deselect). Rather than disable the overlay, App.jsx
-   forwards a *non-drag* click/double-click on this rect to the element beneath it
-   (see the "NodesSelection overlay → forward clicks" effect), so drag + keyboard
-   keep working while rename/deselect still reach the node/pane (#17). */
+   (`.react-flow__nodesselection-rect`) on top of the selected nodes. Miro-style
+   we don't want a lingering box once the selection is made — the blue per-node
+   highlight alone marks the selection (the marquee rectangle while dragging is
+   a different element, `.react-flow__selection`, and stays). Hiding the rect
+   also removes its pointer-events, so clicks/double-clicks reach the nodes and
+   pane directly (double-click = rename, click empty space = deselect). Group
+   moves are done by dragging any selected node (batch move), not the box. */
+.react-flow__nodesselection-rect {
+  display: none;
+}
 
 /* Ensure edges animate smoothly */
 .react-flow__edge-path {

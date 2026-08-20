@@ -483,69 +483,42 @@ export class GraphPage {
   }
 
   /**
-   * Click empty space *inside* the marquee selection's bounding box (React Flow's
-   * `.react-flow__nodesselection-rect`, the "blue" overlay) but NOT on any node.
-   * Miro-style this must clear the selection just like clicking bare canvas — the
-   * overlay must let the click fall through to the pane (#17). Scans the overlay
-   * for a point that isn't covered by a node before clicking it.
+   * Click empty space *inside* the selection's bounds (the union of the selected
+   * nodes' rectangles) but NOT on any node. Miro-style this must clear the
+   * selection just like clicking bare canvas (#17) — the NodesSelection overlay
+   * is hidden after a marquee, so the click lands on the pane directly. Scans
+   * the selection bounds for a point that is bare pane before clicking it.
    */
   async clickSelectionOverlayGap(): Promise<void> {
     const point = await this.page.evaluate(() => {
-      const rect = document.querySelector('.react-flow__nodesselection-rect');
-      if (!rect) return null;
-      const rb = rect.getBoundingClientRect();
-      const nodeRects = Array.from(document.querySelectorAll('.react-flow__node')).map((n) =>
-        n.getBoundingClientRect(),
-      );
-      const overNode = (x: number, y: number) =>
-        nodeRects.some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
-      // Scan the overlay (centre row first) for a point not covered by any node.
+      const selected = Array.from(document.querySelectorAll('.react-flow__node.selected'));
+      if (selected.length === 0) return null;
+      const rects = selected.map((n) => n.getBoundingClientRect());
+      const rb = {
+        left: Math.min(...rects.map((r) => r.left)),
+        top: Math.min(...rects.map((r) => r.top)),
+        right: Math.max(...rects.map((r) => r.right)),
+        bottom: Math.max(...rects.map((r) => r.bottom)),
+      };
+      const width = rb.right - rb.left;
+      const height = rb.bottom - rb.top;
+      const isPane = (x: number, y: number) => {
+        const el = document.elementFromPoint(x, y);
+        return !!el && el.classList?.contains('react-flow__pane');
+      };
+      // Scan the selection bounds (centre row first) for a bare-pane point.
       for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8]) {
         for (let fx = 0.1; fx <= 0.9; fx += 0.05) {
-          const x = rb.left + rb.width * fx;
-          const y = rb.top + rb.height * fy;
-          if (!overNode(x, y)) return { x, y };
+          const x = rb.left + width * fx;
+          const y = rb.top + height * fy;
+          if (isPane(x, y)) return { x, y };
         }
       }
-      return { x: rb.left + rb.width * 0.5, y: rb.top + rb.height * 0.5 };
+      return null;
     });
-    if (!point) throw new Error('No selection overlay present to click inside');
+    if (!point) throw new Error('No empty pane point found inside the selection bounds');
     await this.page.mouse.click(point.x, point.y);
     await this.page.waitForTimeout(100);
-  }
-
-  /**
-   * Drag the NodesSelection bounding box (the blue overlay) by a pixel delta,
-   * starting from an EMPTY spot inside it (not over a node). This exercises
-   * React Flow's group-drag-by-bounding-box (#17) — moving the whole selection
-   * by its overlay rather than by an individual node handle.
-   */
-  async dragSelectionOverlayBy(deltaX: number, deltaY: number): Promise<void> {
-    const point = await this.page.evaluate(() => {
-      const rect = document.querySelector('.react-flow__nodesselection-rect');
-      if (!rect) return null;
-      const rb = rect.getBoundingClientRect();
-      const nodeRects = Array.from(document.querySelectorAll('.react-flow__node')).map((n) =>
-        n.getBoundingClientRect(),
-      );
-      const overNode = (x: number, y: number) =>
-        nodeRects.some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
-      for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8]) {
-        for (let fx = 0.1; fx <= 0.9; fx += 0.05) {
-          const x = rb.left + rb.width * fx;
-          const y = rb.top + rb.height * fy;
-          if (!overNode(x, y)) return { x, y };
-        }
-      }
-      return { x: rb.left + rb.width * 0.5, y: rb.top + rb.height * 0.5 };
-    });
-    if (!point) throw new Error('No selection overlay present to drag');
-    await this.page.mouse.move(point.x, point.y);
-    await this.page.mouse.down();
-    await this.page.mouse.move(point.x + deltaX / 2, point.y + deltaY / 2, { steps: 8 });
-    await this.page.mouse.move(point.x + deltaX, point.y + deltaY, { steps: 8 });
-    await this.page.mouse.up();
-    await this.page.waitForTimeout(300);
   }
 
   /**

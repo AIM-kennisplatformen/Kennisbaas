@@ -330,10 +330,6 @@ function FlowContent({ teamSlug, onLogout }) {
   // clearCcn is defined further down; hold it in a ref so earlier callbacks
   // (onNodeDoubleClick) can use it without a temporal-dead-zone reference.
   const clearCcnRef = useRef(null);
-  // deselectAllNodes is defined further down; ref it so the (mount-once)
-  // NodesSelection-overlay forwarder can clear the selection without a stale
-  // closure or a temporal-dead-zone reference.
-  const deselectAllNodesRef = useRef(null);
   const { setViewport, getViewport, getNodes, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
   const { schema, getEntityStyle } = useSchemaDiscovery();
 
@@ -1053,70 +1049,6 @@ function FlowContent({ teamSlug, onLogout }) {
     return () => document.removeEventListener('pointerdown', onPointerDown, true);
   }, []);
 
-  // NodesSelection overlay → forward clicks (#17). After a marquee, React Flow
-  // lays a `.react-flow__nodesselection-rect` over the selected nodes. We keep it
-  // interactive (group drag-by-bounding-box + keyboard arrow-nudge), but a plain
-  // click / double-click on it must still act on what's underneath — otherwise
-  // "double-click = rename" and "click empty blue area = deselect" break:
-  //  - double-click over a node → re-dispatch to that node (→ onNodeDoubleClick).
-  //  - single click over empty space (a non-drag) → clear the selection directly.
-  //  - single click over a node, or a drag → leave it to React Flow.
-  useEffect(() => {
-    const RECT = 'react-flow__nodesselection-rect';
-    const isOverlay = (t) => t instanceof Element && t.classList.contains(RECT);
-    let downAt = null;
-
-    const onDown = (e) => {
-      if (isOverlay(e.target)) downAt = { x: e.clientX, y: e.clientY };
-    };
-
-    const elementBelowOverlay = (overlay, x, y) => {
-      overlay.style.pointerEvents = 'none';
-      const below = document.elementFromPoint(x, y);
-      overlay.style.pointerEvents = '';
-      return below;
-    };
-
-    const onDblClick = (e) => {
-      if (!isOverlay(e.target)) return;
-      const below = elementBelowOverlay(e.target, e.clientX, e.clientY);
-      const nodeBelow = below?.closest?.('.react-flow__node');
-      if (!nodeBelow) return; // double-click on empty selection space: ignore
-      e.stopPropagation();
-      nodeBelow.dispatchEvent(
-        new MouseEvent('dblclick', {
-          bubbles: true,
-          cancelable: true,
-          view: window,
-          clientX: e.clientX,
-          clientY: e.clientY,
-          detail: 2,
-        }),
-      );
-    };
-
-    const onClick = (e) => {
-      if (!isOverlay(e.target)) return;
-      // A click that ended a group drag must not deselect.
-      if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 4) return;
-      const below = elementBelowOverlay(e.target, e.clientX, e.clientY);
-      if (below?.closest?.('.react-flow__node')) return; // click on a node: keep selection
-      // Empty space inside the selection box → clear it (Miro-style).
-      e.stopPropagation();
-      deselectAllNodesRef.current?.();
-      clearCcnRef.current?.();
-    };
-
-    document.addEventListener('pointerdown', onDown, true);
-    document.addEventListener('click', onClick, true);
-    document.addEventListener('dblclick', onDblClick, true);
-    return () => {
-      document.removeEventListener('pointerdown', onDown, true);
-      document.removeEventListener('click', onClick, true);
-      document.removeEventListener('dblclick', onDblClick, true);
-    };
-  }, []);
-
   // Stable callbacks for InlineEdgeLabelInput (avoids re-render on every App render)
   const handleEdgeLabelClose = useCallback(() => {
     setEditingEdgeId(null);
@@ -1566,24 +1498,6 @@ function FlowContent({ teamSlug, onLogout }) {
     }
   }, [getNodes, updateEntityPosition]);
 
-  // Group drag via the NodesSelection bounding box (#17): React Flow fires this
-  // instead of onNodeDragStop when the whole selection is moved by its overlay.
-  // Persist every selected node's final position so the batch move survives reload
-  // and reaches collaborators, exactly like a node-handle drag.
-  const onSelectionDragStop = useCallback(() => {
-    setDraggingNodeId(null);
-    const selected = getNodes().filter((n) => n.selected && n.position);
-    selected.forEach((n) => updateEntityPosition(n.id, n.position));
-    if (typeof window !== 'undefined' && selected[0]) {
-      window.__lastDragUpdate = {
-        id: String(selected[0].id),
-        position: selected[0].position,
-        at: Date.now(),
-      };
-    }
-  }, [getNodes, updateEntityPosition]);
-
-
   const handleFcoseLayout = useCallback((options = {}) => {
     const source = options.source ?? 'manual';
     const startUpdates = {
@@ -1704,11 +1618,6 @@ function FlowContent({ teamSlug, onLogout }) {
   useEffect(() => {
     clearCcnRef.current = clearCcn;
   }, [clearCcn]);
-
-  // Same trick for deselectAllNodes, used by the NodesSelection-overlay forwarder.
-  useEffect(() => {
-    deselectAllNodesRef.current = deselectAllNodes;
-  }, [deselectAllNodes]);
 
   // #32: open the "delete concept?" dialog and wait for the user's choice.
   // Resolves true (confirmed) or false (cancelled). Shared by the Backspace/
@@ -2493,7 +2402,6 @@ function FlowContent({ teamSlug, onLogout }) {
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
           onNodeDragStop={onNodeDragStop}
-          onSelectionDragStop={onSelectionDragStop}
           onDoubleClick={onPaneDoubleClick}
           onNodeDoubleClick={onNodeDoubleClick}
           onEdgeDoubleClick={onEdgeDoubleClick}

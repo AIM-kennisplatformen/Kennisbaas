@@ -64,10 +64,18 @@ Feature: Selection model (multi-select with Miro-style interaction)
     When I marquee-select across the canvas
     Then at least 2 nodes should be selected
 
+  # Follow-up on #17: the marquee rectangle is only visible WHILE dragging.
+  # Once the selection is made, no bounding box lingers over the selected
+  # nodes — the blue per-node highlight alone marks the selection (Miro-style).
+  Scenario: No bounding box remains visible after the marquee selection is made
+    When I marquee-select across the canvas
+    Then at least 2 nodes should be selected
+    And no selection bounding box should be visible
+
   # #17 regression: the "double-click renames + clears selection" gesture must
-  # work after a MARQUEE selection too, not just shift-click. A marquee leaves
-  # React Flow's NodesSelection overlay on top of the nodes; that overlay must
-  # not swallow the double-click (it did, so this case felt broken to users).
+  # work after a MARQUEE selection too, not just shift-click. (React Flow's
+  # NodesSelection overlay used to swallow this double-click; it is hidden now,
+  # so the gesture reaches the node directly.)
   @critical
   Scenario: Double-clicking a marquee-selected node renames it and clears the selection
     When I marquee-select across the canvas
@@ -84,9 +92,9 @@ Feature: Selection model (multi-select with Miro-style interaction)
     When I click an empty area of the canvas
     Then no nodes should be selected
 
-  # AC-5 (Miro variant): clicking empty space INSIDE the selection's bounding box
-  # (the blue overlay) — but not on a node — must also clear the selection. The
-  # NodesSelection overlay must not swallow that click (#17).
+  # AC-5 (Miro variant): clicking empty space INSIDE the selection's bounds
+  # (between the selected nodes) — but not on a node — must also clear the
+  # selection, just like clicking bare canvas (#17).
   Scenario: Clicking empty space inside the selection box clears the selection
     When I marquee-select across the canvas
     Then at least 2 nodes should be selected
@@ -125,14 +133,14 @@ Feature: Selection model (multi-select with Miro-style interaction)
     Then Y.js node titled "Luna Rivers" should have moved by approximately 140, 0 pixels from start
     And Y.js node titled "Rock" should have moved by approximately 140, 0 pixels from start
 
-  # AC-9 (Miro variant): the selection's bounding box (the blue overlay) is itself
-  # a drag handle — dragging its empty area moves the whole group and persists,
-  # not only dragging an individual node. The overlay stays interactive for this
-  # while still letting double-click/empty-click reach the nodes/pane (#17).
-  Scenario: Dragging the selection bounding box moves the whole selection (batch move)
+  # AC-9 (marquee variant): after a marquee, dragging ONE selected node moves the
+  # whole group and persists — there is no bounding-box drag handle anymore (the
+  # overlay is hidden once the selection is made), the nodes themselves are the
+  # drag handles.
+  Scenario: Dragging a marquee-selected node moves the whole selection (batch move)
     When I marquee-select across the canvas
     Then at least 2 nodes should be selected
-    When I drag the selection bounding box by 120, 40 pixels
+    When I drag the first selected node by 120, 40 pixels
     Then the selected nodes should have moved together
 
   # AC-10: pressing Backspace with several nodes selected deletes them all.
