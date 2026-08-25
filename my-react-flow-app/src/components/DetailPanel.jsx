@@ -180,12 +180,16 @@ export function DetailPanel({
       exitTitleEdit();
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      // #18 AC-7: Escape here reverts the typed title (the keystrokes already
+      // reached Y.js) and closes the panel, so one Escape undoes the edit and
+      // the focus context in a single gesture.
       revertTitleEdit();
+      onClose?.();
     } else if (e.key === 'Tab') {
       e.preventDefault();
       exitTitleEdit();
     }
-  }, [exitTitleEdit, revertTitleEdit]);
+  }, [exitTitleEdit, revertTitleEdit, onClose]);
 
   // Focus input when entering title edit mode
   useEffect(() => {
