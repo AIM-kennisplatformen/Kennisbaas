@@ -107,6 +107,25 @@ docker compose exec -T frontend sh -c 'ls /app/node_modules/<pkg> && echo OK'
   console.log(yDocToMarkdown(doc,root)); doc.destroy();"
   ```
 
+## Branches and review
+
+`editing` is the **integration branch and the branch deployed on the server** —
+feature branches target `editing`, not `main`. Because merges do not land on the
+default branch, GitHub does **not** auto-close linked issues; close them by hand
+after merging.
+
+Review is **risk-based**, so that delivery does not queue behind a single
+reviewer:
+
+- PRs touching **authentication, security, or the data model** (`backend/app/routers/auth.py`,
+  `admin.py`, `app/services/user_registry.py`, TypeDB schema/migrations) wait for
+  a human reviewer — Robert Holwerda.
+- Everything else (graph/wiki UI, E2E tests, docs, tooling) is merged after an
+  **automated review**, on the condition that the story's BDD-E2E scenarios pass.
+
+Keep PRs single-purpose so a review costs minutes, and state in the description
+which category the PR falls into and why.
+
 ## Conventions
 
 - Frontend testing is **test-first BDD-E2E** — see `my-react-flow-app/CLAUDE.md`.
