@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, get_args
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from type_bridge import Boolean, DateTime, Double, Integer, String
 
 from app.models.graph_base import Arrow, Concept
@@ -13,7 +13,10 @@ from app.models.registry import (
     list_schema_catalog,
     require_schema_definition,
 )
+from app.services.knowledgebase import knowledgebase_service
 from app.services.team_registry import team_registry_service
+from app.services.user_registry import UserRecord
+from app.utils.deps import get_current_user
 
 
 router = APIRouter(prefix="/schema", tags=["schema"])
@@ -66,6 +69,31 @@ async def get_team_concept_types(team_slug: str) -> dict[str, Any]:
         ) from exc
 
     return _build_schema_payload(team.schema_name)
+
+
+@router.get("/knowledgebases/{kb_slug}/concept-types")
+async def get_kb_concept_types(
+    kb_slug: str,
+    current_user: UserRecord = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Return the schema for an authorized knowledgebase."""
+
+    kb = knowledgebase_service.get_kb_by_slug(kb_slug)
+    if kb is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Knowledgebase '{kb_slug}' was not found.",
+        )
+    if not current_user.is_admin and not knowledgebase_service.user_can_access_kb(
+        current_user.user_id, kb.kb_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to this knowledgebase.",
+            headers={"X-Auth-Error-Code": "KB_ACCESS_DENIED"},
+        )
+
+    return _build_schema_payload(kb.schema_name)
 
 
 def _build_schema_payload(schema_name: str) -> dict[str, Any]:

@@ -26,7 +26,7 @@ import { getNodeTitle } from './utils/wikiLoader';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
-import { activeTeamSlugAtom, schemaCatalogLoadableAtom } from './store/schemaAtom';
+import { activeKbSlugAtom, activeTeamSlugAtom, schemaCatalogLoadableAtom } from './store/schemaAtom';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
 import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
@@ -52,7 +52,11 @@ import {
   setStoredAuthToken,
   clearStoredUserToken,
   getStoredUserSession,
+  getLastKnowledgebaseSlug,
+  getKnowledgebaseEntrySession,
   purgeExpiredUserToken,
+  clearKnowledgebaseEntrySession,
+  setKnowledgebaseEntrySession,
   setStoredUserToken,
   setLastKnowledgebaseSlug,
 } from './utils/authSession';
@@ -266,7 +270,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   // The raw route slug (NOT the display teamSlug prop, which may strip a UUID
   // suffix) and the node param are the source of truth for back/forward nav.
   const navigate = useNavigate();
-  const { slug: routeTeamSlug, conceptUuid: routeConceptUuid } = useParams();
+  const { slug: routeTeamSlug, kbSlug: routeKbSlug, conceptUuid: routeConceptUuid } = useParams();
+  const routeBasePath = routeKbSlug
+    ? `/kb/${encodeURIComponent(routeKbSlug)}/graph`
+    : routeTeamSlug
+      ? `/team/${encodeURIComponent(routeTeamSlug)}`
+      : null;
   // Change-detection baselines for the two reconciliation effects below. By
   // acting only on a genuine transition (and not on every re-render) the sync
   // is StrictMode-safe: a double-invoked effect sees "no change" and bails,
@@ -1419,12 +1428,12 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     prevCcnIdRef.current = null;
     prevRouteIdRef.current = null;
     hasAppliedInitialRouteRef.current = true;
-    if (routeTeamSlug) navigate(`/team/${encodeURIComponent(routeTeamSlug)}`);
+    if (routeBasePath) navigate(routeBasePath);
     setSelectedNode(null);
     if (clearNodeSelection) {
       setNodes((curr) => (curr.some((n) => n.selected) ? curr.map((n) => ({ ...n, selected: false })) : curr));
     }
-  }, [routeTeamSlug, navigate, setNodes]);
+  }, [routeBasePath, navigate, setNodes]);
 
   // #32: open the "delete concept?" dialog and wait for the user's choice.
   // Resolves true (confirmed) or false (cancelled). Shared by the Backspace/
@@ -1755,7 +1764,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
   // prevents a mount-time render from clobbering a deep link. Clearing is
   // handled imperatively by the gesture handlers (see below). AC-1.
   useEffect(() => {
-    if (!routeTeamSlug) return;
+    if (!routeBasePath) return;
     const ccnId = selectedNode?.id != null ? String(selectedNode.id) : null;
     if (ccnId === prevCcnIdRef.current) return; // no real CCN transition
     prevCcnIdRef.current = ccnId;
@@ -1767,15 +1776,15 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
     if (!ccnId) return;
     const routeId = routeConceptUuid != null ? String(routeConceptUuid) : null;
     if (ccnId === routeId) return; // URL already matches the CCN
-    navigate(`/team/${encodeURIComponent(routeTeamSlug)}/node/${encodeURIComponent(ccnId)}`);
-  }, [selectedNode?.id, routeConceptUuid, routeTeamSlug, navigate]);
+    navigate(`${routeBasePath}/node/${encodeURIComponent(ccnId)}`);
+  }, [selectedNode?.id, routeConceptUuid, routeBasePath, navigate]);
 
   // Story 031 (URL→CCN): derive the CCN from the route for browser back/forward,
   // deep-link cold loads, and a graceful fallback when the linked node does not
   // exist. Acting only on a route transition (or the not-yet-applied initial
   // route) avoids fighting the CCN→URL effect above. AC-2, AC-3, AC-6, AC-7.
   useEffect(() => {
-    if (!routeTeamSlug) return;
+    if (!routeBasePath) return;
     const routeId = routeConceptUuid != null ? String(routeConceptUuid) : null;
     // Bail when the route did not change and the initial route was already
     // applied (so frequent `nodes` updates do not re-focus).
@@ -1802,7 +1811,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
         prevRouteIdRef.current = null;
         hasAppliedInitialRouteRef.current = true;
         setSelectedNode(null);
-        navigate(`/team/${encodeURIComponent(routeTeamSlug)}`, { replace: true });
+        navigate(routeBasePath, { replace: true });
       }
       // else: the concept exists but its node is not laid out yet, or data is
       // still hydrating → retry when `nodes`/`entities`/`isSynced` change
@@ -1814,7 +1823,7 @@ function FlowContent({ teamSlug, onSwitchTeam, onLogout }) {
       setSelectedNode((prev) => (prev ? null : prev));
       setNodes((curr) => (curr.some((n) => n.selected) ? curr.map((n) => ({ ...n, selected: false })) : curr));
     }
-  }, [routeConceptUuid, nodes, entities, isSynced, routeTeamSlug, navigate, focusNodeId, selectedNode?.id]);
+  }, [routeConceptUuid, nodes, entities, isSynced, routeBasePath, navigate, focusNodeId, selectedNode?.id]);
 
   // Story 031 (AC-4): clicking empty canvas clears the CCN and imperatively
   // navigates to `/team/:slug`, making the clear action its own history entry.
@@ -2249,6 +2258,7 @@ function TeamRoom() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
+  const setActiveKbSlug = useSetAtom(activeKbSlugAtom);
   const schemaCatalogResult = useAtomValue(schemaCatalogLoadableAtom);
   const [authSession, setAuthSession] = useState(() => getStoredAuthSession());
   const [authError, setAuthError] = useState('');
@@ -2262,11 +2272,12 @@ function TeamRoom() {
 
   useEffect(() => {
     setActiveTeamSlug(slug || null);
+    setActiveKbSlug(null);
 
     return () => {
       setActiveTeamSlug(null);
     };
-  }, [setActiveTeamSlug, slug]);
+  }, [setActiveKbSlug, setActiveTeamSlug, slug]);
 
   const handleSubmit = useCallback(async ({ displayName, teamName, schemaName }) => {
     setSubmitting(true);
@@ -2345,9 +2356,9 @@ function RootAuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
+  const setActiveKbSlug = useSetAtom(activeKbSlugAtom);
   const schemaCatalogResult = useAtomValue(schemaCatalogLoadableAtom);
   const remembered = getRememberedAuthIdentity();
-  const existingSession = getStoredAuthSession();
   const forceTeamEntry = location.state?.forceTeamEntry === true;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -2358,7 +2369,8 @@ function RootAuthPage() {
 
   useEffect(() => {
     setActiveTeamSlug(null);
-  }, [setActiveTeamSlug]);
+    setActiveKbSlug(null);
+  }, [setActiveKbSlug, setActiveTeamSlug]);
 
   const handleSubmit = useCallback(async ({ displayName, teamName, schemaName }) => {
     setSubmitting(true);
@@ -2389,8 +2401,12 @@ function RootAuthPage() {
     navigate('/login', { replace: true });
   }, [navigate]);
 
-  if (existingSession?.teamSlug && !forceTeamEntry) {
-    return <Navigate to={`/team/${encodeURIComponent(existingSession.teamSlug)}`} replace />;
+  if (!forceTeamEntry) {
+    const lastKbSlug = getLastKnowledgebaseSlug();
+    if (lastKbSlug) {
+      return <Navigate to={`/kb/${encodeURIComponent(lastKbSlug)}`} replace />;
+    }
+    return <Navigate to="/kb" replace />;
   }
 
   return (
@@ -2742,14 +2758,80 @@ function KnowledgebaseEntryPage() {
     <KnowledgebaseEntry
       kbSlug={kbSlug}
       isAdmin={session.isAdmin === true}
-      onEntered={() => {
-        // Record the default destination (AC-6) and open the graph room. The
-        // KB slug is also the graph DB key, so the existing room path serves it
-        // (full kb-{slug} room rename lands in Phase 4).
+        onEntered={(entry) => {
+          // Record the default destination (AC-6), store the tab-scoped KB room
+          // token, and open the KB-native graph route.
         setLastKnowledgebaseSlug(kbSlug);
-        navigate(`/team/${kbSlug}`);
+          setKnowledgebaseEntrySession(kbSlug, entry);
+          navigate(`/kb/${encodeURIComponent(kbSlug)}/graph`);
       }}
     />
+  );
+}
+
+function KnowledgebaseRoom() {
+  const { kbSlug } = useParams();
+  const navigate = useNavigate();
+  const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
+  const setActiveKbSlug = useSetAtom(activeKbSlugAtom);
+  const session = getStoredUserSession();
+  const entrySession = getKnowledgebaseEntrySession(kbSlug);
+
+  useEffect(() => {
+    if (!session?.token) {
+      purgeExpiredUserToken();
+    }
+  }, [session?.token]);
+
+  useEffect(() => {
+    setActiveTeamSlug(null);
+    setActiveKbSlug(kbSlug || null);
+
+    return () => {
+      setActiveKbSlug(null);
+    };
+  }, [kbSlug, setActiveKbSlug, setActiveTeamSlug]);
+
+  const handleLogout = useCallback(() => {
+    clearKnowledgebaseEntrySession(kbSlug);
+    clearStoredUserToken();
+    navigate('/login', { replace: true });
+  }, [kbSlug, navigate]);
+
+  const handleAuthFailure = useCallback(() => {
+    clearKnowledgebaseEntrySession(kbSlug);
+    navigate(`/kb/${encodeURIComponent(kbSlug)}`, { replace: true });
+  }, [kbSlug, navigate]);
+
+  if (!kbSlug) {
+    return <Navigate to="/kb" replace />;
+  }
+
+  if (!session?.token) {
+    return <Navigate to="/login" replace state={{ from: `/kb/${kbSlug}/graph` }} />;
+  }
+
+  if (!entrySession?.token) {
+    return <Navigate to={`/kb/${encodeURIComponent(kbSlug)}`} replace />;
+  }
+
+  return (
+    <YjsInitializer
+      teamSlug={kbSlug}
+      wikiSlug={`kb:${kbSlug}`}
+      roomName={`kb-${kbSlug}`}
+      token={entrySession.token}
+      userName={session.name}
+      onAuthFailure={handleAuthFailure}
+    >
+      <ReactFlowProvider>
+        <FlowContent
+          teamSlug={getDisplayTeamSlug(kbSlug)}
+          onSwitchTeam={() => navigate('/kb')}
+          onLogout={handleLogout}
+        />
+      </ReactFlowProvider>
+    </YjsInitializer>
   );
 }
 
@@ -2893,10 +2975,11 @@ function CollaborationStartupScreen({ startupState, error, onRetry }) {
  * Phase 1: Uses HocuspocusProvider for WebSocket-based sync.
  *
  * @param {Object} props
- * @param {string} props.teamSlug - Team identifier for Y.js room (default: 'default')
+ * @param {string} props.teamSlug - Container identifier for Y.js state/context.
+ * @param {string} props.roomName - Explicit Y.js room name (e.g. kb-<slug>).
  * @param {React.ReactNode} props.children
  */
-function YjsInitializer({ teamSlug = 'default', token = null, userName = '', onAuthFailure, children }) {
+function YjsInitializer({ teamSlug = 'default', wikiSlug = null, roomName = null, token = null, userName = '', onAuthFailure, children }) {
   const assignedColorRef = useRef(null);
   const hasSeededInitialWikisRef = useRef(false);
 
@@ -2916,11 +2999,11 @@ function YjsInitializer({ teamSlug = 'default', token = null, userName = '', onA
     reconnect,
     disconnect,
     serverUrl,
-  } = useYjsProvider({ teamSlug, token });
+  } = useYjsProvider({ teamSlug, roomName, token });
 
   // Create the binding between Y.js and Jotai atoms
   const yjsBinding = useGraphYjsBinding(ydoc);
-  const wikiYjsBinding = useWikiYjsBinding(ydoc, teamSlug);
+  const wikiYjsBinding = useWikiYjsBinding(ydoc, wikiSlug || teamSlug);
   const { entityIdsArray, entitiesMap } = yjsBinding;
   const { seedWikisIfEmpty } = wikiYjsBinding;
 
@@ -2935,7 +3018,7 @@ function YjsInitializer({ teamSlug = 'default', token = null, userName = '', onA
   useEffect(() => {
     assignedColorRef.current = null;
     hasSeededInitialWikisRef.current = false;
-  }, [teamSlug, userName]);
+  }, [roomName, teamSlug, userName, wikiSlug]);
 
   useEffect(() => {
     if (!isSynced || loadState === null || !entityIdsArray || !entitiesMap || hasSeededInitialWikisRef.current) {
@@ -3058,6 +3141,8 @@ export default function App({ store }) {
         <Route path="/knowledgebases" element={<KnowledgebasesManagementPage />} />
         <Route path="/kb" element={<KnowledgebaseChooserPage />} />
         <Route path="/kb/:kbSlug" element={<KnowledgebaseEntryPage />} />
+        <Route path="/kb/:kbSlug/graph" element={<KnowledgebaseRoom />} />
+        <Route path="/kb/:kbSlug/graph/node/:conceptUuid" element={<KnowledgebaseRoom />} />
         <Route
           path="/"
           element={(

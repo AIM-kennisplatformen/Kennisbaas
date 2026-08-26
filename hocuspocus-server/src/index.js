@@ -10,7 +10,7 @@ import {
   extractGraphFromYDoc,
   fetchGraphFromBackend,
   graphHasData,
-  getTeamSlug,
+  getRoomContext,
   persistGraphToBackend,
   persistWikiToBackend,
   populateYDocFromGraph,
@@ -24,6 +24,7 @@ const __dirname = path.dirname(__filename);
 const PORT = parseInt(process.env.PORT || '1234', 10);
 const HEALTH_PORT = parseInt(process.env.HEALTH_PORT || String(PORT + 1), 10);
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
+const INTERNAL_TOKEN = process.env.HOCUSPOCUS_INTERNAL_TOKEN || 'dev-hocuspocus-internal-token';
 const GENERIC_ARROW_TYPE_NAME = 'generic_arrow';
 const UNKNOWN_CONCEPT_TYPE_NAME = 'unidentified_flying_concept';
 const SEED_CONCEPT_NAMESPACE = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
@@ -187,7 +188,7 @@ const documentsNeedingWikiSeed = new Map();
  * If the document was freshly seeded, persist seed wiki content to TypeDB
  * and clear the flag so it only runs once per seeded document.
  */
-async function handleAfterStore(documentName, teamSlug) {
+async function handleAfterStore(documentName, roomContextOrSlug) {
   const schemaName = documentsNeedingWikiSeed.get(documentName);
   if (!schemaName) {
     return;
@@ -201,10 +202,12 @@ async function handleAfterStore(documentName, teamSlug) {
   }
 
   try {
-    await persistWikiToBackend(teamSlug, seed.wikis);
-    console.log(`[SEED WIKI] Persisted ${seed.wikis.length} wiki entries (schema "${schemaName}") for team "${teamSlug}"`);
+    await persistWikiToBackend(roomContextOrSlug, seed.wikis);
+    const slug = typeof roomContextOrSlug === 'string' ? roomContextOrSlug : roomContextOrSlug.slug;
+    console.log(`[SEED WIKI] Persisted ${seed.wikis.length} wiki entries (schema "${schemaName}") for "${slug}"`);
   } catch (error) {
-    console.error(`[SEED WIKI] Failed to persist wiki content for "${teamSlug}": ${error.message}`);
+    const slug = typeof roomContextOrSlug === 'string' ? roomContextOrSlug : roomContextOrSlug.slug;
+    console.error(`[SEED WIKI] Failed to persist wiki content for "${slug}": ${error.message}`);
   }
 }
 
@@ -329,7 +332,7 @@ const healthServer = http.createServer(async (request, response) => {
   const startupMatch = request.url?.match(/^\/startup-status\/([^?]+)$/);
   if (startupMatch && request.method === 'GET') {
     const documentName = decodeURIComponent(startupMatch[1]);
-    const teamSlug = getTeamSlug(documentName);
+    const roomContext = getRoomContext(documentName);
 
     if (!isWebSocketReady) {
       writeNotReady(response, { documentName });
@@ -337,7 +340,7 @@ const healthServer = http.createServer(async (request, response) => {
     }
 
     try {
-      const graph = await fetchGraphFromBackend(teamSlug);
+      const graph = await fetchGraphFromBackend(roomContext);
       writeJson(response, 200, {
         status: 'ok',
         documentName,
@@ -365,7 +368,7 @@ const healthServer = http.createServer(async (request, response) => {
     const docName = decodeURIComponent(flushMatch[1]);
     const params = new URLSearchParams(flushMatch[2] || '');
     const waitForTitle = params.get('waitFor');
-    const teamSlug = docName.replace(/^team-/, '') || 'default';
+    const roomContext = getRoomContext(docName);
 
     // Poll until document exists and (optionally) has the expected title
     const maxWaitMs = 10000;
@@ -391,7 +394,7 @@ const healthServer = http.createServer(async (request, response) => {
       const graph = extractGraphFromYDoc(doc);
       const entityCount = graph.concepts.length;
       const entityIds = doc.getArray('entityIds').length;
-      await persistGraphToBackend(teamSlug, graph);
+      await persistGraphToBackend(roomContext, graph);
       const elapsed = Date.now() - startWait;
       console.log(`[FLUSH] Persisted structured graph (${entityCount} entities, ${graph.arrows.length} edges) for ${docName} (waited ${elapsed}ms)`);
       writeJson(response, 200, {
@@ -486,17 +489,17 @@ const healthServer = http.createServer(async (request, response) => {
   const reloadMatch = request.url?.match(/^\/reload-from-backend\/([^?]+)$/);
   if (reloadMatch && request.method === 'POST') {
     const docName = decodeURIComponent(reloadMatch[1]);
-    const teamSlug = docName.replace(/^team-/, '') || 'default';
+    const roomContext = getRoomContext(docName);
     const doc = server.documents.get(docName);
     if (!doc) {
       writeJson(response, 404, { error: 'Document not found', docName });
       return;
     }
     try {
-      const graph = await fetchGraphFromBackend(teamSlug);
+      const graph = await fetchGraphFromBackend(roomContext);
 
       if (!graphHasData(graph)) {
-        writeJson(response, 404, { error: 'No data in backend for ' + teamSlug });
+        writeJson(response, 404, { error: 'No data in backend for ' + roomContext.slug });
         return;
       }
 
@@ -522,6 +525,10 @@ const healthServer = http.createServer(async (request, response) => {
   // that is not loaded is treated as already-cleaned.
   const unloadMatch = request.url?.match(/^\/unload\/([^?]+)$/);
   if (unloadMatch && request.method === 'POST') {
+    if (request.headers['x-hocuspocus-internal-token'] !== INTERNAL_TOKEN) {
+      writeJson(response, 401, { error: 'Internal authentication required' });
+      return;
+    }
     const docName = decodeURIComponent(unloadMatch[1]);
     try {
       const doc = server.documents.get(docName);
@@ -629,7 +636,8 @@ const server = Server.configure({
     const existingCount = document.getArray('entityIds').length;
 
     if (existingCount === 0 && seedDataBySchema.size > 0) {
-      const teamSlug = getTeamSlug(documentName);
+      const roomContext = getRoomContext(documentName);
+      const teamSlug = roomContext.slug;
       const schemaName =
         context?.auth?.schema_name || await fetchTeamSchema(teamSlug);
 

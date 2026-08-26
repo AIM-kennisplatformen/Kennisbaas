@@ -1,9 +1,11 @@
 import { atom } from 'jotai';
 import { loadable } from 'jotai/utils';
+import { getStoredUserToken } from '../utils/authSession';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 
 export const activeTeamSlugAtom = atom(null);
+export const activeKbSlugAtom = atom(null);
 
 export const DEFAULT_SCHEMA_STYLE = {
   icon: '🛸',
@@ -30,9 +32,10 @@ export const schemaCatalogLoadableAtom = loadable(schemaCatalogAtom);
 
 // Async atom that fetches the active team's schema.
 export const schemaAtom = atom(async (get) => {
+  const kbSlug = get(activeKbSlugAtom);
   const teamSlug = get(activeTeamSlugAtom);
 
-  if (!teamSlug) {
+  if (!kbSlug && !teamSlug) {
     return {
       schema_name: null,
       concept_types: [],
@@ -42,7 +45,15 @@ export const schemaAtom = atom(async (get) => {
   }
 
   try {
-    const res = await fetch(`${BACKEND_URL}/schema/teams/${encodeURIComponent(teamSlug)}/concept-types`);
+    const headers = {};
+    const token = getStoredUserToken();
+    if (kbSlug && token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const path = kbSlug
+      ? `/schema/knowledgebases/${encodeURIComponent(kbSlug)}/concept-types`
+      : `/schema/teams/${encodeURIComponent(teamSlug)}/concept-types`;
+    const res = await fetch(`${BACKEND_URL}${path}`, { headers });
     if (!res.ok) {
       throw new Error(`Schema fetch failed: ${res.status}`);
     }

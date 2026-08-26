@@ -59,6 +59,7 @@ services:
       JWT_EXPIRATION_DAYS: 7
       # Backend → Hocuspocus HTTP control plane (room eviction on KB delete, #44).
       HOCUSPOCUS_CONTROL_URL: http://hocuspocus:1235
+      HOCUSPOCUS_INTERNAL_TOKEN: dev-hocuspocus-internal-token
     depends_on:
       typedb:
         condition: service_healthy
@@ -90,6 +91,7 @@ services:
       HEALTH_PORT: 1235
       NODE_ENV: development
       BACKEND_URL: http://backend:8000
+      HOCUSPOCUS_INTERNAL_TOKEN: dev-hocuspocus-internal-token
     restart: "no"
     depends_on:
       backend:

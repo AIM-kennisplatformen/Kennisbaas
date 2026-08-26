@@ -32,7 +32,9 @@ from app.models.registry_schema import (
     KnowledgebaseName,
     KnowledgebaseSchemaName,
     KnowledgebaseSlug,
+    IsOwner,
     Membership,
+    MembershipId,
     Team,
     TeamId,
     TeamKnowledgebaseAssignment,
@@ -42,10 +44,12 @@ from app.models.registry_schema import (
     register_registry_schema,
 )
 from app.services.typedb import typedb_service
+from app.services.team_registry import team_registry_service
 from app.utils.auth import normalize_team_slug
 from app.utils.identifiers import (
     new_assignment_id,
     new_knowledgebase_id,
+    new_membership_id,
     new_team_id,
 )
 
@@ -141,14 +145,23 @@ class KnowledgebaseService:
     def _slug_exists(cls, db, slug: str) -> bool:
         return cls._get_kb_by_slug(db, slug) is not None
 
-    @classmethod
-    def _unique_slug(cls, db, base: str) -> str:
+    def _slug_unavailable(self, db, slug: str) -> bool:
+        """True when a slug would collide with a KB, legacy team, or graph DB."""
+
+        if self._slug_exists(db, slug):
+            return True
+        if team_registry_service.get_team(slug) is not None:
+            return True
+        db_name = typedb_service.config.database_name(slug)
+        return typedb_service.database_exists(db_name)
+
+    def _unique_slug(self, db, base: str) -> str:
         """Return ``base`` (or a ``-2``/``-3``… suffixed variant) not yet taken."""
 
-        if not cls._slug_exists(db, base):
+        if not self._slug_unavailable(db, base):
             return base
         n = 2
-        while cls._slug_exists(db, f"{base}-{n}"):
+        while self._slug_unavailable(db, f"{base}-{n}"):
             n += 1
         return f"{base}-{n}"
 
@@ -246,13 +259,20 @@ class KnowledgebaseService:
                         f"Knowledgebase '{kb_id}' was not found."
                     )
                 slug = kb.slug.value
+
+            # Drop the backing graph database before mutating registry state.
+            # If this fails, the registry row remains and the delete can be
+            # retried instead of leaving orphaned graph data.
+            typedb_service.drop_database(typedb_service.config.database_name(slug))
+
+            with self._open() as db:
+                kb = self._get_kb(db, kb_id)
+                if kb is None:
+                    return
                 # Cascade: remove any team↔KB assignments first.
                 for a in self._assignments_for_kb(db, kb):
                     TeamKnowledgebaseAssignment.manager(db).delete(a)
                 Knowledgebase.manager(db).delete(kb)
-
-            # Drop the backing graph database (AC-7).
-            typedb_service.drop_database(typedb_service.config.database_name(slug))
 
         # Best-effort: evict the live Y.js room from Hocuspocus so a deleted KB
         # leaves no live session behind (AC-7). Never fail the delete on this.
@@ -277,7 +297,12 @@ class KnowledgebaseService:
         for room in (f"kb-{slug}", f"team-{slug}"):
             url = f"{base}/unload/{room}"
             try:
-                request = urllib.request.Request(url, method="POST", data=b"")
+                request = urllib.request.Request(
+                    url,
+                    method="POST",
+                    data=b"",
+                    headers={"X-Hocuspocus-Internal-Token": get_settings().hocuspocus_internal_token},
+                )
                 with urllib.request.urlopen(request, timeout=3) as resp:  # noqa: S310
                     resp.read()
             except (urllib.error.URLError, OSError, ValueError) as exc:
@@ -468,6 +493,16 @@ class KnowledgebaseService:
 
         return len(self.eligible_teams_for_user_in_kb(user_id, kb_id)) > 0
 
+    def user_team_can_access_kb(self, user_id: str, kb_id: str, team_id: str) -> bool:
+        """True if ``team_id`` is one of the user's teams assigned to the KB."""
+
+        if not team_id:
+            return False
+        return any(
+            record.team_id == team_id
+            for record in self.eligible_teams_for_user_in_kb(user_id, kb_id)
+        )
+
     # ── Migration from the legacy "team == DB/room" model (AC-9) ──
 
     def migrate_legacy_team_containers(
@@ -529,6 +564,21 @@ class KnowledgebaseService:
                         )
                         TeamKnowledgebaseAssignment.manager(db).put(assignment)
                         created["assignments"] += 1
+
+                    # Legacy team containers had no user-membership ACL: once
+                    # a user was signed in, they could enter any legacy slug.
+                    # Preserve that effective access by making every existing
+                    # account a member of the migrated team.
+                    for user in User.manager(db).all():
+                        if Membership.manager(db).filter(team=team, member=user).first() is None:
+                            Membership.manager(db).put(
+                                Membership(
+                                    member=user,
+                                    team=team,
+                                    membership_id=MembershipId(new_membership_id()),
+                                    is_owner=IsOwner(False),
+                                )
+                            )
 
                 # Ensure the backing graph DB + schema exist (idempotent). The DB
                 # name matches the legacy team's, so existing data is preserved.

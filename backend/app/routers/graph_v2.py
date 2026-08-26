@@ -3,11 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
 from type_bridge import Database
 
 from app.models.registry import register_schema
+from app.config import get_settings
 from app.services.graph_service import GraphService
 from app.services.knowledgebase import knowledgebase_service
 from app.services.team_registry import team_registry_service
@@ -76,6 +77,13 @@ class WikiBulkRequest(BaseModel):
 
 def get_team_db(team_slug: str):
     """Return a schema-aware TypeBridge database connection for a team."""
+
+    if knowledgebase_service.get_kb_by_slug(team_slug) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This slug is a knowledgebase. Use the knowledgebase API.",
+            headers={"X-Auth-Error-Code": "KB_REQUIRES_KB_API"},
+        )
 
     try:
         team = team_registry_service.require_team(team_slug)
@@ -159,6 +167,57 @@ def get_kb_db(
 
 def get_kb_graph_service(
     context: TeamDatabaseContext = Depends(get_kb_db),
+) -> GraphService:
+    return GraphService(context.db, context.schema_name)
+
+
+def require_hocuspocus_internal(
+    x_hocuspocus_internal_token: str | None = Header(default=None),
+) -> None:
+    expected = get_settings().hocuspocus_internal_token
+    if not expected or x_hocuspocus_internal_token != expected:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Internal Hocuspocus authentication failed.",
+            headers={"X-Auth-Error-Code": "INTERNAL_AUTH_REQUIRED"},
+        )
+
+
+def get_internal_kb_db(
+    kb_slug: str,
+    _internal: None = Depends(require_hocuspocus_internal),
+):
+    """Open a KB DB for authenticated server-to-server Hocuspocus persistence."""
+
+    kb = knowledgebase_service.get_kb_by_slug(kb_slug)
+    if kb is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Knowledgebase '{kb_slug}' was not found.",
+        )
+
+    try:
+        db_name = typedb_service.ensure_database(kb.slug)
+        address = f"{typedb_service.config.host}:{typedb_service.config.port}"
+
+        with Database(address=address, database=db_name) as db:
+            register_schema(db, kb.schema_name)
+            yield TeamDatabaseContext(
+                team_slug=kb.slug,
+                schema_name=kb.schema_name,
+                db=db,
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"TypeDB is unavailable for knowledgebase '{kb_slug}': {exc}",
+        ) from exc
+
+
+def get_internal_kb_graph_service(
+    context: TeamDatabaseContext = Depends(get_internal_kb_db),
 ) -> GraphService:
     return GraphService(context.db, context.schema_name)
 
@@ -420,6 +479,68 @@ async def bulk_update_wiki(
     return {"status": "ok", "updated": updated}
 
 
+@router.get("/knowledgebases/{kb_slug}/concepts/{concept_uuid}/wiki")
+async def get_kb_wiki(
+    kb_slug: str,
+    concept_uuid: str,
+    service: GraphService = Depends(get_kb_graph_service),
+):
+    """Get wiki content for a single concept from an authorized KB."""
+
+    try:
+        wiki_content = service.get_wiki_content(concept_uuid)
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+    if wiki_content is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Concept '{concept_uuid}' was not found",
+        )
+
+    return {"wiki_content": wiki_content}
+
+
+@router.get("/internal/knowledgebases/{kb_slug}/concepts/{concept_uuid}/wiki")
+async def get_internal_kb_wiki(
+    kb_slug: str,
+    concept_uuid: str,
+    service: GraphService = Depends(get_internal_kb_graph_service),
+):
+    """Server-to-server wiki read for Hocuspocus KB room hydration."""
+
+    try:
+        wiki_content = service.get_wiki_content(concept_uuid)
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+    if wiki_content is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Concept '{concept_uuid}' was not found",
+        )
+
+    return {"wiki_content": wiki_content}
+
+
+@router.post("/internal/knowledgebases/{kb_slug}/wiki/bulk")
+async def bulk_update_internal_kb_wiki(
+    kb_slug: str,
+    body: WikiBulkRequest,
+    service: GraphService = Depends(get_internal_kb_graph_service),
+):
+    """Server-to-server wiki bulk update for Hocuspocus KB room persistence."""
+
+    try:
+        updated = service.bulk_update_wiki_content(
+            [entry.model_dump() for entry in body.wikis]
+        )
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+    return {"status": "ok", "updated": updated}
+
+
 # ── Full Graph Endpoints ─────────────────────────────────────────
 
 
@@ -457,6 +578,40 @@ async def get_kb_full_graph(
 
     try:
         return service.get_full_graph()
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.get("/internal/knowledgebases/{kb_slug}/graph")
+async def get_internal_kb_full_graph(
+    kb_slug: str,
+    service: GraphService = Depends(get_internal_kb_graph_service),
+):
+    """Server-to-server KB graph read for Hocuspocus persistence."""
+
+    try:
+        return service.get_full_graph()
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.post("/internal/knowledgebases/{kb_slug}/graph")
+async def upsert_internal_kb_full_graph(
+    kb_slug: str,
+    body: BulkGraphRequest,
+    service: GraphService = Depends(get_internal_kb_graph_service),
+):
+    """Server-to-server full-graph reconciliation for Hocuspocus KB rooms."""
+
+    try:
+        return service.upsert_full_graph(body.concepts, body.arrows)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise _validation_error(exc) from exc
     except Exception as exc:
         raise _typedb_error(exc) from exc
 

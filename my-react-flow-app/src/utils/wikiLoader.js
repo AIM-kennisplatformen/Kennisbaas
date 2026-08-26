@@ -15,11 +15,18 @@ export async function loadWikiContent(conceptUuid, teamSlug) {
   }
 
   const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
-  const url = `${backendUrl}/teams/${encodeURIComponent(teamSlug)}/concepts/${encodeURIComponent(conceptUuid)}/wiki`;
+  const isKnowledgebase = typeof teamSlug === 'string' && teamSlug.startsWith('kb:');
+  const slug = isKnowledgebase ? teamSlug.slice(3) : teamSlug;
+  const url = isKnowledgebase
+    ? `${backendUrl}/knowledgebases/${encodeURIComponent(slug)}/concepts/${encodeURIComponent(conceptUuid)}/wiki`
+    : `${backendUrl}/teams/${encodeURIComponent(slug)}/concepts/${encodeURIComponent(conceptUuid)}/wiki`;
+  const token = typeof window !== 'undefined' ? window.localStorage.getItem('kg.auth.userToken') : null;
 
   try {
     console.log(`[Wiki Loader] Fetching wiki from API: ${url}`);
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      headers: isKnowledgebase && token ? { Authorization: `Bearer ${token}` } : {},
+    });
 
     if (!response.ok) {
       if (response.status === 404) {

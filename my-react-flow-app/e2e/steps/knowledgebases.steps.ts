@@ -5,6 +5,7 @@ import {
   BOOTSTRAP_ADMIN_EMAIL,
   BOOTSTRAP_ADMIN_PASSWORD,
 } from './user-authentication.steps';
+import { waitForYjsConnection } from '../support/yjs-helpers';
 
 /**
  * API-driven step definitions for knowledgebases + team assignment (issue #44).
@@ -35,6 +36,8 @@ const KNOWN_PASSWORDS: Record<string, string> = {
 
 let activeEmail: string = BOOTSTRAP_ADMIN_EMAIL;
 let lastResponseStatus = 0;
+let lastBrowserPageUrl = '';
+let lastOpenedKbSlug = '';
 
 async function ctx(): Promise<APIRequestContext> {
   return playwrightRequest.newContext();
@@ -524,6 +527,18 @@ async function kbLogin(
   }
 }
 
+async function verifyKbRoomToken(kbSlug: string, token: string): Promise<number> {
+  const request = await ctx();
+  try {
+    const res = await request.post(`${BACKEND_URL}/auth/verify`, {
+      data: { token, document_name: `kb-${kbSlug}` },
+    });
+    return res.status();
+  } finally {
+    await request.dispose();
+  }
+}
+
 async function readKbGraph(
   kbSlug: string,
   headers: Record<string, string>,
@@ -541,6 +556,20 @@ async function readKbGraph(
 
 When(
   '{string} enters the knowledgebase {string} as the team {string}',
+  async ({}, email: string, kbName: string, teamName: string) => {
+    const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
+    if (!kb) {
+      throw new Error(`Knowledgebase "${kbName}" not found.`);
+    }
+    const teamId = teamIdByName(teamName);
+    const { json } = await kbLogin(email, kb.slug, { team_id: teamId });
+    lastEntryToken = json;
+    expect(lastResponseStatus, `entering "${kbName}" as "${teamName}"`).toBe(200);
+  },
+);
+
+Given(
+  'a previous knowledgebase entry token exists for {string} in {string} as {string}',
   async ({}, email: string, kbName: string, teamName: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
     if (!kb) {
@@ -584,6 +613,49 @@ When(
       throw new Error(`Knowledgebase "${kbName}" not found.`);
     }
     lastResponseStatus = await readKbGraph(kb.slug, {});
+  },
+);
+
+When(
+  '{string} attempts legacy team login for {string} with schema {string}',
+  async ({}, email: string, kbName: string, schemaName: string) => {
+    const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
+    const legacySlug = kb?.slug || kbName;
+    const request = await ctx();
+    try {
+      const res = await request.post(`${BACKEND_URL}/auth/team-login`, {
+        data: {
+          username: email,
+          team_slug: legacySlug,
+          schema_name: schemaName,
+        },
+      });
+      lastResponseStatus = res.status();
+    } finally {
+      await request.dispose();
+    }
+  },
+);
+
+When(
+  '{string} opens the knowledgebase {string} through the UI',
+  async ({ page }, email: string, kbName: string) => {
+    const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
+    if (!kb) {
+      throw new Error(`Knowledgebase "${kbName}" not found.`);
+    }
+    lastOpenedKbSlug = kb.slug;
+
+    await page.goto(`/kb/${encodeURIComponent(kb.slug)}`);
+    await page.getByTestId('login-screen').waitFor({ state: 'visible', timeout: 15000 });
+    await page.getByTestId('login-email-input').fill(email);
+    await page.getByTestId('login-password-input').fill(KNOWN_PASSWORDS[email]);
+    await page.getByTestId('login-submit-button').click();
+    await page.getByTestId('kb-entry').waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('[data-testid^="kb-entry-team-"]').first().click();
+    await page.locator('.react-flow').waitFor({ state: 'visible', timeout: 30000 });
+    await waitForYjsConnection(page, 30000);
+    lastBrowserPageUrl = page.url();
   },
 );
 
@@ -638,6 +710,33 @@ Then(
 
 Then('the knowledgebase graph read is unauthorized', async () => {
   expect(lastResponseStatus, 'unauthenticated KB graph read should be 401').toBe(401);
+});
+
+Then('legacy team login is forbidden', async () => {
+  expect(lastResponseStatus, 'legacy team login for a KB slug should be forbidden').toBe(403);
+});
+
+Then('the previous knowledgebase room token for {string} is rejected', async ({}, kbName: string) => {
+  const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
+  expect(lastEntryToken, 'an entry token should exist before revocation').not.toBeNull();
+  const statusCode = await verifyKbRoomToken(kb!.slug, lastEntryToken!.token);
+  expect(statusCode, 'revoked selected-team KB token should be rejected').toBe(401);
+});
+
+Then('the browser is on the opened knowledgebase graph route', async ({ page }) => {
+  const current = page.url() || lastBrowserPageUrl;
+  const expected = `/kb/${lastOpenedKbSlug}/graph`;
+  expect(current).toContain(expected);
+});
+
+Then('the browser is connected to the opened knowledgebase room', async ({ page }) => {
+  const expected = `kb-${lastOpenedKbSlug}`;
+  await waitForYjsConnection(page, 30000);
+  await expect.poll(async () => page.evaluate(() => {
+    // @ts-expect-error test diagnostic exposed by the app
+    const provider = window.yjsProvider;
+    return provider?.configuration?.name ?? provider?.documentName ?? null;
+  }), { timeout: 15000 }).toContain(expected);
 });
 
 // ── Phase 4: lifecycle cleanup + migration (AC-7/AC-9) ───────────
@@ -703,5 +802,16 @@ Then(
     expect(teams.length, `"${kbName}" should have at least one assigned team`).toBeGreaterThan(
       0,
     );
+  },
+);
+
+Then(
+  '{string} can access the knowledgebase {string}',
+  async ({}, email: string, kbName: string) => {
+    const kbs = await listKnowledgebases(email);
+    const kb = kbs.find((record) => record.name === kbName || record.slug === kbName);
+    expect(kb, `${email} should see migrated KB "${kbName}"`).toBeDefined();
+    const statusCode = await readKbGraph(kb!.slug, await authHeaderFor(email));
+    expect(statusCode, `${email} should read migrated KB "${kbName}"`).toBe(200);
   },
 );

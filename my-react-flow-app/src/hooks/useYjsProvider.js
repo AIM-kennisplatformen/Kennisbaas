@@ -166,12 +166,14 @@ async function fetchStartupStatus(roomName) {
  *
  * @param {Object} options
  * @param {string} options.teamSlug - Team identifier for the Y.js room (required for collaborative mode)
+ * @param {string} options.roomName - Explicit Y.js room name; overrides teamSlug.
  * @param {string} options.token - JWT token for authentication (Phase 4+)
  * @param {boolean} options.localOnly - If true, skip server connection (for testing/offline)
  * @returns {Object} Provider state and controls
  */
 export function useYjsProvider({
   teamSlug = 'default',
+  roomName: explicitRoomName = null,
   token = null,
   localOnly = false,
   } = {}) {
@@ -218,7 +220,7 @@ export function useYjsProvider({
     }
 
     const ydoc = getYdoc();
-    const roomName = `team-${teamSlug}`;
+    const roomName = explicitRoomName || `team-${teamSlug}`;
     const logDocState = (label) => {
       const { entitiesMap, entityIdsArray, edgesMap, wikisMap } = getYjsTypes(ydoc);
       console.log(`[YjsProvider] ${label}`, {
@@ -406,7 +408,7 @@ export function useYjsProvider({
         window.yjsProvider = null;
       }
     };
-  }, [teamSlug, token, localOnly, getYdoc, connectionAttempt]);
+  }, [teamSlug, explicitRoomName, token, localOnly, getYdoc, connectionAttempt]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {

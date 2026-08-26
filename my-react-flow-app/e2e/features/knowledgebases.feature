@@ -94,6 +94,17 @@ Feature: Knowledgebases and team assignment (issue #44 / story 036)
     Then a knowledgebase entry token is issued for "Music" as "Curators"
     And "alice@example.com" can read the graph of the knowledgebase "Music"
 
+  # AC: 44-3/44-4  The UI uses the KB token and the kb-* collaboration room
+  Scenario: A user enters a knowledgebase through the UI and connects to its KB room
+    Given the bootstrap admin is signed in
+    And a knowledgebase named "Music" with schema "music" exists
+    And a team named "Curators" exists
+    And "alice@example.com" belongs to the team "Curators"
+    And the team "Curators" has been assigned to the knowledgebase "Music"
+    When "alice@example.com" opens the knowledgebase "Music" through the UI
+    Then the browser is on the opened knowledgebase graph route
+    And the browser is connected to the opened knowledgebase room
+
   # AC: 44-4  KB access is backend-enforced (no eligible team → denied)
   Scenario: A user with no eligible team cannot enter a knowledgebase
     Given the bootstrap admin is signed in
@@ -110,6 +121,24 @@ Feature: Knowledgebases and team assignment (issue #44 / story 036)
     And a knowledgebase named "Music" with schema "music" exists
     When an unauthenticated client reads the graph of the knowledgebase "Music"
     Then the knowledgebase graph read is unauthorized
+
+  # AC: 44-4  Legacy team entry cannot be used as a backdoor into a KB DB
+  Scenario: Legacy team login cannot enter a knowledgebase slug
+    Given the bootstrap admin is signed in
+    And a knowledgebase named "Music" with schema "music" exists
+    When "alice@example.com" attempts legacy team login for "Music" with schema "music"
+    Then legacy team login is forbidden
+
+  # AC: 44-4  The selected team in a KB room token is rechecked on verify
+  Scenario: A KB room token is rejected after its selected team is unassigned
+    Given the bootstrap admin is signed in
+    And a knowledgebase named "Music" with schema "music" exists
+    And a team named "Curators" exists
+    And "alice@example.com" belongs to the team "Curators"
+    And the team "Curators" has been assigned to the knowledgebase "Music"
+    And a previous knowledgebase entry token exists for "alice@example.com" in "Music" as "Curators"
+    When the admin unassigns the team "Curators" from the knowledgebase "Music"
+    Then the previous knowledgebase room token for "Music" is rejected
 
   # AC: 44-10  A global admin may enter any knowledgebase (admin override)
   Scenario: An admin enters a knowledgebase without belonging to an assigned team
@@ -135,3 +164,4 @@ Feature: Knowledgebases and team assignment (issue #44 / story 036)
     When the legacy team model is migrated
     Then the knowledgebase "legacyband" exists in the registry
     And a team assigned to the knowledgebase "legacyband" exists
+    And "alice@example.com" can access the knowledgebase "legacyband"

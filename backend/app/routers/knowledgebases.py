@@ -145,7 +145,7 @@ async def delete_knowledgebase(
 @router.get("/{kb_id}/teams", response_model=list[AssignedTeamResponse])
 async def list_assigned_teams(
     kb_id: str,
-    _current_user: UserRecord = Depends(get_current_user),
+    _admin: UserRecord = Depends(require_admin),
 ) -> list[AssignedTeamResponse]:
     """List the teams assigned to a knowledgebase (AC-2)."""
 

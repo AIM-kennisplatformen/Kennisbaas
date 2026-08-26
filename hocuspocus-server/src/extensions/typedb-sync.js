@@ -3,9 +3,61 @@ import { markdownToYDoc, yDocToMarkdown } from '../lexical/wiki-serializer.js';
 import { markdownHasVisibleText, wikiRootHasVisibleText } from '../lexical/wiki-serializer.js';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
+const INTERNAL_TOKEN = process.env.HOCUSPOCUS_INTERNAL_TOKEN || 'dev-hocuspocus-internal-token';
 
-function buildGraphUrl(teamSlug) {
-  return `${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/graph`;
+function internalHeaders(extra = {}) {
+  return {
+    ...extra,
+    'X-Hocuspocus-Internal-Token': INTERNAL_TOKEN,
+  };
+}
+
+export function getRoomContext(documentName) {
+  if (!documentName) {
+    return { slug: 'default', kind: 'legacy-team' };
+  }
+
+  if (documentName.startsWith('kb-')) {
+    return { slug: documentName.slice(3) || 'default', kind: 'knowledgebase' };
+  }
+
+  if (documentName.startsWith('team-')) {
+    return { slug: documentName.slice(5) || 'default', kind: 'legacy-team' };
+  }
+
+  return { slug: documentName, kind: 'legacy-team' };
+}
+
+function buildGraphUrl(roomContext) {
+  const slug = encodeURIComponent(roomContext.slug);
+  if (roomContext.kind === 'knowledgebase') {
+    return `${BACKEND_URL}/internal/knowledgebases/${slug}/graph`;
+  }
+  return `${BACKEND_URL}/teams/${slug}/graph`;
+}
+
+function buildWikiUrl(roomContext, conceptUuid) {
+  const slug = encodeURIComponent(roomContext.slug);
+  const concept = encodeURIComponent(conceptUuid);
+  if (roomContext.kind === 'knowledgebase') {
+    return `${BACKEND_URL}/internal/knowledgebases/${slug}/concepts/${concept}/wiki`;
+  }
+  return `${BACKEND_URL}/teams/${slug}/concepts/${concept}/wiki`;
+}
+
+function buildWikiBulkUrl(roomContext) {
+  const slug = encodeURIComponent(roomContext.slug);
+  if (roomContext.kind === 'knowledgebase') {
+    return `${BACKEND_URL}/internal/knowledgebases/${slug}/wiki/bulk`;
+  }
+  return `${BACKEND_URL}/teams/${slug}/wiki/bulk`;
+}
+
+function requestHeaders(roomContext, extra = {}) {
+  if (roomContext.kind === 'knowledgebase') {
+    return internalHeaders(extra);
+  }
+  return extra;
 }
 
 function toPlainObject(value) {
@@ -29,15 +81,7 @@ function toPlainObject(value) {
  * Document names follow the pattern "team-{slug}".
  */
 export function getTeamSlug(documentName) {
-  if (!documentName) {
-    return 'default';
-  }
-
-  if (documentName.startsWith('team-')) {
-    return documentName.slice(5) || 'default';
-  }
-
-  return documentName;
+  return getRoomContext(documentName).slug;
 }
 
 export function graphHasData(graph) {
@@ -142,13 +186,18 @@ export function extractGraphFromYDoc(document) {
   return { concepts, arrows };
 }
 
-export async function fetchGraphFromBackend(teamSlug) {
+export async function fetchGraphFromBackend(teamSlugOrContext) {
+  const roomContext = typeof teamSlugOrContext === 'string'
+    ? { slug: teamSlugOrContext, kind: 'legacy-team' }
+    : teamSlugOrContext;
   let response;
 
   try {
-    response = await fetch(buildGraphUrl(teamSlug));
+    response = await fetch(buildGraphUrl(roomContext), {
+      headers: requestHeaders(roomContext),
+    });
   } catch (error) {
-    throw new Error(`Could not reach backend for team ${teamSlug}: ${error.message}`);
+    throw new Error(`Could not reach backend for ${roomContext.kind} ${roomContext.slug}: ${error.message}`);
   }
 
   if (response.status === 404) {
@@ -158,7 +207,7 @@ export async function fetchGraphFromBackend(teamSlug) {
   if (!response.ok) {
     const errorText = await response.text().catch(() => '');
     throw new Error(
-      `Backend could not provide graph for ${teamSlug}: ${response.status} ${response.statusText} ${errorText}`.trim(),
+      `Backend could not provide graph for ${roomContext.slug}: ${response.status} ${response.statusText} ${errorText}`.trim(),
     );
   }
 
@@ -169,26 +218,29 @@ export async function fetchGraphFromBackend(teamSlug) {
   };
 }
 
-export async function persistGraphToBackend(teamSlug, graph) {
+export async function persistGraphToBackend(teamSlugOrContext, graph) {
+  const roomContext = typeof teamSlugOrContext === 'string'
+    ? { slug: teamSlugOrContext, kind: 'legacy-team' }
+    : teamSlugOrContext;
   const concepts = Array.isArray(graph?.concepts) ? graph.concepts : [];
   const arrows = Array.isArray(graph?.arrows) ? graph.arrows : [];
 
   let response;
 
   try {
-    response = await fetch(buildGraphUrl(teamSlug), {
+    response = await fetch(buildGraphUrl(roomContext), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: requestHeaders(roomContext, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({ concepts, arrows }),
     });
   } catch (error) {
-    throw new Error(`Could not persist graph for ${teamSlug}: ${error.message}`);
+    throw new Error(`Could not persist graph for ${roomContext.slug}: ${error.message}`);
   }
 
   if (!response.ok) {
     const errorText = await response.text().catch(() => '');
     throw new Error(
-      `Failed to persist graph for ${teamSlug}: ${response.status} ${response.statusText} ${errorText}`.trim(),
+      `Failed to persist graph for ${roomContext.slug}: ${response.status} ${response.statusText} ${errorText}`.trim(),
     );
   }
 
@@ -202,12 +254,15 @@ export async function persistGraphToBackend(teamSlug, graph) {
  * @param {string} conceptUuid
  * @returns {Promise<string>} The wiki_content, or empty string if not found.
  */
-async function fetchWikiContent(teamSlug, conceptUuid) {
-  const url = `${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/concepts/${encodeURIComponent(conceptUuid)}/wiki`;
+async function fetchWikiContent(teamSlugOrContext, conceptUuid) {
+  const roomContext = typeof teamSlugOrContext === 'string'
+    ? { slug: teamSlugOrContext, kind: 'legacy-team' }
+    : teamSlugOrContext;
+  const url = buildWikiUrl(roomContext, conceptUuid);
 
   let response;
   try {
-    response = await fetch(url);
+    response = await fetch(url, { headers: requestHeaders(roomContext) });
   } catch {
     return '';
   }
@@ -232,14 +287,14 @@ async function fetchWikiContent(teamSlug, conceptUuid) {
  * @returns {Promise<Array<{concept_uuid: string, wiki_content: string}>>}
  *   Only entries with non-empty wiki_content are returned.
  */
-async function fetchAllWikiContent(teamSlug, conceptUuids) {
+async function fetchAllWikiContent(teamSlugOrContext, conceptUuids) {
   if (!conceptUuids || conceptUuids.length === 0) {
     return [];
   }
 
   const results = await Promise.allSettled(
     conceptUuids.map(async (uuid) => {
-      const content = await fetchWikiContent(teamSlug, uuid);
+      const content = await fetchWikiContent(teamSlugOrContext, uuid);
       return { concept_uuid: uuid, wiki_content: content };
     }),
   );
@@ -260,9 +315,9 @@ async function fetchAllWikiContent(teamSlug, conceptUuids) {
  * @param {string} teamSlug
  * @param {Array<{concept_uuid: string}>} concepts
  */
-async function hydrateWikiRoots(document, teamSlug, concepts) {
+async function hydrateWikiRoots(document, roomContext, concepts) {
   const conceptUuids = concepts.map((c) => String(c.concept_uuid));
-  const wikis = await fetchAllWikiContent(teamSlug, conceptUuids);
+  const wikis = await fetchAllWikiContent(roomContext, conceptUuids);
 
   if (wikis.length === 0) {
     return;
@@ -286,7 +341,7 @@ async function hydrateWikiRoots(document, teamSlug, concepts) {
   });
 
   console.log(
-    `[TypeDB Sync] Hydrated ${wikis.length} wiki roots for team "${teamSlug}"`,
+    `[TypeDB Sync] Hydrated ${wikis.length} wiki roots for "${roomContext.slug}"`,
   );
 }
 
@@ -304,7 +359,7 @@ async function hydrateWikiRoots(document, teamSlug, concepts) {
  * @param {Y.Doc} document     The Hocuspocus shared Y.Doc
  * @param {string} teamSlug
  */
-async function serializeAndPersistWikiRoots(document, teamSlug) {
+async function serializeAndPersistWikiRoots(document, roomContext) {
   const wikisMap = document.getMap('wikis');
 
   if (wikisMap.size === 0) {
@@ -342,16 +397,16 @@ async function serializeAndPersistWikiRoots(document, teamSlug) {
   }
 
   try {
-    await persistWikiToBackend(teamSlug, wikis);
+    await persistWikiToBackend(roomContext, wikis);
 
     const clearCount = wikis.filter(w => !w.wiki_content).length;
     const msg = clearCount > 0
-      ? `Persisted ${wikis.length} wiki entries (${clearCount} clear${clearCount !== 1 ? 's' : ''}) for team "${teamSlug}"`
-      : `Persisted ${wikis.length} wiki entries for team "${teamSlug}"`;
+      ? `Persisted ${wikis.length} wiki entries (${clearCount} clear${clearCount !== 1 ? 's' : ''}) for "${roomContext.slug}"`
+      : `Persisted ${wikis.length} wiki entries for "${roomContext.slug}"`;
     console.log(`[TypeDB Sync] ${msg}`);
   } catch (error) {
     console.error(
-      `[TypeDB Sync] Failed to persist wiki content for "${teamSlug}": ${error.message}`,
+      `[TypeDB Sync] Failed to persist wiki content for "${roomContext.slug}": ${error.message}`,
     );
   }
 }
@@ -361,28 +416,31 @@ async function serializeAndPersistWikiRoots(document, teamSlug) {
  * @param {string} teamSlug
  * @param {Array<{concept_uuid: string, wiki_content: string}>} wikis
  */
-export async function persistWikiToBackend(teamSlug, wikis) {
+export async function persistWikiToBackend(teamSlugOrContext, wikis) {
   if (!wikis || wikis.length === 0) {
     return;
   }
 
-  const url = `${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/wiki/bulk`;
+  const roomContext = typeof teamSlugOrContext === 'string'
+    ? { slug: teamSlugOrContext, kind: 'legacy-team' }
+    : teamSlugOrContext;
+  const url = buildWikiBulkUrl(roomContext);
 
   let response;
   try {
     response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: requestHeaders(roomContext, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({ wikis }),
     });
   } catch (error) {
-    throw new Error(`Could not persist wiki content for ${teamSlug}: ${error.message}`);
+    throw new Error(`Could not persist wiki content for ${roomContext.slug}: ${error.message}`);
   }
 
   if (!response.ok) {
     const errorText = await response.text().catch(() => '');
     throw new Error(
-      `Failed to persist wiki content for ${teamSlug}: ${response.status} ${response.statusText} ${errorText}`.trim(),
+      `Failed to persist wiki content for ${roomContext.slug}: ${response.status} ${response.statusText} ${errorText}`.trim(),
     );
   }
 
@@ -563,10 +621,11 @@ export function createTypeDBSyncExtension(options = {}) {
      * wiki content so collaborative editors have content immediately.
      */
     async onLoadDocument({ document, documentName }) {
-      const teamSlug = getTeamSlug(documentName);
+      const roomContext = getRoomContext(documentName);
+      const teamSlug = roomContext.slug;
 
       try {
-        const graph = await fetchGraphFromBackend(teamSlug);
+        const graph = await fetchGraphFromBackend(roomContext);
 
         if (graphHasData(graph)) {
           console.log(
@@ -576,7 +635,7 @@ export function createTypeDBSyncExtension(options = {}) {
 
           // Hydrate wiki roots from backend wiki content.
           // This runs in the background so it doesn't block the document load.
-          hydrateWikiRoots(document, teamSlug, graph.concepts).catch((error) => {
+          hydrateWikiRoots(document, roomContext, graph.concepts).catch((error) => {
             console.error(
               `[TypeDB Sync] Wiki hydration failed for team "${teamSlug}": ${error.message}`,
             );
@@ -604,7 +663,8 @@ export function createTypeDBSyncExtension(options = {}) {
      * then serializes all wiki roots and bulk-persists to the backend.
      */
     async onStoreDocument({ document, documentName }) {
-      const teamSlug = getTeamSlug(documentName);
+      const roomContext = getRoomContext(documentName);
+      const teamSlug = roomContext.slug;
 
       try {
         const graph = extractGraphFromYDoc(document);
@@ -612,12 +672,12 @@ export function createTypeDBSyncExtension(options = {}) {
           `[TypeDB Sync] Persisting ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for team "${teamSlug}"`,
         );
 
-        await persistGraphToBackend(teamSlug, graph);
+        await persistGraphToBackend(roomContext, graph);
         console.log(`[TypeDB Sync] Successfully persisted graph for team "${teamSlug}"`);
 
         if (typeof onAfterStore === 'function') {
           try {
-            await onAfterStore(documentName, teamSlug);
+            await onAfterStore(documentName, roomContext);
           } catch (afterStoreError) {
             console.error(`[TypeDB Sync] onAfterStore callback error for "${teamSlug}": ${afterStoreError.message}`);
           }
@@ -625,7 +685,7 @@ export function createTypeDBSyncExtension(options = {}) {
 
         // Serialize and persist all wiki roots that have content.
         try {
-          await serializeAndPersistWikiRoots(document, teamSlug);
+          await serializeAndPersistWikiRoots(document, roomContext);
         } catch (wikiError) {
           console.error(
             `[TypeDB Sync] Wiki serialization failed for "${teamSlug}": ${wikiError.message}`,

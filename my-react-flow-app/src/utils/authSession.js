@@ -2,6 +2,8 @@ export const AUTH_TOKEN_STORAGE_KEY = 'kg.auth.token';
 export const AUTH_USERNAME_STORAGE_KEY = 'kg.auth.username';
 export const AUTH_TEAM_STORAGE_KEY = 'kg.auth.teamSlug';
 export const AUTH_SCHEMA_STORAGE_KEY = 'kg.auth.schemaName';
+export const KB_ENTRY_TOKEN_STORAGE_PREFIX = 'kg.kb.entryToken.';
+export const KB_ENTRY_TEAM_STORAGE_PREFIX = 'kg.kb.entryTeam.';
 
 // Real user-identity token (issue #82). Stored in localStorage so the session
 // survives a tab reload (AC-4), distinct from the per-tab team token above.
@@ -28,6 +30,40 @@ export function getLastKnowledgebaseSlug() {
     return null;
   }
   return window.localStorage.getItem(LAST_KB_STORAGE_KEY);
+}
+
+export function setKnowledgebaseEntrySession(slug, entry) {
+  if (!isBrowser() || !slug || !entry?.token) {
+    return;
+  }
+  window.sessionStorage.setItem(`${KB_ENTRY_TOKEN_STORAGE_PREFIX}${slug}`, entry.token);
+  if (entry.team_id) {
+    window.sessionStorage.setItem(`${KB_ENTRY_TEAM_STORAGE_PREFIX}${slug}`, entry.team_id);
+  } else {
+    window.sessionStorage.removeItem(`${KB_ENTRY_TEAM_STORAGE_PREFIX}${slug}`);
+  }
+}
+
+export function getKnowledgebaseEntrySession(slug) {
+  if (!isBrowser() || !slug) {
+    return null;
+  }
+  const token = window.sessionStorage.getItem(`${KB_ENTRY_TOKEN_STORAGE_PREFIX}${slug}`);
+  if (!token) {
+    return null;
+  }
+  return {
+    token,
+    teamId: window.sessionStorage.getItem(`${KB_ENTRY_TEAM_STORAGE_PREFIX}${slug}`),
+  };
+}
+
+export function clearKnowledgebaseEntrySession(slug) {
+  if (!isBrowser() || !slug) {
+    return;
+  }
+  window.sessionStorage.removeItem(`${KB_ENTRY_TOKEN_STORAGE_PREFIX}${slug}`);
+  window.sessionStorage.removeItem(`${KB_ENTRY_TEAM_STORAGE_PREFIX}${slug}`);
 }
 
 export function decodeJwtPayload(token) {

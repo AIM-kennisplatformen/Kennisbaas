@@ -396,6 +396,13 @@ def validate_team_login_request(payload: TeamLoginRequest) -> tuple[str, str, st
 def team_login(payload: TeamLoginRequest):
     username, team_slug, schema_name = validate_team_login_request(payload)
 
+    if knowledgebase_service.get_kb_by_slug(team_slug) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Use knowledgebase entry for this room.",
+            headers={"X-Auth-Error-Code": "KB_REQUIRES_KB_LOGIN"},
+        )
+
     try:
         team = team_registry_service.ensure_team(team_slug, schema_name)
     except ValueError as exc:
@@ -490,13 +497,25 @@ def _kb_login(payload: KbLoginRequest, current_user: UserRecord) -> KbLoginRespo
             )
 
         if requested:
-            if requested not in eligible_ids:
+            if current_user.is_admin:
+                assigned = knowledgebase_service.teams_for_kb(kb.kb_id)
+                assigned_ids = {t.team_id for t in assigned}
+                if requested not in assigned_ids:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="That team is not assigned to this knowledgebase.",
+                        headers={"X-Auth-Error-Code": "KB_TEAM_NOT_ASSIGNED"},
+                    )
+                team_id = requested
+                admin_context = True
+            elif requested not in eligible_ids:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="That team is not eligible for this knowledgebase.",
                     headers={"X-Auth-Error-Code": "KB_TEAM_NOT_ELIGIBLE"},
                 )
-            team_id = requested
+            else:
+                team_id = requested
         else:
             # No explicit team given: enter as the sole eligible team, else 400.
             if len(eligible_ids) == 1:
@@ -580,12 +599,23 @@ def _verify_kb_token(payload: VerifyRequest) -> VerifyResponse:
             headers={"X-Auth-Error-Code": "KB_SCHEMA_MISMATCH"},
         )
 
-    is_admin_context = bool(claims["is_admin_context"]) and bool(claims["is_admin"])
+    current_user = user_registry_service.get_user_by_id(str(claims["user_id"]))
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Your account no longer exists.",
+            headers={"X-Auth-Error-Code": "USER_NOT_FOUND"},
+        )
+
+    is_admin_context = bool(claims["is_admin_context"]) and current_user.is_admin
     if not is_admin_context:
         # Re-verify membership → assignment (the assignment may have been
-        # revoked after the token was issued).
-        if not knowledgebase_service.user_can_access_kb(
-            str(claims["user_id"]), kb.kb_id
+        # revoked after the token was issued). The exact selected team must
+        # remain eligible; access through another team does not authorize this
+        # room token's team context.
+        team_id = claims["team_id"]
+        if not isinstance(team_id, str) or not knowledgebase_service.user_team_can_access_kb(
+            current_user.user_id, kb.kb_id, team_id
         ):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,

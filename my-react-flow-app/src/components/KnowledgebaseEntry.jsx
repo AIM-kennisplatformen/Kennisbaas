@@ -38,8 +38,11 @@ export function KnowledgebaseEntry({ kbSlug, isAdmin, onEntered, onError }) {
       if (match) {
         const eligible = await listEligibleTeams(match.kb_id);
         setTeams(Array.isArray(eligible) ? eligible : []);
+        setError('');
+      } else {
+        setTeams([]);
+        setError('This knowledgebase was not found or you do not have access to it.');
       }
-      setError('');
     } catch (err) {
       setError(err.message || 'Could not load this knowledgebase.');
     } finally {

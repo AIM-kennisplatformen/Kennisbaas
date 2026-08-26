@@ -120,6 +120,14 @@ class TypeDBService:
             driver.databases.create(db_name)
         return db_name
 
+    def database_exists(self, db_name: str) -> bool:
+        driver = self._get_driver()
+        try:
+            driver.databases.get(db_name)
+        except Exception:
+            return False
+        return True
+
     def drop_database(self, db_name: str) -> None:
         """Delete ``db_name`` if it exists. Used by the test-only reset path."""
 
