@@ -1,0 +1,1742 @@
+# PRD gap backlog — import manifest
+#
+# A frozen, dated manifest of gaps found by comparing the abandoned k-baas-2 PRD
+# to this POC. It is NOT a status board: once these become GitHub issues, GitHub
+# is the living source of truth. See backlog-index.md for a one-page overview and
+# README.md for the importer contract.
+#
+# import        create | skip. Obey it — the four skips would create duplicates.
+# review_route  human | automated, per AGENTS.md. `human` waits for Robert.
+# bdd_target    Which .feature file to extend or create. CLAUDE.md makes the
+#               failing scenario the first step, so this is not optional.
+# ready         false means it needs splitting or a decision before anyone starts.
+# absorbed      Items merged into this one during review; ids are retired.
+# acceptance_criteria_source
+#               quoted | mixed | derived. Derived criteria were written from
+#               normative source text; check them against source_refs.
+#
+# The importer must write "PRD-GAP-ID: <id>" into each issue body and search for
+# that string before creating anything. That is what makes reruns idempotent.
+
+schema_version: 2
+meta:
+  source_repo: AIM-kennisplatformen/k-baas-2
+  source_commit: a523fd65770bfa7f84f5ed6cf99eaa8b46d97e45
+  poc_repo: AIM-kennisplatformen/Kennisbaas
+  poc_branch: editing
+  poc_commit: e2625a9c5f6aa9392b603da111b6023ee2c56f79
+  reviewed_on: 2026-08-27 (second round, after KB authorization restructure)
+  label: prd-gap
+  recommended_target: separate GitHub project ("Kennisbaas — PRD gaps")
+  horizon_definitions:
+    now: Protects the existing core against security, data-loss or delivery risk
+    next: Completes a graph or wiki workflow the POC already has
+    later: Opens a new product area that does not exist yet
+  previous_round:
+    poc_commit: 79bbf3e5ba8746ba6de6c6bb14e748df9c481e4c
+    items: 48
+resolved:
+- id: PRD-GAP-005
+  title: Authenticated write path for knowledge-base graph and wiki
+  resolved_by: 'd5f7933 feat: restructure KB authorization and management UI'
+  resolved_on: '2026-08-27'
+  poc_commit: e2625a9c5f6aa9392b603da111b6023ee2c56f79
+  evidence: All /teams/{slug}/... routes removed. Reads go through get_kb_db (graph_v2.py:112) which
+    requires authentication plus a team assigned to the KB; persistence runs over /internal/knowledgebases/...
+    behind require_hocuspocus_service, which compares the bearer token with secrets.compare_digest and
+    rejects an empty one. Hocuspocus now parses kb- rooms (typedb-sync.js:142). Covered by knowledgebase-isolation.feature.
+  note: 'Issues #87 and #84 still stand open although the code addresses them; AGENTS.md explains why
+    merges to editing do not auto-close.'
+items:
+- id: PRD-GAP-001
+  title: CI/CD pipeline for frontend, backend and E2E
+  epic: 1 Project Foundation & Infrastructure
+  item_kind: task
+  horizon: now
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: n/a — CI configuration, not a user-facing behaviour
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-001
+  source_refs:
+  - stories 1.9
+  - NFR10.3
+  - NFR10.4
+  - NFR10.5
+  prd_version_claim: V0.7
+  horizon_rationale: 'my-react-flow-app/CLAUDE.md makes test-first BDD non-negotiable, but nothing enforces
+    it. 35 feature files only protect the product if they run on every change.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - .github/
+    - repository root
+    finding: No .github directory exists; no workflow files anywhere
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - GitHub Actions workflows are configured for testing
+  - Frontend and backend tests run automatically on PRs
+  - Build processes are automated and verified
+  - Deployment pipeline foundation is established
+  - Pipeline status is clearly visible in GitHub
+- id: PRD-GAP-002
+  title: Unit and integration test coverage beyond E2E
+  epic: 1 Project Foundation & Infrastructure
+  item_kind: story
+  horizon: now
+  ready: true
+  import: skip
+  skip_reason: 'Issue #75 already asks for backend API tests; extend it rather than creating a parallel
+    item'
+  review_route: human
+  bdd_target: e2e/features/graph-api.feature (extend) + new backend tests
+  coverage: partial
+  approach: superseded-partial
+  verification: absence-search
+  capability_id: CAP-048
+  source_refs:
+  - NFR9.3
+  prd_version_claim: V0.7
+  horizon_rationale: 'Backend behaviour is only ever exercised through the browser. A broken TypeQL
+    query surfaces as a mysterious UI failure.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - backend/**/test_*.py
+    - backend/**/tests/
+    - backend/pyproject.toml
+    finding: pytest and pytest-asyncio are declared dev dependencies; no pytest config, zero test files
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/e2e/features/
+    finding: 35 BDD feature files exist and do cover E2E well
+  depends_on:
+  - PRD-GAP-001
+  related_issues:
+  - number: 75
+    state: open
+    relation: partially-covers
+    note: 'Tests: add API tests for backend-only behaviour'
+  notes: 'Issue #75 already asks for backend API tests. Import only if you want the wider unit/integration
+    scope recorded; otherwise extend #75.
+
+    '
+  acceptance_criteria_source: derived
+  acceptance_criteria:
+  - Backend API behaviour is covered by tests that run without a browser
+  - Tests run in CI on every pull request
+- id: PRD-GAP-003
+  title: 'Code quality tooling: formatter, Python linters, pre-commit hooks'
+  epic: 1 Project Foundation & Infrastructure
+  item_kind: task
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: n/a — tooling
+  coverage: partial
+  approach: superseded-partial
+  verification: absence-search
+  capability_id: CAP-002
+  source_refs:
+  - stories 1.8
+  - NFR9.4
+  prd_version_claim: V0.7
+  horizon_rationale: Cheap, and it removes review noise once CI exists.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/eslint.config.js
+    finding: ESLint is configured for the frontend
+  - kind: absence-search
+    scope:
+    - .prettierrc*
+    - .pre-commit-config.yaml
+    - backend/pyproject.toml
+    finding: No Prettier config, no ruff/black/flake8/mypy, no pre-commit hooks
+  depends_on:
+  - PRD-GAP-001
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - A formatter is configured and applied consistently across the frontend
+  - Python linting and type checking are configured for the backend
+  - Pre-commit hooks enforce code quality automatically
+- id: PRD-GAP-004
+  title: Repository and documentation layout
+  epic: 1 Project Foundation & Infrastructure
+  item_kind: task
+  horizon: later
+  ready: false
+  import: skip
+  skip_reason: 'Issue #76 already owns the repository reorganisation; link, do not duplicate'
+  review_route: automated
+  bdd_target: n/a — repository layout
+  coverage: partial
+  approach: superseded-partial
+  verification: reachable-code
+  capability_id: CAP-039
+  source_refs:
+  - stories 1.1
+  - stories 1.3
+  prd_version_claim: V0.7
+  horizon_rationale: Cosmetic relative to the security and delivery gaps; churn cost is real.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - repository root
+    finding: Frontend is my-react-flow-app/ not frontend/; no root package.json; docs/ created by this
+      audit
+  related_issues:
+  - number: 76
+    state: open
+    relation: tracks
+    note: reorganize & rename repo
+  notes: 'Issue #76 already owns this. Do not import a duplicate; link instead.'
+  acceptance_criteria_source: derived
+  acceptance_criteria:
+  - Top-level folders are clearly named and documented
+  - Documentation has a predictable home
+- id: PRD-GAP-006
+  title: Remove insecure defaults from the deployed configuration
+  epic: Non-functional — security
+  item_kind: task
+  horizon: now
+  ready: true
+  import: create
+  review_route: human
+  bdd_target: n/a — deployment configuration
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-044
+  source_refs:
+  - NFR3.2
+  - NFR3.4
+  - NFR3.5
+  prd_version_claim: V0.7
+  horizon_rationale: 'docker-compose.yml is the file Dokploy deploys and it commits JWT_SECRET: dev-secret-key.
+    Every session, invite, reset, team and KB token is signed with it, so anyone who can read this repository
+    can forge an admin token against the public demo. Unlike the bootstrap password there is no default
+    guard. The same pattern now also guards the internal write endpoints, so this is the last thing
+    standing between the public demo and full access.'
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - docker-compose.yml:57
+    - docker-compose.yml:58
+    - backend/app/config.py:10
+    finding: 'JWT_SECRET: dev-secret-key and ALLOWED_ORIGINS: "*" are committed in the deployed compose
+      file; config.py has is_bootstrap_password_default but no equivalent guard for jwt_secret.'
+  - kind: reachable-code
+    scope:
+    - docker-compose.yml:62
+    - backend/app/config.py:25
+    finding: HOCUSPOCUS_SERVICE_TOKEN falls back to dev-hocuspocus-service-token. It now guards every
+      internal write path, so a default value re-opens exactly the hole that d5f7933 closed. Unlike
+      JWT_SECRET it does honour an env override.
+  related_issues:
+  - number: 90
+    state: open
+    relation: partially-covers
+    note: 'Security: publieke demo valt terug op dev-defaults (JWT_SECRET en bootstrap-admin)'
+  - number: 91
+    state: open
+    relation: partially-covers
+    note: 'Security: reset- en invite-tokens zijn herbruikbaar (niet eenmalig)'
+  acceptance_criteria_source: derived
+  acceptance_criteria:
+  - No secret has a working default in the deployed configuration
+  - The application refuses to start with a default JWT signing key
+  - CORS origins are explicit rather than "*" where credentials are allowed
+  - The Hocuspocus service token has no working default
+- id: PRD-GAP-007
+  title: Role tiers per knowledge base (admin, editor, viewer)
+  epic: 2 User Authentication & Management
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: human
+  bdd_target: e2e/features/teams.feature
+  coverage: partial
+  approach: superseded-equivalent
+  verification: reachable-code
+  capability_id: CAP-004
+  source_refs:
+  - stories 2.5
+  - FR1.4
+  prd_version_claim: V0.7
+  horizon_rationale: Prerequisite for publishing, invited contributors and comment moderation.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - backend/app/utils/deps.py:52
+    - backend/app/services/team_membership.py
+    finding: Only global is_admin and per-team is_owner exist; no read-only or editor tier
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Permission hierarchy is enforced (admin > editor > viewer)
+  - Access denied responses include appropriate error messages
+- id: PRD-GAP-008
+  title: Session renewal without forcing re-login
+  epic: 2 User Authentication & Management
+  item_kind: task
+  horizon: later
+  ready: true
+  import: create
+  review_route: human
+  bdd_target: e2e/features/user-authentication.feature
+  coverage: partial
+  approach: superseded-equivalent
+  verification: reachable-code
+  capability_id: CAP-003
+  source_refs:
+  - stories 2.3
+  - FR1.1
+  prd_version_claim: V0.7
+  horizon_rationale: Expiry is now graceful rather than abrupt, which removes most of the pain.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/hooks/useUserSession.js
+    - my-react-flow-app/src/components/session/SessionExpiredDialog.jsx
+    finding: Expiry is now detected and surfaced through SESSION_EXPIRED_EVENT and a dialog, which is
+      a real improvement. refreshUserSession only re-fetches /auth/me; there is still no refresh token
+      and no silent renewal, so a long session still ends in a re-login.
+  acceptance_criteria_source: derived
+  acceptance_criteria:
+  - Sessions can be renewed silently before expiry
+  - Logout properly revokes the session
+- id: PRD-GAP-009
+  title: Invitations with explicit permission levels
+  epic: 2 User Authentication & Management
+  item_kind: story
+  horizon: later
+  ready: false
+  import: create
+  review_route: human
+  bdd_target: e2e/features/teams-ui.feature
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-006
+  source_refs:
+  - stories 2.8
+  prd_version_claim: V2
+  horizon_rationale: Needs the role model of PRD-GAP-007 first.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - backend/app/routers/teams.py:365
+    finding: Invitations exist but grant plain membership; no viewer/commenter/editor choice
+  depends_on:
+  - PRD-GAP-007
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Invitations specify viewer, commenter, or editor access
+  - Invitation expiration is configurable
+- id: PRD-GAP-011
+  title: User profile management
+  epic: 2 User Authentication & Management
+  item_kind: task
+  horizon: later
+  ready: true
+  import: skip
+  skip_reason: 'Issue #92 covers the password-change UI, which has now shipped; reopen only for editable
+    name and email'
+  review_route: human
+  bdd_target: e2e/features/admin-users.feature
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-050
+  source_refs:
+  - FR1.2
+  prd_version_claim: V1
+  horizon_rationale: Small quality-of-life gap; nothing depends on it.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/components/management/AccountPanel.jsx
+    finding: 'The account panel now shows name, email and team membership and offers a change-password
+      form, so the #92 half is done. Name and email remain read-only.'
+  related_issues:
+  - number: 92
+    state: open
+    relation: partially-covers
+    note: Wachtwoord wijzigen heeft geen UI + invite niet als admin-actie
+  acceptance_criteria_source: derived
+  acceptance_criteria:
+  - Users can view and edit their own display name and email
+- id: PRD-GAP-012
+  title: Account lifecycle actions and administrative audit log
+  epic: 10 System Administration & Monitoring
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: human
+  bdd_target: e2e/features/admin-users.feature
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-026
+  source_refs:
+  - stories 10.2
+  - NFR8.1
+  prd_version_claim: V2
+  horizon_rationale: Hard delete is the only option today, and nothing records who did what.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - backend/app/routers/admin.py:182
+    finding: Delete only; no suspend or deactivate
+  - kind: absence-search
+    scope:
+    - backend/app
+    finding: No audit log beyond invited_by_user_id on invitations
+  related_issues:
+  - number: 83
+    state: open
+    relation: partially-covers
+    note: Deactivate vs hard-delete users (deferred from auth+registry)
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Account actions (suspend, delete, reset) can be performed
+  - Administrative actions are logged for audit purposes
+- id: PRD-GAP-013
+  title: 'GDPR data handling: export, erasure and retention'
+  epic: Non-functional — compliance
+  item_kind: story
+  horizon: later
+  ready: false
+  import: create
+  review_route: human
+  bdd_target: e2e/features/admin-users.feature
+  coverage: partial
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-046
+  source_refs:
+  - NFR8.1
+  prd_version_claim: V0.7
+  horizon_rationale: Becomes urgent the moment real personal data enters the system.
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - backend/app
+    finding: Users and teams can be deleted, but there is no data export, erasure record or retention
+      policy
+  depends_on:
+  - PRD-GAP-012
+  acceptance_criteria_source: derived
+  acceptance_criteria:
+  - A user's personal data can be exported on request
+  - Erasure is complete and recorded
+- id: PRD-GAP-014
+  title: Non-admin knowledge base creation
+  epic: 3 Knowledge Base Creation & Schema Management
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: human
+  bdd_target: e2e/features/knowledgebases.feature
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-007
+  source_refs:
+  - stories 3.1
+  prd_version_claim: V1
+  horizon_rationale: Domain experts are the target users but cannot start a knowledge base.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - backend/app/routers/knowledgebases.py:115
+    finding: create_knowledgebase depends on require_admin
+  depends_on:
+  - PRD-GAP-007
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - Users can create knowledge bases with descriptive names
+  - Knowledge bases can be assigned to teams
+  - Created knowledge bases appear in the user's dashboard
+- id: PRD-GAP-015
+  title: 'Knowledge base discovery: search, filtering and recent access'
+  epic: 3 Knowledge Base Creation & Schema Management
+  item_kind: story
+  horizon: later
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/kb-chooser-landing.feature
+  coverage: partial
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-008
+  source_refs:
+  - stories 3.4
+  prd_version_claim: V1
+  horizon_rationale: Only bites once there are many knowledge bases.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - backend/app/routers/knowledgebases.py:76
+    finding: Listing and /my-access exist
+  - kind: absence-search
+    scope:
+    - backend/app
+    - my-react-flow-app/src
+    finding: No search endpoint, no filtering, no recent-access tracking
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Users can search knowledge bases by name and description
+  - Search results are filtered based on user access permissions
+  - Recently accessed knowledge bases are highlighted
+- id: PRD-GAP-016
+  title: Schema preview before applying it to a knowledge base
+  epic: 3 Knowledge Base Creation & Schema Management
+  item_kind: task
+  horizon: later
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/knowledgebases.feature
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-041
+  source_refs:
+  - stories 3.3
+  prd_version_claim: V0.7
+  horizon_rationale: Small; matters more as the number of domains grows.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/pages/KnowledgebasesPage.jsx:324
+    finding: A schema dropdown exists but shows only the label, not the entity and relation types
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - Schema preview shows entity and relationship types
+  - Schema metadata is displayed before selection
+- id: PRD-GAP-017
+  title: Media embedding in wiki pages
+  epic: 4 Wiki Content Management
+  item_kind: epic
+  horizon: later
+  ready: false
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/wiki-media.feature'
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-009
+  source_refs:
+  - stories 4.2
+  - FR3.3
+  - NFR6.3
+  - NFR6.4
+  - NFR6.5
+  prd_version_claim: V0.7
+  horizon_rationale: 'A V0.7 requirement in the PRD and entirely absent. Needs a storage decision before
+    it can be split into stories.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src
+    - backend/app
+    - hocuspocus-server/src
+    finding: No ImageNode/VideoNode, no upload endpoint, no multipart handling, no blob storage
+  absorbed:
+  - PRD-GAP-018
+  notes: 'The PRD''s technical assumptions call for separate blob storage with references in TypeDB.
+    No such layer exists; that decision comes first.
+
+    '
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - Users can upload and embed images in wiki pages
+  - Images can be resized and positioned within text
+  - Video and audio files can be embedded and played
+  - Media files are stored securely and efficiently
+  - Users can browse previously uploaded media files
+  - Media files can be reused across multiple wiki pages
+- id: PRD-GAP-019
+  title: Typed wiki-link syntax [[type:Entity Name]]
+  epic: 4 Wiki Content Management
+  item_kind: task
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/wiki-link-autocomplete.feature
+  coverage: partial
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-010
+  source_refs:
+  - stories 4.3
+  - UX spec key paradigm 3
+  prd_version_claim: V0.7
+  horizon_rationale: 'The autocomplete and create-from-wiki flow already exist; this closes the last
+    acceptance criterion of a story the POC otherwise nailed.
+
+    '
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/plugins/WikiLinkAutocompletePlugin.jsx
+    finding: '[[Name]] parsing, fuzzy autocomplete and create-new all work'
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src/transformers/WikiLinkTransformer.js
+    - my-react-flow-app/src/nodes/WikiLinkNode.js
+    finding: No parsing of a type prefix inside the link
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - Type specification [[type:Entity Name]] assigns entity types
+  - Created entities appear in the knowledge graph with that type
+- id: PRD-GAP-020
+  title: Grid snapping when positioning entities
+  epic: 5 Knowledge Graph Visualization & Editing
+  item_kind: task
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/node-dragging.feature
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-012
+  source_refs:
+  - stories 5.2
+  - UX spec key paradigm 2
+  - UX spec graph panel
+  prd_version_claim: V0.7
+  horizon_rationale: Named in three separate places in the sources and is a small React Flow change.
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src
+    finding: No snapToGrid or snapGrid prop anywhere
+  notes: The UX spec specifies a 20px grid; treat that as a starting value, not a mandate.
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Users can drag entities to reposition them with grid snapping
+- id: PRD-GAP-021
+  title: 'Layout options: expose alternatives and customisation'
+  epic: 5 Knowledge Graph Visualization & Editing
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/layout-controls.feature
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-013
+  source_refs:
+  - stories 5.4
+  prd_version_claim: V1
+  horizon_rationale: Two algorithms are already written but unreachable from the UI.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/hooks/useFlowAnimation.js
+    finding: applyColaLayout and applyAvsdfLayout are implemented but never wired to a control; only
+      fCoSE is exposed
+  related_issues:
+  - number: 62
+    state: open
+    relation: partially-covers
+    note: Re-layout only selected nodes
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Multiple layout options are available for different use cases
+  - Users can customize layout parameters
+- id: PRD-GAP-023
+  title: 'Graph element visual states: untyped relations and wiki origin'
+  epic: 5 Knowledge Graph Visualization & Editing
+  item_kind: story
+  horizon: later
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/graph-rendering.feature
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-049
+  source_refs:
+  - UX spec graph panel
+  prd_version_claim: V0.7
+  horizon_rationale: 'Four one-line visual tickets on the same canvas are better as one pass; issue
+    #67 belongs in the same change.'
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/App.jsx (edge styling ~626-639)
+    - my-react-flow-app/src/App.css
+    finding: Unidentified concepts have a distinct state. Edge strokes are always solid — no strokeDasharray
+      anywhere — so untyped relations get neither the dashed line nor the '?' label
+  related_issues:
+  - number: 67
+    state: open
+    relation: partially-covers
+    note: Distinct animated borders for UFCs vs unfinished nodes
+  absorbed:
+  - PRD-GAP-057
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - Untyped relationships are visually distinct from typed ones
+  - Visual indicators show wiki-sourced graph elements
+- id: PRD-GAP-024
+  title: To-do list prioritisation, filtering and sorting
+  epic: 7 AI Assistance & Knowledge Quality
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/todo-panel.feature'
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-018
+  source_refs:
+  - stories 7.3
+  - FR8.4
+  - UX spec todo panel
+  prd_version_claim: V1
+  horizon_rationale: The todo list is a core POC surface; it becomes unusable as graphs grow.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/store/knowledgeGraphAtoms.js:49
+    - my-react-flow-app/src/components/TodoDrawer.jsx
+    finding: Generation and display work; no filter, sort, priority or progress indicator
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Items are prioritized by importance and completeness criteria
+  - Users can filter and sort to-do items
+- id: PRD-GAP-025
+  title: Property change history with attribution
+  epic: 6 Bidirectional Synchronization & Property Editing
+  item_kind: story
+  horizon: later
+  ready: false
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/property-history.feature'
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-015
+  source_refs:
+  - stories 6.4
+  prd_version_claim: V1
+  horizon_rationale: 'Needs a decision on where history lives: Y.js history is ephemeral, TypeDB has
+    no temporal model here.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - backend/app
+    - my-react-flow-app/src
+    finding: No change log, no version comparison, no per-field attribution
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Property changes are tracked with timestamps and user attribution
+  - Users can view change history for any entity or relationship
+- id: PRD-GAP-026
+  title: Undo and redo for wiki and graph
+  epic: 12 User Experience & Accessibility
+  item_kind: story
+  horizon: next
+  ready: true
+  import: skip
+  skip_reason: 'Issues #33 and #60 already cover undo/redo (and duplicate each other); consolidate those'
+  review_route: automated
+  bdd_target: e2e/features/entity-editing.feature
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-033
+  source_refs:
+  - stories 12.3
+  - NFR4.9
+  - epic-overview Epic 5 Story 3
+  prd_version_claim: V1
+  horizon_rationale: 'Destructive graph edits are irreversible today. The command layer was built as
+    the foundation for this and is waiting.
+
+    '
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/commands/types.js:7
+    finding: Comment states undo metadata is intentionally omitted until undo/redo has a runtime implementation
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src/components/MarkdownEditor.jsx
+    finding: Lexical is mounted without HistoryPlugin; Y.UndoManager appears only as a transaction-origin
+      check
+  related_issues:
+  - number: 33
+    state: open
+    relation: tracks
+    note: '031: Undo/Redo for Wiki and Graph'
+  - number: 60
+    state: open
+    relation: tracks
+    note: Undo/Redo (Wiki & Graph)
+  notes: 'Two open issues already cover this (#33 and #60, themselves duplicates). Do not import; consolidate
+    those instead. Listed here so the PRD requirement is traceable.
+
+    '
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - Undo/redo works for all wiki content changes
+  - Undo/redo works for all graph structure modifications
+  - Users can navigate edit history with keyboard shortcuts
+- id: PRD-GAP-027
+  title: AI relationship and entity-type suggestions
+  epic: 7 AI Assistance & Knowledge Quality
+  item_kind: epic
+  horizon: later
+  ready: false
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/ai-suggestions.feature'
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-016
+  source_refs:
+  - stories 7.1
+  - FR6.1
+  - FR6.2
+  - FR6.4
+  prd_version_claim: V1
+  horizon_rationale: 'A whole product area. The PRD''s second business goal depends on it, but nothing
+    exists and even the simpler non-AI edge-label suggestions (#21) are unbuilt.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src
+    - backend/app
+    - hocuspocus-server/src
+    finding: Zero matches for openai, anthropic, nebius, langchain or ollama
+  related_issues:
+  - number: 21
+    state: open
+    relation: partially-covers
+    note: '021: Edge Label Autocomplete with Common Suggestions (non-AI precursor)'
+  - number: 22
+    state: open
+    relation: partially-covers
+    note: '022: LLM Edge Label Suggestions'
+  absorbed:
+  - PRD-GAP-028
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - AI suggests potential relationships shown as dotted lines
+  - Users can accept or reject suggestions with clear controls
+  - Rejected suggestions don't reappear unless context changes
+  - AI generates summaries for entities and relationships
+  - Users must explicitly approve all AI-generated content
+- id: PRD-GAP-029
+  title: Knowledge extraction from uploaded documents
+  epic: 6 Bidirectional Synchronization & Property Editing
+  item_kind: epic
+  horizon: later
+  ready: false
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/document-extraction.feature'
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-014
+  source_refs:
+  - stories 6.3
+  - FR7.1-FR7.6
+  - NFR1.4
+  - NFR6.6
+  prd_version_claim: V0.7
+  horizon_rationale: 'The PRD marked plain upload as V0.7 and extraction as V2. Neither exists. This
+    is the largest single absent area and needs splitting before anyone picks it up.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - backend/app
+    - my-react-flow-app/src
+    finding: No UploadFile, no multipart, no file input, no extraction pipeline
+  depends_on:
+  - PRD-GAP-060
+  notes: 'Shares the missing storage layer with PRD-GAP-017; sequence them together.
+
+    '
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - System suggests new entities and relationships from documents
+  - Users can review and approve extraction suggestions
+- id: PRD-GAP-030
+  title: Activity feed and change notifications
+  epic: 8 Real-time Collaboration
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/presence.feature
+  coverage: partial
+  approach: superseded-equivalent
+  verification: reachable-code
+  capability_id: CAP-019
+  source_refs:
+  - stories 8.1
+  - UX spec collaboration indicators
+  prd_version_claim: V1
+  horizon_rationale: Presence exists; awareness of what changed while you were away does not.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/components/UserPresence.jsx
+    - my-react-flow-app/e2e/features/presence.feature
+    finding: Presence avatars and wiki cursors work
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src
+    finding: No activity feed, no notification surface, no graph-level cursors
+  related_issues:
+  - number: 68
+    state: open
+    relation: partially-covers
+    note: 'Presence: node highlights'
+  - number: 70
+    state: open
+    relation: partially-covers
+    note: 'Presence: node dragging indicator'
+  notes: 'Graph collaborator cursors are fully owned by issue #69 and are out of scope here; this item
+    is the activity feed and notifications.'
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Activity feed shows recent changes by team members
+  - Notifications alert users to important changes
+- id: PRD-GAP-031
+  title: 'Edit attribution: who changed what'
+  epic: 8 Real-time Collaboration
+  item_kind: story
+  horizon: later
+  ready: false
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/wiki-collaboration.feature
+  coverage: partial
+  approach: superseded-equivalent
+  verification: absence-search
+  capability_id: CAP-020
+  source_refs:
+  - stories 8.2
+  - FR9.4
+  prd_version_claim: V2
+  horizon_rationale: 'CRDTs make convergence easy and attribution hard; needs a design decision about
+    storing authorship in the Y.js document.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src
+    - hocuspocus-server/src
+    finding: No per-change author metadata is stored or displayed
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Edit attribution shows who made which changes
+- id: PRD-GAP-032
+  title: Publish a knowledge base as interactive web content
+  epic: 9 Publishing & Sharing
+  item_kind: epic
+  horizon: later
+  ready: false
+  import: skip
+  skip_reason: 'Blocked on a product decision: fold into the existing public-site epic (#37) or keep
+    separate'
+  review_route: automated
+  bdd_target: 'new: e2e/features/publishing.feature'
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-021
+  source_refs:
+  - stories 9.1
+  - UX spec publishing view
+  prd_version_claim: V1
+  horizon_rationale: 'The POC already has its own public-site epic from a different angle; these need
+    reconciling before either is estimated.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src/App.jsx
+    finding: Every graph route sits behind RequireUserSession; no publishing configuration exists
+  depends_on:
+  - PRD-GAP-007
+  related_issues:
+  - number: 37
+    state: open
+    relation: partially-covers
+    note: 'Epic: Public Site'
+  - number: 50
+    state: open
+    relation: partially-covers
+    note: '042: Published Wiki Environment (Filters & Analyses)'
+  - number: 51
+    state: open
+    relation: partially-covers
+    note: '043: Public Wiki Site — Obsidian-like Graph Visualization'
+  - number: 85
+    state: open
+    relation: partially-covers
+    note: Public-site publication policy & details
+  absorbed:
+  - PRD-GAP-033
+  - PRD-GAP-034
+  - PRD-GAP-035
+  notes: 'See the open decision in decisions-and-deviations.md: fold into the existing public-site epic,
+    or keep separate? Do not import until that is settled.
+
+    '
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - Users can configure publishing settings for their knowledge base
+  - Published content includes only completed entities and relationships
+  - Published view provides interactive graph exploration
+  - Access control settings can be configured for published content
+  - Password protection option provides additional security
+  - Viewers can zoom and pan in published graph view
+  - Entity details can be viewed in read-only mode
+  - Contributors can add comments and suggestions without full edit rights
+  - Contributions are properly attributed to invited users
+- id: PRD-GAP-036
+  title: Comments on entities and relationships
+  epic: 11 Commenting and Discussion
+  item_kind: epic
+  horizon: later
+  ready: false
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/comments.feature'
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-027
+  source_refs:
+  - stories 11.1
+  - FR11.1
+  - FR11.3
+  - FR11.4
+  prd_version_claim: V1
+  horizon_rationale: 'An entire PRD epic with no implementation. The POC has one issue for inline wiki
+    comments which is a narrower idea; reconcile before splitting.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src
+    - backend/app
+    - hocuspocus-server/src
+    finding: Zero matches for 'comment' in any source directory
+  related_issues:
+  - number: 40
+    state: open
+    relation: partially-covers
+    note: '032: Inline Wiki Comments with Author Labels and Todo Integration'
+  absorbed:
+  - PRD-GAP-037
+  - PRD-GAP-038
+  - PRD-GAP-039
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - Comments can be created on any entity or relationship
+  - Comment formatting options support rich text
+  - Comment visibility follows appropriate access controls
+  - Comments support threaded reply structure
+  - Users can sort and filter discussions
+  - '@mention functionality works in comment text'
+  - Mentioned users receive notifications
+  - Viewers can add comments to published content
+  - Comment moderation tools are available for content owners
+- id: PRD-GAP-040
+  title: 'Theme management: light, dark and high contrast'
+  epic: 12 User Experience & Accessibility
+  item_kind: story
+  horizon: later
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/theme.feature'
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-031
+  source_refs:
+  - stories 12.1
+  - stories 1.10
+  - UX spec accessibility
+  prd_version_claim: V1
+  horizon_rationale: 'High contrast is also an accessibility lever, which is why it is worth more than
+    a cosmetic preference.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src
+    finding: No darkMode, ThemeProvider or prefers-color-scheme usage
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Users can select from light, dark, and high contrast themes
+  - Theme preference is saved and persists across sessions
+  - All UI components properly support all theme variations
+- id: PRD-GAP-041
+  title: WCAG 2.1 AA accessibility compliance
+  epic: 12 User Experience & Accessibility
+  item_kind: epic
+  horizon: later
+  ready: false
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/accessibility.feature'
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-037
+  source_refs:
+  - stories 12.7
+  - NFR8.2
+  - UX spec accessibility
+  prd_version_claim: V1
+  horizon_rationale: 'Real compliance is a programme, not a ticket. Needs an audit first to know what
+    the actual work is.
+
+    '
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/components/CustomNode.jsx:211
+    - my-react-flow-app/src/App.css:25
+    finding: aria-labels on nodes, todo and toolbar. The single prefers-reduced-motion rule at App.css:25
+      gates a leftover Vite template animation; 18 other animation/transition rules are ungated
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src
+    finding: No graph keyboard navigation, no live regions, no contrast or target-size audit
+  notes: 'Start with an audit to size the work. The UX spec adds concrete targets: arrow-key graph navigation,
+    4.5:1 contrast, 44x44px targets and keyboard alternatives for drag.
+
+    '
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - All functionality is accessible via keyboard navigation
+  - Screen readers can properly announce interface elements
+  - Focus indicators are clearly visible throughout the interface
+  - Color contrast meets WCAG 2.1 AA standards
+- id: PRD-GAP-042
+  title: Mobile and tablet support for wiki reading and editing
+  epic: 12 User Experience & Accessibility
+  item_kind: story
+  horizon: later
+  ready: false
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/mobile.feature'
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-032
+  source_refs:
+  - stories 12.2
+  - NFR4.4
+  - UX spec responsiveness
+  prd_version_claim: V1
+  horizon_rationale: The PRD scoped this narrowly (wiki only, read-only graph); confirm that still holds.
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src
+    finding: No mobile breakpoints or touch-optimised graph mode
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Wiki content can be viewed and edited on mobile devices
+  - Graph visualization is available in read-only mode on mobile
+  - Core functionality works on minimum 768px screen width
+- id: PRD-GAP-043
+  title: English and Dutch localisation
+  epic: 12 User Experience & Accessibility
+  item_kind: story
+  horizon: later
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/localisation.feature'
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-036
+  source_refs:
+  - stories 12.6
+  - NFR7.1
+  - NFR7.3
+  prd_version_claim: V1
+  horizon_rationale: 'The team and its users are Dutch; the interface is English-only. Worth noting
+    that some existing issue titles are already Dutch.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src
+    - my-react-flow-app/package.json
+    finding: No i18n library; all strings hard-coded inline, so not even externalised
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - Users can select between English and Dutch languages
+  - All UI text is properly translated
+  - Text layouts accommodate different string lengths
+- id: PRD-GAP-044
+  title: User settings and preferences screen
+  epic: 12 User Experience & Accessibility
+  item_kind: story
+  horizon: later
+  ready: false
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/settings.feature'
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-034
+  source_refs:
+  - stories 12.4
+  - UX spec core screens
+  prd_version_claim: V1
+  horizon_rationale: Needs preferences worth storing first — theme and language are the obvious two.
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src/pages
+    finding: No settings route or preference storage
+  depends_on:
+  - PRD-GAP-040
+  - PRD-GAP-043
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Settings page provides access to all user preferences
+  - Settings are organized logically by category
+- id: PRD-GAP-045
+  title: Contextual help for complex interactions
+  epic: 12 User Experience & Accessibility
+  item_kind: story
+  horizon: later
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/contextual-help.feature'
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-035
+  source_refs:
+  - stories 12.5
+  - NFR4.8
+  prd_version_claim: V1
+  horizon_rationale: 'The PRD''s whole premise is non-technical domain experts, and the CCN model is
+    genuinely non-obvious.
+
+    '
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/components/CustomNode.jsx:10
+    finding: Radix tooltips on nodes and toolbar buttons only
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src
+    finding: No help system, onboarding or progressive disclosure
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Contextual help is available for key workflows
+  - Help content is accessible but not intrusive
+- id: PRD-GAP-046
+  title: Explicit offline and connection-loss experience
+  epic: 12 User Experience & Accessibility
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/collaboration.feature
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-038
+  source_refs:
+  - stories 12.8
+  - NFR5.3
+  prd_version_claim: V2
+  horizon_rationale: 'The CRDT foundation already makes this mostly work; what is missing is telling
+    the user, which is the part that prevents perceived data loss.
+
+    '
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/hooks/useYjsProvider.js:34
+    finding: Connection states are tracked and Y.js buffers offline edits
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src
+    finding: No persistent offline indicator and no warning before losing unsaved work
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Users receive clear indication when connection is lost
+  - Changes are synchronized when connection is restored
+  - Users are warned before losing unsaved changes
+- id: PRD-GAP-047
+  title: Consistent user feedback for actions and failures
+  epic: Non-functional — usability
+  item_kind: task
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/entity-editing.feature
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-045
+  source_refs:
+  - NFR4.7
+  - UX spec activity notifications
+  prd_version_claim: V0.7
+  horizon_rationale: Errors that only reach the console are silent failures to a domain expert.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/App.jsx
+    finding: Inline errors on auth and admin screens; no toast system anywhere
+  acceptance_criteria_source: derived
+  acceptance_criteria:
+  - Helpful error messages suggest resolution steps
+  - No user-facing failure is console-only
+- id: PRD-GAP-048
+  title: 'Observability: structured logging, metrics and alerting'
+  epic: 10 System Administration & Monitoring
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: n/a — operational tooling
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-025
+  source_refs:
+  - stories 10.1
+  - NFR5.4
+  - NFR5.5
+  prd_version_claim: V1
+  horizon_rationale: There is a public demo and no way to know when it breaks.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - backend/app/main.py:80
+    finding: Liveness probes /health and /health/typedb exist
+  - kind: absence-search
+    scope:
+    - backend/app
+    finding: Python logging is used but never configured; no metrics, dashboard or alerting
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - Performance metrics are collected and displayed
+  - Alerts notify administrators of performance issues
+  - Comprehensive error logging supports troubleshooting
+- id: PRD-GAP-049
+  title: Establish performance and scalability baselines
+  epic: Non-functional — performance and scalability
+  item_kind: task
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: n/a — benchmark harness, not a scenario
+  coverage: unverified
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-042
+  source_refs:
+  - NFR1.1
+  - NFR1.2
+  - NFR1.5
+  - NFR1.6
+  - NFR2.1
+  - NFR2.2
+  - NFR2.3
+  - NFR5.1
+  - FR10.4
+  prd_version_claim: V1
+  horizon_rationale: 'Nine separate targets are unmeasured. This is one benchmarking task, not nine
+    feature tickets — the gap is the absence of measurement.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/e2e
+    - backend
+    finding: 'No performance scenario, load test or benchmark exists. Targets such as 500 nodes, 10,000
+      entities, 20 concurrent users, sub-500ms API responses and 2-second propagation have never been
+      measured.
+
+      '
+  - kind: reachable-code
+    scope:
+    - backend/app/services/graph_service.py:160
+    finding: Full-graph reads iterate every concept class with no pagination
+  notes: 'Deliberately a measurement task. Optimisation work should only be created once the numbers
+    say it is needed.
+
+    '
+  acceptance_criteria_source: derived
+  acceptance_criteria:
+  - The PRD's performance and scalability targets are measured against the current system
+  - Results are recorded so regressions become visible
+- id: PRD-GAP-050
+  title: Licensing and open-source attribution
+  epic: Non-functional — compliance
+  item_kind: task
+  horizon: later
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: n/a — licensing
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-047
+  source_refs:
+  - NFR8.3
+  - NFR8.4
+  prd_version_claim: V0.7
+  horizon_rationale: Cheap now, awkward later — especially the TypeDB licence question.
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - repository root
+    finding: No LICENSE or NOTICE file; TypeDB licence obligations never assessed
+  acceptance_criteria_source: derived
+  acceptance_criteria:
+  - Open-source components are properly attributed
+  - TypeDB licensing requirements are documented and met
+- id: PRD-GAP-051
+  title: Backup and restore for TypeDB
+  epic: Non-functional — reliability
+  item_kind: task
+  horizon: now
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: n/a — operational tooling
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-051
+  source_refs:
+  - NFR5.2
+  - technical assumptions
+  prd_version_claim: V0.7
+  horizon_rationale: 'Not named as its own PRD bullet, but the PRD requires preventing data loss and
+    all knowledge lives in a single Docker volume with no backup at all.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - backend
+    - hocuspocus-server
+    - docker-compose.yml
+    finding: No backup or restore tooling; typedb-data is a bare Docker volume
+  notes: 'Derived rather than quoted: this is the only item in the manifest that the PRD does not state
+    literally. It is included because the reliability requirement cannot be met without it.
+
+    '
+  acceptance_criteria_source: derived
+  acceptance_criteria:
+  - Knowledge base data can be backed up on a schedule
+  - A documented restore procedure has been tested at least once
+- id: PRD-GAP-052
+  title: 'Focus mode: temporarily maximise wiki or graph'
+  epic: 0.5 Core Interface & Synchronization
+  item_kind: task
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/split-view.feature'
+  coverage: partial
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-052
+  source_refs:
+  - stories 0.5.1
+  prd_version_claim: V0.7
+  horizon_rationale: 'The split view is the product''s primary surface; the story''s own deliverables
+    list focus-mode toggles and they were never built.
+
+    '
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/components/DetailPanel.jsx:102
+    finding: Ratio is adjustable by dragging, and the panel can be closed, but there is no maximise
+      or focus toggle for either side
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Users can focus on either view independently when needed
+- id: PRD-GAP-053
+  title: Wiki-review todos for graph edits beyond creation
+  epic: 0.5 Core Interface & Synchronization
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/wiki-unmentioned.feature
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-053
+  source_refs:
+  - stories 0.5.2
+  - FR5.3
+  prd_version_claim: V0.7
+  horizon_rationale: 'This is the heart of the unidirectional model. Creating a node or edge already
+    raises a review signal; renaming one silently desynchronises the wiki prose from the graph.
+
+    '
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/utils/nodeValidation.js:56
+    - my-react-flow-app/src/components/UnmentionedRelations.jsx
+    finding: 'New nodes raise "Does not have a wiki article yet" and new edges appear in the unmentioned-relations
+      list. Renames, type changes and attribute edits raise nothing, so wiki text can contradict the
+      graph unnoticed.
+
+      '
+  related_issues:
+  - number: 71
+    state: open
+    relation: partially-covers
+    note: 'Todo criterion: nodes with unmentioned links'
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Graph modifications generate todo items for manual wiki review
+  - Todo items specify what wiki content needs review/updating
+- id: PRD-GAP-054
+  title: Schema versioning and migration path
+  epic: 3 Knowledge Base Creation & Schema Management
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: human
+  bdd_target: e2e/features/schema-migrations.feature
+  coverage: missing
+  approach: superseded-partial
+  verification: absence-search
+  capability_id: CAP-054
+  source_refs:
+  - stories 1.7
+  - stories 3.2
+  prd_version_claim: V2
+  horizon_rationale: 'TypeBridge syncs idempotently with skip_if_exists, which is fine until the first
+    breaking schema change to a knowledge base that already holds data.
+
+    '
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - backend/app/models/registry.py:111
+    - backend/app/models/registry_schema.py:270
+    finding: sync_schema(skip_if_exists=True) only; no version marker, no migration runner, no downgrade
+      path
+  acceptance_criteria_source: derived
+  acceptance_criteria:
+  - A knowledge base records which schema version it was created with
+  - A breaking schema change has a defined, tested migration path
+- id: PRD-GAP-056
+  title: Editing a concept description — missing from the whole UI
+  epic: 5 Knowledge Graph Visualization & Editing
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/entity-editing.feature
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-056
+  source_refs:
+  - stories 5.3
+  - FR4.4
+  prd_version_claim: V0.7
+  horizon_rationale: 'Not a convenience gap. `description` exists on every concept and arrow in the
+    schema and is returned by the API, but no surface in the application lets anyone set or change it.
+    A modeller simply cannot describe a concept except in its wiki page.
+
+    '
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - my-react-flow-app/src/components/CustomNode.jsx
+    - my-react-flow-app/src/components/DetailPanel.jsx
+    - my-react-flow-app/src/components/AttributeForm.jsx
+    finding: 'Zero references to `description` in any of the three. AttributeForm renders only the domain
+      attributes of the concept type (AttributeForm.jsx:71), while `description` is a base Concept field
+      (backend/app/models/graph_base.py:138), so it is never rendered.
+
+      '
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - Short descriptions can be edited in-place
+  - A concept description can be set and changed somewhere in the UI
+- id: PRD-GAP-058
+  title: Enforce schema rules in the property editor
+  epic: 6 Bidirectional Synchronization & Property Editing
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: e2e/features/entity-editing.feature
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-058
+  source_refs:
+  - stories 6.2
+  - stories 3.2
+  - FR2.3
+  prd_version_claim: V0.7
+  horizon_rationale: 'The schema already declares which attributes are needed and the todo list already
+    reports them as missing — but the form that should prevent the problem lets anything through.
+
+    '
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - my-react-flow-app/src/components/AttributeForm.jsx:17
+    - my-react-flow-app/src/components/AttributeForm.jsx:170
+    finding: 'Required fields render an asterisk and values are type-coerced, but nothing blocks or
+      flags an empty or invalid value before it is written to Y.js.
+
+      '
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Property changes are validated according to schema rules
+  - Schema validation prevents invalid data structures
+- id: PRD-GAP-059
+  title: 'Baseline hardening: TypeDB credentials, TLS, security headers, rate limiting'
+  epic: Non-functional — security
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: human
+  bdd_target: e2e/features/team-isolation.feature
+  coverage: partial
+  approach: aligned
+  verification: reachable-code
+  capability_id: CAP-060
+  source_refs:
+  - NFR3.2
+  - NFR3.4
+  - NFR3.5
+  prd_version_claim: V0.7
+  horizon_rationale: Real but not the same emergency as a committed signing key.
+  poc_evidence:
+  - kind: reachable-code
+    scope:
+    - backend/app/services/typedb.py:12
+    - backend/app/services/typedb.py:63
+    finding: TypeDB driver runs with TLS disabled and hardcoded admin/password credentials
+  - kind: absence-search
+    scope:
+    - backend/app
+    finding: No rate limiting, no security headers middleware, no CSRF strategy documented
+  acceptance_criteria_source: mixed
+  acceptance_criteria:
+  - Input validation prevents injection attacks
+  - Protection against common web vulnerabilities is in place
+  - TypeDB credentials come from configuration, not source
+- id: PRD-GAP-060
+  title: Attach a document to a concept
+  epic: 6 Bidirectional Synchronization & Property Editing
+  item_kind: story
+  horizon: next
+  ready: true
+  import: create
+  review_route: automated
+  bdd_target: 'new: e2e/features/wiki-media.feature'
+  coverage: missing
+  approach: aligned
+  verification: absence-search
+  capability_id: CAP-061
+  source_refs:
+  - stories 6.3
+  - FR7.1-FR7.6
+  - NFR1.4
+  - NFR6.6
+  prd_version_claim: V0.7
+  horizon_rationale: The PRD marked plain upload V0.7; only the extraction half is V2. Burying it behind
+    an AI project hides a baseline requirement.
+  poc_evidence:
+  - kind: absence-search
+    scope:
+    - backend/app
+    - my-react-flow-app/src
+    finding: No UploadFile, no multipart, no file input, no extraction pipeline
+  depends_on:
+  - PRD-GAP-017
+  notes: 'Shares the missing storage layer with PRD-GAP-017; sequence them together.
+
+    '
+  acceptance_criteria_source: quoted
+  acceptance_criteria:
+  - Documents can be uploaded in context of entities/relationships
+  - Source documents are properly referenced
