@@ -6,7 +6,7 @@ Feature: Wiki floating toolbar
   So that I can format content without memorizing shortcuts
 
   Background:
-    Given I am on the knowledge graph
+    Given I am authenticated and authorized for a unique music knowledgebase
     And the graph has loaded
     And I click on the node titled "Luna Rivers"
     And the detail panel should be visible

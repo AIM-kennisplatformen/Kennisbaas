@@ -1,5 +1,5 @@
 @api @serial
-Feature: Structured Graph API
+Feature: Knowledgebase Structured Graph API
 
   Background:
     Given docker-compose services are running
@@ -18,18 +18,27 @@ Feature: Structured Graph API
     And each concept type has a type_name, display icon, color, and bg_color
 
   @graph
-  Scenario: Full graph endpoint returns concepts and arrows
-    Given a team "test-api" exists with seeded data
-    When I call GET /teams/test-api/graph
-    Then the response status is 200
-    And the response contains a "concepts" array
-    And the response contains a "arrows" array
-    And each concept has a concept_uuid, label, type_name, position_x, and position_y
+  Scenario: An authorized member reads the knowledgebase graph
+    Given a knowledgebase "test-api" with schema "music" and seeded graph data exists
+    And "Alice" is authorized for the knowledgebase "test-api"
+    When "Alice" calls GET /knowledgebases/test-api/graph with their knowledgebase token
+    Then the preceding captured response status is 200
+    And the preceding captured response contains a "concepts" array
+    And the preceding captured response contains an "arrows" array
+    And each concept in the preceding captured response has a concept_uuid, label, type_name, position_x, and position_y
 
-  @upsert
-  Scenario: Bulk graph upsert persists structured data
-    Given a team "test-api" exists with seeded data
-    When I upsert a concept with type_name "musician" and label "Test Artist"
-    And I call GET /teams/test-api/graph
-    Then the response status is 200
-    And the response contains a concept with label "Test Artist"
+  @upsert @internal
+  Scenario: Hocuspocus upserts and reads back a full knowledgebase graph
+    Given a knowledgebase "test-api" with schema "music" and seeded graph data exists
+    When the Hocuspocus service calls GET /internal/knowledgebases/test-api/graph
+    And the Hocuspocus service adds a concept with type_name "musician" and label "Test Artist" to the captured full graph
+    And the Hocuspocus service calls POST /internal/knowledgebases/test-api/graph with the captured full graph
+    And the Hocuspocus service calls GET /internal/knowledgebases/test-api/graph
+    Then the preceding captured response status is 200
+    And the preceding captured response contains a concept with label "Test Artist"
+
+  @graph @security
+  Scenario: An unauthenticated client cannot read a knowledgebase graph
+    Given a knowledgebase "test-api" with schema "music" and seeded graph data exists
+    When an unauthenticated client calls GET /knowledgebases/test-api/graph
+    Then the preceding captured response status is 401

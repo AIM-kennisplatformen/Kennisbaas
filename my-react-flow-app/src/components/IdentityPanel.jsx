@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LogOut, RotateCcw } from 'lucide-react';
+import { BookOpen, LogOut, RotateCcw, Settings, Shield, Users } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
@@ -42,7 +42,7 @@ function Avatar({ name, color, size = 32, ring = true, testId = 'presence-avatar
  * user would enter as, with a KB reachable via several teams appearing under
  * each. Selecting a row re-enters that (team, KB) pair and calls `onEnter`.
  */
-function SwitchList({ username, currentKbSlug, currentTeamId, onEnter }) {
+function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -81,9 +81,9 @@ function SwitchList({ username, currentKbSlug, currentTeamId, onEnter }) {
           kbSlug: kb.slug,
           kbName: kb.name,
           schemaName: kb.schema_name,
-          teamId: group.team_id,
+          teamId: group.admin_context ? undefined : group.team_id,
           teamName: group.team_name,
-          username,
+          adminContext: group.admin_context === true,
         });
         await onEnter?.(kb.slug);
       } catch (err) {
@@ -91,7 +91,7 @@ function SwitchList({ username, currentKbSlug, currentTeamId, onEnter }) {
         setBusy(false);
       }
     },
-    [onEnter, username],
+    [onEnter],
   );
 
   if (loading) {
@@ -166,6 +166,8 @@ export function IdentityPanel({
   currentUser,
   otherUsers = [],
   onEnter,
+  onManage,
+  isAdmin = false,
   onLogout,
   deleteConfirmSkipped = false,
   onReenableDeleteConfirm,
@@ -228,7 +230,6 @@ export function IdentityPanel({
         <PopoverContent align="end" sideOffset={10} className="w-80" data-testid="identity-switch-popover">
           <div className="mb-2 text-sm font-semibold text-slate-800">Switch knowledge base</div>
           <SwitchList
-            username={username}
             currentKbSlug={currentKbSlug}
             currentTeamId={currentTeamId}
             onEnter={handleEnter}
@@ -269,6 +270,58 @@ export function IdentityPanel({
             </TooltipContent>
           </Tooltip>
           <PopoverContent align="end" sideOffset={10} className="w-56 p-1" data-testid="identity-logout-popover">
+            <button
+              type="button"
+              data-testid="identity-manage-teams"
+              onClick={() => {
+                setLogoutOpen(false);
+                onManage?.('teams');
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100"
+            >
+              <Users className="size-4" />
+              <span>Teams</span>
+            </button>
+            {isAdmin ? (
+              <>
+                <button
+                  type="button"
+                  data-testid="identity-manage-knowledgebases"
+                  onClick={() => {
+                    setLogoutOpen(false);
+                    onManage?.('knowledgebases');
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100"
+                >
+                  <BookOpen className="size-4" />
+                  <span>Knowledge bases</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="identity-manage-users"
+                  onClick={() => {
+                    setLogoutOpen(false);
+                    onManage?.('users');
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100"
+                >
+                  <Shield className="size-4" />
+                  <span>Users</span>
+                </button>
+              </>
+            ) : null}
+            <button
+              type="button"
+              data-testid="identity-manage-account"
+              onClick={() => {
+                setLogoutOpen(false);
+                onManage?.('account');
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100"
+            >
+              <Settings className="size-4" />
+              <span>Account settings</span>
+            </button>
             {deleteConfirmSkipped && (
               <button
                 type="button"

@@ -6,6 +6,7 @@ import { Input } from './ui/input';
 import { schemaCatalogLoadableAtom } from '../store/schemaAtom';
 import { createKnowledgebase, listMyKnowledgebaseAccess } from '../utils/apiClient';
 import { enterKnowledgebase } from '../utils/kbEntry';
+import { getLastKnowledgebaseSlug } from '../utils/authSession';
 
 /**
  * Combined knowledgebase + team entry screen.
@@ -28,7 +29,7 @@ import { enterKnowledgebase } from '../utils/kbEntry';
  * kb-team-chooser-create-button, kb-create-form, kb-create-name-input,
  * kb-create-schema-select, kb-create-submit, kb-create-cancel.
  */
-export function KnowledgebaseTeamChooser({ username, canCreate = false, onEntered }) {
+export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnter = true }) {
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -81,6 +82,7 @@ export function KnowledgebaseTeamChooser({ username, canCreate = false, onEntere
         out.push({
           teamId: group.team_id,
           teamName: group.team_name,
+          adminContext: group.admin_context === true,
           kb,
         });
       }
@@ -91,17 +93,16 @@ export function KnowledgebaseTeamChooser({ username, canCreate = false, onEntere
   const singleTeam = groups.length === 1;
 
   const enter = useCallback(
-    async ({ teamId, teamName, kb }) => {
+    async ({ teamId, teamName, adminContext, kb }) => {
       setEntering(true);
       setError('');
       try {
         await enterKnowledgebase({
           kbSlug: kb.slug,
           kbName: kb.name,
-          schemaName: kb.schema_name,
-          teamId,
+          teamId: adminContext ? undefined : teamId,
           teamName,
-          username,
+          adminContext,
         });
         await onEntered?.(kb.slug);
       } catch (err) {
@@ -109,19 +110,28 @@ export function KnowledgebaseTeamChooser({ username, canCreate = false, onEntere
         setEntering(false);
       }
     },
-    [onEntered, username],
+    [onEntered],
   );
 
   // Auto-enter when there is exactly one (team, KB) pair: no selection to make.
   useEffect(() => {
-    if (loading || creating || autoEnteredRef.current) {
+    if (!autoEnter || loading || creating || autoEnteredRef.current) {
       return;
+    }
+    const lastSlug = getLastKnowledgebaseSlug();
+    if (lastSlug) {
+      const lastPair = pairs.find((pair) => pair.kb.slug === lastSlug);
+      if (lastPair) {
+        autoEnteredRef.current = true;
+        enter(lastPair);
+        return;
+      }
     }
     if (pairs.length === 1) {
       autoEnteredRef.current = true;
       enter(pairs[0]);
     }
-  }, [loading, creating, pairs, enter]);
+  }, [autoEnter, loading, creating, pairs, enter]);
 
   const handleCreate = useCallback(async () => {
     const name = createName.trim();
@@ -143,13 +153,13 @@ export function KnowledgebaseTeamChooser({ username, canCreate = false, onEntere
     }
   }, [createName, createSchema, load]);
 
-  const renderKbButton = (teamId, teamName, kb) => (
+  const renderKbButton = (teamId, teamName, kb, adminContext = false) => (
     <li key={`${teamId}:${kb.kb_id}`} style={{ marginBottom: 8 }}>
       <Button
         data-testid={`kb-team-option-${teamId}-${kb.slug}`}
         style={{ width: '100%', justifyContent: 'flex-start' }}
         disabled={entering}
-        onClick={() => enter({ teamId, teamName, kb })}
+        onClick={() => enter({ teamId, teamName, adminContext, kb })}
       >
         <span style={{ fontWeight: 600 }}>{kb.name}</span>
         <span style={{ marginLeft: 8, fontSize: 12, color: '#6b7280' }}>{kb.schema_name}</span>
@@ -187,7 +197,7 @@ export function KnowledgebaseTeamChooser({ username, canCreate = false, onEntere
               style={{ listStyle: 'none', padding: 0, margin: 0 }}
             >
               {groups[0].knowledgebases.map((kb) =>
-                renderKbButton(groups[0].team_id, groups[0].team_name, kb),
+                renderKbButton(groups[0].team_id, groups[0].team_name, kb, groups[0].admin_context),
               )}
             </ul>
           ) : (
@@ -212,7 +222,7 @@ export function KnowledgebaseTeamChooser({ username, canCreate = false, onEntere
                 </h2>
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
                   {group.knowledgebases.map((kb) =>
-                    renderKbButton(group.team_id, group.team_name, kb),
+                    renderKbButton(group.team_id, group.team_name, kb, group.admin_context),
                   )}
                 </ul>
               </section>

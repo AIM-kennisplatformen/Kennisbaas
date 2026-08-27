@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
 
 import { Button } from '../components/ui/button';
@@ -36,10 +36,13 @@ import {
  * kb-row-<slug>, kb-rename-input, kb-rename-submit, kb-delete-button-<slug>,
  * kb-delete-dialog, kb-delete-confirm, kb-delete-cancel, kb-error-message.
  */
-export function KnowledgebasesPage({ session, onClose }) {
+export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgebaseId, onSelectKnowledgebase }) {
   const isAdmin = session?.isAdmin === true;
   const catalogLoadable = useAtomValue(schemaCatalogLoadableAtom);
-  const schemas = catalogLoadable.state === 'hasData' ? catalogLoadable.data : [];
+  const schemas = useMemo(
+    () => (catalogLoadable.state === 'hasData' ? catalogLoadable.data : []),
+    [catalogLoadable],
+  );
 
   const [knowledgebases, setKnowledgebases] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -151,6 +154,14 @@ export function KnowledgebasesPage({ session, onClose }) {
     }
   }, []);
 
+  useEffect(() => {
+    if (!initialSelectedKnowledgebaseId || knowledgebases.length === 0) return;
+    const selected = knowledgebases.find((kb) => kb.kb_id === initialSelectedKnowledgebaseId);
+    if (selected && manageTeamsFor?.kb_id !== selected.kb_id) {
+      void openManageTeams(selected);
+    }
+  }, [initialSelectedKnowledgebaseId, knowledgebases, manageTeamsFor?.kb_id, openManageTeams]);
+
   const refreshAssigned = useCallback(async (kbId) => {
     try {
       const assigned = await listAssignedTeams(kbId);
@@ -198,17 +209,13 @@ export function KnowledgebasesPage({ session, onClose }) {
   }
 
   return (
-    <div data-testid="knowledgebases-screen" style={{ padding: 24, maxWidth: 720 }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-        }}
-      >
-        <h1 style={{ margin: 0 }}>Knowledgebases</h1>
-        <div style={{ display: 'flex', gap: 8 }}>
+    <div data-testid="knowledgebases-screen" className="space-y-6 bg-[#f3efe8] p-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold text-stone-800">Knowledge bases</h1>
+          <p className="text-sm text-stone-500">Create knowledge bases and assign teams.</p>
+        </div>
+        <div className="flex gap-2">
           <Button data-testid="kb-create-button" onClick={() => setCreateOpen(true)}>
             New knowledgebase
           </Button>
@@ -221,26 +228,21 @@ export function KnowledgebasesPage({ session, onClose }) {
       </div>
 
       {error && (
-        <p data-testid="kb-error-message" style={{ color: '#dc2626' }}>
+        <p data-testid="kb-error-message" role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
           {error}
         </p>
       )}
 
       {loading ? (
-        <p>Loading…</p>
+        <p className="text-sm text-stone-500">Loading…</p>
       ) : (
-        <ul data-testid="kb-list" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        <ul data-testid="kb-list" className="overflow-hidden rounded-xl border border-[#ddd5c8] bg-[#f7f3ed]">
           {knowledgebases.map((kb) => (
             <li
               key={kb.kb_id}
               data-testid={`kb-row-${kb.slug}`}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                padding: '10px 12px',
-                borderBottom: '1px solid #e5e7eb',
-              }}
+              className="flex items-center gap-3 border-b border-[#e6dfd3] px-4 py-3 last:border-0 hover:bg-[#efe9df]"
+              onClick={() => onSelectKnowledgebase?.(kb.kb_id)}
             >
               {renamingId === kb.kb_id ? (
                 <>
@@ -263,9 +265,9 @@ export function KnowledgebasesPage({ session, onClose }) {
                 </>
               ) : (
                 <>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 600 }}>{kb.name}</div>
-                    <div style={{ fontSize: 12, color: '#6b7280' }}>
+                  <div className="flex-1">
+                    <div className="font-semibold text-stone-800">{kb.name}</div>
+                    <div className="text-xs text-stone-500">
                       {kb.slug} · {kb.schema_name}
                     </div>
                   </div>
@@ -296,7 +298,7 @@ export function KnowledgebasesPage({ session, onClose }) {
               )}
             </li>
           ))}
-          {knowledgebases.length === 0 && <li style={{ color: '#6b7280' }}>No knowledgebases yet.</li>}
+          {knowledgebases.length === 0 && <li className="p-4 text-sm text-stone-500">No knowledge bases yet.</li>}
         </ul>
       )}
 

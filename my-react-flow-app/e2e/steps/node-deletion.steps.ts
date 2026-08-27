@@ -109,7 +109,6 @@ When('I re-enable the delete confirmation from the menu', async ({ page }) => {
 
 When('I reload the page', async ({ graphPage, page }) => {
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await graphPage.authenticateIfNeeded('E2E User', graphPage.teamSlug);
   await graphPage.waitForGraphLoaded();
   await waitForYjsReady(page, { timeout: 15_000, minEntities: 1 });
 });

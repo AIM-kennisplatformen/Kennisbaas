@@ -25,6 +25,7 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.services.email import EmailDeliveryError, email_service
+from app.services.knowledgebase import knowledgebase_service
 from app.services.team_membership import (
     InvitationNotActionableError,
     InvitationNotFoundError,
@@ -118,6 +119,14 @@ class DeclineInvitationRequest(BaseModel):
     token: str
 
 
+class InvitationPreviewResponse(BaseModel):
+    team_name: str
+    email: str
+    inviter_name: str | None = None
+    expires_at_epoch: int
+    account_exists: bool
+
+
 def _team_response(record: TeamRecord) -> TeamResponse:
     return TeamResponse(**record.to_public_dict())
 
@@ -141,6 +150,38 @@ def _member_response(record: MemberRecord) -> MemberResponse:
 
 def _invitation_response(record: InvitationRecord) -> InvitationResponse:
     return InvitationResponse(**record.to_public_dict())
+
+
+@router.post("/invitations/inspect", response_model=InvitationPreviewResponse)
+async def inspect_invitation(payload: DeclineInvitationRequest) -> InvitationPreviewResponse:
+    """Inspect a signed invite without changing invitation or membership state."""
+
+    try:
+        claims = decode_team_invite_token(payload.token)
+    except TokenValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=exc.detail,
+            headers={"X-Auth-Error-Code": exc.code},
+        ) from exc
+
+    def _inspect() -> InvitationPreviewResponse:
+        invitation = team_membership_service.get_invitation(claims["invitation_id"])
+        team = team_membership_service.get_team(claims["team_id"])
+        if invitation is None or team is None or invitation.status != "pending":
+            raise HTTPException(status_code=status.HTTP_410_GONE, detail="Invitation is no longer available.")
+        if invitation.email != claims["email"] or invitation.team_id != claims["team_id"]:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid invitation token.")
+        inviter = user_registry_service.get_user_by_id(invitation.invited_by_user_id)
+        return InvitationPreviewResponse(
+            team_name=team.name,
+            email=invitation.email,
+            inviter_name=inviter.name if inviter else None,
+            expires_at_epoch=invitation.expires_at_epoch,
+            account_exists=user_registry_service.get_user_by_email(invitation.email) is not None,
+        )
+
+    return await run_in_threadpool(_inspect)
 
 
 def _require_admin(actor: UserRecord) -> None:
@@ -316,6 +357,7 @@ async def remove_member(
             raise _map_service_error(exc) from exc
 
     await run_in_threadpool(_remove)
+    await run_in_threadpool(knowledgebase_service.unload_kb_rooms_for_team, team_id)
 
 
 @router.post("/{team_id}/owners", response_model=MemberResponse)
@@ -414,8 +456,8 @@ async def accept_invitation(payload: AcceptInvitationRequest) -> MemberResponse:
     """Accept a team invitation via its token (AC-5, AC-6).
 
     The token authorizes joining a specific team as a specific email. If no
-    account exists for that email yet, one is created here (the invitee supplies
-    the password); otherwise the existing account is used.
+    account exists, one is created after a password is supplied. Existing
+    accounts must prove ownership by supplying their current password.
     """
 
     try:
@@ -476,6 +518,19 @@ async def accept_invitation(payload: AcceptInvitationRequest) -> MemberResponse:
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail=str(exc),
                 ) from exc
+        else:
+            if not payload.new_password:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Sign in with your account password to join this team.",
+                    headers={"X-Auth-Error-Code": "PASSWORD_REQUIRED"},
+                )
+            if user_registry_service.authenticate(email, payload.new_password) is None:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="The account password is incorrect.",
+                    headers={"X-Auth-Error-Code": "INVALID_CREDENTIALS"},
+                )
 
         if user is None:  # pragma: no cover - defensive
             raise HTTPException(

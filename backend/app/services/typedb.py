@@ -120,6 +120,11 @@ class TypeDBService:
             driver.databases.create(db_name)
         return db_name
 
+    def database_exists(self, db_name: str) -> bool:
+        """Return whether TypeDB currently contains ``db_name``."""
+
+        return self._get_driver().databases.contains(db_name)
+
     def drop_database(self, db_name: str) -> None:
         """Delete ``db_name`` if it exists. Used by the test-only reset path."""
 
@@ -129,6 +134,17 @@ class TypeDBService:
         except Exception:
             return
         database.delete()
+
+    def drop_databases_with_prefix_except(
+        self, database_prefix: str, excluded_names: set[str]
+    ) -> None:
+        """Drop test-created databases matching ``database_prefix``."""
+
+        driver = self._get_driver()
+        for database in driver.databases.all():
+            name = database.name
+            if name.startswith(database_prefix) and name not in excluded_names:
+                database.delete()
 
 
 typedb_service = TypeDBService()

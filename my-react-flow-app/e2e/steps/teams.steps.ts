@@ -403,14 +403,14 @@ When(
   },
 );
 
-When('{string} accepts the invitation', async ({}, _email: string) => {
+When('{string} accepts the invitation', async ({}, email: string) => {
   if (!lastInvitationToken) {
     throw new Error('No invitation token captured to accept.');
   }
   const request = await ctx();
   try {
     const res = await request.post(`${BACKEND_URL}/registry/teams/invitations/accept`, {
-      data: { token: lastInvitationToken },
+      data: { token: lastInvitationToken, new_password: passwordsByEmail.get(email) },
     });
     lastResponseStatus = res.status();
     expect(res.status()).toBe(200);

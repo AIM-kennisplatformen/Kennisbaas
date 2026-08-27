@@ -19,6 +19,14 @@ Feature: Knowledgebases and team assignment (issue #44 / story 036)
     Then the knowledgebase "Music" exists in the registry
     And the knowledgebase "Music" has a backing graph database
 
+  # AC: orphaned TypeDB databases must not be silently reused by a new KB
+  Scenario: Creating a knowledgebase avoids an orphaned backing database slug
+    Given the bootstrap admin is signed in
+    And an orphaned backing graph database for slug "collision-check" exists
+    When the admin creates a knowledgebase named "Collision Check" with schema "music"
+    Then the knowledgebase "Collision Check" has slug "collision-check-2"
+    And the knowledgebase "Collision Check" has a backing graph database
+
   # AC: 44-1  An admin can rename a knowledgebase
   Scenario: An admin renames a knowledgebase
     Given the bootstrap admin is signed in
@@ -41,6 +49,13 @@ Feature: Knowledgebases and team assignment (issue #44 / story 036)
     Then knowledgebase creation is forbidden
     And the knowledgebase "Rogue" does not exist in the registry
 
+  @ui
+  Scenario: The compatibility Knowledge bases route opens the canonical drawer
+    Given the account is signed in as the bootstrap admin
+    When the user opens the compatibility Knowledge bases route
+    Then the Knowledge bases management drawer should be visible
+    And the canonical management URL should be "/?panel=knowledgebases"
+
   # AC: 44-2  An admin assigns a team to a knowledgebase
   Scenario: An admin assigns a team to a knowledgebase
     Given the bootstrap admin is signed in
@@ -57,6 +72,22 @@ Feature: Knowledgebases and team assignment (issue #44 / story 036)
     And the team "Curators" has been assigned to the knowledgebase "Music"
     When the admin unassigns the team "Curators" from the knowledgebase "Music"
     Then the team "Curators" is not assigned to the knowledgebase "Music"
+
+  # AC: 44-4  A token is bound to the exact live team assignment
+  Scenario: A knowledgebase token is revoked when its team is unassigned
+    Given the bootstrap admin is signed in
+    And a knowledgebase named "Music" with schema "music" exists
+    And a team named "Curators" exists
+    And "alice@example.com" belongs to the team "Curators"
+    And the team "Curators" has been assigned to the knowledgebase "Music"
+    And "alice@example.com" has an entry token for the knowledgebase "Music" as the team "Curators"
+    When the admin unassigns the team "Curators" from the knowledgebase "Music"
+    Then the existing knowledgebase entry token is rejected for the knowledgebase "Music"
+
+  # AC: Hocuspocus room eviction is an authenticated control operation
+  Scenario: Hocuspocus rejects an unauthenticated room-unload request
+    When an unauthenticated client requests Hocuspocus to unload room "kb-music"
+    Then the Hocuspocus control request is unauthorized
 
   # AC: 44-5  A user sees exactly the knowledgebases they can access
   Scenario: A user sees only knowledgebases with an assigned team they belong to
@@ -93,6 +124,12 @@ Feature: Knowledgebases and team assignment (issue #44 / story 036)
     When "alice@example.com" enters the knowledgebase "Music" as the team "Curators"
     Then a knowledgebase entry token is issued for "Music" as "Curators"
     And "alice@example.com" can read the graph of the knowledgebase "Music"
+
+  # AC: the unauthenticated legacy room-token entry point is removed
+  @critical
+  Scenario: The legacy team-login endpoint is absent
+    When an unauthenticated client requests a legacy team-room token
+    Then the legacy team-login endpoint should not exist
 
   # AC: 44-4  KB access is backend-enforced (no eligible team → denied)
   Scenario: A user with no eligible team cannot enter a knowledgebase
@@ -135,3 +172,32 @@ Feature: Knowledgebases and team assignment (issue #44 / story 036)
     When the legacy team model is migrated
     Then the knowledgebase "legacyband" exists in the registry
     And a team assigned to the knowledgebase "legacyband" exists
+
+  # AC: KB-native browser entry uses the authorized token end-to-end. Keep this
+  # live-room scenario last: it intentionally leaves Hocuspocus connected to the
+  # registry-backed KB, while preceding API scenarios reset that shared registry.
+  @critical @ui
+  Scenario: A member enters the canonical knowledgebase room without legacy onboarding
+    Given the bootstrap admin is signed in
+    And a knowledgebase named "Music" with schema "music" exists
+    And a team named "Curators" exists
+    And "alice@example.com" belongs to the team "Curators"
+    And the team "Curators" has been assigned to the knowledgebase "Music"
+    When "alice@example.com" signs in and opens their only knowledgebase
+    Then the canonical knowledgebase URL should be "/kb/music"
+    And the legacy display-name and schema screen should not be available
+    And the Y.js provider should connect to room "kb-music"
+    And the canonical wiki API should authorize "alice@example.com" for "Music"
+    When they note the active collaboration document
+    And they open team management from the account menu
+    Then the teams management drawer should be visible
+    And the canonical knowledgebase URL should be "/kb/music?panel=teams"
+    And the active collaboration document should be unchanged
+    When they press Escape in the management drawer
+    Then the teams management drawer should not be visible
+    And focus should return to the account menu trigger
+    When they open team management from the account menu
+    And they close the management drawer
+    Then the teams management drawer should not be visible
+    And the canonical knowledgebase URL should be "/kb/music"
+    And the active collaboration document should be unchanged

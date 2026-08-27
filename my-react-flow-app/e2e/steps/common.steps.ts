@@ -23,6 +23,13 @@ Given('I am on the knowledge graph', async ({ graphPage }) => {
   await graphPage.goto();
 });
 
+Given(
+  'I am authenticated and authorized for a unique music knowledgebase',
+  async ({ graphPage }) => {
+    await graphPage.goto();
+  },
+);
+
 Given('the graph has loaded', async ({ graphPage, page }) => {
   await graphPage.waitForGraphLoaded();
   // Also wait for Y.js data hydration so subsequent assertions do not race initial sync.

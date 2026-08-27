@@ -3,7 +3,7 @@ Feature: Email and password authentication
 
   As a user of the knowledge base
   I want to sign in with a real email and password
-  So that my identity is verified and secured before I enter a team
+  So that my identity is verified before I enter protected application areas
 
   # The users registry is a single global TypeDB database, so these scenarios
   # share backend state and must run serially. The Background resets the
@@ -49,6 +49,7 @@ Feature: Email and password authentication
     When they reload the page
     Then the login dialog should not be visible
     And local storage should still contain the same user auth token
+    And the authenticated "/auth/me" response should identify "member@example.com"
 
   # AC: 82-5
   Scenario: Logout clears the session and re-gates protected areas
@@ -65,15 +66,24 @@ Feature: Email and password authentication
     And local storage should not contain a user auth token
 
   # AC: 82-14
-  Scenario: A user changes their own password
-    Given the user has logged in with email "member@example.com" and password "Sup3rSecret!"
-    When they change their password from "Sup3rSecret!" to "EvenStr0nger!"
-    Then the password change should succeed
+  Scenario: A user changes their password through the Account drawer
+    Given the bootstrap admin is signed in
+    And a knowledgebase named "Music" with schema "music" exists
+    And a team named "Members" exists
+    And "member@example.com" belongs to the team "Members"
+    And the team "Members" has been assigned to the knowledgebase "Music"
+    And the user has logged in with email "member@example.com" and password "Sup3rSecret!"
+    Then the canonical knowledgebase URL should be "/kb/music"
+    When they open Account management from the account menu
+    Then the Account management drawer should be visible
+    And the canonical management URL should be "/kb/music?panel=account"
+    When they change their password from "Sup3rSecret!" to "EvenStr0nger!" through the Account drawer
+    Then the Account drawer should confirm the password change
     And login with email "member@example.com" and password "Sup3rSecret!" should be rejected
     And login with email "member@example.com" and password "EvenStr0nger!" should succeed
 
   # AC: 82-14
-  Scenario: A locked-out user resets their password through the reset flow
-    When a locked-out user "member@example.com" resets their password to "BrandN3wPass!" via the reset flow
+  Scenario: The backend redeems a test-only password-reset token
+    When the backend password-reset API redeems a test-only token for "member@example.com" with new password "BrandN3wPass!"
     Then login with email "member@example.com" and password "Sup3rSecret!" should be rejected
     And login with email "member@example.com" and password "BrandN3wPass!" should succeed

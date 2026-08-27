@@ -1,42 +1,44 @@
 @collaboration @serial
 Feature: Real-time Collaboration
 
-  As a team member
+  As a knowledgebase collaborator
   I want to see changes from other users in real-time
-  So that we can collaborate on the knowledge graph together
+  So that distinct signed-in users share one knowledgebase graph
 
   Background:
-    Given "Alice" is viewing the knowledge graph
-    And "Bob" is viewing the knowledge graph
+    Given the users registry has been reset to the bootstrap admin
+    And a registered user "alice@example.com" named "Alice" with password "alice-pass-123"
+    And a registered user "bob@example.com" named "Bob" with password "bob-pass-123"
+    And a knowledgebase named "Music" with schema "music" exists
+    And a team named "Curators" exists
+    And "alice@example.com" belongs to the team "Curators"
+    And "bob@example.com" belongs to the team "Curators"
+    And the team "Curators" has been assigned to the knowledgebase "Music"
+    And "Alice" is signed in as "alice@example.com" and viewing knowledgebase "Music" as team "Curators"
+    And "Bob" is signed in as "bob@example.com" and viewing knowledgebase "Music" as team "Curators"
 
   @critical @sync
   Scenario: Entity edits sync between users
     When "Alice" selects the node titled "Luna Rivers"
-    And "Alice" waits for the Y.js sync
-    And "Alice" changes the birth year to "1985" for node "Luna Rivers"
+    And "Alice" changes the birth year for "Luna Rivers" to "1985" through the detail panel
     Then "Bob" should see birth year "1985" for node "Luna Rivers" within 2 seconds
 
   @critical @sync
   Scenario: Node drag position syncs between users
     When "Alice" drags node "Luna Rivers" by 200, 100 pixels
-    And "Alice" waits for the Y.js sync
     Then "Bob" should see node "Luna Rivers" position changed within 2 seconds
 
   @sync
   Scenario: Multiple edits sync correctly
-    When "Alice" changes the title for node "Luna Rivers" to "Luna Updated"
-    And "Alice" waits for the Y.js sync
-    And "Bob" changes the title for node "Max Thunder" to "Max Updated"
-    And both users wait for sync
+    When "Alice" renames node "Luna Rivers" to "Luna Updated" through the graph UI
+    And "Bob" renames node "Max Thunder" to "Max Updated" through the graph UI
     Then "Alice" should see node "Max Thunder" with title "Max Updated"
     And "Bob" should see node "Luna Rivers" with title "Luna Updated"
 
   @connection
   Scenario: User reconnects after disconnection
-  Given "Alice" is connected to Y.js
-  And "Bob" is viewing the knowledge graph
-  When "Alice" loses connection briefly
-  And "Bob" changes the title for node "Luna Rivers" to "Luna Reconnect Test"
-  And "Bob" waits for the Y.js sync
-  And "Alice" reconnects
-  Then "Alice" should see node "Luna Rivers" with title "Luna Reconnect Test" within 5 seconds
+    Given "Alice" is connected to Y.js room "kb-music"
+    When "Alice" loses connection briefly
+    And "Bob" renames node "Luna Rivers" to "Luna Reconnect Test" through the graph UI
+    And "Alice" reconnects
+    Then "Alice" should see node "Luna Rivers" with title "Luna Reconnect Test" within 5 seconds

@@ -8,7 +8,7 @@ import { getYjsEntityByLabel, waitForYjsEntityByLabel } from '../support/yjs-hel
  * Step definitions for story 031 — Back-Navigation via Client-Side Routing.
  *
  * The CCN (currently central node) lives in the URL as
- * `/team/:slug/node/:conceptUuid`; clearing it navigates to `/team/:slug`.
+ * `/kb/:slug/node/:conceptUuid`; clearing it navigates to `/kb/:slug`.
  * These steps drive node focus, browser Back/Forward, deep links, and assert
  * both the URL and the resulting CCN.
  */
@@ -19,12 +19,12 @@ const POLL = { timeout: 15_000 } as const;
 // across scenarios (a new graphPage is created per test by the fixture).
 const renamedNodes = new WeakMap<GraphPage, { id: string; label: string }>();
 
-function teamRootPath(teamSlug: string): string {
-  return `/team/${encodeURIComponent(teamSlug)}`;
+function knowledgebaseRootPath(kbSlug: string): string {
+  return `/kb/${encodeURIComponent(kbSlug)}`;
 }
 
-function nodePath(teamSlug: string, conceptUuid: string): string {
-  return `/team/${encodeURIComponent(teamSlug)}/node/${encodeURIComponent(conceptUuid)}`;
+function nodePath(kbSlug: string, conceptUuid: string): string {
+  return `/kb/${encodeURIComponent(kbSlug)}/node/${encodeURIComponent(conceptUuid)}`;
 }
 
 async function uuidForLabel(page: Page, label: string): Promise<string> {
@@ -59,7 +59,7 @@ When('I focus the node titled {string}', async ({ graphPage, page }, title: stri
   // CCN activation is intentionally delayed (~250ms) and the URL push follows;
   // poll both so the assertion is not racing the selection timer.
   await expect.poll(() => graphPage.getCcnNodeId(), POLL).toBe(uuid);
-  await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(nodePath(graphPage.teamSlug, uuid));
+  await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(nodePath(graphPage.kbSlug, uuid));
   // Let the focus animation settle. The route param (useParams) only flushes on
   // the renders the animation triggers; without this wait a very fast Back can
   // race that flush and become a no-op. A real user never clicks Back mid-focus.
@@ -67,11 +67,18 @@ When('I focus the node titled {string}', async ({ graphPage, page }, title: stri
 });
 
 When('I press the browser back button', async ({ page }) => {
-  await page.goBack({ waitUntil: 'commit' }).catch(() => {});
+  const response = await page.goBack({ waitUntil: 'commit' });
+  if (response === null && new URL(page.url()).pathname === '/') {
+    throw new Error('Browser Back did not produce an application history entry.');
+  }
 });
 
 When('I press the browser forward button', async ({ page }) => {
-  await page.goForward({ waitUntil: 'commit' }).catch(() => {});
+  const before = page.url();
+  await page.goForward({ waitUntil: 'commit' });
+  if (page.url() === before) {
+    throw new Error('Browser Forward did not advance application history.');
+  }
 });
 
 When('I clear the central node by clicking empty canvas', async ({ graphPage }) => {
@@ -117,15 +124,21 @@ When('I choose to switch knowledgebase', async ({ page }) => {
 
 When('I open the deep link for node {string}', async ({ graphPage, page }, title: string) => {
   const uuid = await uuidForLabel(page, title);
-  await page.goto(nodePath(graphPage.teamSlug, uuid));
-  await graphPage.authenticateIfNeeded('E2E User', graphPage.teamSlug);
-  await graphPage.waitForGraphLoaded();
+  await page.evaluate((path) => {
+    window.history.pushState({}, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, nodePath(graphPage.kbSlug, uuid));
+  await expect.poll(() => graphPage.getCcnNodeId(), POLL).toBe(uuid);
 });
 
 When('I open a deep link for a non-existent node', async ({ graphPage, page }) => {
-  await page.goto(nodePath(graphPage.teamSlug, randomUUID()));
-  await graphPage.authenticateIfNeeded('E2E User', graphPage.teamSlug);
-  await graphPage.waitForGraphLoaded();
+  const path = nodePath(graphPage.kbSlug, randomUUID());
+  await page.evaluate((nextPath) => {
+    window.history.pushState({}, '', nextPath);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+  await expect.poll(() => new URL(page.url()).pathname, POLL)
+    .toBe(knowledgebaseRootPath(graphPage.kbSlug));
 });
 
 When('I rename node {string} to {string}', async ({ graphPage, page }, current: string, next: string) => {
@@ -149,12 +162,27 @@ When('I rename node {string} to {string}', async ({ graphPage, page }, current: 
 
 Then('the URL should reference the node titled {string}', async ({ graphPage, page }, title: string) => {
   const uuid = await uuidForLabel(page, title);
-  await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(nodePath(graphPage.teamSlug, uuid));
+  await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(nodePath(graphPage.kbSlug, uuid));
 });
 
-Then('the URL should be the team root', async ({ graphPage, page }) => {
-  await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(teamRootPath(graphPage.teamSlug));
-});
+Then(
+  'the URL should match the canonical route {string} for node {string}',
+  async ({ graphPage, page }, routeTemplate: string, title: string) => {
+    expect(routeTemplate).toBe('/kb/:slug/node/:conceptUuid');
+    const uuid = await uuidForLabel(page, title);
+    await expect.poll(() => new URL(page.url()).pathname, POLL)
+      .toBe(nodePath(graphPage.kbSlug, uuid));
+  },
+);
+
+Then(
+  'the URL should match the canonical knowledgebase root route {string}',
+  async ({ graphPage, page }, routeTemplate: string) => {
+    expect(routeTemplate).toBe('/kb/:slug');
+    await expect.poll(() => new URL(page.url()).pathname, POLL)
+      .toBe(knowledgebaseRootPath(graphPage.kbSlug));
+  },
+);
 
 Then('node {string} is the current central node', async ({ graphPage, page }, title: string) => {
   const uuid = await uuidForLabel(page, title);
@@ -163,12 +191,20 @@ Then('node {string} is the current central node', async ({ graphPage, page }, ti
 
 Then('no node is the current central node', async ({ graphPage }) => {
   await expect.poll(() => graphPage.isDetailPanelVisible(), POLL).toBe(false);
-  await expect.poll(() => new URL(graphPage.page.url()).pathname, POLL).toBe(teamRootPath(graphPage.teamSlug));
+  await expect.poll(() => new URL(graphPage.page.url()).pathname, POLL)
+    .toBe(knowledgebaseRootPath(graphPage.kbSlug));
 });
 
-Then('no application error is shown', async ({ page }) => {
+Then('no application error is shown', async ({ graphPage, page }) => {
   await expect(page.getByTestId('collaboration-error-state')).toHaveCount(0);
+  await expect(page.getByTestId('session-expired-dialog')).toHaveCount(0);
   await expect(page.locator('.react-flow')).toBeVisible();
+  const consoleErrors = (graphPage as unknown as { consoleErrors?: string[] }).consoleErrors ?? [];
+  const significantErrors = consoleErrors.filter(
+    (message) => !message.includes('ResizeObserver')
+      && !message.includes('Failed to load resource'),
+  );
+  expect(significantErrors).toHaveLength(0);
 });
 
 Then('the graph should not contain node {string}', async ({ page }, title: string) => {

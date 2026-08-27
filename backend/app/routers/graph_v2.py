@@ -13,7 +13,7 @@ from app.services.knowledgebase import knowledgebase_service
 from app.services.team_registry import team_registry_service
 from app.services.typedb import typedb_service
 from app.services.user_registry import UserRecord
-from app.utils.deps import get_current_user
+from app.utils.deps import get_current_user, require_hocuspocus_service
 
 
 router = APIRouter()
@@ -163,6 +163,44 @@ def get_kb_graph_service(
     return GraphService(context.db, context.schema_name)
 
 
+def get_internal_kb_db(
+    kb_slug: str,
+    _service: None = Depends(require_hocuspocus_service),
+):
+    """Open a KB database for the trusted Hocuspocus persistence service."""
+
+    kb = knowledgebase_service.get_kb_by_slug(kb_slug)
+    if kb is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Knowledgebase '{kb_slug}' was not found.",
+        )
+
+    try:
+        db_name = typedb_service.ensure_database(kb.slug)
+        address = f"{typedb_service.config.host}:{typedb_service.config.port}"
+        with Database(address=address, database=db_name) as db:
+            register_schema(db, kb.schema_name)
+            yield TeamDatabaseContext(
+                team_slug=kb.slug,
+                schema_name=kb.schema_name,
+                db=db,
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"TypeDB is unavailable for knowledgebase '{kb_slug}': {exc}",
+        ) from exc
+
+
+def get_internal_kb_graph_service(
+    context: TeamDatabaseContext = Depends(get_internal_kb_db),
+) -> GraphService:
+    return GraphService(context.db, context.schema_name)
+
+
 def _validation_error(exc: Exception) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -177,7 +215,6 @@ def _typedb_error(exc: Exception) -> HTTPException:
     )
 
 
-@router.post("/teams/{team_slug}/concepts")
 async def create_concept(
     team_slug: str,
     body: ConceptCreate,
@@ -202,7 +239,6 @@ async def create_concept(
         raise _typedb_error(exc) from exc
 
 
-@router.get("/teams/{team_slug}/concepts")
 async def list_concepts(
     team_slug: str,
     service: GraphService = Depends(get_graph_service),
@@ -215,7 +251,6 @@ async def list_concepts(
         raise _typedb_error(exc) from exc
 
 
-@router.get("/teams/{team_slug}/concepts/{concept_uuid}")
 async def get_concept(
     team_slug: str,
     concept_uuid: str,
@@ -237,7 +272,6 @@ async def get_concept(
     return concept
 
 
-@router.patch("/teams/{team_slug}/concepts/{concept_uuid}")
 async def update_concept(
     team_slug: str,
     concept_uuid: str,
@@ -265,7 +299,6 @@ async def update_concept(
     return concept
 
 
-@router.delete("/teams/{team_slug}/concepts/{concept_uuid}")
 async def delete_concept(
     team_slug: str,
     concept_uuid: str,
@@ -287,7 +320,6 @@ async def delete_concept(
     return {"status": "ok", "concept_uuid": concept_uuid}
 
 
-@router.post("/teams/{team_slug}/arrows")
 async def create_arrow(
     team_slug: str,
     body: ArrowCreate,
@@ -316,7 +348,6 @@ async def create_arrow(
         raise _typedb_error(exc) from exc
 
 
-@router.get("/teams/{team_slug}/arrows")
 async def list_arrows(
     team_slug: str,
     service: GraphService = Depends(get_graph_service),
@@ -329,7 +360,6 @@ async def list_arrows(
         raise _typedb_error(exc) from exc
 
 
-@router.delete("/teams/{team_slug}/arrows/{arrow_uuid}")
 async def delete_arrow(
     team_slug: str,
     arrow_uuid: str,
@@ -354,7 +384,6 @@ async def delete_arrow(
 # ── Wiki Content Endpoints ───────────────────────────────────────
 
 
-@router.get("/teams/{team_slug}/concepts/{concept_uuid}/wiki")
 async def get_wiki(
     team_slug: str,
     concept_uuid: str,
@@ -376,7 +405,6 @@ async def get_wiki(
     return {"wiki_content": wiki_content}
 
 
-@router.put("/teams/{team_slug}/concepts/{concept_uuid}/wiki")
 async def update_wiki(
     team_slug: str,
     concept_uuid: str,
@@ -399,7 +427,6 @@ async def update_wiki(
     return {"status": "ok", "concept_uuid": concept_uuid}
 
 
-@router.post("/teams/{team_slug}/wiki/bulk")
 async def bulk_update_wiki(
     team_slug: str,
     body: WikiBulkRequest,
@@ -423,7 +450,6 @@ async def bulk_update_wiki(
 # ── Full Graph Endpoints ─────────────────────────────────────────
 
 
-@router.get("/teams/{team_slug}/graph")
 async def get_full_graph(
     team_slug: str,
     service: GraphService = Depends(get_graph_service),
@@ -461,7 +487,86 @@ async def get_kb_full_graph(
         raise _typedb_error(exc) from exc
 
 
-@router.post("/teams/{team_slug}/graph")
+@router.get("/knowledgebases/{kb_slug}/concepts/{concept_uuid}/wiki")
+async def get_kb_wiki(
+    kb_slug: str,
+    concept_uuid: str,
+    service: GraphService = Depends(get_kb_graph_service),
+):
+    """Read wiki content through the same user-authorized KB boundary."""
+
+    try:
+        wiki_content = service.get_wiki_content(concept_uuid)
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+    if wiki_content is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Concept '{concept_uuid}' was not found",
+        )
+    return {"wiki_content": wiki_content}
+
+
+@router.get("/internal/knowledgebases/{kb_slug}/graph")
+async def get_internal_kb_full_graph(
+    kb_slug: str,
+    service: GraphService = Depends(get_internal_kb_graph_service),
+):
+    try:
+        return service.get_full_graph()
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.post("/internal/knowledgebases/{kb_slug}/graph")
+async def upsert_internal_kb_full_graph(
+    kb_slug: str,
+    body: BulkGraphRequest,
+    service: GraphService = Depends(get_internal_kb_graph_service),
+):
+    try:
+        return service.upsert_full_graph(body.concepts, body.arrows)
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise _validation_error(exc) from exc
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.get("/internal/knowledgebases/{kb_slug}/concepts/{concept_uuid}/wiki")
+async def get_internal_kb_wiki(
+    kb_slug: str,
+    concept_uuid: str,
+    service: GraphService = Depends(get_internal_kb_graph_service),
+):
+    try:
+        wiki_content = service.get_wiki_content(concept_uuid)
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+    if wiki_content is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Concept '{concept_uuid}' was not found",
+        )
+    return {"wiki_content": wiki_content}
+
+
+@router.post("/internal/knowledgebases/{kb_slug}/wiki/bulk")
+async def bulk_update_internal_kb_wiki(
+    kb_slug: str,
+    body: WikiBulkRequest,
+    service: GraphService = Depends(get_internal_kb_graph_service),
+):
+    try:
+        updated = service.bulk_update_wiki_content(
+            [entry.model_dump() for entry in body.wikis]
+        )
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+    return {"status": "ok", "updated": updated}
+
+
 async def upsert_full_graph(
     team_slug: str,
     body: BulkGraphRequest,

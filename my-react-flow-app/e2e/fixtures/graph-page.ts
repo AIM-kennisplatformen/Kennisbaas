@@ -1,6 +1,5 @@
 import { Page, Locator, expect } from '@playwright/test';
-import { randomUUID } from 'crypto';
-import { loginStage1IfNeeded } from '../support/auth-helpers';
+import type { WorkspaceEntry } from '../support/test-workspace';
 
 /**
  * Page Object for the React Flow knowledge graph.
@@ -20,17 +19,15 @@ export class GraphPage {
   readonly graphCanvas: Locator;
   readonly detailPanel: Locator;
 
-  // Unique per-instance team room. Using a fresh UUID room (instead of the
-  // shared "default" room) ensures every single-client scenario gets a freshly
-  // *seeded* workspace: the auto-layout runs (so nodes get distinct positions),
-  // and no debris from earlier runs — stray "????" nodes/edges left by a failed
-  // drag — leaks in to pollute later scenarios. This mirrors the per-test
-  // isolation already used by createUserSession() for collaboration scenarios.
-  readonly teamSlug: string;
+  kbSlug = '';
+  kbId = '';
+  teamId = '';
+  teamName = '';
+  userToken = '';
+  kbToken = '';
 
   constructor(page: Page) {
     this.page = page;
-    this.teamSlug = randomUUID();
 
     // React Flow renders inside a div with class "react-flow"
     this.graphCanvas = page.locator('.react-flow');
@@ -42,44 +39,23 @@ export class GraphPage {
   /**
    * Navigate to the app and wait for the graph to load.
    */
-  async goto(): Promise<void> {
-    await this.page.goto(`/team/${encodeURIComponent(this.teamSlug)}`);
-    await this.authenticateIfNeeded('E2E User', this.teamSlug);
+  async goto(entry?: WorkspaceEntry): Promise<void> {
+    if (entry) {
+      this.setWorkspace(entry);
+    }
+    if (!this.kbSlug) {
+      throw new Error('GraphPage has no provisioned knowledgebase workspace.');
+    }
+    await this.page.goto(`/kb/${encodeURIComponent(this.kbSlug)}`);
   }
 
-  async authenticateIfNeeded(displayName: string, teamName: string, schemaName = 'music'): Promise<void> {
-    await this.page.waitForLoadState('domcontentloaded');
-
-    // Issue #82: a real email/password login (Stage 1) now gates the app. If the
-    // login screen is showing, sign in as the bootstrap admin first, then the
-    // team-entry screen (Stage 2) appears.
-    await this.loginIfNeeded();
-
-    const authScreen = this.page.getByTestId('auth-screen');
-    const authVisible = await authScreen.isVisible().catch(() => false);
-    if (!authVisible) {
-      return;
-    }
-
-    await authScreen.waitFor({ state: 'visible' });
-    await this.page.getByTestId('auth-name-input').fill(displayName);
-    await this.page.getByTestId('auth-team-input').fill(teamName);
-
-    // Select a schema (required when the team doesn't exist yet on a fresh DB)
-    if (schemaName) {
-      await this.page.getByTestId('auth-schema-input').selectOption(schemaName);
-    }
-
-    await this.page.getByTestId('auth-submit-button').click();
-  }
-
-  /**
-   * Sign in with the bootstrap admin credentials if the Stage-1 login screen is
-   * visible (issue #82). No-op when already authenticated. Delegates to the
-   * shared helper in support/auth-helpers.
-   */
-  async loginIfNeeded(): Promise<void> {
-    await loginStage1IfNeeded(this.page);
+  setWorkspace(entry: WorkspaceEntry): void {
+    this.kbSlug = entry.knowledgebase.slug;
+    this.kbId = entry.knowledgebase.kbId;
+    this.teamId = entry.team?.teamId || '';
+    this.teamName = entry.team?.name || 'Administrator access';
+    this.userToken = entry.userToken;
+    this.kbToken = entry.kbToken;
   }
 
   /**
@@ -87,11 +63,38 @@ export class GraphPage {
    * This checks for the presence of nodes in the React Flow canvas.
    */
   async waitForGraphLoaded(): Promise<void> {
-    // Wait for React Flow to be mounted
-    await this.graphCanvas.waitFor({ state: 'visible' });
+    try {
+      await this.graphCanvas.waitFor({ state: 'visible', timeout: 15000 });
+    } catch (error) {
+      const diagnostics = await this.entryDiagnostics();
+      throw new Error(
+        `Knowledgebase graph did not become visible. ${JSON.stringify(diagnostics)}`,
+        { cause: error },
+      );
+    }
 
     // Wait for at least one node to appear
     await this.page.locator('.react-flow__node').first().waitFor({ state: 'visible' });
+  }
+
+  async entryDiagnostics(): Promise<Record<string, unknown>> {
+    return this.page.evaluate((kbSlug) => ({
+      url: window.location.href,
+      kbSlug,
+      hasUserToken: Boolean(window.localStorage.getItem('kg.auth.userToken')),
+      hasKbToken: Boolean(window.sessionStorage.getItem('kg.auth.token')),
+      shell: {
+        login: Boolean(document.querySelector('[data-testid="login-screen"]')),
+        chooser: Boolean(document.querySelector('[data-testid="kb-team-chooser"]')),
+        loading: Boolean(document.querySelector('[data-testid="collaboration-loading"]')),
+        collaborationError: document.querySelector('[data-testid="collaboration-error"]')?.textContent || '',
+        reactFlow: Boolean(document.querySelector('.react-flow')),
+      },
+      collaboration: {
+        hasProvider: Boolean((window as typeof window & { yjsProvider?: unknown }).yjsProvider),
+        hasYdoc: Boolean((window as typeof window & { ydoc?: unknown }).ydoc),
+      },
+    }), this.kbSlug);
   }
 
   /**

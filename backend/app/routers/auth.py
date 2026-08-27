@@ -5,18 +5,12 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
-from type_bridge import Database
 
 from app.config import get_settings
-from app.models.registry import register_schema
 from app.services.dev_seed import ensure_demo_teams_and_knowledgebases
 from app.services.email import EmailDeliveryError, email_service
-from app.services.knowledgebase import (
-    KnowledgebaseNotFoundError,
-    TeamNotFoundError,
-    knowledgebase_service,
-)
-from app.services.team_registry import team_registry_service
+from app.services.knowledgebase import knowledgebase_service
+from app.services.team_membership import team_membership_service
 from app.services.typedb import typedb_service
 from app.services.user_registry import (
     UserNotFoundError,
@@ -25,17 +19,14 @@ from app.services.user_registry import (
 )
 from app.utils.auth import (
     TokenValidationError,
-    create_access_token,
     create_invite_token,
     create_kb_access_token,
     create_password_reset_token,
     create_user_access_token,
-    decode_access_token,
     decode_invite_token,
     decode_kb_access_token,
     decode_password_reset_token,
     normalize_team_slug,
-    normalize_username,
 )
 from app.utils.deps import get_current_user
 
@@ -312,27 +303,6 @@ async def accept_invite(payload: AcceptInviteRequest) -> dict[str, bool]:
     return await run_in_threadpool(_accept)
 
 
-# ── Team / document login (legacy lightweight path) ──────────────
-#
-# The team-entry screen and the Hocuspocus collaboration server use these
-# endpoints to obtain and verify a team/document token. This is the existing
-# lightweight flow; issue #82 adds the email/password identity layer in front of
-# it (team selection / membership is tracked separately in #44).
-
-
-class TeamLoginRequest(BaseModel):
-    username: str
-    team_slug: str
-    schema_name: str | None = None
-
-
-class TeamLoginResponse(BaseModel):
-    token: str
-    username: str
-    team_slug: str
-    schema_name: str
-
-
 class VerifyRequest(BaseModel):
     token: str
     document_name: str | None = None
@@ -342,8 +312,6 @@ class VerifyResponse(BaseModel):
     username: str
     team_slug: str
     schema_name: str
-    # KB rooms (issue #44) also carry the knowledgebase slug and the entering
-    # team; these stay None/echoes for legacy team rooms.
     kb_slug: str | None = None
     team_id: str | None = None
     is_admin_context: bool = False
@@ -355,8 +323,7 @@ def _extract_slug_from_document_name(
     """Return the normalized slug from a ``{prefix}<slug>`` room/document name.
 
     Returns ``None`` when the name is missing, does not carry the given prefix,
-    or normalizes to empty. Shared by the legacy ``team-`` and the KB ``kb-``
-    room-name parsing so the two cannot drift.
+    or normalizes to empty.
     """
 
     if document_name is None or not document_name.startswith(prefix):
@@ -366,68 +333,8 @@ def _extract_slug_from_document_name(
     return extracted or None
 
 
-def _extract_team_slug_from_document_name(document_name: str | None) -> str | None:
-    return _extract_slug_from_document_name(document_name, "team-")
-
-
 def _extract_kb_slug_from_document_name(document_name: str | None) -> str | None:
     return _extract_slug_from_document_name(document_name, "kb-")
-
-
-def validate_team_login_request(payload: TeamLoginRequest) -> tuple[str, str, str | None]:
-    username = normalize_username(payload.username)
-    team_slug = normalize_team_slug(payload.team_slug)
-
-    if not username:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Display name is required.",
-        )
-
-    if not team_slug:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Team is required.",
-        )
-
-    return username, team_slug, payload.schema_name
-
-
-@router.post("/team-login", response_model=TeamLoginResponse)
-def team_login(payload: TeamLoginRequest):
-    username, team_slug, schema_name = validate_team_login_request(payload)
-
-    try:
-        team = team_registry_service.ensure_team(team_slug, schema_name)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
-        ) from exc
-
-    try:
-        db_name = typedb_service.ensure_database(team.team_slug)
-        address = f"{typedb_service.config.host}:{typedb_service.config.port}"
-        with Database(address=address, database=db_name) as db:
-            register_schema(db, team.schema_name)
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"TypeDB is unavailable for team '{team.team_slug}': {exc}",
-        ) from exc
-
-    token = create_access_token(
-        username=username,
-        team_slug=team.team_slug,
-        schema_name=team.schema_name,
-    )
-
-    return TeamLoginResponse(
-        token=token,
-        username=username,
-        team_slug=team.team_slug,
-        schema_name=team.schema_name,
-    )
 
 
 # ── Knowledgebase entry (issue #44 / story 036) ──────────────────
@@ -582,12 +489,29 @@ def _verify_kb_token(payload: VerifyRequest) -> VerifyResponse:
         )
 
     is_admin_context = bool(claims["is_admin_context"]) and bool(claims["is_admin"])
-    if not is_admin_context:
-        # Re-verify membership → assignment (the assignment may have been
-        # revoked after the token was issued).
-        if not knowledgebase_service.user_can_access_kb(
-            str(claims["user_id"]), kb.kb_id
-        ):
+    current_user = user_registry_service.get_user_by_id(str(claims["user_id"]))
+    if current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Your account no longer exists.",
+            headers={"X-Auth-Error-Code": "USER_NOT_FOUND"},
+        )
+
+    if is_admin_context:
+        if not current_user.is_admin:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Administrator access is no longer available.",
+                headers={"X-Auth-Error-Code": "ADMIN_ACCESS_REVOKED"},
+            )
+    else:
+        # Re-verify the exact team context. Access through a different team
+        # must not keep a token valid after this membership is revoked.
+        team_id = str(claims.get("team_id") or "")
+        eligible = knowledgebase_service.eligible_teams_for_user_in_kb(
+            current_user.user_id, kb.kb_id
+        )
+        if not team_id or team_id not in {team.team_id for team in eligible}:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="You no longer have access to this knowledgebase.",
@@ -609,57 +533,15 @@ def _verify_kb_token(payload: VerifyRequest) -> VerifyResponse:
 
 
 def _verify_token(payload: VerifyRequest) -> VerifyResponse:
-    """Synchronous verification body.
+    """Verify canonical KB room tokens; legacy team rooms are rejected."""
 
-    Decoding the JWT and reading the team registry (a small on-disk JSON file)
-    are blocking operations, so this runs in a worker thread (see ``verify``)
-    to keep the event loop free for concurrent requests.
-
-    KB rooms (``kb-<slug>``, issue #44) are verified via the KB token path;
-    legacy team rooms (``team-<slug>``) keep the original behaviour.
-    """
-
-    if _extract_kb_slug_from_document_name(payload.document_name) is not None:
-        return _verify_kb_token(payload)
-
-    try:
-        claims = decode_access_token(payload.token)
-    except TokenValidationError as exc:
+    if _extract_kb_slug_from_document_name(payload.document_name) is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=exc.detail,
-            headers={"X-Auth-Error-Code": exc.code},
-        ) from exc
-
-    try:
-        team = team_registry_service.require_team(claims["team_slug"])
-    except LookupError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=str(exc),
-            headers={"X-Auth-Error-Code": "TEAM_NOT_FOUND"},
-        ) from exc
-
-    if team.schema_name != claims["schema_name"]:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token schema does not match the configured team schema.",
-            headers={"X-Auth-Error-Code": "TEAM_SCHEMA_MISMATCH"},
+            detail="Only knowledgebase rooms are supported.",
+            headers={"X-Auth-Error-Code": "LEGACY_ROOM_UNSUPPORTED"},
         )
-
-    document_team_slug = _extract_team_slug_from_document_name(payload.document_name)
-    if payload.document_name is not None and document_team_slug != claims["team_slug"]:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Document access is not authorized for this team.",
-            headers={"X-Auth-Error-Code": "TEAM_DOCUMENT_MISMATCH"},
-        )
-
-    return VerifyResponse(
-        username=claims["username"],
-        team_slug=claims["team_slug"],
-        schema_name=claims["schema_name"],
-    )
+    return _verify_kb_token(payload)
 
 
 @router.post("/verify", response_model=VerifyResponse)
@@ -676,7 +558,7 @@ async def verify(payload: VerifyRequest) -> VerifyResponse:
 
 @router.post("/test-reset")
 async def test_reset():
-    """Reset the users registry to the bootstrap admin only.
+    """Reset the registry and test-created KB databases.
 
     Guarded by ``Settings.allow_test_reset`` — returns 404 unless explicitly
     enabled (only the E2E stack sets ``ALLOW_TEST_RESET=true``). Never enable in
@@ -688,7 +570,32 @@ async def test_reset():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
     def _reset() -> dict[str, bool]:
+        # Stop loaded collaboration documents from persisting against databases
+        # while the E2E workspace is being reset.
+        import urllib.error
+        import urllib.request
+
+        unload_url = f"{settings.hocuspocus_control_url.rstrip('/')}/test-unload-all"
+        try:
+            request = urllib.request.Request(
+                unload_url,
+                method="POST",
+                data=b"",
+                headers={
+                    "Authorization": f"Bearer {settings.hocuspocus_service_token}"
+                },
+            )
+            with urllib.request.urlopen(request, timeout=5) as response:  # noqa: S310
+                response.read()
+        except (urllib.error.URLError, OSError, ValueError):
+            pass
+        team_membership_service.mark_registry_stale()
+        knowledgebase_service.mark_registry_stale()
         user_registry_service.reset_to_bootstrap_admin()
+        typedb_service.drop_databases_with_prefix_except(
+            settings.typedb_database_prefix,
+            {settings.registry_database_name},
+        )
         return {"reset": True}
 
     return await run_in_threadpool(_reset)

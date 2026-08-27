@@ -6,7 +6,7 @@ Feature: Node Dragging
   So that I can organize the graph for better visualization
 
   Background:
-    Given I am on the knowledge graph
+    Given I am authenticated and authorized for a unique music knowledgebase
     And the graph has loaded
     And Y.js has entities loaded
 

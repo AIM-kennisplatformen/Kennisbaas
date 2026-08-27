@@ -15,6 +15,7 @@ from app.services.user_registry import (
     UserRecord,
     user_registry_service,
 )
+from app.services.team_membership import team_membership_service
 from app.utils.auth import create_invite_token
 from app.utils.deps import require_admin
 
@@ -188,6 +189,7 @@ async def delete_user(
 
     def _delete() -> None:
         try:
+            team_membership_service.remove_user_relations(user_id)
             user_registry_service.delete_user(user_id)
         except LastAdminError as exc:
             raise HTTPException(

@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     # deleted so its live Y.js room is evicted alongside its TypeDB database
     # (AC-7). Defaults to the in-cluster service name used by docker-compose.
     hocuspocus_control_url: str = "http://hocuspocus:1235"
+    # Shared only by the backend and Hocuspocus for internal graph/schema/wiki
+    # persistence calls. Override this value in every deployed environment.
+    hocuspocus_service_token: str = "dev-hocuspocus-service-token"
 
     # First-admin bootstrap (AC-7). When the registry is empty on startup, an
     # admin account is created from these credentials. Document overriding them

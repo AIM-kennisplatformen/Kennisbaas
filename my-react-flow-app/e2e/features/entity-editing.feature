@@ -6,7 +6,7 @@ Feature: Y.js entity storage
   So that collaborative editing will work correctly
 
   Background:
-    Given I am on the knowledge graph
+    Given I am authenticated and authorized for a unique music knowledgebase
     And the graph has loaded
 
   @smoke

@@ -17,7 +17,7 @@ import { authedFetch, authedJson } from '../utils/apiClient';
  * by the route in App.jsx; the backend independently enforces admin on every
  * /admin/users call (AC-16).
  */
-export function AdminUsersPage({ onClose }) {
+export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelectUser }) {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -25,8 +25,11 @@ export function AdminUsersPage({ onClose }) {
   const [createEmail, setCreateEmail] = useState('');
   const [createName, setCreateName] = useState('');
   const [createPassword, setCreatePassword] = useState('');
+  const [createWithPassword, setCreateWithPassword] = useState(false);
   const [createIsAdmin, setCreateIsAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState('');
+  const [selectedUserId, setSelectedUserId] = useState(initialSelectedUserId);
   // The user pending deletion confirmation (null = no confirm dialog open).
   const [deleteTarget, setDeleteTarget] = useState(null);
 
@@ -35,7 +38,6 @@ export function AdminUsersPage({ onClose }) {
     try {
       const data = await authedJson('/admin/users');
       setUsers(Array.isArray(data) ? data : []);
-      setError('');
     } catch (err) {
       setError(err.message || 'Failed to load users.');
     } finally {
@@ -47,6 +49,16 @@ export function AdminUsersPage({ onClose }) {
     loadUsers();
   }, [loadUsers]);
 
+  useEffect(() => {
+    if (initialSelectedUserId) setSelectedUserId(initialSelectedUserId);
+  }, [initialSelectedUserId]);
+
+  const filteredUsers = users.filter((user) => {
+    const query = search.trim().toLowerCase();
+    return !query || user.email.toLowerCase().includes(query) || user.name.toLowerCase().includes(query);
+  });
+  const selectedUser = users.find((user) => user.user_id === selectedUserId) || null;
+
   const handleCreate = useCallback(async () => {
     setBusy(true);
     try {
@@ -57,6 +69,7 @@ export function AdminUsersPage({ onClose }) {
           name: createName,
           password: createPassword,
           is_admin: createIsAdmin,
+          invite: !createWithPassword,
         },
       });
       if (!response.ok) {
@@ -70,19 +83,33 @@ export function AdminUsersPage({ onClose }) {
           /* keep default */
         }
         setError(detail);
+        setCreateOpen(false);
         return;
       }
       setCreateOpen(false);
       setCreateEmail('');
       setCreateName('');
       setCreatePassword('');
+      setCreateWithPassword(false);
       setCreateIsAdmin(false);
       setError('');
       await loadUsers();
     } finally {
       setBusy(false);
     }
-  }, [createEmail, createName, createPassword, createIsAdmin, loadUsers]);
+  }, [createEmail, createName, createPassword, createIsAdmin, createWithPassword, loadUsers]);
+
+  const handleResendInvite = useCallback(async (user) => {
+    const response = await authedFetch(`/admin/users/${encodeURIComponent(user.user_id)}/invite`, {
+      method: 'POST',
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      setError(data?.detail || 'Could not resend the invitation.');
+      return;
+    }
+    setError('');
+  }, []);
 
   const handleToggleAdmin = useCallback(
     async (user) => {
@@ -147,7 +174,7 @@ export function AdminUsersPage({ onClose }) {
   }, [deleteTarget, loadUsers]);
 
   return (
-    <div className="min-h-screen bg-[#f3efe8] p-6" data-testid="admin-screen">
+    <div className="bg-[#f3efe8] p-6" data-testid="admin-screen">
       <div className="mx-auto max-w-3xl space-y-6">
         <div className="flex items-center justify-between">
           <div>
@@ -176,6 +203,24 @@ export function AdminUsersPage({ onClose }) {
           </div>
         ) : null}
 
+        <Input
+          type="search"
+          aria-label="Search users"
+          placeholder="Search by name or email"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+
+        {selectedUser ? (
+          <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-4" data-testid="admin-user-detail">
+            <div className="font-medium text-stone-800">{selectedUser.name}</div>
+            <div className="text-sm text-stone-500">{selectedUser.email}</div>
+            <div className="mt-2 text-xs uppercase tracking-wide text-stone-500">
+              {selectedUser.is_admin ? 'Administrator' : 'Member'}
+            </div>
+          </div>
+        ) : null}
+
         <div className="overflow-hidden rounded-xl border border-[#ddd5c8] bg-[#f7f3ed]">
           <table className="w-full text-left text-sm" data-testid="admin-users-table">
             <thead className="border-b border-[#ddd5c8] text-stone-500">
@@ -194,11 +239,15 @@ export function AdminUsersPage({ onClose }) {
                   </td>
                 </tr>
               ) : (
-                users.map((user) => (
+                filteredUsers.map((user) => (
                   <tr
                     key={user.user_id}
-                    className="border-b border-[#e6dfd3] last:border-0"
                     data-testid={`admin-user-row-${user.email}`}
+                    onClick={() => {
+                      setSelectedUserId(user.user_id);
+                      onSelectUser?.(user.user_id);
+                    }}
+                    className="cursor-pointer border-b border-[#e6dfd3] last:border-0 hover:bg-[#efe9df]"
                   >
                     <td className="px-4 py-3 text-stone-800">{user.email}</td>
                     <td className="px-4 py-3 text-stone-600">{user.name}</td>
@@ -224,6 +273,14 @@ export function AdminUsersPage({ onClose }) {
                           onClick={() => handleToggleAdmin(user)}
                         >
                           {user.is_admin ? 'Revoke admin' : 'Make admin'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          data-testid={`admin-resend-invite-${user.email}`}
+                          onClick={() => handleResendInvite(user)}
+                        >
+                          Resend invite
                         </Button>
                         <Button
                           size="sm"
@@ -261,6 +318,13 @@ export function AdminUsersPage({ onClose }) {
                 onChange={(event) => setCreateEmail(event.target.value)}
               />
             </div>
+            <label className="flex items-center gap-2 text-sm text-stone-600">
+              <Checkbox
+                checked={createWithPassword}
+                onCheckedChange={(checked) => setCreateWithPassword(checked === true)}
+              />
+              Set a temporary password instead of sending an invite
+            </label>
             <div className="space-y-2">
               <label className="text-sm font-medium text-stone-600" htmlFor="admin-create-name-input">
                 Name
@@ -272,7 +336,7 @@ export function AdminUsersPage({ onClose }) {
                 onChange={(event) => setCreateName(event.target.value)}
               />
             </div>
-            <div className="space-y-2">
+            {createWithPassword ? <div className="space-y-2">
               <label
                 className="text-sm font-medium text-stone-600"
                 htmlFor="admin-create-password-input"
@@ -286,7 +350,7 @@ export function AdminUsersPage({ onClose }) {
                 value={createPassword}
                 onChange={(event) => setCreatePassword(event.target.value)}
               />
-            </div>
+            </div> : null}
             <label className="flex items-center gap-2 text-sm text-stone-600">
               <Checkbox
                 data-testid="admin-create-admin-checkbox"
@@ -300,10 +364,10 @@ export function AdminUsersPage({ onClose }) {
             <Button
               type="button"
               data-testid="admin-create-submit"
-              disabled={busy}
+              disabled={busy || !createEmail.trim() || !createName.trim() || (createWithPassword && !createPassword)}
               onClick={handleCreate}
             >
-              {busy ? 'Creating…' : 'Create user'}
+              {busy ? 'Creating…' : createWithPassword ? 'Create user' : 'Send invitation'}
             </Button>
           </DialogFooter>
         </DialogContent>

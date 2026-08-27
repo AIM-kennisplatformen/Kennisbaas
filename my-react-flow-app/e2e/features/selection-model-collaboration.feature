@@ -10,8 +10,16 @@ Feature: Selection model collaboration
   # never written to Y.js; the resulting mutations (batch move/delete) do sync.
 
   Background:
-    Given "Alice" is viewing the knowledge graph
-    And "Bob" is viewing the knowledge graph
+    Given the users registry has been reset to the bootstrap admin
+    And a registered user "alice@example.com" named "Alice" with password "alice-pass-123"
+    And a registered user "bob@example.com" named "Bob" with password "bob-pass-123"
+    And a knowledgebase named "Music" with schema "music" exists
+    And a team named "Curators" exists
+    And "alice@example.com" belongs to the team "Curators"
+    And "bob@example.com" belongs to the team "Curators"
+    And the team "Curators" has been assigned to the knowledgebase "Music"
+    And "Alice" is signed in as "alice@example.com" and viewing knowledgebase "Music" as team "Curators"
+    And "Bob" is signed in as "bob@example.com" and viewing knowledgebase "Music" as team "Curators"
 
   @critical
   Scenario: Selection is local and never shown to collaborators
@@ -25,6 +33,5 @@ Feature: Selection model collaboration
     When "Alice" shift-selects the node titled "Luna Rivers"
     And "Alice" shift-selects the node titled "Rock"
     And "Alice" batch-drags the selection via node "Luna Rivers" by 160, 0 pixels
-    And "Alice" waits for the Y.js sync
     Then "Bob" should see node "Luna Rivers" has moved
     And "Bob" should see node "Rock" has moved

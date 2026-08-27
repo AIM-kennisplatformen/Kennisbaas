@@ -1,24 +1,15 @@
 import type { Page } from '@playwright/test';
 
-/**
- * Shared Stage-1 (email/password) auth helpers for the E2E suite (issue #82).
- *
- * A real login gates the whole app. Several feature areas (graph fixture,
- * authentication steps, team-isolation steps) need to get past that gate as the
- * bootstrap admin before exercising the Stage-2 team-entry screen. This module
- * is the single source of truth for that logic so it isn't copy-pasted.
- */
+/** Shared account-authentication helpers for chooser and management scenarios. */
 
 export const BOOTSTRAP_ADMIN_EMAIL =
   process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@example.com';
 export const BOOTSTRAP_ADMIN_PASSWORD =
   process.env.BOOTSTRAP_ADMIN_PASSWORD || 'change-me-admin';
 
-// Selectors that indicate the page has settled past any in-flight client-side
-// redirect: the login screen, the team-entry screen, the team selector, or the
-// graph canvas.
+// Current shell states that indicate client-side routing has settled.
 const SETTLED_SELECTOR =
-  '[data-testid="login-screen"], [data-testid="auth-screen"], [data-testid="team-selector"], .react-flow';
+  '[data-testid="login-screen"], [data-testid="kb-team-chooser"], [data-testid="collaboration-loading"], [data-testid="collaboration-error"], .react-flow';
 
 /**
  * Sign in with the bootstrap admin credentials if the Stage-1 login screen is

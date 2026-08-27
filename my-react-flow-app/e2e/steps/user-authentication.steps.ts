@@ -34,17 +34,22 @@ async function backendRequest() {
 }
 
 export async function resetUsersRegistry(): Promise<void> {
-  const request = await backendRequest();
-  try {
-    const response = await request.post(`${BACKEND_URL}/auth/test-reset`);
-    if (response.status() !== 200 && response.status() !== 204) {
-      throw new Error(
-        `Failed to reset users registry: ${response.status()} ${await response.text()}`,
-      );
+  let lastError = 'unknown reset error';
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const request = await backendRequest();
+    try {
+      const response = await request.post(`${BACKEND_URL}/auth/test-reset`);
+      if (response.status() === 200 || response.status() === 204) {
+        return;
+      }
+      lastError = `${response.status()} ${await response.text()}`;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    } finally {
+      await request.dispose();
     }
-  } finally {
-    await request.dispose();
   }
+  throw new Error(`Failed to reset users registry after retries: ${lastError}`);
 }
 
 export async function ensureRegisteredUser(
@@ -72,7 +77,11 @@ export async function ensureRegisteredUser(
       headers: { Authorization: `Bearer ${token}` },
       data: { email, password, name, is_admin: isAdmin },
     });
-    if (createResponse.status() !== 200 && createResponse.status() !== 201) {
+    if (
+      createResponse.status() !== 200
+      && createResponse.status() !== 201
+      && createResponse.status() !== 409
+    ) {
       throw new Error(
         `Failed to create user ${email}: ${createResponse.status()} ${await createResponse.text()}`,
       );

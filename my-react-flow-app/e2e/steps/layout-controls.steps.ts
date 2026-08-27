@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { Then, UserSession } from '../fixtures/test';
+import { Given, Then, UserSession } from '../fixtures/test';
 
 function getFirstSession(userSessions: Map<string, UserSession>): UserSession {
   const session = Array.from(userSessions.values())[0];
@@ -9,6 +9,13 @@ function getFirstSession(userSessions: Map<string, UserSession>): UserSession {
 
   return session;
 }
+
+Given(
+  '{string} is viewing a newly seeded music knowledgebase',
+  async ({ createUserSession }, userName: string) => {
+    await createUserSession(userName, 'fresh-layout');
+  },
+);
 
 Then('the clean-up layout button should be visible', async ({ page, userSessions }) => {
   const assertionPage = userSessions.size > 0 ? getFirstSession(userSessions).page : page;

@@ -11,6 +11,7 @@ type-bridge context manager — the same per-operation connection pattern used b
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from threading import Lock
 
@@ -70,6 +71,7 @@ def normalize_email(value: str) -> str:
 class UserRegistryService:
     def __init__(self) -> None:
         self._lock = Lock()
+        self._registry_ready = False
 
     # ── Connection helper ────────────────────────────────────────
 
@@ -81,10 +83,15 @@ class UserRegistryService:
 
     def ensure_registry(self) -> None:
         """Ensure the registry database exists and its schema is synced."""
-
-        db_name = typedb_service.ensure_named_database(self._db_name())
-        with Database(address=self._address(), database=db_name) as db:
-            register_registry_schema(db)
+        if self._registry_ready:
+            return
+        with self._lock:
+            if self._registry_ready:
+                return
+            db_name = typedb_service.ensure_named_database(self._db_name())
+            with Database(address=self._address(), database=db_name) as db:
+                register_registry_schema(db)
+            self._registry_ready = True
 
     # ── Serialization ────────────────────────────────────────────
 
@@ -340,13 +347,24 @@ class UserRegistryService:
                 continue
 
     def reset_to_bootstrap_admin(self) -> None:
-        """Test-only: drop and recreate the registry with only the admin.
+        """Test-only: clear registry data and recreate only the admin.
 
         Guarded by the caller (``Settings.allow_test_reset``).
         """
 
         with self._lock:
-            typedb_service.drop_database(self._db_name())
+            self._registry_ready = False
+            last_error: Exception | None = None
+            for _ in range(100):
+                try:
+                    typedb_service.drop_database(self._db_name())
+                    last_error = None
+                    break
+                except Exception as exc:
+                    last_error = exc
+                    time.sleep(0.1)
+            if last_error is not None:
+                raise last_error
         self.bootstrap_first_admin()
 
     def peek_password_hash(self, email: str) -> str | None:

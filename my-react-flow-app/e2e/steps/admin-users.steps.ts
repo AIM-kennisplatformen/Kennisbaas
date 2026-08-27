@@ -51,6 +51,7 @@ When(
   'they create a user with email {string} name {string} and password {string}',
   async ({ page }, email: string, name: string, password: string) => {
     await page.getByTestId('admin-create-user-button').click();
+    await page.getByRole('checkbox', { name: 'Set a temporary password instead of sending an invite' }).click();
     await page.getByTestId('admin-create-email-input').fill(email);
     await page.getByTestId('admin-create-name-input').fill(name);
     await page.getByTestId('admin-create-password-input').fill(password);
@@ -108,7 +109,7 @@ Then('the admin link should be visible on the root screen', async ({ page }) => 
 Then('the admin link should not be visible on the root screen', async ({ page }) => {
   // The root screen must have settled first (KB chooser visible), then the
   // admin link must be absent for a non-admin.
-  await expect(page.getByTestId('kb-chooser')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('kb-team-chooser')).toBeVisible({ timeout: 15000 });
   await expect(page.getByTestId('account-admin-link')).toHaveCount(0);
 });
 
@@ -131,6 +132,20 @@ Then(
     );
   },
 );
+
+When('the admin selects user {string}', async ({ page }, email: string) => {
+  await page.getByTestId(`admin-user-row-${email}`).click();
+});
+
+Then('the selected user should be encoded in the URL', async ({ page }) => {
+  await expect(page).toHaveURL(/[?&]user=[^&]+/);
+});
+
+Then('refreshing should restore the selected user detail', async ({ page }) => {
+  await page.reload();
+  await expect(page.getByTestId('admin-user-detail')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('admin-user-detail')).toContainText('member@example.com');
+});
 
 Then(
   'the admin users list should include the bootstrap admin with admin flag {string}',

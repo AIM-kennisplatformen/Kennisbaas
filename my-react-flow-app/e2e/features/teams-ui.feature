@@ -1,9 +1,9 @@
 @auth @teams @teams-ui @serial
-Feature: Teams management UI (issue #43)
+Feature: Teams management drawer (issue #43)
 
-  The teams screen lets a signed-in user create teams, invite collaborators and
-  manage the teams they own. These scenarios drive the actual UI (the screen at
-  /teams) on top of the same registry-backed API the API scenarios cover.
+  The route-backed Teams drawer lets a signed-in user create teams, invite
+  collaborators and manage owned teams without replacing the underlying page.
+  The historical /teams route remains only as a compatibility redirect.
 
   Background:
     Given the users registry has been reset to the bootstrap admin
@@ -11,19 +11,23 @@ Feature: Teams management UI (issue #43)
     And the team browser auth storage is cleared
 
   # AC-1: Self-service team creation via the UI
-  Scenario: A user creates a team from the teams screen and becomes its owner
+  Scenario: A user creates a team from the Teams drawer and becomes its owner
     Given "carol@example.com" signs in through the UI
-    When she opens the teams screen
-    And she creates a team named "Design" through the UI
+    When she opens Teams management from the root account controls
+    Then the Teams management drawer should be visible
+    And the canonical management URL should be "/?panel=teams"
+    When she creates a team named "Design" through the UI
     Then the teams list should include "Design"
     And the team detail should show "Design"
-    And the team detail should list herself as an owner
+    And the "You" member row should contain the "Owner" role
 
   # AC-2: Admin manages teams from the UI
-  Scenario: An admin renames and deletes a team from the UI
+  Scenario: The compatibility Teams route opens the canonical drawer
     Given the bootstrap admin signs in through the UI
-    When the admin opens the teams screen
-    And the admin creates a team named "Sales" through the UI
+    When the admin opens the compatibility teams route
+    Then the Teams management drawer should be visible
+    And the canonical management URL should be "/?panel=teams"
+    When the admin creates a team named "Sales" through the UI
     And the admin renames the selected team to "Revenue" through the UI
     Then the teams list should include "Revenue"
     When the admin deletes the selected team through the UI
@@ -33,9 +37,12 @@ Feature: Teams management UI (issue #43)
   Scenario: An owner invites and then revokes an invitation from the UI
     Given "carol@example.com" signs in through the UI
     And "carol@example.com" owns a team named "Design"
-    When she opens the teams screen
+    When she opens Teams management from the root account controls
     And she selects the team "Design" in the UI
-    And she invites "dan@example.com" to the selected team through the UI
+    Then the canonical Teams URL should encode selected team "Design"
+    When she reloads the Teams management drawer
+    Then the selected team detail should still show "Design"
+    When she invites "dan@example.com" to the selected team through the UI
     Then the invitations list should show "dan@example.com" as pending
     When she revokes the invitation for "dan@example.com" through the UI
     Then the invitations list should not show "dan@example.com"

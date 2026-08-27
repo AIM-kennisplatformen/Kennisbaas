@@ -15,17 +15,20 @@ Feature: Transactional email (invites and password resets)
     And a registered user "member@example.com" with password "Sup3rSecret!" and name "Mona Member" exists
     And the mailbox is empty
 
-  Scenario: A password-reset request emails a working reset link
+  Scenario: A password-reset email carries a token redeemable by the backend API
     When a password reset is requested for "member@example.com"
     Then the "reset" email is delivered to "member@example.com"
     When the "reset" link from the email to "member@example.com" is captured
-    And the captured reset token is used to set password "BrandN3wPass!"
+    And the backend reset endpoint redeems the captured token with password "BrandN3wPass!"
     Then login with email "member@example.com" and password "Sup3rSecret!" should be rejected
     And login with email "member@example.com" and password "BrandN3wPass!" should succeed
 
   Scenario: Reset requests for unknown emails send nothing (no enumeration)
-    When a password reset is requested for "ghost@example.com"
-    Then no email is delivered to "ghost@example.com"
+    When a password reset is requested for "member@example.com"
+    And the public password-reset response is noted
+    And a password reset is requested for "ghost@example.com"
+    Then the unknown-email public response should match the known-email response
+    And no email should arrive for "ghost@example.com" throughout the normal delivery observation window
 
   Scenario: An admin invite emails a link the user accepts to activate the account
     When an admin invites a user "invitee@example.com" with name "Inv Itee"

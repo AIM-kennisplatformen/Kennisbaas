@@ -6,7 +6,7 @@ Feature: Connectable Node Handles
   So that I can initiate edge creation by dragging from a handle to another node or empty canvas
 
   Background:
-    Given I am on the knowledge graph
+    Given I am authenticated and authorized for a unique music knowledgebase
     And the graph has loaded
     And Y.js has entities loaded
 
@@ -62,7 +62,7 @@ Feature: Connectable Node Handles
   # AC-7: Collaborative edge visibility
   @collaboration
   Scenario: Remote client sees a new edge after handle drag-and-drop
-    Given two clients are connected to the same team room
+    Given two clients are connected to the same shared knowledgebase
     And client A sees at least two nodes on the canvas
     When client A drags from a source handle to a target handle on a different node
     And I wait for 2 seconds

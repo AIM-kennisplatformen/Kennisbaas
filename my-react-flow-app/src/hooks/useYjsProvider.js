@@ -63,7 +63,7 @@ function createStartupError(kind, reason = null) {
  * auth dialog instantly instead of after two serial round-trips.
  *
  * This is intentionally permissive about claim *values* (the server remains
- * the source of truth for signature/team/schema validity) and only rejects
+ * the source of truth for signature/KB/schema validity) and only rejects
  * tokens that are structurally impossible or already past their `exp`.
  *
  * @param {string|null|undefined} token
@@ -104,14 +104,17 @@ function mapCloseReasonToStartupError(reason) {
 const STARTUP_STATUS_TIMEOUT_MS = 10000;
 const STARTUP_STATUS_RETRIES = 1;
 
-async function fetchStartupStatusOnce(roomName) {
+async function fetchStartupStatusOnce(roomName, token) {
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), STARTUP_STATUS_TIMEOUT_MS);
 
   try {
     const response = await fetch(
       `${HOCUSPOCUS_STATUS_URL}/startup-status/${encodeURIComponent(roomName)}`,
-      { signal: controller.signal },
+      {
+        signal: controller.signal,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      },
     );
     const payload = await response.json().catch(() => ({}));
 
@@ -141,11 +144,11 @@ async function fetchStartupStatusOnce(roomName) {
   }
 }
 
-async function fetchStartupStatus(roomName) {
+async function fetchStartupStatus(roomName, token) {
   let lastError;
   for (let attempt = 0; attempt <= STARTUP_STATUS_RETRIES; attempt += 1) {
     try {
-      return await fetchStartupStatusOnce(roomName);
+      return await fetchStartupStatusOnce(roomName, token);
     } catch (error) {
       lastError = error;
       // Only a transient timeout is worth retrying — the server is likely busy
@@ -218,7 +221,7 @@ export function useYjsProvider({
     }
 
     const ydoc = getYdoc();
-    const roomName = `team-${teamSlug}`;
+    const roomName = `kb-${teamSlug}`;
     const logDocState = (label) => {
       const { entitiesMap, entityIdsArray, edgesMap, wikisMap } = getYjsTypes(ydoc);
       console.log(`[YjsProvider] ${label}`, {
@@ -259,7 +262,7 @@ export function useYjsProvider({
 
       let startupStatus;
       try {
-        startupStatus = await fetchStartupStatus(roomName);
+        startupStatus = await fetchStartupStatus(roomName, token);
       } catch (startupError) {
         if (isCancelled) return;
 

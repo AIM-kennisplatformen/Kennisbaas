@@ -1,6 +1,6 @@
 # Collaborative Graph Editing — User Stories
 
-This directory contains 30 user stories covering phases 7, 8, and 9 of the collaborative editing implementation plan. Every story includes real-time collaborative behaviour in its acceptance criteria from the outset.
+This directory contains the collaborative-editing stories plus platform follow-up stories. Every applicable editing story includes real-time collaborative behaviour in its acceptance criteria from the outset.
 
 ## Source Documents
 
@@ -42,6 +42,8 @@ This directory contains 30 user stories covering phases 7, 8, and 9 of the colla
 | 028 | [028-broken-link-repair-menu.md](028-broken-link-repair-menu.md) | Broken Link Repair Menu | Popover with create, link, recreate, and remove options for broken links | 003, 027 |
 | 029 | [029-broken-wiki-links-unfinished-criterion.md](029-broken-wiki-links-unfinished-criterion.md) | Broken Wiki Links as Unfinished Criterion | Add has broken wiki links to nodeValidation and todo list | 027 |
 | 030 | [030-ccn-click-logic-refinement.md](030-ccn-click-logic-refinement.md) | CCN Click Logic Refinement | Only plain single-click sets CCN; double-click and Shift-click do not | None |
+| 031 | [031-email-transport-for-deployment.md](031-email-transport-for-deployment.md) | Production Email Transport | Configure reliable production delivery for invites and password resets | Auth and email module |
+| 032 | [032-http-only-cookie-auth-migration.md](032-http-only-cookie-auth-migration.md) | HttpOnly Cookie Authentication | Replace browser-readable account JWT storage with revocable secure cookie sessions | KB-native authorization |
 
 ## Dependency Graph
 

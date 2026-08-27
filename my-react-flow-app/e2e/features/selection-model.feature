@@ -12,7 +12,7 @@ Feature: Selection model (multi-select with Miro-style interaction)
   # the add/remove modifier. A plain click still focuses a node's wiki (CCN).
 
   Background:
-    Given I am on the knowledge graph
+    Given I am authenticated and authorized for a unique music knowledgebase
     And the graph has loaded
     And Y.js has entities loaded
 

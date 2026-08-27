@@ -1,4 +1,4 @@
-@wiki @rich-text @phase7
+@wiki @rich-text
 Feature: Unmentioned relations ("Overige relaties") + click-to-insert
 
   As a wiki editor user
@@ -6,30 +6,41 @@ Feature: Unmentioned relations ("Overige relaties") + click-to-insert
   So that I can quickly insert those links or navigate to the related concept
 
   Background:
-    Given I am on the knowledge graph
+    Given I am authenticated and authorized for a unique music knowledgebase
     And the graph has loaded
     And I click on the node titled "Luna Rivers"
     And the detail panel should be visible
     And the wiki editor is ready
 
   Scenario: An edge with no matching wiki link appears as an unmentioned relation
-    When I add a graph relation from "Luna Rivers" to a new concept "Phase7 Unmentioned A"
+    Given an unmentioned relation from "Luna Rivers" to a new concept "Unmentioned Alpha" exists in the shared graph document
     Then the unmentioned relations list should be visible
-    And the unmentioned relations list should contain "Phase7 Unmentioned A"
+    And the unmentioned relations list should contain "Unmentioned Alpha"
 
   Scenario: Inserting an unmentioned relation adds the link and removes the item
-    When I add a graph relation from "Luna Rivers" to a new concept "Phase7 Unmentioned B"
-    And the unmentioned relations list should contain "Phase7 Unmentioned B"
-    And I place the caret at the end of the wiki editor
-    And I open the unmentioned relation "Phase7 Unmentioned B"
+    Given an unmentioned relation from "Luna Rivers" to a new concept "Unmentioned Beta" exists in the shared graph document
+    And the unmentioned relations list should contain "Unmentioned Beta"
+    When I place the caret at the end of the wiki editor
+    And I open the unmentioned relation "Unmentioned Beta"
     And I choose Insert in text in the unmentioned relation menu
-    Then a wiki link for the concept titled "Phase7 Unmentioned B" should appear in the editor
-    And the unmentioned relations list should not contain "Phase7 Unmentioned B"
+    Then a wiki link for the concept titled "Unmentioned Beta" should appear in the editor
+    And the wiki editor is ready
+    And the unmentioned relations list should not contain "Unmentioned Beta"
+
+  Scenario: Navigating from an unmentioned relation opens the related concept
+    Given an unmentioned relation from "Luna Rivers" to a new concept "Unmentioned Gamma" exists in the shared graph document
+    And the unmentioned relations list should contain "Unmentioned Gamma"
+    When I open the unmentioned relation "Unmentioned Gamma"
+    And I choose Go to the related concept in the unmentioned relation menu
+    Then the detail panel should show "Unmentioned Gamma"
+    And the URL should reference the node titled "Unmentioned Gamma"
 
   Scenario: A concept already linked in the text is not listed as unmentioned
-    When I add a graph relation from "Luna Rivers" to a new concept "Phase7 Unmentioned C"
-    And the unmentioned relations list should contain "Phase7 Unmentioned C"
-    And I place the caret at the end of the wiki editor
-    And I open the unmentioned relation "Phase7 Unmentioned C"
+    Given an unmentioned relation from "Luna Rivers" to a new concept "Unmentioned Delta" exists in the shared graph document
+    And the unmentioned relations list should contain "Unmentioned Delta"
+    When I place the caret at the end of the wiki editor
+    And I open the unmentioned relation "Unmentioned Delta"
     And I choose Insert in text in the unmentioned relation menu
-    Then the unmentioned relations list should not contain "Phase7 Unmentioned C"
+    Then a wiki link for the concept titled "Unmentioned Delta" should appear in the editor
+    And the wiki editor is ready
+    And the unmentioned relations list should not contain "Unmentioned Delta"

@@ -3,23 +3,25 @@ Feature: Structured Persistence
 
   Background:
     Given docker-compose services are running
-    And "Alice" is viewing team "test-persist" knowledge graph
+    And a knowledgebase "test-persist" with schema "music" and seeded graph data exists
+    And "Alice" is viewing the knowledgebase "test-persist" graph
 
   @seed
   Scenario: Seeded data appears in the graph UI
-    Then the Y.js document contains at least 30 entities
-    And the Y.js entities use UUID-based concept_uuid identifiers
-    And each Y.js entity has a label and type_name field
+    Then "Alice" should see node "Luna Rivers" in the graph
+    And "Alice" should see node "Midnight Dreams" in the graph
+    And "Alice" should see node "Rock" in the graph
 
   @reload
-  Scenario: Edits persist across page reload
-    Given the user edits the label of node "Luna Rivers" to "Luna Test"
+  Scenario: A user's graph UI edit persists across page reload
+    Given the user edits node "Luna Rivers" to "Luna Test" in the graph UI
     When the page is reloaded
-    Then the Y.js document contains an entity labeled "Luna Test"
+    Then "Alice" should see node "Luna Test" in the graph
 
   @backend
-  Scenario: Structured data reaches the backend
-    When I wait for the persistence debounce
-    And I call GET /teams/test-persist/graph
-    Then the response status is 200
-    And the backend response contains concept with label "Luna Rivers"
+  Scenario: A collaboration document mutation reaches knowledgebase storage
+    When "Alice" mutates collaboration document "kb-test-persist" by renaming "Luna Rivers" to "Transport Test"
+    And I call POST /flush/kb-test-persist on Hocuspocus
+    And the Hocuspocus service calls GET /internal/knowledgebases/test-persist/graph
+    Then the preceding captured response status is 200
+    And the preceding captured response contains a concept with label "Transport Test"

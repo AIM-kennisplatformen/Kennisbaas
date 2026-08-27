@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from '../components/ui/dialog';
 import {
+  addTeamMember,
+  authedJson,
   createTeam,
   deleteTeam,
   inviteToTeam,
@@ -41,12 +43,12 @@ import {
  * team-rename-submit, team-delete-button, team-delete-dialog,
  * team-delete-confirm, team-delete-cancel.
  */
-export function TeamsPage({ session, onClose }) {
+export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSelectTeam }) {
   const currentUserId = session?.userId || '';
   const isAdmin = session?.isAdmin === true;
 
   const [teams, setTeams] = useState([]);
-  const [selectedTeamId, setSelectedTeamId] = useState(null);
+  const [selectedTeamId, setSelectedTeamId] = useState(initialSelectedTeamId);
   const [members, setMembers] = useState([]);
   const [invitations, setInvitations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -58,6 +60,8 @@ export function TeamsPage({ session, onClose }) {
   const [inviteEmail, setInviteEmail] = useState('');
   const [renameValue, setRenameValue] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [allUsers, setAllUsers] = useState([]);
+  const [addUserId, setAddUserId] = useState('');
 
   const selectedTeam = useMemo(
     () => teams.find((team) => team.team_id === selectedTeamId) || null,
@@ -83,6 +87,7 @@ export function TeamsPage({ session, onClose }) {
         if (prev && list.some((team) => team.team_id === prev)) {
           return prev;
         }
+        setRenameValue(list[0]?.name || '');
         return list.length > 0 ? list[0].team_id : null;
       });
     } catch (err) {
@@ -116,12 +121,19 @@ export function TeamsPage({ session, onClose }) {
   }, [loadTeams]);
 
   useEffect(() => {
-    loadDetail(selectedTeamId);
-  }, [selectedTeamId, loadDetail]);
+    if (!isAdmin) return;
+    authedJson('/admin/users')
+      .then((data) => setAllUsers(Array.isArray(data) ? data : []))
+      .catch(() => setAllUsers([]));
+  }, [isAdmin]);
 
   useEffect(() => {
-    setRenameValue(selectedTeam?.name || '');
-  }, [selectedTeam?.name]);
+    if (initialSelectedTeamId) setSelectedTeamId(initialSelectedTeamId);
+  }, [initialSelectedTeamId]);
+
+  useEffect(() => {
+    loadDetail(selectedTeamId);
+  }, [selectedTeamId, loadDetail]);
 
   const runAction = useCallback(
     async (action, fallback) => {
@@ -174,6 +186,29 @@ export function TeamsPage({ session, onClose }) {
     },
     [selectedTeamId, runAction, loadDetail],
   );
+
+  const handleSetOwner = useCallback(
+    async (userId, isOwner) => {
+      const ok = await runAction(
+        () => setTeamOwner(selectedTeamId, userId, isOwner),
+        'Could not update ownership.',
+      );
+      if (ok) await loadDetail(selectedTeamId);
+    },
+    [selectedTeamId, runAction, loadDetail],
+  );
+
+  const handleAddMember = useCallback(async () => {
+    if (!addUserId) return;
+    const ok = await runAction(
+      () => addTeamMember(selectedTeamId, addUserId),
+      'Could not add the member.',
+    );
+    if (ok) {
+      setAddUserId('');
+      await loadDetail(selectedTeamId);
+    }
+  }, [addUserId, selectedTeamId, runAction, loadDetail]);
 
   const handleRemoveMember = useCallback(
     async (userId) => {
@@ -243,7 +278,7 @@ export function TeamsPage({ session, onClose }) {
   );
 
   return (
-    <div className="min-h-screen bg-[#f3efe8] p-6" data-testid="teams-screen">
+    <div className="bg-[#f3efe8] p-6" data-testid="teams-screen">
       <div className="mx-auto max-w-5xl space-y-6">
         <div className="flex items-center justify-between">
           <div>
@@ -296,7 +331,11 @@ export function TeamsPage({ session, onClose }) {
                     <button
                       type="button"
                       data-testid={`teams-select-${team.name}`}
-                      onClick={() => setSelectedTeamId(team.team_id)}
+                      onClick={() => {
+                        setSelectedTeamId(team.team_id);
+                        setRenameValue(team.name);
+                        onSelectTeam?.(team.team_id);
+                      }}
                       className={`block w-full border-b border-[#e6dfd3] px-4 py-3 text-left text-sm last:border-0 hover:bg-[#efe9df] ${
                         team.team_id === selectedTeamId
                           ? 'bg-[#efe9df] font-medium text-stone-800'
@@ -353,7 +392,7 @@ export function TeamsPage({ session, onClose }) {
                     <Button
                       variant="outline"
                       data-testid="team-rename-submit"
-                      disabled={busy || !renameValue.trim() || renameValue === selectedTeam.name}
+                      disabled={busy || !renameValue.trim()}
                       onClick={handleRename}
                     >
                       Rename
@@ -365,6 +404,22 @@ export function TeamsPage({ session, onClose }) {
               {/* Members */}
               <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-5">
                 <h3 className="mb-3 text-sm font-medium text-stone-700">Members</h3>
+                {isAdmin ? (
+                  <div className="mb-4 flex gap-2">
+                    <select
+                      aria-label="Add existing user"
+                      value={addUserId}
+                      onChange={(event) => setAddUserId(event.target.value)}
+                      className="h-10 min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-3 text-sm"
+                    >
+                      <option value="">Select an existing user…</option>
+                      {allUsers
+                        .filter((user) => !members.some((member) => member.user_id === user.user_id))
+                        .map((user) => <option key={user.user_id} value={user.user_id}>{user.name} ({user.email})</option>)}
+                    </select>
+                    <Button variant="outline" disabled={!addUserId || busy} onClick={handleAddMember}>Add</Button>
+                  </div>
+                ) : null}
                 <ul className="space-y-2" data-testid="team-members-list">
                   {members.map((member) => (
                     <li
@@ -407,6 +462,16 @@ export function TeamsPage({ session, onClose }) {
                             disabled={busy}
                           >
                             Make owner
+                          </Button>
+                        ) : null}
+                        {isOwnerOfSelected && member.is_owner ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleSetOwner(member.user_id, false)}
+                            disabled={busy}
+                          >
+                            Make member
                           </Button>
                         ) : null}
                         {isOwnerOfSelected && member.user_id !== currentUserId ? (

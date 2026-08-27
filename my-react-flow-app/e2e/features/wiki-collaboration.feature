@@ -7,8 +7,16 @@ Feature: Collaborative Wiki Editing
 
   Background:
     Given docker-compose services are running
-    And "Alice" is viewing team "wiki-collab" knowledge graph
-    And "Bob" is viewing team "wiki-collab" knowledge graph
+    And the users registry has been reset to the bootstrap admin
+    And a registered user "alice@example.com" named "Alice" with password "alice-pass-123"
+    And a registered user "bob@example.com" named "Bob" with password "bob-pass-123"
+    And a knowledgebase named "Wiki Collaboration" with schema "music" exists
+    And a team named "Editors" exists
+    And "alice@example.com" belongs to the team "Editors"
+    And "bob@example.com" belongs to the team "Editors"
+    And the team "Editors" has been assigned to the knowledgebase "Wiki Collaboration"
+    And "Alice" is signed in as "alice@example.com" and viewing knowledgebase "Wiki Collaboration" as team "Editors"
+    And "Bob" is signed in as "bob@example.com" and viewing knowledgebase "Wiki Collaboration" as team "Editors"
     And all connected users have synchronized presence awareness
 
   # AC: P6-1
@@ -44,7 +52,7 @@ Feature: Collaborative Wiki Editing
     And neither "Alice" nor "Bob" should have browser collaboration runtime errors
 
   @regression @multi-user
-  Scenario: Remote collaborator selection range is rendered when supported
+  Scenario: Remote collaborator selection range is rendered
     Given "Alice" and "Bob" have opened the wiki for node "Luna Rivers"
     When "Alice" selects the seeded excerpt "Luna Rivers emerged"
     Then "Bob" should see a remote wiki caret for "Alice" within 3 seconds

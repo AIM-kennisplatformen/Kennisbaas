@@ -83,17 +83,17 @@ Given('I note the edge count', async ({ graphPage }) => {
   logInfo(`[Handles] Initial edge count: ${state.initialEdgeCount}`);
 });
 
-Given('two clients are connected to the same team room', async ({ createUserSession }) => {
+Given('two clients are connected to the same shared knowledgebase', async ({ createUserSession }) => {
   resetState();
-  const sessionA = await createUserSession('Alice');
+  const sessionA = await createUserSession('Alice', 'shared-handles');
   await waitForYjsConnection(sessionA.page, 15000);
   await waitForYjsEntities(sessionA.page, 1, 15000);
 
-  const sessionB = await createUserSession('Bob');
+  const sessionB = await createUserSession('Bob', 'shared-handles');
   await waitForYjsConnection(sessionB.page, 15000);
   await waitForYjsEntities(sessionB.page, 1, 15000);
 
-  logInfo('[Handles] Both clients connected to the same team room');
+  logInfo('[Handles] Both clients connected to the same knowledgebase');
 });
 
 Given('client A sees at least two nodes on the canvas', async ({ userSessions }) => {

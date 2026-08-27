@@ -6,7 +6,7 @@ Feature: Node deletion via Backspace/Delete
   So that I never lose work to an accidental key press and deletions survive a refresh
 
   Background:
-    Given I am on the knowledge graph
+    Given I am authenticated and authorized for a unique music knowledgebase
     And the graph has loaded
     And Y.js has entities loaded
 

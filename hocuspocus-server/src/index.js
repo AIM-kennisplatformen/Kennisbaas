@@ -26,6 +26,7 @@ const __dirname = path.dirname(__filename);
 const PORT = parseInt(process.env.PORT || '1234', 10);
 const HEALTH_PORT = parseInt(process.env.HEALTH_PORT || String(PORT + 1), 10);
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
+const SERVICE_TOKEN = process.env.HOCUSPOCUS_SERVICE_TOKEN || '';
 const GENERIC_ARROW_TYPE_NAME = 'generic_arrow';
 const UNKNOWN_CONCEPT_TYPE_NAME = 'unidentified_flying_concept';
 const SEED_CONCEPT_NAMESPACE = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
@@ -212,7 +213,7 @@ async function handleAfterStore(documentName, teamSlug) {
 }
 
 /**
- * Fetch the team's schema name from the backend.
+ * Fetch the knowledgebase schema name from the backend.
  * Used as a fallback when the auth context is not available during document load.
  *
  * @param {string} teamSlug
@@ -221,7 +222,8 @@ async function handleAfterStore(documentName, teamSlug) {
 async function fetchTeamSchema(teamSlug) {
   try {
     const response = await fetch(
-      `${BACKEND_URL}/schema/teams/${encodeURIComponent(teamSlug)}/concept-types`,
+      `${BACKEND_URL}/schema/internal/knowledgebases/${encodeURIComponent(teamSlug)}/concept-types`,
+      { headers: { Authorization: `Bearer ${SERVICE_TOKEN}` } },
     );
     if (!response.ok) return null;
     const payload = await response.json();
@@ -294,7 +296,7 @@ function writeJson(response, statusCode, payload) {
   response.writeHead(statusCode, {
     'access-control-allow-origin': '*',
     'access-control-allow-methods': 'GET,POST,OPTIONS',
-    'access-control-allow-headers': 'Content-Type',
+    'access-control-allow-headers': 'Authorization, Content-Type',
     'content-type': 'application/json',
   });
   response.end(JSON.stringify(payload));
@@ -308,12 +310,17 @@ function writeNotReady(response, payload = {}) {
   });
 }
 
+function isAuthorizedServiceRequest(request) {
+  const authorization = request.headers.authorization || '';
+  return Boolean(SERVICE_TOKEN) && authorization === `Bearer ${SERVICE_TOKEN}`;
+}
+
 const healthServer = http.createServer(async (request, response) => {
   if (request.method === 'OPTIONS') {
     response.writeHead(204, {
       'access-control-allow-origin': '*',
       'access-control-allow-methods': 'GET,POST,OPTIONS',
-      'access-control-allow-headers': 'Content-Type',
+      'access-control-allow-headers': 'Authorization, Content-Type',
     });
     response.end();
     return;
@@ -340,6 +347,11 @@ const healthServer = http.createServer(async (request, response) => {
     }
 
     try {
+      const authorization = request.headers.authorization || '';
+      const token = authorization.startsWith('Bearer ')
+        ? authorization.slice('Bearer '.length)
+        : '';
+      await verifyTokenWithBackend(token, documentName);
       const graph = await fetchGraphFromBackend(teamSlug);
       writeJson(response, 200, {
         status: 'ok',
@@ -348,10 +360,11 @@ const healthServer = http.createServer(async (request, response) => {
       });
     } catch (error) {
       console.error(`[STARTUP] Failed to inspect graph state for ${documentName}: ${error.message}`);
-      writeJson(response, 503, {
+      const isAuthFailure = /Authentication|session|token|access/i.test(error.message);
+      writeJson(response, isAuthFailure ? 401 : 503, {
         status: 'error',
         documentName,
-        errorCode: 'STRUCTURED_SYNC_UNAVAILABLE',
+        errorCode: isAuthFailure ? 'AUTHENTICATION_FAILED' : 'STRUCTURED_SYNC_UNAVAILABLE',
       });
     }
 
@@ -368,7 +381,7 @@ const healthServer = http.createServer(async (request, response) => {
     const docName = decodeURIComponent(flushMatch[1]);
     const params = new URLSearchParams(flushMatch[2] || '');
     const waitForTitle = params.get('waitFor');
-    const teamSlug = docName.replace(/^team-/, '') || 'default';
+    const teamSlug = getTeamSlug(docName);
 
     // Poll until document exists and (optionally) has the expected title
     const maxWaitMs = 10000;
@@ -489,7 +502,7 @@ const healthServer = http.createServer(async (request, response) => {
   const reloadMatch = request.url?.match(/^\/reload-from-backend\/([^?]+)$/);
   if (reloadMatch && request.method === 'POST') {
     const docName = decodeURIComponent(reloadMatch[1]);
-    const teamSlug = docName.replace(/^team-/, '') || 'default';
+    const teamSlug = getTeamSlug(docName);
     const doc = server.documents.get(docName);
     if (!doc) {
       writeJson(response, 404, { error: 'Document not found', docName });
@@ -526,6 +539,10 @@ const healthServer = http.createServer(async (request, response) => {
   // that is not loaded is treated as already-cleaned.
   const unloadMatch = request.url?.match(/^\/unload\/([^?]+)$/);
   if (unloadMatch && request.method === 'POST') {
+    if (!isAuthorizedServiceRequest(request)) {
+      writeJson(response, 401, { error: 'Service authentication is required' });
+      return;
+    }
     const docName = decodeURIComponent(unloadMatch[1]);
     try {
       const doc = server.documents.get(docName);
@@ -550,6 +567,27 @@ const healthServer = http.createServer(async (request, response) => {
     } catch (err) {
       writeJson(response, 500, { error: err.message });
     }
+    return;
+  }
+
+  // E2E-only control operation: evict every loaded document before the shared
+  // TypeDB registry is reset. The backend only calls this from its separately
+  // guarded /auth/test-reset endpoint.
+  if (request.url === '/test-unload-all' && request.method === 'POST') {
+    if (!isAuthorizedServiceRequest(request)) {
+      writeJson(response, 401, { error: 'Service authentication is required' });
+      return;
+    }
+    const documents = [...server.documents.entries()];
+    for (const [docName, doc] of documents) {
+      server.documents.delete(docName);
+      try {
+        doc?.destroy?.();
+      } catch {
+        // Best-effort cleanup for test isolation.
+      }
+    }
+    writeJson(response, 200, { status: 'ok', unloaded: documents.length });
     return;
   }
 
@@ -715,8 +753,8 @@ server.listen()
     console.log(`  Seed Data: ${seedDataBySchema.size} schema(s) loaded: [${[...seedDataBySchema.keys()].join(', ')}]`);
     console.log('');
     console.log('  Expected client connection format:');
-    console.log('    Room name: team-{teamSlug}');
-    console.log('    Example: ws://localhost:1234/team-alpha');
+    console.log('    Room name: kb-{kbSlug}');
+    console.log('    Example: ws://localhost:1234/kb-alpha');
     console.log('');
     console.log('='.repeat(60));
     console.log('');

@@ -33,44 +33,44 @@ def normalize_team_slug(value: str) -> str:
 
 
 def create_access_token(username: str, team_slug: str, schema_name: str) -> str:
+    """Issue a legacy team token for explicit migration/rejection coverage."""
+
     settings = get_settings()
     now = datetime.now(timezone.utc)
     expires_at = now + timedelta(days=settings.jwt_expiration_days)
-
-    payload = {
-        "username": username,
-        "team_slug": team_slug,
-        "schema_name": schema_name,
-        "iat": int(now.timestamp()),
-        "exp": int(expires_at.timestamp()),
-    }
-
-    return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
+    return jwt.encode(
+        {
+            "username": username,
+            "team_slug": team_slug,
+            "schema_name": schema_name,
+            "iat": int(now.timestamp()),
+            "exp": int(expires_at.timestamp()),
+        },
+        settings.jwt_secret,
+        algorithm=ALGORITHM,
+    )
 
 
 def decode_access_token(token: str) -> dict[str, str]:
-    settings = get_settings()
+    """Decode a legacy team token while legacy migration endpoints remain."""
 
+    settings = get_settings()
     try:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
     except ExpiredSignatureError as exc:
-        raise TokenValidationError("Session expired. Please log in again.", "TOKEN_EXPIRED") from exc
+        raise TokenValidationError(
+            "Session expired. Please log in again.", "TOKEN_EXPIRED"
+        ) from exc
     except JWTError as exc:
-        raise TokenValidationError("We could not verify your session.", "INVALID_TOKEN") from exc
+        raise TokenValidationError(
+            "We could not verify your session.", "INVALID_TOKEN"
+        ) from exc
 
     username = normalize_username(str(payload.get("username", "")))
     team_slug = normalize_team_slug(str(payload.get("team_slug", "")))
     schema_name = normalize_schema_name(str(payload.get("schema_name", "")))
-
-    if not username:
-        raise TokenValidationError("Token is missing the username claim.", "INVALID_USERNAME_CLAIM")
-
-    if not team_slug:
-        raise TokenValidationError("Token is missing the team claim.", "INVALID_TEAM_CLAIM")
-
-    if not schema_name or get_schema_definition(schema_name) is None:
-        raise TokenValidationError("Token is missing the schema claim.", "INVALID_SCHEMA_CLAIM")
-
+    if not username or not team_slug or not schema_name:
+        raise TokenValidationError("Token is missing a required claim.", "INVALID_TOKEN")
     return {
         "username": username,
         "team_slug": team_slug,
@@ -80,10 +80,9 @@ def decode_access_token(token: str) -> dict[str, str]:
 
 # ── User identity tokens (issue #82) ─────────────────────────────
 #
-# These are distinct from the team/document token above. A user token carries
+# A user token carries
 # the authenticated identity (issued by /auth/login after a password check) and
-# is used by the admin API and the front-end account session. The team token
-# continues to gate Y.js room/document access via /auth/verify.
+# is used by the admin API and the front-end account session.
 
 
 def create_user_access_token(

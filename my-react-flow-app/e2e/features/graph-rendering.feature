@@ -6,7 +6,7 @@ Feature: Knowledge Graph Rendering
   So that I can explore and navigate the knowledge entities
 
   Background:
-    Given I am on the knowledge graph
+    Given I am authenticated and authorized for a unique music knowledgebase
     And the graph has loaded
 
   @smoke

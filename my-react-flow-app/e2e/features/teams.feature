@@ -35,8 +35,8 @@ Feature: Teams, membership and invitations (issue #43)
     And "alice@example.com" owns a team named "Research"
     And "bob@example.com" has been added to "Research"
     When "alice@example.com" views the members of "Research"
-    Then the members list includes "alice@example.com" as an owner
-    And the members list includes "bob@example.com" as a non-owner
+    Then the exact membership API response returned to "alice@example.com" includes "alice@example.com" as an owner
+    And that same membership API response includes "bob@example.com" as a non-owner
 
   # AC-4: Invite a user to a team I own or belong to (pending invite)
   Scenario: An owner invites another user, creating a pending invitation
@@ -73,7 +73,7 @@ Feature: Teams, membership and invitations (issue #43)
     Given "alice@example.com" is signed in
     And "alice@example.com" owns a team named "Research"
     And "alice@example.com" has invited "bob@example.com" to "Research"
-    When "bob@example.com" accepts the invitation
+    When "bob@example.com" accepts the invitation with password "bob-pass-12345"
     Then "bob@example.com" is a member of "Research"
 
   # AC-6: Decline leaves no membership and is no longer actionable

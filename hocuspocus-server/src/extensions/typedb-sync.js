@@ -6,9 +6,17 @@ import {
 } from '../lexical/wiki-serializer.js';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
+const SERVICE_TOKEN = process.env.HOCUSPOCUS_SERVICE_TOKEN || '';
 
-function buildGraphUrl(teamSlug) {
-  return `${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/graph`;
+function serviceHeaders(extra = {}) {
+  return {
+    Authorization: `Bearer ${SERVICE_TOKEN}`,
+    ...extra,
+  };
+}
+
+function buildGraphUrl(kbSlug) {
+  return `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(kbSlug)}/graph`;
 }
 
 // ---------------------------------------------------------------------------
@@ -20,7 +28,7 @@ function buildGraphUrl(teamSlug) {
 // concept type's prefill template (modulo whitespace) counts as "no wiki".
 //
 // Templates are owned by the backend (Python domain modules) and served via
-// GET /schema/teams/{slug}/concept-types. We fetch them once per team and
+// the internal KB schema endpoint. We fetch them once per knowledgebase and
 // cache the resulting Map<type_name, wiki_template>.
 
 /** @type {Map<string, Map<string, string>>} teamSlug -> (type_name -> template) */
@@ -42,7 +50,8 @@ export async function fetchTeamConceptTemplates(teamSlug) {
   const templates = new Map();
   try {
     const response = await fetch(
-      `${BACKEND_URL}/schema/teams/${encodeURIComponent(teamSlug)}/concept-types`,
+      `${BACKEND_URL}/schema/internal/knowledgebases/${encodeURIComponent(teamSlug)}/concept-types`,
+      { headers: serviceHeaders() },
     );
     if (response.ok) {
       const payload = await response.json();
@@ -122,16 +131,16 @@ function toPlainObject(value) {
 }
 
 /**
- * Extract team slug from Hocuspocus document name.
- * Document names follow the pattern "team-{slug}".
+ * Extract a knowledgebase slug from a Hocuspocus document name.
+ * Document names follow the pattern "kb-{slug}".
  */
 export function getTeamSlug(documentName) {
   if (!documentName) {
     return 'default';
   }
 
-  if (documentName.startsWith('team-')) {
-    return documentName.slice(5) || 'default';
+  if (documentName.startsWith('kb-')) {
+    return documentName.slice(3) || 'default';
   }
 
   return documentName;
@@ -245,7 +254,7 @@ export async function fetchGraphFromBackend(teamSlug) {
   let response;
 
   try {
-    response = await fetch(buildGraphUrl(teamSlug));
+    response = await fetch(buildGraphUrl(teamSlug), { headers: serviceHeaders() });
   } catch (error) {
     throw new Error(`Could not reach backend for team ${teamSlug}: ${error.message}`);
   }
@@ -277,7 +286,7 @@ export async function persistGraphToBackend(teamSlug, graph) {
   try {
     response = await fetch(buildGraphUrl(teamSlug), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: serviceHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ concepts, arrows }),
     });
   } catch (error) {
@@ -302,11 +311,11 @@ export async function persistGraphToBackend(teamSlug, graph) {
  * @returns {Promise<string>} The wiki_content, or empty string if not found.
  */
 async function fetchWikiContent(teamSlug, conceptUuid) {
-  const url = `${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/concepts/${encodeURIComponent(conceptUuid)}/wiki`;
+  const url = `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(teamSlug)}/concepts/${encodeURIComponent(conceptUuid)}/wiki`;
 
   let response;
   try {
-    response = await fetch(url);
+    response = await fetch(url, { headers: serviceHeaders() });
   } catch {
     return '';
   }
@@ -465,13 +474,13 @@ export async function persistWikiToBackend(teamSlug, wikis) {
     return;
   }
 
-  const url = `${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/wiki/bulk`;
+  const url = `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(teamSlug)}/wiki/bulk`;
 
   let response;
   try {
     response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: serviceHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ wikis }),
     });
   } catch (error) {

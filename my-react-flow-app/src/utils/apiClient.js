@@ -1,4 +1,5 @@
 import { clearStoredUserToken, getStoredUserToken } from './authSession';
+import { notifyUserSessionExpired } from '../hooks/useUserSession';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 
@@ -39,6 +40,7 @@ export async function authedFetch(path, options = {}) {
 
   if (response.status === 401) {
     clearStoredUserToken();
+    notifyUserSessionExpired();
   }
 
   return response;
@@ -157,6 +159,13 @@ export async function acceptInvite(inviteToken, newPassword) {
   );
 }
 
+export async function changePassword(currentPassword, newPassword) {
+  return authedJson('/auth/change-password', {
+    method: 'POST',
+    json: { current_password: currentPassword, new_password: newPassword },
+  });
+}
+
 // ── Teams / membership / invitations (issue #43) ─────────────────
 
 /** List the teams the current user can see (own teams, or all for an admin). */
@@ -248,6 +257,14 @@ export async function declineTeamInvitation(token) {
     '/registry/teams/invitations/decline',
     { token },
     'Could not decline the invitation.',
+  );
+}
+
+export async function inspectTeamInvitation(token) {
+  return publicPost(
+    '/registry/teams/invitations/inspect',
+    { token },
+    'Could not inspect the invitation.',
   );
 }
 
@@ -351,30 +368,4 @@ export async function knowledgebaseLogin(kbSlug, { teamId, adminContext } = {}) 
     json.team_id = teamId;
   }
   return authedJson('/auth/kb-login', { method: 'POST', json });
-}
-
-/**
- * Mint a team-room session token (legacy `/auth/team-login`). Used to bridge a
- * knowledgebase entry into the `team-<slug>` room that the graph view opens:
- * the KB slug doubles as the team slug and its backing DB, so this is
- * idempotent for an existing KB. Returns `{ token, username, teamSlug,
- * schemaName }`.
- */
-export async function teamLogin(username, teamSlug, schemaName) {
-  const response = await fetch(`${BACKEND_URL}/auth/team-login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({
-      username: (username || '').trim(),
-      team_slug: teamSlug,
-      schema_name: schemaName || null,
-    }),
-  });
-  const payload = await parseJsonOrThrow(response, 'Unable to open the knowledgebase.');
-  return {
-    token: payload.token,
-    username: payload.username || username,
-    teamSlug: payload.team_slug || teamSlug,
-    schemaName: payload.schema_name || schemaName,
-  };
 }

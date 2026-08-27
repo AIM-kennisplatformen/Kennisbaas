@@ -127,6 +127,7 @@ class MembershipError(ValueError):
 class TeamMembershipService:
     def __init__(self) -> None:
         self._lock = Lock()
+        self._registry_ready = False
 
     # ── Connection helpers ───────────────────────────────────────
 
@@ -137,9 +138,18 @@ class TeamMembershipService:
         return get_settings().registry_database_name
 
     def ensure_registry(self) -> None:
-        db_name = typedb_service.ensure_named_database(self._db_name())
-        with Database(address=self._address(), database=db_name) as db:
-            register_registry_schema(db)
+        if self._registry_ready:
+            return
+        with self._lock:
+            if self._registry_ready:
+                return
+            db_name = typedb_service.ensure_named_database(self._db_name())
+            with Database(address=self._address(), database=db_name) as db:
+                register_registry_schema(db)
+            self._registry_ready = True
+
+    def mark_registry_stale(self) -> None:
+        self._registry_ready = False
 
     def _open(self) -> Database:
         return Database(address=self._address(), database=self._db_name())
@@ -553,6 +563,21 @@ class TeamMembershipService:
                         f"User '{user_id}' is not a member of team '{team_id}'."
                     )
                 Membership.manager(db).delete(membership)
+
+    def remove_user_relations(self, user_id: str) -> None:
+        """Remove memberships and pending invitations involving a deleted user."""
+
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                user = self._get_user(db, user_id)
+                if user is None:
+                    return
+                for membership in Membership.manager(db).filter(member=user).all():
+                    Membership.manager(db).delete(membership)
+                for invitation in Invitation.manager(db).all():
+                    if invitation.invited_by_user_id.value == user_id:
+                        Invitation.manager(db).delete(invitation)
 
     def remove_member_authorized(
         self,

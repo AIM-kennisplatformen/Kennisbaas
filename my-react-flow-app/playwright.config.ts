@@ -11,7 +11,7 @@ assertValidLoggingEnv();
  * and where to output the generated test files.
  */
 const testDir = defineBddConfig({
-  features: 'e2e/features/**/*.feature',
+  features: process.env.E2E_FEATURES || 'e2e/features/**/*.feature',
   steps: ['e2e/steps/**/*.ts', 'e2e/fixtures/test.ts'],
   outputDir: 'e2e/.features-gen',
 });

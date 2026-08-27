@@ -6,7 +6,7 @@ Feature: Wiki formatting shortcuts
   So that I can format content without leaving the keyboard
 
   Background:
-    Given I am on the knowledge graph
+    Given I am authenticated and authorized for a unique music knowledgebase
     And the graph has loaded
     And I click on the node titled "Luna Rivers"
     And the detail panel should be visible

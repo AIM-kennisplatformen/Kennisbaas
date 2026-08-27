@@ -26,6 +26,7 @@ export function AcceptInvitationScreen({
   done = false,
   needsPassword = false,
   error = '',
+  preview = null,
   onSubmit,
   onGoToLogin,
 }) {
@@ -41,7 +42,7 @@ export function AcceptInvitationScreen({
         setLocalError('Password must be at least 8 characters.');
         return;
       }
-      if (password !== confirm) {
+      if (!preview?.account_exists && password !== confirm) {
         setLocalError('Passwords do not match.');
         return;
       }
@@ -63,9 +64,18 @@ export function AcceptInvitationScreen({
           <h1 className="text-2xl font-semibold text-stone-800">Join the team</h1>
           <p className="text-sm text-stone-500">
             {needsPassword
-              ? 'Set a password to create your account and join the team.'
+              ? preview?.account_exists
+                ? 'Enter your account password to confirm this invitation.'
+                : 'Set a password to create your account and join the team.'
               : 'Accept your invitation to start collaborating.'}
           </p>
+          {preview ? (
+            <div className="rounded-md border border-stone-300 bg-white/50 px-3 py-2 text-sm text-stone-700">
+              <div className="font-medium">{preview.team_name}</div>
+              <div className="text-stone-500">Invited as {preview.email}</div>
+              {preview.inviter_name ? <div className="text-stone-500">Invited by {preview.inviter_name}</div> : null}
+            </div>
+          ) : null}
         </div>
 
         {!hasToken ? (
@@ -103,7 +113,7 @@ export function AcceptInvitationScreen({
                     className="text-sm font-medium text-stone-600"
                     htmlFor="accept-invitation-password-input"
                   >
-                    Password
+                    {preview?.account_exists ? 'Account password' : 'Password'}
                   </label>
                   <Input
                     id="accept-invitation-password-input"
@@ -113,7 +123,7 @@ export function AcceptInvitationScreen({
                     onChange={(event) => setPassword(event.target.value)}
                   />
                 </div>
-                <div className="space-y-2">
+                {!preview?.account_exists ? <div className="space-y-2">
                   <label
                     className="text-sm font-medium text-stone-600"
                     htmlFor="accept-invitation-confirm-input"
@@ -127,7 +137,7 @@ export function AcceptInvitationScreen({
                     value={confirm}
                     onChange={(event) => setConfirm(event.target.value)}
                   />
-                </div>
+                </div> : null}
               </>
             ) : null}
 

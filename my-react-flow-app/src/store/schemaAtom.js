@@ -1,5 +1,6 @@
 import { atom } from 'jotai';
 import { loadable } from 'jotai/utils';
+import { getStoredUserToken } from '../utils/authSession';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 
@@ -42,7 +43,10 @@ export const schemaAtom = atom(async (get) => {
   }
 
   try {
-    const res = await fetch(`${BACKEND_URL}/schema/teams/${encodeURIComponent(teamSlug)}/concept-types`);
+    const token = getStoredUserToken();
+    const res = await fetch(`${BACKEND_URL}/schema/knowledgebases/${encodeURIComponent(teamSlug)}/concept-types`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
     if (!res.ok) {
       throw new Error(`Schema fetch failed: ${res.status}`);
     }

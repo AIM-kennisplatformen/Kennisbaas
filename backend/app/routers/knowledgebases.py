@@ -27,7 +27,9 @@ from app.services.knowledgebase import (
     knowledgebase_service,
 )
 from app.services.team_registry import team_registry_service
+from app.services.typedb import typedb_service
 from app.services.user_registry import UserRecord
+from app.utils.auth import normalize_team_slug
 from app.utils.deps import get_current_user, require_admin
 
 
@@ -68,6 +70,7 @@ class TeamAccessGroupResponse(BaseModel):
     team_id: str
     team_name: str
     knowledgebases: list[KnowledgebaseResponse]
+    admin_context: bool = False
 
 
 # ── Endpoints ────────────────────────────────────────────────────
@@ -108,7 +111,20 @@ async def my_access(
     groups = await run_in_threadpool(
         knowledgebase_service.access_map_for_user, current_user.user_id
     )
-    return [TeamAccessGroupResponse(**g.to_public_dict()) for g in groups]
+    response = [TeamAccessGroupResponse(**g.to_public_dict()) for g in groups]
+    if current_user.is_admin:
+        all_kbs = await run_in_threadpool(knowledgebase_service.list_kbs)
+        response.append(
+            TeamAccessGroupResponse(
+                team_id="__admin__",
+                team_name="Administrator access",
+                knowledgebases=[
+                    KnowledgebaseResponse(**record.to_public_dict()) for record in all_kbs
+                ],
+                admin_context=True,
+            )
+        )
+    return response
 
 
 @router.post("", response_model=KnowledgebaseResponse, status_code=status.HTTP_201_CREATED)
@@ -213,7 +229,12 @@ async def unassign_team(
     """Remove a team's assignment from a knowledgebase (AC-2)."""
 
     try:
+        room_slugs = await run_in_threadpool(
+            knowledgebase_service.kb_slugs_for_team, team_id
+        )
         await run_in_threadpool(knowledgebase_service.unassign_team, kb_id, team_id)
+        for slug in room_slugs:
+            await run_in_threadpool(knowledgebase_service._unload_room, slug)
     except KnowledgebaseNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except TeamNotFoundError as exc:
@@ -286,6 +307,11 @@ class CreateLegacyTeamRequest(BaseModel):
     schema_name: str
 
 
+class TestDatabaseResponse(BaseModel):
+    slug: str
+    exists: bool
+
+
 @router.post("/test-create-legacy-team", status_code=status.HTTP_201_CREATED)
 async def test_create_legacy_team(
     body: CreateLegacyTeamRequest,
@@ -309,3 +335,40 @@ async def test_create_legacy_team(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
         ) from exc
     return {"team_slug": record.team_slug, "schema_name": record.schema_name}
+
+
+def _require_test_database_inspection() -> None:
+    if not get_settings().allow_test_reset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+
+@router.get("/test-databases/{slug}", response_model=TestDatabaseResponse)
+async def inspect_test_database(
+    slug: str,
+    _admin: UserRecord = Depends(require_admin),
+) -> TestDatabaseResponse:
+    """Inspect backing-database existence in E2E environments only."""
+
+    _require_test_database_inspection()
+    normalized = normalize_team_slug(slug)
+    db_name = typedb_service.config.database_name(normalized)
+    exists = await run_in_threadpool(typedb_service.database_exists, db_name)
+    return TestDatabaseResponse(slug=normalized, exists=exists)
+
+
+@router.post(
+    "/test-databases/{slug}",
+    response_model=TestDatabaseResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_test_database(
+    slug: str,
+    _admin: UserRecord = Depends(require_admin),
+) -> TestDatabaseResponse:
+    """Create an orphaned backing database for collision testing only."""
+
+    _require_test_database_inspection()
+    normalized = normalize_team_slug(slug)
+    db_name = typedb_service.config.database_name(normalized)
+    await run_in_threadpool(typedb_service.ensure_named_database, db_name)
+    return TestDatabaseResponse(slug=normalized, exists=True)

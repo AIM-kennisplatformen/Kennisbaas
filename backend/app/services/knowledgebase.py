@@ -115,6 +115,7 @@ class TeamNotFoundError(LookupError):
 class KnowledgebaseService:
     def __init__(self) -> None:
         self._lock = Lock()
+        self._registry_ready = False
 
     # ── Connection helpers ───────────────────────────────────────
 
@@ -125,9 +126,18 @@ class KnowledgebaseService:
         return get_settings().registry_database_name
 
     def ensure_registry(self) -> None:
-        db_name = typedb_service.ensure_named_database(self._db_name())
-        with Database(address=self._address(), database=db_name) as db:
-            register_registry_schema(db)
+        if self._registry_ready:
+            return
+        with self._lock:
+            if self._registry_ready:
+                return
+            db_name = typedb_service.ensure_named_database(self._db_name())
+            with Database(address=self._address(), database=db_name) as db:
+                register_registry_schema(db)
+            self._registry_ready = True
+
+    def mark_registry_stale(self) -> None:
+        self._registry_ready = False
 
     def _open(self) -> Database:
         return Database(address=self._address(), database=self._db_name())
@@ -158,13 +168,19 @@ class KnowledgebaseService:
         return cls._get_kb_by_slug(db, slug) is not None
 
     @classmethod
-    def _unique_slug(cls, db, base: str) -> str:
-        """Return ``base`` (or a ``-2``/``-3``… suffixed variant) not yet taken."""
+    def _slug_or_database_exists(cls, db, slug: str) -> bool:
+        return cls._slug_exists(db, slug) or typedb_service.database_exists(
+            typedb_service.config.database_name(slug)
+        )
 
-        if not cls._slug_exists(db, base):
+    @classmethod
+    def _unique_slug(cls, db, base: str) -> str:
+        """Return a slug unused by both the registry and TypeDB."""
+
+        if not cls._slug_or_database_exists(db, base):
             return base
         n = 2
-        while cls._slug_exists(db, f"{base}-{n}"):
+        while cls._slug_or_database_exists(db, f"{base}-{n}"):
             n += 1
         return f"{base}-{n}"
 
@@ -262,6 +278,19 @@ class KnowledgebaseService:
                         f"Knowledgebase '{kb_id}' was not found."
                     )
                 slug = kb.slug.value
+
+            # Evict the live Y.js room while both its registry record and graph
+            # database still exist. Destroying a loaded document can trigger a
+            # final persistence flush; dropping the database first races that
+            # flush and leaves TypeDB transactions blocked during E2E cleanup.
+            self._unload_room(slug)
+
+            with self._open() as db:
+                kb = self._get_kb(db, kb_id)
+                if kb is None:
+                    raise KnowledgebaseNotFoundError(
+                        f"Knowledgebase '{kb_id}' was not found."
+                    )
                 # Cascade: remove any team↔KB assignments first.
                 for a in self._assignments_for_kb(db, kb):
                     TeamKnowledgebaseAssignment.manager(db).delete(a)
@@ -270,30 +299,30 @@ class KnowledgebaseService:
             # Drop the backing graph database (AC-7).
             typedb_service.drop_database(typedb_service.config.database_name(slug))
 
-        # Best-effort: evict the live Y.js room from Hocuspocus so a deleted KB
-        # leaves no live session behind (AC-7). Never fail the delete on this.
-        self._unload_room(slug)
-
     @staticmethod
     def _unload_room(slug: str) -> None:
         """Ask Hocuspocus to evict the KB's Y.js room (best-effort, AC-7).
 
-        Never raises: the KB and its backing DB are already gone by the time
-        this runs, so a down/misconfigured Hocuspocus must not fail the delete.
-        Failures are logged (not silent) so an unreachable control plane is
-        visible in the backend logs.
+        Never raises: an unavailable control plane must not prevent registry
+        cleanup. Failures are logged so persistent outages remain visible.
         """
 
         import urllib.error
         import urllib.request
 
-        base = get_settings().hocuspocus_control_url.rstrip("/")
-        # KB rooms are named ``kb-<slug>``; also unload the legacy ``team-<slug>``
-        # room name so a migrated container's live session is cleaned up too.
-        for room in (f"kb-{slug}", f"team-{slug}"):
+        settings = get_settings()
+        base = settings.hocuspocus_control_url.rstrip("/")
+        for room in (f"kb-{slug}",):
             url = f"{base}/unload/{room}"
             try:
-                request = urllib.request.Request(url, method="POST", data=b"")
+                request = urllib.request.Request(
+                    url,
+                    method="POST",
+                    data=b"",
+                    headers={
+                        "Authorization": f"Bearer {settings.hocuspocus_service_token}"
+                    },
+                )
                 with urllib.request.urlopen(request, timeout=3) as resp:  # noqa: S310
                     resp.read()
             except (urllib.error.URLError, OSError, ValueError) as exc:
@@ -416,6 +445,25 @@ class KnowledgebaseService:
                         )
                     )
             return records
+
+    def kb_slugs_for_team(self, team_id: str) -> list[str]:
+        """Return KB room slugs affected by membership or assignment changes."""
+
+        self.ensure_registry()
+        with self._open() as db:
+            team = self._get_team(db, team_id)
+            if team is None:
+                return []
+            assignments = TeamKnowledgebaseAssignment.manager(db).filter(team=team).all()
+            return [
+                assignment.knowledgebase.slug.value
+                for assignment in assignments
+                if assignment.knowledgebase is not None
+            ]
+
+    def unload_kb_rooms_for_team(self, team_id: str) -> None:
+        for slug in self.kb_slugs_for_team(team_id):
+            self._unload_room(slug)
 
     def kbs_for_user(self, user_id: str) -> list[KnowledgebaseRecord]:
         """Knowledgebases the user can access via an assigned team (AC-5).

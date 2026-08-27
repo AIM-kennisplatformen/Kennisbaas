@@ -7,23 +7,22 @@ Feature: Schema Migrations for Graph Editing
 
   Background:
     Given docker-compose services are running
-    And "Alice" is viewing team "test-schema-mig" knowledge graph
+    And a knowledgebase "test-schema-mig" with schema "music" and seeded graph data exists
+    And "Alice" is viewing the knowledgebase "test-schema-mig" graph
 
   # ── AC-1 & AC-2: Backend API returns new fields with defaults ──
 
   @api @defaults
   Scenario: Backend graph response includes flipped_direction on arrows
-    When I wait for the persistence debounce
-    And I call GET /teams/test-schema-mig/graph
-    Then the response status is 200
-    And every arrow in the response has "flipped_direction" equal to false
+    When "Alice" calls GET /knowledgebases/test-schema-mig/graph with their knowledgebase token
+    Then the preceding captured response status is 200
+    And every arrow in the preceding captured response has "flipped_direction" equal to false
 
   @api @defaults
   Scenario: Backend graph response includes is_unplaced on concepts
-    When I wait for the persistence debounce
-    And I call GET /teams/test-schema-mig/graph
-    Then the response status is 200
-    And every concept in the response has "is_unplaced" equal to false
+    When "Alice" calls GET /knowledgebases/test-schema-mig/graph with their knowledgebase token
+    Then the preceding captured response status is 200
+    And every concept in the preceding captured response has "is_unplaced" equal to false
 
   # ── AC-4 & AC-5: Y.js normalizers apply defaults ──
 
@@ -47,30 +46,30 @@ Feature: Schema Migrations for Graph Editing
 
   @collaboration @sync
   Scenario: flipped_direction syncs between two clients
-    Given "Bob" is viewing team "test-schema-mig" knowledge graph
-    When "Alice" sets "flipped_direction" to true on the first Y.js edge
+    Given "Bob" is viewing the knowledgebase "test-schema-mig" graph
+    When "Alice" mutates the collaboration document by setting "flipped_direction" to true on the first edge
     Then within 5 seconds "Bob" sees "flipped_direction" is true on that edge
 
   @collaboration @sync
   Scenario: is_unplaced syncs between two clients
-    Given "Bob" is viewing team "test-schema-mig" knowledge graph
-    When "Alice" sets "is_unplaced" to true on the first Y.js entity
+    Given "Bob" is viewing the knowledgebase "test-schema-mig" graph
+    When "Alice" mutates the collaboration document by setting "is_unplaced" to true on the first entity
     Then within 5 seconds "Bob" sees "is_unplaced" is true on that entity
 
   # ── AC-3: Round-trip persistence of new fields ──
 
   @api @persistence
   Scenario: flipped_direction persists through full graph upsert cycle
-    When "Alice" sets "flipped_direction" to true on the first Y.js edge
-    And I wait for the persistence debounce
-    And I call GET /teams/test-schema-mig/graph
-    Then the response status is 200
-    And the backend response contains an arrow with "flipped_direction" equal to true
+    When "Alice" mutates the collaboration document by setting "flipped_direction" to true on the first edge
+    And I call POST /flush/kb-test-schema-mig on Hocuspocus
+    And the Hocuspocus service calls GET /internal/knowledgebases/test-schema-mig/graph
+    Then the preceding captured response status is 200
+    And the preceding captured response contains an arrow with "flipped_direction" equal to true
 
   @api @persistence
   Scenario: is_unplaced persists through full graph upsert cycle
-    When "Alice" sets "is_unplaced" to true on the first Y.js entity
-    And I wait for the persistence debounce
-    And I call GET /teams/test-schema-mig/graph
-    Then the response status is 200
-    And the backend response contains a concept with "is_unplaced" equal to true
+    When "Alice" mutates the collaboration document by setting "is_unplaced" to true on the first entity
+    And I call POST /flush/kb-test-schema-mig on Hocuspocus
+    And the Hocuspocus service calls GET /internal/knowledgebases/test-schema-mig/graph
+    Then the preceding captured response status is 200
+    And the preceding captured response contains a concept with "is_unplaced" equal to true

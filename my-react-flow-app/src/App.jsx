@@ -17,9 +17,12 @@ import { Checkbox } from './components/ui/checkbox';
 import { Label } from './components/ui/label';
 import { CustomNode } from './components/CustomNode';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
+import { notifyUserSessionChanged, useUserSession } from './hooks/useUserSession';
 import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
 import { IdentityPanel } from './components/IdentityPanel';
+import { ManagementLayer } from './components/management/ManagementLayer';
+import { SessionExpiredDialog } from './components/session/SessionExpiredDialog';
 import { TodoDrawer } from './components/TodoDrawer';
 import { TypeSelectorMenu } from './components/TypeSelectorMenu';
 import { GraphContextMenu } from './components/GraphContextMenu';
@@ -28,36 +31,26 @@ import { getNodeTitle } from './utils/wikiLoader';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
-import { activeTeamSlugAtom, schemaCatalogLoadableAtom } from './store/schemaAtom';
+import { activeTeamSlugAtom } from './store/schemaAtom';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
 import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
 import { YjsContext, useYjs } from './contexts/YjsContext';
 import { useSchemaDiscovery } from './hooks/useSchemaDiscovery';
-import { AuthScreen } from './components/AuthScreen';
 import { LoginScreen } from './components/LoginScreen';
 import { ForgotPasswordScreen } from './components/ForgotPasswordScreen';
 import { SetPasswordScreen } from './components/SetPasswordScreen';
 import { AcceptInvitationScreen } from './components/AcceptInvitationScreen';
-import { AdminUsersPage } from './pages/AdminUsersPage';
-import { TeamsPage } from './pages/TeamsPage';
-import { KnowledgebasesPage } from './pages/KnowledgebasesPage';
-import { KnowledgebaseChooser } from './components/KnowledgebaseChooser';
 import { KnowledgebaseTeamChooser } from './components/KnowledgebaseTeamChooser';
-import { KnowledgebaseEntry } from './components/KnowledgebaseEntry';
 import { pickDistinctColor } from './utils/collaboratorColors';
-import { getDisplayTeamSlug, normalizeTeamSlug } from './utils/teamSlug';
+import { getDisplayTeamSlug } from './utils/teamSlug';
 import {
   clearStoredAuthToken,
-  getRememberedAuthIdentity,
   getStoredAuthSession,
-  rememberAuthIdentity,
-  setStoredAuthToken,
   clearStoredUserToken,
   getStoredUserSession,
   purgeExpiredUserToken,
   setStoredUserToken,
-  setLastKnowledgebaseSlug,
   getCurrentEntry,
 } from './utils/authSession';
 import {
@@ -66,6 +59,7 @@ import {
   declineTeamInvitation,
   devLoginAs,
   fetchDevUsers,
+  inspectTeamInvitation,
   loginWithEmailPassword,
   requestPasswordReset,
   resetPassword,
@@ -83,10 +77,9 @@ import {
 } from './commands';
 import { getDetailPanelFrame, getRelatedNodePlacement } from './utils/flowLayoutGeometry';
 
-// Register all built-in commands once at module load time.
+// Register all built-in commands once, at module load time.
 registerBuiltinCommands();
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 const DEBUG_GRAPH_PROJECTION = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GRAPH_PROJECTION === 'true';
 
 // #32 follow-up: persist the user's "don't ask again" choice for the delete
@@ -355,6 +348,8 @@ function FlowContent({ teamSlug, onLogout }) {
   // suffix) and the node param are the source of truth for back/forward nav.
   const navigate = useNavigate();
   const { slug: routeTeamSlug, conceptUuid: routeConceptUuid } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const liveUserSession = useUserSession();
   // Change-detection baselines for the two reconciliation effects below. By
   // acting only on a genuine transition (and not on every re-render) the sync
   // is StrictMode-safe: a double-invoked effect sees "no change" and bails,
@@ -1631,7 +1626,7 @@ function FlowContent({ teamSlug, onLogout }) {
     prevCcnIdRef.current = null;
     prevRouteIdRef.current = null;
     hasAppliedInitialRouteRef.current = true;
-    if (routeTeamSlug) navigate(`/team/${encodeURIComponent(routeTeamSlug)}`);
+    if (routeTeamSlug) navigate(`/kb/${encodeURIComponent(routeTeamSlug)}`);
     setSelectedNode(null);
     if (clearNodeSelection) {
       setNodes((curr) => (curr.some((n) => n.selected) ? curr.map((n) => ({ ...n, selected: false })) : curr));
@@ -2040,7 +2035,7 @@ function FlowContent({ teamSlug, onLogout }) {
     if (!ccnId) return;
     const routeId = routeConceptUuid != null ? String(routeConceptUuid) : null;
     if (ccnId === routeId) return; // URL already matches the CCN
-    navigate(`/team/${encodeURIComponent(routeTeamSlug)}/node/${encodeURIComponent(ccnId)}`);
+    navigate(`/kb/${encodeURIComponent(routeTeamSlug)}/node/${encodeURIComponent(ccnId)}`);
   }, [selectedNode?.id, routeConceptUuid, routeTeamSlug, navigate]);
 
   // Story 031 (URL→CCN): derive the CCN from the route for browser back/forward,
@@ -2075,7 +2070,7 @@ function FlowContent({ teamSlug, onLogout }) {
         prevRouteIdRef.current = null;
         hasAppliedInitialRouteRef.current = true;
         setSelectedNode(null);
-        navigate(`/team/${encodeURIComponent(routeTeamSlug)}`, { replace: true });
+        navigate(`/kb/${encodeURIComponent(routeTeamSlug)}`, { replace: true });
       }
       // else: the concept exists but its node is not laid out yet, or data is
       // still hydrating → retry when `nodes`/`entities`/`isSynced` change
@@ -2090,7 +2085,7 @@ function FlowContent({ teamSlug, onLogout }) {
   }, [routeConceptUuid, nodes, entities, isSynced, routeTeamSlug, navigate, focusNodeId, selectedNode?.id]);
 
   // Story 031 (AC-4): clicking empty canvas clears the CCN and imperatively
-  // navigates to `/team/:slug`, making the clear action its own history entry.
+  // navigates to `/kb/:slug`, making the clear action its own history entry.
   // Marquee selection lifecycle (#17 AC-4): flag the box drag so onNodesChange
   // treats the incremental per-node selection changes as a multi-select and
   // never collapses them to a single node or activates the CCN.
@@ -2375,7 +2370,13 @@ function FlowContent({ teamSlug, onLogout }) {
       username={identityUsername}
       currentUser={currentUser || { name: identityUsername }}
       otherUsers={otherUsers}
-      onEnter={(kbSlug) => navigate(`/team/${encodeURIComponent(kbSlug)}`)}
+      onEnter={(kbSlug) => navigate(`/kb/${encodeURIComponent(kbSlug)}`)}
+      onManage={(panel) => {
+        const next = new URLSearchParams(searchParams);
+        next.set('panel', panel);
+        setSearchParams(next);
+      }}
+      isAdmin={liveUserSession?.isAdmin === true}
       onLogout={onLogout}
       deleteConfirmSkipped={deleteConfirmSkipped}
       onReenableDeleteConfirm={handleReenableDeleteConfirm}
@@ -2390,6 +2391,28 @@ function FlowContent({ teamSlug, onLogout }) {
       flexDirection: 'column',
       backgroundColor: '#ffffff',
     }}>
+      <ManagementLayer
+        panel={searchParams.get('panel')}
+        selectedTeamId={searchParams.get('team')}
+        selectedKnowledgebaseId={searchParams.get('knowledgebase')}
+        selectedUserId={searchParams.get('user')}
+        onSelectRecord={(key, value) => {
+          const next = new URLSearchParams(searchParams);
+          next.set(key, value);
+          setSearchParams(next, { replace: true });
+        }}
+        onClose={() => {
+          const next = new URLSearchParams(searchParams);
+          next.delete('panel');
+          next.delete('team');
+          next.delete('knowledgebase');
+          next.delete('user');
+          setSearchParams(next, { replace: true });
+          window.setTimeout(() => {
+            document.querySelector('[data-testid="identity-self"]')?.focus();
+          }, 0);
+        }}
+      />
       {/* Header - hidden but preserved for future use */}
       <div style={{
         padding: '10px',
@@ -2582,74 +2605,11 @@ function FlowContent({ teamSlug, onLogout }) {
   );
 }
 
-function getAuthErrorMessage(error) {
-  if (typeof error === 'string' && error.trim().length > 0) {
-    return error;
-  }
-
-  const reason = typeof error?.reason === 'string' ? error.reason.trim() : '';
-  if (reason.length > 0) {
-    return reason;
-  }
-
-  return 'We could not verify your session. Please log in again.';
-}
-
-async function loginWithBackend(displayName, teamName) {
-  const username = displayName.trim();
-  const teamSlug = normalizeTeamSlug(teamName);
-  const schemaName = arguments.length > 2 && typeof arguments[2] === 'string'
-    ? arguments[2].trim().toLowerCase()
-    : '';
-
-  if (!username) {
-    throw new Error('Display name is required.');
-  }
-
-  if (!teamSlug) {
-    throw new Error('Team is required.');
-  }
-
-  const response = await fetch(`${BACKEND_URL}/auth/team-login`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      username,
-      team_slug: teamSlug,
-      schema_name: schemaName || null,
-    }),
-  });
-
-  const payload = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(payload?.detail || 'Unable to log in right now.');
-  }
-
-  return {
-    token: payload.token,
-    username: payload.username || username,
-    teamSlug: payload.team_slug || teamSlug,
-    schemaName: payload.schema_name || schemaName,
-  };
-}
-
-function TeamRoom() {
+function KnowledgebaseRoom() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
-  const schemaCatalogResult = useAtomValue(schemaCatalogLoadableAtom);
-  const [authSession, setAuthSession] = useState(() => getStoredAuthSession());
-  const [authError, setAuthError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  const remembered = getRememberedAuthIdentity();
-  const schemaOptions = useMemo(
-    () => (schemaCatalogResult.state === 'hasData' ? schemaCatalogResult.data : []),
-    [schemaCatalogResult],
-  );
+  const authSession = getStoredAuthSession();
 
   useEffect(() => {
     setActiveTeamSlug(slug || null);
@@ -2659,65 +2619,23 @@ function TeamRoom() {
     };
   }, [setActiveTeamSlug, slug]);
 
-  const handleSubmit = useCallback(async ({ displayName, teamName, schemaName }) => {
-    setSubmitting(true);
-    setAuthError('');
-
-    try {
-      const session = await loginWithBackend(displayName, teamName, schemaName);
-      setStoredAuthToken(session.token);
-      rememberAuthIdentity({
-        username: session.username,
-        teamSlug: session.teamSlug,
-        schemaName: session.schemaName,
-      });
-      setAuthSession(session);
-      navigate(`/team/${encodeURIComponent(session.teamSlug)}`, {
-        replace: session.teamSlug !== slug,
-      });
-    } catch (loginError) {
-      clearStoredAuthToken();
-      setAuthSession(null);
-      setAuthError(getAuthErrorMessage(loginError));
-    } finally {
-      setSubmitting(false);
-    }
-  }, [navigate, slug]);
-
   const handleLogout = useCallback(() => {
-    // Full sign-out: clear BOTH the user identity token (gates the whole app
-    // via RequireUserSession) and the team/KB token, then return to the login
-    // screen. Clearing only the team token would leave the user session intact
-    // and merely fall back to the team-entry screen (same as Switch Team).
     clearStoredUserToken();
     clearStoredAuthToken();
-    setAuthSession(null);
-    setAuthError('');
     navigate('/login', { replace: true });
   }, [navigate]);
 
-  const handleAuthFailure = useCallback((error) => {
+  const handleAuthFailure = useCallback(() => {
     clearStoredAuthToken();
-    setAuthSession(null);
-    setAuthError(getAuthErrorMessage(error));
-  }, []);
+    navigate('/', { replace: true, state: { accessError: true } });
+  }, [navigate]);
 
   if (!slug) {
     return <Navigate to="/" replace />;
   }
 
-  if (!authSession?.token) {
-    return (
-      <AuthScreen
-        initialDisplayName={remembered.username}
-        initialTeamName={remembered.teamSlug || slug}
-        initialSchemaName={remembered.schemaName}
-        schemaOptions={schemaOptions}
-        submitting={submitting}
-        error={authError}
-        onSubmit={handleSubmit}
-      />
-    );
+  if (!authSession?.token || authSession.teamSlug !== slug) {
+    return <Navigate to="/" replace state={{ requestedKbSlug: slug }} />;
   }
 
   return (
@@ -2740,6 +2658,7 @@ function TeamRoom() {
 function RootAuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
   const existingSession = getStoredAuthSession();
   const forceTeamEntry = location.state?.forceTeamEntry === true;
@@ -2748,26 +2667,49 @@ function RootAuthPage() {
     setActiveTeamSlug(null);
   }, [setActiveTeamSlug]);
 
-  const userSession = getStoredUserSession();
+  const userSession = useUserSession();
 
   const handleAccountLogout = useCallback(() => {
     clearStoredUserToken();
     clearStoredAuthToken();
+    notifyUserSessionChanged();
     navigate('/login', { replace: true });
   }, [navigate]);
 
   if (existingSession?.teamSlug && !forceTeamEntry) {
-    return <Navigate to={`/team/${encodeURIComponent(existingSession.teamSlug)}`} replace />;
+    return <Navigate to={`/kb/${encodeURIComponent(existingSession.teamSlug)}`} replace />;
   }
 
   return (
     <div className="relative">
+      <ManagementLayer
+        panel={searchParams.get('panel')}
+        selectedTeamId={searchParams.get('team')}
+        selectedKnowledgebaseId={searchParams.get('knowledgebase')}
+        selectedUserId={searchParams.get('user')}
+        onSelectRecord={(key, value) => {
+          const next = new URLSearchParams(searchParams);
+          next.set(key, value);
+          setSearchParams(next, { replace: true });
+        }}
+        onClose={() => {
+          const next = new URLSearchParams(searchParams);
+          next.delete('panel');
+          next.delete('team');
+          next.delete('knowledgebase');
+          next.delete('user');
+          setSearchParams(next, { replace: true });
+          window.setTimeout(() => {
+            document.querySelector('[data-testid="identity-self"]')?.focus();
+          }, 0);
+        }}
+      />
       <div className="absolute right-4 top-4 z-10 flex items-center gap-2">
         <Button
           variant="outline"
           size="sm"
           data-testid="account-teams-link"
-          onClick={() => navigate('/teams')}
+          onClick={() => setSearchParams({ panel: 'teams' })}
         >
           Teams
         </Button>
@@ -2776,7 +2718,7 @@ function RootAuthPage() {
             variant="outline"
             size="sm"
             data-testid="account-knowledgebases-link"
-            onClick={() => navigate('/knowledgebases')}
+            onClick={() => setSearchParams({ panel: 'knowledgebases' })}
           >
             Knowledge bases
           </Button>
@@ -2786,7 +2728,7 @@ function RootAuthPage() {
             variant="outline"
             size="sm"
             data-testid="account-admin-link"
-            onClick={() => navigate('/admin')}
+            onClick={() => setSearchParams({ panel: 'users' })}
           >
             Admin
           </Button>
@@ -2806,22 +2748,15 @@ function RootAuthPage() {
           The signed-in username is used as identity — no display-name entry.
           The schema is only asked when creating a new knowledgebase. */}
       <KnowledgebaseTeamChooser
-        username={userSession?.name || userSession?.email || 'User'}
         canCreate={userSession?.isAdmin === true}
-        onEntered={(kbSlug) => navigate(`/team/${encodeURIComponent(kbSlug)}`)}
+        autoEnter={!searchParams.get('panel')}
+        onEntered={(kbSlug) => navigate(`/kb/${encodeURIComponent(kbSlug)}`)}
       />
     </div>
   );
 }
 
 function RootRoute() {
-  const location = useLocation();
-  const teamSlug = new URLSearchParams(location.search).get('team');
-
-  if (teamSlug) {
-    return <Navigate to={`/team/${encodeURIComponent(teamSlug)}`} replace />;
-  }
-
   return <RootAuthPage />;
 }
 
@@ -2865,6 +2800,7 @@ function LoginPage() {
     try {
       const result = await loginWithEmailPassword(email, password);
       setStoredUserToken(result.token);
+      notifyUserSessionChanged();
       navigate(redirectTo, { replace: true });
     } catch (loginError) {
       clearStoredUserToken();
@@ -2880,6 +2816,7 @@ function LoginPage() {
     try {
       const result = await devLoginAs({ userId });
       setStoredUserToken(result.token);
+      notifyUserSessionChanged();
       navigate(redirectTo, { replace: true });
     } catch (loginError) {
       clearStoredUserToken();
@@ -2998,6 +2935,20 @@ function AcceptInvitationPage() {
   const [done, setDone] = useState(false);
   const [needsPassword, setNeedsPassword] = useState(false);
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState(null);
+
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    inspectTeamInvitation(token)
+      .then((data) => {
+        if (!cancelled) setPreview(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err?.message || 'This invitation is no longer available.');
+      });
+    return () => { cancelled = true; };
+  }, [token]);
 
   const handleSubmit = useCallback(async ({ password }) => {
     setSubmitting(true);
@@ -3024,6 +2975,7 @@ function AcceptInvitationPage() {
       done={done}
       needsPassword={needsPassword}
       error={error}
+      preview={preview}
       onSubmit={handleSubmit}
       onGoToLogin={() => navigate('/login')}
     />
@@ -3035,38 +2987,40 @@ function DeclineInvitationPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
-  const [state, setState] = useState({ status: token ? 'pending' : 'missing', error: '' });
+  const [state, setState] = useState({ status: token ? 'confirm' : 'missing', error: '' });
 
-  useEffect(() => {
-    if (!token) {
-      return;
-    }
-    let cancelled = false;
+  const handleDecline = useCallback(async () => {
     setState({ status: 'submitting', error: '' });
-    declineTeamInvitation(token)
-      .then(() => {
-        if (!cancelled) {
-          setState({ status: 'done', error: '' });
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setState({ status: 'error', error: err?.message || 'Could not decline the invitation.' });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
+    try {
+      await declineTeamInvitation(token);
+      setState({ status: 'done', error: '' });
+    } catch (err) {
+      setState({ status: 'error', error: err?.message || 'Could not decline the invitation.' });
+    }
   }, [token]);
 
   const isDone = state.status === 'done';
-  const isLoading = state.status === 'pending' || state.status === 'submitting';
+  const isLoading = state.status === 'submitting';
 
   return (
     <div className="min-h-screen bg-[#f3efe8] flex items-center justify-center p-6" data-testid="decline-invitation-screen">
       <div className="w-full max-w-md rounded-2xl border border-[#ddd5c8] bg-[#f7f3ed] p-8 text-center shadow-xl">
         <h1 className="mb-2 text-2xl font-semibold text-stone-800">Decline invitation</h1>
-        {isLoading ? (
+        {state.status === 'confirm' ? (
+          <div className="space-y-4">
+            <p className="text-sm text-stone-600">
+              Decline this team invitation? No membership will be created.
+            </p>
+            <div className="flex gap-2">
+              <Button className="flex-1" variant="outline" onClick={() => navigate('/login')}>
+                Keep invitation
+              </Button>
+              <Button className="flex-1" variant="destructive" onClick={handleDecline}>
+                Decline invitation
+              </Button>
+            </div>
+          </div>
+        ) : isLoading ? (
           <p className="text-sm text-stone-500" data-testid="decline-invitation-loading">Declining your invitation…</p>
         ) : isDone ? (
           <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700" data-testid="decline-invitation-success">
@@ -3085,112 +3039,6 @@ function DeclineInvitationPage() {
   );
 }
 
-/** Teams management screen (/teams), gated on a valid user session (issue #43). */
-function TeamsManagementPage() {
-  const navigate = useNavigate();
-  const session = getStoredUserSession();
-
-  useEffect(() => {
-    if (!session?.token) {
-      purgeExpiredUserToken();
-    }
-  }, [session?.token]);
-
-  if (!session?.token) {
-    return <Navigate to="/login" replace state={{ from: '/teams' }} />;
-  }
-
-  return <TeamsPage session={session} onClose={() => navigate('/')} />;
-}
-
-function KnowledgebasesManagementPage() {
-  const navigate = useNavigate();
-  const session = getStoredUserSession();
-
-  useEffect(() => {
-    if (!session?.token) {
-      purgeExpiredUserToken();
-    }
-  }, [session?.token]);
-
-  if (!session?.token) {
-    return <Navigate to="/login" replace state={{ from: '/knowledgebases' }} />;
-  }
-
-  return <KnowledgebasesPage session={session} onClose={() => navigate('/')} />;
-}
-
-function KnowledgebaseChooserPage() {
-  const navigate = useNavigate();
-  const session = getStoredUserSession();
-
-  useEffect(() => {
-    if (!session?.token) {
-      purgeExpiredUserToken();
-    }
-  }, [session?.token]);
-
-  if (!session?.token) {
-    return <Navigate to="/login" replace state={{ from: '/kb' }} />;
-  }
-
-  return <KnowledgebaseChooser onSelect={(kb) => navigate(`/kb/${kb.slug}`)} />;
-}
-
-function KnowledgebaseEntryPage() {
-  const navigate = useNavigate();
-  const { kbSlug } = useParams();
-  const session = getStoredUserSession();
-
-  useEffect(() => {
-    if (!session?.token) {
-      purgeExpiredUserToken();
-    }
-  }, [session?.token]);
-
-  if (!session?.token) {
-    return <Navigate to="/login" replace state={{ from: `/kb/${kbSlug}` }} />;
-  }
-
-  return (
-    <KnowledgebaseEntry
-      kbSlug={kbSlug}
-      isAdmin={session.isAdmin === true}
-      onEntered={async (entry) => {
-        // Record the default destination (AC-6) and open the graph room. The
-        // KB slug is also the graph DB key, so the existing team room path
-        // (`team-<slug>`) serves it.
-        setLastKnowledgebaseSlug(kbSlug);
-
-        // Bridge the KB entry into the team-room session that `TeamRoom` reads.
-        // Without this the KB entry token is discarded and `TeamRoom` re-prompts
-        // with the legacy "Open knowledge base" form. Minting a team session for
-        // the KB slug + schema (idempotent: the team registry reuses the KB's
-        // existing backing DB) lets `TeamRoom` open the graph directly. The
-        // signed-in username is used as identity — no display-name entry.
-        try {
-          const username = (session.name || session.email || 'User').trim();
-          const teamSession = await loginWithBackend(
-            username,
-            kbSlug,
-            entry?.schema_name,
-          );
-          setStoredAuthToken(teamSession.token);
-          rememberAuthIdentity({
-            username: teamSession.username,
-            teamSlug: teamSession.teamSlug,
-            schemaName: teamSession.schemaName,
-          });
-        } catch {
-          // Fall through to navigation; `TeamRoom` will surface any auth error.
-        }
-
-        navigate(`/team/${kbSlug}`);
-      }}
-    />
-  );
-}
-
 /**
  * Wraps a protected element: redirects to /login when there is no valid user
  * session (covers expired tokens — AC-6 — since getStoredUserSession returns
@@ -3199,7 +3047,7 @@ function KnowledgebaseEntryPage() {
  */
 function RequireUserSession({ children }) {
   const location = useLocation();
-  const session = getStoredUserSession();
+  const session = useUserSession();
 
   useEffect(() => {
     if (!session?.token) {
@@ -3211,43 +3059,6 @@ function RequireUserSession({ children }) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
   return children;
-}
-
-/** Admin users screen (/admin), gated on the admin claim (AC-16). */
-function AdminPage() {
-  const navigate = useNavigate();
-  const session = getStoredUserSession();
-
-  useEffect(() => {
-    if (!session?.token) {
-      purgeExpiredUserToken();
-    }
-  }, [session?.token]);
-
-  if (!session?.token) {
-    return <Navigate to="/login" replace state={{ from: '/admin' }} />;
-  }
-
-  if (!session.isAdmin) {
-    return (
-      <div
-        className="min-h-screen bg-[#f3efe8] flex items-center justify-center p-6"
-        data-testid="admin-access-denied"
-      >
-        <div className="w-full max-w-md rounded-2xl border border-[#ddd5c8] bg-[#f7f3ed] p-8 text-center shadow-xl">
-          <h1 className="mb-2 text-xl font-semibold text-stone-800">Access denied</h1>
-          <p className="text-sm text-stone-500">
-            You need administrator rights to view this page.
-          </p>
-          <Button className="mt-4" variant="outline" onClick={() => navigate('/')}>
-            Back
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  return <AdminUsersPage onClose={() => navigate('/')} />;
 }
 
 function CollaborationStartupScreen({ startupState, error, onRetry }) {
@@ -3491,11 +3302,9 @@ export default function App({ store }) {
         <Route path="/accept-invite" element={<SetPasswordPage variant="invite" />} />
         <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
         <Route path="/decline-invitation" element={<DeclineInvitationPage />} />
-        <Route path="/admin" element={<AdminPage />} />
-        <Route path="/teams" element={<TeamsManagementPage />} />
-        <Route path="/knowledgebases" element={<KnowledgebasesManagementPage />} />
-        <Route path="/kb" element={<KnowledgebaseChooserPage />} />
-        <Route path="/kb/:kbSlug" element={<KnowledgebaseEntryPage />} />
+        <Route path="/admin" element={<Navigate to="/?panel=users" replace />} />
+        <Route path="/teams" element={<Navigate to="/?panel=teams" replace />} />
+        <Route path="/knowledgebases" element={<Navigate to="/?panel=knowledgebases" replace />} />
         <Route
           path="/"
           element={(
@@ -3505,25 +3314,26 @@ export default function App({ store }) {
           )}
         />
         <Route
-          path="/team/:slug"
+          path="/kb/:slug"
           element={(
             <RequireUserSession>
-              <TeamRoom />
+              <KnowledgebaseRoom />
             </RequireUserSession>
           )}
         />
         {/* Story 031: the currently central node (CCN) lives in the URL as a
             path param so the browser history drives back/forward navigation. */}
         <Route
-          path="/team/:slug/node/:conceptUuid"
+          path="/kb/:slug/node/:conceptUuid"
           element={(
             <RequireUserSession>
-              <TeamRoom />
+              <KnowledgebaseRoom />
             </RequireUserSession>
           )}
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <SessionExpiredDialog />
     </Provider>
   );
 }

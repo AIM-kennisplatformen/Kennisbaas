@@ -1,8 +1,8 @@
 import { test as base, createBdd } from 'playwright-bdd';
 import { BrowserContext, Page, Browser, chromium } from '@playwright/test';
-import { randomUUID } from 'crypto';
 import { GraphPage } from './graph-page';
 import { logError, logInfo, logWarn, shouldForwardBrowserConsole } from '../support/logging';
+import { TestWorkspaceFactory } from '../support/test-workspace';
 
 /**
  * User session for collaboration testing.
@@ -14,7 +14,12 @@ export interface UserSession {
   context: BrowserContext;
   page: Page;
   graphPage: GraphPage;
-  teamSlug: string;
+  kbSlug: string;
+  kbId: string;
+  teamId: string;
+  teamName: string;
+  userToken: string;
+  kbToken: string;
   consoleErrors: string[];
   pageErrors: string[];
 }
@@ -41,7 +46,7 @@ export interface GraphStepState {
 }
 
 export interface ApiTestState {
-  teamSlug?: string;
+  kbSlug?: string;
   responseStatus?: number;
   responseBody?: Buffer;
   responseHeaders?: Record<string, string>;
@@ -65,12 +70,17 @@ export interface ApiTestState {
  */
 export const test = base.extend<{
   graphPage: GraphPage;
+  workspaceFactory: TestWorkspaceFactory;
   userSessions: Map<string, UserSession>;
-  createUserSession: (userName: string, teamSlug?: string) => Promise<UserSession>;
+  createUserSession: (
+    userName: string,
+    kbKey?: string,
+    teamKey?: string,
+  ) => Promise<UserSession>;
   apiState: ApiTestState;
 }>({
   // Standard single-user graphPage fixture
-  graphPage: async ({ page }, use) => {
+  graphPage: async ({ page, workspaceFactory }, use) => {
     const consoleErrors: string[] = [];
 
     page.on('console', (msg) => {
@@ -105,7 +115,27 @@ export const test = base.extend<{
     (graphPage as unknown as { consoleErrors: string[] }).consoleErrors = consoleErrors;
     (graphPage as unknown as { graphStepState: GraphStepState }).graphStepState = graphStepState;
 
+    const entry = await workspaceFactory.enterAsAdmin('isolated-music');
+    await workspaceFactory.installEntry(page, entry);
+    graphPage.setWorkspace(entry);
+
     await use(graphPage);
+    await page.close().catch(() => undefined);
+  },
+
+  workspaceFactory: async ({ request }, use, testInfo) => {
+    const factory = new TestWorkspaceFactory(request);
+    const startedAt = Date.now();
+    await use(factory);
+    const remainingMs = testInfo.timeout - (Date.now() - startedAt);
+    if (testInfo.status === testInfo.expectedStatus && remainingMs > 10_000) {
+      await factory.cleanup();
+    } else {
+      logWarn(
+        `[Fixture] Skipping best-effort workspace cleanup for ${testInfo.title}; `
+        + `status=${testInfo.status}, remainingMs=${remainingMs}`,
+      );
+    }
   },
 
   // Map to store user sessions for collaboration tests
@@ -125,19 +155,18 @@ export const test = base.extend<{
   },
 
   // Factory function to create user sessions
-  createUserSession: async ({ browser, userSessions }, use) => {
-    // Generate a unique test ID for this test run
-    // This ensures each test gets a fresh Y.js document (no state pollution between tests)
-    const testId = randomUUID();
-    logInfo(`[Fixture] Test run ID: ${testId}`);
-    
+  createUserSession: async ({ browser, userSessions, workspaceFactory }, use) => {
     // Screen dimensions for DEMO mode window positioning
     // Default to 1920x1080, will be split in half for two users
     const screenWidth = 1920;
     const screenHeight = 1080;
     const halfWidth = Math.floor(screenWidth / 2);
     
-    const createSession = async (userName: string, teamSlug = 'default'): Promise<UserSession> => {
+    const createSession = async (
+      userName: string,
+      kbKey = 'shared-music',
+      teamKey = `${kbKey}-team`,
+    ): Promise<UserSession> => {
       // Check if session already exists
       if (userSessions.has(userName)) {
         return userSessions.get(userName)!;
@@ -207,12 +236,10 @@ export const test = base.extend<{
         logError(`[Browser pageerror] ${message}`);
       });
 
-      // Use unique test ID as team slug to ensure fresh Y.js document per test
-      // This avoids state pollution from previous test runs
-      const effectiveTeamSlug = teamSlug === 'default' ? testId : `${teamSlug}-${testId}`;
-      const url = `/team/${encodeURIComponent(effectiveTeamSlug)}`;
-      await page.goto(url);
-      await graphPage.authenticateIfNeeded(userName, effectiveTeamSlug);
+      const entry = await workspaceFactory.enterAsUser(userName, kbKey, teamKey);
+      await workspaceFactory.installEntry(page, entry);
+      graphPage.setWorkspace(entry);
+      await page.goto(`/kb/${encodeURIComponent(entry.knowledgebase.slug)}`);
 
       // Wait for the graph to load
       await graphPage.waitForGraphLoaded();
@@ -222,13 +249,21 @@ export const test = base.extend<{
         context,
         page,
         graphPage,
-        teamSlug: effectiveTeamSlug,
+        kbSlug: entry.knowledgebase.slug,
+        kbId: entry.knowledgebase.kbId,
+        teamId: entry.team?.teamId || '',
+        teamName: entry.team?.name || '',
+        userToken: entry.userToken,
+        kbToken: entry.kbToken,
         consoleErrors,
         pageErrors,
       };
       userSessions.set(userName, session);
 
-      logInfo(`[Fixture] Created session for user: ${userName} (team: ${effectiveTeamSlug})`);
+      logInfo(
+        `[Fixture] Created session for ${userName} `
+        + `(knowledgebase: ${entry.knowledgebase.slug}, team: ${entry.team?.name || 'admin'})`,
+      );
       return session;
     };
 

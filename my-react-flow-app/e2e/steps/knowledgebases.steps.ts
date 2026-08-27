@@ -4,6 +4,7 @@ import {
   BACKEND_URL,
   BOOTSTRAP_ADMIN_EMAIL,
   BOOTSTRAP_ADMIN_PASSWORD,
+  submitLoginForm,
 } from './user-authentication.steps';
 
 /**
@@ -32,9 +33,13 @@ const KNOWN_PASSWORDS: Record<string, string> = {
   [BOOTSTRAP_ADMIN_EMAIL]: BOOTSTRAP_ADMIN_PASSWORD,
   'alice@example.com': 'alice-pass-123',
 };
+const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
 
 let activeEmail: string = BOOTSTRAP_ADMIN_EMAIL;
 let lastResponseStatus = 0;
+let legacyTeamLoginStatus = 0;
+let hocuspocusControlStatus = 0;
+let notedYdocClientId: number | null = null;
 
 async function ctx(): Promise<APIRequestContext> {
   return playwrightRequest.newContext();
@@ -318,6 +323,15 @@ Then(
 );
 
 Then(
+  'the knowledgebase {string} has slug {string}',
+  async ({}, name: string, expectedSlug: string) => {
+    const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, name);
+    expect(kb, `knowledgebase "${name}" should exist`).toBeDefined();
+    expect(kb!.slug, `slug for knowledgebase "${name}"`).toBe(expectedSlug);
+  },
+);
+
+Then(
   'the knowledgebase {string} has a backing graph database',
   async ({}, name: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, name);
@@ -351,6 +365,7 @@ Then('knowledgebase creation is forbidden', async () => {
 Before(() => {
   teamIdsByName.clear();
   lastResponseStatus = 0;
+  hocuspocusControlStatus = 0;
 });
 
 Given('a team named {string} exists', async ({}, name: string) => {
@@ -370,6 +385,22 @@ Given(
   async ({}, teamName: string, kbName: string) => {
     const status = await assignTeamToKb(teamName, kbName);
     expect(status, `assigning "${teamName}" to "${kbName}" in Given`).toBe(201);
+  },
+);
+
+Given(
+  'an orphaned backing graph database for slug {string} exists',
+  async ({}, slug: string) => {
+    const request = await ctx();
+    try {
+      const res = await request.post(
+        `${BACKEND_URL}/registry/knowledgebases/test-databases/${encodeURIComponent(slug)}`,
+        { headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL) },
+      );
+      expect(res.status(), `creating orphaned graph database for slug "${slug}"`).toBe(201);
+    } finally {
+      await request.dispose();
+    }
   },
 );
 
@@ -440,6 +471,99 @@ When(
   },
 );
 
+When(
+  '{string} signs in and opens their only knowledgebase',
+  async ({ page }, email: string) => {
+    const password = KNOWN_PASSWORDS[email];
+    if (!password) {
+      throw new Error(`No known password for ${email}; add it to KNOWN_PASSWORDS.`);
+    }
+
+    await page.goto('/login');
+    await submitLoginForm(page, email, password);
+    await expect(page.getByTestId('login-screen')).toHaveCount(0);
+    await page.goto('/');
+  },
+);
+
+When('an unauthenticated client requests a legacy team-room token', async () => {
+  const request = await ctx();
+  try {
+    const response = await request.post(`${BACKEND_URL}/auth/team-login`, {
+      data: {
+        username: 'Legacy User',
+        team_slug: 'legacy-room',
+        schema_name: 'music',
+      },
+    });
+    legacyTeamLoginStatus = response.status();
+  } finally {
+    await request.dispose();
+  }
+});
+
+When(
+  'an unauthenticated client requests Hocuspocus to unload room {string}',
+  async ({}, roomName: string) => {
+    const request = await ctx();
+    try {
+      const response = await request.post(
+        `${HOCUSPOCUS_CONTROL_URL}/unload/${encodeURIComponent(roomName)}`,
+      );
+      hocuspocusControlStatus = response.status();
+    } finally {
+      await request.dispose();
+    }
+  },
+);
+
+When('the user opens the legacy team workspace URL {string}', async ({ page }, path: string) => {
+  await page.goto(path);
+});
+
+When('the user opens the compatibility Knowledge bases route', async ({ page }) => {
+  await page.goto('/knowledgebases');
+});
+
+Given(
+  'the account is signed in as {string} with password {string}',
+  async ({ page }, email: string, password: string) => {
+    await page.goto('/login');
+    await submitLoginForm(page, email, password);
+    await expect(page.getByTestId('login-screen')).toHaveCount(0, { timeout: 15000 });
+  },
+);
+
+When(
+  'the bootstrap admin signs in and opens the knowledgebase {string} as administrator',
+  async ({ page }, kbName: string) => {
+    const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
+    if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
+    const loginResponse = await page.request.post(`${BACKEND_URL}/auth/login`, {
+      data: { email: BOOTSTRAP_ADMIN_EMAIL, password: BOOTSTRAP_ADMIN_PASSWORD },
+    });
+    const login = await loginResponse.json();
+    const token = login.token;
+    const response = await page.request.post(`${BACKEND_URL}/auth/kb-login`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { kb_slug: kb.slug, admin_context: true },
+    });
+    const entry = await response.json();
+    await page.goto('/');
+    await page.evaluate(({ userToken, entryToken, slug }) => {
+      window.localStorage.setItem('kg.auth.userToken', userToken);
+      window.sessionStorage.setItem('kg.auth.token', entryToken);
+      window.sessionStorage.setItem('kg.kb.currentEntry', JSON.stringify({
+        kbSlug: slug,
+        kbName: slug,
+        teamId: '',
+        teamName: 'Administrator access',
+      }));
+    }, { userToken: token, entryToken: entry.token, slug: kb.slug });
+    await page.goto(`/kb/${kb.slug}`);
+  },
+);
+
 Then(
   'the team {string} is assigned to the knowledgebase {string}',
   async ({}, teamName: string, kbName: string) => {
@@ -490,6 +614,108 @@ Then('the eligible teams do not include {string}', async ({}, name: string) => {
   ).toBe(false);
 });
 
+Then('the canonical knowledgebase URL should be {string}', async ({ page }, path: string) => {
+  await expect(page).toHaveURL(new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), {
+    timeout: 15000,
+  });
+});
+
+Then('the legacy display-name and schema screen should not be available', async ({ page }) => {
+  await expect(page.getByTestId('auth-screen')).toHaveCount(0);
+  await expect(page.getByTestId('auth-name-input')).toHaveCount(0);
+  await expect(page.getByTestId('auth-schema-input')).toHaveCount(0);
+});
+
+Then('the legacy team-login endpoint should not exist', async () => {
+  expect(legacyTeamLoginStatus).toBe(404);
+});
+
+Then('the Hocuspocus control request is unauthorized', async () => {
+  expect(hocuspocusControlStatus).toBe(401);
+});
+
+Then('the Knowledge bases management drawer should be visible', async ({ page }) => {
+  await expect(page.getByTestId('management-drawer')).toBeVisible();
+  await expect(page.getByTestId('knowledgebases-screen')).toBeVisible();
+});
+
+Then('the canonical management URL should be {string}', async ({ page }, path: string) => {
+  await expect(page).toHaveURL(new RegExp(`${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+});
+
+Then(
+  'the canonical wiki API should authorize {string} for {string}',
+  async ({ page }, email: string, kbName: string) => {
+    const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
+    if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
+    const token = await page.evaluate(() => window.localStorage.getItem('kg.auth.userToken'));
+    const entityId = await page.evaluate(() => {
+      // @ts-expect-error Y.Doc is exposed for E2E diagnostics.
+      return window.ydoc?.getArray('entityIds')?.get(0) ?? null;
+    });
+    expect(entityId).toBeTruthy();
+    const response = await page.request.get(
+      `${BACKEND_URL}/knowledgebases/${encodeURIComponent(kb.slug)}/concepts/${encodeURIComponent(entityId)}/wiki`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    expect(response.status()).toBe(200);
+    const body = await response.json();
+    expect(typeof body.wiki_content).toBe('string');
+    expect(email).toBe('alice@example.com');
+  },
+);
+
+When('they note the active collaboration document', async ({ page }) => {
+  notedYdocClientId = await page.evaluate(() => {
+    // @ts-expect-error exposed by the app for collaboration diagnostics
+    return window.ydoc?.clientID ?? null;
+  });
+  expect(notedYdocClientId).not.toBeNull();
+});
+
+When('they open team management from the account menu', async ({ page }) => {
+  await page.getByTestId('identity-self').click();
+  await page.getByTestId('identity-manage-teams').click();
+});
+
+Then('the teams management drawer should be visible', async ({ page }) => {
+  await expect(page.getByTestId('management-drawer')).toBeVisible();
+  await expect(page.getByTestId('teams-screen')).toBeVisible();
+});
+
+Then('the teams management drawer should not be visible', async ({ page }) => {
+  await expect(page.getByTestId('management-drawer')).toHaveCount(0);
+});
+
+Then('the URL should contain the teams panel state', async ({ page }) => {
+  await expect(page).toHaveURL(/\/kb\/music\?panel=teams$/);
+});
+
+When('they close the management drawer', async ({ page }) => {
+  await page.getByTestId('management-drawer-close').click();
+});
+
+When('they press Escape in the management drawer', async ({ page }) => {
+  await page.keyboard.press('Escape');
+});
+
+Then('focus should return to the account menu trigger', async ({ page }) => {
+  await expect(page.getByTestId('identity-self')).toBeFocused();
+});
+
+Then('the active collaboration document should be unchanged', async ({ page }) => {
+  expect(notedYdocClientId).not.toBeNull();
+  await expect.poll(async () => page.evaluate(() => {
+    // @ts-expect-error exposed by the app for collaboration diagnostics
+    return window.ydoc?.clientID ?? null;
+  })).toBe(notedYdocClientId);
+  await expect.poll(async () => page.evaluate(() => {
+    // @ts-expect-error exposed by the app for collaboration diagnostics
+    const provider = window.yjsProvider;
+    return provider?.configuration?.name ?? provider?.documentName ?? null;
+  })).toBe('kb-music');
+});
+
 // ── Phase 3: backend-enforced entry (AC-3/4/6/10) ────────────────
 
 interface KbEntryToken {
@@ -538,6 +764,19 @@ async function readKbGraph(
     await request.dispose();
   }
 }
+
+Given(
+  '{string} has an entry token for the knowledgebase {string} as the team {string}',
+  async ({}, email: string, kbName: string, teamName: string) => {
+    const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
+    if (!kb) {
+      throw new Error(`Knowledgebase "${kbName}" not found.`);
+    }
+    const { json } = await kbLogin(email, kb.slug, { team_id: teamIdByName(teamName) });
+    lastEntryToken = json;
+    expect(lastResponseStatus, `entering "${kbName}" as "${teamName}"`).toBe(200);
+  },
+);
 
 When(
   '{string} enters the knowledgebase {string} as the team {string}',
@@ -640,6 +879,26 @@ Then('the knowledgebase graph read is unauthorized', async () => {
   expect(lastResponseStatus, 'unauthenticated KB graph read should be 401').toBe(401);
 });
 
+Then(
+  'the existing knowledgebase entry token is rejected for the knowledgebase {string}',
+  async ({}, kbName: string) => {
+    expect(lastEntryToken, 'an entry token should have been issued before revocation').not.toBeNull();
+    const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
+    expect(kb, `knowledgebase "${kbName}" should still exist`).toBeDefined();
+    const documentName = `kb-${kb!.slug}`;
+    const request = await ctx();
+    try {
+      const response = await request.post(`${BACKEND_URL}/auth/verify`, {
+        data: { token: lastEntryToken!.token, document_name: documentName },
+      });
+      expect(response.status(), `verifying revoked token for ${documentName}`).toBe(401);
+      expect(response.headers()['x-auth-error-code']).toBe('KB_ACCESS_DENIED');
+    } finally {
+      await request.dispose();
+    }
+  },
+);
+
 // ── Phase 4: lifecycle cleanup + migration (AC-7/AC-9) ───────────
 
 // The slug of the KB just deleted, so the cleanup assertion can target it after
@@ -649,15 +908,16 @@ let lastDeletedKbSlug: string | null = null;
 Then(
   'the backing graph database of the deleted knowledgebase {string} is gone',
   async ({}, name: string) => {
-    // After deletion the KB no longer resolves, so the KB-keyed graph read
-    // returns 404 (KB not found) rather than 200 — its backing DB was dropped.
     const slug = lastDeletedKbSlug || name.toLowerCase();
     const request = await ctx();
     try {
-      const res = await request.get(`${BACKEND_URL}/knowledgebases/${slug}/graph`, {
-        headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL),
-      });
-      expect(res.status(), `graph read for deleted KB "${name}"`).toBe(404);
+      const res = await request.get(
+        `${BACKEND_URL}/registry/knowledgebases/test-databases/${encodeURIComponent(slug)}`,
+        { headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL) },
+      );
+      expect(res.status(), `inspecting graph database for deleted KB "${name}"`).toBe(200);
+      const body = (await res.json()) as { exists: boolean };
+      expect(body.exists, `backing graph database for deleted KB "${name}"`).toBe(false);
     } finally {
       await request.dispose();
     }

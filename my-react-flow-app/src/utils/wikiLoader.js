@@ -6,7 +6,7 @@
  * attribute on Concept entities in TypeDB.
  *
  * @param {string} conceptUuid - The concept_uuid to fetch wiki content for
- * @param {string} teamSlug - The team slug for the API URL
+ * @param {string} teamSlug - The knowledgebase slug for the API URL
  * @returns {Promise<string>} - The markdown content (empty string if not found)
  */
 export async function loadWikiContent(conceptUuid, teamSlug) {
@@ -15,11 +15,14 @@ export async function loadWikiContent(conceptUuid, teamSlug) {
   }
 
   const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
-  const url = `${backendUrl}/teams/${encodeURIComponent(teamSlug)}/concepts/${encodeURIComponent(conceptUuid)}/wiki`;
+  const url = `${backendUrl}/knowledgebases/${encodeURIComponent(teamSlug)}/concepts/${encodeURIComponent(conceptUuid)}/wiki`;
+  const token = window.localStorage.getItem('kg.auth.userToken');
 
   try {
     console.log(`[Wiki Loader] Fetching wiki from API: ${url}`);
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
 
     if (!response.ok) {
       if (response.status === 404) {

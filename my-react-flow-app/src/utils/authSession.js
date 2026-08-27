@@ -1,7 +1,4 @@
 export const AUTH_TOKEN_STORAGE_KEY = 'kg.auth.token';
-export const AUTH_USERNAME_STORAGE_KEY = 'kg.auth.username';
-export const AUTH_TEAM_STORAGE_KEY = 'kg.auth.teamSlug';
-export const AUTH_SCHEMA_STORAGE_KEY = 'kg.auth.schemaName';
 
 // Real user-identity token (issue #82). Stored in localStorage so the session
 // survives a tab reload (AC-4), distinct from the per-tab team token above.
@@ -121,28 +118,6 @@ export function clearStoredAuthToken() {
   window.sessionStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
 }
 
-export function getRememberedAuthIdentity() {
-  if (!isBrowser()) {
-    return { username: '', teamSlug: '', schemaName: '' };
-  }
-
-  return {
-    username: window.localStorage.getItem(AUTH_USERNAME_STORAGE_KEY) || '',
-    teamSlug: window.localStorage.getItem(AUTH_TEAM_STORAGE_KEY) || '',
-    schemaName: window.localStorage.getItem(AUTH_SCHEMA_STORAGE_KEY) || '',
-  };
-}
-
-export function rememberAuthIdentity({ username, teamSlug, schemaName }) {
-  if (!isBrowser()) {
-    return;
-  }
-
-  window.localStorage.setItem(AUTH_USERNAME_STORAGE_KEY, username);
-  window.localStorage.setItem(AUTH_TEAM_STORAGE_KEY, teamSlug);
-  window.localStorage.setItem(AUTH_SCHEMA_STORAGE_KEY, schemaName || '');
-}
-
 // ── User-identity session (issue #82) ───────────────────────────
 
 export function getStoredUserToken() {
@@ -231,24 +206,29 @@ export function getStoredAuthSession() {
   }
 
   const payload = decodeJwtPayload(token) || {};
-  const remembered = getRememberedAuthIdentity();
 
-  const username = typeof payload.username === 'string' && payload.username.trim().length > 0
-    ? payload.username.trim()
-    : remembered.username;
+  const username = typeof payload.name === 'string' && payload.name.trim().length > 0
+    ? payload.name.trim()
+    : typeof payload.username === 'string' && payload.username.trim().length > 0
+      ? payload.username.trim()
+      : '';
 
-  const teamSlug = typeof payload.team_slug === 'string' && payload.team_slug.trim().length > 0
-    ? payload.team_slug.trim()
-    : remembered.teamSlug;
+  const teamSlug = typeof payload.kb_slug === 'string' && payload.kb_slug.trim().length > 0
+    ? payload.kb_slug.trim()
+    : typeof payload.team_slug === 'string' && payload.team_slug.trim().length > 0
+      ? payload.team_slug.trim()
+      : '';
 
   const schemaName = typeof payload.schema_name === 'string' && payload.schema_name.trim().length > 0
     ? payload.schema_name.trim()
-    : remembered.schemaName;
+    : '';
 
   return {
     token,
     username,
     teamSlug,
     schemaName,
+    teamId: typeof payload.team_id === 'string' ? payload.team_id : '',
+    isAdminContext: payload.is_admin_context === true,
   };
 }

@@ -1,8 +1,8 @@
 @auth @password-reset-ui @email @serial
-Feature: Forgot-password and invite UI
+Feature: Forgot-password and invite browser UI
 
   As a user who forgot their password or was invited
-  I want clickable screens to reset or set my password
+  I want browser screens to reset or set my password from emailed links
   So that I can regain or activate access without developer tools
 
   # The users registry is the single global TypeDB database, so these scenarios
