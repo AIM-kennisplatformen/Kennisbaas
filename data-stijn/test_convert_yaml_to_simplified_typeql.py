@@ -1,13 +1,19 @@
 from __future__ import annotations
 
+import json
+import socket
 from pathlib import Path
+from urllib.error import URLError
 
 import pytest
 
 from convert_yaml_to_simplified_typeql import (
     ConversionError,
+    PageTitleResolver,
     build_wiki_content,
     derive_link_label,
+    display_domain,
+    markdown_link,
     render_document,
 )
 
@@ -65,23 +71,266 @@ def test_render_document_maps_nodes_and_edges() -> None:
     assert 'has LinkLabel "Problem one -> Solution one"' in document
 
 
-def test_build_wiki_content_moves_story_notes_and_unique_urls() -> None:
+def test_build_wiki_content_moves_story_notes_and_unique_titled_urls() -> None:
     problem = sample_graph()["nodes"][0]
     solution = sample_graph()["nodes"][1]
+    titles = {
+        "https://example.com/a": "Example A",
+        "https://example.com/b": "Example B",
+    }
 
-    assert build_wiki_content(problem) == (
+    assert build_wiki_content(problem, titles.__getitem__) == (
         "## Problem Story\n\n"
         "A problem story.\n\n"
         "## References\n\n"
-        "- <https://example.com/a>\n"
-        "- <https://example.com/b>\n"
+        "- [Example A -example.com](https://example.com/a)\n"
+        "- [Example B -example.com](https://example.com/b)\n"
     )
-    assert build_wiki_content(solution) == (
+    assert build_wiki_content(solution, titles.__getitem__) == (
         "## Solution Description\n\n"
         "A solution story.\n\n"
         "## Notes\n\n"
         "Keep this note.\n"
     )
+
+
+def test_markdown_link_preserves_path_query_and_fragment() -> None:
+    url = "https://docs.example.com/path/page?mode=full#details"
+
+    assert markdown_link(url, "Page title") == (
+        "[Page title -example.com]"
+        "(https://docs.example.com/path/page?mode=full#details)"
+    )
+
+
+@pytest.mark.parametrize(
+    ("hostname", "expected"),
+    [
+        ("en.wikipedia.org", "wikipedia.org"),
+        ("www.example.com", "example.com"),
+        ("docs.example.co.uk", "example.co.uk"),
+    ],
+)
+def test_display_domain_handles_subdomains_and_known_public_suffixes(
+    hostname: str,
+    expected: str,
+) -> None:
+    assert display_domain(hostname) == expected
+
+
+class FakeHeaders:
+    def __init__(self, content_type: str) -> None:
+        self.content_type = content_type
+
+    def get_content_type(self) -> str:
+        return self.content_type
+
+
+class FakeResponse:
+    def __init__(
+        self,
+        body: bytes,
+        content_type: str = "text/html",
+        final_url: str = "https://example.com/final",
+    ) -> None:
+        self.body = body
+        self.headers = FakeHeaders(content_type)
+        self.final_url = final_url
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args) -> None:
+        return None
+
+    def read(self, _limit: int) -> bytes:
+        return self.body
+
+    def geturl(self) -> str:
+        return self.final_url
+
+
+def test_page_title_resolver_fetches_redirected_html_once_and_caches_it(
+    tmp_path: Path,
+) -> None:
+    calls: list[tuple[str, float]] = []
+
+    def open_url(request, timeout: float):
+        calls.append((request.full_url, timeout))
+        return FakeResponse(b"<html><title> Redirected title </title></html>")
+
+    cache_path = tmp_path / "titles.json"
+    resolver = PageTitleResolver(cache_path=cache_path, timeout=2.5, open_url=open_url)
+
+    assert resolver.resolve("https://example.com/start") == "Redirected title"
+    resolver.save()
+    assert calls == [("https://example.com/start", 2.5)]
+
+    cached_resolver = PageTitleResolver(
+        cache_path=cache_path,
+        timeout=9,
+        open_url=lambda *_args, **_kwargs: pytest.fail("cached URL was fetched again"),
+    )
+    assert cached_resolver.resolve("https://example.com/start") == "Redirected title"
+
+
+def test_page_title_resolver_ignores_svg_and_body_titles(tmp_path: Path) -> None:
+    response = FakeResponse(
+        b"<html><head><title>Document title</title></head>"
+        b"<body><svg><title>GitHub icon</title></svg></body></html>"
+    )
+    resolver = PageTitleResolver(
+        cache_path=tmp_path / "titles.json",
+        open_url=lambda *_args, **_kwargs: response,
+    )
+
+    assert resolver.resolve("https://example.com/page") == "Document title"
+
+
+def test_wikipedia_title_omits_redundant_site_suffix(tmp_path: Path) -> None:
+    resolver = PageTitleResolver(
+        cache_path=tmp_path / "titles.json",
+        open_url=lambda *_args, **_kwargs: FakeResponse(
+            b"<html><head><title>Data governance - Wikipedia</title></head></html>"
+        ),
+    )
+
+    assert resolver.resolve("https://en.wikipedia.org/wiki/Data_governance") == (
+        "Data governance"
+    )
+
+
+def test_legacy_fallback_cache_entry_is_refetched_and_upgraded(tmp_path: Path) -> None:
+    url = "https://arxiv.org/abs/2005.11401"
+    cache_path = tmp_path / "titles.json"
+    cache_path.write_text(json.dumps({url: "2005.11401"}), encoding="utf-8")
+    calls = 0
+
+    def open_url(_request, timeout: float):
+        assert timeout == 5
+        nonlocal calls
+        calls += 1
+        return FakeResponse(
+            b"<html><head><title>[2005.11401] Retrieval-Augmented Generation"
+            b" for Knowledge-Intensive NLP Tasks</title></head></html>"
+        )
+
+    resolver = PageTitleResolver(cache_path=cache_path, open_url=open_url)
+
+    assert resolver.resolve(url) == (
+        "[2005.11401] Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks"
+    )
+    resolver.save()
+    assert calls == 1
+    assert json.loads(cache_path.read_text(encoding="utf-8")) == {
+        "version": 1,
+        "entries": {
+            url: {
+                "title": (
+                    "[2005.11401] Retrieval-Augmented Generation for "
+                    "Knowledge-Intensive NLP Tasks"
+                ),
+                "source": "fetched",
+            }
+        },
+    }
+
+
+def test_fallback_cache_entry_only_retries_when_refresh_is_requested(
+    tmp_path: Path,
+) -> None:
+    url = "https://example.com/some_page"
+    cache_path = tmp_path / "titles.json"
+    cache_path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "entries": {
+                    url: {"title": "some page", "source": "fallback"},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    offline = PageTitleResolver(
+        cache_path=cache_path,
+        offline=True,
+        open_url=lambda *_args, **_kwargs: pytest.fail("offline lookup fetched URL"),
+    )
+    assert offline.resolve(url) == "some page"
+
+    cached = PageTitleResolver(
+        cache_path=cache_path,
+        open_url=lambda *_args, **_kwargs: pytest.fail("cached fallback was fetched"),
+    )
+    assert cached.resolve(url) == "some page"
+
+    refreshed = PageTitleResolver(
+        cache_path=cache_path,
+        refresh=True,
+        open_url=lambda *_args, **_kwargs: FakeResponse(
+            b"<html><head><title>Actual page title</title></head></html>"
+        ),
+    )
+    assert refreshed.resolve(url) == "Actual page title"
+
+
+def test_failed_refresh_preserves_a_previously_fetched_title(tmp_path: Path) -> None:
+    url = "https://example.com/page"
+    cache_path = tmp_path / "titles.json"
+    cache_path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "entries": {
+                    url: {"title": "Verified title", "source": "fetched"},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    resolver = PageTitleResolver(
+        cache_path=cache_path,
+        refresh=True,
+        open_url=lambda *_args, **_kwargs: (_ for _ in ()).throw(URLError("offline")),
+    )
+
+    assert resolver.resolve(url) == "Verified title"
+    resolver.save()
+    assert json.loads(cache_path.read_text(encoding="utf-8"))["entries"][url] == {
+        "title": "Verified title",
+        "source": "fetched",
+    }
+
+
+@pytest.mark.parametrize(
+    ("failure", "response"),
+    [
+        (socket.timeout("timed out"), None),
+        (URLError("offline"), None),
+        (None, FakeResponse(b"plain text", "text/plain")),
+        (None, FakeResponse(b"<html><body>No title</body></html>")),
+    ],
+)
+def test_page_title_resolver_uses_deterministic_fallbacks(
+    tmp_path: Path,
+    failure: Exception | None,
+    response: FakeResponse | None,
+) -> None:
+    def open_url(_request, timeout: float):
+        assert timeout == 3
+        if failure:
+            raise failure
+        return response
+
+    resolver = PageTitleResolver(
+        cache_path=tmp_path / "titles.json",
+        timeout=3,
+        open_url=open_url,
+    )
+
+    assert resolver.resolve("https://example.com/some_page") == "some page"
 
 
 def test_derive_link_label_preserves_source_label() -> None:

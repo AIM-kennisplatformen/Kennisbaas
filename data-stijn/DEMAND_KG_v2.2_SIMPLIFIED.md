@@ -11,7 +11,7 @@ This records the mapping from `DEMAND_KG_v2.2_COMMENTED.yaml` to `DEMAND_KG_v2.2
 | node `attributes.name[0]` | `ConceptName` |
 | node `attributes.story[0]` | First section of `WikiContent` |
 | node `attributes.notes[]` | `## Notes` section in `WikiContent`, when present |
-| node `attributes.url-primary[]` and `url-source[]` | Deduplicated Markdown links in the `## References` section |
+| node `attributes.url-primary[]` and `url-source[]` | Deduplicated, titled Markdown links in the `## References` section |
 | node `attributes.domain[]` | `Domains`, joined with `, ` |
 | solution `attributes.solution-kind[]` | `SolutionKinds`, joined with `, ` |
 | every YAML edge type | One `Link` relation |
@@ -53,5 +53,7 @@ Run `uv run data-stijn/convert_yaml_to_seed.py` to generate the application seed
 - Reverse labels are inferred from the original endpoint types: problem-to-solution uses `addresses`, solution-to-problem uses `is addressed by`, and same-type links use `is related to`.
 - Descriptions remain empty because the source does not provide them.
 - All positions start at `(0, 0)`. The frontend's first-load layout places the seeded graph.
+
+Both generators resolve reference page titles during generation and store the title plus its `fetched` or `fallback` provenance in `data-stijn/url-title-cache.json`. They follow redirects, read the first document title from HTML and XHTML responses up to 1 MB, and use a five-second request timeout. Timeout, offline, non-HTML, and missing-title cases fall back to a stable title derived from the URL path. Use `--offline` to regenerate without network access. Use `--refresh-titles` to retry every URL and replace cached titles when the source changes or a fallback becomes reachable. Normal host labels keep the last two domain segments; common multi-label public suffixes such as `co.uk` keep the registrable domain's last three segments.
 
 The app uses source IDs for identity, but its UI also expects every non-empty title to be unique. The seed converter therefore applies the same stable source-ID suffixes used by the simplified TypeQL output when duplicate titles occur.

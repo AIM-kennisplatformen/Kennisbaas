@@ -214,8 +214,8 @@ Then('the graph should not contain node {string}', async ({ page }, title: strin
 });
 
 Then('I should see the team entry flow', async ({ page }) => {
-  // The switcher popover shows the knowledgebases grouped by team (the in-place
-  // entry flow) rather than navigating to a separate screen.
+  // The switcher popover shows team choices under each knowledgebase rather
+  // than navigating to a separate entry screen.
   await expect(page.getByTestId('identity-switch-popover')).toBeVisible();
 });
 

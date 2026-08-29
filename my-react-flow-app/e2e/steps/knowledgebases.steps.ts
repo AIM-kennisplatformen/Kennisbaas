@@ -81,6 +81,17 @@ interface TeamRecord {
   name: string;
 }
 
+const SEEDED_DEMAND_DOMAINS = [
+  'AI Engineering',
+  'Cross-cutting',
+  'Data Governance',
+  'Data Quality',
+  'Data Semantics Description',
+  'Data Spaces',
+  'DataOps',
+  'Responsible Data',
+] as const;
+
 // Teams created during a scenario, keyed by name.
 const teamIdsByName = new Map<string, string>();
 
@@ -194,6 +205,31 @@ async function assignedTeamsForKb(kbName: string): Promise<TeamRecord[]> {
   }
 }
 
+async function subsetContextForKb(
+  kbName: string,
+  teamName?: string,
+): Promise<{ values: Array<{ value: string }>; assigned_values: string[] }> {
+  const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
+  if (!kb) {
+    throw new Error(`Knowledgebase "${kbName}" not found.`);
+  }
+  const path = teamName
+    ? `${kb.kb_id}/teams/${teamIdByName(teamName)}/subsets`
+    : `${kb.kb_id}/subsets`;
+  const request = await ctx();
+  try {
+    const res = await request.get(`${BACKEND_URL}/registry/knowledgebases/${path}`, {
+      headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL),
+    });
+    if (res.status() !== 200) {
+      throw new Error(`Read subsets failed: ${res.status()} ${await res.text()}`);
+    }
+    return await res.json();
+  } finally {
+    await request.dispose();
+  }
+}
+
 async function listKnowledgebases(email: string): Promise<KnowledgebaseRecord[]> {
   const request = await ctx();
   try {
@@ -253,6 +289,24 @@ When(
     activeEmail = BOOTSTRAP_ADMIN_EMAIL;
     const status = await createKnowledgebaseAs(BOOTSTRAP_ADMIN_EMAIL, name, schemaName);
     expect(status, `admin creating knowledgebase "${name}"`).toBe(201);
+  },
+);
+
+Then(
+  'the knowledgebase {string} should offer every seeded Demand domain',
+  async ({}, kbName: string) => {
+    const context = await subsetContextForKb(kbName);
+    expect(context.values.map((item) => item.value).sort()).toEqual(
+      [...SEEDED_DEMAND_DOMAINS].sort(),
+    );
+  },
+);
+
+Then(
+  'the team {string} should receive every seeded Demand domain in {string}',
+  async ({}, teamName: string, kbName: string) => {
+    const context = await subsetContextForKb(kbName, teamName);
+    expect([...context.assigned_values].sort()).toEqual([...SEEDED_DEMAND_DOMAINS].sort());
   },
 );
 
@@ -676,6 +730,36 @@ When('they note the active collaboration document', async ({ page }) => {
 When('they open team management from the account menu', async ({ page }) => {
   await page.getByTestId('identity-self').click();
   await page.getByTestId('identity-manage-teams').click();
+});
+
+When('they open Knowledge bases management from the account menu', async ({ page }) => {
+  await page.getByTestId('identity-self').click();
+  await page.getByTestId('identity-manage-knowledgebases').click();
+});
+
+When('they manage teams for the knowledgebase {string}', async ({ page }, name: string) => {
+  const row = page.getByTestId('kb-list').getByText(name, { exact: true }).locator('xpath=ancestor::li[1]');
+  await row.getByRole('button', { name: 'Teams' }).click();
+});
+
+Then('the knowledgebase team assignment dialog should be visible', async ({ page }) => {
+  await expect(page.getByTestId('kb-teams-dialog')).toBeVisible();
+});
+
+When('they finish managing knowledgebase teams', async ({ page }) => {
+  await page.getByTestId('kb-teams-dialog').getByRole('button', { name: 'Done' }).click();
+});
+
+When('they dismiss knowledgebase team assignment', async ({ page }) => {
+  await page.getByTestId('kb-teams-dialog').getByRole('button', { name: 'Close' }).click();
+});
+
+Then('the knowledgebase team assignment dialog should not be visible', async ({ page }) => {
+  await expect(page.getByTestId('kb-teams-dialog')).toHaveCount(0);
+});
+
+Then('the selected knowledgebase should be removed from the URL', async ({ page }) => {
+  await expect(page).not.toHaveURL(/[?&]knowledgebase=/);
 });
 
 Then('the teams management drawer should be visible', async ({ page }) => {

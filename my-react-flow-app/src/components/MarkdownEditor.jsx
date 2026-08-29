@@ -450,6 +450,24 @@ function WhitespaceAwarePlaceholder({ text = 'Enter wiki text...' }) {
   );
 }
 
+function ExternalLinkSafetyPlugin() {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => editor.registerNodeTransform(LinkNode, (node) => {
+    if (!/^https?:\/\//i.test(node.getURL())) {
+      return;
+    }
+    if (node.getTarget() !== '_blank') {
+      node.setTarget('_blank');
+    }
+    if (node.getRel() !== 'noopener noreferrer') {
+      node.setRel('noopener noreferrer');
+    }
+  }), [editor]);
+
+  return null;
+}
+
 // Create a theme factory that adjusts fonts based on unfinished state
 // Using [font-family:inherit] to properly inherit from parent when unfinished
 const createEditorTheme = (isUnfinished) => ({
@@ -646,6 +664,7 @@ function CollaborativeMarkdownEditor({
           />
         </div>
         <ClickableLinkPlugin disabled />
+        <ExternalLinkSafetyPlugin />
         <KeyboardShortcutPlugin />
         <FloatingToolbarPlugin onOpenChange={setIsFloatingToolbarOpen} />
         <MarkdownShortcutPlugin transformers={MARKDOWN_SHORTCUT_TRANSFORMERS} />

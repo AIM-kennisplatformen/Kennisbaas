@@ -1,0 +1,265 @@
+{
+  "entries": {
+    "https://aclanthology.org/2023.emnlp-main.153/": {
+      "source": "fetched",
+      "title": "G-Eval: NLG Evaluation using Gpt-4 with Better Human Alignment - ACL Anthology"
+    },
+    "https://aclanthology.org/2024.eacl-demo.16/": {
+      "source": "fetched",
+      "title": "RAGAs: Automated Evaluation of Retrieval Augmented Generation - ACL Anthology"
+    },
+    "https://airflow.apache.org/": {
+      "source": "fetched",
+      "title": "Apache Airflow"
+    },
+    "https://arxiv.org/abs/2005.11401": {
+      "source": "fetched",
+      "title": "[2005.11401] Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks"
+    },
+    "https://atlan.com/": {
+      "source": "fetched",
+      "title": "Atlan - The Context Layer for AI"
+    },
+    "https://atlan.com/data-catalog/": {
+      "source": "fetched",
+      "title": "Data Catalog Leader | Atlan"
+    },
+    "https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning": {
+      "source": "fetched",
+      "title": "MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation"
+    },
+    "https://dagster.io/": {
+      "source": "fetched",
+      "title": "Modern Data Orchestrator Platform | Dagster"
+    },
+    "https://dama.org/content/body-knowledge": {
+      "source": "fallback",
+      "title": "body knowledge"
+    },
+    "https://dataopsmanifesto.org/en/": {
+      "source": "fetched",
+      "title": "The DataOps Manifesto"
+    },
+    "https://demand.nl/wp-content/uploads/2024/12/Common-Lexicon-for-Education_Nederlands.pdf": {
+      "source": "fallback",
+      "title": "Common Lexicon for Education Nederlands.pdf"
+    },
+    "https://dl.acm.org/doi/10.1145/3379177.3388909": {
+      "source": "fetched",
+      "title": "From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes"
+    },
+    "https://docs.ragas.io/": {
+      "source": "fetched",
+      "title": "Ragas"
+    },
+    "https://en.wikipedia.org/wiki/Access_control": {
+      "source": "fetched",
+      "title": "Access control"
+    },
+    "https://en.wikipedia.org/wiki/Cloud_financial_management": {
+      "source": "fallback",
+      "title": "Cloud financial management"
+    },
+    "https://en.wikipedia.org/wiki/DataOps": {
+      "source": "fetched",
+      "title": "DevOps"
+    },
+    "https://en.wikipedia.org/wiki/Data_dictionary": {
+      "source": "fetched",
+      "title": "Data dictionary"
+    },
+    "https://en.wikipedia.org/wiki/Data_governance": {
+      "source": "fetched",
+      "title": "Data governance"
+    },
+    "https://en.wikipedia.org/wiki/Data_integration": {
+      "source": "fetched",
+      "title": "Data integration"
+    },
+    "https://en.wikipedia.org/wiki/Data_lineage": {
+      "source": "fetched",
+      "title": "Data lineage"
+    },
+    "https://en.wikipedia.org/wiki/Data_model": {
+      "source": "fetched",
+      "title": "Data model"
+    },
+    "https://en.wikipedia.org/wiki/Data_pipeline": {
+      "source": "fetched",
+      "title": "Pipeline (computing)"
+    },
+    "https://en.wikipedia.org/wiki/Data_product": {
+      "source": "fetched",
+      "title": "Data product"
+    },
+    "https://en.wikipedia.org/wiki/Data_provenance": {
+      "source": "fetched",
+      "title": "Data lineage"
+    },
+    "https://en.wikipedia.org/wiki/Data_quality": {
+      "source": "fetched",
+      "title": "Data quality"
+    },
+    "https://en.wikipedia.org/wiki/Data_quality#Data_quality_assurance": {
+      "source": "fetched",
+      "title": "Data quality"
+    },
+    "https://en.wikipedia.org/wiki/Data_standard": {
+      "source": "fallback",
+      "title": "Data standard"
+    },
+    "https://en.wikipedia.org/wiki/Data_steward": {
+      "source": "fetched",
+      "title": "Data steward"
+    },
+    "https://en.wikipedia.org/wiki/Data_transformation": {
+      "source": "fetched",
+      "title": "Data transformation (computing)"
+    },
+    "https://en.wikipedia.org/wiki/Dataspace": {
+      "source": "fetched",
+      "title": "Dataspace"
+    },
+    "https://en.wikipedia.org/wiki/Information_quality": {
+      "source": "fetched",
+      "title": "Information quality"
+    },
+    "https://en.wikipedia.org/wiki/Knowledge_representation": {
+      "source": "fetched",
+      "title": "Knowledge representation and reasoning"
+    },
+    "https://en.wikipedia.org/wiki/Lexical_ambiguity": {
+      "source": "fetched",
+      "title": "Ambiguity"
+    },
+    "https://en.wikipedia.org/wiki/MLOps": {
+      "source": "fetched",
+      "title": "MLOps"
+    },
+    "https://en.wikipedia.org/wiki/Ontology_(information_science)": {
+      "source": "fetched",
+      "title": "Ontology (information science)"
+    },
+    "https://en.wikipedia.org/wiki/Reliability_engineering": {
+      "source": "fetched",
+      "title": "Reliability engineering"
+    },
+    "https://en.wikipedia.org/wiki/Retrieval-augmented_generation": {
+      "source": "fetched",
+      "title": "Retrieval-augmented generation"
+    },
+    "https://en.wikipedia.org/wiki/Schema_matching": {
+      "source": "fetched",
+      "title": "Schema matching"
+    },
+    "https://en.wikipedia.org/wiki/Semantics": {
+      "source": "fetched",
+      "title": "Semantics"
+    },
+    "https://fontysblogt.nl/a-toolbox-for-the-applied-ai-engineer/": {
+      "source": "fetched",
+      "title": "A Toolbox for the Applied AI Engineer - Fontys"
+    },
+    "https://github.com/NatLibFi/Skosmos": {
+      "source": "fetched",
+      "title": "GitHub - NatLibFi/Skosmos: Thesaurus and controlled vocabulary browser using SKOS and SPARQL · GitHub"
+    },
+    "https://github.com/confident-ai/deepeval": {
+      "source": "fetched",
+      "title": "GitHub - confident-ai/deepeval: The LLM Evaluation Framework · GitHub"
+    },
+    "https://internationaldataspaces.org/": {
+      "source": "fetched",
+      "title": "Home - International Data Spaces"
+    },
+    "https://neo4j.com/": {
+      "source": "fetched",
+      "title": "Neo4j Graph Intelligence Platform"
+    },
+    "https://neo4j.com/docs/": {
+      "source": "fetched",
+      "title": "Neo4j documentation - Neo4j Documentation"
+    },
+    "https://phoenix.arize.com/": {
+      "source": "fetched",
+      "title": "Phoenix - Arize AI"
+    },
+    "https://skosmos.org/": {
+      "source": "fetched",
+      "title": "Skosmos"
+    },
+    "https://termboard.com/": {
+      "source": "fallback",
+      "title": "termboard.com"
+    },
+    "https://www.comet.com/docs/opik/evaluation/overview": {
+      "source": "fetched",
+      "title": "Evaluation Overview | Opik Documentation"
+    },
+    "https://www.finops.org/framework/": {
+      "source": "fetched",
+      "title": "FinOps Framework Overview"
+    },
+    "https://www.forumstandaardisatie.nl/open-standaarden/bomos": {
+      "source": "fallback",
+      "title": "bomos"
+    },
+    "https://www.mage.ai/": {
+      "source": "fetched",
+      "title": "Mage AI | Build and Orchestrate Data Pipelines"
+    },
+    "https://www.poolparty.biz/": {
+      "source": "fetched",
+      "title": "PoolParty Semantic Suite - Your Complete Semantic Platform"
+    },
+    "https://www.prefect.io/": {
+      "source": "fetched",
+      "title": "Prefect - Workflow Orchestration for Data, ML, and Agents"
+    },
+    "https://www.w3.org/OWL/": {
+      "source": "fetched",
+      "title": "OWL - Semantic Web Standards"
+    },
+    "https://www.w3.org/TR/owl2-overview/": {
+      "source": "fetched",
+      "title": "OWL 2 Web Ontology Language Document Overview (Second Edition)"
+    },
+    "https://www.youtube.com/watch?v=605kJA-hcB4": {
+      "source": "fetched",
+      "title": "Michael Hoogkamer: Demo Semantic Data Modeling with Termboard - YouTube"
+    },
+    "https://www.youtube.com/watch?v=JfpwqGtSock": {
+      "source": "fetched",
+      "title": "Annemarie Jutte: Explainable MLOps An application oriented methodological framework - YouTube"
+    },
+    "https://www.youtube.com/watch?v=Og47n6rWKso": {
+      "source": "fetched",
+      "title": "Sebastian Steinbuss: International developments of data spaces - YouTube"
+    },
+    "https://www.youtube.com/watch?v=cRXBwBbGPM8": {
+      "source": "fetched",
+      "title": "Pano Maria: Ontology matching, interaction between AI and semantic models - YouTube"
+    },
+    "https://www.youtube.com/watch?v=h2yCHYBcRRM": {
+      "source": "fetched",
+      "title": "Mieke van Schaik: Dataspace Deployment \"Blue Print\" validatie - YouTube"
+    },
+    "https://www.youtube.com/watch?v=kheb08P2EAs": {
+      "source": "fetched",
+      "title": "Erwin Folmer: BOMOS - YouTube"
+    },
+    "https://www.youtube.com/watch?v=qNEylPCJvPQ": {
+      "source": "fetched",
+      "title": "Stijn Hoppenbrouwers - Robert Holwerda: DEMAND Knowledge Platform Demo - YouTube"
+    },
+    "https://www.youtube.com/watch?v=uCrgUdMdO0M&t=222s": {
+      "source": "fetched",
+      "title": "Pien Walraven: Common Lexicon for Education - YouTube"
+    },
+    "https://www.youtube.com/watch?v=whK37TT0fDw&t=7s": {
+      "source": "fetched",
+      "title": "Swarupa Hardikar: Concept Mining for Data Management - YouTube"
+    }
+  },
+  "version": 1
+}

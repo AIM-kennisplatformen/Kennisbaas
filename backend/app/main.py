@@ -14,6 +14,7 @@ from app.routers.knowledgebases import router as knowledgebases_router
 from app.routers.schema import router as schema_router
 from app.routers.teams import router as teams_router
 from app.services.knowledgebase import knowledgebase_service
+from app.services.dev_seed import ensure_demo_teams_and_knowledgebases
 from app.services.graph_subset import graph_subset_service
 from app.services.team_membership import team_membership_service
 from app.services.typedb import typedb_service
@@ -46,6 +47,11 @@ async def lifespan(_: FastAPI):
         created = user_registry_service.bootstrap_first_admin()
         if created is not None:
             logger.info("Bootstrapped first admin account: %s", created.email)
+        # Provision local demo data before the frontend becomes ready. Doing
+        # this once at startup keeps GET /auth/dev-users a cheap read instead
+        # of making every login-page visit rebuild the demo workspace.
+        if get_settings().allow_dev_login:
+            ensure_demo_teams_and_knowledgebases()
     except Exception:  # noqa: BLE001 - startup must not crash if TypeDB is cold
         logger.warning(
             "Users registry bootstrap deferred (TypeDB not ready); will retry lazily.",

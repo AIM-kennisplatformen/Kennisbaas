@@ -72,15 +72,15 @@ Feature: Back-Navigation via Client-Side Routing
     And no node is the current central node
     And the graph should not contain node "Luna Rivers"
 
-  # The knowledge base / team switcher opens in-place as a popover (grouped by
-  # team) rather than navigating away, so focus/history are preserved.
+  # The knowledge base / team switcher opens in-place as a popover rather than
+  # navigating away, so focus/history are preserved.
   Scenario: Opening the knowledgebase switcher preserves the focused node
     When I focus the node titled "Luna Rivers"
     And I open the knowledgebase switch flow
     Then the URL should match the canonical route "/kb/:slug/node/:conceptUuid" for node "Luna Rivers"
     And node "Luna Rivers" is the current central node
 
-  # The switcher shows the knowledgebases grouped by team (the entry flow).
+  # The switcher shows teams grouped under knowledgebases.
   Scenario: Switching knowledgebase opens the grouped switcher
     When I focus the node titled "Luna Rivers"
     And I choose to switch knowledgebase

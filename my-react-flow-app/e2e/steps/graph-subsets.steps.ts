@@ -120,6 +120,33 @@ Then('the subset control should be read-only', async ({ page }) => {
   await expect(page.getByTestId('subset-control')).toHaveAttribute('aria-readonly', 'true');
 });
 
+Then('the subset control should start on a single line', async ({ page }) => {
+  const control = page.getByTestId('subset-control');
+  const label = control.getByText('Domain', { exact: true });
+  const value = control.getByText('DataOps', { exact: true });
+  const [labelBox, valueBox] = await Promise.all([label.boundingBox(), value.boundingBox()]);
+  expect(labelBox).not.toBeNull();
+  expect(valueBox).not.toBeNull();
+  expect(valueBox!.y).toBeLessThan(labelBox!.y + labelBox!.height);
+  expect(labelBox!.y).toBeLessThan(valueBox!.y + valueBox!.height);
+});
+
+Then('the subset control should not explain team assignment', async ({ page }) => {
+  await expect(page.getByTestId('subset-control')).not.toContainText('Set by your team');
+});
+
+Then('the subset control should have no enclosing surface', async ({ page }) => {
+  const surface = await page.getByTestId('subset-control').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      backgroundColor: style.backgroundColor,
+      borderTopWidth: style.borderTopWidth,
+    };
+  });
+  expect(surface.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  expect(surface.borderTopWidth).toBe('0px');
+});
+
 Then('the Data panel should not contain the subset field', async ({ page }) => {
   await expect(page.locator('#properties-body').getByText('Domain', { exact: false })).toHaveCount(0);
 });

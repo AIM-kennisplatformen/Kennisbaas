@@ -56,7 +56,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a compliance officer, I'd benefit from Data Governance, so that enterprise decisions about data can be made coherently with clear controls and accountability.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_governance>\n- <https://dama.org/content/body-knowledge>\n"
+      "wiki_content": "## Solution Description\n\nAs a compliance officer, I'd benefit from Data Governance, so that enterprise decisions about data can be made coherently with clear controls and accountability.\n\n## References\n\n- [Data governance -wikipedia.org](https://en.wikipedia.org/wiki/Data_governance)\n- [body knowledge -dama.org](https://dama.org/content/body-knowledge)\n"
     },
     {
       "id": "P_DSD_U0",
@@ -85,7 +85,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a semantic modeller, I'd benefit from Data Semantics Descriptions, so that data has a shared, maintained, and operational meaning across systems and stakeholders.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Solution Description\n\nAs a semantic modeller, I'd benefit from Data Semantics Descriptions, so that data has a shared, maintained, and operational meaning across systems and stakeholders.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "P_DS_U0",
@@ -99,7 +99,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs an ecosystem participant, I have the problem that trusted, interoperable cross-organisation data sharing is not pragmatically achievable.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Retrieval-augmented_generation>\n- <https://arxiv.org/abs/2005.11401>\n"
+      "wiki_content": "## Problem Story\n\nAs an ecosystem participant, I have the problem that trusted, interoperable cross-organisation data sharing is not pragmatically achievable.\n\n## References\n\n- [Retrieval-augmented generation -wikipedia.org](https://en.wikipedia.org/wiki/Retrieval-augmented_generation)\n- [\\[2005.11401\\] Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks -arxiv.org](https://arxiv.org/abs/2005.11401)\n"
     },
     {
       "id": "S_DS",
@@ -114,7 +114,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a partner architect, I'd benefit from a Data Space, so that trusted and interoperable data sharing across organisations becomes practicable.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Dataspace>\n- <https://internationaldataspaces.org/>\n- <https://www.youtube.com/watch?v=Og47n6rWKso>\n"
+      "wiki_content": "## Solution Description\n\nAs a partner architect, I'd benefit from a Data Space, so that trusted and interoperable data sharing across organisations becomes practicable.\n\n## References\n\n- [Dataspace -wikipedia.org](https://en.wikipedia.org/wiki/Dataspace)\n- [Home - International Data Spaces -internationaldataspaces.org](https://internationaldataspaces.org/)\n- [Sebastian Steinbuss: International developments of data spaces - YouTube -youtube.com](https://www.youtube.com/watch?v=Og47n6rWKso)\n"
     },
     {
       "id": "P_DO_U0",
@@ -128,7 +128,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a pipeline engineer, I have the problem that data pipelines and data products cannot be reliably delivered and operated at speed and scale.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Problem Story\n\nAs a pipeline engineer, I have the problem that data pipelines and data products cannot be reliably delivered and operated at speed and scale.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "S_DO",
@@ -143,7 +143,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from DataOps, so that data pipelines and data products can be delivered and operated reliably at speed and scale.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/DataOps>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from DataOps, so that data pipelines and data products can be delivered and operated reliably at speed and scale.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [DevOps -wikipedia.org](https://en.wikipedia.org/wiki/DataOps)\n"
     },
     {
       "id": "P_AI_U0",
@@ -157,7 +157,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a model developer, I have the problem that AI cannot be reliably engineered and operated at scale (from prototype to production).\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs a model developer, I have the problem that AI cannot be reliably engineered and operated at scale (from prototype to production).\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "S_AI",
@@ -172,7 +172,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI practitioner, I'd benefit from AI Engineering, so that AI can be engineered and operated reliably from prototype to production.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI practitioner, I'd benefit from AI Engineering, so that AI can be engineered and operated reliably from prototype to production.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "RDF_P1a",
@@ -270,7 +270,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs an ethics officer, I have the problem that bias and fairness controls are not clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs an ethics officer, I have the problem that bias and fairness controls are not clearly defined.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "RDF_P1h",
@@ -298,7 +298,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a compliance lead, I have the problem that documentation and the audit trail are not clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs a compliance lead, I have the problem that documentation and the audit trail are not clearly defined.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "RDF_P1j",
@@ -327,7 +327,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a compliance lead, I'd benefit from a responsibility scope model (data and use-case coverage), so that the scope of responsible data use is clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Retrieval-augmented_generation>\n- <https://arxiv.org/abs/2005.11401>\n"
+      "wiki_content": "## Solution Description\n\nAs a compliance lead, I'd benefit from a responsibility scope model (data and use-case coverage), so that the scope of responsible data use is clearly defined.\n\n## References\n\n- [Retrieval-augmented generation -wikipedia.org](https://en.wikipedia.org/wiki/Retrieval-augmented_generation)\n- [\\[2005.11401\\] Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks -arxiv.org](https://arxiv.org/abs/2005.11401)\n"
     },
     {
       "id": "RDF_S1b",
@@ -582,7 +582,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a compliance lead, I'd benefit from explainability requirements where applicable, so that consequential data-driven outcomes can be explained to relevant stakeholders.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a compliance lead, I'd benefit from explainability requirements where applicable, so that consequential data-driven outcomes can be explained to relevant stakeholders.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "RDF_S7a",
@@ -597,7 +597,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an ethics officer, I'd benefit from bias and fairness evaluation criteria, so that bias and fairness can be assessed against explicit standards.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an ethics officer, I'd benefit from bias and fairness evaluation criteria, so that bias and fairness can be assessed against explicit standards.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "RDF_S7b",
@@ -702,7 +702,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an ethics officer, I'd benefit from audit-trail and evidence capture, so that responsible-data actions and decisions remain traceable.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an ethics officer, I'd benefit from audit-trail and evidence capture, so that responsible-data actions and decisions remain traceable.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "RDF_S9c",
@@ -732,7 +732,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a risk officer, I'd benefit from a training and awareness programme, so that people understand and can fulfil their responsible-data obligations.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a risk officer, I'd benefit from a training and awareness programme, so that people understand and can fulfil their responsible-data obligations.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "RDF_S10b",
@@ -818,7 +818,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a compliance officer, I have the problem that governance is not embedded in daily work.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs a compliance officer, I have the problem that governance is not embedded in daily work.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DG_P1f",
@@ -889,7 +889,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data steward, I'd benefit from a data-governance charter, so that the governance mandate, authority, and scope are clearly established.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_governance>\n- <https://dama.org/content/body-knowledge>\n"
+      "wiki_content": "## Solution Description\n\nAs a data steward, I'd benefit from a data-governance charter, so that the governance mandate, authority, and scope are clearly established.\n\n## References\n\n- [Data governance -wikipedia.org](https://en.wikipedia.org/wiki/Data_governance)\n- [body knowledge -dama.org](https://dama.org/content/body-knowledge)\n"
     },
     {
       "id": "DG_S1b",
@@ -904,7 +904,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data steward, I'd benefit from a scope model covering domains, data types, and the lifecycle, so that the boundaries of data governance are explicit.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a data steward, I'd benefit from a scope model covering domains, data types, and the lifecycle, so that the boundaries of data governance are explicit.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DG_S1c",
@@ -1069,7 +1069,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a compliance officer, I'd benefit from a business glossary, so that business terms have shared definitions and accountable stewardship.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_dictionary>\n"
+      "wiki_content": "## Solution Description\n\nAs a compliance officer, I'd benefit from a business glossary, so that business terms have shared definitions and accountable stewardship.\n\n## References\n\n- [Data dictionary -wikipedia.org](https://en.wikipedia.org/wiki/Data_dictionary)\n"
     },
     {
       "id": "DG_S5b",
@@ -1339,7 +1339,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a data product canvas, so that the scope, value, and governance of data products can be made explicit and understood by stakeholders.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_product>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a data product canvas, so that the scope, value, and governance of data products can be made explicit and understood by stakeholders.\n\n## References\n\n- [Data product -wikipedia.org](https://en.wikipedia.org/wiki/Data_product)\n"
     },
     {
       "id": "DGX_ValueTool",
@@ -1354,7 +1354,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a data product value assessment tool, so that data-product scope, lifecycle, costs, and expected value can be evaluated consistently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_product>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a data product value assessment tool, so that data-product scope, lifecycle, costs, and expected value can be evaluated consistently.\n\n## References\n\n- [Data product -wikipedia.org](https://en.wikipedia.org/wiki/Data_product)\n"
     },
     {
       "id": "DGX_FinOps",
@@ -1369,7 +1369,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a FinOps framework, so that the financial governance of data products is transparent, accountable, and aligned with their value.\n\n## References\n\n- <https://www.finops.org/framework/>\n- <https://en.wikipedia.org/wiki/Cloud_financial_management>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a FinOps framework, so that the financial governance of data products is transparent, accountable, and aligned with their value.\n\n## References\n\n- [FinOps Framework Overview -finops.org](https://www.finops.org/framework/)\n- [Cloud financial management -wikipedia.org](https://en.wikipedia.org/wiki/Cloud_financial_management)\n"
     },
     {
       "id": "DGX_CostAlloc",
@@ -1384,7 +1384,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a cost-allocation method for charging data-product consumers, so that data-product costs are assigned transparently and support sustainable adoption.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_product>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a cost-allocation method for charging data-product consumers, so that data-product costs are assigned transparently and support sustainable adoption.\n\n## References\n\n- [Data product -wikipedia.org](https://en.wikipedia.org/wiki/Data_product)\n"
     },
     {
       "id": "DGX_CostAllocGov",
@@ -1399,7 +1399,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a government cost-allocation method for data products, so that public-sector data-product costs can be allocated transparently through an appropriate chargeback model.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_product>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a government cost-allocation method for data products, so that public-sector data-product costs can be allocated transparently through an appropriate chargeback model.\n\n## References\n\n- [Data product -wikipedia.org](https://en.wikipedia.org/wiki/Data_product)\n"
     },
     {
       "id": "DGX_OMIT_Gen",
@@ -1459,7 +1459,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from BOMOS as a framework for governing data standards, so that data standards can be developed, maintained, and assured through clear governance arrangements.\n\n## References\n\n- <https://www.forumstandaardisatie.nl/open-standaarden/bomos>\n- <https://www.youtube.com/watch?v=kheb08P2EAs>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from BOMOS as a framework for governing data standards, so that data standards can be developed, maintained, and assured through clear governance arrangements.\n\n## References\n\n- [bomos -forumstandaardisatie.nl](https://www.forumstandaardisatie.nl/open-standaarden/bomos)\n- [Erwin Folmer: BOMOS - YouTube -youtube.com](https://www.youtube.com/watch?v=kheb08P2EAs)\n"
     },
     {
       "id": "DGX_BOMOS_Platform",
@@ -1474,7 +1474,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a BOMOS standard platform, so that the governance and maintenance of data standards can be supported through a shared operational environment.\n\n## References\n\n- <https://www.forumstandaardisatie.nl/open-standaarden/bomos>\n- <https://www.youtube.com/watch?v=kheb08P2EAs>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a BOMOS standard platform, so that the governance and maintenance of data standards can be supported through a shared operational environment.\n\n## References\n\n- [bomos -forumstandaardisatie.nl](https://www.forumstandaardisatie.nl/open-standaarden/bomos)\n- [Erwin Folmer: BOMOS - YouTube -youtube.com](https://www.youtube.com/watch?v=kheb08P2EAs)\n"
     },
     {
       "id": "DSD_P1a",
@@ -1488,7 +1488,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs an information modeller, I have the problem that semantic scope (which domains/concepts?) is not clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs an information modeller, I have the problem that semantic scope (which domains/concepts?) is not clearly defined.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DSD_P1b",
@@ -1502,7 +1502,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a metadata specialist, I have the problem that there is no governance/ownership for semantic definitions.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Problem Story\n\nAs a metadata specialist, I have the problem that there is no governance/ownership for semantic definitions.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSD_P1e",
@@ -1530,7 +1530,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a semantic modeller, I have the problem that there is no link between semantics and physical data assets.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Problem Story\n\nAs a semantic modeller, I have the problem that there is no link between semantics and physical data assets.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSD_P1g",
@@ -1558,7 +1558,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a semantic modeller, I have the problem that there is no validation/quality control for semantic descriptions.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Problem Story\n\nAs a semantic modeller, I have the problem that there is no validation/quality control for semantic descriptions.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSD_P1i",
@@ -1572,7 +1572,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a metadata specialist, I have the problem that there is no tooling/publication/discovery for semantics.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Problem Story\n\nAs a metadata specialist, I have the problem that there is no tooling/publication/discovery for semantics.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSD_S1a",
@@ -1587,7 +1587,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an information modeller, I'd benefit from a semantic scope definition covering domains and concepts, so that semantic modelling has clear and agreed boundaries.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an information modeller, I'd benefit from a semantic scope definition covering domains and concepts, so that semantic modelling has clear and agreed boundaries.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DSD_S1b",
@@ -1617,7 +1617,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data architect, I'd benefit from domain semantic boundaries, so that concepts are assigned to clear domains and semantic overlap is controlled.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a data architect, I'd benefit from domain semantic boundaries, so that concepts are assigned to clear domains and semantic overlap is controlled.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DSD_S2a",
@@ -1632,7 +1632,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a semantic modeller, I'd benefit from semantic stewardship roles for owners and stewards, so that responsibility for maintaining semantic definitions is clearly assigned.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Solution Description\n\nAs a semantic modeller, I'd benefit from semantic stewardship roles for owners and stewards, so that responsibility for maintaining semantic definitions is clearly assigned.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSD_S2b",
@@ -1647,7 +1647,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an information modeller, I'd benefit from clearly defined decision rights for semantic changes, so that modifications to semantic definitions are governed consistently and transparently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Solution Description\n\nAs an information modeller, I'd benefit from clearly defined decision rights for semantic changes, so that modifications to semantic definitions are governed consistently and transparently.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSD_S2c",
@@ -1722,7 +1722,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a metadata specialist, I'd benefit from governance of reference data and code lists, so that controlled values remain consistent and interoperable across systems.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_governance>\n- <https://dama.org/content/body-knowledge>\n"
+      "wiki_content": "## Solution Description\n\nAs a metadata specialist, I'd benefit from governance of reference data and code lists, so that controlled values remain consistent and interoperable across systems.\n\n## References\n\n- [Data governance -wikipedia.org](https://en.wikipedia.org/wiki/Data_governance)\n- [body knowledge -dama.org](https://dama.org/content/body-knowledge)\n"
     },
     {
       "id": "DSD_S5b",
@@ -1797,7 +1797,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data architect, I'd benefit from a semantic versioning policy, so that changes to semantic definitions can be managed without disrupting dependent systems.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Solution Description\n\nAs a data architect, I'd benefit from a semantic versioning policy, so that changes to semantic definitions can be managed without disrupting dependent systems.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSD_S7b",
@@ -1857,7 +1857,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a semantic modeller, I'd benefit from automated semantic validation rules where possible, so that semantic quality issues are detected consistently and efficiently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Solution Description\n\nAs a semantic modeller, I'd benefit from automated semantic validation rules where possible, so that semantic quality issues are detected consistently and efficiently.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSD_S8c",
@@ -1872,7 +1872,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data architect, I'd benefit from a review workflow for semantic quality, so that semantic models are assessed and improved before publication.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Solution Description\n\nAs a data architect, I'd benefit from a review workflow for semantic quality, so that semantic models are assessed and improved before publication.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSD_S9b",
@@ -1887,7 +1887,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a semantic modeller, I'd benefit from a publication workflow for semantic releases, so that approved semantic models are released in a controlled and repeatable manner.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Solution Description\n\nAs a semantic modeller, I'd benefit from a publication workflow for semantic releases, so that approved semantic models are released in a controlled and repeatable manner.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSD_S9c",
@@ -1917,7 +1917,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data architect, I'd benefit from training and playbooks for applying semantic models in practice, so that semantic modelling is adopted consistently across projects.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a data architect, I'd benefit from training and playbooks for applying semantic models in practice, so that semantic modelling is adopted consistently across projects.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DSD_S10b",
@@ -1932,7 +1932,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a metadata specialist, I'd benefit from an adoption playbook for delivery pipelines, so that semantic modelling practices become embedded in routine delivery processes.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Solution Description\n\nAs a metadata specialist, I'd benefit from an adoption playbook for delivery pipelines, so that semantic modelling practices become embedded in routine delivery processes.\n\n## References\n\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "DSD_S10c",
@@ -1977,7 +1977,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from PoolParty, so that enterprise vocabularies, taxonomies, and semantic assets can be governed collaboratively.\n\n## References\n\n- <https://www.poolparty.biz/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from PoolParty, so that enterprise vocabularies, taxonomies, and semantic assets can be governed collaboratively.\n\n## References\n\n- [PoolParty Semantic Suite - Your Complete Semantic Platform -poolparty.biz](https://www.poolparty.biz/)\n"
     },
     {
       "id": "DSDX_TopBraid",
@@ -1992,7 +1992,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from TopBraid EDG, so that enterprise knowledge graphs and semantic assets can be modelled, governed, and maintained consistently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from TopBraid EDG, so that enterprise knowledge graphs and semantic assets can be modelled, governed, and maintained consistently.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DSDX_Collibra",
@@ -2037,7 +2037,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from Skosmos, so that controlled vocabularies can be published and explored through standard semantic web technologies.\n\n## References\n\n- <https://skosmos.org/>\n- <https://github.com/NatLibFi/Skosmos>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from Skosmos, so that controlled vocabularies can be published and explored through standard semantic web technologies.\n\n## References\n\n- [Skosmos -skosmos.org](https://skosmos.org/)\n- [GitHub - NatLibFi/Skosmos: Thesaurus and controlled vocabulary browser using SKOS and SPARQL · GitHub -github.com](https://github.com/NatLibFi/Skosmos)\n"
     },
     {
       "id": "DSDX_CollabWS",
@@ -2097,7 +2097,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a semantic modelling theoretical framework, so that modelling decisions are grounded in coherent semantic principles.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a semantic modelling theoretical framework, so that modelling decisions are grounded in coherent semantic principles.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSDX_CLHETheory",
@@ -2112,7 +2112,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from the Common Lexicon for Higher Education theoretical framework, so that higher-education terminology is modelled from a shared conceptual foundation.\n\n## References\n\n- <https://demand.nl/wp-content/uploads/2024/12/Common-Lexicon-for-Education_Nederlands.pdf>\n- <https://www.youtube.com/watch?v=uCrgUdMdO0M&t=222s>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from the Common Lexicon for Higher Education theoretical framework, so that higher-education terminology is modelled from a shared conceptual foundation.\n\n## References\n\n- [Common Lexicon for Education Nederlands.pdf -demand.nl](https://demand.nl/wp-content/uploads/2024/12/Common-Lexicon-for-Education_Nederlands.pdf)\n- [Pien Walraven: Common Lexicon for Education - YouTube -youtube.com](https://www.youtube.com/watch?v=uCrgUdMdO0M&t=222s)\n"
     },
     {
       "id": "DSDX_Method",
@@ -2127,7 +2127,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a semantic modelling method, so that semantic models are developed through a repeatable and governed process.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a semantic modelling method, so that semantic models are developed through a repeatable and governed process.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSDX_CLHELexicon",
@@ -2142,7 +2142,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a Common Lexicon for Higher Education, so that institutions can use consistent terminology and improve semantic interoperability.\n\n## References\n\n- <https://demand.nl/wp-content/uploads/2024/12/Common-Lexicon-for-Education_Nederlands.pdf>\n- <https://www.youtube.com/watch?v=uCrgUdMdO0M&t=222s>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a Common Lexicon for Higher Education, so that institutions can use consistent terminology and improve semantic interoperability.\n\n## References\n\n- [Common Lexicon for Education Nederlands.pdf -demand.nl](https://demand.nl/wp-content/uploads/2024/12/Common-Lexicon-for-Education_Nederlands.pdf)\n- [Pien Walraven: Common Lexicon for Education - YouTube -youtube.com](https://www.youtube.com/watch?v=uCrgUdMdO0M&t=222s)\n"
     },
     {
       "id": "DSDX_WSD",
@@ -2217,7 +2217,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from ontology-based disambiguation, so that ambiguous concepts can be resolved using formal domain knowledge.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Ontology_(information_science\\)>\n- <https://www.youtube.com/watch?v=cRXBwBbGPM8>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from ontology-based disambiguation, so that ambiguous concepts can be resolved using formal domain knowledge.\n\n## References\n\n- [Ontology (information science) -wikipedia.org](https://en.wikipedia.org/wiki/Ontology_(information_science\\))\n- [Pano Maria: Ontology matching, interaction between AI and semantic models - YouTube -youtube.com](https://www.youtube.com/watch?v=cRXBwBbGPM8)\n"
     },
     {
       "id": "DSDX_SchemaMatch",
@@ -2232,7 +2232,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from schema-aware semantic matching, so that semantically equivalent structures can be identified and aligned across heterogeneous data sources.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Schema_matching>\n- <https://www.youtube.com/watch?v=cRXBwBbGPM8>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from schema-aware semantic matching, so that semantically equivalent structures can be identified and aligned across heterogeneous data sources.\n\n## References\n\n- [Schema matching -wikipedia.org](https://en.wikipedia.org/wiki/Schema_matching)\n- [Pano Maria: Ontology matching, interaction between AI and semantic models - YouTube -youtube.com](https://www.youtube.com/watch?v=cRXBwBbGPM8)\n"
     },
     {
       "id": "DSDX_CatalogEnrich",
@@ -2247,7 +2247,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from semantic enrichment of a data catalog, so that catalogued data assets become easier to discover, interpret, and reuse through richer semantic context.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from semantic enrichment of a data catalog, so that catalogued data assets become easier to discover, interpret, and reuse through richer semantic context.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n"
     },
     {
       "id": "DSDX_TermBoard",
@@ -2263,7 +2263,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a semantic modeller, I'd benefit from TermBoard, so that terminology can be curated, discussed, and governed collaboratively throughout its lifecycle.\n\n## References\n\n- <https://termboard.com/>\n- <https://www.youtube.com/watch?v=605kJA-hcB4>\n"
+      "wiki_content": "## Solution Description\n\nAs a semantic modeller, I'd benefit from TermBoard, so that terminology can be curated, discussed, and governed collaboratively throughout its lifecycle.\n\n## References\n\n- [termboard.com -termboard.com](https://termboard.com/)\n- [Michael Hoogkamer: Demo Semantic Data Modeling with Termboard - YouTube -youtube.com](https://www.youtube.com/watch?v=605kJA-hcB4)\n"
     },
     {
       "id": "DSDX_Hardikar",
@@ -2279,7 +2279,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from Hardikar's Disambiguation Toolkit, so that ambiguous terms and entities can be resolved consistently during semantic integration.\n\n## References\n\n- <https://www.youtube.com/watch?v=whK37TT0fDw&t=7s>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from Hardikar's Disambiguation Toolkit, so that ambiguous terms and entities can be resolved consistently during semantic integration.\n\n## References\n\n- [Swarupa Hardikar: Concept Mining for Data Management - YouTube -youtube.com](https://www.youtube.com/watch?v=whK37TT0fDw&t=7s)\n"
     },
     {
       "id": "DSX_DeploymentBlueprints",
@@ -2294,7 +2294,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an ecosystem participant, I'd benefit from structured dataspace deployment blueprints, so that dataspaces can be established through repeatable and well-governed implementation patterns.\n\n## References\n\n- <https://www.youtube.com/watch?v=h2yCHYBcRRM>\n"
+      "wiki_content": "## Solution Description\n\nAs an ecosystem participant, I'd benefit from structured dataspace deployment blueprints, so that dataspaces can be established through repeatable and well-governed implementation patterns.\n\n## References\n\n- [Mieke van Schaik: Dataspace Deployment \"Blue Print\" validatie - YouTube -youtube.com](https://www.youtube.com/watch?v=h2yCHYBcRRM)\n"
     },
     {
       "id": "DS_P1a",
@@ -2450,7 +2450,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an ecosystem architect, I'd benefit from stakeholder role identification, so that responsibilities and interactions within the dataspace are clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_product>\n"
+      "wiki_content": "## Solution Description\n\nAs an ecosystem architect, I'd benefit from stakeholder role identification, so that responsibilities and interactions within the dataspace are clearly defined.\n\n## References\n\n- [Data product -wikipedia.org](https://en.wikipedia.org/wiki/Data_product)\n"
     },
     {
       "id": "DS_S1c",
@@ -2540,7 +2540,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a solution architect, I'd benefit from interoperability architecture guidelines, so that systems can exchange data and services consistently across organisational boundaries.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a solution architect, I'd benefit from interoperability architecture guidelines, so that systems can exchange data and services consistently across organisational boundaries.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DS_S3c",
@@ -2585,7 +2585,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a compliance officer, I'd benefit from usage-control policies, so that shared data is used only according to agreed rights and obligations.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a compliance officer, I'd benefit from usage-control policies, so that shared data is used only according to agreed rights and obligations.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DS_S4c",
@@ -2840,7 +2840,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an ecosystem participant, I'd benefit from a community with training, helpdesk support, and forums, so that participants can develop capabilities and exchange experience throughout the Data Space community.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an ecosystem participant, I'd benefit from a community with training, helpdesk support, and forums, so that participants can develop capabilities and exchange experience throughout the Data Space community.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DSX_LearnGame_Gen",
@@ -2855,7 +2855,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a Data Space learning and simulation tool, so that Data Space concepts and collaboration mechanisms can be explored through realistic learning scenarios.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Dataspace>\n- <https://internationaldataspaces.org/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a Data Space learning and simulation tool, so that Data Space concepts and collaboration mechanisms can be explored through realistic learning scenarios.\n\n## References\n\n- [Dataspace -wikipedia.org](https://en.wikipedia.org/wiki/Dataspace)\n- [Home - International Data Spaces -internationaldataspaces.org](https://internationaldataspaces.org/)\n"
     },
     {
       "id": "DSX_Dungeons",
@@ -2885,7 +2885,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a Data Space sandbox and experimental environment, so that new Data Space concepts and technologies can be evaluated safely before operational deployment.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Dataspace>\n- <https://internationaldataspaces.org/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a Data Space sandbox and experimental environment, so that new Data Space concepts and technologies can be evaluated safely before operational deployment.\n\n## References\n\n- [Dataspace -wikipedia.org](https://en.wikipedia.org/wiki/Dataspace)\n- [Home - International Data Spaces -internationaldataspaces.org](https://internationaldataspaces.org/)\n"
     },
     {
       "id": "DSX_Sandbox",
@@ -2900,7 +2900,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a Data Space sandbox combining data and AI experimentation, so that innovative Data Space solutions can be prototyped and validated in a controlled environment.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Dataspace>\n- <https://internationaldataspaces.org/>\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a Data Space sandbox combining data and AI experimentation, so that innovative Data Space solutions can be prototyped and validated in a controlled environment.\n\n## References\n\n- [Dataspace -wikipedia.org](https://en.wikipedia.org/wiki/Dataspace)\n- [Home - International Data Spaces -internationaldataspaces.org](https://internationaldataspaces.org/)\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DSX_PlatformGuide_Gen",
@@ -2915,7 +2915,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from an AI platform selection guide, so that suitable AI platforms can be selected using transparent and comparable evaluation criteria.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from an AI platform selection guide, so that suitable AI platforms can be selected using transparent and comparable evaluation criteria.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DSX_AIPlatformGuide",
@@ -2930,7 +2930,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from an AI platform guide, so that AI platform choices can be made consistently and with a clear understanding of available capabilities.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from an AI platform guide, so that AI platform choices can be made consistently and with a clear understanding of available capabilities.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DSX_OSReport_Gen",
@@ -2945,7 +2945,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a Data Space technology landscape report, so that available technologies can be compared and assessed for adoption.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Dataspace>\n- <https://internationaldataspaces.org/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a Data Space technology landscape report, so that available technologies can be compared and assessed for adoption.\n\n## References\n\n- [Dataspace -wikipedia.org](https://en.wikipedia.org/wiki/Dataspace)\n- [Home - International Data Spaces -internationaldataspaces.org](https://internationaldataspaces.org/)\n"
     },
     {
       "id": "DSX_OSReport",
@@ -2960,7 +2960,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a Data Space open source report, so that open-source technologies for Data Spaces can be evaluated and selected with greater confidence.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Dataspace>\n- <https://internationaldataspaces.org/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a Data Space open source report, so that open-source technologies for Data Spaces can be evaluated and selected with greater confidence.\n\n## References\n\n- [Dataspace -wikipedia.org](https://en.wikipedia.org/wiki/Dataspace)\n- [Home - International Data Spaces -internationaldataspaces.org](https://internationaldataspaces.org/)\n"
     },
     {
       "id": "DO_P1a",
@@ -2974,7 +2974,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a platform engineer, I have the problem that scope (pipelines, products, analytics, ML data) is not clearly defined.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Problem Story\n\nAs a platform engineer, I have the problem that scope (pipelines, products, analytics, ML data) is not clearly defined.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "DO_P1b",
@@ -2988,7 +2988,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a pipeline engineer, I have the problem that ownership (who owns pipelines/data products) is not clearly defined.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Problem Story\n\nAs a pipeline engineer, I have the problem that ownership (who owns pipelines/data products) is not clearly defined.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "DO_P1c",
@@ -3002,7 +3002,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a pipeline engineer, I have the problem that the pipeline lifecycle is not clearly defined.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Problem Story\n\nAs a pipeline engineer, I have the problem that the pipeline lifecycle is not clearly defined.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "DO_P1d",
@@ -3016,7 +3016,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a data engineer, I have the problem that the testing strategy (transformations, quality, regressions) is not clearly defined.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Problem Story\n\nAs a data engineer, I have the problem that the testing strategy (transformations, quality, regressions) is not clearly defined.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_P1e",
@@ -3030,7 +3030,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a platform engineer, I have the problem that monitoring for freshness, quality, and SLA compliance is not clearly defined.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Problem Story\n\nAs a platform engineer, I have the problem that monitoring for freshness, quality, and SLA compliance is not clearly defined.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_P1f",
@@ -3044,7 +3044,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a pipeline engineer, I have the problem that deployment (release/rollback/environments) is not clearly defined.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Problem Story\n\nAs a pipeline engineer, I have the problem that deployment (release/rollback/environments) is not clearly defined.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_P1g",
@@ -3058,7 +3058,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a platform engineer, I have the problem that incident response is not clearly defined.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Problem Story\n\nAs a platform engineer, I have the problem that incident response is not clearly defined.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_P1h",
@@ -3072,7 +3072,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a platform engineer, I have the problem that end-to-end metadata and lineage are missing.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Problem Story\n\nAs a platform engineer, I have the problem that end-to-end metadata and lineage are missing.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_P1i",
@@ -3086,7 +3086,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a pipeline engineer, I have the problem that governance integration (policy checkpoints) is not clearly defined.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Problem Story\n\nAs a pipeline engineer, I have the problem that governance integration (policy checkpoints) is not clearly defined.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_P1j",
@@ -3100,7 +3100,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a platform engineer, I have the problem that the automation and tooling stack is not clearly defined.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Problem Story\n\nAs a platform engineer, I have the problem that the automation and tooling stack is not clearly defined.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S1a",
@@ -3115,7 +3115,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from a scope model and boundary model, so that DataOps responsibilities and implementation boundaries are defined consistently.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from a scope model and boundary model, so that DataOps responsibilities and implementation boundaries are defined consistently.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S1b",
@@ -3130,7 +3130,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a pipeline engineer, I'd benefit from a data product taxonomy, so that data products are classified consistently and managed throughout their lifecycle.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a pipeline engineer, I'd benefit from a data product taxonomy, so that data products are classified consistently and managed throughout their lifecycle.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S1c",
@@ -3145,7 +3145,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from a reference architecture for data pipelines, so that pipeline implementations follow consistent architectural principles.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from a reference architecture for data pipelines, so that pipeline implementations follow consistent architectural principles.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "DO_S2a",
@@ -3160,7 +3160,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a pipeline engineer, I'd benefit from a pipeline ownership model based on product teams, so that operational responsibility for data pipelines is clearly assigned.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Solution Description\n\nAs a pipeline engineer, I'd benefit from a pipeline ownership model based on product teams, so that operational responsibility for data pipelines is clearly assigned.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "DO_S2b",
@@ -3175,7 +3175,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from an on-call and operational accountability model, so that operational incidents are managed through clearly defined responsibilities.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from an on-call and operational accountability model, so that operational incidents are managed through clearly defined responsibilities.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S2c",
@@ -3190,7 +3190,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from a RACI matrix covering ingestion, transformation, and serving, so that responsibilities across the data pipeline are governed consistently.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from a RACI matrix covering ingestion, transformation, and serving, so that responsibilities across the data pipeline are governed consistently.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S3a",
@@ -3205,7 +3205,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from a pipeline lifecycle definition covering development, testing, production, and retirement, so that pipelines are managed consistently throughout their lifecycle.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from a pipeline lifecycle definition covering development, testing, production, and retirement, so that pipelines are managed consistently throughout their lifecycle.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "DO_S3b",
@@ -3220,7 +3220,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from a change and release process for data pipelines, so that pipeline changes are deployed in a controlled and traceable manner.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from a change and release process for data pipelines, so that pipeline changes are deployed in a controlled and traceable manner.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "DO_S3c",
@@ -3235,7 +3235,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from reproducibility requirements for environments and artefacts, so that data pipelines can be reproduced consistently across deployments.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from reproducibility requirements for environments and artefacts, so that data pipelines can be reproduced consistently across deployments.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S4a",
@@ -3250,7 +3250,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from data quality tests covering constraints and completeness, so that data quality issues are detected before affecting downstream processes.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from data quality tests covering constraints and completeness, so that data quality issues are detected before affecting downstream processes.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DO_S4b",
@@ -3265,7 +3265,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a pipeline engineer, I'd benefit from schema validation and contract testing, so that pipeline interfaces remain consistent and compatible across changes.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a pipeline engineer, I'd benefit from schema validation and contract testing, so that pipeline interfaces remain consistent and compatible across changes.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S4c",
@@ -3280,7 +3280,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from regression testing for data transformations, so that functional changes do not introduce unintended effects into pipeline outputs.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from regression testing for data transformations, so that functional changes do not introduce unintended effects into pipeline outputs.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S5a",
@@ -3295,7 +3295,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from freshness and SLA monitoring, so that pipeline performance and data availability remain within agreed service levels.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from freshness and SLA monitoring, so that pipeline performance and data availability remain within agreed service levels.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S5b",
@@ -3310,7 +3310,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from data observability for quality drift and anomalies, so that operational issues are detected and addressed proactively.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from data observability for quality drift and anomalies, so that operational issues are detected and addressed proactively.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S5c",
@@ -3325,7 +3325,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from alerting thresholds and operational dashboards, so that pipeline issues can be identified and responded to promptly.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from alerting thresholds and operational dashboards, so that pipeline issues can be identified and responded to promptly.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S6a",
@@ -3340,7 +3340,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a pipeline engineer, I'd benefit from CI/CD for data pipelines, so that pipeline changes are built, tested, and deployed consistently.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Solution Description\n\nAs a pipeline engineer, I'd benefit from CI/CD for data pipelines, so that pipeline changes are built, tested, and deployed consistently.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "DO_S6b",
@@ -3355,7 +3355,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a pipeline engineer, I'd benefit from Infrastructure as Code for data platforms, so that platform infrastructure can be provisioned and managed consistently.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a pipeline engineer, I'd benefit from Infrastructure as Code for data platforms, so that platform infrastructure can be provisioned and managed consistently.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S6c",
@@ -3370,7 +3370,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from rollback and canary deployment strategies for data changes, so that deployment risks are reduced while maintaining service continuity.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from rollback and canary deployment strategies for data changes, so that deployment risks are reduced while maintaining service continuity.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S7a",
@@ -3385,7 +3385,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from incident response runbooks, so that operational incidents can be handled consistently and efficiently.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from incident response runbooks, so that operational incidents can be handled consistently and efficiently.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S7b",
@@ -3400,7 +3400,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from post-incident reviews and learning practices, so that operational improvements are identified and incorporated into future operations.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from post-incident reviews and learning practices, so that operational improvements are identified and incorporated into future operations.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S7c",
@@ -3415,7 +3415,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from operational metrics and continuous improvement practices, so that DataOps processes are refined through evidence-based operational learning.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from operational metrics and continuous improvement practices, so that DataOps processes are refined through evidence-based operational learning.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S8a",
@@ -3430,7 +3430,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from data lineage across pipelines, so that the origin, transformation, and usage of data can be traced consistently.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/Data_lineage>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from data lineage across pipelines, so that the origin, transformation, and usage of data can be traced consistently.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [Data lineage -wikipedia.org](https://en.wikipedia.org/wiki/Data_lineage)\n"
     },
     {
       "id": "DO_S9a",
@@ -3445,7 +3445,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a governance specialist, I'd benefit from metadata management for operational pipelines, so that operational metadata remains accurate, discoverable, and reusable.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Solution Description\n\nAs a governance specialist, I'd benefit from metadata management for operational pipelines, so that operational metadata remains accurate, discoverable, and reusable.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "DO_S9b",
@@ -3460,7 +3460,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a compliance officer, I'd benefit from audit logging for pipeline operations, so that operational activities can be traced and verified for governance and compliance.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a compliance officer, I'd benefit from audit logging for pipeline operations, so that operational activities can be traced and verified for governance and compliance.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S9c",
@@ -3475,7 +3475,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from cost monitoring for data pipelines, so that operational costs can be measured, managed, and optimised.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from cost monitoring for data pipelines, so that operational costs can be measured, managed, and optimised.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S10a",
@@ -3490,7 +3490,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from resource optimisation for pipeline execution, so that compute and storage resources are used efficiently while maintaining performance.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from resource optimisation for pipeline execution, so that compute and storage resources are used efficiently while maintaining performance.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "DO_S10b",
@@ -3505,7 +3505,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from capacity planning for DataOps platforms, so that future workload demands can be accommodated reliably.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from capacity planning for DataOps platforms, so that future workload demands can be accommodated reliably.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DO_S10c",
@@ -3520,7 +3520,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a DataOps leader, I'd benefit from a DataOps adoption roadmap, so that DataOps capabilities are introduced in a structured and manageable way.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a DataOps leader, I'd benefit from a DataOps adoption roadmap, so that DataOps capabilities are introduced in a structured and manageable way.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DOX_Framework_Gen",
@@ -3535,7 +3535,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a DataOps leader, I'd benefit from training and knowledge-sharing practices, so that DataOps expertise is developed consistently across teams.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a DataOps leader, I'd benefit from training and knowledge-sharing practices, so that DataOps expertise is developed consistently across teams.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DOX_Framework_Chapter",
@@ -3550,7 +3550,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a DataOps leader, I'd benefit from a community of practice, so that operational knowledge and proven practices are shared continuously.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a DataOps leader, I'd benefit from a community of practice, so that operational knowledge and proven practices are shared continuously.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DOX_Manifesto_Gen",
@@ -3565,7 +3565,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from DataKitchen, so that DataOps processes can be orchestrated, monitored, and continuously improved.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform engineer, I'd benefit from DataKitchen, so that DataOps processes can be orchestrated, monitored, and continuously improved.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DOX_Manifesto",
@@ -3580,7 +3580,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Monte Carlo, so that data reliability issues can be detected and resolved proactively.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Monte Carlo, so that data reliability issues can be detected and resolved proactively.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DOX_Maturity_Gen",
@@ -3595,7 +3595,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Great Expectations, so that data quality can be validated through automated and repeatable tests.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Great Expectations, so that data quality can be validated through automated and repeatable tests.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "DOX_Maturity_Instance",
@@ -3610,7 +3610,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Soda, so that data quality issues can be monitored and addressed before affecting downstream consumers.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Soda, so that data quality issues can be monitored and addressed before affecting downstream consumers.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "AIX_MLOpsDataOps_Gen",
@@ -3625,7 +3625,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from Datafold, so that changes to data transformations can be validated before deployment.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from Datafold, so that changes to data transformations can be validated before deployment.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AIX_MLOpsDataOps_Instance",
@@ -3640,7 +3640,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Dagster, so that data pipelines can be orchestrated, tested, and managed reliably.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Dagster, so that data pipelines can be orchestrated, tested, and managed reliably.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DOX_Orchestration_Gen",
@@ -3670,7 +3670,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from dbt, so that data transformations can be developed, tested, documented, and deployed consistently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n- <https://www.mage.ai/>\n"
+      "wiki_content": "## Solution Description\n\nAs an analytics engineer, I'd benefit from dbt, so that data transformations can be developed, tested, documented, and deployed consistently.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n- [Mage AI | Build and Orchestrate Data Pipelines -mage.ai](https://www.mage.ai/)\n"
     },
     {
       "id": "DOX_Dagster",
@@ -3685,7 +3685,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data governance specialist, I'd benefit from DataHub, so that metadata and lineage can be managed consistently across the data platform.\n\n## References\n\n- <https://dagster.io/>\n"
+      "wiki_content": "## Solution Description\n\nAs a data governance specialist, I'd benefit from DataHub, so that metadata and lineage can be managed consistently across the data platform.\n\n## References\n\n- [Modern Data Orchestrator Platform | Dagster -dagster.io](https://dagster.io/)\n"
     },
     {
       "id": "DOX_Prefect",
@@ -3700,7 +3700,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data governance specialist, I'd benefit from OpenMetadata, so that metadata assets can be governed, discovered, and reused consistently.\n\n## References\n\n- <https://www.prefect.io/>\n"
+      "wiki_content": "## Solution Description\n\nAs a data governance specialist, I'd benefit from OpenMetadata, so that metadata assets can be governed, discovered, and reused consistently.\n\n## References\n\n- [Prefect - Workflow Orchestration for Data, ML, and Agents -prefect.io](https://www.prefect.io/)\n"
     },
     {
       "id": "DOX_Airflow",
@@ -3715,7 +3715,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a DataOps conceptual framework, so that DataOps practices are grounded in a coherent and reusable conceptual foundation.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n- <https://airflow.apache.org/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a DataOps conceptual framework, so that DataOps practices are grounded in a coherent and reusable conceptual foundation.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n- [Apache Airflow -apache.org](https://airflow.apache.org/)\n"
     },
     {
       "id": "DOX_ArchVis",
@@ -3730,7 +3730,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from DataOps: The Missing Piece in the Data Management Puzzle, so that DataOps principles can be understood through a well-established reference.\n\n## References\n\n- <https://dataopsmanifesto.org/en/>\n- <https://dl.acm.org/doi/10.1145/3379177.3388909>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from DataOps: The Missing Piece in the Data Management Puzzle, so that DataOps principles can be understood through a well-established reference.\n\n## References\n\n- [The DataOps Manifesto -dataopsmanifesto.org](https://dataopsmanifesto.org/en/)\n- [From Ad-Hoc Data Analytics to DataOps | Proceedings of the International Conference on Software and System Processes -acm.org](https://dl.acm.org/doi/10.1145/3379177.3388909)\n"
     },
     {
       "id": "AI_P1a",
@@ -3744,7 +3744,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs an AI engineer, I have the problem that scope (AI eng vs data science vs software eng) is not clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs an AI engineer, I have the problem that scope (AI eng vs data science vs software eng) is not clearly defined.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_P1b",
@@ -3758,7 +3758,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs an AI practitioner, I have the problem that ownership/accountability for production behavior is not clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs an AI practitioner, I have the problem that ownership/accountability for production behavior is not clearly defined.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_P1c",
@@ -3772,7 +3772,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs an AI engineer, I have the problem that end-to-end lifecycle management is not clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs an AI engineer, I have the problem that end-to-end lifecycle management is not clearly defined.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_P1f",
@@ -3786,7 +3786,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a model developer, I have the problem that deployment patterns (serve/scale/rollback) are not clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs a model developer, I have the problem that deployment patterns (serve/scale/rollback) are not clearly defined.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_P1g",
@@ -3800,7 +3800,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a model developer, I have the problem that monitoring/drift detection and response is not clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs a model developer, I have the problem that monitoring/drift detection and response is not clearly defined.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_P1h",
@@ -3814,7 +3814,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs an ML engineer, I have the problem that safety/security/abuse protections are not clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs an ML engineer, I have the problem that safety/security/abuse protections are not clearly defined.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_P1i",
@@ -3828,7 +3828,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a model developer, I have the problem that governance/compliance (docs/audit/approvals) is not clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs a model developer, I have the problem that governance/compliance (docs/audit/approvals) is not clearly defined.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_P1j",
@@ -3842,7 +3842,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a model developer, I have the problem that tooling/automation (repeatability) is not clearly defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs a model developer, I have the problem that tooling/automation (repeatability) is not clearly defined.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S1a",
@@ -3857,7 +3857,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from the DataOps Manifesto and its principles, so that DataOps practices can be adopted consistently across teams and organisations.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from the DataOps Manifesto and its principles, so that DataOps practices can be adopted consistently across teams and organisations.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S1b",
@@ -3872,7 +3872,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from the DataOps Manifesto, so that DataOps initiatives are guided by shared principles and best practices.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from the DataOps Manifesto, so that DataOps initiatives are guided by shared principles and best practices.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S1c",
@@ -3887,7 +3887,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a DataOps maturity model, so that DataOps capabilities can be assessed and improved systematically.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from a DataOps maturity model, so that DataOps capabilities can be assessed and improved systematically.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S2a",
@@ -3902,7 +3902,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from From Ad-hoc Data Analytics to DataOps (Munappy et al., 2020), so that organisations can adopt a structured path towards mature DataOps practices.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I'd benefit from From Ad-hoc Data Analytics to DataOps (Munappy et al., 2020), so that organisations can adopt a structured path towards mature DataOps practices.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S2b",
@@ -3917,7 +3917,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI engineer, I'd benefit from an integrated MLOps–DataOps engineering approach, so that AI and data engineering practices operate as a coherent end-to-end capability.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI engineer, I'd benefit from an integrated MLOps–DataOps engineering approach, so that AI and data engineering practices operate as a coherent end-to-end capability.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S2c",
@@ -3932,7 +3932,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI engineer, I'd benefit from From MLOps to DataOps: Data Engineering for AI-Based Systems, so that AI systems are supported by robust data engineering practices.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI engineer, I'd benefit from From MLOps to DataOps: Data Engineering for AI-Based Systems, so that AI systems are supported by robust data engineering practices.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S3a",
@@ -3947,7 +3947,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from a data orchestration platform, so that data workflows can be coordinated, monitored, and managed consistently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from a data orchestration platform, so that data workflows can be coordinated, monitored, and managed consistently.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S3b",
@@ -3962,7 +3962,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Mage.ai, so that data pipelines can be developed, orchestrated, and monitored efficiently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Mage.ai, so that data pipelines can be developed, orchestrated, and monitored efficiently.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S3c",
@@ -3977,7 +3977,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Dagster, so that data pipelines can be orchestrated, tested, and managed reliably.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Dagster, so that data pipelines can be orchestrated, tested, and managed reliably.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S4a",
@@ -3992,7 +3992,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Prefect, so that workflow orchestration can be implemented with reliable scheduling and operational visibility.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Prefect, so that workflow orchestration can be implemented with reliable scheduling and operational visibility.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S4b",
@@ -4007,7 +4007,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Apache Airflow, so that workflow execution can be scheduled, orchestrated, and monitored consistently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I'd benefit from Apache Airflow, so that workflow execution can be scheduled, orchestrated, and monitored consistently.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S4c",
@@ -4022,7 +4022,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a platform architect, I'd benefit from a DataOps architecture visualisation, so that DataOps architectures can be communicated and understood consistently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a platform architect, I'd benefit from a DataOps architecture visualisation, so that DataOps architectures can be communicated and understood consistently.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S5a",
@@ -4037,7 +4037,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an ML engineer, I’d benefit from an evaluation protocol for offline, online, and human-in-the-loop evaluation where needed, so that model performance can be assessed consistently before and during deployment.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an ML engineer, I’d benefit from an evaluation protocol for offline, online, and human-in-the-loop evaluation where needed, so that model performance can be assessed consistently before and during deployment.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S5b",
@@ -4052,7 +4052,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from test suites for robustness, bias, and edge cases, so that model weaknesses and unintended behaviour can be identified systematically before release.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from test suites for robustness, bias, and edge cases, so that model weaknesses and unintended behaviour can be identified systematically before release.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S5c",
@@ -4067,7 +4067,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from acceptance criteria and risk thresholds, so that release decisions can be based on explicit and consistently applied requirements.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from acceptance criteria and risk thresholds, so that release decisions can be based on explicit and consistently applied requirements.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S6a",
@@ -4082,7 +4082,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from a packaging pattern using artifact registries and containerization, so that model artifacts and their dependencies can be deployed reproducibly across environments.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from a packaging pattern using artifact registries and containerization, so that model artifacts and their dependencies can be deployed reproducibly across environments.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S6b",
@@ -4097,7 +4097,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from scalable serving patterns for batch, online, and streaming use, so that models can be deployed using an execution mode appropriate to their operational requirements.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from scalable serving patterns for batch, online, and streaming use, so that models can be deployed using an execution mode appropriate to their operational requirements.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S6c",
@@ -4112,7 +4112,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI engineer, I’d benefit from canary and A/B releases with rollback mechanisms, so that new model versions can be introduced gradually and reversed when problems are detected.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI engineer, I’d benefit from canary and A/B releases with rollback mechanisms, so that new model versions can be introduced gradually and reversed when problems are detected.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S7a",
@@ -4127,7 +4127,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI engineer, I’d benefit from monitoring model performance, calibration, and error types, so that degradation and unexpected behaviour can be detected during operation.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI engineer, I’d benefit from monitoring model performance, calibration, and error types, so that degradation and unexpected behaviour can be detected during operation.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S7b",
@@ -4142,7 +4142,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI engineer, I’d benefit from data drift and concept drift detection, so that changes affecting model validity can be identified and addressed in time.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI engineer, I’d benefit from data drift and concept drift detection, so that changes affecting model validity can be identified and addressed in time.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S7c",
@@ -4157,7 +4157,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI practitioner, I’d benefit from retraining triggers and response runbooks, so that model degradation can initiate a timely and consistent operational response.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI practitioner, I’d benefit from retraining triggers and response runbooks, so that model degradation can initiate a timely and consistent operational response.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S8a",
@@ -4172,7 +4172,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI practitioner, I’d benefit from threat modeling for AI systems, so that security threats and attack paths can be identified and mitigated systematically.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI practitioner, I’d benefit from threat modeling for AI systems, so that security threats and attack paths can be identified and mitigated systematically.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S8b",
@@ -4187,7 +4187,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from privacy protections for PII handling and data minimisation, so that personal data is handled consistently and exposure is reduced throughout the AI lifecycle.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from privacy protections for PII handling and data minimisation, so that personal data is handled consistently and exposure is reduced throughout the AI lifecycle.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S8c",
@@ -4202,7 +4202,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from abuse and misuse controls such as guardrails, rate limits, and human review, so that harmful or unintended use of AI systems can be constrained and escalated appropriately.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from abuse and misuse controls such as guardrails, rate limits, and human review, so that harmful or unintended use of AI systems can be constrained and escalated appropriately.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S9a",
@@ -4217,7 +4217,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an ML engineer, I’d benefit from documentation such as model cards and system cards, so that model purpose, limitations, risks, and operating assumptions are made explicit.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an ML engineer, I’d benefit from documentation such as model cards and system cards, so that model purpose, limitations, risks, and operating assumptions are made explicit.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S9b",
@@ -4232,7 +4232,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI practitioner, I’d benefit from an approval workflow and audit trail, so that important AI decisions are authorised, traceable, and reviewable.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI practitioner, I’d benefit from an approval workflow and audit trail, so that important AI decisions are authorised, traceable, and reviewable.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S9c",
@@ -4247,7 +4247,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI engineer, I’d benefit from periodic reviews and recertification processes, so that deployed AI systems remain suitable, compliant, and adequately controlled over time.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI engineer, I’d benefit from periodic reviews and recertification processes, so that deployed AI systems remain suitable, compliant, and adequately controlled over time.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S10a",
@@ -4262,7 +4262,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from CI/CD for ML covering automated training, testing, and deployment, so that model changes can be delivered consistently and with less manual error.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a model developer, I’d benefit from CI/CD for ML covering automated training, testing, and deployment, so that model changes can be delivered consistently and with less manual error.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S10b",
@@ -4277,7 +4277,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI practitioner, I’d benefit from experiment tracking and an artifact registry, so that experiments, model versions, and associated artifacts remain reproducible and traceable.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI practitioner, I’d benefit from experiment tracking and an artifact registry, so that experiments, model versions, and associated artifacts remain reproducible and traceable.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AI_S10c",
@@ -4292,7 +4292,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI engineer, I’d benefit from standardised pipelines and reusable components, so that AI delivery becomes more consistent, repeatable, and efficient across projects.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI engineer, I’d benefit from standardised pipelines and reusable components, so that AI delivery becomes more consistent, repeatable, and efficient across projects.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n"
     },
     {
       "id": "AIX_Toolbox_Gen",
@@ -4307,7 +4307,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from an applied AI engineering toolbox, so that useful AI engineering methods and tools can be accessed and applied more consistently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n- <https://fontysblogt.nl/a-toolbox-for-the-applied-ai-engineer/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from an applied AI engineering toolbox, so that useful AI engineering methods and tools can be accessed and applied more consistently.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n- [A Toolbox for the Applied AI Engineer - Fontys -fontysblogt.nl](https://fontysblogt.nl/a-toolbox-for-the-applied-ai-engineer/)\n"
     },
     {
       "id": "AIX_ExplainableMLOps",
@@ -4322,7 +4322,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs an AI engineer, I’d benefit from a framework for explainable MLOps, so that explainability requirements can be integrated consistently into the development and operation of AI systems.\n\n## References\n\n- <https://www.youtube.com/watch?v=JfpwqGtSock>\n"
+      "wiki_content": "## Solution Description\n\nAs an AI engineer, I’d benefit from a framework for explainable MLOps, so that explainability requirements can be integrated consistently into the development and operation of AI systems.\n\n## References\n\n- [Annemarie Jutte: Explainable MLOps An application oriented methodological framework - YouTube -youtube.com](https://www.youtube.com/watch?v=JfpwqGtSock)\n"
     },
     {
       "id": "AIX_Toolbox_Instance",
@@ -4337,7 +4337,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from a toolbox for the applied AI engineer, so that practical resources for applied AI engineering can be found and used more easily.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n- <https://fontysblogt.nl/a-toolbox-for-the-applied-ai-engineer/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from a toolbox for the applied AI engineer, so that practical resources for applied AI engineering can be found and used more easily.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n- [A Toolbox for the Applied AI Engineer - Fontys -fontysblogt.nl](https://fontysblogt.nl/a-toolbox-for-the-applied-ai-engineer/)\n"
     },
     {
       "id": "AIX_AwesomeLLM",
@@ -4397,7 +4397,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from RAGAS.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Retrieval-augmented_generation>\n- <https://arxiv.org/abs/2005.11401>\n- <https://aclanthology.org/2024.eacl-demo.16/>\n- <https://docs.ragas.io/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from RAGAS.\n\n## References\n\n- [Retrieval-augmented generation -wikipedia.org](https://en.wikipedia.org/wiki/Retrieval-augmented_generation)\n- [\\[2005.11401\\] Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks -arxiv.org](https://arxiv.org/abs/2005.11401)\n- [RAGAs: Automated Evaluation of Retrieval Augmented Generation - ACL Anthology -aclanthology.org](https://aclanthology.org/2024.eacl-demo.16/)\n- [Ragas -ragas.io](https://docs.ragas.io/)\n"
     },
     {
       "id": "AIX_GEval",
@@ -4412,7 +4412,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from G-Eval.\n\n## References\n\n- <https://aclanthology.org/2023.emnlp-main.153/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from G-Eval.\n\n## References\n\n- [G-Eval: NLG Evaluation using Gpt-4 with Better Human Alignment - ACL Anthology -aclanthology.org](https://aclanthology.org/2023.emnlp-main.153/)\n"
     },
     {
       "id": "AIX_DeepEval",
@@ -4427,7 +4427,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from DeepEval.\n\n## References\n\n- <https://github.com/confident-ai/deepeval>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from DeepEval.\n\n## References\n\n- [GitHub - confident-ai/deepeval: The LLM Evaluation Framework · GitHub -github.com](https://github.com/confident-ai/deepeval)\n"
     },
     {
       "id": "AIX_Opik",
@@ -4442,7 +4442,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from Opik.\n\n## References\n\n- <https://www.comet.com/docs/opik/evaluation/overview>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from Opik.\n\n## References\n\n- [Evaluation Overview | Opik Documentation -comet.com](https://www.comet.com/docs/opik/evaluation/overview)\n"
     },
     {
       "id": "AIX_Phoenix",
@@ -4457,7 +4457,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from Phoenix.\n\n## References\n\n- <https://phoenix.arize.com/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from Phoenix.\n\n## References\n\n- [Phoenix - Arize AI -arize.com](https://phoenix.arize.com/)\n"
     },
     {
       "id": "AIX_Agentic",
@@ -4487,7 +4487,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from a RAG / GraphRAG pattern, so that external knowledge can be incorporated into generative AI applications in a structured and reusable way.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Retrieval-augmented_generation>\n- <https://arxiv.org/abs/2005.11401>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from a RAG / GraphRAG pattern, so that external knowledge can be incorporated into generative AI applications in a structured and reusable way.\n\n## References\n\n- [Retrieval-augmented generation -wikipedia.org](https://en.wikipedia.org/wiki/Retrieval-augmented_generation)\n- [\\[2005.11401\\] Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks -arxiv.org](https://arxiv.org/abs/2005.11401)\n"
     },
     {
       "id": "AIX_RAG_Lessons",
@@ -4502,7 +4502,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from lessons learned from GraphRAG implementation and evaluation, so that practical experience can inform the design and assessment of future GraphRAG solutions.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Retrieval-augmented_generation>\n- <https://arxiv.org/abs/2005.11401>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from lessons learned from GraphRAG implementation and evaluation, so that practical experience can inform the design and assessment of future GraphRAG solutions.\n\n## References\n\n- [Retrieval-augmented generation -wikipedia.org](https://en.wikipedia.org/wiki/Retrieval-augmented_generation)\n- [\\[2005.11401\\] Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks -arxiv.org](https://arxiv.org/abs/2005.11401)\n"
     },
     {
       "id": "AIX_ChatbotPattern_Gen",
@@ -4517,7 +4517,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from a RAG chatbot reference pattern, so that retrieval-augmented chatbots can be designed and implemented using a reusable approach.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Retrieval-augmented_generation>\n- <https://arxiv.org/abs/2005.11401>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from a RAG chatbot reference pattern, so that retrieval-augmented chatbots can be designed and implemented using a reusable approach.\n\n## References\n\n- [Retrieval-augmented generation -wikipedia.org](https://en.wikipedia.org/wiki/Retrieval-augmented_generation)\n- [\\[2005.11401\\] Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks -arxiv.org](https://arxiv.org/abs/2005.11401)\n"
     },
     {
       "id": "AIX_Masterclass_Gen",
@@ -4532,7 +4532,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from an AI engineering masterclass, so that practical AI engineering knowledge and skills can be developed systematically.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from an AI engineering masterclass, so that practical AI engineering knowledge and skills can be developed systematically.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "AIX_ChatbotMasterclass",
@@ -4547,7 +4547,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from a data-to-chatbot masterclass with a RAG reference implementation, so that I can learn how data can be turned into a working retrieval-augmented chatbot through a practical example.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Retrieval-augmented_generation>\n- <https://arxiv.org/abs/2005.11401>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from a data-to-chatbot masterclass with a RAG reference implementation, so that I can learn how data can be turned into a working retrieval-augmented chatbot through a practical example.\n\n## References\n\n- [Retrieval-augmented generation -wikipedia.org](https://en.wikipedia.org/wiki/Retrieval-augmented_generation)\n- [\\[2005.11401\\] Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks -arxiv.org](https://arxiv.org/abs/2005.11401)\n"
     },
     {
       "id": "X_ValueChainTemplate",
@@ -4562,7 +4562,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from a data value chain metromap template, so that activities, dependencies, and responsibilities across a data value chain can be mapped and communicated consistently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from a data value chain metromap template, so that activities, dependencies, and responsibilities across a data value chain can be mapped and communicated consistently.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "X_ABNMetromap",
@@ -4577,7 +4577,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from an ABN AMRO-style data value chain metromap, so that the structure and dependencies of a data value chain can be visualised and discussed using a concrete example.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from an ABN AMRO-style data value chain metromap, so that the structure and dependencies of a data value chain can be visualised and discussed using a concrete example.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "X_DEMAND_KG",
@@ -4597,7 +4597,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from the DEMAND Knowledge Graph, so that problems, solutions, and relationships across the DEMAND domains can be explored in a structured and connected way.\n\n## References\n\n- <https://www.youtube.com/watch?v=qNEylPCJvPQ>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from the DEMAND Knowledge Graph, so that problems, solutions, and relationships across the DEMAND domains can be explored in a structured and connected way.\n\n## References\n\n- [Stijn Hoppenbrouwers - Robert Holwerda: DEMAND Knowledge Platform Demo - YouTube -youtube.com](https://www.youtube.com/watch?v=qNEylPCJvPQ)\n"
     },
     {
       "id": "P_DEP_DS_SEM",
@@ -4611,7 +4611,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a professional, I have the problem that a shared semantic baseline requires maintained semantic descriptions.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Semantics>\n- <https://en.wikipedia.org/wiki/Knowledge_representation>\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs a professional, I have the problem that a shared semantic baseline requires maintained semantic descriptions.\n\n## References\n\n- [Semantics -wikipedia.org](https://en.wikipedia.org/wiki/Semantics)\n- [Knowledge representation and reasoning -wikipedia.org](https://en.wikipedia.org/wiki/Knowledge_representation)\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "P_DEP_AI_ROLLOUT",
@@ -4625,7 +4625,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs an AI engineer, I have the problem that safe rollout requires monitoring signals and acceptance thresholds.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs an AI engineer, I have the problem that safe rollout requires monitoring signals and acceptance thresholds.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "P_DEP_AI_DS",
@@ -4639,7 +4639,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a professional, I have the problem that ecosystem AI requires cross-org data access, governed use, and reliable operation.\n\n## References\n\n- <https://en.wikipedia.org/wiki/MLOps>\n- <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning>\n"
+      "wiki_content": "## Problem Story\n\nAs a professional, I have the problem that ecosystem AI requires cross-org data access, governed use, and reliable operation.\n\n## References\n\n- [MLOps -wikipedia.org](https://en.wikipedia.org/wiki/MLOps)\n- [MLOps: Continuous delivery and automation pipelines in machine learning | Cloud Architecture Center | Google Cloud Documentation -google.com](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning)\n"
     },
     {
       "id": "DSD_S4d",
@@ -4714,7 +4714,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a metadata specialist, I’d benefit from an OWL ontology, so that domain concepts and relationships can be represented in a machine-interpretable semantic model.\n\n## References\n\n- <https://www.w3.org/TR/owl2-overview/>\n- <https://www.w3.org/OWL/>\n"
+      "wiki_content": "## Solution Description\n\nAs a metadata specialist, I’d benefit from an OWL ontology, so that domain concepts and relationships can be represented in a machine-interpretable semantic model.\n\n## References\n\n- [OWL 2 Web Ontology Language Document Overview (Second Edition) -w3.org](https://www.w3.org/TR/owl2-overview/)\n- [OWL - Semantic Web Standards -w3.org](https://www.w3.org/OWL/)\n"
     },
     {
       "id": "ORM",
@@ -4838,7 +4838,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from Neo4j, so that connected data and its relationships can be represented, queried, and explored as a graph.\n\n## References\n\n- <https://neo4j.com/>\n- <https://neo4j.com/docs/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from Neo4j, so that connected data and its relationships can be represented, queried, and explored as a graph.\n\n## References\n\n- [Neo4j Graph Intelligence Platform -neo4j.com](https://neo4j.com/)\n- [Neo4j documentation - Neo4j Documentation -neo4j.com](https://neo4j.com/docs/)\n"
     },
     {
       "id": "DG_S8h",
@@ -4870,7 +4870,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a semantic modeller, I’d benefit from graph-based semantic integration, so that data from different sources can be connected through explicit semantic relationships.\n\n## References\n\n- <https://www.youtube.com/watch?v=cRXBwBbGPM8>\n"
+      "wiki_content": "## Solution Description\n\nAs a semantic modeller, I’d benefit from graph-based semantic integration, so that data from different sources can be connected through explicit semantic relationships.\n\n## References\n\n- [Pano Maria: Ontology matching, interaction between AI and semantic models - YouTube -youtube.com](https://www.youtube.com/watch?v=cRXBwBbGPM8)\n"
     },
     {
       "id": "DSD_S4i",
@@ -4902,7 +4902,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from Atlan, so that data assets, metadata, and governance information can be discovered and managed through a shared platform.\n\n## References\n\n- <https://atlan.com/>\n- <https://atlan.com/data-catalog/>\n"
+      "wiki_content": "## Solution Description\n\nAs a professional, I’d benefit from Atlan, so that data assets, metadata, and governance information can be discovered and managed through a shared platform.\n\n## References\n\n- [Atlan - The Context Layer for AI -atlan.com](https://atlan.com/)\n- [Data Catalog Leader | Atlan -atlan.com](https://atlan.com/data-catalog/)\n"
     },
     {
       "id": "DSD_P_KeyTermsNotConsistentlyDefined",
@@ -4916,7 +4916,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a data professional, I have the problem that key terms are not consistently defined.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Lexical_ambiguity>\n"
+      "wiki_content": "## Problem Story\n\nAs a data professional, I have the problem that key terms are not consistently defined.\n\n## References\n\n- [Ambiguity -wikipedia.org](https://en.wikipedia.org/wiki/Lexical_ambiguity)\n"
     },
     {
       "id": "DQ_P_InconsistentReportingDefinitions",
@@ -4944,7 +4944,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a data professional, I have the problem that terms are interpreted differently across the organisation (ambiguity).\n\n## References\n\n- <https://en.wikipedia.org/wiki/Lexical_ambiguity>\n"
+      "wiki_content": "## Problem Story\n\nAs a data professional, I have the problem that terms are interpreted differently across the organisation (ambiguity).\n\n## References\n\n- [Ambiguity -wikipedia.org](https://en.wikipedia.org/wiki/Lexical_ambiguity)\n"
     },
     {
       "id": "DQ_P_DataNotTrustworthy",
@@ -4958,7 +4958,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a data user, I have the problem that data cannot be trusted due to quality issues.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_quality>\n- <https://en.wikipedia.org/wiki/Information_quality>\n"
+      "wiki_content": "## Problem Story\n\nAs a data user, I have the problem that data cannot be trusted due to quality issues.\n\n## References\n\n- [Data quality -wikipedia.org](https://en.wikipedia.org/wiki/Data_quality)\n- [Information quality -wikipedia.org](https://en.wikipedia.org/wiki/Information_quality)\n"
     },
     {
       "id": "DSD_P_DataIntegrationDifficult",
@@ -4972,7 +4972,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a data engineer, I have the problem that integrating data from different sources is difficult due to inconsistent formats and definitions.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_integration>\n"
+      "wiki_content": "## Problem Story\n\nAs a data engineer, I have the problem that integrating data from different sources is difficult due to inconsistent formats and definitions.\n\n## References\n\n- [Data integration -wikipedia.org](https://en.wikipedia.org/wiki/Data_integration)\n"
     },
     {
       "id": "DO_P_DataPipelinesUnreliable",
@@ -4986,7 +4986,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a data engineer, I have the problem that data pipelines are unreliable due to failures and inconsistent execution.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_pipeline>\n- <https://en.wikipedia.org/wiki/Reliability_engineering>\n"
+      "wiki_content": "## Problem Story\n\nAs a data engineer, I have the problem that data pipelines are unreliable due to failures and inconsistent execution.\n\n## References\n\n- [Pipeline (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_pipeline)\n- [Reliability engineering -wikipedia.org](https://en.wikipedia.org/wiki/Reliability_engineering)\n"
     },
     {
       "id": "DG_P_DataAccessRestrictedOrDifficult",
@@ -5000,7 +5000,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a data user, I have the problem that access to data is restricted or difficult to obtain due to unclear policies or controls.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Access_control>\n"
+      "wiki_content": "## Problem Story\n\nAs a data user, I have the problem that access to data is restricted or difficult to obtain due to unclear policies or controls.\n\n## References\n\n- [Access control -wikipedia.org](https://en.wikipedia.org/wiki/Access_control)\n"
     },
     {
       "id": "DG_P_UnauthorizedAccessToData",
@@ -5014,7 +5014,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a data owner, I have the problem that unauthorized users can access data.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Access_control>\n"
+      "wiki_content": "## Problem Story\n\nAs a data owner, I have the problem that unauthorized users can access data.\n\n## References\n\n- [Access control -wikipedia.org](https://en.wikipedia.org/wiki/Access_control)\n"
     },
     {
       "id": "DO_P_DataLineageNotVisible",
@@ -5028,7 +5028,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a data engineer, I have the problem that data lineage is not visible.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_lineage>\n- <https://en.wikipedia.org/wiki/Data_provenance>\n"
+      "wiki_content": "## Problem Story\n\nAs a data engineer, I have the problem that data lineage is not visible.\n\n## References\n\n- [Data lineage -wikipedia.org](https://en.wikipedia.org/wiki/Data_lineage)\n- [Data lineage -wikipedia.org](https://en.wikipedia.org/wiki/Data_provenance)\n"
     },
     {
       "id": "DO_P_DataTransformationsNotTransparent",
@@ -5042,7 +5042,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a data engineer, I have the problem that data transformations are not transparent, making it difficult to understand how data is processed.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_transformation>\n"
+      "wiki_content": "## Problem Story\n\nAs a data engineer, I have the problem that data transformations are not transparent, making it difficult to understand how data is processed.\n\n## References\n\n- [Data transformation (computing) -wikipedia.org](https://en.wikipedia.org/wiki/Data_transformation)\n"
     },
     {
       "id": "DQ_P_DataQualityInsufficient",
@@ -5056,7 +5056,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Problem Story\n\nAs a data professional, I have the problem that data is not sufficiently accurate, complete, or reliable for its intended use.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_quality>\n"
+      "wiki_content": "## Problem Story\n\nAs a data professional, I have the problem that data is not sufficiently accurate, complete, or reliable for its intended use.\n\n## References\n\n- [Data quality -wikipedia.org](https://en.wikipedia.org/wiki/Data_quality)\n"
     },
     {
       "id": "DG_S_DataStewardship",
@@ -5071,7 +5071,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data professional, I’d benefit from data stewardship, so that responsibilities for data ownership, accountability, and quality can be clarified and carried out consistently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_steward>\n"
+      "wiki_content": "## Solution Description\n\nAs a data professional, I’d benefit from data stewardship, so that responsibilities for data ownership, accountability, and quality can be clarified and carried out consistently.\n\n## References\n\n- [Data steward -wikipedia.org](https://en.wikipedia.org/wiki/Data_steward)\n"
     },
     {
       "id": "DSD_S_DataDictionary",
@@ -5086,7 +5086,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data professional, I’d benefit from a data dictionary, so that data elements and their definitions can be documented and understood consistently.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_dictionary>\n"
+      "wiki_content": "## Solution Description\n\nAs a data professional, I’d benefit from a data dictionary, so that data elements and their definitions can be documented and understood consistently.\n\n## References\n\n- [Data dictionary -wikipedia.org](https://en.wikipedia.org/wiki/Data_dictionary)\n"
     },
     {
       "id": "DQ_S_DataQualityFramework",
@@ -5101,7 +5101,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data professional, I’d benefit from a data quality framework, so that data quality can be managed systematically against consistent principles and criteria.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_quality>\n"
+      "wiki_content": "## Solution Description\n\nAs a data professional, I’d benefit from a data quality framework, so that data quality can be managed systematically against consistent principles and criteria.\n\n## References\n\n- [Data quality -wikipedia.org](https://en.wikipedia.org/wiki/Data_quality)\n"
     },
     {
       "id": "DQ_S_DataStandards",
@@ -5116,7 +5116,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data professional, I’d benefit from data standards, so that data definitions, formats, and usage can be applied consistently across contexts.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_standard>\n"
+      "wiki_content": "## Solution Description\n\nAs a data professional, I’d benefit from data standards, so that data definitions, formats, and usage can be applied consistently across contexts.\n\n## References\n\n- [Data standard -wikipedia.org](https://en.wikipedia.org/wiki/Data_standard)\n"
     },
     {
       "id": "DSD_S_SemanticDataModel",
@@ -5131,7 +5131,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data professional, I’d benefit from a semantic data model, so that data concepts and their relationships can be represented with shared and explicit meaning.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_model>\n- <https://en.wikipedia.org/wiki/Ontology_(information_science\\)>\n"
+      "wiki_content": "## Solution Description\n\nAs a data professional, I’d benefit from a semantic data model, so that data concepts and their relationships can be represented with shared and explicit meaning.\n\n## References\n\n- [Data model -wikipedia.org](https://en.wikipedia.org/wiki/Data_model)\n- [Ontology (information science) -wikipedia.org](https://en.wikipedia.org/wiki/Ontology_(information_science\\))\n"
     },
     {
       "id": "DQ_S_DataQualityMonitoring",
@@ -5146,7 +5146,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data user, I’d benefit from data quality monitoring, so that quality issues and deterioration can be detected and addressed over time.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_quality#Data_quality_assurance>\n"
+      "wiki_content": "## Solution Description\n\nAs a data user, I’d benefit from data quality monitoring, so that quality issues and deterioration can be detected and addressed over time.\n\n## References\n\n- [Data quality -wikipedia.org](https://en.wikipedia.org/wiki/Data_quality#Data_quality_assurance)\n"
     },
     {
       "id": "DSD_S_StandardisedDataModels",
@@ -5161,7 +5161,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I’d benefit from standardised data models, so that data can be structured consistently and integrated more easily across systems.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_standard>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I’d benefit from standardised data models, so that data can be structured consistently and integrated more easily across systems.\n\n## References\n\n- [Data standard -wikipedia.org](https://en.wikipedia.org/wiki/Data_standard)\n"
     },
     {
       "id": "DG_S_DataAccessPolicies",
@@ -5176,7 +5176,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data user, I’d benefit from data access policies, so that I can understand what data I may access and under which conditions.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Access_control>\n"
+      "wiki_content": "## Solution Description\n\nAs a data user, I’d benefit from data access policies, so that I can understand what data I may access and under which conditions.\n\n## References\n\n- [Access control -wikipedia.org](https://en.wikipedia.org/wiki/Access_control)\n"
     },
     {
       "id": "DG_S_AccessControlMechanisms",
@@ -5191,7 +5191,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data owner, I’d benefit from access control mechanisms, so that access to data can be granted and restricted according to defined permissions and responsibilities.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Access_control>\n"
+      "wiki_content": "## Solution Description\n\nAs a data owner, I’d benefit from access control mechanisms, so that access to data can be granted and restricted according to defined permissions and responsibilities.\n\n## References\n\n- [Access control -wikipedia.org](https://en.wikipedia.org/wiki/Access_control)\n"
     },
     {
       "id": "DO_S_TransformationDocumentation",
@@ -5206,7 +5206,7 @@
         "x": 0,
         "y": 0
       },
-      "wiki_content": "## Solution Description\n\nAs a data engineer, I’d benefit from transformation documentation, so that changes applied to data can be understood, traced, and maintained over time.\n\n## References\n\n- <https://en.wikipedia.org/wiki/Data_lineage>\n"
+      "wiki_content": "## Solution Description\n\nAs a data engineer, I’d benefit from transformation documentation, so that changes applied to data can be understood, traced, and maintained over time.\n\n## References\n\n- [Data lineage -wikipedia.org](https://en.wikipedia.org/wiki/Data_lineage)\n"
     },
     {
       "id": "AI_P1d",

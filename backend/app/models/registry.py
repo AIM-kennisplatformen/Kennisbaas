@@ -17,6 +17,7 @@ class SchemaDefinition:
     concept_types: tuple[type[Concept], ...]
     arrow_types: tuple[type[Arrow], ...]
     graph_subset_field: str | None = None
+    default_graph_subset_values: tuple[str, ...] = ()
 
 
 COMMON_CONCEPT_TYPES: tuple[type[Concept], ...] = (UnidentifiedFlyingConcept,)
@@ -44,6 +45,16 @@ SCHEMA_DEFINITIONS: dict[str, SchemaDefinition] = {
         concept_types=(Problem, Solution) + COMMON_CONCEPT_TYPES,
         arrow_types=COMMON_ARROW_TYPES,
         graph_subset_field="domain",
+        default_graph_subset_values=(
+            "AI Engineering",
+            "Cross-cutting",
+            "Data Governance",
+            "Data Quality",
+            "Data Semantics Description",
+            "Data Spaces",
+            "DataOps",
+            "Responsible Data",
+        ),
     ),
 }
 

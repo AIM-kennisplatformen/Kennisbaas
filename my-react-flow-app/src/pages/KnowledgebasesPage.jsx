@@ -73,6 +73,13 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
   const [subsetDraft, setSubsetDraft] = useState('');
   const [teamSubsetValues, setTeamSubsetValues] = useState({});
 
+  const closeManageTeams = useCallback(() => {
+    setManageTeamsFor(null);
+    if (initialSelectedKnowledgebaseId) {
+      onSelectKnowledgebase?.(null);
+    }
+  }, [initialSelectedKnowledgebaseId, onSelectKnowledgebase]);
+
   const loadKnowledgebases = useCallback(async () => {
     setLoading(true);
     try {
@@ -181,10 +188,10 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
   useEffect(() => {
     if (!initialSelectedKnowledgebaseId || knowledgebases.length === 0) return;
     const selected = knowledgebases.find((kb) => kb.kb_id === initialSelectedKnowledgebaseId);
-    if (selected && manageTeamsFor?.kb_id !== selected.kb_id) {
+    if (selected) {
       void openManageTeams(selected);
     }
-  }, [initialSelectedKnowledgebaseId, knowledgebases, manageTeamsFor?.kb_id, openManageTeams]);
+  }, [initialSelectedKnowledgebaseId, knowledgebases, openManageTeams]);
 
   const refreshAssigned = useCallback(async (kbId) => {
     try {
@@ -461,7 +468,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
       {/* Manage-teams (assignment) dialog */}
       <Dialog
         open={Boolean(manageTeamsFor)}
-        onOpenChange={(open) => !open && setManageTeamsFor(null)}
+        onOpenChange={(open) => !open && closeManageTeams()}
       >
         <DialogContent data-testid="kb-teams-dialog" className="max-w-2xl">
           <DialogHeader>
@@ -560,7 +567,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
             {allTeams.length === 0 && <li style={{ color: '#6b7280' }}>No teams yet.</li>}
           </ul>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setManageTeamsFor(null)}>
+            <Button variant="outline" onClick={closeManageTeams}>
               Done
             </Button>
           </DialogFooter>

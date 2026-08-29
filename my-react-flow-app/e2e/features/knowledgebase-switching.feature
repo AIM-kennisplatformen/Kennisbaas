@@ -17,13 +17,23 @@ Feature: Switching between knowledgebases
     And the graph has loaded
     When I open the knowledgebase switcher
     Then the knowledgebase choices should load promptly
+    And the switcher should group teams under knowledgebases
     When I reload the current knowledgebase
     Then the Demand graph should load again
 
   Scenario: A direct Demand page reload reaches schema and structured sync services
     Given I am authenticated and authorized for the Demand Research knowledgebase
-    And the graph has loaded
+    And the Demand graph is connected
     When I reload the current knowledgebase
     Then the Demand schema should load without a network error
+    And structured sync startup should succeed
+    And the Demand graph should load again
+
+  Scenario: A Demand page reload renews a stale knowledgebase token
+    Given I am authenticated and authorized for the Demand Research knowledgebase
+    And the Demand graph is connected
+    And the stored knowledgebase token is stale
+    When I reload the current knowledgebase
+    Then the stored knowledgebase token should be renewed
     And structured sync startup should succeed
     And the Demand graph should load again

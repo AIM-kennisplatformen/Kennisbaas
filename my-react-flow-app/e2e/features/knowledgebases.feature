@@ -19,6 +19,18 @@ Feature: Knowledgebases and team assignment (issue #44 / story 036)
     Then the knowledgebase "Music" exists in the registry
     And the knowledgebase "Music" has a backing graph database
 
+  Scenario: A new Demand knowledgebase exposes its seeded domains
+    Given the bootstrap admin is signed in
+    When the admin creates a knowledgebase named "Demand Seeded" with schema "demand"
+    Then the knowledgebase "Demand Seeded" should offer every seeded Demand domain
+
+  Scenario: A team assigned to a new Demand knowledgebase sees its seeded domains
+    Given the bootstrap admin is signed in
+    And a knowledgebase named "Demand Assigned" with schema "demand" exists
+    And a team named "Demand Editors" exists
+    When the admin assigns the team "Demand Editors" to the knowledgebase "Demand Assigned"
+    Then the team "Demand Editors" should receive every seeded Demand domain in "Demand Assigned"
+
   # AC: orphaned TypeDB databases must not be silently reused by a new KB
   Scenario: Creating a knowledgebase avoids an orphaned backing database slug
     Given the bootstrap admin is signed in
@@ -55,6 +67,30 @@ Feature: Knowledgebases and team assignment (issue #44 / story 036)
     When the user opens the compatibility Knowledge bases route
     Then the Knowledge bases management drawer should be visible
     And the canonical management URL should be "/?panel=knowledgebases"
+
+  @ui
+  Scenario: An admin can close team assignment opened from a selected knowledgebase URL
+    Given the bootstrap admin is signed in
+    And a knowledgebase named "Music" with schema "music" exists
+    And the bootstrap admin signs in and opens the knowledgebase "Music" as administrator
+    When they open Knowledge bases management from the account menu
+    And they manage teams for the knowledgebase "Music"
+    Then the knowledgebase team assignment dialog should be visible
+    When they finish managing knowledgebase teams
+    Then the selected knowledgebase should be removed from the URL
+    And the knowledgebase team assignment dialog should not be visible
+
+  @ui
+  Scenario: An admin can dismiss team assignment with its close button
+    Given the bootstrap admin is signed in
+    And a knowledgebase named "Music" with schema "music" exists
+    And the bootstrap admin signs in and opens the knowledgebase "Music" as administrator
+    When they open Knowledge bases management from the account menu
+    And they manage teams for the knowledgebase "Music"
+    Then the knowledgebase team assignment dialog should be visible
+    When they dismiss knowledgebase team assignment
+    Then the selected knowledgebase should be removed from the URL
+    And the knowledgebase team assignment dialog should not be visible
 
   # AC: 44-2  An admin assigns a team to a knowledgebase
   Scenario: An admin assigns a team to a knowledgebase

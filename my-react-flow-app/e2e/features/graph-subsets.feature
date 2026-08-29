@@ -20,6 +20,9 @@ Feature: Schema-defined graph subsets
     Then the new concept subset values should be "DataOps"
     And the subset control should be below the concept title
     And the subset control should be read-only
+    And the subset control should start on a single line
+    And the subset control should not explain team assignment
+    And the subset control should have no enclosing surface
     And the Data panel should not contain the subset field
 
   Scenario: Multiple team subsets require an explicit choice

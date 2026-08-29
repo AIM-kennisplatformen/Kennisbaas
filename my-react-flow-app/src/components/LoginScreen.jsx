@@ -14,14 +14,17 @@ export function LoginScreen({
   onSubmit,
   onForgotPassword,
   devUsers = [],
+  devUsersLoading = false,
   onDevLogin,
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  // Dev-only affordance: only rendered under the Vite dev server, and only
-  // when the backend actually returned users (ALLOW_DEV_LOGIN enabled).
-  const showDevLogin = import.meta.env.DEV && devUsers.length > 0 && Boolean(onDevLogin);
+  // Render immediately while availability is checked so backend latency does
+  // not make the login form jump several seconds after first paint.
+  const showDevLogin = import.meta.env.DEV
+    && (devUsersLoading || devUsers.length > 0)
+    && Boolean(onDevLogin);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -66,11 +69,11 @@ export function LoginScreen({
               data-testid="dev-login-select"
               className="w-full rounded-md border border-amber-300 bg-white px-3 py-2 text-sm text-stone-700 focus:outline-none focus:ring-2 focus:ring-amber-300 disabled:opacity-60"
               defaultValue=""
-              disabled={submitting}
+              disabled={submitting || devUsersLoading}
               onChange={handleDevSelect}
             >
               <option value="" disabled>
-                Select a user…
+                {devUsersLoading ? 'Loading users…' : 'Select a user…'}
               </option>
               {devUsers.map((user) => (
                 <option key={user.user_id} value={user.user_id}>

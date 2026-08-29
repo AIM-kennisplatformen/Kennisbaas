@@ -519,6 +519,28 @@ async def get_internal_kb_full_graph(
         raise _typedb_error(exc) from exc
 
 
+@router.get("/internal/knowledgebases/{kb_slug}/startup-status")
+async def get_internal_kb_startup_status(
+    kb_slug: str,
+    _service: None = Depends(require_hocuspocus_service),
+):
+    """Confirm that the KB registry and backing database are reachable.
+
+    The collaboration status probe must not deserialize the full graph. Large
+    knowledgebases are loaded by Hocuspocus only after the WebSocket connects.
+    """
+
+    kb = await run_in_threadpool(knowledgebase_service.get_kb_by_slug, kb_slug)
+    if kb is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Knowledgebase '{kb_slug}' was not found.",
+        )
+    db_name = typedb_service.config.database_name(kb.slug)
+    exists = await run_in_threadpool(typedb_service.database_exists, db_name)
+    return {"status": "ok", "has_graph_database": exists}
+
+
 @router.post("/internal/knowledgebases/{kb_slug}/graph")
 async def upsert_internal_kb_full_graph(
     kb_slug: str,

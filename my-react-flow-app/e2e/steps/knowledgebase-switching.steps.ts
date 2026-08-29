@@ -1,6 +1,8 @@
 import { expect } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
 
+let staleKnowledgebaseToken = '';
+
 Given(
   'I am authenticated and authorized for the Demand Research knowledgebase',
   async ({ graphPage, page, request, workspaceFactory }) => {
@@ -38,6 +40,15 @@ Given(
   },
 );
 
+Given('the Demand graph is connected', async ({ graphPage, page }) => {
+  await graphPage.waitForGraphLoaded();
+  await expect
+    .poll(() => page.evaluate(() => window.yjsStartup?.startupState ?? null), {
+      timeout: 30_000,
+    })
+    .toBe('ready');
+});
+
 When('I open the knowledgebase switcher', async ({ page }) => {
   await page.getByTestId('identity-kb-name').click();
   await expect(page.getByTestId('identity-switch-popover')).toBeVisible();
@@ -48,8 +59,31 @@ Then('the knowledgebase choices should load promptly', async ({ page }) => {
   await expect(page.getByTestId('identity-switch-loading')).toHaveCount(0);
 });
 
+Then('the switcher should group teams under knowledgebases', async ({ page }) => {
+  const group = page.locator('[data-testid^="identity-switch-kb-group-"]').filter({
+    has: page.getByRole('heading', { name: 'Demand Research', exact: true }),
+  });
+  await expect(group).toHaveCount(1);
+  await expect(group.locator('[data-testid^="identity-switch-option-"]')).toContainText([
+    'Administrator access',
+  ]);
+});
+
 When('I reload the current knowledgebase', async ({ page }) => {
   await page.reload();
+});
+
+Given('the stored knowledgebase token is stale', async ({ page }) => {
+  staleKnowledgebaseToken = await page.evaluate(() => {
+    const current = window.sessionStorage.getItem('kg.auth.token');
+    if (!current) throw new Error('No knowledgebase token exists to make stale');
+    const [header, payload] = current.split('.');
+    return `${header}.${payload}.invalid-signature`;
+  });
+  await page.addInitScript((token) => {
+    window.sessionStorage.setItem('kg.auth.token', token);
+  }, staleKnowledgebaseToken);
+  await page.evaluate((token) => window.sessionStorage.setItem('kg.auth.token', token), staleKnowledgebaseToken);
 });
 
 Then('the Demand graph should load again', async ({ graphPage, page }) => {
@@ -87,13 +121,24 @@ Then('structured sync startup should succeed', async ({ page }) => {
 
 });
 
+Then('the stored knowledgebase token should be renewed', async ({ page }) => {
+  await expect
+    .poll(() => page.evaluate(() => window.sessionStorage.getItem('kg.auth.token')), {
+      timeout: 15_000,
+    })
+    .not.toBe(staleKnowledgebaseToken);
+  const token = await page.evaluate(() => window.sessionStorage.getItem('kg.auth.token'));
+  expect(token?.split('.')).toHaveLength(3);
+});
+
 When(
   'I switch to {string} from the graph header',
   async ({ page }, knowledgebaseName: string) => {
     await page.getByTestId('identity-kb-name').click();
-    const option = page
-      .locator('[data-testid^="identity-switch-option-"]')
-      .filter({ hasText: knowledgebaseName });
+    const group = page.locator('[data-testid^="identity-switch-kb-group-"]').filter({
+      has: page.getByRole('heading', { name: knowledgebaseName, exact: true }),
+    });
+    const option = group.locator('[data-testid^="identity-switch-option-"]');
     await expect(option).toHaveCount(1, { timeout: 15_000 });
     await option.click();
     await expect(page).toHaveURL(/\/kb\/world-cuisine$/);

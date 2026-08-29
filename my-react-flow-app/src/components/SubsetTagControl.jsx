@@ -1,4 +1,4 @@
-import { Check, LockKeyhole, Plus, X } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Button } from './ui/button';
@@ -46,79 +46,67 @@ export function SubsetTagControl({
       aria-readonly={readOnly ? 'true' : 'false'}
       tabIndex={-1}
       className={cn(
-        'mt-4 rounded-lg border border-stone-300/80 bg-[#f7f3ed]/80 px-3 py-2.5',
-        highlighted && 'ring-2 ring-blue-500 ring-offset-2',
+        'mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1',
+        highlighted && 'rounded-sm ring-2 ring-blue-500 ring-offset-2',
       )}
     >
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <div>
-          <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-500">
-            {label}
-          </div>
-          {readOnly && (
-            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-stone-500">
-              <LockKeyhole size={11} aria-hidden="true" />
-              Set by your team
-            </div>
+      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-400">
+        {label}
+      </span>
+      {selectedValues.map((selected) => (
+        <span
+          key={selected}
+          className="inline-flex items-center gap-1 rounded-full border border-stone-300/80 bg-white/60 px-2 py-0.5 text-xs font-medium text-stone-600"
+        >
+          {selected}
+          {!readOnly && (
+            <button
+              type="button"
+              aria-label={`Remove ${selected}`}
+              className="rounded-full text-stone-400 hover:text-rose-700"
+              onClick={() => toggleValue(selected)}
+            >
+              <X size={12} aria-hidden="true" />
+            </button>
           )}
-        </div>
-        {!readOnly && choices.length > 0 && (
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-              <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs">
-                <Plus size={13} aria-hidden="true" />
-                Add
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-64 p-0" align="end">
-              <Command>
-                <CommandInput placeholder={`Find ${label.toLowerCase()}…`} />
-                <CommandList>
-                  <CommandEmpty>No available values.</CommandEmpty>
-                  {choices.map((choice) => {
-                    const selected = selectedValues.includes(choice);
-                    return (
-                      <CommandItem
-                        key={choice}
-                        value={choice}
-                        onSelect={() => toggleValue(choice)}
-                      >
-                        <Check className={cn('mr-2 h-4 w-4', selected ? 'opacity-100' : 'opacity-0')} />
-                        {choice}
-                      </CommandItem>
-                    );
-                  })}
-                </CommandList>
-              </Command>
-            </PopoverContent>
-          </Popover>
-        )}
-      </div>
-      <div className="flex min-h-7 flex-wrap gap-1.5">
-        {selectedValues.map((selected) => (
-          <span
-            key={selected}
-            className="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white/80 px-2.5 py-1 text-xs font-medium text-stone-700"
-          >
-            {selected}
-            {!readOnly && (
-              <button
-                type="button"
-                aria-label={`Remove ${selected}`}
-                className="rounded-full text-stone-400 hover:text-rose-700"
-                onClick={() => toggleValue(selected)}
-              >
-                <X size={12} aria-hidden="true" />
-              </button>
-            )}
-          </span>
-        ))}
-        {selectedValues.length === 0 && (
-          <span className="py-1 text-xs text-stone-500">
-            Choose at least one {label.toLowerCase()} to finish this concept.
-          </span>
-        )}
-      </div>
+        </span>
+      ))}
+      {selectedValues.length === 0 && (
+        <span className="text-xs text-stone-500">
+          Choose at least one {label.toLowerCase()} to finish this concept.
+        </span>
+      )}
+      {!readOnly && choices.length > 0 && (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" className="h-6 gap-1 px-1.5 text-xs text-stone-500">
+              <Plus size={12} aria-hidden="true" />
+              Add
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-64 p-0" align="start">
+            <Command>
+              <CommandInput placeholder={`Find ${label.toLowerCase()}…`} />
+              <CommandList>
+                <CommandEmpty>No available values.</CommandEmpty>
+                {choices.map((choice) => {
+                  const selected = selectedValues.includes(choice);
+                  return (
+                    <CommandItem
+                      key={choice}
+                      value={choice}
+                      onSelect={() => toggleValue(choice)}
+                    >
+                      <Check className={cn('mr-2 h-4 w-4', selected ? 'opacity-100' : 'opacity-0')} />
+                      {choice}
+                    </CommandItem>
+                  );
+                })}
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   createTypeDBSyncExtension,
   extractGraphFromYDoc,
   fetchGraphFromBackend,
+  inspectGraphBackend,
   fetchTeamConceptTemplates,
   graphHasData,
   getTeamSlug,
@@ -352,11 +353,11 @@ const healthServer = http.createServer(async (request, response) => {
         ? authorization.slice('Bearer '.length)
         : '';
       await verifyTokenWithBackend(token, documentName);
-      const graph = await fetchGraphFromBackend(teamSlug);
+      await inspectGraphBackend(teamSlug);
       writeJson(response, 200, {
         status: 'ok',
         documentName,
-        loadState: graphHasData(graph) ? 'loaded' : 'missing',
+        loadState: 'unknown',
       });
     } catch (error) {
       console.error(`[STARTUP] Failed to inspect graph state for ${documentName}: ${error.message}`);

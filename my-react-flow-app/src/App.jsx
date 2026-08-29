@@ -42,6 +42,7 @@ import { ForgotPasswordScreen } from './components/ForgotPasswordScreen';
 import { SetPasswordScreen } from './components/SetPasswordScreen';
 import { AcceptInvitationScreen } from './components/AcceptInvitationScreen';
 import { KnowledgebaseTeamChooser } from './components/KnowledgebaseTeamChooser';
+import { enterKnowledgebase } from './utils/kbEntry';
 import { pickDistinctColor } from './utils/collaboratorColors';
 import { getDisplayTeamSlug } from './utils/teamSlug';
 import {
@@ -2451,7 +2452,11 @@ function FlowContent({ teamSlug, onLogout }) {
         selectedUserId={searchParams.get('user')}
         onSelectRecord={(key, value) => {
           const next = new URLSearchParams(searchParams);
-          next.set(key, value);
+          if (value == null) {
+            next.delete(key);
+          } else {
+            next.set(key, value);
+          }
           setSearchParams(next, { replace: true });
         }}
         onClose={() => {
@@ -2662,7 +2667,50 @@ function KnowledgebaseRoom() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
-  const authSession = getStoredAuthSession();
+  const initialAuthSession = getStoredAuthSession();
+  const [renewedToken, setRenewedToken] = useState(null);
+  const [renewalFailed, setRenewalFailed] = useState(false);
+  const authSession = renewedToken
+    ? { ...initialAuthSession, token: renewedToken }
+    : initialAuthSession;
+
+  useEffect(() => {
+    if (!slug) {
+      return;
+    }
+    let cancelled = false;
+    const currentEntry = getCurrentEntry(slug);
+
+    const renewEntry = async () => {
+      if (!currentEntry) {
+        setRenewalFailed(true);
+        return;
+      }
+
+      try {
+        await enterKnowledgebase({
+          kbSlug: slug,
+          kbName: currentEntry.kbName || slug,
+          teamId: currentEntry.teamId || undefined,
+          teamName: currentEntry.teamName || '',
+          adminContext: !currentEntry.teamId,
+        });
+        if (!cancelled) {
+          setRenewedToken(getStoredAuthSession()?.token || null);
+        }
+      } catch {
+        if (!cancelled) {
+          clearStoredAuthToken();
+          setRenewalFailed(true);
+        }
+      }
+    };
+
+    void renewEntry();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
 
   useEffect(() => {
     setActiveTeamSlug(slug || null);
@@ -2687,7 +2735,17 @@ function KnowledgebaseRoom() {
     return <Navigate to="/" replace />;
   }
 
-  if (!authSession?.token || authSession.teamSlug !== slug) {
+  if (!renewedToken && !renewalFailed) {
+    return (
+      <CollaborationStartupScreen
+        startupState={StartupState.CHECKING}
+        error={null}
+        onRetry={() => {}}
+      />
+    );
+  }
+
+  if (renewalFailed || !authSession?.token || authSession.teamSlug !== slug) {
     return <Navigate to="/" replace state={{ requestedKbSlug: slug }} />;
   }
 
@@ -2743,7 +2801,11 @@ function RootAuthPage() {
         selectedUserId={searchParams.get('user')}
         onSelectRecord={(key, value) => {
           const next = new URLSearchParams(searchParams);
-          next.set(key, value);
+          if (value == null) {
+            next.delete(key);
+          } else {
+            next.set(key, value);
+          }
           setSearchParams(next, { replace: true });
         }}
         onClose={() => {
@@ -2826,6 +2888,7 @@ function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [devUsers, setDevUsers] = useState([]);
+  const [devUsersLoading, setDevUsersLoading] = useState(import.meta.env.DEV);
 
   const existing = getStoredUserSession();
   const redirectTo = location.state?.from || '/';
@@ -2841,6 +2904,7 @@ function LoginPage() {
     fetchDevUsers().then((users) => {
       if (!cancelled) {
         setDevUsers(users);
+        setDevUsersLoading(false);
       }
     });
     return () => {
@@ -2891,6 +2955,7 @@ function LoginPage() {
       onSubmit={handleSubmit}
       onForgotPassword={() => navigate('/forgot-password')}
       devUsers={devUsers}
+      devUsersLoading={devUsersLoading}
       onDevLogin={handleDevLogin}
     />
   );

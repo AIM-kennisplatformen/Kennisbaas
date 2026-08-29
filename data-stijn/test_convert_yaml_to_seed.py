@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from convert_yaml_to_seed import ConversionError, convert_graph
+from convert_yaml_to_simplified_typeql import render_document
 
 
 def sample_graph() -> dict:
@@ -57,7 +58,11 @@ def sample_graph() -> dict:
 
 
 def test_convert_graph_matches_legacy_seed_loader_contract() -> None:
-    seed = convert_graph(sample_graph())
+    titles = {
+        "https://example.com/a": "Example A",
+        "https://example.com/b": "Example B",
+    }
+    seed = convert_graph(sample_graph(), titles.__getitem__)
 
     assert seed == {
         "nuggets": [
@@ -72,8 +77,8 @@ def test_convert_graph_matches_legacy_seed_loader_contract() -> None:
                     "## Problem Story\n\n"
                     "A problem story.\n\n"
                     "## References\n\n"
-                    "- <https://example.com/a>\n"
-                    "- <https://example.com/b>\n"
+                    "- [Example A -example.com](https://example.com/a)\n"
+                    "- [Example B -example.com](https://example.com/b)\n"
                 ),
             },
             {
@@ -181,3 +186,21 @@ def test_generated_json_round_trips_without_data_loss(tmp_path: Path) -> None:
     )
 
     assert json.loads(output_path.read_text(encoding="utf-8")) == seed
+
+
+def test_seed_and_typeql_generators_use_equivalent_reference_labels() -> None:
+    titles = {
+        "https://example.com/a": "Example A",
+        "https://example.com/b": "Example B",
+    }
+
+    graph = sample_graph()
+    seed = convert_graph(graph, titles.__getitem__)
+    typeql = render_document(graph, Path("source.yaml"), titles.__getitem__)
+    wiki_content = seed["nuggets"][0]["wiki_content"]
+
+    assert "[Example A -example.com](https://example.com/a)" in wiki_content
+    assert "[Example B -example.com](https://example.com/b)" in wiki_content
+    assert "<https://" not in wiki_content
+    assert "[Example A -example.com](https://example.com/a)" in typeql
+    assert "[Example B -example.com](https://example.com/b)" in typeql

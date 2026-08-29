@@ -19,6 +19,10 @@ function buildGraphUrl(kbSlug) {
   return `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(kbSlug)}/graph`;
 }
 
+function buildStartupStatusUrl(kbSlug) {
+  return `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(kbSlug)}/startup-status`;
+}
+
 function graphFingerprint(graph) {
   return JSON.stringify({
     concepts: Array.isArray(graph?.concepts) ? graph.concepts : [],
@@ -332,6 +336,24 @@ export async function fetchGraphFromBackend(teamSlug) {
     concepts: Array.isArray(payload?.concepts) ? payload.concepts : [],
     arrows: Array.isArray(payload?.arrows) ? payload.arrows : [],
   };
+}
+
+export async function inspectGraphBackend(teamSlug) {
+  let response;
+  try {
+    response = await fetch(buildStartupStatusUrl(teamSlug), { headers: serviceHeaders() });
+  } catch (error) {
+    throw new Error(`Could not reach backend for team ${teamSlug}: ${error.message}`);
+  }
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => '');
+    throw new Error(
+      `Backend startup check failed for ${teamSlug}: ${response.status} ${errorText}`.trim(),
+    );
+  }
+
+  return response.json().catch(() => ({ status: 'ok' }));
 }
 
 export async function persistGraphToBackend(teamSlug, graph) {

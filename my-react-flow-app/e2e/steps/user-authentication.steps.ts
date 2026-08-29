@@ -28,6 +28,7 @@ export { BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD };
 export const USER_TOKEN_STORAGE_KEY = 'kg.auth.userToken';
 
 const notedUserTokens = new WeakMap<Page, string>();
+const releaseDevUsersResponses = new WeakMap<Page, () => void>();
 
 async function backendRequest() {
   return playwrightRequest.newContext();
@@ -150,8 +151,24 @@ Given(
   },
 );
 
+Given('the development user list is delayed', async ({ page }) => {
+  let releaseResponse!: () => void;
+  const responseGate = new Promise<void>((resolve) => {
+    releaseResponse = resolve;
+  });
+  releaseDevUsersResponses.set(page, releaseResponse);
+  await page.route('**/auth/dev-users', async (route) => {
+    await responseGate;
+    await route.continue();
+  });
+});
+
 When('the user opens the login page', async ({ page }) => {
   await page.goto('/login');
+});
+
+When('the development user list finishes loading', async ({ page }) => {
+  releaseDevUsersResponses.get(page)?.();
 });
 
 When('the user opens a protected page', async ({ page }) => {
@@ -270,6 +287,14 @@ When(
 
 Then('the login dialog should be visible', async ({ page }) => {
   await expect(page.getByTestId('login-screen')).toBeVisible({ timeout: 15000 });
+});
+
+Then('the development login control should already be visible', async ({ page }) => {
+  await expect(page.getByTestId('dev-login-panel')).toBeVisible({ timeout: 500 });
+});
+
+Then('the development login control should become interactive', async ({ page }) => {
+  await expect(page.getByTestId('dev-login-select')).toBeEnabled({ timeout: 5000 });
 });
 
 Then('the login dialog should not be visible', async ({ page }) => {

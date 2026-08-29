@@ -666,10 +666,13 @@ async def dev_users() -> list[DevUserResponse]:
     _require_dev_login()
 
     def _list() -> list[DevUserResponse]:
-        # Seed demo users and, alongside them, a handful of teams,
-        # memberships and knowledgebases so a fresh dev stack has meaningful
-        # data to choose from. Both are idempotent and dev-only.
-        ensure_demo_teams_and_knowledgebases()
+        records = user_registry_service.list_users()
+        # Startup normally provisions the demo workspace. Retain a fallback
+        # for a backend started while TypeDB was cold, but do not repopulate an
+        # intentionally reset E2E registry that already contains test users.
+        if len(records) <= 1:
+            ensure_demo_teams_and_knowledgebases()
+            records = user_registry_service.list_users()
         return [
             DevUserResponse(
                 user_id=record.user_id,
@@ -677,7 +680,7 @@ async def dev_users() -> list[DevUserResponse]:
                 name=record.name,
                 is_admin=record.is_admin,
             )
-            for record in user_registry_service.list_users()
+            for record in records
         ]
 
     return await run_in_threadpool(_list)

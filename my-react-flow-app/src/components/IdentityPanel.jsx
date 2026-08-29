@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, LogOut, RotateCcw, Settings, Shield, Users } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -38,15 +38,29 @@ function Avatar({ name, color, size = 32, ring = true, testId = 'presence-avatar
 
 /**
  * The grouped knowledgebase/team switcher shown inside the KB/team popover.
- * Mirrors the combined landing chooser: knowledgebases grouped by the team the
- * user would enter as, with a KB reachable via several teams appearing under
- * each. Selecting a row re-enters that (team, KB) pair and calls `onEnter`.
+ * Knowledgebases are the primary groups, with each available team shown as an
+ * entry choice below. Selecting a row re-enters that (team, KB) pair and calls
+ * `onEnter`.
  */
 function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const knowledgebaseGroups = useMemo(() => {
+    const byKnowledgebase = new Map();
+    for (const team of groups) {
+      for (const kb of team.knowledgebases || []) {
+        const key = kb.kb_id || kb.slug;
+        if (!byKnowledgebase.has(key)) {
+          byKnowledgebase.set(key, { kb, teams: [] });
+        }
+        byKnowledgebase.get(key).teams.push(team);
+      }
+    }
+    return Array.from(byKnowledgebase.values());
+  }, [groups]);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,7 +116,7 @@ function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
     return <p data-testid="identity-switch-error" className="text-sm text-rose-600">{error}</p>;
   }
 
-  if (groups.length === 0) {
+  if (knowledgebaseGroups.length === 0) {
     return (
       <p data-testid="identity-switch-empty" className="text-sm text-slate-500">
         You don’t have access to any other knowledgebases.
@@ -112,29 +126,31 @@ function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
 
   return (
     <div data-testid="identity-switch-list" className="flex max-h-80 flex-col gap-3 overflow-y-auto">
-      {groups.map((group) => (
-        <section key={group.team_id} data-testid={`identity-switch-group-${group.team_id}`}>
-          <h3 className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-            {group.team_name}
-          </h3>
+      {knowledgebaseGroups.map(({ kb, teams }) => (
+        <section key={kb.kb_id || kb.slug} data-testid={`identity-switch-kb-group-${kb.slug}`}>
+          <div className="mb-1 flex items-baseline justify-between gap-2 px-2">
+            <h3 className="truncate text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              {kb.name}
+            </h3>
+            <span className="shrink-0 text-[10px] text-slate-400">{kb.schema_name}</span>
+          </div>
           <ul className="m-0 list-none p-0">
-            {group.knowledgebases.map((kb) => {
-              const isCurrent = kb.slug === currentKbSlug && group.team_id === currentTeamId;
+            {teams.map((team) => {
+              const isCurrent = kb.slug === currentKbSlug && team.team_id === currentTeamId;
               return (
-                <li key={`${group.team_id}:${kb.kb_id}`}>
+                <li key={`${team.team_id}:${kb.kb_id}`}>
                   <button
                     type="button"
-                    data-testid={`identity-switch-option-${group.team_id}-${kb.slug}`}
+                    data-testid={`identity-switch-option-${team.team_id}-${kb.slug}`}
                     disabled={busy}
-                    onClick={() => choose(group, kb)}
+                    onClick={() => choose(team, kb)}
                     className={[
                       'flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm',
                       'hover:bg-slate-100 disabled:opacity-60',
                       isCurrent ? 'bg-slate-100 font-semibold' : '',
                     ].join(' ').trim()}
                   >
-                    <span className="truncate">{kb.name}</span>
-                    <span className="shrink-0 text-xs text-slate-400">{kb.schema_name}</span>
+                    <span className="truncate">{team.team_name}</span>
                   </button>
                 </li>
               );

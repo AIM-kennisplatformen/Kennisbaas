@@ -243,7 +243,16 @@ class KnowledgebaseService:
                     f"Could not provision the backing database for "
                     f"'{record.slug}': {exc}"
                 ) from exc
-            return record
+        try:
+            from app.services.graph_subset import graph_subset_service
+
+            graph_subset_service.initialize_defaults(record.kb_id)
+        except Exception as exc:
+            self.delete_kb(record.kb_id)
+            raise KnowledgebaseError(
+                f"Could not initialize graph subsets for '{record.slug}': {exc}"
+            ) from exc
+        return record
 
     def rename_kb(self, kb_id: str, name: str) -> KnowledgebaseRecord:
         """Rename a knowledgebase's display name (AC-1/AC-8).
@@ -419,14 +428,25 @@ class KnowledgebaseService:
                     raise TeamNotFoundError(f"Team '{team_id}' was not found.")
 
                 existing = self._assignment(db, kb, team)
-                if existing is None:
+                created = existing is None
+                if created:
                     assignment = TeamKnowledgebaseAssignment(
                         team=team,
                         knowledgebase=kb,
                         assignment_id=AssignmentId(new_assignment_id()),
                     )
                     TeamKnowledgebaseAssignment.manager(db).put(assignment)
-                return AssignedTeamRecord(team_id=team.team_id.value, name=team.name.value)
+                record = AssignedTeamRecord(team_id=team.team_id.value, name=team.name.value)
+
+        if created:
+            try:
+                from app.services.graph_subset import graph_subset_service
+
+                graph_subset_service.assign_defaults_if_unassigned(kb_id, team_id)
+            except Exception:
+                self.unassign_team(kb_id, team_id)
+                raise
+        return record
 
     def unassign_team(self, kb_id: str, team_id: str) -> None:
         """Remove a team's assignment from a knowledgebase (AC-2). Idempotent."""

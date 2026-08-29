@@ -18,22 +18,14 @@ from __future__ import annotations
 
 import logging
 
+from app.models.registry import require_schema_definition
 from app.services.knowledgebase import KnowledgebaseError, knowledgebase_service
 from app.services.team_membership import team_membership_service
 from app.services.user_registry import user_registry_service
 
 logger = logging.getLogger(__name__)
 
-DEMAND_SUBSET_VALUES = (
-    "AI Engineering",
-    "Cross-cutting",
-    "Data Governance",
-    "Data Quality",
-    "Data Semantics Description",
-    "Data Spaces",
-    "DataOps",
-    "Responsible Data",
-)
+DEMAND_SUBSET_VALUES = require_schema_definition("demand").default_graph_subset_values
 
 
 # ── Demo definitions ─────────────────────────────────────────────
