@@ -27,6 +27,7 @@ from app.models.registry import (
     get_all_arrow_classes,
     get_all_concept_classes,
     get_concept_class_by_name,
+    require_schema_definition,
 )
 
 
@@ -75,8 +76,8 @@ def _unwrap_optional(field_type: Any) -> tuple[Any, bool]:
     return field_type, False
 
 
-def _get_attribute_class(cls: type[Any], field_name: str) -> type[Any] | None:
-    """Resolve a TypeBridge attribute wrapper class for a field name."""
+def _get_attribute_info(cls: type[Any], field_name: str) -> tuple[type[Any], bool] | None:
+    """Resolve a TypeBridge attribute wrapper and whether the field is a list."""
 
     for klass in cls.__mro__:
         annotations = getattr(klass, "__annotations__", {})
@@ -84,8 +85,13 @@ def _get_attribute_class(cls: type[Any], field_name: str) -> type[Any] | None:
             continue
 
         resolved_type, _ = _unwrap_optional(annotations[field_name])
+        origin = get_origin(resolved_type)
+        if origin is list:
+            item_types = get_args(resolved_type)
+            if item_types and isinstance(item_types[0], type):
+                return item_types[0], True
         if isinstance(resolved_type, type):
-            return resolved_type
+            return resolved_type, False
 
     return None
 
@@ -290,15 +296,35 @@ class GraphService:
         concept_cls.manager(self._conn).put(concept)
 
         stored = self._get_concept_entity(concept_uuid)
-        return _concept_to_response(stored or concept)
+        return self._normalize_subset_response(_concept_to_response(stored or concept))
 
     def get_all_concepts(self) -> list[dict[str, Any]]:
         """Polymorphic query: fetch all Concept subtypes."""
 
         logger.info("GraphService.get_all_concepts: concept read requested")
-        concepts = [_concept_to_response(concept) for concept in self._all_concept_entities()]
+        concepts = [
+            self._normalize_subset_response(_concept_to_response(concept))
+            for concept in self._all_concept_entities()
+        ]
         logger.info("GraphService.get_all_concepts: returning %d concepts", len(concepts))
         return concepts
+
+    def _normalize_subset_response(self, concept: dict[str, Any]) -> dict[str, Any]:
+        """Return the subset field as a list, including legacy scalar data."""
+
+        field_name = require_schema_definition(self.schema_name).graph_subset_field
+        if not field_name:
+            return concept
+        value = concept.get(field_name)
+        if isinstance(value, list):
+            concept[field_name] = value
+        elif isinstance(value, str):
+            concept[field_name] = [part.strip() for part in value.split(",") if part.strip()]
+        elif value is None:
+            concept[field_name] = []
+        else:
+            concept[field_name] = [value]
+        return concept
 
     def get_concept_by_uuid(self, concept_uuid: str) -> dict[str, Any] | None:
         """Lookup by UUID key."""
@@ -306,7 +332,7 @@ class GraphService:
         concept = self._get_concept_entity(concept_uuid)
         if concept is None:
             return None
-        return _concept_to_response(concept)
+        return self._normalize_subset_response(_concept_to_response(concept))
 
     def update_concept(self, concept_uuid: str, updates: dict[str, Any]) -> dict[str, Any] | None:
         """Update arbitrary fields on a concept, looked up by UUID."""
@@ -337,20 +363,25 @@ class GraphService:
             setattr(concept, field_name, wrapper_cls(value))
 
         for field_name, value in attribute_updates.items():
-            wrapper_cls = _get_attribute_class(type(concept), field_name)
-            if wrapper_cls is None:
+            attribute_info = _get_attribute_info(type(concept), field_name)
+            if attribute_info is None:
                 raise ValueError(
                     f"Unknown attribute '{field_name}' for concept type '{type(concept).flags.name}'"
                 )
+            wrapper_cls, is_multi_valued = attribute_info
             if wrapper_cls in {CreatedAt, UpdatedAt}:
                 value = _normalize_datetime_for_typedb(value)
-            setattr(concept, field_name, None if value is None else wrapper_cls(value))
+            if is_multi_valued:
+                values = value if isinstance(value, list) else ([] if value is None else [value])
+                setattr(concept, field_name, [wrapper_cls(item) for item in values])
+            else:
+                setattr(concept, field_name, None if value is None else wrapper_cls(value))
 
         concept.updated_at = UpdatedAt(_utc_now())
         type(concept).manager(self._conn).update(concept)
 
         stored = self._get_concept_entity(concept_uuid)
-        return _concept_to_response(stored or concept)
+        return self._normalize_subset_response(_concept_to_response(stored or concept))
 
     def delete_concept(self, concept_uuid: str) -> bool:
         """Delete a concept by UUID and cascade-delete connected arrows."""
@@ -777,12 +808,17 @@ class GraphService:
     ) -> dict[str, Any]:
         wrapped: dict[str, Any] = {}
         for field_name, value in attributes.items():
-            wrapper_cls = _get_attribute_class(concept_cls, field_name)
-            if wrapper_cls is None:
+            attribute_info = _get_attribute_info(concept_cls, field_name)
+            if attribute_info is None:
                 raise ValueError(
                     f"Unknown attribute '{field_name}' for concept type '{concept_cls.flags.name}'"
                 )
-            wrapped[field_name] = None if value is None else wrapper_cls(value)
+            wrapper_cls, is_multi_valued = attribute_info
+            if is_multi_valued:
+                values = value if isinstance(value, list) else ([] if value is None else [value])
+                wrapped[field_name] = [wrapper_cls(item) for item in values]
+            else:
+                wrapped[field_name] = None if value is None else wrapper_cls(value)
         return wrapped
 
     def _get_concept_entity(self, concept_uuid: str) -> Concept | None:

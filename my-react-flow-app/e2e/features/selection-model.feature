@@ -123,6 +123,11 @@ Feature: Selection model (multi-select with Miro-style interaction)
     When I open the canvas context menu
     Then the context menu does not offer to deselect
 
+  Scenario: Ctrl-right-click leaves the browser context menu available
+    When I Ctrl-right-click an empty area of the canvas
+    Then the app context menu should not appear
+    And the browser context menu event should not be prevented
+
   # AC-9: dragging one selected node moves the whole selection.
   Scenario: Dragging one selected node moves the whole selection (batch move)
     Given I note the position of node titled "Luna Rivers"

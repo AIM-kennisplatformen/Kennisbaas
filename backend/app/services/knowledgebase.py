@@ -39,6 +39,9 @@ from app.models.registry_schema import (
     TeamName,
     User,
     UserId,
+    GraphSubsetValue,
+    KnowledgebaseSubsetValue,
+    TeamSubsetAssignment,
     register_registry_schema,
 )
 from app.services.typedb import typedb_service
@@ -292,6 +295,23 @@ class KnowledgebaseService:
                         f"Knowledgebase '{kb_id}' was not found."
                     )
                 # Cascade: remove any team↔KB assignments first.
+                for subset_assignment in TeamSubsetAssignment.manager(db).filter(
+                    knowledgebase=kb
+                ).all():
+                    TeamSubsetAssignment.manager(db).delete(subset_assignment)
+                subset_values = [
+                    relation.subset_value
+                    for relation in KnowledgebaseSubsetValue.manager(db).filter(
+                        knowledgebase=kb
+                    ).all()
+                    if relation.subset_value is not None
+                ]
+                for relation in KnowledgebaseSubsetValue.manager(db).filter(
+                    knowledgebase=kb
+                ).all():
+                    KnowledgebaseSubsetValue.manager(db).delete(relation)
+                for subset_value in subset_values:
+                    GraphSubsetValue.manager(db).delete(subset_value)
                 for a in self._assignments_for_kb(db, kb):
                     TeamKnowledgebaseAssignment.manager(db).delete(a)
                 Knowledgebase.manager(db).delete(kb)

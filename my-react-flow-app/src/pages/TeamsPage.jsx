@@ -279,7 +279,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
 
   return (
     <div className="bg-[#f3efe8] p-6" data-testid="teams-screen">
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="mx-auto w-full max-w-5xl space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-semibold text-stone-800">Teams</h1>
@@ -352,7 +352,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
 
           {/* Team detail */}
           {selectedTeam ? (
-            <div className="space-y-6" data-testid="team-detail">
+            <div className="min-w-0 space-y-6" data-testid="team-detail">
               <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-5">
                 <div className="flex items-center justify-between gap-3">
                   <h2
@@ -440,7 +440,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                           </span>
                         ) : null}
                       </span>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
                         {member.is_owner ? (
                           <span
                             data-testid={`team-member-owner-${member.user_id}`}

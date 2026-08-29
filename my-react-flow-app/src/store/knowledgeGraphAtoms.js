@@ -1,7 +1,7 @@
 import { atom } from 'jotai';
 import { atomFamily } from 'jotai-family';
 import { validateNode } from '../utils/nodeValidation';
-import { schemaLoadableAtom } from './schemaAtom';
+import { getGraphSubsetFromSchema, schemaLoadableAtom } from './schemaAtom';
 
 // ============================================
 // PRIMITIVE ATOMS (Source of Truth)
@@ -50,11 +50,20 @@ export const unfinishedNodesAtom = atom((get) => {
   const ids = get(entityIdsAtom);
   const schemaResult = get(schemaLoadableAtom);
   const schema = schemaResult.state === 'hasData' ? schemaResult.data : null;
+  const graphSubset = getGraphSubsetFromSchema(schema);
+  const allowedSubsets = new Set(graphSubset.assignedValues);
   const unfinished = [];
 
   for (const id of ids) {
     const entity = get(entityAtomFamily(id));
     if (entity) {
+      if (graphSubset.fieldName && allowedSubsets.size > 0) {
+        const raw = entity[graphSubset.fieldName];
+        const values = Array.isArray(raw) ? raw : raw ? [raw] : [];
+        if (values.length > 0 && !values.some((value) => allowedSubsets.has(value))) {
+          continue;
+        }
+      }
       const issues = validateNode(entity, schema);
       if (issues.length > 0) {
         unfinished.push({ entity, issues });

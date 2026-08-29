@@ -75,3 +75,15 @@ def new_assignment_id() -> str:
     """Canonical string id for a ``TeamKnowledgebaseAssignment`` relation (UUIDv7)."""
 
     return str(uuid7())
+
+
+def new_graph_subset_value_id() -> str:
+    """Canonical string id for a ``GraphSubsetValue`` entity."""
+
+    return str(uuid7())
+
+
+def new_team_subset_assignment_id() -> str:
+    """Canonical string id for a ``TeamSubsetAssignment`` relation."""
+
+    return str(uuid7())

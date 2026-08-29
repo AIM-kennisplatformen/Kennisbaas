@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
+import { X } from 'lucide-react';
 
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -18,6 +19,10 @@ import {
   listAssignedTeams,
   listKnowledgebases,
   listTeams,
+  listSubsetValues,
+  getTeamSubsetContext,
+  replaceSubsetValues,
+  replaceTeamSubsets,
   renameKnowledgebase,
   unassignTeamFromKnowledgebase,
 } from '../utils/apiClient';
@@ -63,6 +68,10 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
   const [manageTeamsFor, setManageTeamsFor] = useState(null);
   const [allTeams, setAllTeams] = useState([]);
   const [assignedTeams, setAssignedTeams] = useState([]);
+  const [subsetFieldName, setSubsetFieldName] = useState(null);
+  const [subsetValues, setSubsetValues] = useState([]);
+  const [subsetDraft, setSubsetDraft] = useState('');
+  const [teamSubsetValues, setTeamSubsetValues] = useState({});
 
   const loadKnowledgebases = useCallback(async () => {
     setLoading(true);
@@ -146,9 +155,24 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
   const openManageTeams = useCallback(async (kb) => {
     setManageTeamsFor(kb);
     try {
-      const [teams, assigned] = await Promise.all([listTeams(), listAssignedTeams(kb.kb_id)]);
+      const [teams, assigned, subsets] = await Promise.all([
+        listTeams(),
+        listAssignedTeams(kb.kb_id),
+        listSubsetValues(kb.kb_id),
+      ]);
       setAllTeams(Array.isArray(teams) ? teams : []);
       setAssignedTeams(Array.isArray(assigned) ? assigned : []);
+      setSubsetFieldName(subsets?.field_name || null);
+      setSubsetValues(Array.isArray(subsets?.values) ? subsets.values : []);
+      const contexts = await Promise.all(
+        (Array.isArray(assigned) ? assigned : []).map(async (team) => [
+          team.team_id,
+          await getTeamSubsetContext(kb.kb_id, team.team_id),
+        ]),
+      );
+      setTeamSubsetValues(Object.fromEntries(
+        contexts.map(([teamId, context]) => [teamId, context.assigned_values || []]),
+      ));
     } catch (err) {
       setError(err.message || 'Could not load teams for this knowledgebase.');
     }
@@ -193,6 +217,66 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
     [manageTeamsFor, refreshAssigned],
   );
 
+  const handleAddSubset = useCallback(async () => {
+    const value = subsetDraft.trim();
+    if (!manageTeamsFor || !value) return;
+    setBusy(true);
+    try {
+      const context = await replaceSubsetValues(
+        manageTeamsFor.kb_id,
+        [...subsetValues.map((item) => item.value), value],
+      );
+      setSubsetValues(context.values || []);
+      setSubsetDraft('');
+    } catch (err) {
+      setError(err.message || 'Could not add the subset value.');
+    } finally {
+      setBusy(false);
+    }
+  }, [manageTeamsFor, subsetDraft, subsetValues]);
+
+  const handleRemoveSubset = useCallback(async (value) => {
+    if (!manageTeamsFor) return;
+    setBusy(true);
+    try {
+      const context = await replaceSubsetValues(
+        manageTeamsFor.kb_id,
+        subsetValues.filter((item) => item.value !== value).map((item) => item.value),
+      );
+      setSubsetValues(context.values || []);
+      setTeamSubsetValues((current) => Object.fromEntries(
+        Object.entries(current).map(([teamId, values]) => [
+          teamId,
+          values.filter((item) => item !== value),
+        ]),
+      ));
+    } catch (err) {
+      setError(err.message || 'Could not remove the subset value.');
+    } finally {
+      setBusy(false);
+    }
+  }, [manageTeamsFor, subsetValues]);
+
+  const handleToggleTeamSubset = useCallback(async (teamId, value) => {
+    if (!manageTeamsFor) return;
+    const current = teamSubsetValues[teamId] || [];
+    const next = current.includes(value)
+      ? current.filter((item) => item !== value)
+      : [...current, value];
+    setBusy(true);
+    try {
+      const context = await replaceTeamSubsets(manageTeamsFor.kb_id, teamId, next);
+      setTeamSubsetValues((values) => ({
+        ...values,
+        [teamId]: context.assigned_values || [],
+      }));
+    } catch (err) {
+      setError(err.message || 'Could not update team subsets.');
+    } finally {
+      setBusy(false);
+    }
+  }, [manageTeamsFor, teamSubsetValues]);
+
   if (!isAdmin) {
     return (
       <div data-testid="knowledgebases-screen" style={{ padding: 24 }}>
@@ -213,7 +297,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-stone-800">Knowledge bases</h1>
-          <p className="text-sm text-stone-500">Create knowledge bases and assign teams.</p>
+          <p className="text-sm text-stone-500">Create knowledge bases, subsets, and team access.</p>
         </div>
         <div className="flex gap-2">
           <Button data-testid="kb-create-button" onClick={() => setCreateOpen(true)}>
@@ -379,10 +463,50 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
         open={Boolean(manageTeamsFor)}
         onOpenChange={(open) => !open && setManageTeamsFor(null)}
       >
-        <DialogContent data-testid="kb-teams-dialog">
+        <DialogContent data-testid="kb-teams-dialog" className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Teams for {manageTeamsFor?.name}</DialogTitle>
           </DialogHeader>
+          {subsetFieldName && (
+            <section data-testid="kb-subset-manager" className="space-y-3 border-y border-stone-200 py-4">
+              <div>
+                <h3 className="text-sm font-semibold text-stone-800">{subsetFieldName.replace(/_/g, ' ')}</h3>
+                <p className="text-xs text-stone-500">Manage the available graph subsets, then assign them per team.</p>
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  data-testid="kb-subset-input"
+                  value={subsetDraft}
+                  onChange={(event) => setSubsetDraft(event.target.value)}
+                  placeholder="Add a subset value"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      void handleAddSubset();
+                    }
+                  }}
+                />
+                <Button disabled={busy || !subsetDraft.trim()} onClick={handleAddSubset}>Add</Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {subsetValues.map((item) => (
+                  <span key={item.value_id} className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-stone-50 px-3 py-1 text-xs text-stone-700">
+                    {item.value}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${item.value}`}
+                      className="text-stone-400 hover:text-rose-700"
+                      disabled={busy}
+                      onClick={() => handleRemoveSubset(item.value)}
+                    >
+                      <X size={12} aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+                {subsetValues.length === 0 && <span className="text-xs text-stone-500">No subset values yet.</span>}
+              </div>
+            </section>
+          )}
           <ul
             data-testid="kb-teams-list"
             style={{ listStyle: 'none', padding: 0, margin: 0, maxHeight: 320, overflowY: 'auto' }}
@@ -402,6 +526,25 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                   }}
                 >
                   <span style={{ flex: 1 }}>{team.name}</span>
+                  {isAssigned && subsetFieldName && (
+                    <div className="flex max-w-[280px] flex-wrap justify-end gap-1">
+                      {subsetValues.map((item) => {
+                        const selected = (teamSubsetValues[team.team_id] || []).includes(item.value);
+                        return (
+                          <button
+                            key={item.value_id}
+                            type="button"
+                            aria-pressed={selected}
+                            disabled={busy}
+                            onClick={() => handleToggleTeamSubset(team.team_id, item.value)}
+                            className={`rounded-full border px-2 py-1 text-[11px] transition-colors ${selected ? 'border-stone-700 bg-stone-700 text-white' : 'border-stone-300 bg-transparent text-stone-600 hover:border-stone-500'}`}
+                          >
+                            {item.value}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                   <Button
                     variant={isAssigned ? 'destructive' : 'default'}
                     data-testid={`kb-team-toggle-${team.team_id}`}

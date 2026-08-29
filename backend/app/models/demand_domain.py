@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from type_bridge import String, TypeFlags
+from type_bridge import Card, Flag, String, TypeFlags
 
 from app.models.graph_base import Concept, DisplayMeta
 
@@ -9,9 +9,7 @@ from app.models.graph_base import Concept, DisplayMeta
 
 
 class DomainName(String):
-    """Free-text domain label. In the source DEMAND data an entity may belong
-    to several domains; those are captured here as a single comma-separated
-    string (the app does not yet support multi-valued attributes)."""
+    """Manager-controlled DEMAND domain used to partition the graph."""
 
 
 class SolutionKind(String):
@@ -26,11 +24,11 @@ class SolutionKind(String):
 class Problem(Concept):
     flags = TypeFlags(name="problem")
     display_meta: ClassVar[DisplayMeta] = DisplayMeta(
-        icon="", color="#5C6B8A", bg_color="#EAEDF2"
+        icon="", color="#8F3F71", bg_color="#F3E7EF"
     )
 
     # Attributes shown in the detail-panel form (order matters)
-    form_attributes: ClassVar[list[str]] = ["domain"]
+    form_attributes: ClassVar[list[str]] = []
     # Subset that must be filled for the entity to count as "finished"
     needed_attributes: ClassVar[list[str]] = ["domain"]
     # Markdown used to prefill the wiki page when a node of this type is
@@ -46,16 +44,16 @@ class Problem(Concept):
     wiki_template: ClassVar[str] = (
         "## Problem Story\n\n\u200b\n\n## Notes\n\n\u200b\n\n## References\n\n\u200b\n"
     )
-    domain: DomainName | None = None
+    domain: list[DomainName] = Flag(Card(min=0))
 
 
 class Solution(Concept):
     flags = TypeFlags(name="solution")
     display_meta: ClassVar[DisplayMeta] = DisplayMeta(
-        icon="", color="#8A7A8C", bg_color="#F0ECF1"
+        icon="", color="#2878A9", bg_color="#E5EEF3"
     )
 
-    form_attributes: ClassVar[list[str]] = ["domain", "solution_kind"]
+    form_attributes: ClassVar[list[str]] = ["solution_kind"]
     needed_attributes: ClassVar[list[str]] = ["domain"]
     # See the Problem.wiki_template note above: blank lines must use a
     # zero-width space (\u200B) so Lexical preserves them as empty paragraphs.
@@ -63,5 +61,5 @@ class Solution(Concept):
         "## Solution Description\n\n\u200b\n\n## Notes\n\n\u200b\n\n## References\n\n\u200b\n"
     )
 
-    domain: DomainName | None = None
+    domain: list[DomainName] = Flag(Card(min=0))
     solution_kind: SolutionKind | None = None

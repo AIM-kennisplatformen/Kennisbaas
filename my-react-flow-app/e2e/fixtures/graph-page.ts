@@ -402,11 +402,37 @@ export class GraphPage {
     await this.page.mouse.click(point.x, point.y);
   }
 
+  async doubleClickCanvasAt(xRatio = 0.7, yRatio = 0.7): Promise<void> {
+    await this.waitForViewportStable();
+    const point = await this.page.evaluate(({ xRatio, yRatio }) => {
+      const pane = document.querySelector('.react-flow__pane');
+      if (!pane) return null;
+      const rect = pane.getBoundingClientRect();
+      const preferred = {
+        x: rect.left + rect.width * xRatio,
+        y: rect.top + rect.height * yRatio,
+      };
+      if (document.elementFromPoint(preferred.x, preferred.y)?.classList.contains('react-flow__pane')) {
+        return preferred;
+      }
+      for (let y = rect.top + 80; y < rect.bottom - 80; y += 60) {
+        for (let x = rect.left + rect.width * 0.45; x < rect.right - 80; x += 60) {
+          if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) {
+            return { x, y };
+          }
+        }
+      }
+      return null;
+    }, { xRatio, yRatio });
+    if (!point) throw new Error('Could not find an empty pane region to double-click');
+    await this.page.mouse.dblclick(point.x, point.y);
+  }
+
   /**
    * Right-click an empty area of the canvas so the context menu opens on the
    * React Flow pane (mirrors clickEmptyCanvas but with the secondary button).
    */
-  async contextClickEmptyCanvas(): Promise<void> {
+  async contextClickEmptyCanvas({ control = false } = {}): Promise<void> {
     await this.waitForViewportStable();
     const point = await this.page.evaluate(() => {
       const canvas = document.querySelector('.react-flow');
@@ -429,7 +455,12 @@ export class GraphPage {
       return null;
     });
     if (!point) throw new Error('Could not find an empty pane region to right-click');
-    await this.page.mouse.click(point.x, point.y, { button: 'right' });
+    if (control) await this.page.keyboard.down('Control');
+    try {
+      await this.page.mouse.click(point.x, point.y, { button: 'right' });
+    } finally {
+      if (control) await this.page.keyboard.up('Control');
+    }
   }
 
   /**

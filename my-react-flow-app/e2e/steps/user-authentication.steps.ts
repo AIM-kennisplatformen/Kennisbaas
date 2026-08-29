@@ -158,6 +158,26 @@ When('the user opens a protected page', async ({ page }) => {
   await page.goto('/admin');
 });
 
+Given('the user is viewing protected destination {string}', async ({ page }, destination: string) => {
+  await page.goto(destination);
+  await expect(page).toHaveURL(new RegExp(destination.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'));
+});
+
+When('the active user session expires', async ({ page }) => {
+  await page.evaluate(() => {
+    window.localStorage.removeItem('kg.auth.userToken');
+    window.dispatchEvent(new Event('kg:user-session-change'));
+    window.dispatchEvent(new CustomEvent('kg:user-session-expired', {
+      detail: { destination: window.location.pathname + window.location.search },
+    }));
+  });
+  await expect(page.getByTestId('session-expired-dialog')).toBeVisible();
+});
+
+When('they choose to sign in again', async ({ page }) => {
+  await page.getByRole('button', { name: 'Sign in again', exact: true }).click();
+});
+
 When(
   'they submit the login form with email {string} and password {string}',
   async ({ page }, email: string, password: string) => {
@@ -254,6 +274,20 @@ Then('the login dialog should be visible', async ({ page }) => {
 
 Then('the login dialog should not be visible', async ({ page }) => {
   await expect(page.getByTestId('login-screen')).toHaveCount(0);
+});
+
+Then('the session-expired dialog should not be visible', async ({ page }) => {
+  await expect(page.getByTestId('session-expired-dialog')).toHaveCount(0);
+});
+
+Then('the login form should be interactive', async ({ page }) => {
+  await expect(page.getByTestId('login-screen')).toBeVisible();
+  await expect(page.getByTestId('login-email-input')).toBeEditable();
+  await expect(page.getByTestId('login-submit-button')).toBeEnabled();
+});
+
+Then('the protected destination {string} should be restored', async ({ page }, destination: string) => {
+  await expect(page).toHaveURL(new RegExp(destination.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'));
 });
 
 Then('the login screen should show an inline error', async ({ page }) => {

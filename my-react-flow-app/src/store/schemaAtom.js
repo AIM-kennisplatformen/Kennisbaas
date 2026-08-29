@@ -1,6 +1,6 @@
 import { atom } from 'jotai';
 import { loadable } from 'jotai/utils';
-import { getStoredUserToken } from '../utils/authSession';
+import { getCurrentEntry, getStoredUserToken } from '../utils/authSession';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 
@@ -44,7 +44,11 @@ export const schemaAtom = atom(async (get) => {
 
   try {
     const token = getStoredUserToken();
-    const res = await fetch(`${BACKEND_URL}/schema/knowledgebases/${encodeURIComponent(teamSlug)}/concept-types`, {
+    const currentEntry = getCurrentEntry(teamSlug);
+    const teamQuery = currentEntry?.teamId
+      ? `?team_id=${encodeURIComponent(currentEntry.teamId)}`
+      : '';
+    const res = await fetch(`${BACKEND_URL}/schema/knowledgebases/${encodeURIComponent(teamSlug)}/concept-types${teamQuery}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) {
@@ -90,6 +94,16 @@ export function getAttributesFromSchema(schema, typeName) {
 
   const conceptType = schema.concept_types?.find((type) => type.type_name === typeName);
   return conceptType?.attributes || [];
+}
+
+export function getGraphSubsetFromSchema(schema) {
+  const fieldName = schema?.graph_subset_field || null;
+  const context = schema?.graph_subset || null;
+  return {
+    fieldName,
+    values: Array.isArray(context?.values) ? context.values : [],
+    assignedValues: Array.isArray(context?.assigned_values) ? context.assigned_values : [],
+  };
 }
 
 /**

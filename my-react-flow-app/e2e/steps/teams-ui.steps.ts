@@ -58,6 +58,19 @@ When('the admin opens the teams screen', async ({ page }) => {
   await expect(page.getByTestId('teams-screen')).toBeVisible({ timeout: 15000 });
 });
 
+When('she opens Teams management from the root account controls', async ({ page }) => {
+  await page.getByTestId('account-teams-link').click();
+});
+
+When('the admin opens the compatibility teams route', async ({ page }) => {
+  await page.goto('/teams');
+  await expect(page.getByTestId('teams-screen')).toBeVisible({ timeout: 15000 });
+});
+
+When('the admin closes the Teams management drawer', async ({ page }) => {
+  await page.getByTestId('management-drawer-close').click();
+});
+
 // ── Create / rename / delete ─────────────────────────────────────
 
 async function createTeamUi(page: any, name: string): Promise<void> {
@@ -123,6 +136,60 @@ When(
 
 Then('the teams list should include {string}', async ({ page }, name: string) => {
   await expect(page.getByTestId(`teams-team-${name}`)).toBeVisible({ timeout: 15000 });
+});
+
+Then('the Teams management drawer should be visible', async ({ page }) => {
+  await expect(page.getByTestId('management-drawer')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('teams-screen')).toBeVisible();
+});
+
+Then(
+  'the {string} member row should contain the {string} role',
+  async ({ page }, memberLabel: string, role: string) => {
+    const memberList = page.getByTestId('team-members-list');
+    const member = memberList.getByText(memberLabel, { exact: true });
+    const row = member.locator('xpath=ancestor::li[1]');
+    await expect(row).toContainText(role);
+  },
+);
+
+Then('the canonical Teams URL should encode selected team {string}', async ({ page }) => {
+  await expect(page).toHaveURL(/[?&]panel=teams(?:&|$)/);
+  await expect(page).toHaveURL(/[?&]team=[^&]+/);
+});
+
+When('she reloads the Teams management drawer', async ({ page }) => {
+  await page.reload();
+  await expect(page.getByTestId('management-drawer')).toBeVisible({ timeout: 15000 });
+});
+
+Then('the selected team detail should still show {string}', async ({ page }, name: string) => {
+  await expect(page.getByTestId('team-detail-name')).toHaveText(name, { timeout: 15000 });
+});
+
+Then('the Teams management drawer should contain its page content', async ({ page }) => {
+  const drawer = page.getByTestId('management-drawer');
+  const content = page.getByTestId('teams-screen');
+  const [drawerBox, contentBox] = await Promise.all([drawer.boundingBox(), content.boundingBox()]);
+  expect(drawerBox).not.toBeNull();
+  expect(contentBox).not.toBeNull();
+  expect(contentBox!.x).toBeGreaterThanOrEqual(drawerBox!.x);
+  expect(contentBox!.x + contentBox!.width).toBeLessThanOrEqual(drawerBox!.x + drawerBox!.width + 1);
+});
+
+Then('the Teams management drawer should finish its entrance animation', async ({ page }) => {
+  const drawer = page.getByTestId('management-drawer');
+  await expect(drawer).toHaveAttribute('data-state', 'open');
+  await expect.poll(() => drawer.evaluate((element) => getComputedStyle(element).transform)).toBe('none');
+});
+
+Then('the Teams management drawer should start its exit animation', async ({ page }) => {
+  const drawer = page.getByTestId('management-drawer');
+  await expect(drawer).toHaveAttribute('data-state', 'closed');
+});
+
+Then('the Teams management drawer should be removed after its exit animation', async ({ page }) => {
+  await expect(page.getByTestId('management-drawer')).toHaveCount(0, { timeout: 2000 });
 });
 
 Then('the teams list should not include {string}', async ({ page }, name: string) => {

@@ -116,6 +116,20 @@ When('I open the canvas context menu', async ({ graphPage }) => {
   await expect(graphPage.page.getByTestId('graph-context-menu')).toBeVisible();
 });
 
+When('I Ctrl-right-click an empty area of the canvas', async ({ graphPage, page }) => {
+  await page.evaluate(() => {
+    (window as typeof window & { contextMenuDefaultPrevented?: boolean }).contextMenuDefaultPrevented = true;
+    document.addEventListener(
+      'contextmenu',
+      (event) => {
+        (window as typeof window & { contextMenuDefaultPrevented?: boolean }).contextMenuDefaultPrevented = event.defaultPrevented;
+      },
+      { once: true },
+    );
+  });
+  await graphPage.contextClickEmptyCanvas({ control: true });
+});
+
 When('I deselect all from the context menu', async ({ page }) => {
   await page.getByTestId('context-menu-deselect-all').click();
 });
@@ -157,6 +171,20 @@ Then('the context menu offers to deselect {int} concepts', async ({ page }, coun
 Then('the context menu does not offer to deselect', async ({ page }) => {
   await expect(page.getByTestId('graph-context-menu')).toBeVisible();
   await expect(page.getByTestId('context-menu-deselect-all')).toHaveCount(0);
+});
+
+Then('the app context menu should not appear', async ({ page }) => {
+  await expect(page.getByTestId('graph-context-menu')).toHaveCount(0);
+});
+
+Then('the browser context menu event should not be prevented', async ({ page }) => {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as typeof window & { contextMenuDefaultPrevented?: boolean }).contextMenuDefaultPrevented,
+      ),
+    )
+    .toBe(false);
 });
 
 Then('no selection bounding box should be visible', async ({ page }) => {

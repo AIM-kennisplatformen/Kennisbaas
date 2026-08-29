@@ -5,6 +5,13 @@ import {
 
 const DEFAULT_UNIDENTIFIED_TYPE = 'unidentified_flying_concept';
 
+function isEmptyFieldValue(value) {
+  return value === null
+    || value === undefined
+    || value === ''
+    || (Array.isArray(value) && value.length === 0);
+}
+
 /**
  * Validates a node/entity and returns an array of validation issues.
  *
@@ -72,7 +79,7 @@ export function validateNode(entity, schema = null) {
 
     for (const fieldName of neededNames) {
       const value = entity[fieldName];
-      if (value === null || value === undefined || value === '') {
+      if (isEmptyFieldValue(value)) {
         const meta = attrByName.get(fieldName);
         const fieldLabel = meta?.label ?? fieldName.replace(/_/g, ' ');
         issues.push({
@@ -89,7 +96,7 @@ export function validateNode(entity, schema = null) {
     const requiredFields = entitySchema.filter((field) => field.required);
     requiredFields.forEach((field) => {
       const value = entity[field.name];
-      if (value === null || value === undefined || value === '') {
+      if (isEmptyFieldValue(value)) {
         issues.push({
           field: field.name,
           label: field.label,

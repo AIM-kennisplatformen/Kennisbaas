@@ -15,3 +15,9 @@ Feature: Layout controls
   Scenario: Newly seeded knowledgebase performs an initial fcose clean-up layout
     Given "Alice" is viewing a newly seeded music knowledgebase
     Then the graph layout should eventually stabilize for "Alice"
+
+  @layout-spacing @regression
+  Scenario: Clean-up layout leaves comfortable space between node cards
+    Given "Alice" is viewing a newly seeded music knowledgebase
+    Then the graph layout should eventually stabilize for "Alice"
+    And every node card should have at least 24 flow units of clearance for "Alice"

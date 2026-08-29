@@ -341,7 +341,7 @@ function FlowContent({ teamSlug, onLogout }) {
   // (onNodeDoubleClick) can use it without a temporal-dead-zone reference.
   const clearCcnRef = useRef(null);
   const { setViewport, getViewport, getNodes, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
-  const { schema, getEntityStyle } = useSchemaDiscovery();
+  const { schema, graphSubset, getEntityStyle } = useSchemaDiscovery();
 
   // Story 031: client-side routing for the currently central node (CCN).
   // The raw route slug (NOT the display teamSlug prop, which may strip a UUID
@@ -422,14 +422,33 @@ function FlowContent({ teamSlug, onLogout }) {
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
   const graphEdges = useAtomValue(edgesDataAtom);
+  const visibleEntities = useMemo(() => {
+    if (!graphSubset.fieldName) return entities;
+    const allowed = new Set(graphSubset.assignedValues);
+    if (allowed.size === 0) return [];
+    return entities.filter((entity) => {
+      const raw = entity[graphSubset.fieldName];
+      const values = Array.isArray(raw) ? raw : raw ? [raw] : [];
+      // Unassigned concepts remain visible so the active team can finish newly
+      // created nodes. Assigned concepts are projected by intersection.
+      return values.length === 0 || values.some((value) => allowed.has(value));
+    });
+  }, [entities, graphSubset.assignedValues, graphSubset.fieldName]);
+  const visibleEntityIds = useMemo(
+    () => new Set(visibleEntities.map((entity) => String(entity.concept_uuid))),
+    [visibleEntities],
+  );
   const normalizedGraphEdges = useMemo(
-    () => graphEdges.map((edge) => ({
+    () => graphEdges.filter((edge) => (
+      visibleEntityIds.has(String(edge.source_concept_uuid))
+      && visibleEntityIds.has(String(edge.target_concept_uuid))
+    )).map((edge) => ({
       ...edge,
       id: String(edge.arrow_uuid),
       source: String(edge.source_concept_uuid),
       target: String(edge.target_concept_uuid),
     })),
-    [graphEdges],
+    [graphEdges, visibleEntityIds],
   );
 
   const updateLayoutMetrics = useCallback((updates) => {
@@ -496,7 +515,7 @@ function FlowContent({ teamSlug, onLogout }) {
       const existingNodeMap = new Map(currentNodes.map((node) => [node.id, node]));
       const mappingLog = DEBUG_GRAPH_PROJECTION ? [] : null;
 
-      const nextNodes = entities.map((entity) => {
+      const nextNodes = visibleEntities.map((entity) => {
         const style = getEntityStyle(entity.type_name);
 
         // Priority: 1. Position from entity (Y.js), 2. Existing local position, 3. Default (0,0)
@@ -551,7 +570,7 @@ function FlowContent({ teamSlug, onLogout }) {
       if (DEBUG_GRAPH_PROJECTION) {
         console.log('[FlowContent] entity-to-node projection', {
           ydocClientId: ydoc?.clientID ?? null,
-          entityCount: entities.length,
+          entityCount: visibleEntities.length,
           existingNodeCount: currentNodes.length,
           mappings: mappingLog,
         });
@@ -559,7 +578,7 @@ function FlowContent({ teamSlug, onLogout }) {
 
       return nextNodes;
     });
-  }, [entities, getEntityStyle, schema, setNodes, ydoc]);
+  }, [getEntityStyle, schema, setNodes, visibleEntities, ydoc]);
 
   // Derive rendered edges directly from Y.js/Jotai-backed relationships and current node positions
   const edges = useMemo(() => {
@@ -1111,6 +1130,14 @@ function FlowContent({ teamSlug, onLogout }) {
     return conceptUuid;
   }, [createEntity]);
 
+  const initializeSubsetField = useCallback((entityId, typeName) => {
+    if (!graphSubset.fieldName || typeName === 'unidentified_flying_concept') return;
+    const initialValues = graphSubset.assignedValues.length === 1
+      ? [graphSubset.assignedValues[0]]
+      : [];
+    updateEntityField(String(entityId), graphSubset.fieldName, initialValues);
+  }, [graphSubset.assignedValues, graphSubset.fieldName, updateEntityField]);
+
   // Double-click on empty canvas → create UFC node immediately, then open TSM
   const onPaneDoubleClick = useCallback((event) => {
     contextMenuOpenRef.current = false;
@@ -1168,6 +1195,12 @@ function FlowContent({ teamSlug, onLogout }) {
         typeName,
       });
       updateEntityField(String(changeTypeNodeId), 'type_name', typeName);
+      const changingEntity = entities.find(
+        (entity) => String(entity.concept_uuid) === String(changeTypeNodeId),
+      );
+      if (graphSubset.fieldName && changingEntity?.[graphSubset.fieldName] === undefined) {
+        initializeSubsetField(changeTypeNodeId, typeName);
+      }
       return;
     }
 
@@ -1183,6 +1216,7 @@ function FlowContent({ teamSlug, onLogout }) {
       // Update the pre-created UFC node's type if a concrete type was selected
       if (typeName !== 'unidentified_flying_concept') {
         updateEntityField(pendingNodeId, 'type_name', typeName);
+        initializeSubsetField(pendingNodeId, typeName);
       }
 
       // Expose for E2E / debugging
@@ -1216,6 +1250,7 @@ function FlowContent({ teamSlug, onLogout }) {
       // A UFC node was already created — update its type
       if (typeName !== 'unidentified_flying_concept') {
         updateEntityField(pendingNodeId, 'type_name', typeName);
+        initializeSubsetField(pendingNodeId, typeName);
       }
 
       // Expose for E2E / debugging
@@ -1249,6 +1284,9 @@ function FlowContent({ teamSlug, onLogout }) {
         position_y: flowPos.y,
         has_wiki: false,
         is_unplaced: false,
+        ...(graphSubset.fieldName && typeName !== 'unidentified_flying_concept'
+          ? { [graphSubset.fieldName]: graphSubset.assignedValues.length === 1 ? [graphSubset.assignedValues[0]] : [] }
+          : {}),
       });
 
       if (typeof window !== 'undefined') {
@@ -1263,7 +1301,7 @@ function FlowContent({ teamSlug, onLogout }) {
 
       tsmFlowPositionRef.current = null;
     }
-  }, [createEntity, tsmMode, updateEntityField]);
+  }, [createEntity, entities, graphSubset.assignedValues, graphSubset.fieldName, initializeSubsetField, tsmMode, updateEntityField]);
 
   // TSM: cancelled (change-type mode only)
   const handleTsmCancel = useCallback(() => {
@@ -1735,6 +1773,11 @@ function FlowContent({ teamSlug, onLogout }) {
   // --- Context menu action handlers ---
 
   const onPaneContextMenu = useCallback((event) => {
+    if (event.ctrlKey) {
+      contextMenuOpenRef.current = false;
+      setContextMenu(null);
+      return;
+    }
     event.preventDefault();
     contextMenuOpenRef.current = true;
     const flowPos = screenToFlowPosition({ x: event.clientX, y: event.clientY });
@@ -1746,6 +1789,11 @@ function FlowContent({ teamSlug, onLogout }) {
   }, [screenToFlowPosition]);
 
   const onNodeContextMenu = useCallback((event, node) => {
+    if (event.ctrlKey) {
+      contextMenuOpenRef.current = false;
+      setContextMenu(null);
+      return;
+    }
     event.preventDefault();
     contextMenuOpenRef.current = true;
     // Cancel any pending CCN selection triggered by this right-click
@@ -1762,6 +1810,11 @@ function FlowContent({ teamSlug, onLogout }) {
   }, []);
 
   const onEdgeContextMenu = useCallback((event, edge) => {
+    if (event.ctrlKey) {
+      contextMenuOpenRef.current = false;
+      setContextMenu(null);
+      return;
+    }
     event.preventDefault();
     contextMenuOpenRef.current = true;
     setContextMenu({
@@ -2446,7 +2499,7 @@ function FlowContent({ teamSlug, onLogout }) {
             onWikiLinkClick={handleWikiLinkClick}
             onCreateEntityFromWiki={handleCreateEntityFromWiki}
             onEnsureRelationFromWiki={handleEnsureRelationFromWiki}
-            graphEdges={graphEdges}
+            graphEdges={normalizedGraphEdges}
             onCreateEdge={createEdge}
             nodeId={selectedNode.id}
             nodePosition={selectedNode.position}
@@ -2640,6 +2693,7 @@ function KnowledgebaseRoom() {
 
   return (
     <YjsInitializer
+      key={slug}
       teamSlug={slug}
       token={authSession.token}
       userName={authSession.username}

@@ -4,6 +4,7 @@ import {
   getAttributesFromSchema,
   getBaseAttributesFromSchema,
   getFormAttributesFromSchema,
+  getGraphSubsetFromSchema,
   getNeededAttributesFromSchema,
   getStyleFromSchema,
   getWikiTemplateFromSchema,
@@ -49,6 +50,8 @@ export function useSchemaDiscovery() {
     return getWikiTemplateFromSchema(schema, typeName);
   }, [schema]);
 
+  const graphSubset = useMemo(() => getGraphSubsetFromSchema(schema), [schema]);
+
   return useMemo(() => ({
     schema,
     loading,
@@ -60,5 +63,6 @@ export function useSchemaDiscovery() {
     getFormAttributes,
     getNeededAttributes,
     getWikiTemplate,
-  }), [error, getAvailableTypes, getBaseAttributes, getEntityStyle, getFormAttributes, getNeededAttributes, getWikiTemplate, getSchemaForType, loading, schema]);
+    graphSubset,
+  }), [error, getAvailableTypes, getBaseAttributes, getEntityStyle, getFormAttributes, getNeededAttributes, getWikiTemplate, getSchemaForType, graphSubset, loading, schema]);
 }

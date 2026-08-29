@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from type_bridge import Database
 
@@ -513,7 +514,7 @@ async def get_internal_kb_full_graph(
     service: GraphService = Depends(get_internal_kb_graph_service),
 ):
     try:
-        return service.get_full_graph()
+        return await run_in_threadpool(service.get_full_graph)
     except Exception as exc:
         raise _typedb_error(exc) from exc
 
@@ -525,7 +526,11 @@ async def upsert_internal_kb_full_graph(
     service: GraphService = Depends(get_internal_kb_graph_service),
 ):
     try:
-        return service.upsert_full_graph(body.concepts, body.arrows)
+        return await run_in_threadpool(
+            service.upsert_full_graph,
+            body.concepts,
+            body.arrows,
+        )
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
@@ -541,7 +546,10 @@ async def get_internal_kb_wiki(
     service: GraphService = Depends(get_internal_kb_graph_service),
 ):
     try:
-        wiki_content = service.get_wiki_content(concept_uuid)
+        wiki_content = await run_in_threadpool(
+            service.get_wiki_content,
+            concept_uuid,
+        )
     except Exception as exc:
         raise _typedb_error(exc) from exc
     if wiki_content is None:
@@ -559,8 +567,9 @@ async def bulk_update_internal_kb_wiki(
     service: GraphService = Depends(get_internal_kb_graph_service),
 ):
     try:
-        updated = service.bulk_update_wiki_content(
-            [entry.model_dump() for entry in body.wikis]
+        updated = await run_in_threadpool(
+            service.bulk_update_wiki_content,
+            [entry.model_dump() for entry in body.wikis],
         )
     except Exception as exc:
         raise _typedb_error(exc) from exc

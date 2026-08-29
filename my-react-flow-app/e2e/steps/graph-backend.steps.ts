@@ -428,6 +428,17 @@ Then('each concept type has a type_name, display icon, color, and bg_color', asy
   }
 });
 
+Then(
+  'concept type {string} should have display color {string}',
+  async ({}, typeName: string, expectedColor: string) => {
+    const response = getJsonResponse<ConceptTypesResponse>();
+    const conceptType = response.concept_types.find((type) => type.type_name === typeName);
+
+    expect(conceptType, `Concept type "${typeName}" was not returned`).toBeDefined();
+    expect(conceptType?.display?.color).toBe(expectedColor);
+  },
+);
+
 Then('the response contains a {string} array', async ({}, key: string) => {
   const response = getJsonResponse<Record<string, unknown>>();
   expect(Array.isArray(response[key])).toBe(true);

@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import get_args
+from typing import get_args, get_origin
 
 from type_bridge import Boolean, DateTime, Double, Integer, SchemaManager, String
 
@@ -16,6 +16,7 @@ class SchemaDefinition:
     description: str
     concept_types: tuple[type[Concept], ...]
     arrow_types: tuple[type[Arrow], ...]
+    graph_subset_field: str | None = None
 
 
 COMMON_CONCEPT_TYPES: tuple[type[Concept], ...] = (UnidentifiedFlyingConcept,)
@@ -42,6 +43,7 @@ SCHEMA_DEFINITIONS: dict[str, SchemaDefinition] = {
         description="Problem/solution knowledge graph for the DEMAND data-competence domains.",
         concept_types=(Problem, Solution) + COMMON_CONCEPT_TYPES,
         arrow_types=COMMON_ARROW_TYPES,
+        graph_subset_field="domain",
     ),
 }
 
@@ -116,7 +118,43 @@ def register_schema(db, schema_name: str):
     schema = SchemaManager(db)
     schema.register(Concept, Arrow, *schema_definition.arrow_types, *schema_definition.concept_types)
     schema.sync_schema(skip_if_exists=True)
+    if schema_definition.graph_subset_field:
+        _ensure_subset_cardinality(db, schema_definition)
     return schema
+
+
+def _ensure_subset_cardinality(db, definition: SchemaDefinition) -> None:
+    """Idempotently widen an existing subset ownership to multi-value.
+
+    TypeDB currently permits one schema element per redefine query, so each
+    concrete concept type gets its own schema transaction. New databases
+    already have the correct cardinality and accept the same redefine.
+    """
+
+    field_name = definition.graph_subset_field
+    if not field_name:
+        return
+    for concept_cls in definition.concept_types:
+        annotations = getattr(concept_cls, "__annotations__", {})
+        field_type = annotations.get(field_name)
+        if get_origin(field_type) is not list:
+            continue
+        attribute_info = concept_cls.get_all_attributes().get(field_name)
+        if attribute_info is None:
+            continue
+        type_name = concept_cls.flags.name
+        attribute_name = attribute_info.typ.get_attribute_name()
+        try:
+            with db.transaction("schema") as tx:
+                tx.execute(
+                    f"redefine {type_name} owns {attribute_name} @card(0..);"
+                )
+        except Exception as exc:
+            # TypeDB reports an identical redefine as an error rather than a
+            # no-op. This is the expected path for newly provisioned databases.
+            message = str(exc)
+            if "REX27" not in message or "already defined identically" not in message:
+                raise
 
 
 # Fields that are internal metadata and should be excluded from attribute introspection.
@@ -156,11 +194,16 @@ def introspect_concept_type(cls):
             continue
 
         resolved_type, is_optional = _unwrap_optional(field_type)
+        is_multi_valued = get_origin(resolved_type) is list
+        if is_multi_valued:
+            item_types = get_args(resolved_type)
+            resolved_type = item_types[0] if item_types else String
         value_type = _resolve_value_type(resolved_type)
         attr_descriptor = {
             "name": field_name,
             "value_type": value_type,
-            "required": not is_optional,
+            "required": not is_optional and not is_multi_valued,
+            "multi_valued": is_multi_valued,
         }
 
         # Include enum options if the attribute type declares them
@@ -184,7 +227,7 @@ def introspect_concept_type(cls):
 
     # Include form_attributes and needed_attributes if declared on the class.
     form_attrs = getattr(cls, "form_attributes", None)
-    if form_attrs and isinstance(form_attrs, (list, tuple)):
+    if isinstance(form_attrs, (list, tuple)):
         result["form_attributes"] = list(form_attrs)
 
     needed_attrs = getattr(cls, "needed_attributes", None)

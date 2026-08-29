@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { useAtomValue } from 'jotai';
 import { MarkdownEditor } from './MarkdownEditor';
 import { AttributeForm } from './AttributeForm';
+import { SubsetTagControl } from './SubsetTagControl';
 import { entityAtomFamily, allEntitiesAtom } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished, validateNode } from '../utils/nodeValidation';
 import { getEntityColor } from '../utils/colorUtils';
@@ -53,7 +54,7 @@ export function DetailPanel({
 
   // Y.js operations - writes go through Y.js, which syncs to Jotai
   const { updateEntityField } = useYjs();
-  const { schema } = useSchemaDiscovery();
+  const { schema, graphSubset, getSchemaForType } = useSchemaDiscovery();
 
   // Jotai atoms - read-only subscription for fine-grained updates
   // Writes now go through Y.js (see handleAttributeUpdate below)
@@ -63,6 +64,9 @@ export function DetailPanel({
 
   const entityType = entity?.type_name || 'nugget';
   const entityColor = getEntityColor(entityType, schema);
+  const subsetField = getSchemaForType(entityType).find(
+    (attribute) => attribute.name === graphSubset.fieldName,
+  );
 
   // Reset animation when node changes - start immediately
   useEffect(() => {
@@ -319,6 +323,17 @@ export function DetailPanel({
             </div>
           );
         })()}
+        {subsetField && (
+          <SubsetTagControl
+            fieldName={graphSubset.fieldName}
+            label={subsetField.label || graphSubset.fieldName.replace(/_/g, ' ')}
+            value={entity[graphSubset.fieldName]}
+            assignedValues={graphSubset.assignedValues}
+            onChange={(value) => handleAttributeUpdate(graphSubset.fieldName, value)}
+            fieldRef={(element) => { fieldRefs.current[graphSubset.fieldName] = element; }}
+            highlighted={highlightedField === graphSubset.fieldName}
+          />
+        )}
         <button
           onClick={onClose}
           className="absolute top-3 right-3 p-1.5 rounded-full text-gray-400 hover:text-gray-600 transition-all duration-200 hover:scale-110 hover:bg-black/5"
@@ -352,6 +367,7 @@ export function DetailPanel({
             onUpdate={handleAttributeUpdate}
             highlightedField={highlightedField}
             fieldRefs={fieldRefs}
+            excludeFields={graphSubset.fieldName ? [graphSubset.fieldName] : []}
           />
         </div>
       </div>

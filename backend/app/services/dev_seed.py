@@ -24,6 +24,17 @@ from app.services.user_registry import user_registry_service
 
 logger = logging.getLogger(__name__)
 
+DEMAND_SUBSET_VALUES = (
+    "AI Engineering",
+    "Cross-cutting",
+    "Data Governance",
+    "Data Quality",
+    "Data Semantics Description",
+    "Data Spaces",
+    "DataOps",
+    "Responsible Data",
+)
+
 
 # ── Demo definitions ─────────────────────────────────────────────
 #
@@ -117,6 +128,13 @@ def ensure_demo_teams_and_knowledgebases() -> None:
                 continue
             try:
                 knowledgebase_service.assign_team(kb_id, team_id)
+                if schema_name == "demand":
+                    from app.services.graph_subset import graph_subset_service
+
+                    graph_subset_service.replace_values(kb_id, list(DEMAND_SUBSET_VALUES))
+                    graph_subset_service.replace_team_assignments(
+                        kb_id, team_id, list(DEMAND_SUBSET_VALUES)
+                    )
             except Exception:  # noqa: BLE001
                 logger.warning(
                     "Could not assign team %r to knowledgebase %r.",

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from typing import Any, get_args
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.concurrency import run_in_threadpool
 from type_bridge import Boolean, DateTime, Double, Integer, String
 
 from app.models.graph_base import Arrow, Concept
@@ -15,6 +16,7 @@ from app.models.registry import (
 )
 from app.services.team_registry import team_registry_service
 from app.services.knowledgebase import knowledgebase_service
+from app.services.graph_subset import graph_subset_service
 from app.services.user_registry import UserRecord
 from app.utils.deps import get_current_user, require_hocuspocus_service
 
@@ -73,6 +75,7 @@ async def get_team_concept_types(team_slug: str) -> dict[str, Any]:
 @router.get("/knowledgebases/{kb_slug}/concept-types")
 async def get_kb_concept_types(
     kb_slug: str,
+    team_id: str | None = Query(default=None),
     current_user: UserRecord = Depends(get_current_user),
 ) -> dict[str, Any]:
     kb = knowledgebase_service.get_kb_by_slug(kb_slug)
@@ -82,7 +85,19 @@ async def get_kb_concept_types(
         current_user.user_id, kb.kb_id
     ):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied.")
-    return _build_schema_payload(kb.schema_name)
+    if team_id and not current_user.is_admin:
+        eligible = knowledgebase_service.eligible_teams_for_user_in_kb(
+            current_user.user_id, kb.kb_id
+        )
+        if team_id not in {team.team_id for team in eligible}:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied.")
+    payload = _build_schema_payload(kb.schema_name)
+    subset_context = await run_in_threadpool(
+        graph_subset_service.team_context, kb.kb_id, team_id
+    )
+    _apply_subset_options(payload, subset_context.assigned_values)
+    payload["graph_subset"] = subset_context.to_public_dict()
+    return payload
 
 
 @router.get("/internal/knowledgebases/{kb_slug}/concept-types")
@@ -118,6 +133,7 @@ def _build_schema_payload(schema_name: str) -> dict[str, Any]:
 
     return {
         "schema_name": schema_definition.schema_name,
+        "graph_subset_field": schema_definition.graph_subset_field,
         "concept_types": concept_types,
         "arrow_types": arrow_types,
         "base_attributes": _introspect_base_attributes(),
@@ -128,6 +144,16 @@ def _field_name_to_label(name: str) -> str:
     """Convert snake_case field names into human-readable labels."""
 
     return BASE_ATTRIBUTE_LABELS.get(name, name.replace("_", " ").title())
+
+
+def _apply_subset_options(payload: dict[str, Any], options: tuple[str, ...]) -> None:
+    field_name = payload.get("graph_subset_field")
+    if not field_name:
+        return
+    for concept_type in payload.get("concept_types", []):
+        for attribute in concept_type.get("attributes", []):
+            if attribute.get("name") == field_name:
+                attribute["options"] = list(options)
 
 
 def _introspect_base_attributes() -> list[dict[str, Any]]:

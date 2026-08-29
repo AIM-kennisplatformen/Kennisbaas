@@ -26,6 +26,7 @@ from app.services.knowledgebase import (
     TeamNotFoundError,
     knowledgebase_service,
 )
+from app.services.graph_subset import GraphSubsetError, graph_subset_service
 from app.services.team_registry import team_registry_service
 from app.services.typedb import typedb_service
 from app.services.user_registry import UserRecord
@@ -71,6 +72,21 @@ class TeamAccessGroupResponse(BaseModel):
     team_name: str
     knowledgebases: list[KnowledgebaseResponse]
     admin_context: bool = False
+
+
+class SubsetValuesRequest(BaseModel):
+    values: list[str]
+
+
+class SubsetValueResponse(BaseModel):
+    value_id: str
+    value: str
+
+
+class TeamSubsetContextResponse(BaseModel):
+    field_name: str | None
+    values: list[SubsetValueResponse]
+    assigned_values: list[str]
 
 
 # ── Endpoints ────────────────────────────────────────────────────
@@ -265,6 +281,84 @@ async def list_eligible_teams(
     except KnowledgebaseNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return [AssignedTeamResponse(**r.to_public_dict()) for r in records]
+
+
+# ── Schema-defined graph subsets ─────────────────────────────────
+
+
+@router.get("/{kb_id}/subsets", response_model=TeamSubsetContextResponse)
+async def list_subset_values(
+    kb_id: str,
+    _admin: UserRecord = Depends(require_admin),
+) -> TeamSubsetContextResponse:
+    try:
+        context = await run_in_threadpool(graph_subset_service.list_values, kb_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return TeamSubsetContextResponse(**context.to_public_dict())
+
+
+@router.put("/{kb_id}/subsets", response_model=TeamSubsetContextResponse)
+async def replace_subset_values(
+    kb_id: str,
+    body: SubsetValuesRequest,
+    _admin: UserRecord = Depends(require_admin),
+) -> TeamSubsetContextResponse:
+    try:
+        context = await run_in_threadpool(
+            graph_subset_service.replace_values, kb_id, body.values
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except GraphSubsetError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    return TeamSubsetContextResponse(**context.to_public_dict())
+
+
+@router.get(
+    "/{kb_id}/teams/{team_id}/subsets",
+    response_model=TeamSubsetContextResponse,
+)
+async def get_team_subsets(
+    kb_id: str,
+    team_id: str,
+    _current_user: UserRecord = Depends(get_current_user),
+) -> TeamSubsetContextResponse:
+    try:
+        context = await run_in_threadpool(
+            graph_subset_service.team_context, kb_id, team_id
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return TeamSubsetContextResponse(**context.to_public_dict())
+
+
+@router.put(
+    "/{kb_id}/teams/{team_id}/subsets",
+    response_model=TeamSubsetContextResponse,
+)
+async def replace_team_subsets(
+    kb_id: str,
+    team_id: str,
+    body: SubsetValuesRequest,
+    _admin: UserRecord = Depends(require_admin),
+) -> TeamSubsetContextResponse:
+    try:
+        context = await run_in_threadpool(
+            graph_subset_service.replace_team_assignments,
+            kb_id,
+            team_id,
+            body.values,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except GraphSubsetError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    return TeamSubsetContextResponse(**context.to_public_dict())
 
 
 # ── Migration from the legacy "team == DB/room" model (Phase 4, AC-9) ──

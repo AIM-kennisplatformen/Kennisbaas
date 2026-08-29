@@ -354,6 +354,30 @@ export async function listEligibleTeams(kbId) {
   );
 }
 
+export async function listSubsetValues(kbId) {
+  return authedJson(`/registry/knowledgebases/${encodeURIComponent(kbId)}/subsets`);
+}
+
+export async function replaceSubsetValues(kbId, values) {
+  return authedJson(`/registry/knowledgebases/${encodeURIComponent(kbId)}/subsets`, {
+    method: 'PUT',
+    json: { values },
+  });
+}
+
+export async function getTeamSubsetContext(kbId, teamId) {
+  return authedJson(
+    `/registry/knowledgebases/${encodeURIComponent(kbId)}/teams/${encodeURIComponent(teamId)}/subsets`,
+  );
+}
+
+export async function replaceTeamSubsets(kbId, teamId, values) {
+  return authedJson(
+    `/registry/knowledgebases/${encodeURIComponent(kbId)}/teams/${encodeURIComponent(teamId)}/subsets`,
+    { method: 'PUT', json: { values } },
+  );
+}
+
 /**
  * Enter a knowledgebase, obtaining a KB room/entry token (issue #44, AC-3/AC-10).
  * Pass `teamId` to enter as that team, or `adminContext: true` (admins only) to

@@ -14,6 +14,7 @@ from app.routers.knowledgebases import router as knowledgebases_router
 from app.routers.schema import router as schema_router
 from app.routers.teams import router as teams_router
 from app.services.knowledgebase import knowledgebase_service
+from app.services.graph_subset import graph_subset_service
 from app.services.team_membership import team_membership_service
 from app.services.typedb import typedb_service
 from app.services.user_registry import user_registry_service
@@ -41,6 +42,7 @@ async def lifespan(_: FastAPI):
         team_membership_service.ensure_registry()
         # Knowledgebases (#44) also live in the shared registry database.
         knowledgebase_service.ensure_registry()
+        graph_subset_service.ensure_registry()
         created = user_registry_service.bootstrap_first_admin()
         if created is not None:
             logger.info("Bootstrapped first admin account: %s", created.email)

@@ -120,6 +120,22 @@ class AssignmentId(String):
     """UUIDv7 canonical identity for a team↔knowledgebase assignment relation."""
 
 
+class GraphSubsetValueId(String):
+    """UUIDv7 identity for one manager-controlled graph subset value."""
+
+
+class GraphSubsetFieldName(String):
+    """Schema attribute designated as the graph subset field."""
+
+
+class GraphSubsetValueLabel(String):
+    """Human-readable subset value stored on graph concepts."""
+
+
+class TeamSubsetAssignmentId(String):
+    """UUIDv7 identity for one team-to-subset assignment."""
+
+
 # ── Membership attributes ────────────────────────────────────────
 
 
@@ -207,6 +223,16 @@ class Knowledgebase(Entity):
     schema_name: KnowledgebaseSchemaName
 
 
+class GraphSubsetValue(Entity):
+    """One enum-like subset value managed within a knowledgebase."""
+
+    flags = TypeFlags(name="graph_subset_value")
+
+    subset_value_id: GraphSubsetValueId = Flag(Key)
+    field_name: GraphSubsetFieldName
+    value: GraphSubsetValueLabel
+
+
 # ── Relations ────────────────────────────────────────────────────
 
 
@@ -267,6 +293,27 @@ class TeamKnowledgebaseAssignment(Relation):
     assignment_id: AssignmentId = Flag(Key)
 
 
+class KnowledgebaseSubsetValue(Relation):
+    """Scopes a subset value to exactly one knowledgebase."""
+
+    flags = TypeFlags(name="knowledgebase_subset_value")
+
+    knowledgebase: Role[Knowledgebase] = Role("knowledgebase", Knowledgebase)
+    subset_value: Role[GraphSubsetValue] = Role("subset_value", GraphSubsetValue)
+
+
+class TeamSubsetAssignment(Relation):
+    """Assigns one knowledgebase subset value to one team."""
+
+    flags = TypeFlags(name="team_subset_assignment")
+
+    team: Role[Team] = Role("team", Team)
+    knowledgebase: Role[Knowledgebase] = Role("knowledgebase", Knowledgebase)
+    subset_value: Role[GraphSubsetValue] = Role("subset_value", GraphSubsetValue)
+
+    team_subset_assignment_id: TeamSubsetAssignmentId = Flag(Key)
+
+
 def register_registry_schema(db) -> SchemaManager:
     """Register and sync the full registry schema (idempotent).
 
@@ -278,9 +325,12 @@ def register_registry_schema(db) -> SchemaManager:
         User,
         Team,
         Knowledgebase,
+        GraphSubsetValue,
         Membership,
         Invitation,
         TeamKnowledgebaseAssignment,
+        KnowledgebaseSubsetValue,
+        TeamSubsetAssignment,
     )
     schema.sync_schema(skip_if_exists=True)
     return schema

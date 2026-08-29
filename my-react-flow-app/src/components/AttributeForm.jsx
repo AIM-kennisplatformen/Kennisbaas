@@ -65,7 +65,7 @@ function InlineSelect({ label, value, onChange, options = [], required = false, 
   );
 }
 
-export function AttributeForm({ entity, onUpdate, highlightedField, fieldRefs }) {
+export function AttributeForm({ entity, onUpdate, highlightedField, fieldRefs, excludeFields = [] }) {
   const [isExpanded, setIsExpanded] = useState(true);
   const { getSchemaForType, getFormAttributes, getNeededAttributes } = useSchemaDiscovery();
   const allAttributes = getSchemaForType(entity.type_name);
@@ -75,19 +75,20 @@ export function AttributeForm({ entity, onUpdate, highlightedField, fieldRefs })
     () => new Set(Array.isArray(neededAttributeNames) ? neededAttributeNames : []),
     [neededAttributeNames],
   );
+  const excludedSet = useMemo(() => new Set(excludeFields), [excludeFields]);
 
   // If form_attributes is declared, filter and order fields accordingly.
   // Otherwise show all attributes (backwards-compatible default).
   const schema = useMemo(() => {
     if (!formAttributeNames || !Array.isArray(formAttributeNames)) {
-      return allAttributes;
+      return allAttributes.filter((attribute) => !excludedSet.has(attribute.name));
     }
 
     const attrByName = new Map(allAttributes.map((attr) => [attr.name, attr]));
     return formAttributeNames
       .map((name) => attrByName.get(name))
-      .filter(Boolean);
-  }, [allAttributes, formAttributeNames]);
+        .filter((attribute) => attribute && !excludedSet.has(attribute.name));
+      }, [allAttributes, excludedSet, formAttributeNames]);
 
   const normalizeFieldValue = useCallback((field, value) => {
     const fieldType = field.type ?? field.value_type ?? 'string';

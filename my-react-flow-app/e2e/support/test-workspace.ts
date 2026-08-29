@@ -30,6 +30,12 @@ export interface TestTeam {
   name: string;
 }
 
+export interface TestSubsetContext {
+  field_name: string | null;
+  values: Array<{ value_id: string; value: string }>;
+  assigned_values: string[];
+}
+
 export interface WorkspaceEntry {
   account: TestAccount;
   knowledgebase: TestKnowledgebase;
@@ -199,10 +205,10 @@ export class TestWorkspaceFactory {
     return team;
   }
 
-  async enterAsAdmin(logicalKbKey = 'music'): Promise<WorkspaceEntry> {
+  async enterAsAdmin(logicalKbKey = 'music', schemaName = 'music'): Promise<WorkspaceEntry> {
     const [account, knowledgebase] = await Promise.all([
       this.getAdminAccount(),
-      this.getOrCreateKnowledgebase(logicalKbKey),
+      this.getOrCreateKnowledgebase(logicalKbKey, schemaName),
     ]);
     const response = await this.request.post(`${BACKEND_URL}/auth/kb-login`, {
       headers: this.authHeaders(account.token),
@@ -227,10 +233,11 @@ export class TestWorkspaceFactory {
     logicalUser: string,
     logicalKbKey = 'shared-music',
     logicalTeamKey = `${logicalKbKey}-team`,
+    schemaName = 'music',
   ): Promise<WorkspaceEntry> {
     const [account, knowledgebase, team] = await Promise.all([
       this.getOrCreateAccount(logicalUser),
-      this.getOrCreateKnowledgebase(logicalKbKey),
+      this.getOrCreateKnowledgebase(logicalKbKey, schemaName),
       this.getOrCreateTeam(logicalTeamKey),
     ]);
 
@@ -276,6 +283,52 @@ export class TestWorkspaceFactory {
       window.sessionStorage.setItem('kg.auth.token', values.kbToken);
       window.sessionStorage.setItem('kg.kb.currentEntry', values.currentEntry);
     }, storage);
+  }
+
+  async replaceSubsetValues(
+    knowledgebase: TestKnowledgebase,
+    values: string[],
+  ): Promise<TestSubsetContext> {
+    const admin = await this.getAdminAccount();
+    const response = await this.request.put(
+      `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(knowledgebase.kbId)}/subsets`,
+      { headers: this.authHeaders(admin.token), data: { values } },
+    );
+    if (response.status() !== 200) {
+      throw new Error(`Could not replace subset values: ${response.status()} ${await response.text()}`);
+    }
+    return (await response.json()) as TestSubsetContext;
+  }
+
+  async replaceTeamSubsets(
+    knowledgebase: TestKnowledgebase,
+    team: TestTeam,
+    values: string[],
+  ): Promise<TestSubsetContext> {
+    const admin = await this.getAdminAccount();
+    const response = await this.request.put(
+      `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(knowledgebase.kbId)}/teams/${encodeURIComponent(team.teamId)}/subsets`,
+      { headers: this.authHeaders(admin.token), data: { values } },
+    );
+    if (response.status() !== 200) {
+      throw new Error(`Could not replace team subsets: ${response.status()} ${await response.text()}`);
+    }
+    return (await response.json()) as TestSubsetContext;
+  }
+
+  async getTeamSubsetContext(
+    knowledgebase: TestKnowledgebase,
+    team: TestTeam,
+  ): Promise<TestSubsetContext> {
+    const admin = await this.getAdminAccount();
+    const response = await this.request.get(
+      `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(knowledgebase.kbId)}/teams/${encodeURIComponent(team.teamId)}/subsets`,
+      { headers: this.authHeaders(admin.token) },
+    );
+    if (response.status() !== 200) {
+      throw new Error(`Could not read team subsets: ${response.status()} ${await response.text()}`);
+    }
+    return (await response.json()) as TestSubsetContext;
   }
 
   async cleanup(): Promise<void> {

@@ -19,6 +19,14 @@ export function SessionExpiredDialog() {
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, show);
   }, []);
 
+  const handleSignInAgain = () => {
+    setOpen(false);
+    navigate('/login', {
+      replace: true,
+      state: { from: destination },
+    });
+  };
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent data-testid="session-expired-dialog" showCloseButton={false}>
@@ -30,10 +38,7 @@ export function SessionExpiredDialog() {
         </p>
         <DialogFooter>
           <Button
-            onClick={() => navigate('/login', {
-              replace: true,
-              state: { from: destination },
-            })}
+            onClick={handleSignInAgain}
           >
             Sign in again
           </Button>

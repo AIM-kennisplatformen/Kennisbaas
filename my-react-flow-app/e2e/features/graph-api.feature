@@ -17,6 +17,13 @@ Feature: Knowledgebase Structured Graph API
     And the response contains concept types with display metadata
     And each concept type has a type_name, display icon, color, and bg_color
 
+  @schema @demand @regression
+  Scenario: Demand schema distinguishes problems from solutions by color
+    When I call GET /schema/concept-types for schema "demand"
+    Then the response status is 200
+    And concept type "problem" should have display color "#8F3F71"
+    And concept type "solution" should have display color "#315D79"
+
   @graph
   Scenario: An authorized member reads the knowledgebase graph
     Given a knowledgebase "test-api" with schema "music" and seeded graph data exists

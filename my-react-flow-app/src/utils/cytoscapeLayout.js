@@ -8,6 +8,8 @@ cytoscape.use(avsdf);
 cytoscape.use(cola);
 cytoscape.use(fcose);
 
+const FCOSE_NODE_CLEARANCE = 48;
+
 /**
  * Convert React Flow nodes and edges to Cytoscape format
  * @param {Array} nodes - React Flow nodes
@@ -44,12 +46,23 @@ function reactFlowToCytoscape(nodes, edges, includeNodeSize = false) {
 
       nodeData.width = width;
       nodeData.height = height;
+      nodeData.layoutWidth = width + FCOSE_NODE_CLEARANCE;
+      nodeData.layoutHeight = height + FCOSE_NODE_CLEARANCE;
     }
     
+    const position = includeNodeSize
+      ? {
+          // React Flow positions nodes by their top-left corner; Cytoscape
+          // positions them by their centre.
+          x: node.position.x + nodeData.width / 2,
+          y: node.position.y + nodeData.height / 2,
+        }
+      : { x: node.position.x, y: node.position.y };
+
     cytoscapeElements.push({
       group: 'nodes',
       data: nodeData,
-      position: { x: node.position.x, y: node.position.y }
+      position,
     });
   });
   
@@ -178,9 +191,27 @@ export function applyColaLayout(nodes, edges, options = {}) {
  * @returns {Object} Map of node IDs to new positions
  */
 export function applyFcoseLayout(nodes, edges, options = {}) {
-  // Create headless cytoscape instance with node dimensions
+  // Headless Cytoscape disables styles by default, which makes every node's
+  // layout dimensions 1×1. Enable styles and map the React Flow measurements
+  // stored in data onto Cytoscape's actual node geometry so fCoSE can keep the
+  // rendered cards apart.
   const cy = cytoscape({
     headless: true,
+    styleEnabled: true,
+    style: [
+      {
+        selector: 'node',
+        style: {
+          // Inflate the collision rectangle by 24 flow units on each side.
+          // The rendered card keeps its real size; the extra footprint is only
+          // for layout clearance.
+          width: 'data(layoutWidth)',
+          height: 'data(layoutHeight)',
+          padding: 0,
+          'border-width': 0,
+        },
+      },
+    ],
     elements: reactFlowToCytoscape(nodes, edges, true) // Include node sizes
   });
   
@@ -214,8 +245,10 @@ export function applyFcoseLayout(nodes, edges, options = {}) {
   cy.nodes().forEach(node => {
     const pos = node.position();
     newPositions[node.id()] = {
-      x: pos.x,
-      y: pos.y
+      // Convert Cytoscape's centre position back to React Flow's top-left
+      // position using the same dimensions supplied to the layout.
+      x: pos.x - node.data('width') / 2,
+      y: pos.y - node.data('height') / 2,
     };
   });
   

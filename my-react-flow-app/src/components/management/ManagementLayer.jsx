@@ -24,7 +24,11 @@ export function ManagementLayer({ panel, selectedTeamId, selectedKnowledgebaseId
   }
 
   return (
-    <ManagementDrawer title={TITLES[panel]} onClose={onClose}>
+    <ManagementDrawer
+      title={TITLES[panel]}
+      onClose={onClose}
+      width={panel === 'teams' ? 'wide' : 'default'}
+    >
       {panel === 'teams' ? (
         <TeamsPage
           session={session}

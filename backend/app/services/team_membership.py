@@ -45,7 +45,9 @@ from app.models.registry_schema import (
     TargetEmail,
     Team,
     TeamId,
+    TeamKnowledgebaseAssignment,
     TeamName,
+    TeamSubsetAssignment,
     User,
     UserEmail,
     UserId,
@@ -502,6 +504,7 @@ class TeamMembershipService:
                     Membership.manager(db).delete(m)
                 for i in self._invitations_for_team_entity(db, team):
                     Invitation.manager(db).delete(i)
+                self._delete_team_assignments(db, team)
                 Team.manager(db).delete(team)
 
     def delete_team_authorized(
@@ -518,7 +521,15 @@ class TeamMembershipService:
                     Membership.manager(db).delete(m)
                 for i in self._invitations_for_team_entity(db, team):
                     Invitation.manager(db).delete(i)
+                self._delete_team_assignments(db, team)
                 Team.manager(db).delete(team)
+
+    @staticmethod
+    def _delete_team_assignments(db, team: Team) -> None:
+        for assignment in TeamSubsetAssignment.manager(db).filter(team=team).all():
+            TeamSubsetAssignment.manager(db).delete(assignment)
+        for assignment in TeamKnowledgebaseAssignment.manager(db).filter(team=team).all():
+            TeamKnowledgebaseAssignment.manager(db).delete(assignment)
 
     # ── Membership / ownership ───────────────────────────────────
 

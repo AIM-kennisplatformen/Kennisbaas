@@ -21,6 +21,15 @@ Feature: Teams management drawer (issue #43)
     And the team detail should show "Design"
     And the "You" member row should contain the "Owner" role
 
+  Scenario: The Teams drawer fits its content and animates both ways
+    Given the bootstrap admin signs in through the UI
+    When the admin opens the compatibility teams route
+    Then the Teams management drawer should contain its page content
+    And the Teams management drawer should finish its entrance animation
+    When the admin closes the Teams management drawer
+    Then the Teams management drawer should start its exit animation
+    And the Teams management drawer should be removed after its exit animation
+
   # AC-2: Admin manages teams from the UI
   Scenario: The compatibility Teams route opens the canonical drawer
     Given the bootstrap admin signs in through the UI
