@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
 import { getViewport, waitForAnimationComplete } from '../support/react-flow-helpers';
 
@@ -20,9 +20,53 @@ import { getViewport, waitForAnimationComplete } from '../support/react-flow-hel
  */
 
 const TOLERANCE = 0.08; // ± 8 percentage points on the 60% occupancy target
+const PAN_VISIBLE_STRIP_PX = 250;
+const PAN_STRIP_TOLERANCE_PX = 20;
+type PanBoundaryMeasurement = {
+  axis: 'x' | 'y';
+  edge: 'start' | 'end' | 'inside';
+  overlap: number;
+};
+
+const panBoundaryOverlaps = new WeakMap<Page, PanBoundaryMeasurement[]>();
+
+async function readGraphOverlap(page: Page, axis: 'x' | 'y'): Promise<PanBoundaryMeasurement> {
+  return page.evaluate((selectedAxis) => {
+    const paneRect = document.querySelector('.react-flow')?.getBoundingClientRect();
+    const nodeRects = Array.from(document.querySelectorAll('.react-flow__node'))
+      .map((element) => element.getBoundingClientRect());
+    if (!paneRect || nodeRects.length === 0) throw new Error('Graph bounds are unavailable.');
+    const graphStart = Math.min(...nodeRects.map((rect) => selectedAxis === 'x' ? rect.left : rect.top));
+    const graphEnd = Math.max(...nodeRects.map((rect) => selectedAxis === 'x' ? rect.right : rect.bottom));
+    const paneStart = selectedAxis === 'x' ? paneRect.left : paneRect.top;
+    const paneEnd = selectedAxis === 'x' ? paneRect.right : paneRect.bottom;
+    return {
+      axis: selectedAxis,
+      edge: graphStart <= paneStart ? 'start' : graphEnd >= paneEnd ? 'end' : 'inside',
+      overlap: Math.max(0, Math.min(graphEnd, paneEnd) - Math.max(graphStart, paneStart)),
+    };
+  }, axis);
+}
+
+async function panToBoundary(
+  page: Page,
+  deltaX: number,
+  deltaY: number,
+): Promise<void> {
+  const pane = page.locator('.react-flow');
+  const box = await pane.boundingBox();
+  if (!box) throw new Error('Could not find React Flow canvas.');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let tick = 0; tick < 12; tick += 1) {
+    await page.mouse.wheel(deltaX, deltaY);
+  }
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
 
 async function addSpreadNodes(
-  page: import('@playwright/test').Page,
+  page: Page,
   { count, spanMultiplier }: { count: number; spanMultiplier: number },
 ): Promise<void> {
   await page.evaluate(
@@ -71,7 +115,7 @@ async function addSpreadNodes(
   await page.waitForTimeout(300);
 }
 
-async function zoomOutToLimit(page: import('@playwright/test').Page): Promise<void> {
+async function zoomOutToLimit(page: Page): Promise<void> {
   const canvas = page.locator('.react-flow');
 
   // New nodes are added directly into Y.js (bypassing the "Fit Map"/initial
@@ -120,7 +164,7 @@ async function zoomOutToLimit(page: import('@playwright/test').Page): Promise<vo
   }
 }
 
-async function getGraphBoundsOccupancy(page: import('@playwright/test').Page): Promise<{
+async function getGraphBoundsOccupancy(page: Page): Promise<{
   widthFraction: number;
   heightFraction: number;
   nodeCount: number;
@@ -188,6 +232,19 @@ When('I zoom out repeatedly with the mouse wheel', async ({ page }) => {
   await zoomOutToLimit(page);
 });
 
+When('I pan the graph to each horizontal and vertical limit', async ({ page }) => {
+  const overlaps: PanBoundaryMeasurement[] = [];
+  await panToBoundary(page, 2000, 0);
+  overlaps.push(await readGraphOverlap(page, 'x'));
+  await panToBoundary(page, -2000, 0);
+  overlaps.push(await readGraphOverlap(page, 'x'));
+  await panToBoundary(page, 0, 2000);
+  overlaps.push(await readGraphOverlap(page, 'y'));
+  await panToBoundary(page, 0, -2000);
+  overlaps.push(await readGraphOverlap(page, 'y'));
+  panBoundaryOverlaps.set(page, overlaps);
+});
+
 When('the browser viewport is resized to {int} by {int}', async ({ page }, width: number, height: number) => {
   await page.setViewportSize({ width, height });
   // Let the ResizeObserver-driven recomputation settle.
@@ -225,4 +282,16 @@ Then('no node should be clipped by the viewport', async ({ page }) => {
 Then('the reached zoom level should be below 0.5', async ({ page }) => {
   const viewport = await getViewport(page);
   expect(viewport.zoom).toBeLessThan(0.5);
+});
+
+Then('every pan limit should retain approximately 250 pixels of visible graph', async ({ page }) => {
+  const overlaps = panBoundaryOverlaps.get(page);
+  expect(overlaps, 'Pan boundary measurements were not recorded.').toHaveLength(4);
+  for (const measurement of overlaps!) {
+    expect(measurement.overlap).toBeGreaterThanOrEqual(PAN_VISIBLE_STRIP_PX - PAN_STRIP_TOLERANCE_PX);
+    expect(measurement.overlap).toBeLessThanOrEqual(PAN_VISIBLE_STRIP_PX + PAN_STRIP_TOLERANCE_PX);
+  }
+  for (const axis of ['x', 'y'] as const) {
+    expect(overlaps!.filter((item) => item.axis === axis).map((item) => item.edge).sort()).toEqual(['end', 'start']);
+  }
 });

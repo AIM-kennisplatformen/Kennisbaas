@@ -28,6 +28,12 @@ Feature: Dynamic zoom-out limit
     And the graph bounding box should occupy approximately 60% of the available viewport
     And no node should be clipped by the viewport
 
+  Scenario: Panning keeps a 250 pixel strip of the graph visible at every edge
+    Given the graph has been expanded with widely spread nodes
+    When I zoom out repeatedly with the mouse wheel
+    And I pan the graph to each horizontal and vertical limit
+    Then every pan limit should retain approximately 250 pixels of visible graph
+
   Scenario: The zoom-out limit recalculates after more nodes are added to the graph
     Given the graph has been expanded with widely spread nodes
     When I zoom out repeatedly with the mouse wheel

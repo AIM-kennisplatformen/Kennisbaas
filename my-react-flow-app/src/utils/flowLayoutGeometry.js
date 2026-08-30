@@ -1,5 +1,6 @@
 export const FLOW_NODE_WIDTH = 160;
 export const FLOW_NODE_HEIGHT = 80;
+export const PAN_VISIBLE_GRAPH_STRIP_PX = 250;
 
 export const DETAIL_PANEL_LEFT_PX = 24;
 export const DETAIL_PANEL_TOP_PX = 32;
@@ -68,6 +69,48 @@ export function getNodesFlowBounds(nodes) {
   }
 
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+/**
+ * Expand graph bounds just enough that React Flow's viewport constraint lets
+ * the user pan to a 250px graph overlap, but no farther. `translateExtent` is
+ * expressed in flow-space, so the screen-space allowance is divided by zoom.
+ */
+export function getPanTranslateExtent({
+  bounds,
+  viewportWidth,
+  viewportHeight,
+  zoom,
+  visibleStripPx = PAN_VISIBLE_GRAPH_STRIP_PX,
+}) {
+  const x = Number(bounds?.x);
+  const y = Number(bounds?.y);
+  const width = Number(bounds?.width);
+  const height = Number(bounds?.height);
+  const paneWidth = Number(viewportWidth);
+  const paneHeight = Number(viewportHeight);
+  const scale = Number(zoom);
+
+  if (
+    !Number.isFinite(x) || !Number.isFinite(y)
+    || !Number.isFinite(width) || !Number.isFinite(height)
+    || width <= 0 || height <= 0
+    || !Number.isFinite(paneWidth) || !Number.isFinite(paneHeight)
+    || paneWidth <= 0 || paneHeight <= 0
+    || !Number.isFinite(scale) || scale <= 0
+  ) {
+    return [[-Infinity, -Infinity], [Infinity, Infinity]];
+  }
+
+  const visibleWidth = Math.min(visibleStripPx, paneWidth, width * scale);
+  const visibleHeight = Math.min(visibleStripPx, paneHeight, height * scale);
+  const horizontalAllowance = (paneWidth - visibleWidth) / scale;
+  const verticalAllowance = (paneHeight - visibleHeight) / scale;
+
+  return [
+    [x - horizontalAllowance, y - verticalAllowance],
+    [x + width + horizontalAllowance, y + height + verticalAllowance],
+  ];
 }
 
 /**

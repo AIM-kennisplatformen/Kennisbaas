@@ -81,6 +81,7 @@ import {
   getDetailPanelFrame,
   getDynamicMinZoom,
   getNodesFlowBounds,
+  getPanTranslateExtent,
   getRelatedNodePlacement,
 } from './utils/flowLayoutGeometry';
 
@@ -490,6 +491,7 @@ function FlowContent({ teamSlug, onLogout }) {
   // the acceptance criteria it must NOT reduce the measured size).
   const reactFlowContainerRef = useRef(null);
   const [graphViewportSize, setGraphViewportSize] = useState({ width: 0, height: 0 });
+  const [viewportZoom, setViewportZoom] = useState(1);
 
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
@@ -1746,6 +1748,19 @@ function FlowContent({ teamSlug, onLogout }) {
     });
   }, [nodes, graphViewportSize.width, graphViewportSize.height]);
 
+  const panTranslateExtent = useMemo(() => getPanTranslateExtent({
+    bounds: getNodesFlowBounds(nodes),
+    viewportWidth: graphViewportSize.width,
+    viewportHeight: graphViewportSize.height,
+    zoom: viewportZoom,
+  }), [nodes, graphViewportSize.height, graphViewportSize.width, viewportZoom]);
+
+  const handleViewportMove = useCallback((_event, viewport) => {
+    setViewportZoom((currentZoom) => (
+      Math.abs(currentZoom - viewport.zoom) < 0.000001 ? currentZoom : viewport.zoom
+    ));
+  }, []);
+
   // Expose for E2E assertions (mirrors the __layoutMetrics / __lastDragUpdate
   // pattern already used elsewhere in this file).
   useEffect(() => {
@@ -2781,6 +2796,8 @@ function FlowContent({ teamSlug, onLogout }) {
           // the same `minZoom` the store's d3-zoom scaleExtent uses for all
           // of them), so no separate wiring is needed per input method.
           minZoom={dynamicMinZoom}
+          translateExtent={panTranslateExtent}
+          onMove={handleViewportMove}
           attributionPosition="bottom-left"
           proOptions={{ hideAttribution: true }}
         />
