@@ -13,7 +13,7 @@ export function ManagementDrawer({
   onSelectTab,
   onClose,
   children,
-  width = 'default',
+  width = 'compact',
 }) {
   const [open, setOpen] = useState(true);
   const closeTimerRef = useRef(null);
@@ -54,16 +54,19 @@ export function ManagementDrawer({
     }
   }, []);
 
-  const widthClass = width === 'wide'
-    ? 'sm:w-[min(68rem,calc(100vw-2rem))]'
-    : 'sm:w-[min(40rem,92vw)]';
+  const widthClass = {
+    compact: 'sm:w-[min(40rem,92vw)]',
+    medium: 'sm:w-[min(52rem,calc(100vw-2rem))]',
+    wide: 'sm:w-[min(68rem,calc(100vw-2rem))]',
+  }[width] ?? 'sm:w-[min(40rem,92vw)]';
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && requestClose()}>
       <DialogContent
         data-testid="management-drawer"
+        data-width={width}
         showCloseButton={false}
-        className={`inset-y-0 right-0 left-auto top-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-y-0 border-r-0 border-l border-stone-300 bg-[#f3efe8] p-0 shadow-2xl duration-300 data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right sm:max-w-none ${widthClass}`}
+        className={`inset-y-0 right-0 left-auto top-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-y-0 border-r-0 border-l border-stone-300 bg-[#f3efe8] p-0 shadow-2xl transition-[width] duration-300 ease-out motion-reduce:transition-none data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right sm:max-w-none ${widthClass}`}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           document.querySelector('[data-testid="identity-self"]')?.focus();

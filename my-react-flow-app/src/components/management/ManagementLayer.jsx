@@ -22,6 +22,12 @@ const ADMIN_TABS = [
   { id: 'knowledgebases', label: 'Knowledge bases' },
   { id: 'users', label: 'Users' },
 ];
+const WIDTH_BY_PANEL = {
+  teams: 'wide',
+  account: 'compact',
+  knowledgebases: 'medium',
+  users: 'medium',
+};
 
 export function ManagementLayer({
   panel,
@@ -50,7 +56,7 @@ export function ManagementLayer({
       tabs={tabs}
       activeTab={panel}
       onSelectTab={onSelectPanel}
-      width={panel === 'teams' ? 'wide' : 'default'}
+      width={WIDTH_BY_PANEL[panel]}
     >
       {panel === 'teams' ? (
         <TeamsPage

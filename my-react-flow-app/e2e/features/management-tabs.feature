@@ -94,10 +94,18 @@ Feature: Management drawer tabs
     Then the "Account" management tab should be selected
     And the canonical management URL should select only the Account panel
 
-  Scenario: Administrator tabs remain usable at both drawer widths
+  Scenario: Administrator tabs remain usable across animated panel-specific widths
     Given an administrator is viewing a knowledge graph for management tabs
     When they open Teams from the current-user menu
-    Then every management tab should be usable in the wide drawer
+    Then the management drawer should use the wide width
+    And every management tab should be usable in the wide drawer
     When they select the "Account" management tab
-    Then every management tab should be usable in the default drawer
+    Then the management drawer should animate from wide to compact width
+    And every management tab should be usable in the compact drawer
+    When they select the "Knowledge bases" management tab
+    Then the management drawer should animate from compact to medium width
+    And every management tab should be usable in the medium drawer
+    When they select the "Users" management tab
+    Then the management drawer should use the medium width
+    And every management tab should be usable in the medium drawer
     And the original management drawer should still be open

@@ -9,6 +9,31 @@ interface ManagementScenarioState {
   providerLifecycleCounts?: { connect: number; disconnect: number; close: number };
   ydocClientId?: number;
   historySnapshot?: { length: number; url: string };
+  drawerWidth?: { variant: string; pixels: number };
+}
+
+const EXPECTED_WIDTH_ORDER = {
+  compact: 0,
+  medium: 1,
+  wide: 2,
+} as const;
+
+type DrawerWidthVariant = keyof typeof EXPECTED_WIDTH_ORDER;
+
+function assertDrawerWidthVariant(value: string): asserts value is DrawerWidthVariant {
+  if (!(value in EXPECTED_WIDTH_ORDER)) {
+    throw new Error(`Unknown drawer width "${value}".`);
+  }
+}
+
+async function readSettledDrawerWidth(page: Page, variant: string): Promise<number> {
+  assertDrawerWidthVariant(variant);
+  const drawer = page.getByTestId('management-drawer');
+  await expect(drawer).toHaveAttribute('data-width', variant);
+  await waitForDrawerAnimations(page);
+  const box = await drawer.boundingBox();
+  if (!box) throw new Error('The management drawer has no layout box.');
+  return box.width;
 }
 
 // Covers the drawer's 300 ms transition plus at least one rendered frame.
@@ -364,12 +389,48 @@ Then('focus should return to the current-user avatar', async ({ page }) => {
   await expect(page.getByTestId('identity-self')).toBeFocused();
 });
 
+Then('the management drawer should use the {word} width', async ({ page }, variant: string) => {
+  const pixels = await readSettledDrawerWidth(page, variant);
+  scenarioState(page).drawerWidth = { variant, pixels };
+});
+
+Then(
+  'the management drawer should animate from {word} to {word} width',
+  async ({ page }, fromVariant: string, toVariant: string) => {
+    assertDrawerWidthVariant(fromVariant);
+    assertDrawerWidthVariant(toVariant);
+    const previous = scenarioState(page).drawerWidth;
+    expect(previous?.variant).toBe(fromVariant);
+
+    const drawer = page.getByTestId('management-drawer');
+    await expect(drawer).toHaveAttribute('data-width', toVariant);
+    const transition = await drawer.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        property: style.transitionProperty,
+        durationMs: Math.max(
+          ...style.transitionDuration.split(',').map((value) => Number.parseFloat(value) * (value.includes('ms') ? 1 : 1000)),
+        ),
+      };
+    });
+    expect(transition.property.split(',').map((value) => value.trim())).toContain('width');
+    expect(transition.durationMs).toBeGreaterThan(0);
+    expect(transition.durationMs).toBeLessThanOrEqual(300);
+
+    const pixels = await readSettledDrawerWidth(page, toVariant);
+    const direction = Math.sign(EXPECTED_WIDTH_ORDER[toVariant] - EXPECTED_WIDTH_ORDER[fromVariant]);
+    expect(Math.sign(pixels - previous!.pixels)).toBe(direction);
+    scenarioState(page).drawerWidth = { variant: toVariant, pixels };
+  },
+);
+
 Then(
   'every management tab should be usable in the {word} drawer',
   async ({ page }, width: string) => {
-    const activeTab = width === 'wide' ? 'Teams' : width === 'default' ? 'Account' : null;
-    if (!activeTab) throw new Error(`Unknown drawer width "${width}".`);
-    await waitForSelectedPanel(page, activeTab);
+    assertDrawerWidthVariant(width);
+    const selectedTab = page.getByRole('tab', { selected: true });
+    await expect(selectedTab).toBeVisible();
+    await expect(page.getByTestId('management-drawer')).toHaveAttribute('data-width', width);
     await waitForDrawerAnimations(page);
 
     const drawer = page.getByTestId('management-drawer');
@@ -414,7 +475,7 @@ Then(
     }
 
     const before = await page.evaluate(() => ({ length: window.history.length, url: location.href }));
-    await page.getByRole('tab', { name: activeTab, exact: true }).click();
+    await selectedTab.click();
     expect(await page.evaluate(() => window.history.length)).toBe(before.length);
     expect(page.url()).toBe(before.url);
   },
