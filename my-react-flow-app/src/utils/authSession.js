@@ -1,3 +1,5 @@
+import { clearKnowledgebaseAccessCache } from './knowledgebaseAccessCache';
+
 export const AUTH_TOKEN_STORAGE_KEY = 'kg.auth.token';
 
 // Real user-identity token (issue #82). Stored in localStorage so the session
@@ -132,6 +134,11 @@ export function setStoredUserToken(token) {
     return;
   }
   window.localStorage.setItem(USER_TOKEN_STORAGE_KEY, token);
+  // A new identity is signing in — any cached data scoped to a previous
+  // identity (e.g. the KB/team switcher's `/my-access` cache, issue #98) must
+  // not leak forward. This runs for both a fresh login and a dev/"log in as
+  // user" swap.
+  clearKnowledgebaseAccessCache();
 }
 
 export function clearStoredUserToken() {
@@ -139,6 +146,8 @@ export function clearStoredUserToken() {
     return;
   }
   window.localStorage.removeItem(USER_TOKEN_STORAGE_KEY);
+  // Logout: drop identity-scoped caches (issue #98's KB/team switcher cache).
+  clearKnowledgebaseAccessCache();
 }
 
 /**

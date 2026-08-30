@@ -5,6 +5,11 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { listMyKnowledgebaseAccess } from '../utils/apiClient';
 import { enterKnowledgebase } from '../utils/kbEntry';
+import { getStoredUserSession } from '../utils/authSession';
+import {
+  getCachedKnowledgebaseAccess,
+  setCachedKnowledgebaseAccess,
+} from '../utils/knowledgebaseAccessCache';
 
 // The presence region shows at most 8 avatars total. The current user always
 // takes one slot, so up to 7 "others" are shown before the +N overflow badge.
@@ -41,11 +46,32 @@ function Avatar({ name, color, size = 32, ring = true, testId = 'presence-avatar
  * Knowledgebases are the primary groups, with each available team shown as an
  * entry choice below. Selecting a row re-enters that (team, KB) pair and calls
  * `onEnter`.
+ *
+ * Caching (issue #98): `Popover` only mounts this while open, so without a
+ * cache every open re-shows "Loading…" even right after a successful load.
+ * The last successful `/my-access` response is cached (scoped to the signed-in
+ * user, see `knowledgebaseAccessCache.js`) and used as the *initial* render —
+ * a background refresh always starts alongside it. A successful refresh
+ * replaces the displayed content in place (no popover flicker/close); a
+ * failed refresh keeps the cached content visible and surfaces a small
+ * non-blocking `identity-switch-refresh-error` notice instead of replacing the
+ * list with a hard error (that hard-error state is reserved for the
+ * no-cache-yet case).
  */
 function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
-  const [groups, setGroups] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const userId = useMemo(() => getStoredUserSession()?.userId || '', []);
+  const [groups, setGroups] = useState(() => getCachedKnowledgebaseAccess(userId) || []);
+  const hasCachedData = useMemo(
+    () => getCachedKnowledgebaseAccess(userId) != null,
+    [userId],
+  );
+  // Only the no-cache-yet path shows the blocking "Loading…" state (AC: a
+  // stable loading state on first use that doesn't shift the trigger).
+  const [loading, setLoading] = useState(!hasCachedData);
   const [error, setError] = useState('');
+  // Non-blocking: set when a background refresh fails while cached content is
+  // already on screen (AC: a failed refresh keeps cached choices usable).
+  const [refreshError, setRefreshError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const knowledgebaseGroups = useMemo(() => {
@@ -64,16 +90,31 @@ function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
 
   useEffect(() => {
     let cancelled = false;
+    // Always refresh in the background on open, even when cached data was
+    // already rendered — the cache may be stale (team assignment changes,
+    // etc., see the invalidation-hook note in knowledgebaseAccessCache.js).
     (async () => {
       try {
         const data = await listMyKnowledgebaseAccess();
-        if (!cancelled) {
-          setGroups(Array.isArray(data) ? data : []);
-          setError('');
+        if (cancelled) {
+          return;
         }
+        const nextGroups = Array.isArray(data) ? data : [];
+        setCachedKnowledgebaseAccess(userId, nextGroups);
+        setGroups(nextGroups);
+        setError('');
+        setRefreshError('');
       } catch (err) {
-        if (!cancelled) {
-          setError(err.message || 'Could not load your knowledgebases.');
+        if (cancelled) {
+          return;
+        }
+        const message = err.message || 'Could not load your knowledgebases.';
+        // Cached content already on screen → non-blocking refresh error.
+        // Otherwise this is the only load attempt → hard error state.
+        if (getCachedKnowledgebaseAccess(userId) != null) {
+          setRefreshError(message);
+        } else {
+          setError(message);
         }
       } finally {
         if (!cancelled) {
@@ -84,7 +125,7 @@ function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [userId]);
 
   const choose = useCallback(
     async (group, kb) => {
@@ -126,6 +167,11 @@ function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
 
   return (
     <div data-testid="identity-switch-list" className="flex max-h-80 flex-col gap-3 overflow-y-auto">
+      {refreshError ? (
+        <p data-testid="identity-switch-refresh-error" className="text-xs text-amber-600">
+          Could not refresh your knowledgebases. Showing the last known list.
+        </p>
+      ) : null}
       {knowledgebaseGroups.map(({ kb, teams }) => (
         <section key={kb.kb_id || kb.slug} data-testid={`identity-switch-kb-group-${kb.slug}`}>
           <div className="mb-1 flex items-baseline justify-between gap-2 px-2">
@@ -210,15 +256,29 @@ export function IdentityPanel({
       className="flex items-stretch gap-0 rounded-lg border border-slate-300 bg-white/95 shadow-lg backdrop-blur-sm"
       style={{ pointerEvents: 'auto' }}
     >
-      {/* Sections 1 & 2 share a single switcher popover. */}
+      {/* Sections 1 & 2 share a single switcher popover AND a single combined
+          hover/focus highlight (issue #98): the knowledge-base half and the
+          team half read as one control, so hovering or keyboard-focusing
+          either half highlights the whole trigger, not just that half. This
+          uses Tailwind's `group`/`group-focus-within` on the shared wrapper
+          rather than per-button `hover:`/`focus:`, and the highlight itself
+          (`slate-200`, plus a ring on focus for visible-focus compliance) is
+          intentionally stronger than the old individual `hover:bg-slate-50`.
+          Each button keeps its own `aria-label` so assistive tech still
+          announces two distinct, individually-named controls that happen to
+          open the same popover. */}
       <Popover open={switchOpen} onOpenChange={setSwitchOpen}>
-        <div className="flex items-stretch">
+        <div
+          data-testid="identity-kb-switch-trigger"
+          className="flex items-stretch rounded-l-lg transition-colors duration-150 hover:bg-slate-200 focus-within:bg-slate-200 focus-within:ring-2 focus-within:ring-inset focus-within:ring-slate-400"
+        >
           <PopoverTrigger asChild>
             <button
               type="button"
               data-testid="identity-kb-name"
               data-legacy-testid="team-badge"
-              className="flex flex-col items-start gap-px rounded-l-lg px-2.5 py-1.5 text-left hover:bg-slate-50"
+              aria-label={`Knowledge base: ${kbName || 'none selected'}. Open knowledge base and team switcher.`}
+              className="flex flex-col items-start gap-px rounded-l-lg px-2.5 py-1.5 text-left outline-none"
             >
               <span className="text-[8px] font-medium uppercase tracking-wide text-slate-400">
                 Knowledge base
@@ -232,7 +292,8 @@ export function IdentityPanel({
             <button
               type="button"
               data-testid="identity-team-name"
-              className="flex flex-col items-start gap-px px-2.5 py-1.5 text-left hover:bg-slate-50"
+              aria-label={`Team: ${teamName || 'none selected'}. Open knowledge base and team switcher.`}
+              className="flex flex-col items-start gap-px px-2.5 py-1.5 text-left outline-none"
             >
               <span className="text-[8px] font-medium uppercase tracking-wide text-slate-400">
                 Team
