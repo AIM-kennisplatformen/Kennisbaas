@@ -177,6 +177,9 @@ class Song(Concept):
         "lyrics_excerpt", "recording_location", "chart_position",
     ]
     needed_attributes: ClassVar[list[str]] = ["release_year", "album"]
+    # Node-card subtitle lines, in display order. The frontend reads this only
+    # through schema introspection; it does not know about song-specific fields.
+    subtitle_attributes: ClassVar[list[str]] = ["release_year", "album"]
 
     release_year: ReleaseYear | None = None
     duration: Duration | None = None

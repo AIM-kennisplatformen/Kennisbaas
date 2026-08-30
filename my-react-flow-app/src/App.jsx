@@ -147,40 +147,54 @@ function managementRecordSearchParams(searchParams, recordParam, value) {
   return next;
 }
 
-// Helper function to calculate which handles to connect to based on shortest distance
-function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80, sourceScale = 1, targetScale = 1) {
-  // Apply scale to node dimensions for visual accuracy
-  const scaledSourceWidth = nodeWidth * sourceScale;
-  const scaledSourceHeight = nodeHeight * sourceScale;
-  const scaledTargetWidth = nodeWidth * targetScale;
-  const scaledTargetHeight = nodeHeight * targetScale;
-  
-  // Define handle positions relative to node center
+function readPositiveDimension(value, fallback) {
+  const dimension = Number(value);
+  return Number.isFinite(dimension) && dimension > 0 ? dimension : fallback;
+}
+
+function getSubtitleMeasurementKey(entity, attributeNames) {
+  return JSON.stringify(attributeNames.map((name) => [name, entity?.[name] ?? null]));
+}
+
+function getSubtitleMeasurementRequestKey(schemaKey, measurementKey) {
+  return JSON.stringify([schemaKey, measurementKey]);
+}
+
+// Choose the shortest handle pair using each card's current React Flow
+// measurement. React Flow positions nodes by their top-left corner, while the
+// handle offsets below are relative to each card centre.
+function getEdgeHandles(sourceNode, targetNode) {
+  const sourceWidth = readPositiveDimension(sourceNode.measured?.width ?? sourceNode.width, 160);
+  const sourceHeight = readPositiveDimension(sourceNode.measured?.height ?? sourceNode.height, 80);
+  const targetWidth = readPositiveDimension(targetNode.measured?.width ?? targetNode.width, 160);
+  const targetHeight = readPositiveDimension(targetNode.measured?.height ?? targetNode.height, 80);
+  const sourceX = sourceNode.position.x + sourceWidth / 2;
+  const sourceY = sourceNode.position.y + sourceHeight / 2;
+  const targetX = targetNode.position.x + targetWidth / 2;
+  const targetY = targetNode.position.y + targetHeight / 2;
+
   const sourceHandles = {
-    top: { x: sourceX, y: sourceY - scaledSourceHeight / 2, name: 'top' },
-    bottom: { x: sourceX, y: sourceY + scaledSourceHeight / 2, name: 'bottom' },
-    left: { x: sourceX - scaledSourceWidth / 2, y: sourceY, name: 'left' },
-    right: { x: sourceX + scaledSourceWidth / 2, y: sourceY, name: 'right' },
+    top: { x: sourceX, y: sourceNode.position.y, name: 'top' },
+    bottom: { x: sourceX, y: sourceNode.position.y + sourceHeight, name: 'bottom' },
+    left: { x: sourceNode.position.x, y: sourceY, name: 'left' },
+    right: { x: sourceNode.position.x + sourceWidth, y: sourceY, name: 'right' },
   };
-  
   const targetHandles = {
-    top: { x: targetX, y: targetY - scaledTargetHeight / 2, name: 'target-top' },
-    bottom: { x: targetX, y: targetY + scaledTargetHeight / 2, name: 'target-bottom' },
-    left: { x: targetX - scaledTargetWidth / 2, y: targetY, name: 'target-left' },
-    right: { x: targetX + scaledTargetWidth / 2, y: targetY, name: 'target-right' },
+    top: { x: targetX, y: targetNode.position.y, name: 'target-top' },
+    bottom: { x: targetX, y: targetNode.position.y + targetHeight, name: 'target-bottom' },
+    left: { x: targetNode.position.x, y: targetY, name: 'target-left' },
+    right: { x: targetNode.position.x + targetWidth, y: targetY, name: 'target-right' },
   };
-  
-  // Find the pair of handles with the shortest distance
+
   let minDistance = Infinity;
   let bestSourceHandle = 'right';
   let bestTargetHandle = 'target-left';
-  
-  Object.values(sourceHandles).forEach(sourceHandle => {
-    Object.values(targetHandles).forEach(targetHandle => {
-      const dx = targetHandle.x - sourceHandle.x;
-      const dy = targetHandle.y - sourceHandle.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-      
+  Object.values(sourceHandles).forEach((sourceHandle) => {
+    Object.values(targetHandles).forEach((targetHandle) => {
+      const distance = Math.hypot(
+        targetHandle.x - sourceHandle.x,
+        targetHandle.y - sourceHandle.y,
+      );
       if (distance < minDistance) {
         minDistance = distance;
         bestSourceHandle = sourceHandle.name;
@@ -188,7 +202,7 @@ function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nod
       }
     });
   });
-  
+
   return { sourceHandle: bestSourceHandle, targetHandle: bestTargetHandle };
 }
 
@@ -385,7 +399,13 @@ function FlowContent({ teamSlug, onLogout }) {
   // (onNodeDoubleClick) can use it without a temporal-dead-zone reference.
   const clearCcnRef = useRef(null);
   const { setViewport, getViewport, getNodes, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
-  const { schema, graphSubset, getEntityStyle } = useSchemaDiscovery();
+  const {
+    schema,
+    loading: schemaLoading,
+    graphSubset,
+    getEntityStyle,
+    getSubtitleAttributes,
+  } = useSchemaDiscovery();
 
   // Story 031: client-side routing for the currently central node (CCN).
   // The raw route slug (NOT the display teamSlug prop, which may strip a UUID
@@ -502,6 +522,22 @@ function FlowContent({ teamSlug, onLogout }) {
     })),
     [graphEdges, visibleEntityIds],
   );
+  const subtitleSchemaKey = useMemo(() => JSON.stringify(
+    (schema?.concept_types ?? []).map((conceptType) => [
+      conceptType.type_name,
+      Array.isArray(conceptType.subtitle_attributes) ? conceptType.subtitle_attributes : [],
+    ]),
+  ), [schema]);
+  const subtitleMeasurementKeysById = useMemo(() => new Map(
+    visibleEntities.map((entity) => [
+      String(entity.concept_uuid),
+      getSubtitleMeasurementKey(entity, getSubtitleAttributes(entity.type_name)),
+    ]),
+  ), [getSubtitleAttributes, visibleEntities]);
+  const subtitleMeasurementKeysRef = useRef(subtitleMeasurementKeysById);
+  const subtitleSchemaKeyRef = useRef(subtitleSchemaKey);
+  subtitleMeasurementKeysRef.current = subtitleMeasurementKeysById;
+  subtitleSchemaKeyRef.current = subtitleSchemaKey;
 
   const updateLayoutMetrics = useCallback((updates) => {
     if (typeof window === 'undefined') {
@@ -590,6 +626,37 @@ function FlowContent({ teamSlug, onLogout }) {
     return () => observer.disconnect();
   }, []);
 
+  const markSubtitleMeasurementFresh = useCallback((nodeId, completedRequestKey) => {
+    const normalizedId = String(nodeId);
+    const measurementKey = subtitleMeasurementKeysRef.current.get(normalizedId) ?? '[]';
+    const measuredSchemaKey = subtitleSchemaKeyRef.current;
+    const currentRequestKey = getSubtitleMeasurementRequestKey(measuredSchemaKey, measurementKey);
+    if (completedRequestKey !== currentRequestKey) return;
+
+    setNodes((currentNodes) => {
+      const targetNode = currentNodes.find((node) => String(node.id) === normalizedId);
+      if (
+        !targetNode
+        || (
+          targetNode.data?.subtitleMeasurementKey === measurementKey
+          && targetNode.data?.subtitleSchemaKey === measuredSchemaKey
+        )
+      ) {
+        return currentNodes;
+      }
+      return currentNodes.map((node) => String(node.id) === normalizedId
+        ? {
+            ...node,
+            data: {
+              ...node.data,
+              subtitleMeasurementKey: measurementKey,
+              subtitleSchemaKey: measuredSchemaKey,
+            },
+          }
+        : node);
+    });
+  }, [setNodes]);
+
   // Convert Y.js-backed entities to React Flow nodes
   useEffect(() => {
     setNodes((currentNodes) => {
@@ -607,6 +674,10 @@ function FlowContent({ teamSlug, onLogout }) {
         const position = hasStoredPosition
           ? { x: entity.position_x, y: entity.position_y }
           : (existingNode ? existingNode.position : { x: 0, y: 0 });
+        const subtitleMeasurementRequestKey = getSubtitleMeasurementRequestKey(
+          subtitleSchemaKey,
+          subtitleMeasurementKeysById.get(nodeId) ?? '[]',
+        );
 
         if (mappingLog) {
           mappingLog.push({
@@ -629,7 +700,11 @@ function FlowContent({ teamSlug, onLogout }) {
           type: 'custom',
           position,
           selected: existingNode?.selected ?? false,
+          // Keep the last footprint visible while subtitle content is waiting
+          // for React Flow's ResizeObserver/updateNodeInternals measurement.
+          measured: existingNode?.measured,
           data: {
+            ...existingNode?.data,
             label: entity.label ?? 'Untitled',
             background: style.bg_color,
             color: '#333',
@@ -644,6 +719,8 @@ function FlowContent({ teamSlug, onLogout }) {
             whiteSpace: 'pre-wrap',
             boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
             isUnfinished: isNodeUnfinished(entity, schema),
+            onSubtitleMeasured: markSubtitleMeasurementFresh,
+            subtitleMeasurementRequestKey,
           },
         };
       });
@@ -659,7 +736,7 @@ function FlowContent({ teamSlug, onLogout }) {
 
       return nextNodes;
     });
-  }, [getEntityStyle, schema, setNodes, visibleEntities, ydoc]);
+  }, [getEntityStyle, markSubtitleMeasurementFresh, schema, setNodes, subtitleMeasurementKeysById, subtitleSchemaKey, visibleEntities, ydoc]);
 
   // Derive rendered edges directly from Y.js/Jotai-backed relationships and current node positions
   const edges = useMemo(() => {
@@ -676,12 +753,7 @@ function FlowContent({ teamSlug, onLogout }) {
         return [];
       }
 
-      const { sourceHandle, targetHandle } = getEdgeHandles(
-        sourceNode.position.x,
-        sourceNode.position.y,
-        targetNode.position.x,
-        targetNode.position.y,
-      );
+      const { sourceHandle, targetHandle } = getEdgeHandles(sourceNode, targetNode);
 
       const sourceDistance = distances?.get(edge.source) ?? Infinity;
       const targetDistance = distances?.get(edge.target) ?? Infinity;
@@ -1003,7 +1075,26 @@ function FlowContent({ teamSlug, onLogout }) {
           }
         }
         
-        const updatedNodes = applyNodeChanges(filteredChanges, nodesSnapshot);
+        let updatedNodes = applyNodeChanges(filteredChanges, nodesSnapshot);
+        const measuredNodeIds = new Set(
+          changes.filter((change) => change.type === 'dimensions').map((change) => String(change.id)),
+        );
+        if (measuredNodeIds.size > 0) {
+          updatedNodes = updatedNodes.map((node) => {
+            const nodeId = String(node.id);
+            if (!measuredNodeIds.has(nodeId)) return node;
+            return {
+              ...node,
+              data: {
+                ...node.data,
+                // Freshness advances only after React Flow reports the new DOM
+                // dimensions; the projection above never hides a stale card.
+                subtitleMeasurementKey: subtitleMeasurementKeysById.get(nodeId) ?? '[]',
+                subtitleSchemaKey,
+              },
+            };
+          });
+        }
 
         if (hasPositionChanges) {
           const positionChanges = changes.filter(change => change.type === 'position');
@@ -1024,7 +1115,7 @@ function FlowContent({ teamSlug, onLogout }) {
         return updatedNodes;
       });
     },
-    [draggingNodeId, normalizedGraphEdges, getViewport, setViewport],
+    [draggingNodeId, normalizedGraphEdges, getViewport, setViewport, subtitleMeasurementKeysById, subtitleSchemaKey],
   );
   const onEdgesChange = useCallback((changes) => {
     changes.forEach((change) => {
@@ -1706,6 +1797,12 @@ function FlowContent({ teamSlug, onLogout }) {
 
       return Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0);
     });
+    const allNodesMeasured = !schemaLoading && nodes.length > 0 && nodes.every((node) => (
+      node.data?.subtitleSchemaKey === subtitleSchemaKey
+      && node.data?.subtitleMeasurementKey === subtitleMeasurementKeysById.get(String(node.id))
+      && Number(node.measured?.width) > 0
+      && Number(node.measured?.height) > 0
+    ));
 
     if (
       hasAutoSeededLayoutRunRef.current
@@ -1714,6 +1811,7 @@ function FlowContent({ teamSlug, onLogout }) {
       || isAnimating
       || entities.length === 0
       || nodes.length !== entities.length
+      || !allNodesMeasured
       || hasNonZeroStoredPosition
       || !ydoc
       || typeof window === 'undefined'
@@ -1743,30 +1841,39 @@ function FlowContent({ teamSlug, onLogout }) {
       startedAt: now,
     });
 
+    // Measurements are already current at this point. Start synchronously with
+    // the Y.js claim so a later freshness/render update cannot cancel the only
+    // scheduled run while leaving a permanent `running` claim behind.
     hasAutoSeededLayoutRunRef.current = true;
-    const frameId = window.requestAnimationFrame(() => {
-      handleFcoseLayout({
-        source: 'auto-seeded',
-        // Seeded entities all start at position (0,0). fcose needs randomized
-        // initial positions to break that symmetry — with randomize:false it
-        // cannot separate identical points and collapses every node onto the
-        // y=x diagonal (heavy overlap). There are no meaningful starting
-        // positions to preserve here, so randomizing is strictly better.
-        randomize: true,
-        onComplete: () => {
-          layoutMeta.set(claimKey, {
-            status: 'complete',
-            clientId: ydoc.clientID,
-            completedAt: Date.now(),
-          });
-        },
-      });
+    handleFcoseLayout({
+      source: 'auto-seeded',
+      // Seeded entities all start at position (0,0). fcose needs randomized
+      // initial positions to break that symmetry — with randomize:false it
+      // cannot separate identical points and collapses every node onto the
+      // y=x diagonal (heavy overlap). There are no meaningful starting
+      // positions to preserve here, so randomizing is strictly better.
+      randomize: true,
+      onComplete: () => {
+        layoutMeta.set(claimKey, {
+          status: 'complete',
+          clientId: ydoc.clientID,
+          completedAt: Date.now(),
+        });
+      },
     });
-
-    return () => {
-      window.cancelAnimationFrame(frameId);
-    };
-  }, [entities, handleFcoseLayout, isAnimating, isSeededWorkspace, isSynced, nodes.length, ydoc]);
+    return undefined;
+  }, [
+    entities,
+    handleFcoseLayout,
+    isAnimating,
+    isSeededWorkspace,
+    isSynced,
+    nodes,
+    schemaLoading,
+    subtitleMeasurementKeysById,
+    subtitleSchemaKey,
+    ydoc,
+  ]);
 
   const clearCcn = useCallback(({ clearNodeSelection = true } = {}) => {
     // Keep the reconciliation baselines in lockstep with imperative clears.

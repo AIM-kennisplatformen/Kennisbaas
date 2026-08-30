@@ -96,6 +96,21 @@ export function getAttributesFromSchema(schema, typeName) {
   return conceptType?.attributes || [];
 }
 
+/**
+ * Get the ordered node-card subtitle attributes declared by a concept type.
+ * Missing metadata intentionally means no subtitle, preserving older schemas.
+ */
+export function getSubtitleAttributesFromSchema(schema, typeName) {
+  if (!schema || !typeName) {
+    return [];
+  }
+
+  const conceptType = schema.concept_types?.find((type) => type.type_name === typeName);
+  return Array.isArray(conceptType?.subtitle_attributes)
+    ? conceptType.subtitle_attributes
+    : [];
+}
+
 export function getGraphSubsetFromSchema(schema) {
   const fieldName = schema?.graph_subset_field || null;
   const context = schema?.graph_subset || null;

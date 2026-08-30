@@ -1,5 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { Given, Then, When, UserSession } from '../fixtures/test';
+import { getYjsEntityByLabel } from '../support/yjs-helpers';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const HOCUSPOCUS_HEALTH_URL = process.env.HOCUSPOCUS_HEALTH_URL || 'http://localhost:1235';
@@ -13,6 +14,71 @@ const HOCUSPOCUS_SERVICE_TOKEN = process.env.HOCUSPOCUS_SERVICE_TOKEN || 'dev-ho
  * across a reload even when the underlying Y.js position is unchanged).
  */
 const notedPositionsByUser = new Map<string, Map<string, { x: number; y: number }>>();
+
+type DataTable = { raw(): string[][] };
+
+type NodeGeometry = {
+  nodeHeight: number;
+  cardHeight: number;
+  topHandleOffset: number;
+  bottomHandleOffset: number;
+};
+
+const notedGeometryByPage = new WeakMap<Page, Map<string, NodeGeometry>>();
+
+function parseTableValue(rawValue: string): { remove: boolean; value?: string | number } {
+  if (rawValue === '[missing]') {
+    return { remove: true };
+  }
+  if (rawValue === '[empty]') {
+    return { remove: false, value: '' };
+  }
+  if (/^-?\d+$/.test(rawValue)) {
+    return { remove: false, value: Number(rawValue) };
+  }
+  return { remove: false, value: rawValue };
+}
+
+async function getNodeIdByLabel(page: Page, label: string): Promise<string> {
+  const entity = await getYjsEntityByLabel(page, label);
+  if (!entity?.concept_uuid) {
+    throw new Error(`Node "${label}" was not found in Y.js`);
+  }
+  return String(entity.concept_uuid);
+}
+
+async function readNodeGeometry(page: Page, nodeId: string): Promise<NodeGeometry> {
+  const node = page.locator(`.react-flow__node[data-id="${nodeId}"]`);
+  await expect(node).toBeVisible();
+  return node.evaluate((element) => {
+    const card = element.querySelector<HTMLElement>('[data-testid="node-drag-handle"]');
+    const topHandle = element.querySelector<HTMLElement>('[data-testid="node-source-handle-top"]');
+    const bottomHandle = element.querySelector<HTMLElement>('[data-testid="node-source-handle-bottom"]');
+    if (!card || !topHandle || !bottomHandle) {
+      throw new Error('Node card or source handles were not rendered');
+    }
+
+    const viewport = document.querySelector<HTMLElement>('.react-flow__viewport');
+    const transform = viewport ? getComputedStyle(viewport).transform : 'none';
+    const zoom = transform === 'none' ? 1 : Math.abs(new DOMMatrixReadOnly(transform).a);
+    if (!Number.isFinite(zoom) || zoom <= 0) {
+      throw new Error(`Invalid React Flow viewport zoom: ${zoom}`);
+    }
+
+    const nodeRect = element.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    const topRect = topHandle.getBoundingClientRect();
+    const bottomRect = bottomHandle.getBoundingClientRect();
+    const topHandleCenter = topRect.top + topRect.height / 2;
+    const bottomHandleCenter = bottomRect.top + bottomRect.height / 2;
+    return {
+      nodeHeight: nodeRect.height / zoom,
+      cardHeight: cardRect.height / zoom,
+      topHandleOffset: (topHandleCenter - cardRect.top) / zoom,
+      bottomHandleOffset: (bottomHandleCenter - cardRect.bottom) / zoom,
+    };
+  });
+}
 
 function getNamedSession(userSessions: Map<string, UserSession>, userName: string): UserSession {
   const session = userSessions.get(userName);
@@ -63,6 +129,147 @@ Given(
   '{string} is viewing a newly seeded music knowledgebase',
   async ({ createUserSession }, userName: string) => {
     await createUserSession(userName, 'fresh-layout');
+  },
+);
+
+When(
+  '{string} sets these attributes on node {string}:',
+  async ({ userSessions }, userName: string, nodeLabel: string, dataTable: DataTable) => {
+    const session = getNamedSession(userSessions, userName);
+    const nodeId = await getNodeIdByLabel(session.page, nodeLabel);
+    const updates = dataTable.raw().map(([fieldName, rawValue]) => ({
+      fieldName,
+      ...parseTableValue(rawValue),
+    }));
+
+    await session.page.evaluate(
+      ({ id, attributeUpdates }) => {
+        // @ts-expect-error - window.ydoc is exposed by the app
+        const entitiesMap = window.ydoc.getMap('entities');
+        const current = entitiesMap.get(id);
+        const plain = typeof current?.toJSON === 'function' ? current.toJSON() : current;
+        if (!plain) {
+          throw new Error(`Y.js entity "${id}" was not found`);
+        }
+
+        const next = { ...plain };
+        for (const update of attributeUpdates) {
+          if (update.remove) {
+            delete next[update.fieldName];
+          } else {
+            next[update.fieldName] = update.value;
+          }
+        }
+        entitiesMap.set(id, next);
+      },
+      { id: nodeId, attributeUpdates: updates },
+    );
+  },
+);
+
+When(
+  '{string} notes the rendered geometry of node {string}',
+  async ({ userSessions }, userName: string, nodeLabel: string) => {
+    const session = getNamedSession(userSessions, userName);
+    const nodeId = await getNodeIdByLabel(session.page, nodeLabel);
+    let geometries = notedGeometryByPage.get(session.page);
+    if (!geometries) {
+      geometries = new Map();
+      notedGeometryByPage.set(session.page, geometries);
+    }
+    geometries.set(nodeLabel, await readNodeGeometry(session.page, nodeId));
+  },
+);
+
+Then(
+  '{string} should see no subtitle lines on node {string}',
+  async ({ userSessions }, userName: string, nodeLabel: string) => {
+    const session = getNamedSession(userSessions, userName);
+    const nodeId = await getNodeIdByLabel(session.page, nodeLabel);
+    await expect(
+      session.page.locator(`.react-flow__node[data-id="${nodeId}"]`).getByTestId('node-subtitle-line'),
+    ).toHaveCount(0);
+  },
+);
+
+Then(
+  '{string} should see these subtitle lines on node {string}:',
+  async ({ userSessions }, userName: string, nodeLabel: string, dataTable: DataTable) => {
+    const session = getNamedSession(userSessions, userName);
+    const nodeId = await getNodeIdByLabel(session.page, nodeLabel);
+    const expectedLines = dataTable.raw().flat();
+    const lines = session.page
+      .locator(`.react-flow__node[data-id="${nodeId}"]`)
+      .getByTestId('node-subtitle-line');
+    await expect(lines).toHaveText(expectedLines, { timeout: 2_000 });
+    await expect(lines).toHaveCount(expectedLines.length);
+    for (let index = 0; index < expectedLines.length; index += 1) {
+      await expect(lines.nth(index), `Subtitle line ${index + 1} should be visible`).toBeVisible({ timeout: 2_000 });
+    }
+  },
+);
+
+Then(
+  '{string} should see a visually distinct title above the subtitle lines on node {string}',
+  async ({ userSessions }, userName: string, nodeLabel: string) => {
+    const session = getNamedSession(userSessions, userName);
+    const nodeId = await getNodeIdByLabel(session.page, nodeLabel);
+    const node = session.page.locator(`.react-flow__node[data-id="${nodeId}"]`);
+    const title = node.getByTestId('node-title');
+    const firstSubtitle = node.getByTestId('node-subtitle-line').first();
+
+    await expect(title).toBeVisible();
+    await expect(firstSubtitle).toBeVisible();
+    const hierarchy = await node.evaluate((element) => {
+      const titleElement = element.querySelector<HTMLElement>('[data-testid="node-title"]');
+      const subtitleElement = element.querySelector<HTMLElement>('[data-testid="node-subtitle-line"]');
+      if (!titleElement || !subtitleElement) return null;
+      const titleStyle = getComputedStyle(titleElement);
+      const subtitleStyle = getComputedStyle(subtitleElement);
+      return {
+        titleComesFirst: Boolean(
+          titleElement.compareDocumentPosition(subtitleElement) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+        titleFontSize: Number.parseFloat(titleStyle.fontSize),
+        subtitleFontSize: Number.parseFloat(subtitleStyle.fontSize),
+        titleFontWeight: Number(titleStyle.fontWeight),
+        subtitleFontWeight: Number(subtitleStyle.fontWeight),
+      };
+    });
+
+    expect(hierarchy).not.toBeNull();
+    expect(hierarchy!.titleComesFirst).toBe(true);
+    expect(hierarchy!.titleFontSize).toBeGreaterThan(hierarchy!.subtitleFontSize);
+    expect(hierarchy!.titleFontWeight).toBeGreaterThan(hierarchy!.subtitleFontWeight);
+  },
+);
+
+Then(
+  '{string} should see node {string} remeasured around its subtitle lines',
+  async ({ userSessions }, userName: string, nodeLabel: string) => {
+    const session = getNamedSession(userSessions, userName);
+    const initial = notedGeometryByPage.get(session.page)?.get(nodeLabel);
+    if (!initial) {
+      throw new Error(`No rendered geometry was noted for node "${nodeLabel}"`);
+    }
+    const nodeId = await getNodeIdByLabel(session.page, nodeLabel);
+
+    await expect.poll(
+      async () => (await readNodeGeometry(session.page, nodeId)).nodeHeight,
+      { timeout: 10_000, message: 'React Flow node height did not grow after subtitles rendered' },
+    ).toBeGreaterThan(initial.nodeHeight + 1);
+    await expect.poll(
+      async () => (await readNodeGeometry(session.page, nodeId)).cardHeight,
+      { timeout: 10_000, message: 'Rendered card height did not grow after subtitles rendered' },
+    ).toBeGreaterThan(initial.cardHeight + 1);
+    await expect.poll(
+      async () => Math.abs((await readNodeGeometry(session.page, nodeId)).topHandleOffset),
+      { timeout: 10_000, message: 'Top source handle did not align with the resized card boundary' },
+    ).toBeLessThanOrEqual(2);
+    await expect.poll(
+      async () => Math.abs((await readNodeGeometry(session.page, nodeId)).bottomHandleOffset),
+      { timeout: 10_000, message: 'Bottom source handle did not align with the resized card boundary' },
+    ).toBeLessThanOrEqual(2);
   },
 );
 

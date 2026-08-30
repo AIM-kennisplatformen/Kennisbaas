@@ -42,7 +42,7 @@ function reactFlowToCytoscape(nodes, edges, includeNodeSize = false) {
         return undefined;
       };
       const width = firstFinite(node.measured?.width, node.width, node.data?.width) ?? 200;
-      const height = firstFinite(node.measured?.height, node.height) ?? 120;
+      const height = firstFinite(node.measured?.height, node.height, node.data?.height) ?? 120;
 
       nodeData.width = width;
       nodeData.height = height;

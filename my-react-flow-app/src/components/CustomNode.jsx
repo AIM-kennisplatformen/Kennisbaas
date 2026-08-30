@@ -1,5 +1,5 @@
 import { memo, useState, useRef, useEffect, useCallback } from 'react';
-import { Handle, Position } from '@xyflow/react';
+import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react';
 import { useAtomValue } from 'jotai';
 import { entityAtomFamily } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished } from '../utils/nodeValidation';
@@ -22,9 +22,36 @@ const handleBaseClass =
 const sourceHandleClass = `${handleBaseClass} !bg-sky-400/70 hover:!bg-sky-400 hover:!shadow-[0_0_10px_rgba(56,189,248,0.6)]`;
 const targetHandleClass = `${handleBaseClass} !bg-violet-400/70 hover:!bg-violet-400 hover:!shadow-[0_0_10px_rgba(167,139,250,0.6)]`;
 
+function formatSubtitleValue(value) {
+  if (value == null) {
+    return '';
+  }
+  if (Array.isArray(value)) {
+    return value
+      .map(formatSubtitleValue)
+      .filter(Boolean)
+      .join(', ');
+  }
+  if (typeof value === 'string') {
+    return value.trim();
+  }
+  return String(value);
+}
+
+function getSubtitleLines(entity, attributeNames) {
+  if (!entity || !Array.isArray(attributeNames)) {
+    return [];
+  }
+  return attributeNames.flatMap((attributeName) => {
+    const value = formatSubtitleValue(entity[attributeName]);
+    return value ? [{ attributeName, value }] : [];
+  });
+}
+
 export const CustomNode = memo(function CustomNode({ id, data, selected }) {
   const { updateEntityField } = useYjs();
-  const { schema } = useSchemaDiscovery();
+  const { schema, getSubtitleAttributes } = useSchemaDiscovery();
+  const updateNodeInternals = useUpdateNodeInternals();
   const entity = useAtomValue(entityAtomFamily(String(id)));
 
   const [isEditing, setIsEditing] = useState(false);
@@ -54,6 +81,28 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
   const entityTitle = entity?.label ?? data.label ?? 'Untitled';
   const title = isEditing ? editValue : entityTitle;
   const unfinished = isNodeUnfinished(entity, schema);
+  const subtitleLines = getSubtitleLines(entity, getSubtitleAttributes(entityType));
+  const subtitleSignature = JSON.stringify(subtitleLines);
+  const subtitleMeasurementRequestKey = data.subtitleMeasurementRequestKey ?? subtitleSignature;
+
+  // Subtitle values and schema metadata arrive outside React Flow's node
+  // measurement cycle. Refresh after the DOM changes so both dimensions and
+  // the four handle positions reflect the current rendered content.
+  useEffect(() => {
+    let completionFrameId;
+    const measurementFrameId = requestAnimationFrame(() => {
+      updateNodeInternals(String(id));
+      // A second frame ensures React Flow has consumed the forced DOM
+      // measurement before App marks this schema/value request as fresh.
+      completionFrameId = requestAnimationFrame(() => {
+        data.onSubtitleMeasured?.(String(id), subtitleMeasurementRequestKey);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(measurementFrameId);
+      if (completionFrameId != null) cancelAnimationFrame(completionFrameId);
+    };
+  }, [data.onSubtitleMeasured, id, subtitleMeasurementRequestKey, updateNodeInternals]);
 
   // Sync remote Y.js changes into local edit value while editing
   // (so collaborator edits appear in the input)
@@ -210,9 +259,21 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
       role="group"
       aria-label={`${formatTypeName(entityType)}: ${title}`}
     >
-      <Handle type="source" position={Position.Top} id="top" className={sourceHandleClass} />
+      <Handle
+        type="source"
+        position={Position.Top}
+        id="top"
+        data-testid="node-source-handle-top"
+        className={sourceHandleClass}
+      />
       <Handle type="source" position={Position.Right} id="right" className={sourceHandleClass} />
-      <Handle type="source" position={Position.Bottom} id="bottom" className={sourceHandleClass} />
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        id="bottom"
+        data-testid="node-source-handle-bottom"
+        className={sourceHandleClass}
+      />
       <Handle type="source" position={Position.Left} id="left" className={sourceHandleClass} />
 
       <Handle type="target" position={Position.Top} id="target-top" className={targetHandleClass} />
@@ -268,7 +329,7 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
           </span>
         </div>
 
-        <div className="flex min-h-[48px] items-center justify-center px-3 pb-2.5 pt-1.5">
+        <div className="flex min-h-[48px] flex-col items-center justify-center px-3 pb-2.5 pt-1.5">
           {isEditing ? (
             <input
               ref={inputRef}
@@ -287,6 +348,7 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
             <Tooltip>
               <TooltipTrigger asChild>
                 <p
+                  data-testid="node-title"
                   ref={titleRef}
                   className={`w-full text-center text-[13px] font-semibold leading-snug tracking-[-0.015em] line-clamp-2 ${isDistant ? 'text-muted-foreground' : 'text-foreground'}`}
                   style={fontStyle}
@@ -300,12 +362,27 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
             </Tooltip>
           ) : (
             <p
+              data-testid="node-title"
               ref={titleRef}
               className={`w-full text-center text-[13px] font-semibold leading-snug tracking-[-0.015em] line-clamp-2 ${isDistant ? 'text-muted-foreground' : 'text-foreground'}`}
               style={fontStyle}
             >
               {title}
             </p>
+          )}
+          {subtitleLines.length > 0 && (
+            <div data-testid="node-subtitle" className="mt-1.5 w-full space-y-0.5 text-center">
+              {subtitleLines.map(({ attributeName, value }) => (
+                <p
+                  key={attributeName}
+                  data-testid="node-subtitle-line"
+                  data-subtitle-attribute={attributeName}
+                  className={`text-[11px] font-normal leading-snug ${isDistant ? 'text-muted-foreground/80' : 'text-muted-foreground'}`}
+                >
+                  {value}
+                </p>
+              ))}
+            </div>
           )}
         </div>
       </div>

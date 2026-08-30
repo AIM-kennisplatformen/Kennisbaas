@@ -3,30 +3,40 @@ import { useReactFlow } from '@xyflow/react';
 import { applyAvsdfLayout, applyColaLayout, applyFcoseLayout } from '../utils/cytoscapeLayout';
 import { useYjs } from '../contexts/YjsContext';
 
+function positiveDimension(...values) {
+  for (const value of values) {
+    const dimension = Number(value);
+    if (Number.isFinite(dimension) && dimension > 0) return dimension;
+  }
+  return 1;
+}
+
 /**
- * Calculate the viewport needed to fit all nodes with given positions
- * @param {Array} positions - Array of {x, y} positions
+ * Calculate the viewport needed to fit nodes at their target positions using
+ * each node's current measured footprint.
+ * @param {Array} nodes - React Flow nodes carrying measured dimensions
+ * @param {Array} positions - Array of target {x, y} top-left positions
  * @param {number} viewportWidth - Width of the viewport container
  * @param {number} viewportHeight - Height of the viewport container
  * @param {number} padding - Padding around the nodes (as a fraction, e.g., 0.1 = 10%)
- * @param {number} nodeWidth - Width of each node
- * @param {number} nodeHeight - Height of each node
  * @returns {Object} - { x, y, zoom } viewport settings
  */
-function calculateFitViewport(positions, viewportWidth, viewportHeight, padding = 0.1, nodeWidth = 160, nodeHeight = 80) {
+function calculateFitViewport(nodes, positions, viewportWidth, viewportHeight, padding = 0.1) {
   if (!positions || positions.length === 0) {
     return { x: 0, y: 0, zoom: 1 };
   }
 
-  // Calculate bounding box of all node positions
+  // Calculate bounds from the same per-node dimensions supplied to layout.
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  positions.forEach(pos => {
-    if (pos) {
-      minX = Math.min(minX, pos.x);
-      minY = Math.min(minY, pos.y);
-      maxX = Math.max(maxX, pos.x + nodeWidth);
-      maxY = Math.max(maxY, pos.y + nodeHeight);
-    }
+  positions.forEach((position, index) => {
+    if (!position) return;
+    const node = nodes[index];
+    const width = positiveDimension(node?.measured?.width, node?.width, node?.data?.width, 160);
+    const height = positiveDimension(node?.measured?.height, node?.height, node?.data?.height, 80);
+    minX = Math.min(minX, position.x);
+    minY = Math.min(minY, position.y);
+    maxX = Math.max(maxX, position.x + width);
+    maxY = Math.max(maxY, position.y + height);
   });
 
   // Add padding
@@ -91,7 +101,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     const initialViewport = getViewport();
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
+    const targetViewport = calculateFitViewport(nodes, targetPositions, viewportWidth, viewportHeight, 0.1);
     
     const duration = 1000; // Animation duration in milliseconds
     const startTime = Date.now();
@@ -184,7 +194,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     const initialViewport = getViewport();
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
+    const targetViewport = calculateFitViewport(nodes, targetPositions, viewportWidth, viewportHeight, 0.1);
     
     const duration = 1000; // Animation duration in milliseconds
     const startTime = Date.now();
@@ -282,7 +292,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     const initialViewport = getViewport();
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
+    const targetViewport = calculateFitViewport(nodes, targetPositions, viewportWidth, viewportHeight, 0.1);
     
     const duration = 1000; // Animation duration in milliseconds
     const startTime = Date.now();
@@ -403,7 +413,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     const initialViewport = getViewport();
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const targetViewport = calculateFitViewport(targetPositions, viewportWidth, viewportHeight, 0.1);
+    const targetViewport = calculateFitViewport(nodes, targetPositions, viewportWidth, viewportHeight, 0.1);
     
     const duration = 1000; // Animation duration in milliseconds
     const startTime = Date.now();

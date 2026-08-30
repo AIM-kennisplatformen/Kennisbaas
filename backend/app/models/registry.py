@@ -170,7 +170,14 @@ def _ensure_subset_cardinality(db, definition: SchemaDefinition) -> None:
 
 # Fields that are internal metadata and should be excluded from attribute introspection.
 _INTROSPECTION_SKIP_FIELDS = frozenset(
-    {"flags", "display_meta", "form_attributes", "needed_attributes", "wiki_template"}
+    {
+        "flags",
+        "display_meta",
+        "form_attributes",
+        "needed_attributes",
+        "subtitle_attributes",
+        "wiki_template",
+    }
 )
 
 
@@ -184,6 +191,7 @@ def introspect_concept_type(cls):
             "display": {"icon": "👤", "color": "#4CAF50", "bg_color": "#E8F5E9"},
             "form_attributes": ["birth_year", "birth_place", ...],
             "needed_attributes": ["birth_year", "birth_place"],
+            "subtitle_attributes": ["release_year", "album"],
             "attributes": [
                 {"name": "birth_year", "value_type": "integer", "required": false},
                 ...
@@ -236,7 +244,7 @@ def introspect_concept_type(cls):
         "attributes": attrs,
     }
 
-    # Include form_attributes and needed_attributes if declared on the class.
+    # Include ordered UI metadata only when declared on the class.
     form_attrs = getattr(cls, "form_attributes", None)
     if isinstance(form_attrs, (list, tuple)):
         result["form_attributes"] = list(form_attrs)
@@ -244,6 +252,13 @@ def introspect_concept_type(cls):
     needed_attrs = getattr(cls, "needed_attributes", None)
     if needed_attrs and isinstance(needed_attrs, (list, tuple)):
         result["needed_attributes"] = list(needed_attrs)
+
+    # Ordered domain attributes rendered as node subtitle lines. Omit the key
+    # when a type does not declare this metadata so older schema descriptors
+    # retain their existing shape and frontend behavior.
+    subtitle_attrs = getattr(cls, "subtitle_attributes", None)
+    if isinstance(subtitle_attrs, (list, tuple)):
+        result["subtitle_attributes"] = list(subtitle_attrs)
 
     # Markdown template used to prefill a node's wiki content on creation.
     # Always emitted (empty string when the type declares no template).

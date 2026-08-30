@@ -7,6 +7,7 @@ import {
   getGraphSubsetFromSchema,
   getNeededAttributesFromSchema,
   getStyleFromSchema,
+  getSubtitleAttributesFromSchema,
   getWikiTemplateFromSchema,
   schemaLoadableAtom,
 } from '../store/schemaAtom';
@@ -46,6 +47,10 @@ export function useSchemaDiscovery() {
     return getNeededAttributesFromSchema(schema, typeName);
   }, [schema]);
 
+  const getSubtitleAttributes = useCallback((typeName) => {
+    return getSubtitleAttributesFromSchema(schema, typeName);
+  }, [schema]);
+
   const getWikiTemplate = useCallback((typeName) => {
     return getWikiTemplateFromSchema(schema, typeName);
   }, [schema]);
@@ -62,7 +67,21 @@ export function useSchemaDiscovery() {
     getBaseAttributes,
     getFormAttributes,
     getNeededAttributes,
+    getSubtitleAttributes,
     getWikiTemplate,
     graphSubset,
-  }), [error, getAvailableTypes, getBaseAttributes, getEntityStyle, getFormAttributes, getNeededAttributes, getWikiTemplate, getSchemaForType, graphSubset, loading, schema]);
+  }), [
+    error,
+    getAvailableTypes,
+    getBaseAttributes,
+    getEntityStyle,
+    getFormAttributes,
+    getNeededAttributes,
+    getSchemaForType,
+    getSubtitleAttributes,
+    getWikiTemplate,
+    graphSubset,
+    loading,
+    schema,
+  ]);
 }
