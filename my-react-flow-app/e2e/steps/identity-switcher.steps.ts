@@ -130,6 +130,29 @@ When('I open the knowledgebase switcher via the team label', async ({ page }) =>
   await expect(page.getByTestId('identity-switch-popover')).toBeVisible();
 });
 
+Then('the switcher should not show a redundant title', async ({ page }) => {
+  await expect(page.getByTestId('identity-switch-popover').getByText('Switch knowledge base', { exact: true })).toHaveCount(0);
+});
+
+Then('the switcher should show Knowledge base and Team table columns', async ({ page }) => {
+  const table = page.getByRole('table', { name: 'Knowledge base and team choices' });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole('columnheader')).toHaveText(['Knowledge base', 'Team']);
+});
+
+Then('the current switcher row should match the identity panel', async ({ page }) => {
+  const currentRow = page.getByRole('row', { name: /Current selection/ });
+  await expect(currentRow).toHaveCount(1);
+  const [panelKb, panelTeam, rowKb, rowTeam] = await Promise.all([
+    page.getByTestId('identity-kb-name').locator('span').last().textContent(),
+    page.getByTestId('identity-team-name').locator('span').last().textContent(),
+    currentRow.getByTestId('identity-switch-option-kb').textContent(),
+    currentRow.getByTestId('identity-switch-option-team').textContent(),
+  ]);
+  expect(rowKb?.trim()).toBe(panelKb?.trim());
+  expect(rowTeam?.trim()).toBe(panelTeam?.trim());
+});
+
 // ── Close (the "open" phrasing is already owned by
 // knowledgebase-switching.steps.ts; steps are global/unique per e2e/README.md,
 // so it is reused here rather than redefined) ───────────────────────────────

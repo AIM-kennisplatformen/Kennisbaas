@@ -197,44 +197,60 @@ function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
   }
 
   return (
-    <div data-testid="identity-switch-list" className="flex max-h-80 flex-col gap-3 overflow-y-auto">
+    <div data-testid="identity-switch-list" className="max-h-80 overflow-y-auto">
       {refreshError ? (
-        <p data-testid="identity-switch-refresh-error" className="text-xs text-amber-600">
+        <p data-testid="identity-switch-refresh-error" className="px-2 pb-2 text-xs text-amber-600">
           Could not refresh your knowledgebases. Showing the last known list.
         </p>
       ) : null}
-      {knowledgebaseGroups.map(({ kb, teams }) => (
-        <section key={kb.kb_id || kb.slug} data-testid={`identity-switch-kb-group-${kb.slug}`}>
-          <div className="mb-1 flex items-baseline justify-between gap-2 px-2">
-            <h3 className="truncate text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-              {kb.name}
-            </h3>
-            <span className="shrink-0 text-[10px] text-slate-400">{kb.schema_name}</span>
-          </div>
-          <ul className="m-0 list-none p-0">
+      <table aria-label="Knowledge base and team choices" className="w-full table-fixed border-separate border-spacing-0">
+        <thead>
+          <tr className="border-b border-slate-200">
+            <th scope="col" className="w-1/2 px-2 pb-1.5 text-left text-[8px] font-medium uppercase tracking-wide text-slate-400">
+              Knowledge base
+            </th>
+            <th scope="col" className="w-1/2 px-2 pb-1.5 text-left text-[8px] font-medium uppercase tracking-wide text-slate-400">
+              Team
+            </th>
+          </tr>
+        </thead>
+        {knowledgebaseGroups.map(({ kb, teams }) => (
+          <tbody key={kb.kb_id || kb.slug} data-testid={`identity-switch-kb-group-${kb.slug}`}>
             {teams.map((team) => {
-              const isCurrent = kb.slug === currentKbSlug && team.team_id === currentTeamId;
+              const isCurrent = kb.slug === currentKbSlug
+                && (team.admin_context ? !currentTeamId : team.team_id === currentTeamId);
+              const rowLabel = isCurrent
+                ? `Current selection: ${kb.name}, ${team.team_name}`
+                : `${kb.name}, ${team.team_name}`;
               return (
-                <li key={`${team.team_id}:${kb.kb_id}`}>
-                  <button
-                    type="button"
-                    data-testid={`identity-switch-option-${team.team_id}-${kb.slug}`}
-                    disabled={busy}
-                    onClick={() => choose(team, kb)}
-                    className={[
-                      'flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm',
-                      'hover:bg-slate-100 disabled:opacity-60',
-                      isCurrent ? 'bg-slate-100 font-semibold' : '',
-                    ].join(' ').trim()}
-                  >
-                    <span className="truncate">{team.team_name}</span>
-                  </button>
-                </li>
+                <tr key={`${team.team_id}:${kb.kb_id}`} aria-label={rowLabel}>
+                  <td colSpan={2} className="p-0">
+                    <button
+                      type="button"
+                      data-testid={`identity-switch-option-${team.team_id}-${kb.slug}`}
+                      disabled={busy}
+                      aria-current={isCurrent ? 'true' : undefined}
+                      onClick={() => choose(team, kb)}
+                      className={[
+                        'grid w-full grid-cols-2 items-center rounded-md px-2 py-1.5 text-left',
+                        'hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-60',
+                        isCurrent ? 'bg-slate-100' : '',
+                      ].join(' ').trim()}
+                    >
+                      <span data-testid="identity-switch-option-kb" className="truncate pr-2 text-[11px] font-semibold text-slate-800">
+                        {kb.name}
+                      </span>
+                      <span data-testid="identity-switch-option-team" className="truncate px-2 text-[11px] font-semibold text-slate-800">
+                        {team.team_name}
+                      </span>
+                    </button>
+                  </td>
+                </tr>
               );
             })}
-          </ul>
-        </section>
-      ))}
+          </tbody>
+        ))}
+      </table>
     </div>
   );
 }
@@ -335,8 +351,12 @@ export function IdentityPanel({
             </button>
           </PopoverTrigger>
         </div>
-        <PopoverContent align="end" sideOffset={10} className="w-80" data-testid="identity-switch-popover">
-          <div className="mb-2 text-sm font-semibold text-slate-800">Switch knowledge base</div>
+        <PopoverContent
+          align="end"
+          sideOffset={10}
+          className="w-96 max-w-[calc(100vw-2rem)] p-2"
+          data-testid="identity-switch-popover"
+        >
           <SwitchList
             currentKbSlug={currentKbSlug}
             currentTeamId={currentTeamId}

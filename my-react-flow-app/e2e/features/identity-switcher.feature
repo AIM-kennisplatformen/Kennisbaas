@@ -39,6 +39,14 @@ Feature: Unified knowledgebase/team switcher trigger and cached menu (issue #98)
     When I open the knowledgebase switcher via the team label
     Then the knowledgebase choices should load promptly
 
+  Scenario: The switcher menu mirrors the knowledge base and team panel as a table
+    Given I am authenticated and authorized for a unique music knowledgebase
+    And the graph is visible
+    When I open the knowledgebase switcher via the team label
+    Then the switcher should not show a redundant title
+    And the switcher should show Knowledge base and Team table columns
+    And the current switcher row should match the identity panel
+
   # AC: after one successful load, reopening shows cached content on the first
   # frame, and opening always starts a background refresh.
   Scenario: Reopening the switcher shows cached knowledgebases before the refresh resolves
