@@ -309,6 +309,19 @@ class GraphService:
         logger.info("GraphService.get_all_concepts: returning %d concepts", len(concepts))
         return concepts
 
+    def has_any_concept(self) -> bool:
+        """Cheap existence check: does this graph have at least one concept?
+
+        Unlike ``get_all_concepts()``/``get_full_graph()``, this issues a
+        single polymorphic TypeQL count query (``match $x isa concept;
+        reduce $count = count($x);``) with no attribute fetching, so it stays
+        cheap regardless of graph size. Used by the startup-status probe that
+        Hocuspocus polls before every connect — it must not deserialize the
+        full graph (see ``get_internal_kb_startup_status``).
+        """
+
+        return Concept.manager(self._conn).count() > 0
+
     def _normalize_subset_response(self, concept: dict[str, Any]) -> dict[str, Any]:
         """Return the subset field as a list, including legacy scalar data."""
 

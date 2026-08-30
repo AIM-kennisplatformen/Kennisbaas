@@ -23,7 +23,7 @@ function buildStartupStatusUrl(kbSlug) {
   return `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(kbSlug)}/startup-status`;
 }
 
-function graphFingerprint(graph) {
+export function graphFingerprint(graph) {
   return JSON.stringify({
     concepts: Array.isArray(graph?.concepts) ? graph.concepts : [],
     arrows: Array.isArray(graph?.arrows) ? graph.arrows : [],

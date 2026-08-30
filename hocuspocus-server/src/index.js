@@ -11,6 +11,7 @@ import {
   fetchGraphFromBackend,
   inspectGraphBackend,
   fetchTeamConceptTemplates,
+  graphFingerprint,
   graphHasData,
   getTeamSlug,
   makeTemplateResolver,
@@ -353,11 +354,11 @@ const healthServer = http.createServer(async (request, response) => {
         ? authorization.slice('Bearer '.length)
         : '';
       await verifyTokenWithBackend(token, documentName);
-      await inspectGraphBackend(teamSlug);
+      const backendStatus = await inspectGraphBackend(teamSlug);
       writeJson(response, 200, {
         status: 'ok',
         documentName,
-        loadState: 'unknown',
+        loadState: backendStatus?.has_graph_data ? 'loaded' : 'missing',
       });
     } catch (error) {
       console.error(`[STARTUP] Failed to inspect graph state for ${documentName}: ${error.message}`);
@@ -405,16 +406,36 @@ const healthServer = http.createServer(async (request, response) => {
       return;
     }
     try {
-      const graph = extractGraphFromYDoc(doc);
-      const entityCount = graph.concepts.length;
-      const entityIds = doc.getArray('entityIds').length;
-      await persistGraphToBackend(teamSlug, graph);
+      // Serialize against the extension's own debounced onStoreDocument
+      // persistence chain (`doc.__storePromise`). Without this, a manual
+      // flush issued right after a client-side write (e.g. the auto-seeded
+      // layout's position sync) can race the debounced auto-store: both
+      // read-modify-persist the SAME TypeDB database concurrently, and
+      // TypeDB rejects the loser's commit with an isolation conflict
+      // ("[STC2] ... Transaction deletes data a concurrent commit
+      // requires"). Chaining onto `__storePromise` — and replacing it with
+      // our own persist so a subsequent debounced store waits for THIS
+      // flush in turn — keeps every persist to this document's database
+      // strictly sequential, matching onStoreDocument's own chaining
+      // pattern (typedb-sync.js).
+      const previousStore = doc.__storePromise ?? Promise.resolve();
+      const flushPromise = previousStore.catch(() => undefined).then(async () => {
+        const graph = extractGraphFromYDoc(doc);
+        const entityCount = graph.concepts.length;
+        const entityIds = doc.getArray('entityIds').length;
+        await persistGraphToBackend(teamSlug, graph);
+        doc.__lastPersistedGraphFingerprint = graphFingerprint(graph);
+        return { entityCount, arrowCount: graph.arrows.length, entityIds };
+      });
+      doc.__storePromise = flushPromise;
+
+      const { entityCount, arrowCount, entityIds } = await flushPromise;
       const elapsed = Date.now() - startWait;
-      console.log(`[FLUSH] Persisted structured graph (${entityCount} entities, ${graph.arrows.length} edges) for ${docName} (waited ${elapsed}ms)`);
+      console.log(`[FLUSH] Persisted structured graph (${entityCount} entities, ${arrowCount} edges) for ${docName} (waited ${elapsed}ms)`);
       writeJson(response, 200, {
         status: 'ok',
         entities: entityCount,
-        arrows: graph.arrows.length,
+        arrows: arrowCount,
         entityIds,
         waitedMs: elapsed,
       });

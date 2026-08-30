@@ -524,10 +524,16 @@ async def get_internal_kb_startup_status(
     kb_slug: str,
     _service: None = Depends(require_hocuspocus_service),
 ):
-    """Confirm that the KB registry and backing database are reachable.
+    """Confirm that the KB registry and backing database are reachable, and
+    report whether the graph already has data.
 
     The collaboration status probe must not deserialize the full graph. Large
     knowledgebases are loaded by Hocuspocus only after the WebSocket connects.
+    Instead of ``GraphService.get_all_concepts()`` (which fetches every
+    attribute of every concept), ``has_any_concept()`` runs a single
+    polymorphic TypeQL count query with no attribute fetching — cheap
+    regardless of graph size, and cheap even when the database does not exist
+    yet (no database → treated as "no data" without opening one).
     """
 
     kb = await run_in_threadpool(knowledgebase_service.get_kb_by_slug, kb_slug)
@@ -538,7 +544,23 @@ async def get_internal_kb_startup_status(
         )
     db_name = typedb_service.config.database_name(kb.slug)
     exists = await run_in_threadpool(typedb_service.database_exists, db_name)
-    return {"status": "ok", "has_graph_database": exists}
+
+    has_data = False
+    if exists:
+        address = f"{typedb_service.config.host}:{typedb_service.config.port}"
+
+        def _check_has_data() -> bool:
+            with Database(address=address, database=db_name) as db:
+                register_schema(db, kb.schema_name)
+                return GraphService(db, kb.schema_name).has_any_concept()
+
+        has_data = await run_in_threadpool(_check_has_data)
+
+    return {
+        "status": "ok",
+        "has_graph_database": exists,
+        "has_graph_data": has_data,
+    }
 
 
 @router.post("/internal/knowledgebases/{kb_slug}/graph")
