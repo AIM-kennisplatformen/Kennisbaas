@@ -1,0 +1,332 @@
+import { expect, type ElementHandle, type JSHandle, type Page } from '@playwright/test';
+import { Given, When, Then } from '../fixtures/test';
+import type { TestWorkspaceFactory, WorkspaceEntry } from '../support/test-workspace';
+
+interface ManagementScenarioState {
+  entry: WorkspaceEntry;
+  originalDrawer?: ElementHandle<HTMLElement>;
+  providerHandle?: JSHandle<unknown>;
+  ydocClientId?: number;
+  historySnapshot?: { length: number; url: string };
+}
+
+const stateByPage = new WeakMap<Page, ManagementScenarioState>();
+
+const PANEL_TEST_ID_BY_TAB: Record<string, string> = {
+  Teams: 'teams-screen',
+  Account: 'account-settings',
+  'Knowledge bases': 'knowledgebases-screen',
+  Users: 'admin-screen',
+};
+
+async function waitForSelectedPanel(page: Page, name: string): Promise<void> {
+  const panelTestId = PANEL_TEST_ID_BY_TAB[name];
+  if (!panelTestId) throw new Error(`Unknown management tab "${name}".`);
+  await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId(panelTestId)).toBeVisible({ timeout: 15_000 });
+}
+
+async function openWorkspace(
+  page: Page,
+  workspaceFactory: TestWorkspaceFactory,
+  role: 'member' | 'administrator',
+): Promise<void> {
+  const entry = role === 'administrator'
+    ? await workspaceFactory.enterAsAdmin('management-tabs-admin')
+    : await workspaceFactory.enterAsUser(
+      'Management Tabs Member',
+      'management-tabs-member',
+      'management-tabs-team',
+    );
+  await workspaceFactory.installEntry(page, entry);
+  stateByPage.set(page, { entry });
+  await page.goto(`/kb/${encodeURIComponent(entry.knowledgebase.slug)}`);
+  await expect(page.getByTestId('identity-panel')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.react-flow')).toBeVisible({ timeout: 15_000 });
+}
+
+function scenarioState(page: Page): ManagementScenarioState {
+  const state = stateByPage.get(page);
+  if (!state) throw new Error('The management-tabs workspace has not been opened.');
+  return state;
+}
+
+async function rememberDrawer(page: Page): Promise<void> {
+  const state = scenarioState(page);
+  if (!state.originalDrawer) {
+    const drawer = await page.getByTestId('management-drawer').elementHandle();
+    if (!drawer) throw new Error('The management drawer is not mounted.');
+    state.originalDrawer = drawer as ElementHandle<HTMLElement>;
+  }
+}
+
+async function openTeamsFromAvatar(page: Page): Promise<void> {
+  await page.getByTestId('identity-self').click();
+  await page.getByTestId('identity-manage-teams').click();
+  await expect(page.getByTestId('management-drawer')).toBeVisible();
+  await expect(page.getByTestId('teams-screen')).toBeVisible({ timeout: 15_000 });
+  await rememberDrawer(page);
+}
+
+Given(
+  'a member is viewing a knowledge graph for management tabs',
+  async ({ page, workspaceFactory }) => {
+    await openWorkspace(page, workspaceFactory, 'member');
+  },
+);
+
+Given(
+  'an administrator is viewing a knowledge graph for management tabs',
+  async ({ page, workspaceFactory }) => {
+    await openWorkspace(page, workspaceFactory, 'administrator');
+  },
+);
+
+When('they open Teams from the current-user menu', async ({ page }) => {
+  await openTeamsFromAvatar(page);
+});
+
+When('they reopen Teams from the current-user menu', async ({ page }) => {
+  const state = scenarioState(page);
+  state.originalDrawer = undefined;
+  await openTeamsFromAvatar(page);
+});
+
+Then(
+  'the management tab list should contain, in order:',
+  async ({ page }, dataTable: { raw(): string[][] }) => {
+    const expected = dataTable.raw().flat();
+    const tabList = page.getByRole('tablist', { name: 'Management sections' });
+    await expect(tabList).toBeVisible();
+    await expect(tabList.getByRole('tab')).toHaveText(expected);
+  },
+);
+
+Then('the management drawer should show the Teams panel', async ({ page }) => {
+  await expect(page.getByRole('tab', { name: 'Teams' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('teams-screen')).toBeVisible();
+});
+
+Then('the management drawer should show the Account panel', async ({ page }) => {
+  await expect(page.getByRole('tab', { name: 'Account' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('account-settings')).toBeVisible();
+});
+
+Then('the management drawer should show the Knowledge bases panel', async ({ page }) => {
+  await expect(page.getByRole('tab', { name: 'Knowledge bases' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('knowledgebases-screen')).toBeVisible();
+});
+
+Then('the management drawer should show the Users panel', async ({ page }) => {
+  await expect(page.getByRole('tab', { name: 'Users' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('admin-screen')).toBeVisible();
+});
+
+Then('the management tabs should not contain avatar-menu actions', async ({ page }) => {
+  const tabList = page.getByRole('tablist', { name: 'Management sections' });
+  await expect(tabList.getByRole('tab', { name: 'Log out' })).toHaveCount(0);
+  await expect(tabList.getByRole('tab', { name: 'Re-enable delete confirmation' })).toHaveCount(0);
+});
+
+When('they note the management drawer and collaboration document', async ({ page }) => {
+  await rememberDrawer(page);
+  const state = scenarioState(page);
+  state.providerHandle = await page.evaluateHandle(() => {
+    // @ts-expect-error The provider is exposed by the application for E2E diagnostics.
+    return window.yjsProvider;
+  });
+  expect(await state.providerHandle.evaluate((provider) => provider != null)).toBe(true);
+  state.ydocClientId = await page.evaluate(() => {
+    // @ts-expect-error Y.Doc is exposed by the application for E2E diagnostics.
+    return window.ydoc?.clientID ?? undefined;
+  });
+  expect(state.ydocClientId).toBeDefined();
+});
+
+When('they select their team in the management drawer', async ({ page }) => {
+  const { entry } = scenarioState(page);
+  if (!entry.team) throw new Error('The member workspace has no team.');
+  await page.getByTestId(`teams-select-${entry.team.name}`).click();
+  await expect(page.getByTestId('team-detail-name')).toHaveText(entry.team.name);
+});
+
+Then('the canonical management URL should select that team in the Teams panel', async ({ page }) => {
+  const { entry } = scenarioState(page);
+  if (!entry.team) throw new Error('The member workspace has no team.');
+  await expect.poll(() => {
+    const url = new URL(page.url());
+    return {
+      pathname: url.pathname,
+      panel: url.searchParams.get('panel'),
+      team: url.searchParams.get('team'),
+      knowledgebase: url.searchParams.get('knowledgebase'),
+      user: url.searchParams.get('user'),
+    };
+  }).toEqual({
+    pathname: `/kb/${entry.knowledgebase.slug}`,
+    panel: 'teams',
+    team: entry.team.teamId,
+    knowledgebase: null,
+    user: null,
+  });
+});
+
+When('they select the {string} management tab', async ({ page }, name: string) => {
+  await page.getByRole('tab', { name, exact: true }).click();
+  await waitForSelectedPanel(page, name);
+});
+
+When('they press Home on the active management tab', async ({ page }) => {
+  const state = scenarioState(page);
+  const teamsTab = page.getByRole('tab', { name: 'Teams', exact: true });
+  await teamsTab.focus();
+  state.historySnapshot = await page.evaluate(() => ({
+    length: window.history.length,
+    url: window.location.href,
+  }));
+  await page.keyboard.press('Home');
+});
+
+Then('management history should not gain an entry', async ({ page }) => {
+  const snapshot = scenarioState(page).historySnapshot;
+  if (!snapshot) throw new Error('Management history was not recorded.');
+  expect(await page.evaluate(() => window.history.length)).toBe(snapshot.length);
+  expect(page.url()).toBe(snapshot.url);
+});
+
+When('they move to the next management tab with the keyboard', async ({ page }) => {
+  const teamsTab = page.getByRole('tab', { name: 'Teams', exact: true });
+  await teamsTab.focus();
+  await page.keyboard.press('ArrowRight');
+  await waitForSelectedPanel(page, 'Account');
+});
+
+Then('the canonical management URL should select only the Account panel', async ({ page }) => {
+  const { entry } = scenarioState(page);
+  await expect.poll(() => {
+    const url = new URL(page.url());
+    return { pathname: url.pathname, query: url.searchParams.toString() };
+  }).toEqual({
+    pathname: `/kb/${entry.knowledgebase.slug}`,
+    query: 'panel=account',
+  });
+});
+
+Then('the original management drawer should still be open', async ({ page }) => {
+  const originalDrawer = scenarioState(page).originalDrawer;
+  if (!originalDrawer) throw new Error('The original management drawer was not recorded.');
+  expect(await originalDrawer.evaluate((element) => element.isConnected)).toBe(true);
+  await expect(page.getByTestId('management-drawer')).toHaveCount(1);
+});
+
+Then('the active collaboration document should not have reconnected', async ({ page }) => {
+  const state = scenarioState(page);
+  if (!state.providerHandle) throw new Error('The collaboration provider was not recorded.');
+  expect(await state.providerHandle.evaluate((provider) => {
+    // @ts-expect-error The provider is exposed by the application for E2E diagnostics.
+    return provider === window.yjsProvider;
+  })).toBe(true);
+  expect(state.ydocClientId).toBeDefined();
+  await expect.poll(() => page.evaluate(() => {
+    // @ts-expect-error Y.Doc is exposed by the application for E2E diagnostics.
+    return window.ydoc?.clientID ?? undefined;
+  })).toBe(state.ydocClientId);
+});
+
+Then('the {string} management tab should be selected', async ({ page }, name: string) => {
+  const selectedTab = page.getByRole('tab', { name, exact: true });
+  await expect(selectedTab).toHaveAttribute('aria-selected', 'true');
+  await expect(selectedTab).toHaveAttribute('tabindex', '0');
+});
+
+When('they press the browser back button in management history', async ({ page }) => {
+  const before = page.url();
+  await page.goBack({ waitUntil: 'commit' });
+  await expect.poll(() => page.url()).not.toBe(before);
+});
+
+When('they press the browser forward button in management history', async ({ page }) => {
+  const before = page.url();
+  await page.goForward({ waitUntil: 'commit' });
+  await expect.poll(() => page.url()).not.toBe(before);
+});
+
+Then('the selected team detail should be restored', async ({ page }) => {
+  const { entry } = scenarioState(page);
+  if (!entry.team) throw new Error('The member workspace has no team.');
+  await expect(page.getByTestId('team-detail-name')).toHaveText(entry.team.name, { timeout: 15_000 });
+});
+
+When('they reload the management drawer', async ({ page }) => {
+  await page.reload();
+  await expect(page.getByTestId('management-drawer')).toBeVisible({ timeout: 15_000 });
+});
+
+When('they press Escape in the management drawer tabs', async ({ page }) => {
+  await page.keyboard.press('Escape');
+});
+
+When('they use the management drawer close button', async ({ page }) => {
+  await page.getByTestId('management-drawer-close').click();
+});
+
+Then('the management drawer should close', async ({ page }) => {
+  await expect(page.getByTestId('management-drawer')).toHaveCount(0, { timeout: 2_000 });
+});
+
+Then('focus should return to the current-user avatar', async ({ page }) => {
+  await expect(page.getByTestId('identity-self')).toBeFocused();
+});
+
+Then(
+  'every management tab should be usable in the {word} drawer',
+  async ({ page }, width: string) => {
+    const activeTab = width === 'wide' ? 'Teams' : width === 'default' ? 'Account' : null;
+    if (!activeTab) throw new Error(`Unknown drawer width "${width}".`);
+    await waitForSelectedPanel(page, activeTab);
+
+    const drawer = page.getByTestId('management-drawer');
+    const tabList = page.getByRole('tablist', { name: 'Management sections' });
+    const [drawerBox, tabListBox] = await Promise.all([
+      drawer.boundingBox(),
+      tabList.boundingBox(),
+    ]);
+    if (!drawerBox || !tabListBox) throw new Error('The drawer tab viewport has no layout box.');
+    expect(tabListBox.x).toBeGreaterThanOrEqual(drawerBox.x);
+    expect(tabListBox.x + tabListBox.width).toBeLessThanOrEqual(drawerBox.x + drawerBox.width + 1);
+
+    const overflow = await tabList.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        clientWidth: element.clientWidth,
+        scrollWidth: element.scrollWidth,
+        overflowX: style.overflowX,
+      };
+    });
+    expect(
+      overflow.scrollWidth <= overflow.clientWidth
+      || overflow.overflowX === 'auto'
+      || overflow.overflowX === 'scroll',
+    ).toBe(true);
+
+    const tabs = tabList.getByRole('tab');
+    for (let index = 0; index < await tabs.count(); index += 1) {
+      const tab = tabs.nth(index);
+      await tab.scrollIntoViewIfNeeded();
+      await expect(tab).toBeVisible();
+      await expect(tab).toBeEnabled();
+      await tab.focus();
+      await expect(tab).toBeFocused();
+      const tabBox = await tab.boundingBox();
+      const viewportBox = await tabList.boundingBox();
+      if (!tabBox || !viewportBox) throw new Error('A management tab has no layout box.');
+      expect(tabBox.x).toBeGreaterThanOrEqual(viewportBox.x - 1);
+      expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(viewportBox.x + viewportBox.width + 1);
+    }
+
+    const before = await page.evaluate(() => ({ length: window.history.length, url: location.href }));
+    await page.getByRole('tab', { name: activeTab, exact: true }).click();
+    expect(await page.evaluate(() => window.history.length)).toBe(before.length);
+    expect(page.url()).toBe(before.url);
+  },
+);

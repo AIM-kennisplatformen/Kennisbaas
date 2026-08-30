@@ -110,6 +110,43 @@ function writeSkipDeleteConfirm(value) {
   }
 }
 
+// A management history entry carries only the selected record owned by its
+// panel. Tab changes use the router's default push behavior; record changes
+// replace that entry, so Back restores the previous panel and its selection.
+const MANAGEMENT_RECORD_PARAM_BY_PANEL = {
+  teams: 'team',
+  account: null,
+  knowledgebases: 'knowledgebase',
+  users: 'user',
+};
+
+function managementPanelSearchParams(searchParams, panel) {
+  const next = new URLSearchParams(searchParams);
+  const applicableRecordParam = MANAGEMENT_RECORD_PARAM_BY_PANEL[panel];
+  next.set('panel', panel);
+  for (const recordParam of ['team', 'knowledgebase', 'user']) {
+    if (recordParam !== applicableRecordParam) {
+      next.delete(recordParam);
+    }
+  }
+  return next;
+}
+
+function managementRecordSearchParams(searchParams, recordParam, value) {
+  const next = new URLSearchParams(searchParams);
+  for (const candidate of ['team', 'knowledgebase', 'user']) {
+    if (candidate !== recordParam) {
+      next.delete(candidate);
+    }
+  }
+  if (value == null) {
+    next.delete(recordParam);
+  } else {
+    next.set(recordParam, value);
+  }
+  return next;
+}
+
 // Helper function to calculate which handles to connect to based on shortest distance
 function getEdgeHandles(sourceX, sourceY, targetX, targetY, nodeWidth = 160, nodeHeight = 80, sourceScale = 1, targetScale = 1) {
   // Apply scale to node dimensions for visual accuracy
@@ -2499,9 +2536,7 @@ function FlowContent({ teamSlug, onLogout }) {
       otherUsers={otherUsers}
       onEnter={(kbSlug) => navigate(`/kb/${encodeURIComponent(kbSlug)}`)}
       onManage={(panel) => {
-        const next = new URLSearchParams(searchParams);
-        next.set('panel', panel);
-        setSearchParams(next);
+        setSearchParams(managementPanelSearchParams(searchParams, panel));
       }}
       isAdmin={liveUserSession?.isAdmin === true}
       onLogout={onLogout}
@@ -2523,14 +2558,11 @@ function FlowContent({ teamSlug, onLogout }) {
         selectedTeamId={searchParams.get('team')}
         selectedKnowledgebaseId={searchParams.get('knowledgebase')}
         selectedUserId={searchParams.get('user')}
+        onSelectPanel={(panel) => {
+          setSearchParams(managementPanelSearchParams(searchParams, panel));
+        }}
         onSelectRecord={(key, value) => {
-          const next = new URLSearchParams(searchParams);
-          if (value == null) {
-            next.delete(key);
-          } else {
-            next.set(key, value);
-          }
-          setSearchParams(next, { replace: true });
+          setSearchParams(managementRecordSearchParams(searchParams, key, value), { replace: true });
         }}
         onClose={() => {
           const next = new URLSearchParams(searchParams);
@@ -2877,14 +2909,11 @@ function RootAuthPage() {
         selectedTeamId={searchParams.get('team')}
         selectedKnowledgebaseId={searchParams.get('knowledgebase')}
         selectedUserId={searchParams.get('user')}
+        onSelectPanel={(panel) => {
+          setSearchParams(managementPanelSearchParams(searchParams, panel));
+        }}
         onSelectRecord={(key, value) => {
-          const next = new URLSearchParams(searchParams);
-          if (value == null) {
-            next.delete(key);
-          } else {
-            next.set(key, value);
-          }
-          setSearchParams(next, { replace: true });
+          setSearchParams(managementRecordSearchParams(searchParams, key, value), { replace: true });
         }}
         onClose={() => {
           const next = new URLSearchParams(searchParams);
@@ -2903,7 +2932,7 @@ function RootAuthPage() {
           variant="outline"
           size="sm"
           data-testid="account-teams-link"
-          onClick={() => setSearchParams({ panel: 'teams' })}
+          onClick={() => setSearchParams(managementPanelSearchParams(searchParams, 'teams'))}
         >
           Teams
         </Button>
@@ -2912,7 +2941,7 @@ function RootAuthPage() {
             variant="outline"
             size="sm"
             data-testid="account-knowledgebases-link"
-            onClick={() => setSearchParams({ panel: 'knowledgebases' })}
+            onClick={() => setSearchParams(managementPanelSearchParams(searchParams, 'knowledgebases'))}
           >
             Knowledge bases
           </Button>
@@ -2922,7 +2951,7 @@ function RootAuthPage() {
             variant="outline"
             size="sm"
             data-testid="account-admin-link"
-            onClick={() => setSearchParams({ panel: 'users' })}
+            onClick={() => setSearchParams(managementPanelSearchParams(searchParams, 'users'))}
           >
             Admin
           </Button>

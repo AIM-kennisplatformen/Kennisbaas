@@ -2,13 +2,45 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 import { Button } from '../ui/button';
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 
 const EXIT_DURATION_MS = 300;
 
-export function ManagementDrawer({ title, onClose, children, width = 'default' }) {
+export function ManagementDrawer({
+  title,
+  tabs,
+  activeTab,
+  onSelectTab,
+  onClose,
+  children,
+  width = 'default',
+}) {
   const [open, setOpen] = useState(true);
   const closeTimerRef = useRef(null);
+  const tabRefs = useRef(new Map());
+
+  const handleTabKeyDown = (event, currentTab) => {
+    const currentIndex = tabs.findIndex((tab) => tab.id === currentTab);
+    let nextIndex = currentIndex;
+    if (event.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % tabs.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = tabs.length - 1;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    const nextTab = tabs[nextIndex];
+    if (nextTab.id !== activeTab) {
+      onSelectTab(nextTab.id);
+    }
+    tabRefs.current.get(nextTab.id)?.focus();
+  };
 
   const requestClose = useCallback(() => {
     if (!open) return;
@@ -39,20 +71,68 @@ export function ManagementDrawer({ title, onClose, children, width = 'default' }
       >
         <header className="flex h-16 shrink-0 items-center justify-between border-b border-stone-300 px-5">
           <DialogTitle className="text-lg font-semibold text-stone-800">{title}</DialogTitle>
-          <DialogClose asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Close"
-              data-testid="management-drawer-close"
-                onClick={requestClose}
-            >
-              <X className="size-5" />
-            </Button>
-          </DialogClose>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Close"
+            data-testid="management-drawer-close"
+            onClick={requestClose}
+          >
+            <X className="size-5" />
+          </Button>
         </header>
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">{children}</div>
+        <div
+          role="tablist"
+          aria-label="Management sections"
+          className="flex shrink-0 overflow-x-auto border-b border-stone-300 px-3 py-2"
+        >
+          <div className="flex min-w-max gap-1">
+            {tabs.map((tab) => {
+              const selected = tab.id === activeTab;
+              return (
+                <button
+                  key={tab.id}
+                  ref={(element) => {
+                    if (element) {
+                      tabRefs.current.set(tab.id, element);
+                    } else {
+                      tabRefs.current.delete(tab.id);
+                    }
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`management-tab-${tab.id}`}
+                  aria-controls="management-tabpanel"
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  data-testid={`management-tab-${tab.id}`}
+                  onClick={() => {
+                    if (!selected) onSelectTab(tab.id);
+                  }}
+                  onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
+                  className={[
+                    'shrink-0 rounded-md px-3 py-2 text-sm font-medium outline-none transition-colors',
+                    'focus-visible:ring-2 focus-visible:ring-stone-500 focus-visible:ring-offset-1',
+                    selected
+                      ? 'bg-stone-800 text-stone-50'
+                      : 'text-stone-600 hover:bg-stone-200 hover:text-stone-900',
+                  ].join(' ')}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div
+          role="tabpanel"
+          id="management-tabpanel"
+          aria-labelledby={`management-tab-${activeTab}`}
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+        >
+          {children}
+        </div>
       </DialogContent>
     </Dialog>
   );

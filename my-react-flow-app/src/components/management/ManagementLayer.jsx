@@ -12,8 +12,28 @@ const TITLES = {
   account: 'Account',
 };
 
-export function ManagementLayer({ panel, selectedTeamId, selectedKnowledgebaseId, selectedUserId, onSelectRecord, onClose }) {
+const MEMBER_TABS = [
+  { id: 'teams', label: 'Teams' },
+  { id: 'account', label: 'Account' },
+];
+
+const ADMIN_TABS = [
+  ...MEMBER_TABS,
+  { id: 'knowledgebases', label: 'Knowledge bases' },
+  { id: 'users', label: 'Users' },
+];
+
+export function ManagementLayer({
+  panel,
+  selectedTeamId,
+  selectedKnowledgebaseId,
+  selectedUserId,
+  onSelectPanel,
+  onSelectRecord,
+  onClose,
+}) {
   const session = useUserSession();
+  const tabs = session?.isAdmin ? ADMIN_TABS : MEMBER_TABS;
   if (!panel || !TITLES[panel]) {
     return null;
   }
@@ -27,6 +47,9 @@ export function ManagementLayer({ panel, selectedTeamId, selectedKnowledgebaseId
     <ManagementDrawer
       title={TITLES[panel]}
       onClose={onClose}
+      tabs={tabs}
+      activeTab={panel}
+      onSelectTab={onSelectPanel}
       width={panel === 'teams' ? 'wide' : 'default'}
     >
       {panel === 'teams' ? (
