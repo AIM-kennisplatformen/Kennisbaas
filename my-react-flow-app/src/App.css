@@ -528,6 +528,24 @@
   color: #991b1b;
 }
 
+/* === Subset-filtered wiki links (Issue #105) === */
+/* A filtered target still exists, so keep the label legible and use a neutral
+   dotted underline instead of the broken/orphaned strikethrough + warning. */
+.wiki-link[data-link-status='filtered'] {
+  color: #4b5563 !important;
+  background-color: rgba(107, 114, 128, 0.1) !important;
+  text-decoration-line: underline !important;
+  text-decoration-style: dotted !important;
+  text-decoration-color: #6b7280 !important;
+  text-decoration-thickness: 1px !important;
+  cursor: not-allowed;
+}
+
+.wiki-link[data-link-status='filtered']:focus-visible {
+  outline: 2px solid #4b5563;
+  outline-offset: 2px;
+}
+
 /* === Broken / orphaned wiki links (Phase 6) === */
 /* Both broken (target deleted) and orphaned (relation deleted) render with the
    same muted/grey treatment — a clearly visible grey strikethrough so they read

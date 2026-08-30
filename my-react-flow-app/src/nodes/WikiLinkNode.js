@@ -1,5 +1,7 @@
 import { ElementNode, $applyNodeReplacement, TextNode, $createTextNode } from 'lexical';
 
+const FILTERED_LINK_TITLE = 'This concept is outside the active subset';
+
 export class WikiLinkNode extends ElementNode {
   /** The target page name / title (display fallback, self-heals on rename) */
   __target;
@@ -21,10 +23,10 @@ export class WikiLinkNode extends ElementNode {
   __color;
 
   /**
-   * Runtime-only link health (Phase 6): 'healthy' | 'orphaned' | 'broken'.
+   * Runtime-only link health: 'healthy' | 'filtered' | 'orphaned' | 'broken'.
    * Set by WikiLinkStatusPlugin and reflected as a `data-link-status` DOM
-   * attribute for styling / repair routing. NOT serialized (it is derived from
-   * the live graph, so persisting it would desync collaborators).
+   * attribute for styling / interaction routing. NOT serialized because it is
+   * derived from the live graph and active UI projection.
    */
   __linkStatus;
 
@@ -75,10 +77,9 @@ export class WikiLinkNode extends ElementNode {
       this._applyColorStyles(element, this.__color);
     }
 
-    // Reflect link health (Phase 6) so CSS + the repair menu can target it.
-    if (this.__linkStatus && this.__linkStatus !== 'healthy') {
-      element.setAttribute('data-link-status', this.__linkStatus);
-    }
+    // Reflect runtime health so styling, accessibility and interaction routing
+    // share the exact status classified by WikiLinkStatusPlugin.
+    this._applyLinkStatusAttributes(element);
 
     return element;
   }
@@ -116,16 +117,28 @@ export class WikiLinkNode extends ElementNode {
       }
     }
 
-    // Update link-health attribute (Phase 6).
+    // Update link-health, including filtered-link accessibility semantics.
     if (prevNode.__linkStatus !== this.__linkStatus) {
-      if (this.__linkStatus && this.__linkStatus !== 'healthy') {
-        dom.setAttribute('data-link-status', this.__linkStatus);
-      } else {
-        dom.removeAttribute('data-link-status');
-      }
+      this._applyLinkStatusAttributes(dom);
     }
 
     return false;
+  }
+
+  _applyLinkStatusAttributes(element) {
+    if (this.__linkStatus && this.__linkStatus !== 'healthy') {
+      element.setAttribute('data-link-status', this.__linkStatus);
+    } else {
+      element.removeAttribute('data-link-status');
+    }
+
+    if (this.__linkStatus === 'filtered') {
+      element.setAttribute('aria-disabled', 'true');
+      element.setAttribute('title', FILTERED_LINK_TITLE);
+    } else {
+      element.removeAttribute('aria-disabled');
+      element.removeAttribute('title');
+    }
   }
 
   /**

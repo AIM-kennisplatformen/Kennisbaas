@@ -204,6 +204,10 @@ Then('the wiki link {string} should have status {string}', async ({ page }, disp
     .first();
   await expect(link).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
   await expect(link).toHaveAttribute('data-link-status', status, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
+  if (status === 'broken' || status === 'orphaned') {
+    await expect(link).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(link).not.toHaveAttribute('title', /outside the active subset/i);
+  }
 });
 
 Then('the wiki link repair menu should be visible', async ({ page }) => {
@@ -217,7 +221,7 @@ Then('the repair menu should offer Recreate relation', async ({ page }) => {
 Then('no wiki link {string} should remain in the editor', async ({ page }, displayText: string) => {
   await waitForWikiEditor(page);
   // The text may remain as plain text, but no internal wiki-link element with
-  // that text may remain in any status (healthy/orphaned/broken).
+  // that text may remain in any status (healthy/filtered/orphaned/broken).
   const link = page
     .getByTestId('detail-panel')
     .locator('.wiki-link')

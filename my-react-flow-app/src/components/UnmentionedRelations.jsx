@@ -96,8 +96,8 @@ function resolveRelation(edge, ccnId) {
  *
  * Mounted INSIDE the LexicalComposer (so it can both scan WikiLinkNodes for
  * already-mentioned targets and insert a link at the caret). Shows, below the
- * editor content, the concepts related to the current concept (CCN) by a graph
- * edge that are NOT yet linked anywhere in the wiki text.
+ * editor content, the visible concepts related to the current concept (CCN) by
+ * a full-graph edge that are NOT yet linked anywhere in the wiki text.
  *
  * Each item is a colour-coded chip reading "<relation> <target>". Clicking a
  * chip opens a small popup with:
@@ -106,12 +106,13 @@ function resolveRelation(edge, ccnId) {
  *     was never focused.
  *   - "Go to …"        → navigates to the related concept (makes it the CCN).
  *
- * The list updates live: linking a target removes its item; removing the last
- * link to a target makes its item reappear.
+ * The list updates live for both editor links and active subset projection
+ * changes.
  */
 export function UnmentionedRelations({
   entities = [],
   edges = [],
+  visibleEntityIds = null,
   ccnId = null,
   onWikiLinkClick,
 }) {
@@ -134,6 +135,14 @@ export function UnmentionedRelations({
 
   const normalizedCcnId = ccnId != null ? String(ccnId) : null;
   const index = useMemo(() => buildEntityIndex(entities), [entities]);
+  const visibleIds = useMemo(
+    () => (visibleEntityIds == null
+      ? null
+      : visibleEntityIds instanceof Set
+        ? visibleEntityIds
+        : new Set(Array.from(visibleEntityIds, (id) => String(id)))),
+    [visibleEntityIds],
+  );
 
   // Track mentioned targets + the last caret selection on every editor update.
   useEffect(() => {
@@ -196,6 +205,12 @@ export function UnmentionedRelations({
 
       const { otherConceptId, relationLabel } = relation;
 
+      // The edge and target remain in the shared graph, but this list is part
+      // of the active subset projection and must not expose out-of-view chips.
+      if (visibleIds && !visibleIds.has(otherConceptId)) {
+        return;
+      }
+
       // De-duplicate multiple edges to the same concept.
       if (seen.has(otherConceptId)) {
         return;
@@ -230,7 +245,18 @@ export function UnmentionedRelations({
     });
 
     return result;
-  }, [edges, index, mentioned, normalizedCcnId]);
+  }, [edges, index, mentioned, normalizedCcnId, visibleIds]);
+
+  // If a live subset update hides the open chip, dismiss its portalled actions
+  // too; otherwise an invisible relation would remain actionable until blur.
+  useEffect(() => {
+    if (
+      openMenu
+      && !items.some((item) => item.conceptId === openMenu.item.conceptId)
+    ) {
+      setOpenMenu(null);
+    }
+  }, [items, openMenu]);
 
   const clearHideTimeout = useCallback(() => {
     if (hideTimeoutRef.current !== null) {
@@ -312,6 +338,10 @@ export function UnmentionedRelations({
     closeMenu();
   }, [closeMenu, onWikiLinkClick, openMenu]);
 
+  const activeMenu = openMenu && items.some(
+    (item) => item.conceptId === openMenu.item.conceptId,
+  ) ? openMenu : null;
+
   if (!normalizedCcnId || items.length === 0) {
     return null;
   }
@@ -344,16 +374,15 @@ export function UnmentionedRelations({
           })}
         </div>
       </div>
-
-      {openMenu
+      {activeMenu
         ? createPortal(
           <UnmentionedRelationMenu
             ref={menuRef}
-            rect={openMenu.rect}
+            rect={activeMenu.rect}
             onInsert={handleInsert}
             onGoTo={handleGoTo}
-            targetTitle={openMenu.item.title}
-            chipStyle={getWikiLinkChipStyle(openMenu.item.typeName, schema)}
+            targetTitle={activeMenu.item.title}
+            chipStyle={getWikiLinkChipStyle(activeMenu.item.typeName, schema)}
             onMouseEnter={clearHideTimeout}
             onMouseLeave={scheduleHide}
           />,

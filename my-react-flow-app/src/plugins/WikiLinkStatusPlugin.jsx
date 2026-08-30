@@ -26,15 +26,21 @@ function generateUuid(prefix) {
 }
 
 /**
- * Build the lookup structures used to resolve a wiki link's health against the
- * live graph. A link is:
- *   - 'broken'   → its target concept no longer exists,
- *   - 'orphaned' → the concept exists but there is no edge between the CCN and
- *     the target (in EITHER direction — relations are conceptually
- *     bidirectional; the rendered arrow direction is mutable),
- *   - 'healthy'  → the concept exists and is connected to the CCN.
+ * Build lookup structures from the complete shared graph plus the active UI
+ * projection. Link health is classified from this one index so projection and
+ * persistence semantics cannot drift:
+ *   - 'broken'   → its target concept no longer exists in the shared graph,
+ *   - 'filtered' → the concept exists but is outside the visible projection,
+ *   - 'orphaned' → the visible concept exists but has no shared-graph edge to
+ *     the CCN (in either direction),
+ *   - 'healthy'  → the visible concept exists and is connected to the CCN.
  */
-function buildGraphIndex(entities, edges, ccnId) {
+function buildGraphIndex(entities, edges, ccnId, visibleEntityIds) {
+  const visibleIds = visibleEntityIds == null
+    ? null
+    : visibleEntityIds instanceof Set
+      ? visibleEntityIds
+      : new Set(Array.from(visibleEntityIds, (id) => String(id)));
   const byId = new Map();
   const byLabel = new Map();
 
@@ -66,18 +72,22 @@ function buildGraphIndex(entities, edges, ccnId) {
     }
   });
 
-  return { byId, byLabel, connectedToCcn, ccnId: normalizedCcnId };
+  return {
+    byId,
+    byLabel,
+    connectedToCcn,
+    ccnId: normalizedCcnId,
+    visibleEntityIds: visibleIds,
+  };
 }
 
 /**
  * Resolve the entity a wiki link points at (UUID first, then title fallback).
  */
-function resolveLinkEntity(node, index) {
-  const targetId = node.getTargetId();
+function resolveLinkEntity(targetId, target, index) {
   if (targetId && index.byId.has(String(targetId))) {
     return index.byId.get(String(targetId));
   }
-  const target = node.getTarget();
   if (target && index.byLabel.has(target.toLowerCase())) {
     return index.byLabel.get(target.toLowerCase());
   }
@@ -85,21 +95,27 @@ function resolveLinkEntity(node, index) {
 }
 
 /**
- * Compute the health for one wiki link given the resolved entity + connectivity.
+ * Authoritative runtime classification for one wiki link. Full-graph existence
+ * is checked before projection membership, and full edges decide connectivity.
  */
-function computeStatus(node, index) {
-  const entity = resolveLinkEntity(node, index);
+function computeStatus(targetId, target, index) {
+  const entity = resolveLinkEntity(targetId, target, index);
 
   if (!entity) {
     return 'broken';
   }
 
-  // A link to the "????" placeholder concept is not meaningfully connected, but
-  // the concept exists; treat connectivity normally.
   const targetUuid = entity.concept_uuid != null ? String(entity.concept_uuid) : null;
 
-  // Self-links (target === CCN) can't have an edge to themselves; treat as
-  // healthy so they don't render as broken.
+  if (
+    targetUuid
+    && index.visibleEntityIds
+    && !index.visibleEntityIds.has(targetUuid)
+  ) {
+    return 'filtered';
+  }
+
+  // Self-links (target === CCN) cannot have an edge to themselves.
   if (targetUuid && index.ccnId && targetUuid === index.ccnId) {
     return 'healthy';
   }
@@ -134,10 +150,10 @@ function computeMenuPosition(anchorRect, menuElement) {
 /**
  * WikiLinkStatusPlugin (Phase 6).
  *
- * 1. Node transform sets each WikiLinkNode's runtime `__linkStatus`
- *    ('healthy' | 'orphaned' | 'broken') from the live entities + edges.
- * 2. Clicking a broken/orphaned link opens a repair menu (instead of
- *    navigating). The menu offers:
+ * 1. Node transform sets each WikiLinkNode's runtime status from the complete
+ *    graph and active visible-entity projection.
+ * 2. Filtered links remain readable but inert.
+ * 3. Clicking broken/orphaned links opens the repair menu. The menu offers:
  *      - broken:   Create new entity · Link to existing concept · Remove link
  *      - orphaned: + Recreate relation (re-adds the CCN→target edge, '????')
  *
@@ -149,6 +165,7 @@ export function WikiLinkStatusPlugin({
   entities = [],
   edges = [],
   ccnId = null,
+  visibleEntityIds = null,
   createEdge,
   onCreateEntityFromWiki,
 }) {
@@ -158,16 +175,36 @@ export function WikiLinkStatusPlugin({
   const menuRef = useRef(null);
 
   const index = useMemo(
-    () => buildGraphIndex(entities, edges, ccnId),
-    [entities, edges, ccnId],
+    () => buildGraphIndex(entities, edges, ccnId, visibleEntityIds),
+    [entities, edges, ccnId, visibleEntityIds],
   );
   const indexRef = useRef(index);
   indexRef.current = index;
 
+  // A repair popover must disappear if live graph/projection changes make the
+  // link healthy or filtered. Reclassification uses the same authority as the
+  // node transform rather than reimplementing status precedence here.
+  useEffect(() => {
+    setMenuState((current) => {
+      if (!current) {
+        return current;
+      }
+      const nextStatus = computeStatus(current.targetId, current.target, index);
+      if (nextStatus !== 'broken' && nextStatus !== 'orphaned') {
+        return null;
+      }
+      return nextStatus === current.status ? current : { ...current, status: nextStatus };
+    });
+  }, [index]);
+
   // Register the status node transform + re-run on graph changes.
   useEffect(() => {
     const applyToNode = (node) => {
-      const nextStatus = computeStatus(node, indexRef.current);
+      const nextStatus = computeStatus(
+        node.getTargetId(),
+        node.getTarget(),
+        indexRef.current,
+      );
       if (node.getLinkStatus() !== nextStatus) {
         node.setLinkStatus(nextStatus);
       }
@@ -192,8 +229,8 @@ export function WikiLinkStatusPlugin({
     return removeTransform;
   }, [editor, index]);
 
-  // Intercept clicks on unhealthy links → open the repair menu instead of
-  // navigating. Capture phase so we win before the hover popup / nav handlers.
+  // Intercept non-healthy links before navigation: filtered links are inert,
+  // while broken/orphaned links open the repair menu.
   useEffect(() => {
     const handleClick = (event) => {
       const targetEl = event.target instanceof Element
@@ -211,6 +248,11 @@ export function WikiLinkStatusPlugin({
 
       event.preventDefault();
       event.stopPropagation();
+
+      if (status === 'filtered') {
+        setMenuState(null);
+        return;
+      }
 
       let info = null;
       // Resolve the node key via Lexical's element registry.
@@ -391,12 +433,18 @@ export function WikiLinkStatusPlugin({
     window.requestAnimationFrame(() => editor.focus());
   }, [createEdge, editor, hideMenu, menuState]);
 
-  if (!menuState) {
+  const liveMenuStatus = menuState
+    ? computeStatus(menuState.targetId, menuState.target, index)
+    : null;
+  if (
+    !menuState
+    || (liveMenuStatus !== 'broken' && liveMenuStatus !== 'orphaned')
+  ) {
     return null;
   }
 
   const position = computeMenuPosition(menuState.rect, menuRef.current);
-  const isOrphaned = menuState.status === 'orphaned';
+  const isOrphaned = liveMenuStatus === 'orphaned';
 
   // Resolve the orphaned target so the "Re-link to …" item can render a chip in
   // the concept's type colour.
@@ -414,7 +462,7 @@ export function WikiLinkStatusPlugin({
       ref={menuRef}
       className="wiki-link-repair-menu"
       data-testid="wiki-link-repair-menu"
-      data-link-status={menuState.status}
+      data-link-status={liveMenuStatus}
       style={{ position: 'fixed', top: position.top, left: position.left }}
       role="dialog"
       aria-label="Repair wiki link"

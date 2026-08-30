@@ -504,6 +504,7 @@ function CollaborativeMarkdownEditor({
   onEnsureRelationFromWiki,
   entities = [],
   edges = [],
+  visibleEntityIds = null,
   onCreateEdge,
   isUnfinished = false,
 }) {
@@ -522,6 +523,18 @@ function CollaborativeMarkdownEditor({
   const [initialMarkdown, setInitialMarkdown] = useState(markdown ?? '');
   const [isReady, setIsReady] = useState(false);
   const [isFloatingToolbarOpen, setIsFloatingToolbarOpen] = useState(false);
+  const selectedEntityType = useMemo(
+    () => entities.find(
+      (entity) => String(entity?.concept_uuid ?? '') === normalizedEntityId,
+    )?.type_name ?? null,
+    [entities, normalizedEntityId],
+  );
+  // Unrelated graph entity updates drive link status, colour and unmentioned
+  // relations without restarting this document's asynchronous wiki bootstrap.
+  // The selected type primitive remains an effect dependency below so a type
+  // change cancels an in-flight blank-wiki template lookup and starts it again.
+  const entitiesRef = useRef(entities);
+  entitiesRef.current = entities;
 
   useEffect(() => {
     let cancelled = false;
@@ -569,7 +582,7 @@ function CollaborativeMarkdownEditor({
 
       if (!nextMarkdown && typeof getInitialMarkdown === 'function') {
         try {
-          nextMarkdown = await getInitialMarkdown(normalizedEntityId, entities);
+          nextMarkdown = await getInitialMarkdown(normalizedEntityId, entitiesRef.current);
         } catch (error) {
           console.warn('Failed to load initial markdown for collaborative wiki editor', {
             entityId: normalizedEntityId,
@@ -597,7 +610,7 @@ function CollaborativeMarkdownEditor({
     return () => {
       cancelled = true;
     };
-  }, [entities, getInitialMarkdown, getWikiXmlFragment, markdown, normalizedEntityId, rootName, ydoc]);
+  }, [getInitialMarkdown, getWikiXmlFragment, markdown, normalizedEntityId, rootName, selectedEntityType, ydoc]);
 
   const seedInitialEditorState = useCallback(() => {
     replaceEditorContentFromMarkdown(initialMarkdown, IMPORT_TRANSFORMERS_WITH_WIKI);
@@ -659,6 +672,7 @@ function CollaborativeMarkdownEditor({
           <UnmentionedRelations
             entities={entities}
             edges={edges}
+            visibleEntityIds={visibleEntityIds}
             ccnId={normalizedEntityId}
             onWikiLinkClick={onWikiLinkClick}
           />
@@ -678,6 +692,7 @@ function CollaborativeMarkdownEditor({
           entities={entities}
           edges={edges}
           ccnId={normalizedEntityId}
+          visibleEntityIds={visibleEntityIds}
           createEdge={onCreateEdge}
           onCreateEntityFromWiki={onCreateEntityFromWiki}
         />
@@ -705,6 +720,7 @@ export function MarkdownEditor({
   onEnsureRelationFromWiki,
   entities = [],
   edges = [],
+  visibleEntityIds = null,
   onCreateEdge,
   isUnfinished = false,
 }) {
@@ -730,6 +746,7 @@ export function MarkdownEditor({
       onEnsureRelationFromWiki={onEnsureRelationFromWiki}
       entities={entities}
       edges={edges}
+      visibleEntityIds={visibleEntityIds}
       onCreateEdge={onCreateEdge}
       isUnfinished={isUnfinished}
     />

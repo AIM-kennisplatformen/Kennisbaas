@@ -7,6 +7,7 @@ import {
   $getNodeByKey,
   $getSelection,
   $isRangeSelection,
+  $setSelection,
 } from 'lexical';
 import { $isWikiLinkNode } from '../nodes/WikiLinkNode';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
@@ -37,6 +38,14 @@ function getNearestLinkNode(node) {
 function getLinkDomElement(linkKey, editor) {
   const element = editor.getElementByKey(linkKey);
   return element instanceof HTMLElement ? element : null;
+}
+
+function isWikiLinkElementEditable(element) {
+  if (!(element instanceof HTMLElement)) {
+    return false;
+  }
+  const status = element.getAttribute('data-link-status');
+  return !status || status === 'healthy';
 }
 
 function serializeRect(rect) {
@@ -106,10 +115,24 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
     setLinkState(null);
   }, []);
 
+  const clearWikiLinkSelection = useCallback((linkKey) => {
+    editor.update(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) {
+        return;
+      }
+      const selectedLink = getNearestLinkNode(selection.anchor.getNode());
+      if ($isWikiLinkNode(selectedLink) && selectedLink.getKey() === linkKey) {
+        $setSelection(null);
+      }
+    });
+  }, [editor]);
+
   const updatePopover = useCallback(() => {
     frameRef.current = null;
 
     let nextState = null;
+    let nonEditableWikiLinkKey = null;
 
     editor.getEditorState().read(() => {
       const selection = $getSelection();
@@ -128,9 +151,10 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
       }
 
       if ($isWikiLinkNode(linkNode)) {
-        // Broken / orphaned wiki links are handled by the repair menu (Phase 6),
-        // so the edit popover must not appear for them.
+        // Filtered links are inert; broken/orphaned links use the repair menu.
+        // None of those statuses should expose the healthy-link edit popover.
         if (typeof linkNode.getLinkStatus === 'function' && linkNode.getLinkStatus() !== 'healthy') {
+          nonEditableWikiLinkKey = linkNode.getKey();
           return;
         }
         nextState = {
@@ -148,6 +172,10 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
       }
     });
 
+    if (nonEditableWikiLinkKey) {
+      clearWikiLinkSelection(nonEditableWikiLinkKey);
+    }
+
     if (!nextState) {
       hidePopover();
       return;
@@ -156,6 +184,15 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
     const linkElement = getLinkDomElement(nextState.key, editor);
 
     if (!linkElement) {
+      hidePopover();
+      return;
+    }
+
+    // The DOM attribute is written by the authoritative status transform. It
+    // also covers selectionchange/click ordering where the Lexical read above
+    // can briefly observe the prior runtime status.
+    if (nextState.kind === 'internal' && !isWikiLinkElementEditable(linkElement)) {
+      clearWikiLinkSelection(nextState.key);
       hidePopover();
       return;
     }
@@ -169,7 +206,7 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
       }
       return nextState;
     });
-  }, [editor, hidePopover]);
+  }, [clearWikiLinkSelection, editor, hidePopover]);
 
   const scheduleUpdate = useCallback(() => {
     if (frameRef.current !== null) {
@@ -198,6 +235,33 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
     };
   }, [editor, scheduleUpdate]);
 
+  // A popover opened while healthy must close when a live graph/projection
+  // update makes its wiki link filtered, orphaned or broken.
+  useEffect(() => {
+    if (!linkState || linkState.kind !== 'internal') {
+      return undefined;
+    }
+
+    const linkElement = getLinkDomElement(linkState.key, editor);
+    if (!isWikiLinkElementEditable(linkElement)) {
+      clearWikiLinkSelection(linkState.key);
+      hidePopover();
+      return undefined;
+    }
+
+    const observer = new MutationObserver(() => {
+      if (!isWikiLinkElementEditable(linkElement)) {
+        clearWikiLinkSelection(linkState.key);
+        hidePopover();
+      }
+    });
+    observer.observe(linkElement, {
+      attributes: true,
+      attributeFilter: ['data-link-status'],
+    });
+    return () => observer.disconnect();
+  }, [clearWikiLinkSelection, editor, hidePopover, linkState]);
+
   // Dismiss on outside click (but keep open when interacting with the popover
   // or the editor itself).
   useEffect(() => {
@@ -225,6 +289,14 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
 
   const removeLink = useCallback(() => {
     if (!linkState) {
+      return;
+    }
+
+    if (
+      linkState.kind === 'internal'
+      && !isWikiLinkElementEditable(getLinkDomElement(linkState.key, editor))
+    ) {
+      hidePopover();
       return;
     }
 
@@ -261,6 +333,14 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
       return;
     }
 
+    if (
+      linkState.kind === 'internal'
+      && !isWikiLinkElementEditable(getLinkDomElement(linkState.key, editor))
+    ) {
+      hidePopover();
+      return;
+    }
+
     if (linkState.kind === 'external') {
       const href = normalizeExternalUrl(linkState.url) ?? linkState.url;
       if (href) {
@@ -271,7 +351,7 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
     }
 
     hidePopover();
-  }, [hidePopover, linkState, onWikiLinkClick]);
+  }, [editor, hidePopover, linkState, onWikiLinkClick]);
 
   const applyUrlDraft = useCallback(() => {
     if (!linkState || linkState.kind !== 'external') {
@@ -292,6 +372,13 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
   }, [editor, linkState, urlDraft]);
 
   const changeTarget = useCallback(() => {
+    if (
+      linkState?.kind === 'internal'
+      && !isWikiLinkElementEditable(getLinkDomElement(linkState.key, editor))
+    ) {
+      hidePopover();
+      return;
+    }
     // Re-open the autocomplete so the user can pick a different concept. The
     // existing wiki link stays until a new one is inserted at the caret.
     hidePopover();
@@ -299,9 +386,15 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
       editor.focus();
       editor.dispatchCommand(OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND, {});
     });
-  }, [editor, hidePopover]);
+  }, [editor, hidePopover, linkState]);
 
   if (!linkState) {
+    return null;
+  }
+  if (
+    linkState.kind === 'internal'
+    && !isWikiLinkElementEditable(getLinkDomElement(linkState.key, editor))
+  ) {
     return null;
   }
 

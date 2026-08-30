@@ -19,6 +19,14 @@ function getWikiLinkElement(target) {
   return element?.closest?.('.wiki-link') ?? null;
 }
 
+function isWikiLinkNavigable(element) {
+  if (!(element instanceof HTMLElement)) {
+    return false;
+  }
+  const status = element.getAttribute('data-link-status');
+  return !status || status === 'healthy';
+}
+
 function getSerializedRect(element) {
   const rect = element.getBoundingClientRect();
 
@@ -67,14 +75,7 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick, suppressHover = false }) 
       return;
     }
 
-    if (!(wikiLinkElement instanceof HTMLElement)) {
-      return;
-    }
-
-    // Broken / orphaned links route through the repair menu (Phase 6), so the
-    // navigation hover popup must not appear for them.
-    const linkStatus = wikiLinkElement.getAttribute('data-link-status');
-    if (linkStatus && linkStatus !== 'healthy') {
+    if (!isWikiLinkNavigable(wikiLinkElement)) {
       hidePopup();
       return;
     }
@@ -141,9 +142,8 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick, suppressHover = false }) 
         return;
       }
 
-      // Unhealthy links are handled by the repair menu, not the hover popup.
-      const linkStatus = wikiLinkElement.getAttribute('data-link-status');
-      if (linkStatus && linkStatus !== 'healthy') {
+      // Non-healthy links never expose the navigation hover popup.
+      if (!isWikiLinkNavigable(wikiLinkElement)) {
         hidePopup();
         return;
       }
@@ -192,6 +192,32 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick, suppressHover = false }) 
       hidePopup();
     }
   }, [hidePopup, suppressHover]);
+
+  // The status plugin updates the hovered link's DOM attribute when graph or
+  // subset projection changes. Close an already-open healthy action as soon as
+  // that authoritative status becomes non-navigable.
+  useEffect(() => {
+    if (!hoveredLink) {
+      return undefined;
+    }
+
+    const anchorElement = anchorElementRef.current;
+    if (!isWikiLinkNavigable(anchorElement)) {
+      hidePopup();
+      return undefined;
+    }
+
+    const observer = new MutationObserver(() => {
+      if (!isWikiLinkNavigable(anchorElement)) {
+        hidePopup();
+      }
+    });
+    observer.observe(anchorElement, {
+      attributes: true,
+      attributeFilter: ['data-link-status'],
+    });
+    return () => observer.disconnect();
+  }, [hidePopup, hoveredLink]);
 
   useEffect(() => {
     if (!hoveredLink) {
@@ -246,6 +272,10 @@ export function WikiLinkHoverPlugin({ onWikiLinkClick, suppressHover = false }) 
           // single "Go to <chip>" button replaces the old name + Open pair.
           className: 'wiki-link-goto wiki-link-hover-open',
           onClick: () => {
+            if (!isWikiLinkNavigable(anchorElementRef.current)) {
+              hidePopup();
+              return;
+            }
             onWikiLinkClick?.({ targetId: hoveredLink.targetId, target: hoveredLink.target });
             hidePopup();
           },

@@ -6,8 +6,9 @@ import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { getEntityColor } from '../utils/colorUtils';
 
 /**
- * Plugin that resolves WikiLinkNodes against the live entities list and keeps
- * their UUID target, title, display text, entity type, and color in sync.
+ * Resolves WikiLinkNodes against the complete shared entity list (including
+ * subset-filtered targets) and keeps their UUID, title, display text, entity
+ * type, and color in sync.
  *
  * Resolution priority (D-7 Option C):
  *   1. If `__targetId` resolves to an entity, that wins — the link "self-heals"

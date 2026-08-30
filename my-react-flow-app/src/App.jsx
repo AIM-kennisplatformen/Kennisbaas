@@ -2716,7 +2716,8 @@ function FlowContent({ teamSlug, onLogout }) {
             onWikiLinkClick={handleWikiLinkClick}
             onCreateEntityFromWiki={handleCreateEntityFromWiki}
             onEnsureRelationFromWiki={handleEnsureRelationFromWiki}
-            graphEdges={normalizedGraphEdges}
+            graphEdges={graphEdges}
+            visibleEntityIds={visibleEntityIds}
             onCreateEdge={createEdge}
             nodeId={selectedNode.id}
             nodePosition={selectedNode.position}
