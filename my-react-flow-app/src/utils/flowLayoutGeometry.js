@@ -5,6 +5,131 @@ export const DETAIL_PANEL_LEFT_PX = 24;
 export const DETAIL_PANEL_TOP_PX = 32;
 export const DETAIL_PANEL_DEFAULT_GAP_PX = 56;
 
+// Issue #99: React Flow's built-in default. Used as both the ceiling (small
+// graphs never get a *tighter* zoom-out limit than this) and the safe
+// fallback for empty/degenerate graphs and pre-measurement transitional
+// states.
+export const DEFAULT_MIN_ZOOM = 0.5;
+
+// At the computed zoom-out limit, the graph's full bounding box should
+// occupy this fraction of the available graph viewport (issue #99).
+export const MIN_ZOOM_FIT_FRACTION = 0.6;
+
+/**
+ * Compute the bounding box (in flow-space units) of a set of React Flow
+ * nodes, using each node's REAL measured footprint
+ * (`node.measured.{width,height}`) rather than a fixed assumption. Falls
+ * back to `FLOW_NODE_WIDTH`/`FLOW_NODE_HEIGHT` only for nodes that have not
+ * been measured yet (e.g. the first render after a graph switch, before
+ * React Flow's ResizeObserver has reported real dimensions) so the result is
+ * always finite rather than collapsing the node to zero size.
+ *
+ * Mirrors `@xyflow/react`'s internal `getNodesBounds` logic closely enough
+ * for our purposes, but works directly off the plain `nodes` array/state
+ * already held by the app (no store/nodeLookup access required), so it
+ * updates reactively whenever that state updates (position drags, dimension
+ * measurements, node add/remove, graph switches).
+ *
+ * @param {Array} nodes - React Flow nodes (each with `.position` and
+ *   optionally `.measured.{width,height}`).
+ * @returns {{x:number,y:number,width:number,height:number}} Bounding box.
+ *   `width`/`height` are 0 when there are no visible/measurable nodes.
+ */
+export function getNodesFlowBounds(nodes) {
+  if (!Array.isArray(nodes) || nodes.length === 0) {
+    return { x: 0, y: 0, width: 0, height: 0 };
+  }
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  for (const node of nodes) {
+    if (!node || node.hidden) continue;
+
+    const x = Number(node.position?.x ?? 0);
+    const y = Number(node.position?.y ?? 0);
+    const width = Number(node.measured?.width ?? node.width ?? FLOW_NODE_WIDTH);
+    const height = Number(node.measured?.height ?? node.height ?? FLOW_NODE_HEIGHT);
+
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(width) || !Number.isFinite(height)) {
+      continue;
+    }
+
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + width);
+    maxY = Math.max(maxY, y + height);
+  }
+
+  if (!Number.isFinite(minX) || !Number.isFinite(minY) || !Number.isFinite(maxX) || !Number.isFinite(maxY)) {
+    return { x: 0, y: 0, width: 0, height: 0 };
+  }
+
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+/**
+ * Compute the dynamic zoom-out limit (React Flow `minZoom`) for the current
+ * graph bounds and available viewport (issue #99).
+ *
+ * At the returned zoom level, the graph's complete bounding box occupies
+ * `MIN_ZOOM_FIT_FRACTION` (60%) of the available viewport along whichever
+ * axis is tighter — i.e. `minZoom = 0.6 * min(Vw/Bw, Vh/Bh)`.
+ *
+ * Judgment call (documented per issue #99): the result is clamped with
+ * `Math.min(defaultMinZoom, target)` so it can only ever LOOSEN (lower) the
+ * zoom-out limit for large graphs, never tighten it below the app's normal
+ * default for small ones. Without this clamp, a small/dense graph would
+ * compute a `target` > 1 (its bounds are much smaller than the viewport),
+ * which would forbid zooming out at all — clearly not the intent of an
+ * acceptance criterion that only asks for large graphs to reach *below* the
+ * existing default.
+ *
+ * Degenerate inputs (no nodes, a single node, zero-size bounds — e.g. right
+ * after a graph switch before nodes are measured, or every node collapsed to
+ * the same point) fall back to `defaultMinZoom` rather than producing
+ * `NaN`/`Infinity`/0.
+ *
+ * @param {object} params
+ * @param {{width:number,height:number}} params.bounds - Graph bounding box
+ *   in flow-space units (see `getNodesFlowBounds`).
+ * @param {number} params.viewportWidth - Available graph viewport width in
+ *   pixels (the full React Flow pane; panels/overlays are NOT subtracted).
+ * @param {number} params.viewportHeight - Available graph viewport height.
+ * @param {number} [params.defaultMinZoom] - Ceiling / fallback value.
+ * @returns {number} A finite, safe `minZoom` value.
+ */
+export function getDynamicMinZoom({
+  bounds,
+  viewportWidth,
+  viewportHeight,
+  defaultMinZoom = DEFAULT_MIN_ZOOM,
+}) {
+  const boundsWidth = Number(bounds?.width ?? 0);
+  const boundsHeight = Number(bounds?.height ?? 0);
+  const vw = Number(viewportWidth ?? 0);
+  const vh = Number(viewportHeight ?? 0);
+
+  if (
+    !Number.isFinite(boundsWidth) || !Number.isFinite(boundsHeight)
+    || boundsWidth <= 0 || boundsHeight <= 0
+    || !Number.isFinite(vw) || !Number.isFinite(vh)
+    || vw <= 0 || vh <= 0
+  ) {
+    return defaultMinZoom;
+  }
+
+  const fitZoom = Math.min(vw / boundsWidth, vh / boundsHeight);
+  if (!Number.isFinite(fitZoom) || fitZoom <= 0) {
+    return defaultMinZoom;
+  }
+
+  const target = MIN_ZOOM_FIT_FRACTION * fitZoom;
+  return Math.min(defaultMinZoom, target);
+}
+
 export function getDefaultDetailPanelWidth(viewportWidth) {
   return viewportWidth / 2 - DETAIL_PANEL_DEFAULT_GAP_PX;
 }

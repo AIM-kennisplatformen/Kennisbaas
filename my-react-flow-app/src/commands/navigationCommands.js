@@ -97,7 +97,14 @@ export const fitMapCommand = {
   execute: (ctx) => {
     ctx.flow.setNodes((ns) => ns.map((n) => ({ ...n, selected: false })));
     ctx.ui.clearCcn({ clearNodeSelection: false });
-    ctx.flow.fitView({ padding: 0.1, duration: 500 });
+    // Issue #99: Fit Map has its own fit ratio (10% padding ≈ 90% of the
+    // viewport) which is a tighter fit than the dynamic zoom-out floor's 60%
+    // target, so it will not normally need to go below the app's `minZoom`
+    // prop. Pass an explicit `minZoom: 0` anyway so Fit Map is NEVER clamped
+    // by that floor for very large graphs (or any transient staleness in the
+    // memoized value) — `fitView()`'s own bounds/zoom calculation always uses
+    // the live node measurements, independent of the app-level minZoom prop.
+    ctx.flow.fitView({ padding: 0.1, duration: 500, minZoom: 0 });
   },
 };
 

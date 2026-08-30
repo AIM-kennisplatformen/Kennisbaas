@@ -76,7 +76,13 @@ import {
   CMD_VIEW_FIT_MAP,
   CMD_VIEW_ZOOM_TO_100,
 } from './commands';
-import { getDetailPanelFrame, getRelatedNodePlacement } from './utils/flowLayoutGeometry';
+import {
+  DEFAULT_MIN_ZOOM,
+  getDetailPanelFrame,
+  getDynamicMinZoom,
+  getNodesFlowBounds,
+  getRelatedNodePlacement,
+} from './utils/flowLayoutGeometry';
 
 // Register all built-in commands once, at module load time.
 registerBuiltinCommands();
@@ -420,6 +426,14 @@ function FlowContent({ teamSlug, onLogout }) {
   // one node (#17 AC-4).
   const boxSelectingRef = useRef(false);
 
+  // Issue #99: the React Flow pane's own container — measured via
+  // ResizeObserver so the "available graph viewport" used for the dynamic
+  // zoom-out limit tracks window resize AND wiki-panel resize/open/close (the
+  // panel is an absolutely-positioned overlay INSIDE this container, so per
+  // the acceptance criteria it must NOT reduce the measured size).
+  const reactFlowContainerRef = useRef(null);
+  const [graphViewportSize, setGraphViewportSize] = useState({ width: 0, height: 0 });
+
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
   const graphEdges = useAtomValue(edgesDataAtom);
@@ -509,7 +523,36 @@ function FlowContent({ teamSlug, onLogout }) {
   useEffect(() => {
     setDetailPanelWidth(null);
   }, [selectedNode?.id]);
-  
+
+  // Issue #99: track the React Flow pane's own rendered size (NOT
+  // window.innerWidth/innerHeight) so the dynamic zoom-out limit reacts to
+  // window resize, and stays correct if the graph area's own size ever
+  // changes independently of the window (it currently does not — the wiki
+  // DetailPanel is an absolutely-positioned overlay drawn on top of the pane,
+  // not a layout sibling that shrinks it — but observing the actual container
+  // is the robust choice and matches the issue's "measured React Flow node
+  // bounds, not fixed assumptions" spirit applied to the viewport side too).
+  useEffect(() => {
+    const el = reactFlowContainerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      setGraphViewportSize((prev) => (
+        prev.width === rect.width && prev.height === rect.height
+          ? prev
+          : { width: rect.width, height: rect.height }
+      ));
+    };
+
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   // Convert Y.js-backed entities to React Flow nodes
   useEffect(() => {
     setNodes((currentNodes) => {
@@ -1557,6 +1600,36 @@ function FlowContent({ teamSlug, onLogout }) {
     }
   }, [getNodes, updateEntityPosition]);
 
+  // Issue #99: dynamic zoom-out limit. Recomputes from the CURRENT `nodes`
+  // array (positions + `measured` dimensions — real rendered footprint, not
+  // the fixed 160×80 assumption used elsewhere for layout math) and the
+  // measured React Flow pane size, so it reacts to node creation/deletion,
+  // layout completion, node-size changes, graph switching, and viewport
+  // resize (window resize / wiki panel resize-open-close, via
+  // `graphViewportSize`). See `getDynamicMinZoom` for the fit-fraction
+  // formula and the small-graph-ceiling judgment call.
+  const dynamicMinZoom = useMemo(() => {
+    const bounds = getNodesFlowBounds(nodes);
+    return getDynamicMinZoom({
+      bounds,
+      viewportWidth: graphViewportSize.width,
+      viewportHeight: graphViewportSize.height,
+      defaultMinZoom: DEFAULT_MIN_ZOOM,
+    });
+  }, [nodes, graphViewportSize.width, graphViewportSize.height]);
+
+  // Expose for E2E assertions (mirrors the __layoutMetrics / __lastDragUpdate
+  // pattern already used elsewhere in this file).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.__zoomMetrics = {
+      minZoom: dynamicMinZoom,
+      viewportWidth: graphViewportSize.width,
+      viewportHeight: graphViewportSize.height,
+      bounds: getNodesFlowBounds(nodes),
+    };
+  }, [dynamicMinZoom, graphViewportSize.width, graphViewportSize.height, nodes]);
+
   const handleFcoseLayout = useCallback((options = {}) => {
     const source = options.source ?? 'manual';
     const startUpdates = {
@@ -2491,7 +2564,7 @@ function FlowContent({ teamSlug, onLogout }) {
         </div>
         {nodes.length > 0 && null}
       </div>
-      <div style={{ flex: 1, position: 'relative' }}>
+      <div ref={reactFlowContainerRef} style={{ flex: 1, position: 'relative' }}>
         {/* Todo Drawer - always rendered when there are unfinished nodes */}
         <TodoDrawer onSelectNode={handleTodoSelect} />
         
@@ -2563,6 +2636,11 @@ function FlowContent({ teamSlug, onLogout }) {
           multiSelectionKeyCode="Shift"
           selectionKeyCode={null}
           fitView
+          // Issue #99: dynamic zoom-out limit — React Flow applies this to
+          // wheel, trackpad, pinch, and control-button zoom uniformly (it is
+          // the same `minZoom` the store's d3-zoom scaleExtent uses for all
+          // of them), so no separate wiring is needed per input method.
+          minZoom={dynamicMinZoom}
           attributionPosition="bottom-left"
           proOptions={{ hideAttribution: true }}
         />
