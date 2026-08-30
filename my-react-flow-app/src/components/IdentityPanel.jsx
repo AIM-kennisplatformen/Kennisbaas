@@ -15,6 +15,29 @@ import {
 // takes one slot, so up to 7 "others" are shown before the +N overflow badge.
 const MAX_VISIBLE_OTHERS = 7;
 
+// Issue #102: the current user's own avatar is emphasized well beyond the
+// 21px remote-avatar size (unchanged below) so it reads as "you" at a glance.
+// 42px sits in the middle of the requested 40-44px range and is exactly
+// double the remote size, which keeps the two roles visually unambiguous
+// without the self avatar dwarfing the rest of the identity panel.
+const SELF_AVATAR_SIZE = 42;
+const REMOTE_AVATAR_SIZE = 21;
+// The self avatar must project above/below the presence bar without making
+// the bar itself taller (the bar's height is driven by its flex children's
+// normal flow contribution). A symmetric negative vertical margin shrinks
+// the avatar's *layout* contribution back down to REMOTE_AVATAR_SIZE (its
+// painted box still renders at the full SELF_AVATAR_SIZE and stays a normal
+// DOM child of the clickable button, so clicks/focus on the overhanging
+// edges still work via event bubbling) while the visible circle pokes out
+// symmetrically top and bottom.
+const SELF_AVATAR_OVERHANG_PX = (SELF_AVATAR_SIZE - REMOTE_AVATAR_SIZE) / 2;
+// Stronger, two-layer drop shadow — a materially larger blur/spread and
+// higher opacity than the shared `shadow-sm` remote avatars keep, so the
+// self avatar visibly "lifts" off the panel. Set via inline style (not a
+// Tailwind class) so it deterministically overrides `shadow-sm` regardless
+// of Tailwind's generated class order.
+const SELF_AVATAR_SHADOW = '0 8px 20px rgba(15, 23, 42, 0.35), 0 3px 6px rgba(15, 23, 42, 0.25)';
+
 function getAvatarInitials(name) {
   // Match the historical presence-avatar initials: first two non-space chars,
   // original case (tests assert e.g. "Al" for "Alice").
@@ -22,7 +45,15 @@ function getAvatarInitials(name) {
   return compact.slice(0, 2) || '?';
 }
 
-function Avatar({ name, color, size = 32, ring = true, testId = 'presence-avatar' }) {
+function Avatar({
+  name,
+  color,
+  size = 32,
+  ring = true,
+  testId = 'presence-avatar',
+  className = '',
+  style,
+}) {
   return (
     <div
       data-testid={testId}
@@ -33,8 +64,9 @@ function Avatar({ name, color, size = 32, ring = true, testId = 'presence-avatar
       className={[
         'flex items-center justify-center rounded-full text-xs font-semibold text-white shadow-sm',
         ring ? 'border-2 border-white' : '',
+        className,
       ].join(' ').trim()}
-      style={{ width: size, height: size, backgroundColor: color || '#64748b' }}
+      style={{ width: size, height: size, backgroundColor: color || '#64748b', ...style }}
     >
       {getAvatarInitials(name)}
     </div>
@@ -320,7 +352,16 @@ export function IdentityPanel({
           carries `presence-avatar` + data-username/color. The "others" section
           is hidden entirely when the user is alone. */}
       <div data-testid="presence-bar" className="flex items-stretch">
-        {/* Section 3: your avatar → logout popover (with a hover tooltip). */}
+        {/* Section 3: your avatar → logout popover (with a hover tooltip).
+            Issue #102: the self avatar is emphasized (42px vs. 21px for
+            remote avatars) so "you" is unmistakable at a glance. Its own
+            negative vertical margin (see SELF_AVATAR_OVERHANG_PX) cancels
+            the extra height back down to the same layout contribution as a
+            21px avatar, so it visually pokes out above/below the bar without
+            growing the bar's own height or clipping (the bar/panel/button
+            chain has no `overflow-hidden` in this tree). The button itself
+            keeps its full click/hit area and focusability — only the inner
+            avatar circle is enlarged and offset. */}
         <Popover open={logoutOpen} onOpenChange={setLogoutOpen}>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -336,8 +377,13 @@ export function IdentityPanel({
                   <Avatar
                     name={currentUser?.name || username}
                     color={currentUser?.color}
-                    size={21}
+                    size={SELF_AVATAR_SIZE}
                     testId="presence-avatar"
+                    style={{
+                      marginTop: -SELF_AVATAR_OVERHANG_PX,
+                      marginBottom: -SELF_AVATAR_OVERHANG_PX,
+                      boxShadow: SELF_AVATAR_SHADOW,
+                    }}
                   />
                 </button>
               </PopoverTrigger>
@@ -442,7 +488,7 @@ export function IdentityPanel({
                       <Avatar
                         name={user.name}
                         color={user.color}
-                        size={21}
+                        size={REMOTE_AVATAR_SIZE}
                         testId="presence-avatar"
                       />
                     </div>
