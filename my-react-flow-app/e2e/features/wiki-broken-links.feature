@@ -8,10 +8,12 @@ Feature: Broken and orphaned wiki-link detection and repair
   Background:
     Given I am authenticated and authorized for a unique music knowledgebase
     And the graph has loaded
+    And the Luna Rivers wiki response contains its Neon Collective link
     And I click on the node titled "Luna Rivers"
     And the detail panel should be visible
     And the wiki editor is ready
     And the wiki link "The Neon Collective" should resolve to the concept titled "The Neon Collective"
+    And the broken-link wiki fixture can be released after bootstrap
 
   Scenario: Deleting the target concept marks the link as broken
     When I delete the concept "The Neon Collective" through the graph UI

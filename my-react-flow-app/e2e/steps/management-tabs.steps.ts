@@ -6,10 +6,13 @@ interface ManagementScenarioState {
   entry: WorkspaceEntry;
   originalDrawer?: ElementHandle<HTMLElement>;
   providerHandle?: JSHandle<unknown>;
+  providerLifecycleCounts?: { connect: number; disconnect: number; close: number };
   ydocClientId?: number;
   historySnapshot?: { length: number; url: string };
 }
 
+// Covers the drawer's 300 ms transition plus at least one rendered frame.
+const PROVIDER_STABILITY_WINDOW_MS = 350;
 const stateByPage = new WeakMap<Page, ManagementScenarioState>();
 
 const PANEL_TEST_ID_BY_TAB: Record<string, string> = {
@@ -19,11 +22,26 @@ const PANEL_TEST_ID_BY_TAB: Record<string, string> = {
   Users: 'admin-screen',
 };
 
+const AVATAR_MENU_TEST_ID_BY_TAB: Record<string, string> = {
+  Teams: 'identity-manage-teams',
+  Account: 'identity-manage-account',
+  'Knowledge bases': 'identity-manage-knowledgebases',
+  Users: 'identity-manage-users',
+};
+
 async function waitForSelectedPanel(page: Page, name: string): Promise<void> {
   const panelTestId = PANEL_TEST_ID_BY_TAB[name];
   if (!panelTestId) throw new Error(`Unknown management tab "${name}".`);
   await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId(panelTestId)).toBeVisible({ timeout: 15_000 });
+}
+
+async function waitForDrawerAnimations(page: Page): Promise<void> {
+  await page.getByTestId('management-drawer').evaluate(async (drawer) => {
+    await Promise.allSettled(
+      drawer.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    );
+  });
 }
 
 async function openWorkspace(
@@ -86,6 +104,14 @@ When('they open Teams from the current-user menu', async ({ page }) => {
   await openTeamsFromAvatar(page);
 });
 
+When('they open {string} from the current-user menu', async ({ page }, name: string) => {
+  const menuItemTestId = AVATAR_MENU_TEST_ID_BY_TAB[name];
+  if (!menuItemTestId) throw new Error(`Unknown avatar-menu destination "${name}".`);
+  await page.getByTestId('identity-self').click();
+  await page.getByTestId(menuItemTestId).click();
+  await waitForSelectedPanel(page, name);
+});
+
 When('they reopen Teams from the current-user menu', async ({ page }) => {
   const state = scenarioState(page);
   state.originalDrawer = undefined;
@@ -122,6 +148,14 @@ Then('the management drawer should show the Users panel', async ({ page }) => {
   await expect(page.getByTestId('admin-screen')).toBeVisible();
 });
 
+Then(
+  'the management drawer should show the {string} panel as its only drawer',
+  async ({ page }, name: string) => {
+    await waitForSelectedPanel(page, name);
+    await expect(page.getByTestId('management-drawer')).toHaveCount(1);
+  },
+);
+
 Then('the management tabs should not contain avatar-menu actions', async ({ page }) => {
   const tabList = page.getByRole('tablist', { name: 'Management sections' });
   await expect(tabList.getByRole('tab', { name: 'Log out' })).toHaveCount(0);
@@ -136,6 +170,10 @@ When('they note the management drawer and collaboration document', async ({ page
     return window.yjsProvider;
   });
   expect(await state.providerHandle.evaluate((provider) => provider != null)).toBe(true);
+  state.providerLifecycleCounts = await page.evaluate(() => {
+    // @ts-expect-error Provider lifecycle counters are exposed for E2E diagnostics.
+    return { ...window.__yjsProviderLifecycleCounts };
+  });
   state.ydocClientId = await page.evaluate(() => {
     // @ts-expect-error Y.Doc is exposed by the application for E2E diagnostics.
     return window.ydoc?.clientID ?? undefined;
@@ -222,6 +260,54 @@ Then('the original management drawer should still be open', async ({ page }) => 
 Then('the active collaboration document should not have reconnected', async ({ page }) => {
   const state = scenarioState(page);
   if (!state.providerHandle) throw new Error('The collaboration provider was not recorded.');
+  if (!state.providerLifecycleCounts) throw new Error('Provider lifecycle counts were not recorded.');
+  await waitForDrawerAnimations(page);
+
+  const stability = await page.getByTestId('management-drawer').evaluate(
+    async (drawer, { baseline, windowMs }) => {
+      type Violation = { atMs: number; counts: typeof baseline };
+      const { promise, resolve } = Promise.withResolvers<{
+        violation: Violation | null;
+        counts: typeof baseline;
+        observedFrames: number;
+      }>();
+      const startedAt = performance.now();
+      let violation: Violation | null = null;
+      let observedFrames = 0;
+
+      const inspect = (now: number) => {
+        // @ts-expect-error Provider lifecycle counters are exposed for E2E diagnostics.
+        const current = { ...window.__yjsProviderLifecycleCounts };
+        if (
+          violation === null
+          && (
+            current.connect !== baseline.connect
+            || current.disconnect !== baseline.disconnect
+            || current.close !== baseline.close
+          )
+        ) {
+          violation = { atMs: now - startedAt, counts: current };
+        }
+        observedFrames += 1;
+
+        if (now - startedAt >= windowMs && observedFrames >= 2) {
+          resolve({ violation, counts: current, observedFrames });
+          return;
+        }
+        requestAnimationFrame(inspect);
+      };
+
+      requestAnimationFrame(inspect);
+      return promise;
+    },
+    { baseline: state.providerLifecycleCounts, windowMs: PROVIDER_STABILITY_WINDOW_MS },
+  );
+
+  expect(stability).toEqual({
+    violation: null,
+    counts: state.providerLifecycleCounts,
+    observedFrames: expect.any(Number),
+  });
   expect(await state.providerHandle.evaluate((provider) => {
     // @ts-expect-error The provider is exposed by the application for E2E diagnostics.
     return provider === window.yjsProvider;
@@ -284,16 +370,19 @@ Then(
     const activeTab = width === 'wide' ? 'Teams' : width === 'default' ? 'Account' : null;
     if (!activeTab) throw new Error(`Unknown drawer width "${width}".`);
     await waitForSelectedPanel(page, activeTab);
+    await waitForDrawerAnimations(page);
 
     const drawer = page.getByTestId('management-drawer');
     const tabList = page.getByRole('tablist', { name: 'Management sections' });
-    const [drawerBox, tabListBox] = await Promise.all([
-      drawer.boundingBox(),
-      tabList.boundingBox(),
-    ]);
-    if (!drawerBox || !tabListBox) throw new Error('The drawer tab viewport has no layout box.');
-    expect(tabListBox.x).toBeGreaterThanOrEqual(drawerBox.x);
-    expect(tabListBox.x + tabListBox.width).toBeLessThanOrEqual(drawerBox.x + drawerBox.width + 1);
+    await expect.poll(async () => {
+      const [drawerBox, tabListBox] = await Promise.all([
+        drawer.boundingBox(),
+        tabList.boundingBox(),
+      ]);
+      if (!drawerBox || !tabListBox) return false;
+      return tabListBox.x >= drawerBox.x
+        && tabListBox.x + tabListBox.width <= drawerBox.x + drawerBox.width + 1;
+    }).toBe(true);
 
     const overflow = await tabList.evaluate((element) => {
       const style = getComputedStyle(element);

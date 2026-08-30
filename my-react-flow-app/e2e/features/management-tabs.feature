@@ -29,6 +29,18 @@ Feature: Management drawer tabs
     And the original management drawer should still be open
     And the management tabs should not contain avatar-menu actions
 
+  Scenario Outline: An administrator opens a management destination directly from the avatar menu
+    Given an administrator is viewing a knowledge graph for management tabs
+    When they open "<destination>" from the current-user menu
+    Then the "<destination>" management tab should be selected
+    And the management drawer should show the "<destination>" panel as its only drawer
+
+    Examples:
+      | destination     |
+      | Account         |
+      | Knowledge bases |
+      | Users           |
+
   Scenario: Tab selection preserves the drawer, graph, URL history, and selected record
     Given a member is viewing a knowledge graph for management tabs
     When they open Teams from the current-user menu
@@ -50,6 +62,16 @@ Feature: Management drawer tabs
     When they press the browser forward button in management history
     Then the canonical management URL should select only the Account panel
     And the "Account" management tab should be selected
+
+  Scenario: Reload restores the non-default Account tab exactly
+    Given a member is viewing a knowledge graph for management tabs
+    When they open Teams from the current-user menu
+    And they select the "Account" management tab
+    Then the canonical management URL should select only the Account panel
+    When they reload the management drawer
+    Then the canonical management URL should select only the Account panel
+    And the "Account" management tab should be selected
+    And the management drawer should show the "Account" panel as its only drawer
 
   Scenario: Closing by keyboard or button restores focus to the current-user avatar
     Given a member is viewing a knowledge graph for management tabs

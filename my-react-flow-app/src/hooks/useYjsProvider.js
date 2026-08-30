@@ -288,6 +288,10 @@ export function useYjsProvider({
       console.log(`[YjsProvider] Connecting to ${HOCUSPOCUS_URL} room: ${roomName}`);
       logDocState('before provider creation');
 
+      if (typeof window !== 'undefined' && !window.__yjsProviderLifecycleCounts) {
+        window.__yjsProviderLifecycleCounts = { connect: 0, disconnect: 0, close: 0 };
+      }
+
       const provider = new HocuspocusProvider({
         url: HOCUSPOCUS_URL,
         name: roomName,
@@ -297,6 +301,9 @@ export function useYjsProvider({
 
         // Connection callbacks
         onConnect: () => {
+          if (typeof window !== 'undefined') {
+            window.__yjsProviderLifecycleCounts.connect += 1;
+          }
           if (isCancelled) return;
           console.log(`[YjsProvider] Connected to ${roomName}`);
           logDocState('onConnect');
@@ -330,6 +337,9 @@ export function useYjsProvider({
         },
 
         onDisconnect: ({ event }) => {
+          if (typeof window !== 'undefined') {
+            window.__yjsProviderLifecycleCounts.disconnect += 1;
+          }
           if (isCancelled) return;
 
           console.log(`[YjsProvider] Disconnected from ${roomName}`, event?.reason);
@@ -344,6 +354,9 @@ export function useYjsProvider({
         },
 
         onClose: ({ event }) => {
+          if (typeof window !== 'undefined') {
+            window.__yjsProviderLifecycleCounts.close += 1;
+          }
           if (isCancelled) return;
 
           console.log(`[YjsProvider] Connection closed:`, event?.reason);

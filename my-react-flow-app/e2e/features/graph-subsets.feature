@@ -52,8 +52,11 @@ Feature: Schema-defined graph subsets
     Then a wiki link for the concept titled "Subset Link Target" should appear in the editor
     When I hover over the healthy wiki link "Subset Link Target"
     Then the wiki link navigation action should be visible
+    When I place the caret inside the wiki link for concept "Subset Link Target"
+    Then the link edit popover should be visible
     When I move the concept "Subset Link Target" to subset "Responsible Data"
     Then the wiki link navigation action should be closed
+    And the wiki link edit popover should be closed
     And the wiki link "Subset Link Target" should have status "filtered"
     And the filtered wiki link "Subset Link Target" should remain readable and disabled
     When I try to open the filtered wiki link "Subset Link Target"

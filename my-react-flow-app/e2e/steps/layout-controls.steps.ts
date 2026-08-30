@@ -133,6 +133,29 @@ Given(
 );
 
 When(
+  '{string} reloads with subtitle attributes for {string} ordered as:',
+  async ({ userSessions }, userName: string, typeName: string, dataTable: DataTable) => {
+    const session = getNamedSession(userSessions, userName);
+    const orderedAttributes = dataTable.raw().flat();
+    await session.page.route('**/schema/knowledgebases/**/concept-types*', async (route) => {
+      const response = await route.fetch();
+      const payload = await response.json() as {
+        concept_types?: Array<{ type_name?: string; subtitle_attributes?: string[] }>;
+      };
+      const conceptType = payload.concept_types?.find((candidate) => candidate.type_name === typeName);
+      if (!conceptType) {
+        throw new Error(`Schema response did not contain concept type "${typeName}"`);
+      }
+      conceptType.subtitle_attributes = orderedAttributes;
+      await route.fulfill({ response, json: payload });
+    });
+
+    await session.page.reload({ waitUntil: 'domcontentloaded' });
+    await session.graphPage.waitForGraphLoaded();
+  },
+);
+
+When(
   '{string} sets these attributes on node {string}:',
   async ({ userSessions }, userName: string, nodeLabel: string, dataTable: DataTable) => {
     const session = getNamedSession(userSessions, userName);

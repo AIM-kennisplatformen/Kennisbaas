@@ -57,6 +57,16 @@ Feature: Layout controls
     And "Alice" should see a visually distinct title above the subtitle lines on node "Midnight Dreams"
     And "Alice" should see node "Midnight Dreams" remeasured around its subtitle lines
 
+  @node-subtitles @graph @regression
+  Scenario: Subtitle line order follows the active schema response
+    Given "Alice" is viewing a newly seeded music knowledgebase
+    When "Alice" reloads with subtitle attributes for "song" ordered as:
+      | album        |
+      | release_year |
+    Then "Alice" should see these subtitle lines on node "Midnight Dreams":
+      | Neon Nights |
+      | 2018        |
+
   @node-subtitles @graph @collaboration @sync @multi-user @critical
   Scenario: A collaborator sees subtitle changes through Y.js
     Given "Alice" and "Bob" are viewing the same newly seeded music knowledgebase

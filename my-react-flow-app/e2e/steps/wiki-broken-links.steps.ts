@@ -1,5 +1,5 @@
-import { expect, Locator, Page } from '@playwright/test';
-import { When, Then } from '../fixtures/test';
+import { expect, Locator, Page, Route } from '@playwright/test';
+import { Given, When, Then } from '../fixtures/test';
 import { getYjsEntityByLabel } from '../support/yjs-helpers';
 
 const DEFAULT_WIKI_TIMEOUT_MS = 15000;
@@ -131,20 +131,116 @@ async function deleteRelationInYjs(page: Page, sourceTitle: string, targetTitle:
   }, { sourceUuid, targetUuid });
 }
 
+const wikiRouteByPage = new WeakMap<Page, { pattern: string; handler: (route: Route) => Promise<void> }>();
+
+Given('the Luna Rivers wiki response contains its Neon Collective link', async ({ page }) => {
+  const lunaId = await getConceptUuidByTitle(page, 'Luna Rivers');
+  // Resolve the target from the live Y.Doc before serving the title-form
+  // markdown; WikiLinkColorPlugin backfills this exact UUID during bootstrap.
+  await getConceptUuidByTitle(page, 'The Neon Collective');
+  const pattern = `**/knowledgebases/*/concepts/${lunaId}/wiki`;
+  const handler = async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        wiki_content: '## Luna Rivers\n\nCollaborates with [[The Neon Collective]].',
+      }),
+    });
+  };
+  wikiRouteByPage.set(page, { pattern, handler });
+  await page.route(pattern, handler);
+});
+
+async function getRelationUuid(page: Page, sourceTitle: string, targetTitle: string): Promise<string> {
+  const sourceUuid = await getConceptUuidByTitle(page, sourceTitle);
+  const targetUuid = await getConceptUuidByTitle(page, targetTitle);
+  const relationUuid = await page.evaluate(({ sourceUuid: source, targetUuid: target }) => {
+    // @ts-expect-error - window.ydoc is exposed by the app
+    const edges = window.ydoc?.getMap('edges');
+    if (!edges) return '';
+    for (const [key, value] of edges.entries()) {
+      const edge = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+      const edgeSource = String(edge?.source_concept_uuid ?? '');
+      const edgeTarget = String(edge?.target_concept_uuid ?? '');
+      if (
+        (edgeSource === source && edgeTarget === target)
+        || (edgeSource === target && edgeTarget === source)
+      ) {
+        return String(key);
+      }
+    }
+    return '';
+  }, { sourceUuid, targetUuid });
+  if (!relationUuid) {
+    throw new Error(`No relation exists between "${sourceTitle}" and "${targetTitle}"`);
+  }
+  return relationUuid;
+}
+
+Given('the broken-link wiki fixture can be released after bootstrap', async ({ page }) => {
+  const route = wikiRouteByPage.get(page);
+  if (route) {
+    await page.unroute(route.pattern, route.handler);
+    wikiRouteByPage.delete(page);
+  }
+});
+
+Given(
+  'the shared graph document no longer contains the concept {string}',
+  async ({ page }, title: string) => {
+    await waitForWikiEditor(page);
+    await deleteConceptInYjs(page, title);
+  },
+);
+
+Given(
+  'the shared graph document no longer contains a relation between {string} and {string}',
+  async ({ page }, sourceTitle: string, targetTitle: string) => {
+    await waitForWikiEditor(page);
+    await deleteRelationInYjs(page, sourceTitle, targetTitle);
+  },
+);
+
 // ─────────────────────────────────────────────────
 // When steps
 // ─────────────────────────────────────────────────
 
-When('I delete the concept {string} from the graph', async ({ page }, title: string) => {
-  await waitForWikiEditor(page);
-  await deleteConceptInYjs(page, title);
-});
+When(
+  'I delete the concept {string} through the graph UI',
+  async ({ graphPage, page }, title: string) => {
+    await waitForWikiEditor(page);
+    const node = graphPage.getNodeByTitle(title).first();
+    await expect(node).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
+    await node.click({ button: 'right' });
+    await expect(page.getByTestId('graph-context-menu')).toBeVisible();
+    await page.getByTestId('context-menu-delete-concept').click();
+    await expect(page.getByTestId('delete-confirm-dialog')).toBeVisible();
+    await page.getByTestId('delete-confirm-button').click();
+    await expect.poll(
+      () => getYjsEntityByLabel(page, title),
+      { timeout: DEFAULT_WIKI_TIMEOUT_MS },
+    ).toBeNull();
+  },
+);
 
 When(
-  'I delete the relation between {string} and {string} from the graph',
+  'I delete the relation between {string} and {string} through the graph UI',
   async ({ page }, sourceTitle: string, targetTitle: string) => {
     await waitForWikiEditor(page);
-    await deleteRelationInYjs(page, sourceTitle, targetTitle);
+    const relationUuid = await getRelationUuid(page, sourceTitle, targetTitle);
+    const edge = page.getByTestId(`rf__edge-${relationUuid}`);
+    await expect(edge).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
+    await edge.click({ button: 'right' });
+    await expect(page.getByTestId('graph-context-menu')).toBeVisible();
+    await page.getByTestId('context-menu-delete-relation').click();
+    await expect.poll(
+      () => page.evaluate((edgeId) => {
+        // @ts-expect-error - window.ydoc is exposed by the app
+        return window.ydoc?.getMap('edges').has(edgeId) ?? false;
+      }, relationUuid),
+      { timeout: DEFAULT_WIKI_TIMEOUT_MS },
+    ).toBe(false);
   },
 );
 
