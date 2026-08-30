@@ -123,8 +123,7 @@ function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
   useEffect(() => {
     let cancelled = false;
     // Always refresh in the background on open, even when cached data was
-    // already rendered — the cache may be stale (team assignment changes,
-    // etc., see the invalidation-hook note in knowledgebaseAccessCache.js).
+    // already rendered, so assignment and knowledgebase changes are picked up.
     (async () => {
       try {
         const data = await listMyKnowledgebaseAccess();

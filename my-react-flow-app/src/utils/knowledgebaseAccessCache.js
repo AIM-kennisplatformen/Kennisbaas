@@ -13,14 +13,6 @@
 // additionally calls `clear()` from `setStoredUserToken`/`clearStoredUserToken`
 // so the cache is dropped promptly on every login and logout, not just left to
 // the lazy key-mismatch check.
-//
-// Invalidation TODO (documented deviation — see PR description): there is no
-// event bus yet for "team membership changed", "team assigned/unassigned to a
-// KB", or "knowledgebase created/renamed/deleted" while the switcher is open in
-// another tab/session. When such an event source exists, call `clear()` (or a
-// more targeted invalidation) from its handler. For now the cache is at most as
-// stale as one background refresh cycle (i.e. until the switcher is next
-// opened), which is an acceptable interim tradeoff.
 
 let cache = null; // { userId: string, groups: unknown[] } | null
 
