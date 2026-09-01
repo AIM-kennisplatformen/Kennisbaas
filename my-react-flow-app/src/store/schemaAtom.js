@@ -1,10 +1,10 @@
 import { atom } from 'jotai';
 import { loadable } from 'jotai/utils';
-import { getCurrentEntry, getStoredUserToken } from '../utils/authSession';
+import { getStoredUserToken } from '../utils/authSession';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 
-export const activeTeamSlugAtom = atom(null);
+export const activeKnowledgebaseContextAtom = atom(null);
 
 export const DEFAULT_SCHEMA_STYLE = {
   icon: '🛸',
@@ -31,9 +31,9 @@ export const schemaCatalogLoadableAtom = loadable(schemaCatalogAtom);
 
 // Async atom that fetches the active team's schema.
 export const schemaAtom = atom(async (get) => {
-  const teamSlug = get(activeTeamSlugAtom);
+  const context = get(activeKnowledgebaseContextAtom);
 
-  if (!teamSlug) {
+  if (!context?.kbSlug) {
     return {
       schema_name: null,
       concept_types: [],
@@ -44,11 +44,10 @@ export const schemaAtom = atom(async (get) => {
 
   try {
     const token = getStoredUserToken();
-    const currentEntry = getCurrentEntry(teamSlug);
-    const teamQuery = currentEntry?.teamId
-      ? `?team_id=${encodeURIComponent(currentEntry.teamId)}`
+    const teamQuery = context.teamId
+      ? `?team_id=${encodeURIComponent(context.teamId)}`
       : '';
-    const res = await fetch(`${BACKEND_URL}/schema/knowledgebases/${encodeURIComponent(teamSlug)}/concept-types${teamQuery}`, {
+    const res = await fetch(`${BACKEND_URL}/schema/knowledgebases/${encodeURIComponent(context.kbSlug)}/concept-types${teamQuery}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) {
@@ -181,7 +180,7 @@ export function normalizeWikiText(text) {
   if (typeof text !== 'string') {
     return '';
   }
-  return text.replace(/[\u200B\u200C\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+  return text.replace(/\u200B|\u200C|\u200D|\uFEFF/g, '').replace(/\s+/g, ' ').trim();
 }
 
 export function getBaseAttributesFromSchema(schema) {

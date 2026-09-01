@@ -37,3 +37,21 @@ Feature: Switching between knowledgebases
     Then the stored knowledgebase token should be renewed
     And structured sync startup should succeed
     And the Demand graph should load again
+
+  Scenario: Switching teams within one knowledgebase applies each team subset
+    Given I belong to two teams with disjoint subsets in one knowledgebase
+    Then only team A's subset projection should be visible
+    When I switch to team B in the current knowledgebase
+    Then team B should become the active stored identity
+    And the schema should be requested for team B's subset
+    And only team B's subset projection should be visible
+    And collaboration should reconnect to the same room with team B's token
+    And the collaboration document and wiki state should be preserved
+    When I reload the current knowledgebase
+    Then team B and its subset projection should be restored
+    When I switch back to team A in the current knowledgebase
+    Then team A should become the active stored identity
+    And the schema should be requested for team A's subset
+    And only team A's subset projection should be visible
+    And collaboration should reconnect to the same room with team A's token
+    And the collaboration document and wiki state should be preserved

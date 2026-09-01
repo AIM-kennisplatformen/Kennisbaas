@@ -235,7 +235,7 @@ export function extractGraphFromYDoc(document) {
     const key = String(entityId);
     const value = entitiesMap.get(key);
 
-    if (!value) {
+    if (!value || seenConceptIds.has(key)) {
       continue;
     }
 

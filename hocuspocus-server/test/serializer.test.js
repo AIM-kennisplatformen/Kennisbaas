@@ -75,6 +75,21 @@ test('graph populate and extract preserve concept and arrow UUID identity', () =
   document.destroy();
 });
 
+test('graph extraction ignores duplicate entity index entries after a reconnect', () => {
+  const document = new Y.Doc();
+  document.getMap('entities').set('concept-uuid', {
+    concept_uuid: 'concept-uuid',
+    type_name: 'person',
+    label: 'Alice',
+  });
+  document.getArray('entityIds').push(['concept-uuid', 'concept-uuid']);
+
+  const graph = extractGraphFromYDoc(document);
+
+  assert.deepEqual(graph.concepts.map((concept) => concept.concept_uuid), ['concept-uuid']);
+  document.destroy();
+});
+
 test('wiki_content is projected to has_wiki and omitted from the structured Y.js entity', () => {
   const document = new Y.Doc();
   populateYDocFromGraph(document, [{

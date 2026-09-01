@@ -189,6 +189,7 @@ export function useYjsProvider({
   // Refs to keep stable references
   const ydocRef = useRef(null);
   const providerRef = useRef(null);
+  const providersRef = useRef(new Set());
   const loadStateRef = useRef(null);
   const hasCompletedStartupRef = useRef(false);
 
@@ -206,6 +207,30 @@ export function useYjsProvider({
     }
     return ydocRef.current;
   }, []);
+
+  const destroyProvider = useCallback((provider) => {
+    if (!provider) return;
+    provider.destroy();
+    providersRef.current.delete(provider);
+    if (providerRef.current === provider) {
+      providerRef.current = null;
+    }
+    if (typeof window !== 'undefined' && window.yjsProvider === provider) {
+      window.yjsProvider = null;
+    }
+  }, []);
+
+  const destroyAllProviders = useCallback((except = null) => {
+    for (const provider of [...providersRef.current]) {
+      if (provider !== except) {
+        destroyProvider(provider);
+      }
+    }
+  }, [destroyProvider]);
+
+  useEffect(() => () => {
+    destroyAllProviders();
+  }, [destroyAllProviders]);
 
   // Connect to Hocuspocus server
   useEffect(() => {
@@ -251,6 +276,7 @@ export function useYjsProvider({
       if (token && !isTokenStructurallyValid(token)) {
         if (isCancelled) return;
         console.warn(`[YjsProvider] Stored token is invalid; skipping startup probe for ${roomName}`);
+        destroyAllProviders();
         setError(createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, 'INVALID_TOKEN'));
         setStartupState(StartupState.ERROR);
         setConnectionState(ConnectionState.DISCONNECTED);
@@ -267,6 +293,7 @@ export function useYjsProvider({
         if (isCancelled) return;
 
         console.error(`[YjsProvider] Startup check failed for ${roomName}`, startupError.reason || startupError.kind);
+        destroyAllProviders();
         setError(startupError);
         setStartupState(StartupState.ERROR);
         setConnectionState(ConnectionState.DISCONNECTED);
@@ -330,6 +357,10 @@ export function useYjsProvider({
             nextStartupState,
             shouldAutoSeedLayout: loadStateRef.current === 'missing',
           });
+          // Keep the previous team-authenticated provider connected until the
+          // replacement has synced. This prevents the shared room from being
+          // unloaded between two tokens for the same knowledgebase.
+          destroyAllProviders(provider);
           hasCompletedStartupRef.current = true;
           setConnectionState(ConnectionState.SYNCED);
           setStartupState(nextStartupState);
@@ -387,6 +418,7 @@ export function useYjsProvider({
           if (isCancelled) return;
 
           console.error(`[YjsProvider] Authentication failed:`, reason);
+          destroyAllProviders();
           setError(createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, reason));
           setStartupState(StartupState.ERROR);
           setConnectionState(ConnectionState.DISCONNECTED);
@@ -397,6 +429,7 @@ export function useYjsProvider({
         preserveConnection: true,
         broadcast: true,
       });
+      providersRef.current.add(provider);
 
       providerRef.current = provider;
 
@@ -407,22 +440,19 @@ export function useYjsProvider({
 
     startProvider();
 
-    // Cleanup on unmount or when teamSlug changes
+    // A token change keeps the old connection alive until the replacement
+    // reaches onSynced. Component unmount cleanup still destroys every provider.
     return () => {
       isCancelled = true;
-      const provider = providerRef.current;
-      if (provider) {
-        console.log(`[YjsProvider] Destroying provider for ${roomName}`);
-        logDocState('before provider destroy');
-        provider.destroy();
-        providerRef.current = null;
-      }
-
-      if (typeof window !== 'undefined') {
-        window.yjsProvider = null;
-      }
     };
-  }, [teamSlug, token, localOnly, getYdoc, connectionAttempt]);
+  }, [
+    teamSlug,
+    token,
+    localOnly,
+    getYdoc,
+    connectionAttempt,
+    destroyAllProviders,
+  ]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -454,14 +484,11 @@ export function useYjsProvider({
       edgesMapSize: edgesMap.size,
       wikisMapSize: wikisMap.size,
     });
-    if (provider) {
-      provider.destroy();
-      providerRef.current = null;
-    }
+    destroyProvider(provider);
     setError(null);
     setUsers([]);
     setConnectionAttempt((attempt) => attempt + 1);
-  }, [getYdoc]);
+  }, [destroyProvider, getYdoc]);
 
   // Disconnect
   const disconnect = useCallback(() => {

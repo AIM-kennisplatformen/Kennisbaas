@@ -1,7 +1,34 @@
-import { expect, type APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
+import type { WorkspaceEntry } from '../support/test-workspace';
+import {
+  flushKnowledgebaseDocument,
+  resolveHocuspocusServiceToken,
+} from '../support/api-helpers';
 
-type KnowledgebaseSwitchingState = { staleKnowledgebaseToken?: string };
+type ProjectionTeam = 'A' | 'B';
+
+type PreservationSnapshot = {
+  entityCount: number;
+  edgeCount: number;
+  preservedEdit: string;
+  wikiRootName: string;
+  wikiState: string;
+};
+
+type SameKnowledgebaseSwitchState = {
+  entries: Record<ProjectionTeam, WorkspaceEntry>;
+  nodeIds: Record<ProjectionTeam, string>;
+  subsetValues: Record<ProjectionTeam, string>;
+  schemaResponses: Array<{ teamId: string; assignedValues: string[] }>;
+  roomName: string;
+  preservationBeforeSwitch: PreservationSnapshot;
+};
+
+type KnowledgebaseSwitchingState = {
+  staleKnowledgebaseToken?: string;
+  sameKnowledgebase?: SameKnowledgebaseSwitchState;
+};
 const states = new WeakMap<object, KnowledgebaseSwitchingState>();
 
 function getState(scenarioKey: object): KnowledgebaseSwitchingState {
@@ -12,6 +39,7 @@ function getState(scenarioKey: object): KnowledgebaseSwitchingState {
   }
   return state;
 }
+const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
 
 const BACKEND_URL = 'http://localhost:8000';
 
@@ -21,6 +49,132 @@ async function ensureDevWorkspaceSeeded(request: APIRequestContext): Promise<voi
     response.status(),
     'The dev workspace seed could not be reconciled before opening a seeded knowledgebase',
   ).toBe(200);
+}
+
+function requireSameKnowledgebaseState(scenarioKey: object): SameKnowledgebaseSwitchState {
+  const state = getState(scenarioKey).sameKnowledgebase;
+  if (!state) {
+    throw new Error('The same-knowledgebase team switching workspace is not ready');
+  }
+  return state;
+}
+
+async function capturePreservationSnapshot(page: Page): Promise<PreservationSnapshot> {
+  return page.evaluate(() => {
+    const ydoc = window.ydoc;
+    if (!ydoc) throw new Error('The collaboration document is unavailable');
+    const entities = ydoc.getMap('entities');
+    const editedEntity = Array.from(entities.values()).find(
+      (entity) => entity?.label === 'Team A projection node',
+    );
+    const wikiRootName = [...ydoc.share.keys()]
+      .filter((name) => name.startsWith('wiki-root-'))
+      .sort()[0] || '';
+    const wikiRoot = wikiRootName ? ydoc.share.get(wikiRootName) : null;
+    return {
+      entityCount: entities.size,
+      edgeCount: ydoc.getMap('edges').size,
+      preservedEdit: String(editedEntity?.description ?? ''),
+      wikiRootName,
+      wikiState: JSON.stringify(wikiRoot?.toJSON?.() ?? null),
+    };
+  });
+}
+
+async function switchToProjectionTeam(
+  page: Page,
+  state: SameKnowledgebaseSwitchState,
+  teamKey: ProjectionTeam,
+): Promise<void> {
+  const entry = state.entries[teamKey];
+  if (!entry.team) throw new Error(`Projection team ${teamKey} is unavailable`);
+  state.preservationBeforeSwitch = await capturePreservationSnapshot(page);
+  await page.getByTestId('identity-kb-name').click();
+  const option = page.getByTestId(
+    `identity-switch-option-${entry.team.teamId}-${entry.knowledgebase.slug}`,
+  );
+  await expect(option).toBeVisible({ timeout: 15_000 });
+  await option.click();
+}
+
+async function expectActiveTeam(
+  page: Page,
+  state: SameKnowledgebaseSwitchState,
+  teamKey: ProjectionTeam,
+): Promise<void> {
+  const entry = state.entries[teamKey];
+  if (!entry.team) throw new Error(`Projection team ${teamKey} is unavailable`);
+  await expect(page.getByTestId('identity-team-name')).toContainText(entry.team.name);
+  await expect.poll(() => page.evaluate(() => {
+    const currentEntry = JSON.parse(
+      window.sessionStorage.getItem('kg.kb.currentEntry') || 'null',
+    );
+    const token = window.sessionStorage.getItem('kg.auth.token');
+    const encodedPayload = token?.split('.')[1] || '';
+    const payload = encodedPayload
+      ? JSON.parse(window.atob(encodedPayload.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(encodedPayload.length / 4) * 4, '=')))
+      : null;
+    return {
+      teamId: currentEntry?.teamId ?? null,
+      teamName: currentEntry?.teamName ?? null,
+      tokenTeamId: payload?.team_id ?? null,
+    };
+  })).toEqual({
+    teamId: entry.team.teamId,
+    teamName: entry.team.name,
+    tokenTeamId: entry.team.teamId,
+  });
+}
+
+async function expectProjection(
+  page: Page,
+  state: SameKnowledgebaseSwitchState,
+  visibleTeam: ProjectionTeam,
+): Promise<void> {
+  const hiddenTeam = visibleTeam === 'A' ? 'B' : 'A';
+  await expect(page.locator(`.react-flow__node[data-id="${state.nodeIds[visibleTeam]}"]`))
+    .toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(`.react-flow__node[data-id="${state.nodeIds[hiddenTeam]}"]`))
+    .toHaveCount(0);
+}
+
+async function expectSchemaForTeam(
+  state: SameKnowledgebaseSwitchState,
+  teamKey: ProjectionTeam,
+): Promise<void> {
+  const team = state.entries[teamKey].team;
+  if (!team) throw new Error(`Projection team ${teamKey} is unavailable`);
+  await expect.poll(() => state.schemaResponses.findLast(
+    (response) => response.teamId === team.teamId,
+  ) ?? null).toEqual({
+    teamId: team.teamId,
+    assignedValues: [state.subsetValues[teamKey]],
+  });
+}
+
+async function expectCollaborationForTeam(
+  page: Page,
+  state: SameKnowledgebaseSwitchState,
+  teamKey: ProjectionTeam,
+): Promise<void> {
+  const team = state.entries[teamKey].team;
+  if (!team) throw new Error(`Projection team ${teamKey} is unavailable`);
+  await expect.poll(() => page.evaluate(() => {
+    const provider = window.yjsProvider;
+    const storedToken = window.sessionStorage.getItem('kg.auth.token');
+    const startupState = window.yjsStartup?.startupState ?? null;
+    return {
+      roomName: provider?.configuration?.name ?? null,
+      providerUsesStoredToken: provider?.configuration?.token === storedToken,
+      providerSynced: provider?.synced === true,
+      startupReady: startupState === 'ready' || startupState === 'missing-doc-and-seeded',
+    };
+  }), { timeout: 20_000 }).toEqual({
+    roomName: state.roomName,
+    providerUsesStoredToken: true,
+    providerSynced: true,
+    startupReady: true,
+  });
 }
 
 Given(
@@ -241,3 +395,186 @@ Then('the World Cuisine graph should be laid out', async ({ page }) => {
     )
     .toBeGreaterThan(1);
 });
+
+Given(
+  'I belong to two teams with disjoint subsets in one knowledgebase',
+  async ({ graphPage, page, scenarioKey, workspaceFactory }) => {
+    const entryA = await workspaceFactory.enterAsUser(
+      'Same knowledgebase switcher',
+      'same-knowledgebase-switching',
+      'Projection team A',
+      'demand',
+    );
+    const entryB = await workspaceFactory.enterAsUser(
+      'Same knowledgebase switcher',
+      'same-knowledgebase-switching',
+      'Projection team B',
+      'demand',
+    );
+    if (!entryA.team || !entryB.team) throw new Error('Both projection teams are required');
+    expect(entryB.account.userId).toBe(entryA.account.userId);
+    expect(entryB.knowledgebase.kbId).toBe(entryA.knowledgebase.kbId);
+
+    const subsetValues: Record<ProjectionTeam, string> = {
+      A: 'Team A only',
+      B: 'Team B only',
+    };
+    await workspaceFactory.replaceSubsetValues(entryA.knowledgebase, Object.values(subsetValues));
+    await workspaceFactory.replaceTeamSubsets(entryA.knowledgebase, entryA.team, [subsetValues.A]);
+    await workspaceFactory.replaceTeamSubsets(entryA.knowledgebase, entryB.team, [subsetValues.B]);
+
+    const schemaResponses: SameKnowledgebaseSwitchState['schemaResponses'] = [];
+    await page.route('**/schema/knowledgebases/**/concept-types*', async (route) => {
+      const response = await route.fetch();
+      const payload = await response.json() as {
+        graph_subset?: { assigned_values?: string[] };
+      };
+      const url = new URL(route.request().url());
+      if (url.pathname.includes(`/${entryA.knowledgebase.slug}/`)) {
+        schemaResponses.push({
+          teamId: url.searchParams.get('team_id') || '',
+          assignedValues: payload.graph_subset?.assigned_values || [],
+        });
+      }
+      await route.fulfill({ response });
+    });
+
+    await workspaceFactory.installEntry(page, entryA);
+    graphPage.setWorkspace(entryA);
+    await graphPage.goto();
+    await expect.poll(() => page.evaluate(() => {
+      const startupState = window.yjsStartup?.startupState;
+      return startupState === 'ready' || startupState === 'missing-doc-and-seeded';
+    }), { timeout: 20_000 }).toBe(true);
+
+    const nodeIds = await page.evaluate((values) => {
+      const ydoc = window.ydoc;
+      if (!ydoc) throw new Error('The collaboration document is unavailable');
+      const idA = crypto.randomUUID();
+      const idB = crypto.randomUUID();
+      const entities = ydoc.getMap('entities');
+      const entityIds = ydoc.getArray('entityIds');
+      ydoc.transact(() => {
+        entities.set(idA, {
+          concept_uuid: idA,
+          type_name: 'problem',
+          label: 'Team A projection node',
+          description: 'This edit must survive both team switches',
+          domain: [values.A],
+          position_x: 160,
+          position_y: 160,
+          has_wiki: true,
+          is_unplaced: false,
+        });
+        entities.set(idB, {
+          concept_uuid: idB,
+          type_name: 'problem',
+          label: 'Team B projection node',
+          description: 'This edit must survive both team switches',
+          domain: [values.B],
+          position_x: 520,
+          position_y: 160,
+          has_wiki: true,
+          is_unplaced: false,
+        });
+        entityIds.push([idA, idB]);
+        const wikiRoot = ydoc.getXmlElement(`wiki-root-${idA}`);
+        wikiRoot.setAttribute('issue-106-draft', 'Wiki state survives team switching');
+        ydoc.getMap('wikis').set(idA, 'registered');
+      });
+      return { A: idA, B: idB };
+    }, subsetValues);
+
+    await flushKnowledgebaseDocument(
+      HOCUSPOCUS_CONTROL_URL,
+      entryA.knowledgebase.slug,
+      resolveHocuspocusServiceToken(),
+      { waitForLabel: 'Team B projection node' },
+    );
+
+    const preservationBeforeSwitch = await capturePreservationSnapshot(page);
+    expect(preservationBeforeSwitch.preservedEdit).toBe('This edit must survive both team switches');
+    expect(preservationBeforeSwitch.wikiRootName).not.toBe('');
+    expect(preservationBeforeSwitch.wikiState).not.toBe('null');
+    const sameKnowledgebase: SameKnowledgebaseSwitchState = {
+      entries: { A: entryA, B: entryB },
+      nodeIds,
+      subsetValues,
+      schemaResponses,
+      roomName: `kb-${entryA.knowledgebase.slug}`,
+      preservationBeforeSwitch,
+    };
+    getState(scenarioKey).sameKnowledgebase = sameKnowledgebase;
+    await expectProjection(page, sameKnowledgebase, 'A');
+    await expectSchemaForTeam(sameKnowledgebase, 'A');
+  },
+);
+
+Then('only team A\'s subset projection should be visible', async ({ page, scenarioKey }) => {
+  await expectProjection(page, requireSameKnowledgebaseState(scenarioKey), 'A');
+});
+
+When(
+  'I switch to team B in the current knowledgebase',
+  async ({ page, scenarioKey, workspaceFactory }) => {
+    const state = requireSameKnowledgebaseState(scenarioKey);
+    await switchToProjectionTeam(page, state, 'B');
+    // installEntry registered team A for future documents. Register the new
+    // current entry last so the test fixture does not undo the user's choice
+    // during the refresh assertion.
+    await workspaceFactory.installEntry(page, state.entries.B);
+  },
+);
+
+Then('team B should become the active stored identity', async ({ page, scenarioKey }) => {
+  await expectActiveTeam(page, requireSameKnowledgebaseState(scenarioKey), 'B');
+});
+
+Then('the schema should be requested for team B\'s subset', async ({ scenarioKey }) => {
+  await expectSchemaForTeam(requireSameKnowledgebaseState(scenarioKey), 'B');
+});
+
+Then('only team B\'s subset projection should be visible', async ({ page, scenarioKey }) => {
+  await expectProjection(page, requireSameKnowledgebaseState(scenarioKey), 'B');
+});
+
+Then(
+  'collaboration should reconnect to the same room with team B\'s token',
+  async ({ page, scenarioKey }) => {
+    await expectCollaborationForTeam(page, requireSameKnowledgebaseState(scenarioKey), 'B');
+  },
+);
+
+Then('the collaboration document and wiki state should be preserved', async ({ page, scenarioKey }) => {
+  const state = requireSameKnowledgebaseState(scenarioKey);
+  await expect.poll(() => capturePreservationSnapshot(page)).toEqual(state.preservationBeforeSwitch);
+});
+
+Then('team B and its subset projection should be restored', async ({ graphPage, page, scenarioKey }) => {
+  const state = requireSameKnowledgebaseState(scenarioKey);
+  await graphPage.waitForGraphLoaded();
+  await expectActiveTeam(page, state, 'B');
+  await expectSchemaForTeam(state, 'B');
+  await expectProjection(page, state, 'B');
+  await expectCollaborationForTeam(page, state, 'B');
+});
+
+When('I switch back to team A in the current knowledgebase', async ({ page, scenarioKey }) => {
+  const state = requireSameKnowledgebaseState(scenarioKey);
+  await switchToProjectionTeam(page, state, 'A');
+});
+
+Then('team A should become the active stored identity', async ({ page, scenarioKey }) => {
+  await expectActiveTeam(page, requireSameKnowledgebaseState(scenarioKey), 'A');
+});
+
+Then('the schema should be requested for team A\'s subset', async ({ scenarioKey }) => {
+  await expectSchemaForTeam(requireSameKnowledgebaseState(scenarioKey), 'A');
+});
+
+Then(
+  'collaboration should reconnect to the same room with team A\'s token',
+  async ({ page, scenarioKey }) => {
+    await expectCollaborationForTeam(page, requireSameKnowledgebaseState(scenarioKey), 'A');
+  },
+);

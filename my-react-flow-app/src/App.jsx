@@ -31,7 +31,7 @@ import { getNodeTitle } from './utils/wikiLoader';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
-import { activeTeamSlugAtom } from './store/schemaAtom';
+import { activeKnowledgebaseContextAtom } from './store/schemaAtom';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
 import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
@@ -335,7 +335,7 @@ function keyTargetKind(e) {
   return 'canvas';
 }
 
-function FlowContent({ teamSlug, onLogout }) {
+function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout }) {
   const [nodes, setNodes] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -2605,13 +2605,9 @@ function FlowContent({ teamSlug, onLogout }) {
     setFieldToHighlight(null);
   }, []);
 
-  // ── Identity panel data ──────────────────────────────────────
-  // Human-readable KB + team labels captured at entry (the room slug alone
-  // can't recover the KB display name or which team the user entered as).
-  const currentEntry = useMemo(
-    () => getCurrentEntry(routeTeamSlug) || {},
-    [routeTeamSlug],
-  );
+  // The room owns this reactive entry context. Browser storage alone cannot
+  // trigger a render when the user chooses another team for the same slug.
+  const currentEntry = entryContext || {};
   // The awareness/presence identity is the team-session username (what
   // YjsInitializer publishes to awareness), which is the right key for the
   // "you vs others" split. Fall back to the user-account name/email.
@@ -2666,7 +2662,7 @@ function FlowContent({ teamSlug, onLogout }) {
       username={identityUsername}
       currentUser={currentUser || { name: identityUsername }}
       otherUsers={otherUsers}
-      onEnter={(kbSlug) => navigate(`/kb/${encodeURIComponent(kbSlug)}`)}
+      onEnter={onEnterKnowledgebase}
       onManage={(panel) => {
         setSearchParams(managementPanelSearchParams(searchParams, panel));
       }}
@@ -2911,10 +2907,11 @@ function FlowContent({ teamSlug, onLogout }) {
 function KnowledgebaseRoom() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
+  const setActiveKnowledgebaseContext = useSetAtom(activeKnowledgebaseContextAtom);
   const initialAuthSession = getStoredAuthSession();
   const [renewedToken, setRenewedToken] = useState(null);
   const [renewalFailed, setRenewalFailed] = useState(false);
+  const [activeEntry, setActiveEntry] = useState(() => getCurrentEntry(slug));
   const authSession = renewedToken
     ? { ...initialAuthSession, token: renewedToken }
     : initialAuthSession;
@@ -2942,6 +2939,7 @@ function KnowledgebaseRoom() {
         });
         if (!cancelled) {
           setRenewedToken(getStoredAuthSession()?.token || null);
+          setActiveEntry(getCurrentEntry(slug));
         }
       } catch {
         if (!cancelled) {
@@ -2958,12 +2956,32 @@ function KnowledgebaseRoom() {
   }, [slug]);
 
   useEffect(() => {
-    setActiveTeamSlug(slug || null);
+    const context = slug && activeEntry?.kbSlug === slug
+      ? { kbSlug: slug, teamId: activeEntry.teamId || '' }
+      : null;
+    setActiveKnowledgebaseContext(context);
 
     return () => {
-      setActiveTeamSlug(null);
+      setActiveKnowledgebaseContext(null);
     };
-  }, [setActiveTeamSlug, slug]);
+  }, [activeEntry, setActiveKnowledgebaseContext, slug]);
+  const handleEnterKnowledgebase = useCallback((nextSlug) => {
+    if (nextSlug !== slug) {
+      navigate(`/kb/${encodeURIComponent(nextSlug)}`);
+      return;
+    }
+
+    const nextAuthSession = getStoredAuthSession();
+    const nextEntry = getCurrentEntry(slug);
+    if (!nextAuthSession?.token || !nextEntry) {
+      setRenewalFailed(true);
+      return;
+    }
+
+    setRenewalFailed(false);
+    setRenewedToken(nextAuthSession.token);
+    setActiveEntry(nextEntry);
+  }, [navigate, slug]);
 
   const handleLogout = useCallback(() => {
     clearStoredUserToken();
@@ -3005,6 +3023,8 @@ function KnowledgebaseRoom() {
       <ReactFlowProvider>
         <FlowContent
           teamSlug={getDisplayTeamSlug(slug)}
+          entryContext={activeEntry}
+          onEnterKnowledgebase={handleEnterKnowledgebase}
           onLogout={handleLogout}
         />
       </ReactFlowProvider>
@@ -3016,13 +3036,13 @@ function RootAuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
+  const setActiveKnowledgebaseContext = useSetAtom(activeKnowledgebaseContextAtom);
   const existingSession = getStoredAuthSession();
   const forceTeamEntry = location.state?.forceTeamEntry === true || searchParams.get('forceTeamEntry') === '1';
 
   useEffect(() => {
-    setActiveTeamSlug(null);
-  }, [setActiveTeamSlug]);
+    setActiveKnowledgebaseContext(null);
+  }, [setActiveKnowledgebaseContext]);
 
   const userSession = useUserSession();
 
