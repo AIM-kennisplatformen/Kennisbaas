@@ -146,8 +146,8 @@ def _arrow_to_response(arrow: Arrow) -> dict[str, Any]:
 class GraphService:
     """Domain-agnostic graph CRUD service.
 
-    Team isolation is at the DATABASE level: each team has its own TypeDB
-    database. The db parameter already points to the correct team database.
+    Knowledgebase isolation is enforced at the database boundary. ``db``
+    already points to the authorized knowledgebase database.
 
     Identity model:
     - UUIDv7 (concept_uuid / arrow_uuid): canonical public identity

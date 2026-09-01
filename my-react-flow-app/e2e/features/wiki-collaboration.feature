@@ -18,6 +18,7 @@ Feature: Collaborative Wiki Editing
     And "Alice" is signed in as "alice@example.com" and viewing knowledgebase "Wiki Collaboration" as team "Editors"
     And "Bob" is signed in as "bob@example.com" and viewing knowledgebase "Wiki Collaboration" as team "Editors"
     And all connected users have synchronized presence awareness
+    And the collaborative wiki seed is persisted
 
   # AC: P6-1
   @multi-user

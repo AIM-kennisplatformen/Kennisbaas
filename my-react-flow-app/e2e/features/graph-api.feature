@@ -22,13 +22,13 @@ Feature: Knowledgebase Structured Graph API
     When I call GET /schema/concept-types for schema "demand"
     Then the response status is 200
     And concept type "problem" should have display color "#8F3F71"
-    And concept type "solution" should have display color "#315D79"
+    And concept type "solution" should have display color "#2878A9"
 
   @graph
   Scenario: An authorized member reads the knowledgebase graph
     Given a knowledgebase "test-api" with schema "music" and seeded graph data exists
     And "Alice" is authorized for the knowledgebase "test-api"
-    When "Alice" calls GET /knowledgebases/test-api/graph with their knowledgebase token
+    When "Alice" calls GET /knowledgebases/test-api/graph with their account token
     Then the preceding captured response status is 200
     And the preceding captured response contains a "concepts" array
     And the preceding captured response contains an "arrows" array

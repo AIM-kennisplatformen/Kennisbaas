@@ -518,6 +518,7 @@ def convert(
         refresh_titles,
     )
     document = render_document(graph, input_path, resolver.resolve)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(document, encoding="utf-8")
     resolver.save()
 

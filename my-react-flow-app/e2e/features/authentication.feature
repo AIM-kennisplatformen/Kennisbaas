@@ -23,7 +23,8 @@ Feature: Knowledgebase workspace authorization
 
   @critical
   Scenario: The historical team workspace route is rejected before KB entry
-    Given the bootstrap admin is signed in
+    Given auth storage is cleared for the test browser
+    And the account is signed in as the bootstrap admin
     And a knowledgebase named "Music" with schema "music" exists
     And a knowledgebase named "Cuisine" with schema "culinary" exists
     When the user opens the legacy team workspace URL "/team/music"

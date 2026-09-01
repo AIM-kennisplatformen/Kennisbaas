@@ -1,31 +1,17 @@
 /**
- * Schema Migrations Step Definitions — Schema Migrations for Graph Editing
- *
- * Tests that flipped_direction (on Arrow) and is_unplaced (on Concept)
- * are present with correct defaults across all layers:
- *   TypeDB → TypeBridge → Y.js → API serialisation
- *
- * Reuses existing backend/team-isolation steps for:
- *   - docker-compose services are running
- *   - "{user}" is viewing team "{team}" knowledge graph
- *   - I call GET /teams/{team}/graph
- *   - I wait for the persistence debounce
- *   - the response status is {int}
+ * Schema migration behavior across TypeDB, the structured graph response, and
+ * the collaboration document.
  */
 
 import { expect, Page } from '@playwright/test';
-import { Given, When, Then } from '../fixtures/test';
-import type { UserSession } from '../fixtures/test';
+import { When, Then } from '../fixtures/test';
+import type { ApiTestState, UserSession } from '../fixtures/test';
 import {
-  waitForYjsConnection,
   waitForYjsEdges,
   waitForYjsEntities,
 } from '../support/yjs-helpers';
-import { apiGetJson } from '../support/api-helpers';
-import type { JsonApiResponse } from '../support/api-helpers';
 import { logInfo } from '../support/logging';
 
-const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 
 // ── Types ────────────────────────────────────────────────────────
 
@@ -63,20 +49,11 @@ function getSchemaMigrationState(userSessions: Map<string, UserSession>): Schema
   return state;
 }
 
-// ── Helpers ──────────────────────────────────────────────────────
 
-async function fetchGraphForTeam(teamSlug: string): Promise<StructuredGraphResponse> {
-  const url = `${BACKEND_URL}/teams/${encodeURIComponent(teamSlug)}/graph`;
-  const resp = await apiGetJson<StructuredGraphResponse>(url);
-  return resp.json;
-}
-
-function getActiveTeamSlug(userSessions: Map<string, UserSession>): string {
-  const session = userSessions.values().next().value;
-  if (!session?.teamSlug) {
-    throw new Error('No active team slug available');
-  }
-  return session.teamSlug;
+function primarySession(userSessions: Map<string, UserSession>): UserSession | undefined {
+  return userSessions.get('Alice')
+    ?? [...userSessions.entries()].find(([alias]) => alias !== 'Seeder')?.[1]
+    ?? userSessions.values().next().value;
 }
 
 async function getAllYjsEdges(page: Page): Promise<Record<string, unknown>[]> {
@@ -221,18 +198,19 @@ async function getYjsEntityField(
 
 // ── API response assertions ──────────────────────────────────────
 
-Then(
-  'every arrow in the response has {string} equal to false',
-  async ({ userSessions }, fieldName: string) => {
-    const teamSlug = getActiveTeamSlug(userSessions);
-    // Always refetch fresh: a cached response could mask a regression introduced
-    // by a later mutation step in the same scenario.
-    const graph = await fetchGraphForTeam(teamSlug);
+function capturedGraph(apiState: ApiTestState): StructuredGraphResponse {
+  if (typeof apiState.responseJson === 'undefined') {
+    throw new Error('No structured graph response was captured before the migration assertion');
+  }
+  return apiState.responseJson as StructuredGraphResponse;
+}
 
+Then(
+  'every arrow in the preceding captured response has {string} equal to false',
+  async ({ apiState }, fieldName: string) => {
+    const graph = capturedGraph(apiState);
     expect(graph.arrows.length).toBeGreaterThan(0);
     for (const arrow of graph.arrows) {
-      // Distinguish "missing field" from "present and false": assert presence
-      // first, then the value.
       expect(arrow).toHaveProperty(fieldName);
       expect((arrow as Record<string, unknown>)[fieldName]).toBe(false);
     }
@@ -240,11 +218,9 @@ Then(
 );
 
 Then(
-  'every concept in the response has {string} equal to false',
-  async ({ userSessions }, fieldName: string) => {
-    const teamSlug = getActiveTeamSlug(userSessions);
-    const graph = await fetchGraphForTeam(teamSlug);
-
+  'every concept in the preceding captured response has {string} equal to false',
+  async ({ apiState }, fieldName: string) => {
+    const graph = capturedGraph(apiState);
     expect(graph.concepts.length).toBeGreaterThan(0);
     for (const concept of graph.concepts) {
       expect(concept).toHaveProperty(fieldName);
@@ -254,26 +230,20 @@ Then(
 );
 
 Then(
-  'the backend response contains an arrow with {string} equal to true',
-  async ({ userSessions }, fieldName: string) => {
-    const teamSlug = getActiveTeamSlug(userSessions);
-    const graph = await fetchGraphForTeam(teamSlug);
-
-    const match = graph.arrows.find(
-      (a) => (a as Record<string, unknown>)[fieldName] === true,
+  'the preceding captured response contains an arrow with {string} equal to true',
+  async ({ apiState }, fieldName: string) => {
+    const match = capturedGraph(apiState).arrows.find(
+      (arrow) => (arrow as Record<string, unknown>)[fieldName] === true,
     );
     expect(match).toBeDefined();
   },
 );
 
 Then(
-  'the backend response contains a concept with {string} equal to true',
-  async ({ userSessions }, fieldName: string) => {
-    const teamSlug = getActiveTeamSlug(userSessions);
-    const graph = await fetchGraphForTeam(teamSlug);
-
-    const match = graph.concepts.find(
-      (c) => (c as Record<string, unknown>)[fieldName] === true,
+  'the preceding captured response contains a concept with {string} equal to true',
+  async ({ apiState }, fieldName: string) => {
+    const match = capturedGraph(apiState).concepts.find(
+      (concept) => (concept as Record<string, unknown>)[fieldName] === true,
     );
     expect(match).toBeDefined();
   },
@@ -284,7 +254,7 @@ Then(
 Then(
   'every Y.js edge has {string} equal to false',
   async ({ page, userSessions }, fieldName: string) => {
-    const activePage = userSessions.values().next().value?.page ?? page;
+    const activePage = primarySession(userSessions)?.page ?? page;
     // Gate on edges (not entities): entities can be present before any edge.
     await waitForYjsEdges(activePage, 1, 15_000);
 
@@ -300,7 +270,7 @@ Then(
 Then(
   'every Y.js entity has {string} equal to false',
   async ({ page, userSessions }, fieldName: string) => {
-    const activePage = userSessions.values().next().value?.page ?? page;
+    const activePage = primarySession(userSessions)?.page ?? page;
     await waitForYjsEntities(activePage, 1, 15_000);
 
     const entities = await getAllYjsEntities(activePage);
@@ -317,10 +287,9 @@ Then(
 Then(
   'there are no console errors containing {string}',
   async ({ graphPage, userSessions }, substring: string) => {
-    // The active scenario drives an isolated user session page (see Background's
-    // "is viewing team" step). Prefer that session's captured console errors;
-    // fall back to the base graphPage fixture when no session exists.
-    const session = userSessions.values().next().value;
+    // Prefer the named scenario user's captured console errors and fall back to
+    // the base graph page only when no knowledgebase session exists.
+    const session = primarySession(userSessions);
     const consoleErrors =
       session?.consoleErrors ??
       (graphPage as unknown as { consoleErrors: string[] }).consoleErrors ??
@@ -336,7 +305,7 @@ Then(
 // ── Collaboration: set field on first edge/entity ────────────────
 
 When(
-  '{string} sets {string} to true on the first Y.js edge',
+  '{string} mutates the collaboration document by setting {string} to true on the first edge',
   async ({ userSessions }, userName: string, fieldName: string) => {
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
@@ -353,7 +322,7 @@ When(
 );
 
 When(
-  '{string} sets {string} to true on the first Y.js entity',
+  '{string} mutates the collaboration document by setting {string} to true on the first entity',
   async ({ userSessions }, userName: string, fieldName: string) => {
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
@@ -429,7 +398,7 @@ Then(
   async ({ page, userSessions }, minCount: number) => {
     // window.ydoc lives on the active user session page (created in Background),
     // not the base page fixture. Match the other Y.js steps in this file.
-    const activePage = userSessions.values().next().value?.page ?? page;
+    const activePage = primarySession(userSessions)?.page ?? page;
     await waitForYjsEntities(activePage, minCount, 15_000);
     const count = await activePage.evaluate(() => {
       // @ts-expect-error - window.ydoc is exposed by the app

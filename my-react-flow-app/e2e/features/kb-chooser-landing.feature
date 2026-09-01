@@ -14,13 +14,13 @@ Feature: Team-grouped knowledgebase chooser landing screen
 
   Background:
     Given the users registry is reset to the bootstrap admin
-    And auth storage is cleared for the test browser
-    And the account is signed in as the bootstrap admin
 
   # AC: kbc-1  No display-name / KB-name / schema form on the landing screen
   @smoke
   Scenario: The landing screen shows the knowledgebase chooser, not the old form
     Given a knowledgebase named "Music" with schema "music" exists
+    And auth storage is cleared for the test browser
+    And the account is signed in as the bootstrap admin
     And a knowledgebase named "Cuisine" with schema "culinary" exists
     When the user opens the root screen
     Then the combined team and knowledgebase chooser should be visible
@@ -37,6 +37,7 @@ Feature: Team-grouped knowledgebase chooser landing screen
     And "alice@example.com" belongs to the team "Chefs"
     And the team "Curators" has been assigned to the knowledgebase "Music"
     And the team "Chefs" has been assigned to the knowledgebase "Cuisine"
+    And auth storage is cleared for the test browser
     And the account is signed in as "alice@example.com" with password "alice-pass-123"
     When the user opens the root screen
     Then the combined team and knowledgebase chooser should be visible
@@ -45,6 +46,8 @@ Feature: Team-grouped knowledgebase chooser landing screen
 
   # AC: kbc-3  Creating a new KB is an option, and only then is a schema asked
   Scenario: Creating a new knowledgebase asks for a schema only after choosing create
+    Given auth storage is cleared for the test browser
+    And the account is signed in as the bootstrap admin
     When the user opens the root screen
     Then the combined team and knowledgebase chooser should be visible
     And no schema selector should be visible yet

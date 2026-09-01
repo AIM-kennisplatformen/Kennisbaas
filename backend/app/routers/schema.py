@@ -14,7 +14,6 @@ from app.models.registry import (
     list_schema_catalog,
     require_schema_definition,
 )
-from app.services.team_registry import team_registry_service
 from app.services.knowledgebase import knowledgebase_service
 from app.services.graph_subset import graph_subset_service
 from app.services.user_registry import UserRecord
@@ -58,18 +57,6 @@ async def get_concept_types(schema_name: str) -> dict[str, Any]:
     return _build_schema_payload(schema_name)
 
 
-async def get_team_concept_types(team_slug: str) -> dict[str, Any]:
-    """Return the introspectable schema allowed for a specific team."""
-
-    try:
-        team = team_registry_service.require_team(team_slug)
-    except LookupError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
-
-    return _build_schema_payload(team.schema_name)
 
 
 @router.get("/knowledgebases/{kb_slug}/concept-types")

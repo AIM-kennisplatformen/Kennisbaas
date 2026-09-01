@@ -1,5 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { Given, When, Then, UserSession } from '../fixtures/test';
+import { flushKnowledgebaseDocument, resolveHocuspocusServiceToken } from '../support/api-helpers';
 import {
   waitForAwarenessUser,
   waitForYjsConnection,
@@ -8,6 +9,7 @@ import {
 
 const FORMAT_MODIFIER_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
 const DEFAULT_WIKI_TIMEOUT_MS = 15000;
+const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
 
 function getSession(userSessions: Map<string, UserSession>, userName: string): UserSession {
   const session = userSessions.get(userName);
@@ -65,11 +67,12 @@ async function getWikiEditorText(page: Page): Promise<string> {
 async function openWikiForNode(session: UserSession, nodeTitle: string): Promise<void> {
   await waitForYjsConnection(session.page, DEFAULT_WIKI_TIMEOUT_MS);
   await waitForYjsEntityByLabel(session.page, nodeTitle, DEFAULT_WIKI_TIMEOUT_MS);
-  await session.graphPage.clickNodeByTitle(nodeTitle);
+  await session.graphPage.clickNodeByLabel(nodeTitle);
   await session.graphPage.waitForDetailPanel();
   await assertPanelTitle(session.page, nodeTitle, DEFAULT_WIKI_TIMEOUT_MS);
   await waitForWikiEditor(session.page, DEFAULT_WIKI_TIMEOUT_MS);
 }
+
 
 async function setCaretPosition(page: Page, position: 'start' | 'end'): Promise<void> {
   const editor = await waitForWikiEditor(page);
@@ -290,6 +293,24 @@ async function waitForEditorText(page: Page, expectedText: string, timeoutMs: nu
   ).toBe(true);
 }
 
+async function expectEditorTextAbsentFor(page: Page, unexpectedText: string, durationMs: number): Promise<void> {
+  const deadline = Date.now() + durationMs;
+  let observedUnexpectedText = false;
+
+  await expect.poll(
+    async () => {
+      const content = await getWikiEditorText(page);
+      observedUnexpectedText ||= content.includes(unexpectedText);
+      return observedUnexpectedText || Date.now() < deadline;
+    },
+    {
+      timeout: durationMs + 1000,
+      intervals: [200],
+      message: `Expected the wiki editor to remain free of "${unexpectedText}" for ${durationMs}ms`,
+    },
+  ).toBe(false);
+}
+
 async function waitForMatchingContentContaining(
   firstPage: Page,
   secondPage: Page,
@@ -341,6 +362,19 @@ async function assertNoBrowserRuntimeErrors(session: UserSession): Promise<void>
   expect(collaborationConsoleErrors).toEqual([]);
 }
 
+Given('the collaborative wiki seed is persisted', async ({ userSessions }) => {
+  const session = userSessions.values().next().value as UserSession | undefined;
+  if (!session) {
+    throw new Error('No collaboration session exists');
+  }
+  await flushKnowledgebaseDocument(
+    HOCUSPOCUS_CONTROL_URL,
+    session.kbSlug,
+    resolveHocuspocusServiceToken(),
+    { waitForLabel: 'Luna Rivers' },
+  );
+});
+
 Given(
   '{string} and {string} have opened the wiki for node {string}',
   async ({ userSessions }, firstUser: string, secondUser: string, nodeTitle: string) => {
@@ -365,13 +399,11 @@ When('{string} types {string} in the wiki editor', async ({ userSessions }, user
 When('{string} places the caret in the wiki editor', async ({ userSessions }, userName: string) => {
   const session = getSession(userSessions, userName);
   await setCaretPosition(session.page, 'start');
-  await session.page.waitForTimeout(250);
 });
 
 When('{string} selects the seeded excerpt {string}', async ({ userSessions }, userName: string, text: string) => {
   const session = getSession(userSessions, userName);
   await selectTextInWikiEditor(session.page, text);
-  await session.page.waitForTimeout(250);
 });
 
 When('{string} blurs the wiki editor', async ({ userSessions }, userName: string) => {
@@ -471,8 +503,7 @@ Then('{string} should see {string} in the wiki editor within {int} seconds', asy
 Then('{string} should not see {string} in the wiki editor', async ({ userSessions }, userName: string, text: string) => {
   const session = getSession(userSessions, userName);
   await waitForWikiEditor(session.page, DEFAULT_WIKI_TIMEOUT_MS);
-  const content = await getWikiEditorText(session.page);
-  expect(content).not.toContain(text);
+  await expectEditorTextAbsentFor(session.page, text, 2000);
 });
 
 Then(

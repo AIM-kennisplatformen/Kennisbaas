@@ -5,14 +5,6 @@ Feature: Emphasized self avatar in the presence bar
   I want my own avatar to stand out from everyone else's
   So that I can tell at a glance which one is "me" in a shared session
 
-  # Issue #102. This is a sibling of presence.feature (which is currently
-  # unusable — its Background references step text with zero matching
-  # step definitions anywhere in e2e/steps/**, a pre-existing baseline gap
-  # unrelated to this issue; see my-react-flow-app/e2e/steps/presence.steps.ts
-  # for the existing avatar-count/color/tooltip coverage this does not
-  # duplicate). Scenarios here use the proven `createUserSession` pattern
-  # (see layout-controls.steps.ts, connectable-handles.steps.ts,
-  # title-editing.steps.ts) instead of that broken Background.
 
   @smoke
   Scenario: The self avatar is emphasized relative to a solo presence bar

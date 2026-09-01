@@ -41,7 +41,7 @@ function positionDeltaTolerance(expectedDeltaX: number, expectedDeltaY: number):
 // ─────────────────────────────────────────────────
 
 Given('there is a node titled {string}', async ({ graphPage }, title: string) => {
-  const node = graphPage.getNodeByTitle(title);
+  const node = graphPage.getNodeByLabel(title);
   await expect(node).toBeVisible();
 });
 
@@ -54,7 +54,7 @@ Given('I note the position of node titled {string}', async ({ graphPage, page },
     throw new Error(`Entity with label "${title}" not found or has no position`);
   }
 
-  getGraphStepState(graphPage).startPositionsByTitle.set(title, position);
+  getGraphStepState(graphPage).startPositionsByLabel.set(title, position);
 });
 
 // ─────────────────────────────────────────────────
@@ -62,7 +62,7 @@ Given('I note the position of node titled {string}', async ({ graphPage, page },
 // ─────────────────────────────────────────────────
 
 When('I click on the node titled {string}', async ({ graphPage }, title: string) => {
-  await graphPage.clickNodeByTitle(title);
+  await graphPage.clickNodeByLabel(title);
 });
 
 When(
@@ -78,10 +78,10 @@ When(
       throw new Error(`Entity with label "${title}" not found or has no position in Y.js`);
     }
 
-    graphStepState.entityIdByTitle.set(title, entity.concept_uuid);
-    graphStepState.initialPositionsByTitle.set(title, initialPosition);
+    graphStepState.entityIdByLabel.set(title, entity.concept_uuid);
+    graphStepState.initialPositionsByLabel.set(title, initialPosition);
     graphStepState.initialPositionsById.set(entity.concept_uuid, initialPosition);
-    await graphPage.dragNodeByTitle(title, deltaX, deltaY);
+    await graphPage.dragNodeByLabel(title, deltaX, deltaY);
   }
 );
 
@@ -97,9 +97,8 @@ When(
         // @ts-expect-error - accessing Y.js API
         const entity = window.ydoc.getMap('entities').get(String(entityId));
         const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-        const posX = typeof entityData?.position_x === 'number' ? entityData.position_x : entityData?.position?.x;
-        const posY = typeof entityData?.position_y === 'number' ? entityData.position_y : entityData?.position?.y;
-        return typeof posX === 'number' && typeof posY === 'number';
+        return typeof entityData?.position_x === 'number'
+          && typeof entityData?.position_y === 'number';
       },
       id,
       { timeout: 5000 }
@@ -132,12 +131,12 @@ Then('I should see exactly {int} nodes', async ({ graphPage }, count: number) =>
 });
 
 Then('I should see a node titled {string}', async ({ graphPage }, title: string) => {
-  const node = graphPage.getNodeByTitle(title);
+  const node = graphPage.getNodeByLabel(title);
   await expect(node).toBeVisible();
 });
 
 Then('the node titled {string} should be selected', async ({ graphPage }, title: string) => {
-  const node = graphPage.getNodeByTitle(title);
+  const node = graphPage.getNodeByLabel(title);
   // React Flow adds 'selected' class to selected nodes
   await expect(node).toHaveClass(/selected/);
 });
@@ -186,16 +185,16 @@ Then(
 );
 
 Then('the node titled {string} should be visible', async ({ graphPage }, title: string) => {
-  const node = graphPage.getNodeByTitle(title);
+  const node = graphPage.getNodeByLabel(title);
   await expect(node).toBeVisible();
 });
 
 Then('Y.js node titled {string} should have position updated', async ({ graphPage, page }, title: string) => {
   const graphStepState = getGraphStepState(graphPage);
-  const initialPosition = graphStepState.initialPositionsByTitle.get(title);
+  const initialPosition = graphStepState.initialPositionsByLabel.get(title);
   expect(initialPosition).toBeDefined();
 
-  const entityId = graphStepState.entityIdByTitle.get(title);
+  const entityId = graphStepState.entityIdByLabel.get(title);
   if (!entityId) {
     throw new Error(`Entity UUID for label "${title}" not cached`);
   }
@@ -213,11 +212,11 @@ Then(
   async ({ graphPage, page }, title: string, expectedDeltaX: number, expectedDeltaY: number) => {
     const graphStepState = getGraphStepState(graphPage);
     // The per-drag delta is measured from the last asserted position (defaulting
-    // to the true origin). The origin (`startPositionsByTitle`) is left intact
+    // to the true origin). The origin (`startPositionsByLabel`) is left intact
     // for the cumulative "...from start" variant.
     const baseline =
-      graphStepState.lastAssertedPositionsByTitle.get(title) ??
-      graphStepState.startPositionsByTitle.get(title);
+      graphStepState.lastAssertedPositionsByLabel.get(title) ??
+      graphStepState.startPositionsByLabel.get(title);
     if (!baseline) {
       throw new Error(`No start position recorded for "${title}". Use "I note the position" first.`);
     }
@@ -237,7 +236,7 @@ Then(
 
     // Advance only the per-drag baseline so the next incremental delta is
     // measured from here; do NOT touch the origin baseline.
-    graphStepState.lastAssertedPositionsByTitle.set(title, currentPos);
+    graphStepState.lastAssertedPositionsByLabel.set(title, currentPos);
   }
 );
 
@@ -245,7 +244,7 @@ Then(
   'Y.js node titled {string} should have moved by approximately {int}, {int} pixels from start',
   async ({ graphPage, page }, title: string, expectedDeltaX: number, expectedDeltaY: number) => {
     const graphStepState = getGraphStepState(graphPage);
-    const startPos = graphStepState.startPositionsByTitle.get(title);
+    const startPos = graphStepState.startPositionsByLabel.get(title);
     if (!startPos) {
       throw new Error(`No start position recorded for "${title}". Use "I note the position" first.`);
     }

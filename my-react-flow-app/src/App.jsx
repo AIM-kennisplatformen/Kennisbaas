@@ -473,6 +473,10 @@ function FlowContent({ teamSlug, onLogout }) {
   // Story 009 AC-3: suppress CCN selection briefly after a handle drag ends
   // (the post-drag click on the node would otherwise restart the CCN timer)
   const suppressCcnUntilRef = useRef(0);
+  // Double-click rename suppression is node-specific: its trailing select event
+  // must not reopen that node, but an immediate click on another node remains a
+  // valid focus action. A null target means suppress every node (handle drag).
+  const suppressedCcnNodeIdRef = useRef(null);
   // Track shift key for multi-select: when shift is held (or a selection box
   // selects multiple nodes at once), selection should NOT trigger CCN.
   const shiftKeyRef = useRef(false);
@@ -965,8 +969,11 @@ function FlowContent({ teamSlug, onLogout }) {
         if (selectedChange && !isMultiSelect) {
           // If a context menu is open, or a handle drag just ended, skip all
           // CCN timer scheduling for this selection event.
+          const suppressionIsActive = suppressCcnUntilRef.current > Date.now();
+          const suppressedNodeMatches = suppressedCcnNodeIdRef.current === null
+            || String(suppressedCcnNodeIdRef.current) === String(selectedChange.id);
           const isCcnSuppressed = contextMenuOpenRef.current
-            || (suppressCcnUntilRef.current && Date.now() < suppressCcnUntilRef.current);
+            || (suppressionIsActive && suppressedNodeMatches);
           if (!isCcnSuppressed) {
             const newSelectedNode = nodesSnapshot.find(n => n.id === selectedChange.id);
             if (newSelectedNode) {
@@ -1194,6 +1201,7 @@ function FlowContent({ teamSlug, onLogout }) {
     // 2) Block any imminent CCN activation triggered by this double-click's clicks
     //    (e.g. the trailing select change after we clear the selection below).
     suppressCcnUntilRef.current = Date.now() + 600;
+    suppressedCcnNodeIdRef.current = nodeId;
 
     // 3) Slow double-click: the first click's CCN timer already fired and opened
     //    THIS node's wiki before we got here. A rename must not navigate, so undo
@@ -1500,6 +1508,7 @@ function FlowContent({ teamSlug, onLogout }) {
     connectionMadeRef.current = false;
     // Suppress CCN selection for 500ms after a handle drag starts
     suppressCcnUntilRef.current = Date.now() + 500;
+    suppressedCcnNodeIdRef.current = null;
     // Cancel any pending CCN selection that the mousedown might have triggered
     if (pendingSelectionTimerRef.current) {
       clearTimeout(pendingSelectionTimerRef.current);
@@ -1530,6 +1539,7 @@ function FlowContent({ teamSlug, onLogout }) {
     connectionMadeRef.current = false;
     // Extend CCN suppression past the post-drag click event
     suppressCcnUntilRef.current = Date.now() + 400;
+    suppressedCcnNodeIdRef.current = null;
 
     if (!sourceNodeId) return;
 
@@ -1956,18 +1966,18 @@ function FlowContent({ teamSlug, onLogout }) {
     setSkipDeleteConfirm(false);
   }, [setSkipDeleteConfirm]);
 
-  // #32: gate React Flow's built-in delete (Backspace/Delete) behind a
-  // confirmation. Returning false cancels the deletion. Edge-only deletions
-  // proceed immediately — they are less destructive and already persist via
-  // onEdgesChange. React Flow's delete key handler already ignores key presses
-  // originating from inputs/contenteditable, so this never fires while the user
-  // is editing a title, edge label or wiki page.
+  // Persist selected concepts before React Flow mutates its local node state.
+  // Waiting until onNodesDelete can race the controlled-node reconstruction,
+  // which may reintroduce the entity before the Y.js observer clears Jotai.
   const onBeforeDelete = useCallback(
     async ({ nodes: nodesToDelete }) => {
       if (!nodesToDelete || nodesToDelete.length === 0) return true;
-      return confirmNodeDeletion(nodesToDelete.length);
+      const confirmed = await confirmNodeDeletion(nodesToDelete.length);
+      if (!confirmed) return false;
+      deleteEntities(nodesToDelete.map((node) => String(node.id)));
+      return true;
     },
-    [confirmNodeDeletion],
+    [confirmNodeDeletion, deleteEntities],
   );
 
   // #35: persist Backspace/Delete node removals to Y.js. React Flow only mutates
@@ -3008,7 +3018,7 @@ function RootAuthPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const setActiveTeamSlug = useSetAtom(activeTeamSlugAtom);
   const existingSession = getStoredAuthSession();
-  const forceTeamEntry = location.state?.forceTeamEntry === true;
+  const forceTeamEntry = location.state?.forceTeamEntry === true || searchParams.get('forceTeamEntry') === '1';
 
   useEffect(() => {
     setActiveTeamSlug(null);
@@ -3682,7 +3692,7 @@ export default function App({ store }) {
             </RequireUserSession>
           )}
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace state={{ forceTeamEntry: true }} />} />
       </Routes>
       <SessionExpiredDialog />
     </Provider>

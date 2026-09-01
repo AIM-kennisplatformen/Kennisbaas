@@ -42,7 +42,7 @@ Feature: Connectable Node Handles
     When I drag from a source handle on the first node to a target handle on the second node
     And I wait for the graph to stabilize
     Then a new edge should exist between the first and second node
-    And the edge count should have increased by 1
+    And the handle edge count should have increased by 1
 
   # AC-5: Drop on empty canvas records the drop position
   Scenario: Dropping on empty canvas records the drop position
@@ -60,10 +60,9 @@ Feature: Connectable Node Handles
     And the edge count should not have changed
 
   # AC-7: Collaborative edge visibility
-  @collaboration
+  @collaboration @multi-user
   Scenario: Remote client sees a new edge after handle drag-and-drop
     Given two clients are connected to the same shared knowledgebase
     And client A sees at least two nodes on the canvas
     When client A drags from a source handle to a target handle on a different node
-    And I wait for 2 seconds
     Then client B should see the new edge on the canvas

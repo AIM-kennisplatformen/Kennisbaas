@@ -1,170 +1,173 @@
-# E2E Tests (Playwright + playwright-bdd)
+# E2E tests
 
-End-to-end tests for the knowledge-graph frontend, written as Gherkin
-`.feature` files and run through [playwright-bdd](https://vitalets.github.io/playwright-bdd/).
-The full Docker Compose stack (frontend, backend, Hocuspocus, TypeDB) is the
-single source of truth — Playwright brings it up automatically via `webServer`.
+The frontend's behavior suite uses Gherkin, `playwright-bdd`, and Playwright. It
+runs against the real Docker Compose stack: frontend, FastAPI, Hocuspocus,
+TypeDB, and MailPit.
 
 ## Layout
 
-```
+```text
 e2e/
-├── features/          # Gherkin .feature files (one per behavior, flat)
-├── steps/             # Step definitions (global across the whole suite)
-├── fixtures/          # test.ts (custom fixtures) + graph-page.ts (page object)
-├── support/           # helpers: yjs / react-flow / api / docker / seed-data / logging
-├── global-teardown.ts # docker compose down (only if a test started the stack)
-└── .features-gen/     # auto-generated specs (gitignored)
+├── features/                       # Gherkin behavior specifications
+├── steps/                          # Global step definitions
+├── fixtures/                       # Playwright fixtures and GraphPage
+├── support/                        # API, Y.js, workspace, and logging helpers
+├── global-teardown.ts              # Stops only a stack owned by this run
+└── .features-gen/                  # Generated specs; never edit by hand
 ```
 
-Folders are intentionally **flat**. Feature files are named after the
-**behavior** they test (e.g. `authentication.feature`, `team-isolation.feature`),
-never after the delivery phase they were built in.
+Step definitions are global. A phrase may have exactly one definition across
+`e2e/steps/**`. `npx bddgen` fails on missing and multiply-defined phrases.
 
-> **Steps are global.** playwright-bdd resolves every `Given/When/Then` against
-> all files under `steps/**`, so a step phrase may only be defined **once** across
-> the whole suite (a duplicate triggers a `Multiple definitions matched` error at
-> `bddgen` time). Step *files* are named to match their primary feature, but
-> shared/generic steps live in `common.steps.ts`, `graph.steps.ts`,
-> `entity.steps.ts`, and `wiki-formatting-shortcuts.steps.ts`.
+## Frontend commands
 
-## Running
+Run these from `my-react-flow-app` with Node.js 20.19 or newer:
 
 ```bash
-npm run test:e2e          # all BDD tests (headless)
-npm run test:e2e:headed   # visible browser (debugging)
-npm run test:e2e:ui       # Playwright UI mode (interactive)
-npm run test:e2e:debug    # step-through debugger
-npm run test:e2e:demo     # 500ms slow-mo, separate windows per user
-npm run test:e2e:smoke    # only @smoke-tagged scenarios
+npm run test:e2e
+npm run test:e2e:headed
+npm run test:e2e:ui
+npm run test:e2e:debug
+npm run test:e2e:demo
+npm run test:e2e:smoke
 ```
 
-All scripts run `npx bddgen` first to regenerate `.features-gen/`. When running
-Playwright directly, run `bddgen` yourself once, and again whenever a `.feature`
-file or anything under `steps/**` changes:
+Each script generates the BDD specs first. For a focused run, generate after
+changing a feature or step file, then select the feature and its routed project:
 
 ```bash
-npx bddgen
-npx playwright test e2e/features/<file>.feature                 # one feature
-npx playwright test e2e/features/<file>.feature -g "scenario"   # one scenario
+E2E_FEATURES=e2e/features/presence.feature npx bddgen
+npx playwright test e2e/features/presence.feature --project=chromium-serial --no-deps
+
+E2E_FEATURES=e2e/features/knowledgebase-isolation.feature npx bddgen
+npx playwright test e2e/features/knowledgebase-isolation.feature \
+  --project=chromium-knowledgebase-isolation --no-deps
 ```
 
-To iterate faster, bring the stack up once and let tests reuse it
-(`reuseExistingServer: true`):
+Do not edit `e2e/.features-gen`.
 
-```bash
-docker compose up --build -d typedb backend hocuspocus frontend
-```
+## Project routing and tags
 
-## Tag taxonomy
+Tags, not filenames, select the execution lane.
 
-Tags are the contract for both suite selection and project routing. Use exactly
-these; do not reintroduce per-phase (`@phaseN`) or acceptance-criteria
-(`@p3-2`, `@P5-1`) tags — AC/story IDs belong in `# AC: …` comments above the
-scenario, traceable to `../../user-stories/`.
+| Project | Selection | Workers |
+| --- | --- | --- |
+| `chromium` | excludes `@serial` and `@knowledgebase-isolation` | global limit: 1 |
+| `chromium-serial` | selects `@serial`, excludes `@knowledgebase-isolation` | 1 |
+| `chromium-knowledgebase-isolation` | selects only `@knowledgebase-isolation` | 1 |
+
+The suite intentionally keeps `workers: 1`. Registry-reset features have not
+yet been proved safe under concurrent workers.
 
 | Tag | Meaning |
 | --- | --- |
-| **Scope** | |
-| `@smoke` | Fast critical-path scenario, runnable **without** the serial suite. Single-session, no long awaits. This is the `test:e2e:smoke` set. |
-| `@critical` | High-value scenario guarding a core guarantee (may be multi-session). |
-| `@regression` | Guards against a previously-seen break; not necessarily fast. |
-| **Execution** | |
-| `@serial` | Must run single-worker (shared Hocuspocus/TypeDB state). Routed to `chromium-serial`. |
-| `@team-isolation` | Cross-team isolation feature; routed to its own single-worker project. |
-| `@multi-user` | Uses 2+ browser sessions. Informational (not a smoke candidate). |
-| `@skip` / `@manual` | Not run automatically. |
-| **Domain** | |
-| `@graph` | Graph rendering / editing / dragging. |
-| `@wiki` | Wiki rich-text editor. |
-| `@collaboration` / `@sync` | Real-time multi-user sync. |
-| `@presence` | Presence awareness (avatars, carets). |
-| `@auth` | Authentication. `@user-auth` (email/password login), `@admin` (users-registry management), `@email` (invite/reset email delivery), and `@password-reset-ui` (the clickable forgot-password / invite screens) are the issue #82 surface; all are `@serial` because they share the single global users-registry database, which the Background resets via `POST /auth/test-reset`. `@email` and `@password-reset-ui` scenarios additionally require the MailPit SMTP sink (docker-compose.override.yml) and read the reset/invite link via its REST API on :8025. |
-| `@api` / `@persistence` / `@typedb` | Backend graph API / persistence / TypeDB storage. |
-| `@schema-migrations` | Schema field defaults & cross-layer flow. |
-| `@connectable-handles`, `@layout-cleanup`, `@ui`, `@routing`, `@isolation`, `@edge-case` | Narrower domain markers. |
+| `@serial` | Uses shared registry, Hocuspocus, or TypeDB state and must use the serial project. |
+| `@knowledgebase-isolation` | Routes only to the dedicated isolation project. |
+| `@multi-user` | Opens two or more browser contexts. Informational; it does not control routing. |
+| `@smoke` | Representative critical-path scenario. Smoke scenarios may belong to any project. |
+| `@critical` | Protects a core user or persistence guarantee. |
+| `@regression` | Protects behavior that previously broke. |
+| `@graph`, `@wiki`, `@presence`, `@auth`, `@api`, `@persistence`, `@typedb` | Domain labels. |
 
-### The `@smoke` contract
+`npm run test:e2e:smoke` runs `bddgen` once, then runs `@smoke` with `--no-deps`
+in all three projects. This prevents project dependencies from executing smoke
+scenarios more than once.
 
-`@smoke` = a **fast, single-session, critical-path** check that can run on its
-own (it must **not** be `@serial` or require multiple browser sessions). It is
-the quick "is the app fundamentally working?" set. Multi-user, presence, and
-serial/backend scenarios are deliberately **not** `@smoke`, even when they are
-important — they belong to `@critical` / `@regression` instead.
+## Authentication and transport boundaries
 
-## Project routing (selected by tag, not filename)
+The suite uses three credentials for three different jobs:
 
-Defined in [`../playwright.config.ts`](../playwright.config.ts). Routing by tag
-means renaming a feature never silently changes how it runs.
-
-| Project | Selects | Workers |
+| Credential | Storage or source | Allowed use |
 | --- | --- | --- |
-| `chromium` | everything **except** `@serial` and `@team-isolation` | parallel |
-| `chromium-serial` | `@serial` (minus `@team-isolation`); depends on `chromium` | 1 (serial) |
-| `chromium-team-isolation` | `@team-isolation` | 1 (serial) |
+| Account JWT | `kg.auth.userToken` in local storage | Account and user-authorized routes, including `GET /knowledgebases/{slug}/graph`. |
+| Knowledgebase-entry JWT | `kg.auth.token` in session storage | Browser entry, Hocuspocus room authentication, and `/auth/verify`. |
+| Hocuspocus service token | `HOCUSPOCUS_SERVICE_TOKEN` | `/internal/knowledgebases/**` and protected Hocuspocus controls such as `/flush/kb-{slug}`. |
+
+Knowledgebase-entry tokens are not accepted as account or service credentials.
+Graph rooms and persistence documents use `kb-{slug}`. Team IDs and names record
+membership context; they never identify a graph database or Y.js room.
+
+## Workspace fixtures and cleanup
+
+`TestWorkspaceFactory` is the only provisioning boundary. Generic scenarios get
+uniquely suffixed accounts, knowledgebases, and teams. Registry-reset scenarios
+use exact cached records. `createUserSession(alias, options)` records both the
+logical keys from Gherkin and the physical names and IDs returned by the backend.
+
+Before navigation, `installEntry` writes the account token and last KB slug to
+local storage, and the KB-entry token and current entry to session storage.
+`GraphPage.goto()` refuses to navigate without an installed workspace.
+
+Teardown closes pages and providers, then deletes factory-owned knowledgebases,
+teams, and users in reverse creation order. Exact records belong to
+`POST /auth/test-reset` and are not individually deleted. Cleanup has its own
+10-second best-effort budget and never hides the original scenario failure.
+
+On failure, the fixtures attach redacted base-entry and named-session diagnostics.
+They include URL, logical and physical KB/team context, provider room and status,
+Y.Doc counts, startup state, and browser errors. They never include token values.
+Playwright's existing failure screenshot and trace-on-first-retry settings remain
+the visual diagnostics.
+
+## Docker stack ownership
+
+The Playwright config creates an `E2E_DOCKER_RUN_ID` and removes a stale local
+`.docker-compose-used` marker before the web-server plugin starts. If Playwright
+starts Compose, the command writes that exact ID after `docker compose up`
+succeeds. Global teardown runs `docker compose down --remove-orphans` only when
+the marker still matches the current run ID, then removes the marker.
+
+When `reuseExistingServer` finds a running frontend, the startup command does not
+run and no marker is written. That stack remains running after tests. Scenario
+steps only assert readiness; they never restart shared services.
+
+To reuse one manually started stack:
 
 ```bash
-# Run a serial / project-scoped feature on its own:
-npx playwright test e2e/features/collaboration.feature --project=chromium-serial --no-deps
-npx playwright test e2e/features/team-isolation.feature --project=chromium-team-isolation
+docker compose up --build -d --remove-orphans mailpit typedb backend hocuspocus frontend
+curl -fsS http://localhost:8000/health
+curl -fsS http://localhost:8000/health/typedb
+curl -fsS http://localhost:1235/health
+curl -fsS http://localhost:5173/
+curl -fsS http://localhost:8025/livez
 ```
 
-## Backend / API tests
+Use `--no-deps` for focused Playwright commands against that stack.
 
-Three features exercise the structured concept/arrow persistence flow from both
-the browser and the backend API. They are `@serial` (they restart/seed shared
-state) and run in `chromium-serial`:
+## Repository-owned test commands
 
-- [`features/graph-api.feature`](features/graph-api.feature) — health, schema
-  discovery, full-graph retrieval, and full-graph upsert.
-- [`features/graph-persistence.feature`](features/graph-persistence.feature) —
-  seeded graph data hydrates into Y.js and survives a reload.
-- [`features/graph-typedb-storage.feature`](features/graph-typedb-storage.feature)
-  — structured concepts and arrows are readable from TypeDB-backed endpoints.
+The frontend npm package does not discover backend, Hocuspocus, or converter
+tests. Run each owner explicitly:
 
-Step definitions live in [`steps/graph-backend.steps.ts`](steps/graph-backend.steps.ts)
-(structured API assertions and Y.js shape checks shared by all three).
+```bash
+# backend
+cd backend
+uv run pytest
 
-The backend persists graph state as structured JSON:
+# Hocuspocus, using node:test
+cd ../hocuspocus-server
+npm test
 
-```json
-{
-  "concepts": [
-    { "concept_uuid": "uuid", "label": "Luna Rivers", "type_name": "musician",
-      "description": "", "position_x": 120, "position_y": 220 }
-  ],
-  "arrows": [
-    { "arrow_uuid": "uuid", "source_concept_uuid": "uuid", "target_concept_uuid": "uuid",
-      "label_forward": "plays", "label_backward": "played by" }
-  ]
-}
+# local converter tooling
+cd ../data-stijn
+../backend/.venv/bin/pytest \
+  test_convert_yaml_to_seed.py \
+  test_convert_yaml_to_simplified_typeql.py
+
+# frontend BDD and Playwright
+cd ../my-react-flow-app
+npm run test:e2e
 ```
 
-| Endpoint | What the tests validate |
-| --- | --- |
-| `GET /health` | Backend reachable, returns `{ "status": "ok" }`. |
-| `GET /schema/concept-types` | Concept types include `display.icon`, `display.color`, `display.bg_color`. |
-| `GET /teams/{slug}/graph` | Retrieval returns `concepts` + `arrows` with structured ids/coords. |
-| `POST /teams/{slug}/graph` | Bulk upsert reconciles the graph and persists a new concept. |
+Backend route tests use stateful fakes at service boundaries. Tests that open a
+real TypeDB database may use the reachability marker; route, auth, and pure
+service tests must not skip. Hocuspocus tests use import-safe modules and only
+ephemeral HTTP ports.
 
-Browser assertions inspect `window.ydoc` and validate schema-aligned fields
-(`concept_uuid`, `label`, `type_name`, `position_x`, `position_y`). Team slugs
-created through browser sessions may get a per-test suffix; step definitions
-resolve the effective slug before calling backend endpoints, and use the
-Hocuspocus flush endpoint to wait for async persistence before asserting.
+## Failure policy
 
-## Y.js state verification
-
-`window.ydoc` (and `window.yjsProvider`) are exposed for diagnostics; helpers in
-[`support/yjs-helpers.ts`](support/yjs-helpers.ts) wait for connection, entities,
-and edges before asserting. Seed-data facts (titles/counts/schema) are
-centralized in [`support/seed-data.ts`](support/seed-data.ts) — keep it in
-lockstep with `../../knowledge-graph/music-seed-data.json`.
-
-## Known flake
-
-Under heavy load (full suite + Docker restarts from persistence tests), the
-login `Given` can hit a transient `Failed to fetch schema catalog`, leaving the
-page stuck on the auth dialog and timing out downstream waits. Re-run the
-affected feature in isolation to confirm a flake before suspecting feature code;
-a full `docker compose down -v && up` (fresh TypeDB) clears it.
+Playwright retries are disabled. A login socket reset, readiness failure, or
+service-control failure is an infrastructure or product failure, not a reason to
+retry or weaken an assertion. Preserve the Playwright artifacts and inspect the
+redacted fixture diagnostics plus backend and Hocuspocus logs before changing
+code.

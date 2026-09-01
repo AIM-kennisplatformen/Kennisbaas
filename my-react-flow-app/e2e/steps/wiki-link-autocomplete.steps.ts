@@ -1,5 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
-import { Given, When, Then } from '../fixtures/test';
+import { When, Then } from '../fixtures/test';
 import type { GraphStepState } from '../fixtures/test';
 import { getYjsEntityByLabel } from '../support/yjs-helpers';
 
@@ -11,6 +11,13 @@ const FORMAT_MODIFIER_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
 // scenarios on a reused worker after a mid-scenario failure.
 function getGraphStepState(graphPage: unknown): GraphStepState {
   return (graphPage as { graphStepState: GraphStepState }).graphStepState;
+}
+function requireNotedCount(count: number | undefined, description: string): number {
+  if (count === undefined) {
+    throw new Error(`The ${description} baseline was not recorded for this scenario`);
+  }
+
+  return count;
 }
 
 function getWikiEditor(page: Page): Locator {
@@ -123,10 +130,10 @@ async function getAllYjsEdges(page: Page): Promise<Record<string, unknown>[]> {
   });
 }
 
-async function getConceptUuidByTitle(page: Page, title: string): Promise<string> {
-  const entity = await getYjsEntityByLabel(page, title);
+async function getConceptUuidByLabel(page: Page, label: string): Promise<string> {
+  const entity = await getYjsEntityByLabel(page, label);
   if (!entity?.concept_uuid) {
-    throw new Error(`Could not resolve concept UUID for title "${title}"`);
+    throw new Error(`Could not resolve concept UUID for label "${label}"`);
   }
   return String(entity.concept_uuid);
 }
@@ -215,8 +222,13 @@ When('I dismiss the wiki link autocomplete with Escape', async ({ page }) => {
 });
 
 When('I note the current entity and edge counts', async ({ page, graphPage }) => {
-  const entities = await getAllYjsEntities(page);
-  getGraphStepState(graphPage).notedEntityCount = entities.length;
+  const [entities, edges] = await Promise.all([
+    getAllYjsEntities(page),
+    getAllYjsEdges(page),
+  ]);
+  const state = getGraphStepState(graphPage);
+  state.notedEntityCount = entities.length;
+  state.notedEdgeCount = edges.length;
 });
 
 // ─────────────────────────────────────────────────
@@ -271,16 +283,32 @@ Then('a new concept titled {string} should exist in the graph', async ({ page, g
     }, { timeout: DEFAULT_WIKI_TIMEOUT_MS })
     .toBe(true);
 
-  const notedEntityCount = getGraphStepState(graphPage).notedEntityCount ?? 0;
+  await expect(graphPage.getNodeByLabel(title)).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
+});
+
+Then('the entity count should have increased by {int}', async ({ page, graphPage }, delta: number) => {
+  const baseline = requireNotedCount(
+    getGraphStepState(graphPage).notedEntityCount,
+    'entity count',
+  );
   const entities = await getAllYjsEntities(page);
-  expect(entities.length).toBeGreaterThan(notedEntityCount);
+  expect(entities.length).toBe(baseline + delta);
+});
+
+Then('the edge count should have increased by {int}', async ({ page, graphPage }, delta: number) => {
+  const baseline = requireNotedCount(
+    getGraphStepState(graphPage).notedEdgeCount,
+    'edge count',
+  );
+  const edges = await getAllYjsEdges(page);
+  expect(edges.length).toBe(baseline + delta);
 });
 
 Then(
   'a relation from {string} to {string} should exist in the graph',
   async ({ page }, sourceTitle: string, targetTitle: string) => {
-    const sourceUuid = await getConceptUuidByTitle(page, sourceTitle);
-    const targetUuid = await getConceptUuidByTitle(page, targetTitle);
+    const sourceUuid = await getConceptUuidByLabel(page, sourceTitle);
+    const targetUuid = await getConceptUuidByLabel(page, targetTitle);
 
     await expect
       .poll(async () => {
@@ -310,9 +338,9 @@ Then('the Create new option should be disabled', async ({ page }) => {
   await expect(createButton).toBeDisabled();
 });
 
-Then('the node titled {string} should be marked as unplaced', async ({ page, graphPage }, title: string) => {
+Then('the node titled {string} should be marked as unplaced', async ({ graphPage }, title: string) => {
   const dragHandle = graphPage
-    .getNodeByTitle(title)
+    .getNodeByLabel(title)
     .first()
     .locator('[data-testid="node-drag-handle"]');
   await expect(dragHandle).toHaveAttribute('data-unplaced', 'true', { timeout: DEFAULT_WIKI_TIMEOUT_MS });

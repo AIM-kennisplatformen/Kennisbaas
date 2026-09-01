@@ -13,7 +13,7 @@
     "test:e2e:headed": "npx bddgen && npx playwright test --headed",
     "test:e2e:demo": "(export DEMO=true; npx bddgen && npx playwright test --headed)",
     "test:e2e:debug": "npx bddgen && npx playwright test --debug",
-    "test:e2e:smoke": "npx bddgen && npx playwright test --grep @smoke"
+    "test:e2e:smoke": "npx bddgen && npx playwright test --grep @smoke --project=chromium --no-deps && npx playwright test --grep @smoke --project=chromium-serial --no-deps && npx playwright test --grep @smoke --project=chromium-knowledgebase-isolation --no-deps"
   },
   "dependencies": {
     "@hocuspocus/provider": "^3.4.3",

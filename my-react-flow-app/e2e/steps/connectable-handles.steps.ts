@@ -10,7 +10,7 @@
  * - Collaborative edge visibility works
  */
 
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
 import {
   waitForYjsConnection,
@@ -23,30 +23,40 @@ import { logInfo } from '../support/logging';
 // ─────────────────────────────────────────────────
 
 type HandleTestState = {
-  initialEdgeCount: number;
+  initialEdgeCount: number | null;
   firstNodePosition: { x: number; y: number } | null;
   isDragging: boolean;
-  // IDs of the two interactable (on-screen) nodes chosen for the active
-  // scenario, so the When (drag) and Then (assert edge) steps operate on the
-  // same pair even when the auto-layout positions arbitrary nodes off-screen.
   firstNodeId: string | null;
   secondNodeId: string | null;
 };
 
-const state: HandleTestState = {
-  initialEdgeCount: 0,
-  firstNodePosition: null,
-  isDragging: false,
-  firstNodeId: null,
-  secondNodeId: null,
-};
+const handleTestStates = new WeakMap<object, HandleTestState>();
 
-function resetState() {
-  state.initialEdgeCount = 0;
-  state.firstNodePosition = null;
-  state.isDragging = false;
-  state.firstNodeId = null;
-  state.secondNodeId = null;
+function resetState(scenarioKey: object): HandleTestState {
+  const state: HandleTestState = {
+    initialEdgeCount: null,
+    firstNodePosition: null,
+    isDragging: false,
+    firstNodeId: null,
+    secondNodeId: null,
+  };
+  handleTestStates.set(scenarioKey, state);
+  return state;
+}
+
+function getState(scenarioKey: object): HandleTestState {
+  const state = handleTestStates.get(scenarioKey);
+  if (!state) {
+    throw new Error('Handle scenario state was not initialized by a handle precondition');
+  }
+  return state;
+}
+
+function requireInitialEdgeCount(state: HandleTestState): number {
+  if (state.initialEdgeCount === null) {
+    throw new Error('No edge-count baseline was recorded for this scenario');
+  }
+  return state.initialEdgeCount;
 }
 
 // Max allowed positional drift for a node that must "not move" during a handle
@@ -57,39 +67,57 @@ const NODRAG_JITTER_PX = 1;
 // A handle is considered circular if its border-radius is at least this share
 // of its width (50% renders a perfect circle; allow a small margin).
 const CIRCLE_MIN_BORDER_RADIUS_RATIO = 0.4;
+const HANDLE_EDGE_TOLERANCE_PX = 2;
 
+async function expectHandleOnBoundary(
+  node: Locator,
+  handle: Locator,
+  position: 'top' | 'right' | 'bottom' | 'left',
+): Promise<void> {
+  const nodeBox = await node.boundingBox();
+  const handleBox = await handle.boundingBox();
+  if (!nodeBox || !handleBox) throw new Error(`Cannot measure ${position} handle geometry`);
+
+  const handleCenterX = handleBox.x + handleBox.width / 2;
+  const handleCenterY = handleBox.y + handleBox.height / 2;
+  const nodeCenterX = nodeBox.x + nodeBox.width / 2;
+  const nodeCenterY = nodeBox.y + nodeBox.height / 2;
+  const expectedX = position === 'left' ? nodeBox.x : position === 'right' ? nodeBox.x + nodeBox.width : nodeCenterX;
+  const expectedY = position === 'top' ? nodeBox.y : position === 'bottom' ? nodeBox.y + nodeBox.height : nodeCenterY;
+
+  expect(Math.abs(handleCenterX - expectedX), `${position} handle x center`).toBeLessThanOrEqual(HANDLE_EDGE_TOLERANCE_PX);
+  expect(Math.abs(handleCenterY - expectedY), `${position} handle y center`).toBeLessThanOrEqual(HANDLE_EDGE_TOLERANCE_PX);
+}
 // ─────────────────────────────────────────────────
 // Given steps (preconditions)
 // ─────────────────────────────────────────────────
 
-Given('there is a node on the canvas', async ({ graphPage }) => {
-  resetState();
+Given('there is a node on the canvas', async ({ graphPage, scenarioKey }) => {
+  resetState(scenarioKey);
   const nodeCount = await graphPage.getNodeCount();
   expect(nodeCount).toBeGreaterThanOrEqual(1);
 });
 
-Given('there are at least two nodes on the canvas', async ({ graphPage }) => {
-  resetState();
+Given('there are at least two nodes on the canvas', async ({ graphPage, scenarioKey }) => {
+  resetState(scenarioKey);
   const nodeCount = await graphPage.getNodeCount();
   expect(nodeCount).toBeGreaterThanOrEqual(2);
-  // The auto-layout positions nodes asynchronously after Y.js sync. Wait until
-  // the first nodes occupy distinct positions so position-based handle drags
-  // land on the intended node rather than whichever stacked node is on top.
   await graphPage.waitForNodesLaidOut(2);
 });
 
-Given('I note the edge count', async ({ graphPage }) => {
+Given('I note the edge count', async ({ graphPage, scenarioKey }) => {
+  const state = getState(scenarioKey);
   state.initialEdgeCount = await graphPage.getYjsEdgeCount();
   logInfo(`[Handles] Initial edge count: ${state.initialEdgeCount}`);
 });
 
-Given('two clients are connected to the same shared knowledgebase', async ({ createUserSession }) => {
-  resetState();
-  const sessionA = await createUserSession('Alice', 'shared-handles');
+Given('two clients are connected to the same shared knowledgebase', async ({ createUserSession, scenarioKey }) => {
+  resetState(scenarioKey);
+  const sessionA = await createUserSession('Alice', { kbKey: 'shared-handles' });
   await waitForYjsConnection(sessionA.page, 15000);
   await waitForYjsEntities(sessionA.page, 1, 15000);
 
-  const sessionB = await createUserSession('Bob', 'shared-handles');
+  const sessionB = await createUserSession('Bob', { kbKey: 'shared-handles' });
   await waitForYjsConnection(sessionB.page, 15000);
   await waitForYjsEntities(sessionB.page, 1, 15000);
 
@@ -118,24 +146,20 @@ When('I move the mouse away from all nodes', async ({ graphPage }) => {
   await graphPage.moveMouseToEmptyArea();
 });
 
-When('I start dragging from a source handle on the first node', async ({ graphPage }) => {
-  // Deterministically isolate two nodes in clear space; drag from the first.
+When('I start dragging from a source handle on the first node', async ({ graphPage, scenarioKey }) => {
+  const state = getState(scenarioKey);
   const { firstId } = await graphPage.spreadTwoNodesForDrag();
   state.firstNodeId = firstId;
   const firstNode = graphPage.getNodeById(firstId);
-
-  // Record the node position before dragging
   state.firstNodePosition = await graphPage.getNodePosition(firstNode);
-
   await graphPage.startDragFromHandle(firstNode, 'right');
   state.isDragging = true;
 });
 
 When(
   'I drag from a source handle on the first node to a target handle on the second node',
-  async ({ graphPage }) => {
-    // Isolate two nodes in clear, separated space so both handles are reachable
-    // and the drop is unambiguous; remember their IDs for the edge assertion.
+  async ({ graphPage, scenarioKey }) => {
+    const state = getState(scenarioKey);
     const { firstId, secondId } = await graphPage.spreadTwoNodesForDrag();
     state.firstNodeId = firstId;
     state.secondNodeId = secondId;
@@ -150,15 +174,18 @@ When(
 
 When(
   'I drag from a source handle on the first node to an empty canvas area',
-  async ({ graphPage }) => {
+  async ({ graphPage, scenarioKey }) => {
+    const state = getState(scenarioKey);
     const { firstId } = await graphPage.spreadTwoNodesForDrag();
+    state.initialEdgeCount = await graphPage.getYjsEdgeCount();
     await graphPage.dragHandleToEmpty(graphPage.getNodeById(firstId), 'right');
   }
 );
 
 When(
   'I drag from a source handle on the first node to a target handle on the same node',
-  async ({ graphPage }) => {
+  async ({ graphPage, scenarioKey }) => {
+    const state = getState(scenarioKey);
     const { firstId } = await graphPage.spreadTwoNodesForDrag();
     state.initialEdgeCount = await graphPage.getYjsEdgeCount();
     await graphPage.dragHandleToSameNode(graphPage.getNodeById(firstId), 'right', 'target-left');
@@ -167,20 +194,20 @@ When(
 
 When(
   'client A drags from a source handle to a target handle on a different node',
-  async ({ userSessions }) => {
+  async ({ userSessions, scenarioKey }) => {
     const session = userSessions.get('Alice');
     if (!session) throw new Error('Alice session not found');
 
-    const gp = session.graphPage;
-    state.initialEdgeCount = await gp.getYjsEdgeCount();
-
-    const { firstId, secondId } = await gp.spreadTwoNodesForDrag();
+    const state = getState(scenarioKey);
+    const graphPage = session.graphPage;
+    state.initialEdgeCount = await graphPage.getYjsEdgeCount();
+    const { firstId, secondId } = await graphPage.spreadTwoNodesForDrag();
     state.firstNodeId = firstId;
     state.secondNodeId = secondId;
-    await gp.dragHandleToHandle(
-      gp.getNodeById(firstId),
+    await graphPage.dragHandleToHandle(
+      graphPage.getNodeById(firstId),
       'right',
-      gp.getNodeById(secondId),
+      graphPage.getNodeById(secondId),
       'target-left',
     );
   }
@@ -192,29 +219,21 @@ When(
 
 Then('I should see source handles at the four cardinal positions', async ({ graphPage }) => {
   const firstNode = graphPage.getFirstNode();
-  const sourceHandles = graphPage.getSourceHandles(firstNode);
-
-  // Should have 4 source handles (top, right, bottom, left)
-  await expect(sourceHandles).toHaveCount(4);
-
-  // Verify each position exists
-  for (const pos of ['top', 'right', 'bottom', 'left']) {
-    const handle = graphPage.getSourceHandle(firstNode, pos);
+  await expect(graphPage.getSourceHandles(firstNode)).toHaveCount(4);
+  for (const position of ['top', 'right', 'bottom', 'left'] as const) {
+    const handle = graphPage.getSourceHandle(firstNode, position);
     await expect(handle).toBeAttached();
+    await expectHandleOnBoundary(firstNode, handle, position);
   }
 });
 
 Then('I should see target handles at the four cardinal positions', async ({ graphPage }) => {
   const firstNode = graphPage.getFirstNode();
-  const targetHandles = graphPage.getTargetHandles(firstNode);
-
-  // Should have 4 target handles
-  await expect(targetHandles).toHaveCount(4);
-
-  // Verify each position exists
-  for (const pos of ['target-top', 'target-right', 'target-bottom', 'target-left']) {
-    const handle = graphPage.getTargetHandle(firstNode, pos);
+  await expect(graphPage.getTargetHandles(firstNode)).toHaveCount(4);
+  for (const position of ['top', 'right', 'bottom', 'left'] as const) {
+    const handle = graphPage.getTargetHandle(firstNode, `target-${position}`);
     await expect(handle).toBeAttached();
+    await expectHandleOnBoundary(firstNode, handle, position);
   }
 });
 
@@ -258,20 +277,15 @@ Then('the handles should be styled as small coloured circles', async ({ graphPag
 
 Then('all handles on the first node should be invisible', async ({ graphPage }) => {
   const firstNode = graphPage.getFirstNode();
-
-  // Check all source handles are invisible
-  for (const pos of ['top', 'right', 'bottom', 'left']) {
-    const handle = graphPage.getSourceHandle(firstNode, pos);
-    const hidden = await graphPage.isHandleHidden(handle);
-    expect(hidden).toBe(true);
-  }
-
-  // Check all target handles are invisible
-  for (const pos of ['target-top', 'target-right', 'target-bottom', 'target-left']) {
-    const handle = graphPage.getTargetHandle(firstNode, pos);
-    const hidden = await graphPage.isHandleHidden(handle);
-    expect(hidden).toBe(true);
-  }
+  await expect.poll(async () => {
+    const hidden = await Promise.all([
+      ...(['top', 'right', 'bottom', 'left'] as const).map((position) =>
+        graphPage.isHandleHidden(graphPage.getSourceHandle(firstNode, position))),
+      ...(['top', 'right', 'bottom', 'left'] as const).map((position) =>
+        graphPage.isHandleHidden(graphPage.getTargetHandle(firstNode, `target-${position}`))),
+    ]);
+    return hidden.every(Boolean);
+  }, { timeout: 5_000, intervals: [50, 100, 250] }).toBe(true);
 });
 
 Then('an edge creation preview line should be visible', async ({ graphPage }) => {
@@ -282,23 +296,17 @@ Then('an edge creation preview line should be visible', async ({ graphPage }) =>
   expect(visible).toBe(true);
 });
 
-Then('the first node should not have moved from its original position', async ({ graphPage }) => {
-  if (!state.firstNodePosition) {
-    throw new Error('No initial position recorded — did "I start dragging" step run?');
+Then('the first node should not have moved from its original position', async ({ graphPage, scenarioKey }) => {
+  const state = getState(scenarioKey);
+  if (!state.firstNodePosition || !state.firstNodeId) {
+    throw new Error('No initial node position was recorded by the handle drag step');
   }
 
-  // Re-read the SAME node that was dragged (recorded by "I start dragging"),
-  // not an arbitrary DOM-first node — they can differ after auto-layout.
-  const firstNode = state.firstNodeId
-    ? graphPage.getNodeById(state.firstNodeId)
-    : graphPage.getFirstNode();
+  const firstNode = graphPage.getNodeById(state.firstNodeId);
   const currentPosition = await graphPage.getNodePosition(firstNode);
-
-  // Allow only sub-pixel float jitter; a larger delta means the node really moved.
   expect(Math.abs(currentPosition.x - state.firstNodePosition.x)).toBeLessThanOrEqual(NODRAG_JITTER_PX);
   expect(Math.abs(currentPosition.y - state.firstNodePosition.y)).toBeLessThanOrEqual(NODRAG_JITTER_PX);
 
-  // Clean up: release the drag if still active
   if (state.isDragging) {
     await graphPage.releaseDrag();
     state.isDragging = false;
@@ -307,9 +315,8 @@ Then('the first node should not have moved from its original position', async ({
 
 Then(
   'a new edge should exist between the first and second node',
-  async ({ graphPage }) => {
-    // Prefer the on-screen node pair selected during the drag step; fall back
-    // to DOM order if no pair was recorded.
+  async ({ graphPage, scenarioKey }) => {
+    const state = getState(scenarioKey);
     const firstId = state.firstNodeId ?? (await graphPage.getFirstTwoNodeIds()).firstId;
     const secondId = state.secondNodeId ?? (await graphPage.getFirstTwoNodeIds()).secondId;
 
@@ -341,9 +348,10 @@ Then(
   }
 );
 
-Then('the edge count should have increased by {int}', async ({ graphPage }, delta: number) => {
+Then('the handle edge count should have increased by {int}', async ({ graphPage, scenarioKey }, delta: number) => {
+  const baseline = requireInitialEdgeCount(getState(scenarioKey));
   const currentCount = await graphPage.getYjsEdgeCount();
-  expect(currentCount).toBe(state.initialEdgeCount + delta);
+  expect(currentCount).toBe(baseline + delta);
 });
 
 Then(
@@ -363,19 +371,22 @@ Then(
   }
 );
 
-Then('no new edge should have been created', async ({ graphPage }) => {
+Then('no new edge should have been created', async ({ graphPage, scenarioKey }) => {
+  const baseline = requireInitialEdgeCount(getState(scenarioKey));
   const currentCount = await graphPage.getYjsEdgeCount();
-  expect(currentCount).toBe(state.initialEdgeCount);
+  expect(currentCount).toBe(baseline);
 });
 
-Then('the edge count should not have changed', async ({ graphPage }) => {
+Then('the edge count should not have changed', async ({ graphPage, scenarioKey }) => {
+  const baseline = requireInitialEdgeCount(getState(scenarioKey));
   const currentCount = await graphPage.getYjsEdgeCount();
-  expect(currentCount).toBe(state.initialEdgeCount);
+  expect(currentCount).toBe(baseline);
 });
 
-Then('client B should see the new edge on the canvas', async ({ userSessions }) => {
+Then('client B should see the new edge on the canvas', async ({ userSessions, scenarioKey }) => {
   const session = userSessions.get('Bob');
   if (!session) throw new Error('Bob session not found');
+  const state = getState(scenarioKey);
   const firstNodeId = state.firstNodeId;
   const secondNodeId = state.secondNodeId;
   if (!firstNodeId || !secondNodeId) {

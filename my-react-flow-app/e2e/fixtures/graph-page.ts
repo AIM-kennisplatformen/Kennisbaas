@@ -21,10 +21,13 @@ export class GraphPage {
 
   kbSlug = '';
   kbId = '';
+  kbName = '';
   teamId = '';
   teamName = '';
   userToken = '';
   kbToken = '';
+  readonly consoleErrors: string[] = [];
+  readonly pageErrors: string[] = [];
 
   constructor(page: Page) {
     this.page = page;
@@ -39,12 +42,9 @@ export class GraphPage {
   /**
    * Navigate to the app and wait for the graph to load.
    */
-  async goto(entry?: WorkspaceEntry): Promise<void> {
-    if (entry) {
-      this.setWorkspace(entry);
-    }
+  async goto(): Promise<void> {
     if (!this.kbSlug) {
-      throw new Error('GraphPage has no provisioned knowledgebase workspace.');
+      throw new Error('GraphPage has no provisioned knowledgebase workspace. Call setWorkspace() first.');
     }
     await this.page.goto(`/kb/${encodeURIComponent(this.kbSlug)}`);
   }
@@ -52,6 +52,7 @@ export class GraphPage {
   setWorkspace(entry: WorkspaceEntry): void {
     this.kbSlug = entry.knowledgebase.slug;
     this.kbId = entry.knowledgebase.kbId;
+    this.kbName = entry.knowledgebase.name;
     this.teamId = entry.team?.teamId || '';
     this.teamName = entry.team?.name || 'Administrator access';
     this.userToken = entry.userToken;
@@ -64,37 +65,101 @@ export class GraphPage {
    */
   async waitForGraphLoaded(): Promise<void> {
     try {
+      await this.page.waitForFunction(() => {
+        // @ts-expect-error test diagnostics are intentionally exposed by the app.
+        const startup = window.yjsStartup;
+        // @ts-expect-error provider is intentionally exposed by the app.
+        const provider = window.yjsProvider;
+        // @ts-expect-error document is intentionally exposed by the app.
+        const ydoc = window.ydoc;
+        const startupReady = startup?.startupState === 'ready'
+          || startup?.startupState === 'missing-doc-and-seeded';
+        return startupReady
+          && provider?.synced === true
+          && ydoc?.getMap('entities').size > 0;
+      }, undefined, { timeout: 15_000 });
       await this.graphCanvas.waitFor({ state: 'visible', timeout: 15000 });
+      await this.page.locator('.react-flow__node').first().waitFor({
+        state: 'visible',
+        timeout: 15000,
+      });
     } catch (error) {
       const diagnostics = await this.entryDiagnostics();
       throw new Error(
-        `Knowledgebase graph did not become visible. ${JSON.stringify(diagnostics)}`,
+        `Knowledgebase graph did not become ready. ${JSON.stringify(diagnostics)}`,
         { cause: error },
       );
     }
-
-    // Wait for at least one node to appear
-    await this.page.locator('.react-flow__node').first().waitFor({ state: 'visible' });
   }
 
   async entryDiagnostics(): Promise<Record<string, unknown>> {
-    return this.page.evaluate((kbSlug) => ({
-      url: window.location.href,
-      kbSlug,
-      hasUserToken: Boolean(window.localStorage.getItem('kg.auth.userToken')),
-      hasKbToken: Boolean(window.sessionStorage.getItem('kg.auth.token')),
-      shell: {
-        login: Boolean(document.querySelector('[data-testid="login-screen"]')),
-        chooser: Boolean(document.querySelector('[data-testid="kb-team-chooser"]')),
-        loading: Boolean(document.querySelector('[data-testid="collaboration-loading"]')),
-        collaborationError: document.querySelector('[data-testid="collaboration-error"]')?.textContent || '',
-        reactFlow: Boolean(document.querySelector('.react-flow')),
-      },
-      collaboration: {
-        hasProvider: Boolean((window as typeof window & { yjsProvider?: unknown }).yjsProvider),
-        hasYdoc: Boolean((window as typeof window & { ydoc?: unknown }).ydoc),
-      },
-    }), this.kbSlug);
+    const redact = (message: string): string => message
+      .replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]')
+      .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[REDACTED_JWT]');
+    const errors = {
+      console: this.consoleErrors.map(redact),
+      page: this.pageErrors.map(redact),
+    };
+    if (this.page.isClosed()) {
+      return { url: this.page.url(), kbSlug: this.kbSlug, pageClosed: true, errors };
+    }
+
+    try {
+      const browserState = await this.page.evaluate((kbSlug) => {
+        // @ts-expect-error - provider is intentionally exposed for E2E diagnostics.
+        const provider = window.yjsProvider ?? null;
+        // @ts-expect-error - startup state is intentionally exposed for E2E diagnostics.
+        const startup = window.yjsStartup ?? null;
+        // @ts-expect-error - Y.Doc is intentionally exposed for E2E diagnostics.
+        const ydoc = window.ydoc ?? null;
+        let entityIdsCount = 0;
+        let entitiesMapSize = 0;
+        if (ydoc) {
+          entityIdsCount = ydoc.getArray('entityIds').length;
+          entitiesMapSize = ydoc.getMap('entities').size;
+        }
+        return {
+          url: window.location.href,
+          kbSlug,
+          tokens: {
+            userPresent: Boolean(window.localStorage.getItem('kg.auth.userToken')),
+            knowledgebasePresent: Boolean(window.sessionStorage.getItem('kg.auth.token')),
+          },
+          shell: {
+            login: Boolean(document.querySelector('[data-testid="login-screen"]')),
+            chooser: Boolean(document.querySelector('[data-testid="kb-team-chooser"]')),
+            loading: Boolean(document.querySelector('[data-testid="collaboration-loading"]')),
+            error: document.querySelector('[data-testid="collaboration-error"]')?.textContent || '',
+            graph: Boolean(document.querySelector('.react-flow')),
+          },
+          startup: {
+            state: startup?.startupState ?? null,
+            loadState: startup?.loadState ?? null,
+            errorKind: startup?.errorKind ?? null,
+          },
+          provider: {
+            present: provider !== null,
+            room: provider?.configuration?.name ?? provider?.documentName ?? null,
+            status: typeof provider?.status === 'string' ? provider.status : null,
+            synced: provider?.synced === true,
+          },
+          document: {
+            present: ydoc !== null,
+            entityIdsCount,
+            entitiesMapSize,
+          },
+        };
+      }, this.kbSlug);
+      return { ...browserState, errors };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return {
+        url: this.page.url(),
+        kbSlug: this.kbSlug,
+        diagnosticsError: redact(message),
+        errors,
+      };
+    }
   }
 
   /**
@@ -149,17 +214,9 @@ export class GraphPage {
    * Get a specific node by its visible label text.
    */
   getNodeByLabel(label: string): Locator {
-    // React Flow nodes contain the title text - search within node elements
     return this.page.locator('.react-flow__node').filter({
       hasText: label,
     });
-  }
-
-  /**
-   * Backward-compatible alias for label-based node lookup.
-   */
-  getNodeByTitle(title: string): Locator {
-    return this.getNodeByLabel(title);
   }
 
   /**
@@ -184,10 +241,10 @@ export class GraphPage {
   }
 
   /**
-   * Click on a node by its title.
+   * Click on a node by its visible label.
    */
-  async clickNodeByTitle(title: string): Promise<void> {
-    const node = this.getNodeByTitle(title).first();
+  async clickNodeByLabel(label: string): Promise<void> {
+    const node = this.getNodeByLabel(label).first();
     await node.waitFor({ state: 'attached' });
 
     try {
@@ -314,10 +371,10 @@ export class GraphPage {
   }
 
   /**
-   * Drag a node by title.
+   * Drag a node by its visible label.
    */
-  async dragNodeByTitle(title: string, deltaX: number, deltaY: number): Promise<void> {
-    const node = this.getNodeByTitle(title);
+  async dragNodeByLabel(label: string, deltaX: number, deltaY: number): Promise<void> {
+    const node = this.getNodeByLabel(label);
     await this.dragNode(node, deltaX, deltaY);
   }
 
@@ -461,6 +518,9 @@ export class GraphPage {
     } finally {
       if (control) await this.page.keyboard.up('Control');
     }
+    if (!control) {
+      await expect(this.page.getByTestId('graph-context-menu')).toBeVisible();
+    }
   }
 
   /**
@@ -594,16 +654,12 @@ export class GraphPage {
     const entity = await this.getYjsEntity(entityId) as {
       position_x?: number;
       position_y?: number;
-      position?: { x?: number; y?: number };
     } | null;
 
     if (typeof entity?.position_x === 'number' && typeof entity?.position_y === 'number') {
       return { x: entity.position_x, y: entity.position_y };
     }
 
-    if (typeof entity?.position?.x === 'number' && typeof entity?.position?.y === 'number') {
-      return { x: entity.position.x, y: entity.position.y };
-    }
 
     return null;
   }

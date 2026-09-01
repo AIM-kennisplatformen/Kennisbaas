@@ -1,5 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { When, Then } from '../fixtures/test';
+import { getYjsEntityByLabel } from '../support/yjs-helpers';
 
 const DEFAULT_WIKI_TIMEOUT_MS = 15000;
 const FORMAT_MODIFIER_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -26,18 +27,19 @@ function getLinkEditPopover(page: Page): Locator {
   return page.getByTestId('wiki-link-edit-popover');
 }
 
-/**
- * Place the caret inside the first element matching `selector` within the
- * wiki editor (collapsed selection), so the LinkEditPlugin popover appears.
- */
-async function placeCaretInside(page: Page, selector: string): Promise<void> {
+function getExternalLinksByText(page: Page, text: string): Locator {
+  const exactText = new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+  return getWikiEditor(page)
+    .locator('a')
+    .filter({ hasText: exactText });
+}
+
+async function placeCaretInside(page: Page, link: Locator, description: string): Promise<void> {
   const editor = await waitForWikiEditor(page);
-  const placed = await editor.evaluate((element, sel) => {
-    const editorElement = element as HTMLElement;
-    const linkElement = editorElement.querySelector(sel as string);
-    if (!linkElement) {
-      return false;
-    }
+  await expect(link, `Expected ${description} to be visible`).toBeVisible({
+    timeout: DEFAULT_WIKI_TIMEOUT_MS,
+  });
+  const placed = await link.evaluate((linkElement) => {
     const textNode = (() => {
       const walker = document.createTreeWalker(linkElement, NodeFilter.SHOW_TEXT);
       return walker.nextNode();
@@ -53,12 +55,17 @@ async function placeCaretInside(page: Page, selector: string): Promise<void> {
     range.setEnd(textNode, offset);
     selection.removeAllRanges();
     selection.addRange(range);
+    const editorElement = linkElement.closest('[contenteditable="true"]');
+    if (!(editorElement instanceof HTMLElement)) {
+      return false;
+    }
     editorElement.focus();
     document.dispatchEvent(new Event('selectionchange'));
     return true;
-  }, selector);
+  });
 
-  expect(placed, `Expected to place caret inside ${selector}`).toBe(true);
+  expect(placed, `Expected to place the caret inside ${description}`).toBe(true);
+  await expect(editor).toBeFocused();
 }
 
 // ─────────────────────────────────────────────────
@@ -96,16 +103,25 @@ When('I type the URL {string} and confirm', async ({ page }, url: string) => {
   await urlInput.press('Enter');
 });
 
-When('I place the caret inside the external link', async ({ page }) => {
-  await placeCaretInside(page, 'a');
-});
-
-When('I place the caret inside the wiki link', async ({ page }) => {
-  await placeCaretInside(page, '.wiki-link');
-});
+When(
+  'I place the caret inside the external link with href {string} and text {string}',
+  async ({ page }, href: string, text: string) => {
+    const link = getExternalLinksByText(page, text);
+    await expect(link).toHaveCount(1, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
+    await expect(link).toHaveAttribute('href', href, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
+    await placeCaretInside(page, link, `external link "${text}" with href "${href}"`);
+  },
+);
 
 When('I place the caret inside the wiki link for concept {string}', async ({ page }, title: string) => {
-  await placeCaretInside(page, `.wiki-link[data-wiki-target="${title}"]`);
+  const entity = await getYjsEntityByLabel(page, title);
+  if (!entity?.concept_uuid) {
+    throw new Error(`Could not resolve concept UUID for label "${title}"`);
+  }
+  const link = getWikiEditor(page)
+    .locator(`.wiki-link[data-wiki-target-id="${String(entity.concept_uuid)}"]`)
+    .first();
+  await placeCaretInside(page, link, `wiki link for concept "${title}"`);
 });
 
 When('I click Unlink in the link edit popover', async ({ page }) => {
@@ -130,26 +146,29 @@ Then('the wiki link autocomplete search field should be visible', async ({ page 
   });
 });
 
-Then('an external link with href {string} should appear in the editor', async ({ page }, href: string) => {
-  await waitForWikiEditor(page);
-  const link = page.getByTestId('detail-panel').locator(`a[href="${href}"]`).first();
-  await expect(link).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
-});
+Then(
+  'an external link with href {string} and text {string} should appear in the editor',
+  async ({ page }, href: string, text: string) => {
+    await waitForWikiEditor(page);
+    const link = getExternalLinksByText(page, text);
+    await expect(link).toHaveCount(1, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
+    await expect(link).toHaveAttribute('href', href, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
+  },
+);
 
-Then('the external link should wrap the text {string}', async ({ page }, text: string) => {
-  const link = page.getByTestId('detail-panel').locator('a').filter({ hasText: text }).first();
-  await expect(link).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
-});
-
-Then('the editor should contain no external links', async ({ page }) => {
-  const links = page.getByTestId('detail-panel').locator('[contenteditable="true"] a');
-  await expect(links).toHaveCount(0, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
-});
-
-Then('the text {string} should not be inside an external link', async ({ page }, text: string) => {
-  const link = page.getByTestId('detail-panel').locator('a').filter({ hasText: text });
-  await expect(link).toHaveCount(0, { timeout: DEFAULT_WIKI_TIMEOUT_MS });
-});
+Then(
+  'the text {string} should not be inside the external link with href {string}',
+  async ({ page }, text: string, href: string) => {
+    await waitForWikiEditor(page);
+    await expect.poll(
+      async () => getExternalLinksByText(page, text).evaluateAll(
+        (links, expectedHref) => links.filter((link) => link.getAttribute('href') === expectedHref).length,
+        href,
+      ),
+      { timeout: DEFAULT_WIKI_TIMEOUT_MS },
+    ).toBe(0);
+  },
+);
 
 Then('the link edit popover should be visible', async ({ page }) => {
   await expect(getLinkEditPopover(page)).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });

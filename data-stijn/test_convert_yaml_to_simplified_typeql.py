@@ -11,11 +11,79 @@ from convert_yaml_to_simplified_typeql import (
     ConversionError,
     PageTitleResolver,
     build_wiki_content,
+    concept_names,
+    convert,
     derive_link_label,
     display_domain,
+    escape_typeql,
+    fallback_page_title,
+    load_graph,
     markdown_link,
     render_document,
 )
+FULL_FIXTURE = Path(__file__).with_name("DEMAND_KG_v2.2_COMMENTED.yaml")
+
+
+def test_full_fixture_typeql_entry_point_preserves_graph_semantics_offline(
+    tmp_path: Path,
+) -> None:
+    graph = load_graph(FULL_FIXTURE)
+    output_path = tmp_path / "generated" / "demand.tql"
+
+    convert(
+        FULL_FIXTURE,
+        output_path,
+        title_cache=tmp_path / "titles.json",
+        offline=True,
+    )
+
+    document = output_path.read_text(encoding="utf-8")
+    assert len(graph["nodes"]) == 475
+    assert len(graph["edges"]) == 873
+    assert sum(
+        line.startswith("$") and (" isa Problem," in line or " isa Solution," in line)
+        for line in document.splitlines()
+    ) == 475
+    assert sum(
+        line.startswith("$") and " isa Link (" in line
+        for line in document.splitlines()
+    ) == 873
+
+    names, _ = concept_names(graph["nodes"])
+    typeql_types = {"problem": "Problem", "solution": "Solution"}
+    for node in graph["nodes"]:
+        assert document.count(f"${node['id']} isa {typeql_types[node['type']]},") == 1
+
+        attributes = node.get("attributes") or {}
+        urls = list(
+            dict.fromkeys(
+                attributes.get("url-primary", []) + attributes.get("url-source", [])
+            )
+        )
+        for url in urls:
+            reference = markdown_link(url, fallback_page_title(url))
+            assert escape_typeql(reference) in document
+
+    for edge in graph["edges"]:
+        expected_block = (
+            f"${edge['id']} isa Link "
+            f"(Source: ${edge['origin']}, Target: ${edge['destination']}),\n"
+            f'    has LinkLabel "{escape_typeql(derive_link_label(edge, names))}";'
+        )
+        assert document.count(expected_block) == 1
+
+    expected_reference_count = sum(
+        len(
+            dict.fromkeys(
+                (node.get("attributes") or {}).get("url-primary", [])
+                + (node.get("attributes") or {}).get("url-source", [])
+            )
+        )
+        for node in graph["nodes"]
+    )
+    assert expected_reference_count == 400
+    assert document.count(r"\n- [") == expected_reference_count
+
 
 
 def sample_graph() -> dict:

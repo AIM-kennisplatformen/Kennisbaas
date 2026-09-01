@@ -19,9 +19,9 @@ Feature: Keyboard shortcuts and Escape behaviour
     And the graph has loaded
     And Y.js has entities loaded
 
-  # AC-2: after Escape the wiki stays open while the selection is gone — the
-  # user still sees a focused concept, so Delete must act on it. Today nothing
-  # happens, because React Flow only deletes nodes carrying `selected`.
+  # AC-2: after Escape the wiki stays open while the selection is gone. The
+  # focused concept must remain a valid Delete target even though React Flow no
+  # longer marks it as selected.
   @critical
   Scenario: Backspace deletes the focused concept when nothing is selected
     When I focus the node titled "Luna Rivers"

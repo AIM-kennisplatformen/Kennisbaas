@@ -1,5 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
-import { When, Then } from '../fixtures/test';
+import { Given, When, Then } from '../fixtures/test';
 import { getYjsEntityByLabel } from '../support/yjs-helpers';
 
 const DEFAULT_WIKI_TIMEOUT_MS = 15000;
@@ -20,10 +20,10 @@ function getUnmentionedList(page: Page): Locator {
   return page.getByTestId('unmentioned-relations');
 }
 
-async function getConceptUuidByTitle(page: Page, title: string): Promise<string> {
-  const entity = await getYjsEntityByLabel(page, title);
+async function getConceptUuidByLabel(page: Page, label: string): Promise<string> {
+  const entity = await getYjsEntityByLabel(page, label);
   if (!entity?.concept_uuid) {
-    throw new Error(`Could not resolve concept UUID for title "${title}"`);
+    throw new Error(`Could not resolve concept UUID for label "${label}"`);
   }
   return String(entity.concept_uuid);
 }
@@ -39,7 +39,7 @@ async function seedRelationToNewConcept(
   sourceTitle: string,
   newConceptTitle: string,
 ): Promise<void> {
-  const sourceUuid = await getConceptUuidByTitle(page, sourceTitle);
+  const sourceUuid = await getConceptUuidByLabel(page, sourceTitle);
 
   await page.evaluate(({ source, label }) => {
     // @ts-expect-error - window.ydoc is exposed by the app
@@ -89,8 +89,8 @@ async function seedRelationToNewConcept(
 // When steps
 // ─────────────────────────────────────────────────
 
-When(
-  'I add a graph relation from {string} to a new concept {string}',
+Given(
+  'an unmentioned relation from {string} to a new concept {string} exists in the shared graph document',
   async ({ page }, sourceTitle: string, newConceptTitle: string) => {
     await waitForWikiEditor(page);
     await seedRelationToNewConcept(page, sourceTitle, newConceptTitle);
@@ -132,6 +132,12 @@ When('I choose Insert in text in the unmentioned relation menu', async ({ page }
   await insert.click();
 });
 
+When('I choose Go to the related concept in the unmentioned relation menu', async ({ page }) => {
+  const goTo = page.getByTestId('unmentioned-relation-goto');
+  await expect(goTo).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
+  await goTo.click();
+});
+
 // ─────────────────────────────────────────────────
 // Then steps
 // ─────────────────────────────────────────────────
@@ -149,6 +155,7 @@ Then('the unmentioned relations list should contain {string}', async ({ page }, 
 });
 
 Then('the unmentioned relations list should not contain {string}', async ({ page }, title: string) => {
+  await waitForWikiEditor(page);
   const item = page
     .getByTestId('detail-panel')
     .getByTestId('unmentioned-relation-item')

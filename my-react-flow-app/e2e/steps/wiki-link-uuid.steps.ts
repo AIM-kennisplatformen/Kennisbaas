@@ -1,5 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
-import { Given, When, Then } from '../fixtures/test';
+import { When, Then } from '../fixtures/test';
 import { getYjsEntityByLabel } from '../support/yjs-helpers';
 
 const DEFAULT_WIKI_TIMEOUT_MS = 15000;
@@ -19,13 +19,13 @@ async function waitForWikiEditor(page: Page, timeout = DEFAULT_WIKI_TIMEOUT_MS):
 }
 
 /**
- * Resolve the concept_uuid for a given (current) title from Y.js.
+ * Resolve the concept_uuid for a current label from Y.js.
  */
-async function getConceptUuidByTitle(page: Page, title: string): Promise<string> {
-  const entity = await getYjsEntityByLabel(page, title);
+async function getConceptUuidByLabel(page: Page, label: string): Promise<string> {
+  const entity = await getYjsEntityByLabel(page, label);
 
   if (!entity?.concept_uuid) {
-    throw new Error(`Could not resolve concept UUID for title "${title}"`);
+    throw new Error(`Could not resolve concept UUID for label "${label}"`);
   }
 
   return String(entity.concept_uuid);
@@ -73,62 +73,13 @@ function getWikiLinkByTargetId(page: Page, conceptUuid: string): Locator {
     .first();
 }
 
-/**
- * Rename a concept directly in the shared Y.js entities map (the same map the
- * app reads from), mirroring the server-side rename mutation. Returns the UUID
- * of the renamed concept so subsequent steps can assert UUID-based resolution.
- */
-async function renameConceptInYjs(page: Page, currentTitle: string, newTitle: string): Promise<string> {
-  const conceptUuid = await page.evaluate(
-    ({ currentTitle: current, newTitle: next }) => {
-      // @ts-expect-error - window.ydoc is exposed by the app
-      const ydoc = window.ydoc;
-      if (!ydoc) {
-        throw new Error('window.ydoc is not available');
-      }
-
-      const entitiesMap = ydoc.getMap('entities');
-
-      for (const [key, value] of entitiesMap.entries()) {
-        const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
-
-        if (entity?.label === current || entity?.title === current) {
-          ydoc.transact(() => {
-            entitiesMap.set(key, {
-              ...entity,
-              label: next,
-              updated_at: new Date().toISOString(),
-            });
-          });
-
-          return String(entity.concept_uuid ?? key);
-        }
-      }
-
-      return null;
-    },
-    { currentTitle, newTitle },
-  );
-
-  if (!conceptUuid) {
-    throw new Error(`Could not rename concept "${currentTitle}" — not found in Y.js`);
-  }
-
-  return conceptUuid;
-}
-
 // ─────────────────────────────────────────────────
 // When steps
 // ─────────────────────────────────────────────────
 
-When('I rename the concept {string} to {string}', async ({ page }, currentTitle: string, newTitle: string) => {
-  await waitForWikiEditor(page);
-  await renameConceptInYjs(page, currentTitle, newTitle);
-});
-
 When('I open the wiki link for the concept titled {string}', async ({ page }, title: string) => {
   await waitForWikiEditor(page);
-  const conceptUuid = await getConceptUuidByTitle(page, title);
+  const conceptUuid = await getConceptUuidByLabel(page, title);
   const link = getWikiLinkByTargetId(page, conceptUuid);
 
   await expect(link).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
@@ -150,7 +101,7 @@ Then(
   'the wiki link {string} should resolve to the concept titled {string}',
   async ({ page }, linkText: string, targetTitle: string) => {
     await waitForWikiEditor(page);
-    const conceptUuid = await getConceptUuidByTitle(page, targetTitle);
+    const conceptUuid = await getConceptUuidByLabel(page, targetTitle);
     const link = getWikiLinkByText(page, linkText);
 
     // Multiple occurrences of the same concept text are valid (e.g. a seeded
@@ -164,7 +115,7 @@ Then(
   'the wiki link for the concept titled {string} should resolve to the concept titled {string}',
   async ({ page }, sourceTitle: string, targetTitle: string) => {
     await waitForWikiEditor(page);
-    const targetUuid = await getConceptUuidByTitle(page, targetTitle);
+    const targetUuid = await getConceptUuidByLabel(page, targetTitle);
     const link = getWikiLinkByText(page, sourceTitle);
 
     // Use both step parameters: the rendered/source wiki link text must be the
@@ -183,7 +134,7 @@ Then(
   'the wiki link for the concept titled {string} should display {string}',
   async ({ page }, title: string, expectedDisplayText: string) => {
     await waitForWikiEditor(page);
-    const conceptUuid = await getConceptUuidByTitle(page, title);
+    const conceptUuid = await getConceptUuidByLabel(page, title);
 
     // A concept may be referenced by several links (some with custom display
     // text). Target the link that resolves to this UUID *and* renders the

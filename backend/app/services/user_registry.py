@@ -4,9 +4,9 @@ Mirrors the shape of ``team_registry`` (get / require / ensure helpers and a
 module-level singleton) but persists ``User`` entities in a dedicated TypeDB
 database instead of an on-disk JSON file.
 
-Each public method opens a short-lived ``Database`` connection via the
-type-bridge context manager — the same per-operation connection pattern used by
-``get_team_db`` / ``GraphService`` elsewhere in the backend.
+Each public method opens a short-lived ``Database`` connection through the
+type-bridge context manager, matching the per-operation connection pattern used
+by the knowledgebase graph boundary.
 """
 
 from __future__ import annotations

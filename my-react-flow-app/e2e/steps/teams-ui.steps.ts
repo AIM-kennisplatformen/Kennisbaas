@@ -17,9 +17,9 @@ import {
  * Testids come from src/pages/TeamsPage.jsx.
  */
 
-const passwordByEmail = new Map<string, string>([
-  ['carol@example.com', 'carol-pass-123'],
-]);
+const PASSWORD_BY_EMAIL: Record<string, string> = {
+  'carol@example.com': 'carol-pass-123',
+};
 
 async function signInUi(page: any, email: string, password: string): Promise<void> {
   await page.goto('/login');
@@ -40,7 +40,7 @@ Given('the team browser auth storage is cleared', async ({ page }) => {
 });
 
 Given('{string} signs in through the UI', async ({ page }, email: string) => {
-  const password = passwordByEmail.get(email) || 'carol-pass-123';
+  const password = PASSWORD_BY_EMAIL[email] ?? 'carol-pass-123';
   await signInUi(page, email, password);
 });
 

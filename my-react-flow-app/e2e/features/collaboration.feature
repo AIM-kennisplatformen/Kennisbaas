@@ -17,25 +17,25 @@ Feature: Real-time Collaboration
     And "Alice" is signed in as "alice@example.com" and viewing knowledgebase "Music" as team "Curators"
     And "Bob" is signed in as "bob@example.com" and viewing knowledgebase "Music" as team "Curators"
 
-  @critical @sync
+  @critical @sync @multi-user
   Scenario: Entity edits sync between users
     When "Alice" selects the node titled "Luna Rivers"
     And "Alice" changes the birth year for "Luna Rivers" to "1985" through the detail panel
     Then "Bob" should see birth year "1985" for node "Luna Rivers" within 2 seconds
 
-  @critical @sync
+  @critical @sync @multi-user
   Scenario: Node drag position syncs between users
     When "Alice" drags node "Luna Rivers" by 200, 100 pixels
     Then "Bob" should see node "Luna Rivers" position changed within 2 seconds
 
-  @sync
+  @sync @multi-user
   Scenario: Multiple edits sync correctly
     When "Alice" renames node "Luna Rivers" to "Luna Updated" through the graph UI
     And "Bob" renames node "Max Thunder" to "Max Updated" through the graph UI
     Then "Alice" should see node "Max Thunder" with title "Max Updated"
     And "Bob" should see node "Luna Rivers" with title "Luna Updated"
 
-  @connection
+  @connection @multi-user
   Scenario: User reconnects after disconnection
     Given "Alice" is connected to Y.js room "kb-music"
     When "Alice" loses connection briefly

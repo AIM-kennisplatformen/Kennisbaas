@@ -148,7 +148,7 @@ Feature: Concept title editing (canvas and detail panel)
 
   # ── Collaborative propagation ───────────────────────────────────────────
 
-  @critical
+  @critical @multi-user
   Scenario: A character-level canvas rename by one client appears live for another
     Given two clients are connected to the same shared knowledgebase for title editing
     When "Alice" double-clicks the node titled "Luna Rivers"

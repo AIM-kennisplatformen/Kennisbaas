@@ -2,20 +2,7 @@ import { expect, Page } from '@playwright/test';
 import { Given, When, Then, UserSession } from '../fixtures/test';
 import { waitForYjsConnection, waitForYjsEntities } from '../support/yjs-helpers';
 
-/**
- * Step definitions for the emphasized self avatar in the presence bar
- * (issue #102).
- *
- * These deliberately do NOT reuse presence.feature's Background — that
- * feature's Background references step text (e.g. "is signed in as ... and
- * viewing knowledgebase ... as team ...") with zero matching definitions
- * anywhere in e2e/steps/**, a pre-existing baseline gap unrelated to this
- * issue (confirmed via `E2E_FEATURES=e2e/features/presence.feature npx
- * bddgen` reporting 13 missing steps even on an unmodified checkout of this
- * branch). Instead, scenarios here use the proven `createUserSession`
- * multi-user pattern already established by layout-controls.steps.ts,
- * connectable-handles.steps.ts, and title-editing.steps.ts.
- */
+/** Steps for the emphasized self avatar in the integrated identity panel. */
 
 const LOGICAL_KB_KEY = 'presence-avatar-emphasis';
 
@@ -60,7 +47,7 @@ async function waitForIdentityPanel(page: Page, timeout = 15000): Promise<void> 
 Given(
   '{string} is viewing the knowledge graph alone in a shared knowledgebase',
   async ({ createUserSession }, userName: string) => {
-    const session = await createUserSession(userName, LOGICAL_KB_KEY);
+    const session = await createUserSession(userName, { kbKey: LOGICAL_KB_KEY });
     await waitForYjsConnection(session.page, 15000);
     await waitForIdentityPanel(session.page);
   },
@@ -69,12 +56,12 @@ Given(
 Given(
   '{string} and {string} are viewing the same shared knowledgebase',
   async ({ createUserSession }, firstUserName: string, secondUserName: string) => {
-    const first = await createUserSession(firstUserName, `${LOGICAL_KB_KEY}-multi`);
+    const first = await createUserSession(firstUserName, { kbKey: `${LOGICAL_KB_KEY}-multi` });
     await waitForYjsConnection(first.page, 15000);
     await waitForYjsEntities(first.page, 1, 15000);
     await waitForIdentityPanel(first.page);
 
-    const second = await createUserSession(secondUserName, `${LOGICAL_KB_KEY}-multi`);
+    const second = await createUserSession(secondUserName, { kbKey: `${LOGICAL_KB_KEY}-multi` });
     await waitForYjsConnection(second.page, 15000);
     await waitForYjsEntities(second.page, 1, 15000);
     await waitForIdentityPanel(second.page);
@@ -260,22 +247,22 @@ Then(
     await waitForIdentityPanel(page);
 
     const panelBox = await page.getByTestId('identity-panel').boundingBox();
-    const teamBox = await page.getByTestId('team-badge').boundingBox();
+    const knowledgebaseBox = await page.getByTestId('identity-kb-name').boundingBox();
+    const teamBox = await page.getByTestId('identity-team-name').boundingBox();
     const presenceBox = await page.getByTestId('presence-bar').boundingBox();
     const viewport = page.viewportSize();
 
     expect(panelBox).not.toBeNull();
     expect(teamBox).not.toBeNull();
     expect(presenceBox).not.toBeNull();
+    expect(knowledgebaseBox).not.toBeNull();
     expect(viewport).not.toBeNull();
 
-    // Same top-right-cluster + adjacency contract as the pre-existing
-    // presence.steps.ts alignment check, re-asserted here to confirm the
-    // larger self avatar hasn't pushed the panel out of position.
     expect(panelBox!.x).toBeGreaterThan(viewport!.width / 2);
-    expect(presenceBox!.x).toBeGreaterThanOrEqual(teamBox!.x);
+    expect(knowledgebaseBox!.x).toBeGreaterThanOrEqual(panelBox!.x - 1);
+    expect(teamBox!.x).toBeGreaterThanOrEqual(knowledgebaseBox!.x + knowledgebaseBox!.width - 1);
+    expect(presenceBox!.x).toBeGreaterThanOrEqual(teamBox!.x + teamBox!.width - 1);
     expect(presenceBox!.x + presenceBox!.width).toBeLessThanOrEqual(panelBox!.x + panelBox!.width + 1);
-    const VERTICAL_ALIGNMENT_TOLERANCE_PX = 40;
-    expect(Math.abs(teamBox!.y - presenceBox!.y)).toBeLessThanOrEqual(VERTICAL_ALIGNMENT_TOLERANCE_PX);
+    expect(Math.abs(knowledgebaseBox!.y - teamBox!.y)).toBeLessThanOrEqual(2);
   },
 );

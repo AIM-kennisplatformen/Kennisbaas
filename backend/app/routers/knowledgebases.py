@@ -1,14 +1,10 @@
 """Knowledgebases + team-assignment API (issue #44 / story 036).
 
-Mounted at ``/registry/knowledgebases`` — a *different* prefix from both the
-#43 ``/registry/teams`` API and the legacy slug-based ``/teams/{slug}/...``
-graph/document path, so the three never collide.
-
-Phase 1 (this file) exposes admin CRUD for knowledgebases: create (which
-provisions a backing graph DB), rename, delete (which drops the backing DB), and
-a list. Creating/renaming/deleting require the global admin flag (AC-1); listing
-requires only an authenticated user (Phase 2 will filter the list to the KBs a
-user can access, AC-5).
+Mounted at ``/registry/knowledgebases`` alongside the separate
+``/registry/teams`` membership API. It exposes account-authorized KB discovery,
+admin CRUD and team assignments, graph-subset configuration, and guarded
+migration/test helpers. Creating a knowledgebase provisions its backing graph
+database; deleting it drops that database after evicting its ``kb-*`` room.
 """
 
 from __future__ import annotations
@@ -446,7 +442,13 @@ async def inspect_test_database(
     _require_test_database_inspection()
     normalized = normalize_team_slug(slug)
     db_name = typedb_service.config.database_name(normalized)
-    exists = await run_in_threadpool(typedb_service.database_exists, db_name)
+    try:
+        exists = await run_in_threadpool(typedb_service.database_exists, db_name)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"TypeDB operation failed: {exc}",
+        ) from exc
     return TestDatabaseResponse(slug=normalized, exists=exists)
 
 
@@ -464,5 +466,11 @@ async def create_test_database(
     _require_test_database_inspection()
     normalized = normalize_team_slug(slug)
     db_name = typedb_service.config.database_name(normalized)
-    await run_in_threadpool(typedb_service.ensure_named_database, db_name)
+    try:
+        await run_in_threadpool(typedb_service.ensure_named_database, db_name)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"TypeDB operation failed: {exc}",
+        ) from exc
     return TestDatabaseResponse(slug=normalized, exists=True)

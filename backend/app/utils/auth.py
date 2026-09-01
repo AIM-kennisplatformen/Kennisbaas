@@ -118,8 +118,9 @@ def decode_user_access_token(token: str) -> dict[str, object]:
     except JWTError as exc:
         raise TokenValidationError("We could not verify your session.", "INVALID_TOKEN") from exc
 
-    # A password-reset token must never be accepted as an identity/access token.
-    if payload.get("token_type") not in (None, "user"):
+    # Account credentials are never interchangeable with legacy, KB-entry,
+    # password-reset, or invitation tokens.
+    if payload.get("token_type") != "user":
         raise TokenValidationError("Wrong token type.", "INVALID_TOKEN")
 
     user_id = str(payload.get("sub", "")).strip()

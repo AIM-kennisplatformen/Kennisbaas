@@ -9,10 +9,9 @@ database is required to prove the query is genuinely polymorphic — a naive
 `isa`-exact query would return 0 forever, since no concept is ever inserted
 as the bare abstract type.
 
-These tests create a scratch database per test (mirroring the "one team, one
-database" isolation the app itself relies on) and drop it afterward via
-``typedb_service.drop_database``, following the reset pattern used by
-``TypeDBService.drop_databases_with_prefix_except``.
+These tests create a scratch database per test, mirroring the one-knowledgebase,
+one-database isolation the app relies on, and drop it afterward through
+``typedb_service.drop_database``.
 """
 
 from __future__ import annotations

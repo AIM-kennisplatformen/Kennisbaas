@@ -16,10 +16,10 @@ async function waitForWikiEditor(page: Page, timeout = DEFAULT_WIKI_TIMEOUT_MS):
   return editor;
 }
 
-async function getConceptUuidByTitle(page: Page, title: string): Promise<string> {
-  const entity = await getYjsEntityByLabel(page, title);
+async function getConceptUuidByLabel(page: Page, label: string): Promise<string> {
+  const entity = await getYjsEntityByLabel(page, label);
   if (!entity?.concept_uuid) {
-    throw new Error(`Could not resolve concept UUID for title "${title}"`);
+    throw new Error(`Could not resolve concept UUID for label "${label}"`);
   }
   return String(entity.concept_uuid);
 }
@@ -44,7 +44,7 @@ async function deleteConceptInYjs(page: Page, title: string): Promise<void> {
       const entity = typeof (value as { toJSON?: () => unknown })?.toJSON === 'function'
         ? (value as { toJSON: () => Record<string, unknown> }).toJSON()
         : (value as Record<string, unknown>);
-      if (entity?.label === conceptTitle || entity?.title === conceptTitle) {
+      if (entity?.label === conceptTitle) {
         targetKey = key;
         break;
       }
@@ -98,8 +98,8 @@ async function deleteConceptInYjs(page: Page, title: string): Promise<void> {
  * direction) directly in Y.js, leaving both concepts intact.
  */
 async function deleteRelationInYjs(page: Page, sourceTitle: string, targetTitle: string): Promise<void> {
-  const sourceUuid = await getConceptUuidByTitle(page, sourceTitle);
-  const targetUuid = await getConceptUuidByTitle(page, targetTitle);
+  const sourceUuid = await getConceptUuidByLabel(page, sourceTitle);
+  const targetUuid = await getConceptUuidByLabel(page, targetTitle);
 
   await page.evaluate(({ sourceUuid: source, targetUuid: target }) => {
     // @ts-expect-error - window.ydoc is exposed by the app
@@ -134,10 +134,10 @@ async function deleteRelationInYjs(page: Page, sourceTitle: string, targetTitle:
 const wikiRouteByPage = new WeakMap<Page, { pattern: string; handler: (route: Route) => Promise<void> }>();
 
 Given('the Luna Rivers wiki response contains its Neon Collective link', async ({ page }) => {
-  const lunaId = await getConceptUuidByTitle(page, 'Luna Rivers');
-  // Resolve the target from the live Y.Doc before serving the title-form
+  const lunaId = await getConceptUuidByLabel(page, 'Luna Rivers');
+  // Resolve the target from the live Y.Doc before serving the label-form
   // markdown; WikiLinkColorPlugin backfills this exact UUID during bootstrap.
-  await getConceptUuidByTitle(page, 'The Neon Collective');
+  await getConceptUuidByLabel(page, 'The Neon Collective');
   const pattern = `**/knowledgebases/*/concepts/${lunaId}/wiki`;
   const handler = async (route: Route) => {
     await route.fulfill({
@@ -153,8 +153,8 @@ Given('the Luna Rivers wiki response contains its Neon Collective link', async (
 });
 
 async function getRelationUuid(page: Page, sourceTitle: string, targetTitle: string): Promise<string> {
-  const sourceUuid = await getConceptUuidByTitle(page, sourceTitle);
-  const targetUuid = await getConceptUuidByTitle(page, targetTitle);
+  const sourceUuid = await getConceptUuidByLabel(page, sourceTitle);
+  const targetUuid = await getConceptUuidByLabel(page, targetTitle);
   const relationUuid = await page.evaluate(({ sourceUuid: source, targetUuid: target }) => {
     // @ts-expect-error - window.ydoc is exposed by the app
     const edges = window.ydoc?.getMap('edges');
@@ -210,7 +210,7 @@ When(
   'I delete the concept {string} through the graph UI',
   async ({ graphPage, page }, title: string) => {
     await waitForWikiEditor(page);
-    const node = graphPage.getNodeByTitle(title).first();
+    const node = graphPage.getNodeByLabel(title).first();
     await expect(node).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
     await node.click({ button: 'right' });
     await expect(page.getByTestId('graph-context-menu')).toBeVisible();
@@ -226,12 +226,30 @@ When(
 
 When(
   'I delete the relation between {string} and {string} through the graph UI',
-  async ({ page }, sourceTitle: string, targetTitle: string) => {
+  async ({ graphPage, page }, sourceTitle: string, targetTitle: string) => {
     await waitForWikiEditor(page);
+    await graphPage.waitForAutoLayoutSettled();
+    await graphPage.waitForViewportStable();
     const relationUuid = await getRelationUuid(page, sourceTitle, targetTitle);
     const edge = page.getByTestId(`rf__edge-${relationUuid}`);
     await expect(edge).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
-    await edge.click({ button: 'right' });
+    const hitPoint = await edge.locator('.react-flow__edge-interaction').evaluate((path, edgeId) => {
+      if (!(path instanceof SVGPathElement)) return null;
+      const matrix = path.getScreenCTM();
+      if (!matrix) return null;
+      const length = path.getTotalLength();
+      for (let index = 1; index < 20; index += 1) {
+        const point = path.getPointAtLength((length * index) / 20);
+        const screenPoint = new DOMPoint(point.x, point.y).matrixTransform(matrix);
+        const hit = document.elementFromPoint(screenPoint.x, screenPoint.y);
+        if (hit?.closest(`[data-id="${CSS.escape(String(edgeId))}"]`)) {
+          return { x: screenPoint.x, y: screenPoint.y };
+        }
+      }
+      return null;
+    }, relationUuid);
+    if (!hitPoint) throw new Error(`Relation ${relationUuid} has no exposed pointer hit point`);
+    await page.mouse.click(hitPoint.x, hitPoint.y, { button: 'right' });
     await expect(page.getByTestId('graph-context-menu')).toBeVisible();
     await page.getByTestId('context-menu-delete-relation').click();
     await expect.poll(

@@ -1,0 +1,205 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as Y from 'yjs';
+import { createBackendClient } from '../src/backend-client.js';
+import { markdownToYDoc } from '../src/lexical/wiki-serializer.js';
+import {
+  createTypeDBSyncExtension,
+  createStoreTracker,
+  graphFingerprint,
+} from '../src/extensions/typedb-sync.js';
+
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function nextTurn() {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+test('store tracker catches a store that starts after quiescence waiting begins', async () => {
+  const tracker = createStoreTracker({ quietPeriodMs: 20 });
+  let releaseStore;
+  let waitFinished = false;
+  const wait = tracker.waitForQuiescence().then(() => { waitFinished = true; });
+
+  setTimeout(() => {
+    const store = new Promise((resolve) => { releaseStore = resolve; });
+    tracker.track('kb-music', store);
+  }, 1);
+  await new Promise((resolve) => setTimeout(resolve, 25));
+
+  assert.equal(waitFinished, false);
+  releaseStore();
+  await wait;
+  assert.equal(waitFinished, true);
+});
+
+test('backend client uses internal KB URLs, service bearer, methods, and bodies', async () => {
+  const requests = [];
+  const responses = [
+    { concepts: [{ concept_uuid: 'c1' }], arrows: [] },
+    { status: 'ok', has_graph_data: true },
+    { status: 'ok' },
+    { schema_name: 'music', concept_types: [{ type_name: 'person', wiki_template: '# Person' }] },
+    { status: 'ok' },
+  ];
+  const client = createBackendClient({
+    backendUrl: 'http://backend.test/',
+    serviceToken: 'service-secret',
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      return jsonResponse(responses.shift());
+    },
+  });
+
+  assert.equal((await client.fetchGraph('music/live')).concepts[0].concept_uuid, 'c1');
+  assert.equal((await client.inspectStartup('music')).has_graph_data, true);
+  await client.persistGraph('music', { concepts: [{ concept_uuid: 'c2' }], arrows: [] });
+  assert.equal((await client.fetchConceptTemplates('music')).schema_name, 'music');
+  await client.persistWiki('music', [{ concept_uuid: 'c2', wiki_content: '# Wiki' }]);
+
+  assert.deepEqual(requests.map(({ url, options }) => [url, options.method]), [
+    ['http://backend.test/internal/knowledgebases/music%2Flive/graph', 'GET'],
+    ['http://backend.test/internal/knowledgebases/music/startup-status', 'GET'],
+    ['http://backend.test/internal/knowledgebases/music/graph', 'POST'],
+    ['http://backend.test/schema/internal/knowledgebases/music/concept-types', 'GET'],
+    ['http://backend.test/internal/knowledgebases/music/wiki/bulk', 'POST'],
+  ]);
+  for (const { options } of requests) {
+    assert.equal(options.headers.Authorization, 'Bearer service-secret');
+  }
+  assert.deepEqual(JSON.parse(requests[2].options.body), {
+    concepts: [{ concept_uuid: 'c2' }],
+    arrows: [],
+  });
+  assert.deepEqual(JSON.parse(requests[4].options.body), {
+    wikis: [{ concept_uuid: 'c2', wiki_content: '# Wiki' }],
+  });
+});
+
+test('backend client throws for every non-2xx response and redacts sensitive response fields', async () => {
+  const client = createBackendClient({
+    backendUrl: 'http://backend.test',
+    serviceToken: 'service-secret',
+    fetchImpl: async () => jsonResponse({ detail: 'missing', token: 'service-secret' }, 404),
+  });
+
+  await assert.rejects(client.fetchGraph('missing'), (error) => {
+    assert.match(error.message, /HTTP 404/);
+    assert.match(error.message, /missing/);
+    assert.doesNotMatch(error.message, /service-secret/);
+    return true;
+  });
+});
+
+test('TypeDB extension hydrates graph and projects only changed wiki roots', async () => {
+  const document = new Y.Doc();
+  const backendClient = {
+    async fetchConceptTemplates() {
+      return {
+        concept_types: [{ type_name: 'person', wiki_template: '# Empty template' }],
+      };
+    },
+    async fetchGraph(kbSlug) {
+      assert.equal(kbSlug, 'music');
+      return {
+        concepts: [{
+          concept_uuid: 'concept-1',
+          type_name: 'person',
+          label: 'Alice',
+          wiki_content: '# Biography',
+        }],
+        arrows: [],
+      };
+    },
+    async persistGraph() {},
+    async persistWiki() {},
+  };
+  const extension = createTypeDBSyncExtension({ backendClient });
+
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+
+  assert.equal(document.getArray('entityIds').get(0), 'concept-1');
+  assert.equal(document.getMap('entities').get('concept-1').label, 'Alice');
+  assert.equal(document.getMap('wikis').get('concept-1'), 'registered');
+  assert.ok(document.share.has('wiki-root-concept-1'));
+
+  const entities = document.getMap('entities');
+  entities.set('concept-1', { ...entities.get('concept-1'), has_wiki: false });
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  assert.equal(entities.get('concept-1').has_wiki, false);
+
+  markdownToYDoc('# Updated biography', document, 'wiki-root-concept-1');
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  assert.equal(entities.get('concept-1').has_wiki, true);
+  document.destroy();
+});
+
+test('TypeDB extension serializes overlapping stores per document', async () => {
+  const document = new Y.Doc();
+  document.__lastPersistedGraphFingerprint = graphFingerprint({ concepts: [], arrows: [] });
+  const pending = [];
+  const persisted = [];
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() { return { concepts: [], arrows: [] }; },
+    persistGraph(_kbSlug, graph) {
+      persisted.push(graph);
+      return new Promise((resolve) => pending.push(resolve));
+    },
+    async persistWiki() {},
+  };
+  const extension = createTypeDBSyncExtension({ backendClient });
+
+  document.getMap('entities').set('one', { concept_uuid: 'one', label: 'One' });
+  document.getArray('entityIds').push(['one']);
+  const firstStore = extension.onStoreDocument({ document, documentName: 'kb-music' });
+  await nextTurn();
+
+  document.getMap('entities').set('two', { concept_uuid: 'two', label: 'Two' });
+  document.getArray('entityIds').push(['two']);
+  const secondStore = extension.onStoreDocument({ document, documentName: 'kb-music' });
+  await nextTurn();
+  assert.equal(persisted.length, 1);
+
+  pending[0]();
+  await firstStore;
+  await nextTurn();
+  assert.equal(persisted.length, 2);
+  assert.equal(persisted[1].concepts.length, 2);
+  pending[1]();
+  await secondStore;
+  document.destroy();
+});
+
+test('TypeDB extension retries a graph after a persistence error', async () => {
+  const document = new Y.Doc();
+  const emptyFingerprint = graphFingerprint({ concepts: [], arrows: [] });
+  document.__lastPersistedGraphFingerprint = emptyFingerprint;
+  document.getMap('entities').set('one', { concept_uuid: 'one', label: 'One' });
+  document.getArray('entityIds').push(['one']);
+  let attempts = 0;
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() { return { concepts: [], arrows: [] }; },
+    async persistGraph() {
+      attempts += 1;
+      if (attempts === 1) {
+        throw new Error('temporary failure');
+      }
+    },
+    async persistWiki() {},
+  };
+  const extension = createTypeDBSyncExtension({ backendClient });
+
+  await extension.onStoreDocument({ document, documentName: 'kb-music' });
+  assert.equal(document.__lastPersistedGraphFingerprint, emptyFingerprint);
+  await extension.onStoreDocument({ document, documentName: 'kb-music' });
+  assert.equal(attempts, 2);
+  assert.notEqual(document.__lastPersistedGraphFingerprint, emptyFingerprint);
+  document.destroy();
+});

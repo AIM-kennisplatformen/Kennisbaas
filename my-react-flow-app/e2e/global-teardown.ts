@@ -1,25 +1,36 @@
-import { clearDockerComposeUsageMarker, composeDown, wasDockerComposeUsed } from './support/docker-helpers';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { composeDown } from './support/docker-helpers';
 import { logInfo, logWarn } from './support/logging';
 
+const DOCKER_USAGE_MARKER = new URL('../.docker-compose-used', import.meta.url);
+const REPOSITORY_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
 async function globalTeardown() {
-  if (!wasDockerComposeUsed()) {
-    logInfo('[global-teardown] Skipping docker-compose down because no docker-backed scenarios started containers.');
+  const expectedRunId = process.env.E2E_DOCKER_RUN_ID;
+  if (!expectedRunId || !existsSync(DOCKER_USAGE_MARKER)) {
+    logInfo('[global-teardown] Reused an existing stack; Docker Compose remains running.');
+    return;
+  }
+
+  const markerRunId = readFileSync(DOCKER_USAGE_MARKER, 'utf8').trim();
+  if (markerRunId !== expectedRunId) {
+    logWarn('[global-teardown] Docker ownership marker belongs to another run; leaving the stack and marker untouched.');
     return;
   }
 
   try {
-    composeDown('..');
+    composeDown(REPOSITORY_ROOT);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes('Cannot connect to the Docker daemon')) {
-      logWarn('[global-teardown] docker-compose down skipped because Docker daemon is unavailable.');
+      logWarn('[global-teardown] Docker Compose cleanup skipped because the Docker daemon is unavailable.');
       return;
     }
-
-    // Do not fail teardown on cleanup issues.
-    logWarn('[global-teardown] docker-compose down failed:', error);
+    logWarn('[global-teardown] Docker Compose cleanup failed:', error);
   } finally {
-    clearDockerComposeUsageMarker();
+    rmSync(DOCKER_USAGE_MARKER, { force: true });
   }
 }
 

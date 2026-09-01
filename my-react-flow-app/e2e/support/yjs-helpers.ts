@@ -64,9 +64,6 @@ export interface AwarenessUser {
 
 type YjsPosition = { x: number; y: number };
 
-type LegacyPositionEntity = {
-  position?: { x?: unknown; y?: unknown };
-};
 
 function toPlainYjsValue<T>(value: T): T {
   if (typeof (value as { toJSON?: () => T } | null | undefined)?.toJSON === 'function') {
@@ -84,18 +81,13 @@ export function getEntityLabel(entity: Partial<YjsEntity>): string | null {
   return null;
 }
 
-export function getEntityPosition(entity: (Partial<YjsEntity> & LegacyPositionEntity) | null | undefined): YjsPosition | null {
+export function getEntityPosition(entity: Partial<YjsEntity> | null | undefined): YjsPosition | null {
   if (!entity) {
     return null;
   }
 
   if (typeof entity.position_x === 'number' && typeof entity.position_y === 'number') {
     return { x: entity.position_x, y: entity.position_y };
-  }
-
-  const legacyPosition = entity.position;
-  if (typeof legacyPosition?.x === 'number' && typeof legacyPosition?.y === 'number') {
-    return { x: legacyPosition.x, y: legacyPosition.y };
   }
 
   return null;
@@ -138,12 +130,6 @@ export async function getYjsEntityByLabel(page: Page, label: string): Promise<Yj
   }, label);
 }
 
-/**
- * Backward-compatible alias that now matches against the schema-aligned label field.
- */
-export async function getYjsEntityByTitle(page: Page, title: string): Promise<YjsEntity | null> {
-  return await getYjsEntityByLabel(page, title);
-}
 
 /**
  * Get all entity IDs from Y.js.
@@ -167,14 +153,6 @@ export async function getYjsEntityPosition(
   entityId: string | number
 ): Promise<{ x: number; y: number } | null> {
   const entity = await getYjsEntity(page, entityId);
-  return getEntityPosition(entity);
-}
-
-export async function getYjsEntityPositionByTitle(
-  page: Page,
-  title: string,
-): Promise<{ x: number; y: number } | null> {
-  const entity = await getYjsEntityByTitle(page, title);
   return getEntityPosition(entity);
 }
 
@@ -525,12 +503,6 @@ export async function waitForYjsEntityByLabel(page: Page, label: string, timeout
   );
 }
 
-/**
- * Backward-compatible alias that now waits against the schema-aligned label field.
- */
-export async function waitForYjsEntityByTitle(page: Page, title: string, timeout = 10000): Promise<void> {
-  await waitForYjsEntityByLabel(page, title, timeout);
-}
 
 /**
  * Assert that an entity's position has changed.
@@ -559,8 +531,8 @@ export async function expectPositionChanged(
       // @ts-expect-error - accessing Y.js API
       const entity = window.ydoc.getMap('entities').get(String(id));
       const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-      const posX = typeof entityData?.position_x === 'number' ? entityData.position_x : entityData?.position?.x;
-      const posY = typeof entityData?.position_y === 'number' ? entityData.position_y : entityData?.position?.y;
+      const posX = entityData?.position_x;
+      const posY = entityData?.position_y;
       return typeof posX === 'number' && typeof posY === 'number';
     },
     entityId,
@@ -574,8 +546,8 @@ export async function expectPositionChanged(
       // @ts-expect-error - accessing Y.js API
       const entity = window.ydoc.getMap('entities').get(String(id));
       const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-      const posX = typeof entityData?.position_x === 'number' ? entityData.position_x : entityData?.position?.x;
-      const posY = typeof entityData?.position_y === 'number' ? entityData.position_y : entityData?.position?.y;
+      const posX = entityData?.position_x;
+      const posY = entityData?.position_y;
       if (typeof posX !== 'number' || typeof posY !== 'number') return false;
       return Math.abs(posX - original.x) > delta || Math.abs(posY - original.y) > delta;
     },
@@ -593,34 +565,34 @@ export async function expectPositionChanged(
   });
 }
 
-export async function expectPositionChangedByTitle(
+export async function expectPositionChangedByLabel(
   page: Page,
-  title: string,
+  label: string,
   originalPosition: { x: number; y: number },
   tolerance = 1,
   timeout = 10000,
 ): Promise<{ x: number; y: number }> {
-  logInfo('[Test] Waiting for Y.js position change by title', {
-    title,
+  logInfo('[Test] Waiting for Y.js position change by label', {
+    label,
     originalPosition,
     tolerance,
     timeout,
   });
 
-  await waitForYjsEntityByTitle(page, title, timeout);
+  await waitForYjsEntityByLabel(page, label, timeout);
 
   await page.waitForFunction(
-    ({ searchTitle, original, delta }) => {
+    ({ searchLabel, original, delta }) => {
       // @ts-expect-error - window.ydoc is exposed by src/yjs/ydoc.js
       if (!window.ydoc) return false;
       // @ts-expect-error - accessing Y.js API
       const entitiesMap = window.ydoc.getMap('entities');
       for (const [, entity] of entitiesMap.entries()) {
         const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-        if (entityData?.label !== searchTitle) continue;
+        if (entityData?.label !== searchLabel) continue;
 
-        const posX = typeof entityData?.position_x === 'number' ? entityData.position_x : entityData?.position?.x;
-        const posY = typeof entityData?.position_y === 'number' ? entityData.position_y : entityData?.position?.y;
+        const posX = entityData?.position_x;
+        const posY = entityData?.position_y;
         if (typeof posX !== 'number' || typeof posY !== 'number') return false;
 
         return Math.abs(posX - original.x) > delta || Math.abs(posY - original.y) > delta;
@@ -628,15 +600,15 @@ export async function expectPositionChangedByTitle(
 
       return false;
     },
-    { searchTitle: title, original: originalPosition, delta: tolerance },
-    { timeout }
+    { searchLabel: label, original: originalPosition, delta: tolerance },
+    { timeout },
   );
 
-  const newPosition = await getYjsEntityPositionByTitle(page, title);
+  const newPosition = await getYjsEntityPositionByLabel(page, label);
   expect(newPosition).not.toBeNull();
 
-  logInfo('[Test] Y.js position change by title observed', {
-    title,
+  logInfo('[Test] Y.js position change by label observed', {
+    label,
     originalPosition,
     newPosition,
   });
@@ -644,34 +616,34 @@ export async function expectPositionChangedByTitle(
   return newPosition!;
 }
 
-export async function expectPositionMatchesByTitle(
+export async function expectPositionMatchesByLabel(
   page: Page,
-  title: string,
+  label: string,
   targetPosition: { x: number; y: number },
   tolerance = 5,
   timeout = 10000,
 ): Promise<{ x: number; y: number }> {
-  logInfo('[Test] Waiting for Y.js position match by title', {
-    title,
+  logInfo('[Test] Waiting for Y.js position match by label', {
+    label,
     targetPosition,
     tolerance,
     timeout,
   });
 
-  await waitForYjsEntityByTitle(page, title, timeout);
+  await waitForYjsEntityByLabel(page, label, timeout);
 
   await page.waitForFunction(
-    ({ searchTitle, target, delta }) => {
+    ({ searchLabel, target, delta }) => {
       // @ts-expect-error - window.ydoc is exposed by src/yjs/ydoc.js
       if (!window.ydoc) return false;
       // @ts-expect-error - accessing Y.js API
       const entitiesMap = window.ydoc.getMap('entities');
       for (const [, entity] of entitiesMap.entries()) {
         const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-        if (entityData?.label !== searchTitle) continue;
+        if (entityData?.label !== searchLabel) continue;
 
-        const posX = typeof entityData?.position_x === 'number' ? entityData.position_x : entityData?.position?.x;
-        const posY = typeof entityData?.position_y === 'number' ? entityData.position_y : entityData?.position?.y;
+        const posX = entityData?.position_x;
+        const posY = entityData?.position_y;
         if (typeof posX !== 'number' || typeof posY !== 'number') return false;
 
         return Math.abs(posX - target.x) <= delta && Math.abs(posY - target.y) <= delta;
@@ -679,15 +651,15 @@ export async function expectPositionMatchesByTitle(
 
       return false;
     },
-    { searchTitle: title, target: targetPosition, delta: tolerance },
-    { timeout }
+    { searchLabel: label, target: targetPosition, delta: tolerance },
+    { timeout },
   );
 
-  const matchedPosition = await getYjsEntityPositionByTitle(page, title);
+  const matchedPosition = await getYjsEntityPositionByLabel(page, label);
   expect(matchedPosition).not.toBeNull();
 
-  logInfo('[Test] Y.js position match by title observed', {
-    title,
+  logInfo('[Test] Y.js position match by label observed', {
+    label,
     targetPosition,
     matchedPosition,
   });
@@ -712,57 +684,4 @@ export async function expectEntityExists(
       expect(entity![key]).toEqual(value);
     }
   }
-}
-
-/**
- * Reset the Y.js document to its initial state.
- * This clears all entities and reloads the page to get fresh seed data.
- *
- * CRITICAL: This must be called at the start of collaboration tests
- * to ensure a clean state. The Hocuspocus server maintains data
- * across test runs, which can cause tests to fail if previous tests
- * modified entity titles or positions.
- */
-export async function resetYjsDocument(page: Page): Promise<void> {
-  // Clear all Y.js entities
-  await page.evaluate(() => {
-    // @ts-expect-error - window.ydoc is exposed by src/yjs/ydoc.js
-    if (!window.ydoc) return;
-    
-    // @ts-expect-error - accessing Y.js API
-    const entitiesMap = window.ydoc.getMap('entities');
-    // @ts-expect-error - accessing Y.js API
-    const entityIds = window.ydoc.getArray('entityIds');
-    // @ts-expect-error - accessing Y.js API
-    const edgesMap = window.ydoc.getMap('edges');
-    
-    // Clear all entities from the map
-    entitiesMap.forEach((_entity: unknown, id: string) => {
-      entitiesMap.delete(id);
-    });
-    
-    // Clear the entityIds array
-    while (entityIds.length > 0) {
-      entityIds.delete(0, 1);
-    }
-
-    // Clear all edges from the map
-    edgesMap.forEach((_edge: unknown, id: string) => {
-      edgesMap.delete(id);
-    });
-  });
-
-  // Log on the Node side: `logInfo` is a test-runner import and is NOT defined
-  // inside the browser `page.evaluate` context (calling it there throws a
-  // ReferenceError).
-  logInfo('[Test] Y.js document cleared');
-
-  // Reload the page to rehydrate with fresh seed data
-  await page.reload();
-  
-  // Wait for the graph to be ready with fresh data
-  await page.locator('.react-flow__node').first().waitFor({ state: 'visible', timeout: 15000 });
-  
-  // Wait for Y.js to be synced with fresh entities
-  await waitForYjsEntities(page, 1, 15000);
 }

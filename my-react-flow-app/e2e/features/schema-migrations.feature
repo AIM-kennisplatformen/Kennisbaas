@@ -14,13 +14,13 @@ Feature: Schema Migrations for Graph Editing
 
   @api @defaults
   Scenario: Backend graph response includes flipped_direction on arrows
-    When "Alice" calls GET /knowledgebases/test-schema-mig/graph with their knowledgebase token
+    When "Alice" calls GET /knowledgebases/test-schema-mig/graph with their account token
     Then the preceding captured response status is 200
     And every arrow in the preceding captured response has "flipped_direction" equal to false
 
   @api @defaults
   Scenario: Backend graph response includes is_unplaced on concepts
-    When "Alice" calls GET /knowledgebases/test-schema-mig/graph with their knowledgebase token
+    When "Alice" calls GET /knowledgebases/test-schema-mig/graph with their account token
     Then the preceding captured response status is 200
     And every concept in the preceding captured response has "is_unplaced" equal to false
 
@@ -44,13 +44,13 @@ Feature: Schema Migrations for Graph Editing
 
   # ── AC-7: Collaborative sync of new fields ──
 
-  @collaboration @sync
+  @collaboration @sync @multi-user
   Scenario: flipped_direction syncs between two clients
     Given "Bob" is viewing the knowledgebase "test-schema-mig" graph
     When "Alice" mutates the collaboration document by setting "flipped_direction" to true on the first edge
     Then within 5 seconds "Bob" sees "flipped_direction" is true on that edge
 
-  @collaboration @sync
+  @collaboration @sync @multi-user
   Scenario: is_unplaced syncs between two clients
     Given "Bob" is viewing the knowledgebase "test-schema-mig" graph
     When "Alice" mutates the collaboration document by setting "is_unplaced" to true on the first entity

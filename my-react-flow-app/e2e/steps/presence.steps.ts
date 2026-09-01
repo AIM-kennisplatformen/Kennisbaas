@@ -36,9 +36,6 @@ function getPresenceOverflow(page: Page) {
   return page.getByTestId('presence-overflow');
 }
 
-function getTeamBadge(page: Page) {
-  return page.getByTestId('team-badge');
-}
 
 async function waitForPresenceBar(page: Page, timeout = 15000): Promise<void> {
   await page.waitForSelector('[data-testid="presence-bar"]', { state: 'visible', timeout });
@@ -88,6 +85,22 @@ Given('all connected users have synchronized presence awareness', async ({ userS
   }
 });
 
+Given(
+  'these users sign in and view knowledgebase {string} as team {string}:',
+  async (
+    { createUserSession },
+    knowledgebaseName: string,
+    teamName: string,
+    dataTable: { raw(): string[][] },
+  ) => {
+    for (const [email, name] of dataTable.raw().slice(1)) {
+      await createUserSession(name, {
+        existing: { email, knowledgebaseName, teamName },
+      });
+    }
+  },
+);
+
 When('{string} closes their browser tab', async ({ userSessions }, userName: string) => {
   const session = getSession(userSessions, userName);
   await session.page.close();
@@ -98,9 +111,22 @@ When('{string} closes their browser tab', async ({ userSessions }, userName: str
   userSessions.delete(userName);
 });
 
-When('{string} reconnects to team {string}', async ({ createUserSession }, userName: string, teamSlug: string) => {
-  await createUserSession(userName, teamSlug);
-});
+When(
+  '{string} signs in again as {string} and reopens knowledgebase {string} as team {string}',
+  async (
+    { createUserSession },
+    userName: string,
+    email: string,
+    knowledgebaseName: string,
+    teamName: string,
+  ) => {
+    await createUserSession(userName, {
+      existing: { email, knowledgebaseName, teamName },
+      viaUi: true,
+      replaceExisting: true,
+    });
+  },
+);
 
 When('{string} hovers over the presence avatar for {string}', async ({ userSessions }, actingUser: string, targetUser: string) => {
   const session = getSession(userSessions, actingUser);
@@ -124,6 +150,47 @@ Then('the Y.js provider should connect to room {string}', async ({ page }, roomN
       return provider?.configuration?.name ?? provider?.documentName ?? null;
     });
   }).toBe(roomName);
+});
+
+When(
+  '{string} opens the signed-in knowledgebase chooser through the UI',
+  async ({ userSessions }, userName: string) => {
+    const page = getSession(userSessions, userName).page;
+    await page.goto('/?panel=choose');
+    await expect(page.getByTestId('kb-team-chooser')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('kb-team-chooser-loading')).toHaveCount(0, { timeout: 15_000 });
+  },
+);
+
+Then('{string} should have no selected knowledgebase', async ({ userSessions }, userName: string) => {
+  const page = getSession(userSessions, userName).page;
+  await expect(page.getByTestId('kb-team-chooser')).toBeVisible();
+  const selectedEntry = await page.evaluate(() => window.sessionStorage.getItem('kg.kb.currentEntry'));
+  expect(selectedEntry).toBeNull();
+});
+
+Then('{string} should have no Y.js provider', async ({ userSessions }, userName: string) => {
+  const page = getSession(userSessions, userName).page;
+  await expect(page.getByTestId('kb-team-chooser')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Boolean(window.yjsProvider)), {
+    timeout: 1_000,
+    intervals: [100, 200, 300],
+  }).toBe(false);
+});
+
+Then('{string} should have no Y.Doc', async ({ userSessions }, userName: string) => {
+  const page = getSession(userSessions, userName).page;
+  await expect(page.getByTestId('kb-team-chooser')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Boolean(window.ydoc)), {
+    timeout: 1_000,
+    intervals: [100, 200, 300],
+  }).toBe(false);
+});
+
+Then('{string} should see no presence avatars', async ({ userSessions }, userName: string) => {
+  const page = getSession(userSessions, userName).page;
+  await expect(page.getByTestId('kb-team-chooser')).toBeVisible();
+  await expect(getPresenceAvatars(page)).toHaveCount(0);
 });
 
 Then('the presence bar should be hidden or empty', async ({ page }) => {
@@ -236,29 +303,31 @@ Then('{string} should see a tooltip with full username {string}', async ({ userS
   await expect(tooltip).toContainText(fullUsername);
 });
 
-Then('the team panel and presence bar should be aligned at the top right', async ({ page, userSessions }) => {
-  const assertionPage = userSessions.size > 0 ? Array.from(userSessions.values())[0].page : page;
-  await waitForPresenceBar(assertionPage, 15000);
+Then(
+  'the knowledgebase label, team label, and presence bar should be aligned at the top right',
+  async ({ userSessions }) => {
+    expect(userSessions.size, 'alignment assertion requires exactly one named session').toBe(1);
+    const page = Array.from(userSessions.values())[0].page;
+    await waitForPresenceBar(page, 15_000);
 
-  // The KB/team labels and the presence avatars now live inside a single
-  // integrated identity panel (top-right). Assert the panel is top-right and
-  // that the presence region sits within it, to the right of the KB/team label.
-  const panelBox = await assertionPage.getByTestId('identity-panel').boundingBox();
-  const teamBox = await getTeamBadge(assertionPage).boundingBox();
-  const presenceBox = await getPresenceBar(assertionPage).boundingBox();
-  const viewport = assertionPage.viewportSize();
+    const [panelBox, knowledgebaseBox, teamBox, presenceBox] = await Promise.all([
+      page.getByTestId('identity-panel').boundingBox(),
+      page.getByTestId('identity-kb-name').boundingBox(),
+      page.getByTestId('identity-team-name').boundingBox(),
+      page.getByTestId('presence-bar').boundingBox(),
+    ]);
+    const viewport = page.viewportSize();
+    expect(panelBox).not.toBeNull();
+    expect(knowledgebaseBox).not.toBeNull();
+    expect(teamBox).not.toBeNull();
+    expect(presenceBox).not.toBeNull();
+    expect(viewport).not.toBeNull();
 
-  expect(panelBox).not.toBeNull();
-  expect(teamBox).not.toBeNull();
-  expect(presenceBox).not.toBeNull();
-  expect(viewport).not.toBeNull();
-
-  // The integrated panel lives in the top-right cluster.
-  expect(panelBox.x).toBeGreaterThan(viewport.width / 2);
-  // Presence sits to the right of the KB/team label, both within the panel.
-  expect(presenceBox.x).toBeGreaterThanOrEqual(teamBox.x);
-  expect(presenceBox.x + presenceBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1);
-  // Vertically aligned within the shared panel.
-  const VERTICAL_ALIGNMENT_TOLERANCE_PX = 40;
-  expect(Math.abs(teamBox.y - presenceBox.y)).toBeLessThanOrEqual(VERTICAL_ALIGNMENT_TOLERANCE_PX);
-});
+    expect(panelBox!.x).toBeGreaterThan(viewport!.width / 2);
+    expect(knowledgebaseBox!.x).toBeGreaterThanOrEqual(panelBox!.x - 1);
+    expect(teamBox!.x).toBeGreaterThanOrEqual(knowledgebaseBox!.x + knowledgebaseBox!.width - 1);
+    expect(presenceBox!.x).toBeGreaterThanOrEqual(teamBox!.x + teamBox!.width - 1);
+    expect(presenceBox!.x + presenceBox!.width).toBeLessThanOrEqual(panelBox!.x + panelBox!.width + 1);
+    expect(Math.abs(knowledgebaseBox!.y - teamBox!.y)).toBeLessThanOrEqual(2);
+  },
+);

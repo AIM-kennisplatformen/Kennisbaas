@@ -141,6 +141,10 @@ export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnt
     setBusy(true);
     try {
       await createKnowledgebase(name, createSchema);
+      // Creation returns to the chooser so the new option is visible and the
+      // administrator remains in control of when to enter it. Automatic entry
+      // is only for the initial landing decision, not an explicit create flow.
+      autoEnteredRef.current = true;
       setCreating(false);
       setCreateName('');
       setCreateSchema('');

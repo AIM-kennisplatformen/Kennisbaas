@@ -53,7 +53,7 @@ npx playwright test e2e/features/<file>.feature                 # one feature
 npx playwright test e2e/features/<file>.feature -g "scenario"   # one scenario
 # serial/project-scoped features (projects are selected by tag — see e2e/README.md):
 npx playwright test e2e/features/collaboration.feature --project=chromium-serial --no-deps
-npx playwright test e2e/features/team-isolation.feature --project=chromium-team-isolation
+npx playwright test e2e/features/knowledgebase-isolation.feature --project=chromium-knowledgebase-isolation --no-deps
 ```
 
 ## ⚠️ Gotcha: stale `frontend-node_modules` volume after dependency changes

@@ -1,45 +1,51 @@
-import { expect, APIRequestContext, request as playwrightRequest } from '@playwright/test';
-import { Given, When, Then, Before } from '../fixtures/test';
+import { expect, request as playwrightRequest, type APIRequestContext } from '@playwright/test';
+import { Given, When, Then } from '../fixtures/test';
+import type { TestKnowledgebase, TestTeam } from '../support/test-workspace';
 import {
   BACKEND_URL,
   BOOTSTRAP_ADMIN_EMAIL,
   BOOTSTRAP_ADMIN_PASSWORD,
   submitLoginForm,
 } from './user-authentication.steps';
+import {
+  flushKnowledgebaseDocument,
+  resolveHocuspocusServiceToken,
+} from '../support/api-helpers';
 
-/**
- * API-driven step definitions for knowledgebases + team assignment (issue #44).
- *
- * These drive the backend registry + API directly (no UI), matching the
- * test-first BDD-E2E convention. The suite is @serial (one worker) and resets
- * the shared registry in the Background (via steps owned by teams.steps.ts /
- * user-authentication.steps.ts), so module-level state here is safe.
- *
- * KB admin endpoints live at /registry/knowledgebases (distinct from both the
- * #43 /registry/teams API and the legacy slug-based /teams/{slug} graph path).
- * Identity tokens come from /auth/login.
- *
- * The "signed in" Givens are OWNED by teams.steps.ts and populate a map private
- * to that module, so this file tracks who is active independently and re-derives
- * tokens from the known credentials (bootstrap admin from env; registered users
- * carry deterministic passwords set in the feature Background).
- */
+/** API-driven knowledgebase, assignment, entry, and migration steps. */
 
-// ── Shared per-scenario state ────────────────────────────────────
+interface KnowledgebaseScenarioState {
+  responseStatus?: number;
+  legacyTeamLoginStatus?: number;
+  hocuspocusControlStatus?: number;
+  notedYdocClientId?: number;
+  accessibleKbs?: KnowledgebaseRecord[];
+  eligibleTeams?: TeamRecord[];
+  entryToken?: KbEntryToken;
+  deletedKbSlug?: string;
+  knowledgebasesByName: Map<string, TestKnowledgebase>;
+  teamsByName: Map<string, TestTeam>;
+}
 
-// Known passwords keyed by email. The bootstrap admin is always available; the
-// registered-user password below matches the value used in the feature files.
+const stateByScenario = new WeakMap<object, KnowledgebaseScenarioState>();
+
+function scenarioState(scenarioKey: object): KnowledgebaseScenarioState {
+  let state = stateByScenario.get(scenarioKey);
+  if (!state) {
+    state = {
+      knowledgebasesByName: new Map(),
+      teamsByName: new Map(),
+    };
+    stateByScenario.set(scenarioKey, state);
+  }
+  return state;
+}
+
 const KNOWN_PASSWORDS: Record<string, string> = {
   [BOOTSTRAP_ADMIN_EMAIL]: BOOTSTRAP_ADMIN_PASSWORD,
   'alice@example.com': 'alice-pass-123',
 };
 const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
-
-let activeEmail: string = BOOTSTRAP_ADMIN_EMAIL;
-let lastResponseStatus = 0;
-let legacyTeamLoginStatus = 0;
-let hocuspocusControlStatus = 0;
-let notedYdocClientId: number | null = null;
 
 async function ctx(): Promise<APIRequestContext> {
   return playwrightRequest.newContext();
@@ -92,94 +98,27 @@ const SEEDED_DEMAND_DOMAINS = [
   'Responsible Data',
 ] as const;
 
-// Teams created during a scenario, keyed by name.
-const teamIdsByName = new Map<string, string>();
 
-async function userIdByEmail(email: string): Promise<string> {
-  const request = await ctx();
-  try {
-    const res = await request.get(`${BACKEND_URL}/admin/users`, {
-      headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL),
-    });
-    if (res.status() !== 200) {
-      throw new Error(`List users failed: ${res.status()} ${await res.text()}`);
-    }
-    const users = (await res.json()) as Array<{ user_id: string; email: string }>;
-    const found = users.find((u) => u.email === email);
-    if (!found) {
-      throw new Error(`User ${email} not found in the registry.`);
-    }
-    return found.user_id;
-  } finally {
-    await request.dispose();
-  }
-}
-
-async function createTeamAs(email: string, name: string): Promise<string> {
-  const request = await ctx();
-  try {
-    const res = await request.post(`${BACKEND_URL}/registry/teams`, {
-      headers: await authHeaderFor(email),
-      data: { name },
-    });
-    if (res.status() !== 201) {
-      throw new Error(`Create team "${name}" failed: ${res.status()} ${await res.text()}`);
-    }
-    const body = (await res.json()) as TeamRecord;
-    teamIdsByName.set(name, body.team_id);
-    return body.team_id;
-  } finally {
-    await request.dispose();
-  }
-}
-
-function teamIdByName(name: string): string {
-  const id = teamIdsByName.get(name);
-  if (!id) {
-    throw new Error(`No team id recorded for "${name}"; create it first.`);
-  }
-  return id;
-}
-
-async function addMemberAsAdmin(teamName: string, email: string): Promise<void> {
-  const teamId = teamIdByName(teamName);
-  const userId = await userIdByEmail(email);
-  const request = await ctx();
-  try {
-    const res = await request.post(
-      `${BACKEND_URL}/registry/teams/${encodeURIComponent(teamId)}/members`,
-      {
-        headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL),
-        data: { user_id: userId, is_owner: false },
-      },
-    );
-    if (res.status() !== 201) {
-      throw new Error(
-        `Add member ${email} to "${teamName}" failed: ${res.status()} ${await res.text()}`,
-      );
-    }
-  } finally {
-    await request.dispose();
-  }
-}
-
-async function assignTeamToKb(teamName: string, kbName: string): Promise<number> {
+async function assignTeamToKb(
+  scenarioKey: object,
+  teamName: string,
+  kbName: string,
+): Promise<number> {
   const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-  if (!kb) {
-    throw new Error(`Knowledgebase "${kbName}" not found.`);
-  }
-  const teamId = teamIdByName(teamName);
+  if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
+  const team = scenarioState(scenarioKey).teamsByName.get(teamName);
+  if (!team) throw new Error(`No exact team recorded for "${teamName}".`);
   const request = await ctx();
   try {
-    const res = await request.post(
+    const response = await request.post(
       `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(kb.kb_id)}/teams`,
       {
         headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL),
-        data: { team_id: teamId },
+        data: { team_id: team.teamId },
       },
     );
-    lastResponseStatus = res.status();
-    return lastResponseStatus;
+    scenarioState(scenarioKey).responseStatus = response.status();
+    return response.status();
   } finally {
     await request.dispose();
   }
@@ -206,25 +145,24 @@ async function assignedTeamsForKb(kbName: string): Promise<TeamRecord[]> {
 }
 
 async function subsetContextForKb(
+  scenarioKey: object,
   kbName: string,
   teamName?: string,
 ): Promise<{ values: Array<{ value: string }>; assigned_values: string[] }> {
   const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-  if (!kb) {
-    throw new Error(`Knowledgebase "${kbName}" not found.`);
-  }
-  const path = teamName
-    ? `${kb.kb_id}/teams/${teamIdByName(teamName)}/subsets`
-    : `${kb.kb_id}/subsets`;
+  if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
+  const team = teamName ? scenarioState(scenarioKey).teamsByName.get(teamName) : undefined;
+  if (teamName && !team) throw new Error(`No exact team recorded for "${teamName}".`);
+  const path = team ? `${kb.kb_id}/teams/${team.teamId}/subsets` : `${kb.kb_id}/subsets`;
   const request = await ctx();
   try {
-    const res = await request.get(`${BACKEND_URL}/registry/knowledgebases/${path}`, {
+    const response = await request.get(`${BACKEND_URL}/registry/knowledgebases/${path}`, {
       headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL),
     });
-    if (res.status() !== 200) {
-      throw new Error(`Read subsets failed: ${res.status()} ${await res.text()}`);
+    if (response.status() !== 200) {
+      throw new Error(`Read subsets failed: ${response.status()} ${await response.text()}`);
     }
-    return await res.json();
+    return await response.json();
   } finally {
     await request.dispose();
   }
@@ -254,18 +192,19 @@ async function findKnowledgebase(
 }
 
 async function createKnowledgebaseAs(
+  scenarioKey: object,
   email: string,
   name: string,
   schemaName: string,
 ): Promise<number> {
   const request = await ctx();
   try {
-    const res = await request.post(`${BACKEND_URL}/registry/knowledgebases`, {
+    const response = await request.post(`${BACKEND_URL}/registry/knowledgebases`, {
       headers: await authHeaderFor(email),
       data: { name, schema_name: schemaName },
     });
-    lastResponseStatus = res.status();
-    return lastResponseStatus;
+    scenarioState(scenarioKey).responseStatus = response.status();
+    return response.status();
   } finally {
     await request.dispose();
   }
@@ -275,9 +214,9 @@ async function createKnowledgebaseAs(
 
 Given(
   'a knowledgebase named {string} with schema {string} exists',
-  async ({}, name: string, schemaName: string) => {
-    const status = await createKnowledgebaseAs(BOOTSTRAP_ADMIN_EMAIL, name, schemaName);
-    expect(status, `creating knowledgebase "${name}" in Given`).toBe(201);
+  async ({ scenarioKey, workspaceFactory }, name: string, schemaName: string) => {
+    const knowledgebase = await workspaceFactory.ensureExactKnowledgebase(name, schemaName);
+    scenarioState(scenarioKey).knowledgebasesByName.set(name, knowledgebase);
   },
 );
 
@@ -285,17 +224,21 @@ Given(
 
 When(
   'the admin creates a knowledgebase named {string} with schema {string}',
-  async ({}, name: string, schemaName: string) => {
-    activeEmail = BOOTSTRAP_ADMIN_EMAIL;
-    const status = await createKnowledgebaseAs(BOOTSTRAP_ADMIN_EMAIL, name, schemaName);
+  async ({ scenarioKey }, name: string, schemaName: string) => {
+    const status = await createKnowledgebaseAs(
+      scenarioKey,
+      BOOTSTRAP_ADMIN_EMAIL,
+      name,
+      schemaName,
+    );
     expect(status, `admin creating knowledgebase "${name}"`).toBe(201);
   },
 );
 
 Then(
   'the knowledgebase {string} should offer every seeded Demand domain',
-  async ({}, kbName: string) => {
-    const context = await subsetContextForKb(kbName);
+  async ({ scenarioKey }, kbName: string) => {
+    const context = await subsetContextForKb(scenarioKey, kbName);
     expect(context.values.map((item) => item.value).sort()).toEqual(
       [...SEEDED_DEMAND_DOMAINS].sort(),
     );
@@ -304,62 +247,61 @@ Then(
 
 Then(
   'the team {string} should receive every seeded Demand domain in {string}',
-  async ({}, teamName: string, kbName: string) => {
-    const context = await subsetContextForKb(kbName, teamName);
+  async ({ scenarioKey }, teamName: string, kbName: string) => {
+    const context = await subsetContextForKb(scenarioKey, kbName, teamName);
     expect([...context.assigned_values].sort()).toEqual([...SEEDED_DEMAND_DOMAINS].sort());
   },
 );
 
 When(
   '{string} attempts to create a knowledgebase named {string} with schema {string}',
-  async ({}, email: string, name: string, schemaName: string) => {
-    activeEmail = email;
-    await createKnowledgebaseAs(email, name, schemaName);
+  async ({ scenarioKey }, email: string, name: string, schemaName: string) => {
+    await createKnowledgebaseAs(scenarioKey, email, name, schemaName);
   },
 );
 
 When(
   'the admin renames the knowledgebase {string} to {string}',
-  async ({}, from: string, to: string) => {
+  async ({ scenarioKey }, from: string, to: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, from);
-    if (!kb) {
-      throw new Error(`Knowledgebase "${from}" not found to rename.`);
-    }
+    if (!kb) throw new Error(`Knowledgebase "${from}" not found to rename.`);
     const request = await ctx();
     try {
-      const res = await request.patch(
+      const response = await request.patch(
         `${BACKEND_URL}/registry/knowledgebases/${kb.kb_id}`,
         {
           headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL),
           data: { name: to },
         },
       );
-      lastResponseStatus = res.status();
-      expect(lastResponseStatus, `renaming knowledgebase "${from}"`).toBe(200);
+      scenarioState(scenarioKey).responseStatus = response.status();
+      expect(response.status(), `renaming knowledgebase "${from}"`).toBe(200);
     } finally {
       await request.dispose();
     }
   },
 );
 
-When('the admin deletes the knowledgebase {string}', async ({}, name: string) => {
-  const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, name);
-  if (!kb) {
-    throw new Error(`Knowledgebase "${name}" not found to delete.`);
-  }
-  lastDeletedKbSlug = kb.slug;
-  const request = await ctx();
-  try {
-    const res = await request.delete(
-      `${BACKEND_URL}/registry/knowledgebases/${kb.kb_id}`,
-      { headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL) },
-    );
-    lastResponseStatus = res.status();
-    expect(lastResponseStatus, `deleting knowledgebase "${name}"`).toBe(204);
-  } finally {
-    await request.dispose();
-  }
-});
+When(
+  'the admin deletes the knowledgebase {string}',
+  async ({ scenarioKey }, name: string) => {
+    const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, name);
+    if (!kb) throw new Error(`Knowledgebase "${name}" not found to delete.`);
+    const state = scenarioState(scenarioKey);
+    state.deletedKbSlug = kb.slug;
+    const request = await ctx();
+    try {
+      const response = await request.delete(
+        `${BACKEND_URL}/registry/knowledgebases/${kb.kb_id}`,
+        { headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL) },
+      );
+      state.responseStatus = response.status();
+      expect(response.status(), `deleting knowledgebase "${name}"`).toBe(204);
+    } finally {
+      await request.dispose();
+    }
+  },
+);
 
 // ── Thens ────────────────────────────────────────────────────────
 
@@ -389,56 +331,39 @@ Then(
   'the knowledgebase {string} has a backing graph database',
   async ({}, name: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, name);
-    expect(kb, `knowledgebase "${name}" should exist`).toBeDefined();
-    // The backend graph API is keyed by KB slug; a backing database exists when
-    // the graph read for this KB succeeds (empty graph is fine).
+    if (!kb) throw new Error(`Knowledgebase "${name}" not found.`);
     const request = await ctx();
     try {
-      const res = await request.get(
-        `${BACKEND_URL}/knowledgebases/${kb!.slug}/graph`,
+      const response = await request.get(
+        `${BACKEND_URL}/registry/knowledgebases/test-databases/${encodeURIComponent(kb.slug)}`,
         { headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL) },
       );
-      expect(
-        res.status(),
-        `graph read for knowledgebase "${name}" (slug ${kb!.slug})`,
-      ).toBe(200);
+      expect(response.status(), `backing database for knowledgebase "${name}"`).toBe(200);
     } finally {
       await request.dispose();
     }
   },
 );
 
-Then('knowledgebase creation is forbidden', async () => {
-  expect(lastResponseStatus, 'non-admin KB creation should be forbidden').toBe(403);
+Then('knowledgebase creation is forbidden', async ({ scenarioKey }) => {
+  expect(
+    scenarioState(scenarioKey).responseStatus,
+    'non-admin KB creation should be forbidden',
+  ).toBe(403);
 });
 
 // ── Phase 2: team assignment + chooser (AC-2, AC-5) ──────────────
 
-// Clear scenario-local team ids before each scenario. The registry itself is
-// reset by the Background's first Given (owned by teams/user-auth steps).
-Before(() => {
-  teamIdsByName.clear();
-  lastResponseStatus = 0;
-  hocuspocusControlStatus = 0;
-});
-
-Given('a team named {string} exists', async ({}, name: string) => {
-  // Created by the admin so it exists globally regardless of who acts on it.
-  await createTeamAs(BOOTSTRAP_ADMIN_EMAIL, name);
-});
-
-Given(
-  '{string} belongs to the team {string}',
-  async ({}, email: string, teamName: string) => {
-    await addMemberAsAdmin(teamName, email);
-  },
-);
 
 Given(
   'the team {string} has been assigned to the knowledgebase {string}',
-  async ({}, teamName: string, kbName: string) => {
-    const status = await assignTeamToKb(teamName, kbName);
-    expect(status, `assigning "${teamName}" to "${kbName}" in Given`).toBe(201);
+  async ({ scenarioKey, workspaceFactory }, teamName: string, kbName: string) => {
+    const state = scenarioState(scenarioKey);
+    const knowledgebase = state.knowledgebasesByName.get(kbName);
+    if (!knowledgebase) throw new Error(`No exact knowledgebase recorded for "${kbName}".`);
+    const team = await workspaceFactory.ensureExactTeam(teamName);
+    state.teamsByName.set(teamName, team);
+    await workspaceFactory.ensureAssignment(knowledgebase, team);
   },
 );
 
@@ -460,65 +385,59 @@ Given(
 
 When(
   'the admin assigns the team {string} to the knowledgebase {string}',
-  async ({}, teamName: string, kbName: string) => {
-    const status = await assignTeamToKb(teamName, kbName);
+  async ({ scenarioKey, workspaceFactory }, teamName: string, kbName: string) => {
+    const team = await workspaceFactory.ensureExactTeam(teamName);
+    scenarioState(scenarioKey).teamsByName.set(teamName, team);
+    const status = await assignTeamToKb(scenarioKey, teamName, kbName);
     expect(status, `admin assigning "${teamName}" to "${kbName}"`).toBe(201);
   },
 );
 
 When(
   'the admin unassigns the team {string} from the knowledgebase {string}',
-  async ({}, teamName: string, kbName: string) => {
+  async ({ scenarioKey, workspaceFactory }, teamName: string, kbName: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-    if (!kb) {
-      throw new Error(`Knowledgebase "${kbName}" not found.`);
-    }
-    const teamId = teamIdByName(teamName);
+    if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
+    const team = await workspaceFactory.ensureExactTeam(teamName);
+    scenarioState(scenarioKey).teamsByName.set(teamName, team);
     const request = await ctx();
     try {
-      const res = await request.delete(
-        `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(
-          kb.kb_id,
-        )}/teams/${encodeURIComponent(teamId)}`,
+      const response = await request.delete(
+        `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(kb.kb_id)}`
+          + `/teams/${encodeURIComponent(team.teamId)}`,
         { headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL) },
       );
-      lastResponseStatus = res.status();
-      expect(lastResponseStatus, `unassigning "${teamName}" from "${kbName}"`).toBe(204);
+      scenarioState(scenarioKey).responseStatus = response.status();
+      expect(response.status(), `unassigning "${teamName}" from "${kbName}"`).toBe(204);
     } finally {
       await request.dispose();
     }
   },
 );
 
-let lastAccessibleKbs: KnowledgebaseRecord[] = [];
-let lastEligibleTeams: TeamRecord[] = [];
 
 When(
   '{string} lists the knowledgebases they can access',
-  async ({}, email: string) => {
-    lastAccessibleKbs = await listKnowledgebases(email);
+  async ({ scenarioKey }, email: string) => {
+    scenarioState(scenarioKey).accessibleKbs = await listKnowledgebases(email);
   },
 );
 
 When(
   '{string} lists their eligible teams for the knowledgebase {string}',
-  async ({}, email: string, kbName: string) => {
+  async ({ scenarioKey }, email: string, kbName: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-    if (!kb) {
-      throw new Error(`Knowledgebase "${kbName}" not found.`);
-    }
+    if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
     const request = await ctx();
     try {
-      const res = await request.get(
-        `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(
-          kb.kb_id,
-        )}/eligible-teams`,
+      const response = await request.get(
+        `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(kb.kb_id)}/eligible-teams`,
         { headers: await authHeaderFor(email) },
       );
-      if (res.status() !== 200) {
-        throw new Error(`Eligible teams failed: ${res.status()} ${await res.text()}`);
+      if (response.status() !== 200) {
+        throw new Error(`Eligible teams failed: ${response.status()} ${await response.text()}`);
       }
-      lastEligibleTeams = (await res.json()) as TeamRecord[];
+      scenarioState(scenarioKey).eligibleTeams = (await response.json()) as TeamRecord[];
     } finally {
       await request.dispose();
     }
@@ -529,42 +448,47 @@ When(
   '{string} signs in and opens their only knowledgebase',
   async ({ page }, email: string) => {
     const password = KNOWN_PASSWORDS[email];
-    if (!password) {
-      throw new Error(`No known password for ${email}; add it to KNOWN_PASSWORDS.`);
-    }
-
+    if (!password) throw new Error(`No known password for ${email}.`);
     await page.goto('/login');
+    await page.evaluate(() => {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+    });
+    await page.reload();
     await submitLoginForm(page, email, password);
     await expect(page.getByTestId('login-screen')).toHaveCount(0);
     await page.goto('/');
   },
 );
 
-When('an unauthenticated client requests a legacy team-room token', async () => {
-  const request = await ctx();
-  try {
-    const response = await request.post(`${BACKEND_URL}/auth/team-login`, {
-      data: {
-        username: 'Legacy User',
-        team_slug: 'legacy-room',
-        schema_name: 'music',
-      },
-    });
-    legacyTeamLoginStatus = response.status();
-  } finally {
-    await request.dispose();
-  }
-});
+When(
+  'an unauthenticated client requests a legacy team-room token',
+  async ({ scenarioKey }) => {
+    const request = await ctx();
+    try {
+      const response = await request.post(`${BACKEND_URL}/auth/team-login`, {
+        data: {
+          username: 'Legacy User',
+          team_slug: 'legacy-room',
+          schema_name: 'music',
+        },
+      });
+      scenarioState(scenarioKey).legacyTeamLoginStatus = response.status();
+    } finally {
+      await request.dispose();
+    }
+  },
+);
 
 When(
   'an unauthenticated client requests Hocuspocus to unload room {string}',
-  async ({}, roomName: string) => {
+  async ({ scenarioKey }, roomName: string) => {
     const request = await ctx();
     try {
       const response = await request.post(
         `${HOCUSPOCUS_CONTROL_URL}/unload/${encodeURIComponent(roomName)}`,
       );
-      hocuspocusControlStatus = response.status();
+      scenarioState(scenarioKey).hocuspocusControlStatus = response.status();
     } finally {
       await request.dispose();
     }
@@ -583,6 +507,11 @@ Given(
   'the account is signed in as {string} with password {string}',
   async ({ page }, email: string, password: string) => {
     await page.goto('/login');
+    await page.evaluate(() => {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+    });
+    await page.reload();
     await submitLoginForm(page, email, password);
     await expect(page.getByTestId('login-screen')).toHaveCount(0, { timeout: 15000 });
   },
@@ -590,31 +519,25 @@ Given(
 
 When(
   'the bootstrap admin signs in and opens the knowledgebase {string} as administrator',
-  async ({ page }, kbName: string) => {
-    const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-    if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
-    const loginResponse = await page.request.post(`${BACKEND_URL}/auth/login`, {
-      data: { email: BOOTSTRAP_ADMIN_EMAIL, password: BOOTSTRAP_ADMIN_PASSWORD },
-    });
-    const login = await loginResponse.json();
-    const token = login.token;
+  async ({ page, scenarioKey, workspaceFactory }, kbName: string) => {
+    const knowledgebase = scenarioState(scenarioKey).knowledgebasesByName.get(kbName);
+    if (!knowledgebase) throw new Error(`No exact knowledgebase recorded for "${kbName}".`);
+    const admin = await workspaceFactory.getAdminAccount();
     const response = await page.request.post(`${BACKEND_URL}/auth/kb-login`, {
-      headers: { Authorization: `Bearer ${token}` },
-      data: { kb_slug: kb.slug, admin_context: true },
+      headers: { Authorization: `Bearer ${admin.token}` },
+      data: { kb_slug: knowledgebase.slug, admin_context: true },
     });
-    const entry = await response.json();
-    await page.goto('/');
-    await page.evaluate(({ userToken, entryToken, slug }) => {
-      window.localStorage.setItem('kg.auth.userToken', userToken);
-      window.sessionStorage.setItem('kg.auth.token', entryToken);
-      window.sessionStorage.setItem('kg.kb.currentEntry', JSON.stringify({
-        kbSlug: slug,
-        kbName: slug,
-        teamId: '',
-        teamName: 'Administrator access',
-      }));
-    }, { userToken: token, entryToken: entry.token, slug: kb.slug });
-    await page.goto(`/kb/${kb.slug}`);
+    expect(response.status()).toBe(200);
+    const { token: kbToken } = (await response.json()) as { token: string };
+    const entry = {
+      account: admin,
+      knowledgebase,
+      userToken: admin.token,
+      kbToken,
+      adminContext: true,
+    };
+    await workspaceFactory.installEntry(page, entry);
+    await page.goto(`/kb/${knowledgebase.slug}`);
   },
 );
 
@@ -640,32 +563,28 @@ Then(
   },
 );
 
-Then('the accessible knowledgebases include {string}', async ({}, name: string) => {
-  expect(
-    lastAccessibleKbs.some((kb) => kb.name === name),
-    `accessible KBs should include "${name}"`,
-  ).toBe(true);
+Then('the accessible knowledgebases include {string}', async ({ scenarioKey }, name: string) => {
+  const knowledgebases = scenarioState(scenarioKey).accessibleKbs;
+  if (!knowledgebases) throw new Error('No accessible-knowledgebases response was captured.');
+  expect(knowledgebases.some((kb) => kb.name === name)).toBe(true);
 });
 
-Then('the accessible knowledgebases do not include {string}', async ({}, name: string) => {
-  expect(
-    lastAccessibleKbs.some((kb) => kb.name === name),
-    `accessible KBs should NOT include "${name}"`,
-  ).toBe(false);
+Then('the accessible knowledgebases do not include {string}', async ({ scenarioKey }, name: string) => {
+  const knowledgebases = scenarioState(scenarioKey).accessibleKbs;
+  if (!knowledgebases) throw new Error('No accessible-knowledgebases response was captured.');
+  expect(knowledgebases.some((kb) => kb.name === name)).toBe(false);
 });
 
-Then('the eligible teams include {string}', async ({}, name: string) => {
-  expect(
-    lastEligibleTeams.some((t) => t.name === name),
-    `eligible teams should include "${name}"`,
-  ).toBe(true);
+Then('the eligible teams include {string}', async ({ scenarioKey }, name: string) => {
+  const teams = scenarioState(scenarioKey).eligibleTeams;
+  if (!teams) throw new Error('No eligible-teams response was captured.');
+  expect(teams.some((team) => team.name === name)).toBe(true);
 });
 
-Then('the eligible teams do not include {string}', async ({}, name: string) => {
-  expect(
-    lastEligibleTeams.some((t) => t.name === name),
-    `eligible teams should NOT include "${name}"`,
-  ).toBe(false);
+Then('the eligible teams do not include {string}', async ({ scenarioKey }, name: string) => {
+  const teams = scenarioState(scenarioKey).eligibleTeams;
+  if (!teams) throw new Error('No eligible-teams response was captured.');
+  expect(teams.some((team) => team.name === name)).toBe(false);
 });
 
 Then('the canonical knowledgebase URL should be {string}', async ({ page }, path: string) => {
@@ -680,12 +599,12 @@ Then('the legacy display-name and schema screen should not be available', async 
   await expect(page.getByTestId('auth-schema-input')).toHaveCount(0);
 });
 
-Then('the legacy team-login endpoint should not exist', async () => {
-  expect(legacyTeamLoginStatus).toBe(404);
+Then('the legacy team-login endpoint should not exist', async ({ scenarioKey }) => {
+  expect(scenarioState(scenarioKey).legacyTeamLoginStatus).toBe(404);
 });
 
-Then('the Hocuspocus control request is unauthorized', async () => {
-  expect(hocuspocusControlStatus).toBe(401);
+Then('the Hocuspocus control request is unauthorized', async ({ scenarioKey }) => {
+  expect(scenarioState(scenarioKey).hocuspocusControlStatus).toBe(401);
 });
 
 Then('the Knowledge bases management drawer should be visible', async ({ page }) => {
@@ -702,6 +621,11 @@ Then(
   async ({ page }, email: string, kbName: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
     if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
+    await flushKnowledgebaseDocument(
+      process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235',
+      kb.slug,
+      resolveHocuspocusServiceToken(),
+    );
     const token = await page.evaluate(() => window.localStorage.getItem('kg.auth.userToken'));
     const entityId = await page.evaluate(() => {
       // @ts-expect-error Y.Doc is exposed for E2E diagnostics.
@@ -719,12 +643,13 @@ Then(
   },
 );
 
-When('they note the active collaboration document', async ({ page }) => {
-  notedYdocClientId = await page.evaluate(() => {
+When('they note the active collaboration document', async ({ page, scenarioKey }) => {
+  const clientId = await page.evaluate(() => {
     // @ts-expect-error exposed by the app for collaboration diagnostics
     return window.ydoc?.clientID ?? null;
   });
-  expect(notedYdocClientId).not.toBeNull();
+  if (clientId === null) throw new Error('No active Y.Doc client ID is available to note.');
+  scenarioState(scenarioKey).notedYdocClientId = clientId;
 });
 
 When('they open team management from the account menu', async ({ page }) => {
@@ -787,20 +712,22 @@ Then('focus should return to the account menu trigger', async ({ page }) => {
   await expect(page.getByTestId('identity-self')).toBeFocused();
 });
 
-Then('the active collaboration document should be unchanged', async ({ page }) => {
-  expect(notedYdocClientId).not.toBeNull();
-  await expect.poll(async () => page.evaluate(() => {
-    // @ts-expect-error exposed by the app for collaboration diagnostics
-    return window.ydoc?.clientID ?? null;
-  })).toBe(notedYdocClientId);
-  await expect.poll(async () => page.evaluate(() => {
-    // @ts-expect-error exposed by the app for collaboration diagnostics
-    const provider = window.yjsProvider;
-    return provider?.configuration?.name ?? provider?.documentName ?? null;
-  })).toBe('kb-music');
-});
-
-// ── Phase 3: backend-enforced entry (AC-3/4/6/10) ────────────────
+Then(
+  'the active collaboration document should be unchanged',
+  async ({ page, scenarioKey }) => {
+    const expectedClientId = scenarioState(scenarioKey).notedYdocClientId;
+    if (expectedClientId === undefined) throw new Error('No Y.Doc client ID was recorded.');
+    await expect.poll(async () => page.evaluate(() => {
+      // @ts-expect-error exposed by the app for collaboration diagnostics
+      return window.ydoc?.clientID ?? null;
+    })).toBe(expectedClientId);
+    await expect.poll(async () => page.evaluate(() => {
+      // @ts-expect-error exposed by the app for collaboration diagnostics
+      const provider = window.yjsProvider;
+      return provider?.configuration?.name ?? provider?.documentName ?? null;
+    })).toBe('kb-music');
+  },
+);
 
 interface KbEntryToken {
   token: string;
@@ -810,25 +737,20 @@ interface KbEntryToken {
   is_admin_context?: boolean;
 }
 
-let lastEntryToken: KbEntryToken | null = null;
-
 async function kbLogin(
+  scenarioKey: object,
   email: string,
   kbSlug: string,
   body: Record<string, unknown>,
-): Promise<{ status: number; json: KbEntryToken | null }> {
+): Promise<KbEntryToken | undefined> {
   const request = await ctx();
   try {
-    const res = await request.post(`${BACKEND_URL}/auth/kb-login`, {
+    const response = await request.post(`${BACKEND_URL}/auth/kb-login`, {
       headers: await authHeaderFor(email),
       data: { kb_slug: kbSlug, ...body },
     });
-    lastResponseStatus = res.status();
-    let json: KbEntryToken | null = null;
-    if (res.status() === 200) {
-      json = (await res.json()) as KbEntryToken;
-    }
-    return { status: res.status(), json };
+    scenarioState(scenarioKey).responseStatus = response.status();
+    return response.status() === 200 ? await response.json() as KbEntryToken : undefined;
   } finally {
     await request.dispose();
   }
@@ -840,10 +762,10 @@ async function readKbGraph(
 ): Promise<number> {
   const request = await ctx();
   try {
-    const res = await request.get(`${BACKEND_URL}/knowledgebases/${kbSlug}/graph`, {
+    const response = await request.get(`${BACKEND_URL}/knowledgebases/${kbSlug}/graph`, {
       headers,
     });
-    return res.status();
+    return response.status();
   } finally {
     await request.dispose();
   }
@@ -851,131 +773,138 @@ async function readKbGraph(
 
 Given(
   '{string} has an entry token for the knowledgebase {string} as the team {string}',
-  async ({}, email: string, kbName: string, teamName: string) => {
+  async ({ scenarioKey }, email: string, kbName: string, teamName: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-    if (!kb) {
-      throw new Error(`Knowledgebase "${kbName}" not found.`);
-    }
-    const { json } = await kbLogin(email, kb.slug, { team_id: teamIdByName(teamName) });
-    lastEntryToken = json;
-    expect(lastResponseStatus, `entering "${kbName}" as "${teamName}"`).toBe(200);
+    if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
+    const team = scenarioState(scenarioKey).teamsByName.get(teamName);
+    if (!team) throw new Error(`No exact team recorded for "${teamName}".`);
+    const state = scenarioState(scenarioKey);
+    state.entryToken = await kbLogin(scenarioKey, email, kb.slug, { team_id: team.teamId });
+    expect(state.responseStatus, `entering "${kbName}" as "${teamName}"`).toBe(200);
   },
 );
 
 When(
   '{string} enters the knowledgebase {string} as the team {string}',
-  async ({}, email: string, kbName: string, teamName: string) => {
+  async ({ scenarioKey }, email: string, kbName: string, teamName: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-    if (!kb) {
-      throw new Error(`Knowledgebase "${kbName}" not found.`);
-    }
-    const teamId = teamIdByName(teamName);
-    const { json } = await kbLogin(email, kb.slug, { team_id: teamId });
-    lastEntryToken = json;
-    expect(lastResponseStatus, `entering "${kbName}" as "${teamName}"`).toBe(200);
+    if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
+    const team = scenarioState(scenarioKey).teamsByName.get(teamName);
+    if (!team) throw new Error(`No exact team recorded for "${teamName}".`);
+    const state = scenarioState(scenarioKey);
+    state.entryToken = await kbLogin(scenarioKey, email, kb.slug, { team_id: team.teamId });
+    expect(state.responseStatus, `entering "${kbName}" as "${teamName}"`).toBe(200);
   },
 );
 
 When(
   '{string} attempts to enter the knowledgebase {string} as the team {string}',
-  async ({}, email: string, kbName: string, teamName: string) => {
+  async ({ scenarioKey, workspaceFactory }, email: string, kbName: string, teamName: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-    if (!kb) {
-      throw new Error(`Knowledgebase "${kbName}" not found.`);
-    }
-    const teamId = teamIdByName(teamName);
-    const { json } = await kbLogin(email, kb.slug, { team_id: teamId });
-    lastEntryToken = json;
+    if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
+    const team = await workspaceFactory.ensureExactTeam(teamName);
+    scenarioState(scenarioKey).teamsByName.set(teamName, team);
+    scenarioState(scenarioKey).entryToken = await kbLogin(
+      scenarioKey,
+      email,
+      kb.slug,
+      { team_id: team.teamId },
+    );
   },
 );
 
-When('the admin enters the knowledgebase {string} as an admin context', async ({}, kbName: string) => {
-  const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-  if (!kb) {
-    throw new Error(`Knowledgebase "${kbName}" not found.`);
-  }
-  const { json } = await kbLogin(BOOTSTRAP_ADMIN_EMAIL, kb.slug, { admin_context: true });
-  lastEntryToken = json;
-  expect(lastResponseStatus, `admin entering "${kbName}"`).toBe(200);
-});
+When(
+  'the admin enters the knowledgebase {string} as an admin context',
+  async ({ scenarioKey }, kbName: string) => {
+    const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
+    if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
+    const state = scenarioState(scenarioKey);
+    state.entryToken = await kbLogin(
+      scenarioKey,
+      BOOTSTRAP_ADMIN_EMAIL,
+      kb.slug,
+      { admin_context: true },
+    );
+    expect(state.responseStatus, `admin entering "${kbName}"`).toBe(200);
+  },
+);
 
 When(
   'an unauthenticated client reads the graph of the knowledgebase {string}',
-  async ({}, kbName: string) => {
+  async ({ scenarioKey }, kbName: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-    if (!kb) {
-      throw new Error(`Knowledgebase "${kbName}" not found.`);
-    }
-    lastResponseStatus = await readKbGraph(kb.slug, {});
+    if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
+    scenarioState(scenarioKey).responseStatus = await readKbGraph(kb.slug, {});
   },
 );
 
 Then(
   'a knowledgebase entry token is issued for {string} as {string}',
-  async ({}, kbName: string, teamName: string) => {
+  async ({ scenarioKey }, kbName: string, teamName: string) => {
+    const state = scenarioState(scenarioKey);
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-    expect(lastEntryToken, 'an entry token should have been issued').not.toBeNull();
-    expect(lastEntryToken!.kb_slug, 'entry token kb_slug').toBe(kb!.slug);
-    expect(lastEntryToken!.team_id, 'entry token team_id').toBe(teamIdByName(teamName));
-    expect(typeof lastEntryToken!.token, 'entry token JWT').toBe('string');
+    const team = state.teamsByName.get(teamName);
+    if (!kb || !team || !state.entryToken) throw new Error('Entry context was not recorded.');
+    expect(state.entryToken.kb_slug).toBe(kb.slug);
+    expect(state.entryToken.team_id).toBe(team.teamId);
+    expect(typeof state.entryToken.token).toBe('string');
   },
 );
 
 Then(
   'a knowledgebase entry token is issued for the admin in {string}',
-  async ({}, kbName: string) => {
+  async ({ scenarioKey }, kbName: string) => {
+    const entryToken = scenarioState(scenarioKey).entryToken;
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-    expect(lastEntryToken, 'an admin entry token should have been issued').not.toBeNull();
-    expect(lastEntryToken!.kb_slug, 'entry token kb_slug').toBe(kb!.slug);
-    expect(lastEntryToken!.is_admin_context, 'admin-context flag').toBe(true);
+    if (!kb || !entryToken) throw new Error('Admin entry context was not recorded.');
+    expect(entryToken.kb_slug).toBe(kb.slug);
+    expect(entryToken.is_admin_context).toBe(true);
   },
 );
 
-Then('knowledgebase entry is forbidden', async () => {
-  expect(lastResponseStatus, 'entry without an eligible team should be forbidden').toBe(403);
+Then('knowledgebase entry is forbidden', async ({ scenarioKey }) => {
+  expect(scenarioState(scenarioKey).responseStatus).toBe(403);
 });
 
 Then(
   '{string} can read the graph of the knowledgebase {string}',
   async ({}, email: string, kbName: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-    const statusCode = await readKbGraph(kb!.slug, await authHeaderFor(email));
-    expect(statusCode, `${email} reading "${kbName}" graph`).toBe(200);
+    expect(await readKbGraph(kb!.slug, await authHeaderFor(email))).toBe(200);
   },
 );
 
 Then('the admin can read the graph of the knowledgebase {string}', async ({}, kbName: string) => {
   const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-  const statusCode = await readKbGraph(kb!.slug, await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL));
-  expect(statusCode, `admin reading "${kbName}" graph`).toBe(200);
+  expect(await readKbGraph(kb!.slug, await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL))).toBe(200);
 });
 
 Then(
   '{string} is denied reading the graph of the knowledgebase {string}',
   async ({}, email: string, kbName: string) => {
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-    const statusCode = await readKbGraph(kb!.slug, await authHeaderFor(email));
-    expect(statusCode, `${email} should be denied reading "${kbName}" graph`).toBe(403);
+    expect(await readKbGraph(kb!.slug, await authHeaderFor(email))).toBe(403);
   },
 );
 
-Then('the knowledgebase graph read is unauthorized', async () => {
-  expect(lastResponseStatus, 'unauthenticated KB graph read should be 401').toBe(401);
+Then('the knowledgebase graph read is unauthorized', async ({ scenarioKey }) => {
+  expect(scenarioState(scenarioKey).responseStatus).toBe(401);
 });
 
 Then(
   'the existing knowledgebase entry token is rejected for the knowledgebase {string}',
-  async ({}, kbName: string) => {
-    expect(lastEntryToken, 'an entry token should have been issued before revocation').not.toBeNull();
+  async ({ scenarioKey }, kbName: string) => {
+    const entryToken = scenarioState(scenarioKey).entryToken;
+    if (!entryToken) throw new Error('No entry token was recorded before revocation.');
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
-    expect(kb, `knowledgebase "${kbName}" should still exist`).toBeDefined();
-    const documentName = `kb-${kb!.slug}`;
+    if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
+    const documentName = `kb-${kb.slug}`;
     const request = await ctx();
     try {
       const response = await request.post(`${BACKEND_URL}/auth/verify`, {
-        data: { token: lastEntryToken!.token, document_name: documentName },
+        data: { token: entryToken.token, document_name: documentName },
       });
-      expect(response.status(), `verifying revoked token for ${documentName}`).toBe(401);
+      expect(response.status()).toBe(401);
       expect(response.headers()['x-auth-error-code']).toBe('KB_ACCESS_DENIED');
     } finally {
       await request.dispose();
@@ -983,25 +912,20 @@ Then(
   },
 );
 
-// ── Phase 4: lifecycle cleanup + migration (AC-7/AC-9) ───────────
-
-// The slug of the KB just deleted, so the cleanup assertion can target it after
-// it has been removed from the registry.
-let lastDeletedKbSlug: string | null = null;
-
 Then(
   'the backing graph database of the deleted knowledgebase {string} is gone',
-  async ({}, name: string) => {
-    const slug = lastDeletedKbSlug || name.toLowerCase();
+  async ({ scenarioKey }, name: string) => {
+    const slug = scenarioState(scenarioKey).deletedKbSlug;
+    if (!slug) throw new Error(`No deleted knowledgebase slug was recorded for "${name}".`);
     const request = await ctx();
     try {
-      const res = await request.get(
+      const response = await request.get(
         `${BACKEND_URL}/registry/knowledgebases/test-databases/${encodeURIComponent(slug)}`,
         { headers: await authHeaderFor(BOOTSTRAP_ADMIN_EMAIL) },
       );
-      expect(res.status(), `inspecting graph database for deleted KB "${name}"`).toBe(200);
-      const body = (await res.json()) as { exists: boolean };
-      expect(body.exists, `backing graph database for deleted KB "${name}"`).toBe(false);
+      expect(response.status()).toBe(200);
+      const body = (await response.json()) as { exists: boolean };
+      expect(body.exists).toBe(false);
     } finally {
       await request.dispose();
     }

@@ -3,16 +3,20 @@ import { randomUUID } from 'crypto';
 import { expect, Page } from '@playwright/test';
 
 import { Given, When, Then } from '../fixtures/test';
-import type { UserSession } from '../fixtures/test';
+import type { ApiTestState, CreateUserSessionOptions, UserSession } from '../fixtures/test';
 import {
   apiGetConceptTypes,
   apiGetJson,
-  apiGetStructuredGraph,
-  apiPostStructuredGraph,
+  flushKnowledgebaseDocument,
+  getAuthorizedKnowledgebaseGraph,
+  getInternalKnowledgebaseGraph,
+  postInternalKnowledgebaseGraph,
+  resolveHocuspocusServiceToken,
 } from '../support/api-helpers';
-import type { StructuredGraphPayload } from '../support/api-helpers';
-import { composePs, composeStart } from '../support/docker-helpers';
-import { logInfo } from '../support/logging';
+import type {
+  JsonApiResponse,
+  StructuredGraphPayload,
+} from '../support/api-helpers';
 import { SEED_MIN_SYNCED_ENTITY_COUNT, SEED_PRIMARY_TITLE } from '../support/seed-data';
 import {
   getYjsEntityByLabel,
@@ -20,30 +24,16 @@ import {
   waitForYjsEntities,
   waitForYjsEntityByLabel,
 } from '../support/yjs-helpers';
-import type { YjsEntity } from '../support/yjs-helpers';
 
-const DOCKER_COMPOSE_CWD = '..';
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
-const HOCUSPOCUS_HEALTH_URL = 'http://localhost:1235';
-const EXPECTED_COMPOSE_SERVICES = ['typedb', 'backend', 'hocuspocus', 'frontend'] as const;
+const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
+const MAILPIT_URL = process.env.MAILPIT_URL || 'http://localhost:8025';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-type ApiState = {
-  teamSlug?: string;
-  responseStatus?: number;
-  responseBody?: Buffer;
-  responseHeaders?: Record<string, string>;
-  error?: string;
-};
 
 type ConceptTypeResponse = {
   type_name: string;
-  display?: {
-    icon?: string;
-    color?: string;
-    bg_color?: string;
-  } | null;
-  attributes?: Array<Record<string, unknown>>;
+  display?: { icon?: string; color?: string; bg_color?: string } | null;
 };
 
 type ConceptTypesResponse = {
@@ -66,471 +56,506 @@ type GraphArrow = Record<string, unknown> & {
   target_concept_uuid: string;
 };
 
-type StructuredGraphResponse = {
+type StructuredGraphResponse = StructuredGraphPayload & {
   concepts: GraphConcept[];
   arrows: GraphArrow[];
 };
 
-let lastJsonResponse: unknown;
-
-function resetScenarioState(apiState: ApiState): void {
-  apiState.teamSlug = undefined;
+function resetScenarioState(apiState: ApiTestState): void {
+  apiState.kbSlug = undefined;
   apiState.responseStatus = undefined;
   apiState.responseBody = undefined;
   apiState.responseHeaders = undefined;
+  apiState.responseJson = undefined;
+  apiState.graphDraft = undefined;
+  apiState.createdConceptUuids.length = 0;
+  apiState.createdArrowUuid = undefined;
   apiState.error = undefined;
-  lastJsonResponse = undefined;
 }
 
-function getMissingComposeServices(output: string): string[] {
-  return EXPECTED_COMPOSE_SERVICES.filter((serviceName) => !output.includes(serviceName));
-}
-
-function assertComposeServicesRunning(): void {
-  let output = composePs(DOCKER_COMPOSE_CWD);
-  const missingServices = getMissingComposeServices(output);
-
-  if (missingServices.length > 0) {
-    logInfo(
-      `[phase2][diag] Missing docker-compose services detected: ${missingServices.join(', ')}. Restoring them now.`,
-    );
-    composeStart([...missingServices], DOCKER_COMPOSE_CWD);
-    output = composePs(DOCKER_COMPOSE_CWD);
-  }
-
-  expect(getMissingComposeServices(output)).toEqual([]);
-}
-
-function resolveTeamSlug(requestedTeamSlug: string, effectiveTeamSlug?: string): string {
-  if (!effectiveTeamSlug) {
-    return requestedTeamSlug;
-  }
-
-  if (
-    effectiveTeamSlug === requestedTeamSlug
-    || effectiveTeamSlug.startsWith(`${requestedTeamSlug}-`)
-  ) {
-    return effectiveTeamSlug;
-  }
-
-  return requestedTeamSlug;
-}
-
-function getActiveSession(userSessions: Map<string, UserSession>): UserSession {
-  const activeSession = userSessions.values().next().value;
-  if (!activeSession) {
-    throw new Error('No active user session is available for this step');
-  }
-  return activeSession;
-}
-
-function getActivePage(userSessions: Map<string, UserSession>, fallbackPage: Page): Page {
-  return userSessions.values().next().value?.page ?? fallbackPage;
-}
-
-function getActiveTeamSlug(apiState: ApiState, userSessions: Map<string, UserSession>): string {
-  const activeSession = userSessions.values().next().value;
-  if (activeSession?.teamSlug) {
-    return activeSession.teamSlug;
-  }
-  if (apiState.teamSlug) {
-    return apiState.teamSlug;
-  }
-  throw new Error('No active team slug is available for this step');
-}
-
-function storeJsonResponse<T>(
-  apiState: ApiState,
-  response: {
-    status: number;
-    headers: Record<string, string>;
-    body: Buffer;
-    json: T;
-  },
-): void {
+function captureJsonResponse<T>(apiState: ApiTestState, response: JsonApiResponse<T>): void {
   apiState.responseStatus = response.status;
   apiState.responseHeaders = response.headers;
   apiState.responseBody = response.body;
+  apiState.responseJson = response.json;
   apiState.error = undefined;
-  lastJsonResponse = response.json;
 }
 
-function getJsonResponse<T>(): T {
-  if (typeof lastJsonResponse === 'undefined') {
+function capturedJson<T>(apiState: ApiTestState): T {
+  if (typeof apiState.responseJson === 'undefined') {
     throw new Error('No JSON response has been captured for the current scenario');
   }
-  return lastJsonResponse as T;
+  return apiState.responseJson as T;
+}
+
+function capturedGraphDraft(apiState: ApiTestState): StructuredGraphPayload {
+  if (!apiState.graphDraft) {
+    throw new Error('No full graph has been captured for the current scenario');
+  }
+  return apiState.graphDraft;
+}
+
+function primarySession(userSessions: Map<string, UserSession>): UserSession | undefined {
+  return [...userSessions.entries()].find(([alias]) => alias !== 'Seeder')?.[1]
+    ?? userSessions.values().next().value;
+}
+
+function activePage(userSessions: Map<string, UserSession>, fallbackPage: Page): Page {
+  return primarySession(userSessions)?.page ?? fallbackPage;
+}
+
+function sessionForKnowledgebase(
+  requestedKbSlug: string,
+  userSessions: Map<string, UserSession>,
+): UserSession | undefined {
+  const exact = [...userSessions.values()].find(
+    (session) => session.kbSlug === requestedKbSlug || session.logicalKbKey === requestedKbSlug,
+  );
+  if (exact) return exact;
+  return undefined;
+}
+
+function resolveKnowledgebaseSlug(
+  requestedKbSlug: string,
+  userSessions: Map<string, UserSession>,
+): string {
+  const session = sessionForKnowledgebase(requestedKbSlug, userSessions);
+  if (session) return session.kbSlug;
+  throw new Error(`No provisioned knowledgebase matches logical key or slug "${requestedKbSlug}"`);
 }
 
 function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_PATTERN.test(value);
 }
 
-function getGraphConceptLabels(graph: StructuredGraphResponse): string[] {
+function graphFromCapturedResponse(apiState: ApiTestState): StructuredGraphResponse {
+  const graph = capturedJson<StructuredGraphResponse>(apiState);
+  expect(Array.isArray(graph.concepts)).toBe(true);
+  expect(Array.isArray(graph.arrows)).toBe(true);
+  return graph;
+}
+
+function graphConceptLabels(graph: StructuredGraphResponse): string[] {
   return graph.concepts
-    .map((concept) => {
-      if (typeof concept.label === 'string') {
-        return concept.label;
-      }
-      return null;
-    })
-    .filter((label): label is string => Boolean(label));
+    .map((concept) => typeof concept.label === 'string' ? concept.label : null)
+    .filter((label): label is string => label !== null);
 }
 
-function assertConceptShape(concept: GraphConcept): void {
-  expect(isUuid(concept.concept_uuid)).toBe(true);
-  expect(typeof concept.label).toBe('string');
-  expect(concept.label.length).toBeGreaterThan(0);
-  expect(typeof concept.type_name).toBe('string');
-  expect(concept.type_name.length).toBeGreaterThan(0);
-  expect(typeof concept.position_x).toBe('number');
-  expect(typeof concept.position_y).toBe('number');
-}
+type CreateUserSession = (
+  alias: string,
+  options?: CreateUserSessionOptions,
+) => Promise<UserSession>;
 
-function assertArrowShape(arrow: GraphArrow): void {
-  expect(isUuid(arrow.arrow_uuid)).toBe(true);
-  expect(isUuid(arrow.source_concept_uuid)).toBe(true);
-  expect(isUuid(arrow.target_concept_uuid)).toBe(true);
-}
-
-async function waitForPersistenceFlush(teamSlug: string, timeoutMs = 10_000, intervalMs = 500): Promise<void> {
-  const docName = `team-${teamSlug}`;
-  const flushUrl = `${HOCUSPOCUS_HEALTH_URL}/flush/${encodeURIComponent(docName)}`;
-  const start = Date.now();
-  let lastError = 'unknown error';
-
-  while (Date.now() - start < timeoutMs) {
-    try {
-      const response = await fetch(flushUrl, { method: 'POST' });
-      if (response.ok) {
-        const body = await response.json();
-        logInfo(
-          `[phase2][diag] Flush OK for ${docName}: ${body.entities} entities, ${body.entityIds} ids, ${body.bytes} bytes`,
-        );
-        return;
-      }
-      lastError = `HTTP ${response.status}: ${await response.text().catch(() => '')}`;
-    } catch (error) {
-      lastError = (error as Error).message;
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+async function assertServiceReady(url: string, label: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  } catch (error) {
+    throw new Error(`${label} readiness request failed: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`);
   }
-
-  throw new Error(`Persistence flush failed for ${docName}: ${lastError}`);
+  expect(response.status, `${label} readiness at ${url}`).toBe(200);
 }
 
-async function waitForStructuredGraphPersistence(
-  teamSlug: string,
-  options: { expectedLabel?: string; minConceptCount?: number } = {},
+async function provisionSeededKnowledgebase(
+  apiState: ApiTestState,
+  createUserSession: CreateUserSession,
+  logicalKbKey: string,
+  schemaName: string,
 ): Promise<void> {
-  const { expectedLabel, minConceptCount = 1 } = options;
-
-  await waitForPersistenceFlush(teamSlug);
-
-  await expect.poll(
-    async () => {
-      try {
-        const response = await apiGetStructuredGraph(BACKEND_URL, teamSlug);
-        const labels = getGraphConceptLabels(response.json as StructuredGraphResponse);
-        return response.status === 200
-          && response.json.concepts.length >= minConceptCount
-          && (!expectedLabel || labels.includes(expectedLabel));
-      } catch {
-        return false;
-      }
-    },
-    {
-      timeout: 10_000,
-      intervals: [250, 500, 1000, 2000],
-    },
-  ).toBe(true);
-}
-
-async function getYjsEntities(page: Page): Promise<Array<Partial<YjsEntity>>> {
-  return await page.evaluate(() => {
-    // @ts-expect-error - window.ydoc is exposed by the app
-    if (!window.ydoc) return [];
-
-    // @ts-expect-error - accessing Y.js API
-    const entitiesMap = window.ydoc.getMap('entities');
-    const entities: Array<Record<string, unknown>> = [];
-
-    for (const [, entity] of entitiesMap.entries()) {
-      entities.push(typeof entity?.toJSON === 'function' ? entity.toJSON() : entity);
-    }
-
-    return entities;
+  const session = await createUserSession('Seeder', {
+    kbKey: logicalKbKey,
+    teamKey: `${logicalKbKey}-team`,
+    schemaName,
   });
+  await waitForYjsConnection(session.page, 15_000);
+  await waitForYjsEntities(session.page, SEED_MIN_SYNCED_ENTITY_COUNT, 15_000);
+  await flushKnowledgebaseDocument(
+    HOCUSPOCUS_CONTROL_URL,
+    session.kbSlug,
+    resolveHocuspocusServiceToken(),
+    { waitForLabel: SEED_PRIMARY_TITLE },
+  );
+  apiState.kbSlug = session.kbSlug;
 }
 
-async function renameYjsEntityLabel(
-  session: UserSession,
-  currentLabel: string,
-  nextLabel: string,
-): Promise<void> {
+async function enterKnowledgebase(
+  createUserSession: CreateUserSession,
+  alias: string,
+  logicalKbKey: string,
+): Promise<UserSession> {
+  const session = await createUserSession(alias, {
+    kbKey: logicalKbKey,
+    teamKey: `${logicalKbKey}-team`,
+  });
+  await session.graphPage.waitForGraphLoaded();
+  await waitForYjsConnection(session.page, 15_000);
+  return session;
+}
+
+async function renameYjsEntityLabel(session: UserSession, currentLabel: string, nextLabel: string): Promise<void> {
   await waitForYjsEntityByLabel(session.page, currentLabel, 10_000);
-
   const entity = await getYjsEntityByLabel(session.page, currentLabel);
-  const conceptUuid = entity?.concept_uuid;
-
-  if (!conceptUuid) {
+  if (!entity?.concept_uuid) {
     throw new Error(`Entity with label "${currentLabel}" did not expose a concept_uuid`);
   }
 
   await session.page.evaluate(
     ({ uuid, label }) => {
-      // @ts-expect-error - window.ydoc is exposed by the app
+      // @ts-expect-error window.ydoc is exposed by the app for E2E inspection.
       const entitiesMap = window.ydoc.getMap('entities');
-      const entity = entitiesMap.get(uuid);
-      const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-
-      if (!entityData) {
-        throw new Error(`Entity with concept_uuid "${uuid}" not found`);
-      }
-
-      entitiesMap.set(uuid, { ...entityData, label });
+      const existing = entitiesMap.get(uuid);
+      const plain = typeof existing?.toJSON === 'function' ? existing.toJSON() : existing;
+      if (!plain) throw new Error(`Entity ${uuid} was not found in the collaboration document`);
+      entitiesMap.set(uuid, { ...plain, label });
     },
-    { uuid: conceptUuid, label: nextLabel },
+    { uuid: entity.concept_uuid, label: nextLabel },
   );
-
   await waitForYjsEntityByLabel(session.page, nextLabel, 10_000);
 }
 
 Given('docker-compose services are running', async ({ apiState }) => {
-  resetScenarioState(apiState as ApiState);
-  assertComposeServicesRunning();
-});
-
-Given('a team {string} exists with seeded data', async ({ apiState, createUserSession }, teamSlug: string) => {
-  const session = await createUserSession('Seeder', teamSlug);
-  await waitForYjsConnection(session.page, 15_000);
-  await waitForYjsEntities(session.page, SEED_MIN_SYNCED_ENTITY_COUNT, 15_000);
-  await waitForStructuredGraphPersistence(session.teamSlug, {
-    minConceptCount: SEED_MIN_SYNCED_ENTITY_COUNT,
-    expectedLabel: SEED_PRIMARY_TITLE,
-  });
-  apiState.teamSlug = session.teamSlug;
+  resetScenarioState(apiState);
+  await Promise.all([
+    assertServiceReady(`${BACKEND_URL}/health`, 'Backend'),
+    assertServiceReady(`${BACKEND_URL}/health/typedb`, 'TypeDB'),
+    assertServiceReady(`${HOCUSPOCUS_CONTROL_URL}/health`, 'Hocuspocus'),
+    assertServiceReady(`${FRONTEND_URL}/`, 'Frontend'),
+    assertServiceReady(`${MAILPIT_URL}/livez`, 'MailPit'),
+  ]);
 });
 
 Given(
-  'the user edits the label of node {string} to {string}',
+  'a knowledgebase {string} with schema {string} and seeded graph data exists',
+  async ({ apiState, createUserSession }, kbKey: string, schemaName: string) => {
+    await provisionSeededKnowledgebase(apiState, createUserSession, kbKey, schemaName);
+  },
+);
+
+Given(
+  '{string} is viewing the knowledgebase {string} graph',
+  async ({ createUserSession }, alias: string, kbKey: string) => {
+    await enterKnowledgebase(createUserSession, alias, kbKey);
+  },
+);
+
+Given(
+  '{string} is authorized for the knowledgebase {string}',
+  async ({ createUserSession }, alias: string, kbKey: string) => {
+    await enterKnowledgebase(createUserSession, alias, kbKey);
+  },
+);
+
+Given(
+  'the user edits node {string} to {string} in the graph UI',
   async ({ userSessions }, currentLabel: string, nextLabel: string) => {
-    const session = getActiveSession(userSessions);
-    await renameYjsEntityLabel(session, currentLabel, nextLabel);
+    const session = primarySession(userSessions);
+    if (!session) throw new Error('No active user session is available for the UI edit');
+    const node = session.graphPage.getNodeByLabel(currentLabel).first();
+    await expect(node).toBeVisible();
+    await node.dblclick();
+    const input = session.page.locator('input[aria-label^="Rename"]').first();
+    await expect(input).toBeVisible();
+    await input.fill(nextLabel);
+    await input.press('Enter');
+    await waitForYjsEntityByLabel(session.page, nextLabel, 15_000);
+  },
+);
+
+Given(
+  /^the Hocuspocus service captured the full graph from GET \/internal\/knowledgebases\/([^/]+)\/graph$/,
+  async ({ apiState, userSessions }, requestedKbSlug: string) => {
+    const kbSlug = resolveKnowledgebaseSlug(requestedKbSlug, userSessions);
+    const response = await getInternalKnowledgebaseGraph(
+      BACKEND_URL,
+      kbSlug,
+      resolveHocuspocusServiceToken(),
+    );
+    captureJsonResponse(apiState, response);
+    apiState.graphDraft = {
+      concepts: [...response.json.concepts],
+      arrows: [...response.json.arrows],
+    };
   },
 );
 
 When(/^I call GET \/health$/, async ({ apiState }) => {
-  const response = await apiGetJson<Record<string, unknown>>(`${BACKEND_URL}/health`);
-  storeJsonResponse(apiState as ApiState, response);
+  captureJsonResponse(apiState, await apiGetJson<Record<string, unknown>>(`${BACKEND_URL}/health`));
 });
 
 When(/^I call GET \/schema\/concept-types for schema "([^"]+)"$/, async ({ apiState }, schemaName: string) => {
-  const response = await apiGetConceptTypes<ConceptTypesResponse>(BACKEND_URL, schemaName);
-  storeJsonResponse(apiState as ApiState, response);
-});
-
-When(/^I call GET \/teams\/([^/]+)\/graph$/, async ({ apiState, userSessions }, requestedTeamSlug: string) => {
-  // Prefer an explicitly-tracked slug, otherwise fall back to the active
-  // session's slug (which carries the per-scenario UUID suffix). The bare
-  // feature slug (e.g. "test-persist") never matches a real team.
-  const activeSessionSlug = userSessions.values().next().value?.teamSlug;
-  const resolvedTeamSlug = resolveTeamSlug(requestedTeamSlug, apiState.teamSlug ?? activeSessionSlug);
-  apiState.teamSlug = resolvedTeamSlug;
-  const response = await apiGetStructuredGraph(BACKEND_URL, resolvedTeamSlug);
-  storeJsonResponse(apiState as ApiState, response);
+  captureJsonResponse(apiState, await apiGetConceptTypes<ConceptTypesResponse>(BACKEND_URL, schemaName));
 });
 
 When(
-  'I upsert a concept with type_name {string} and label {string}',
-  async ({ apiState, userSessions }, typeName: string, label: string) => {
-    const teamSlug = getActiveTeamSlug(apiState as ApiState, userSessions);
-    const current = await apiGetStructuredGraph(BACKEND_URL, teamSlug);
+  /^"([^"]+)" calls GET \/knowledgebases\/([^/]+)\/graph with their account token$/,
+  async ({ apiState, userSessions }, alias: string, requestedKbSlug: string) => {
+    const session = userSessions.get(alias);
+    if (!session) throw new Error(`No user session exists for "${alias}"`);
+    if (session.logicalKbKey !== requestedKbSlug && session.kbSlug !== requestedKbSlug) {
+      throw new Error(`User "${alias}" is not entered in knowledgebase "${requestedKbSlug}"`);
+    }
+    const kbSlug = session.kbSlug;
+    captureJsonResponse(
+      apiState,
+      await getAuthorizedKnowledgebaseGraph(BACKEND_URL, kbSlug, session.userToken),
+    );
+  },
+);
 
-    const newConcept: GraphConcept = {
-      concept_uuid: randomUUID(),
+When(
+  /^an unauthenticated client calls GET \/knowledgebases\/([^/]+)\/graph$/,
+  async ({ apiState, userSessions }, requestedKbSlug: string) => {
+    const kbSlug = resolveKnowledgebaseSlug(requestedKbSlug, userSessions);
+    captureJsonResponse(
+      apiState,
+      await apiGetJson<StructuredGraphPayload>(
+        `${BACKEND_URL}/knowledgebases/${encodeURIComponent(kbSlug)}/graph`,
+      ),
+    );
+  },
+);
+
+When(
+  /^the Hocuspocus service calls GET \/internal\/knowledgebases\/([^/]+)\/graph$/,
+  async ({ apiState, userSessions }, requestedKbSlug: string) => {
+    const kbSlug = resolveKnowledgebaseSlug(requestedKbSlug, userSessions);
+    const response = await getInternalKnowledgebaseGraph(
+      BACKEND_URL,
+      kbSlug,
+      resolveHocuspocusServiceToken(),
+    );
+    captureJsonResponse(apiState, response);
+    apiState.graphDraft = {
+      concepts: [...response.json.concepts],
+      arrows: [...response.json.arrows],
+    };
+  },
+);
+
+When(
+  'the Hocuspocus service adds a concept with type_name {string} and label {string} to the captured full graph',
+  async ({ apiState }, typeName: string, label: string) => {
+    const draft = capturedGraphDraft(apiState);
+    const conceptUuid = randomUUID();
+    draft.concepts.push({
+      concept_uuid: conceptUuid,
       type_name: typeName,
       label,
       description: 'Added by structured graph API E2E test',
       position_x: 640,
       position_y: 320,
       attributes: {},
-    };
-
-    const payload: StructuredGraphPayload = {
-      concepts: [...current.json.concepts, newConcept],
-      arrows: current.json.arrows,
-    };
-
-    const response = await apiPostStructuredGraph(BACKEND_URL, teamSlug, payload);
-    storeJsonResponse(apiState as ApiState, response);
+    });
+    apiState.createdConceptUuids.push(conceptUuid);
   },
 );
 
-When('I wait for the persistence debounce', async ({ apiState, userSessions }) => {
-  const teamSlug = getActiveTeamSlug(apiState as ApiState, userSessions);
-  await waitForStructuredGraphPersistence(teamSlug, { minConceptCount: 1 });
-});
+When(
+  'the Hocuspocus service adds a {string} concept {string} to the captured full graph',
+  async ({ apiState }, typeName: string, label: string) => {
+    const draft = capturedGraphDraft(apiState);
+    const conceptUuid = randomUUID();
+    draft.concepts.push({
+      concept_uuid: conceptUuid,
+      type_name: typeName,
+      label,
+      description: 'Relation role inheritance regression concept',
+      position_x: 0,
+      position_y: 0,
+      attributes: {},
+    });
+    apiState.createdConceptUuids.push(conceptUuid);
+  },
+);
 
-When('I wait for persistence', async ({ apiState, userSessions }) => {
-  const teamSlug = getActiveTeamSlug(apiState as ApiState, userSessions);
-  await waitForStructuredGraphPersistence(teamSlug, { minConceptCount: 1 });
-});
+When(
+  'the Hocuspocus service adds an arrow between those concepts to the captured full graph',
+  async ({ apiState }) => {
+    const [sourceConceptUuid, targetConceptUuid] = apiState.createdConceptUuids.slice(-2);
+    if (!sourceConceptUuid || !targetConceptUuid) {
+      throw new Error('Two concepts must be added to the captured full graph before adding an arrow');
+    }
+    const arrowUuid = randomUUID();
+    capturedGraphDraft(apiState).arrows.push({
+      arrow_uuid: arrowUuid,
+      source_concept_uuid: sourceConceptUuid,
+      target_concept_uuid: targetConceptUuid,
+      label_forward: 'relates to',
+      label_backward: 'related from',
+      description: 'Relation role inheritance regression edge',
+    });
+    apiState.createdArrowUuid = arrowUuid;
+  },
+);
+
+When(
+  /^the Hocuspocus service calls POST \/internal\/knowledgebases\/([^/]+)\/graph with the captured full graph$/,
+  async ({ apiState, userSessions }, requestedKbSlug: string) => {
+    const kbSlug = resolveKnowledgebaseSlug(requestedKbSlug, userSessions);
+    const response = await postInternalKnowledgebaseGraph(
+      BACKEND_URL,
+      kbSlug,
+      resolveHocuspocusServiceToken(),
+      capturedGraphDraft(apiState),
+    );
+    captureJsonResponse(apiState, response);
+  },
+);
+
+When(
+  /^I call POST \/flush\/kb-([^ ]+) on Hocuspocus$/,
+  async ({ apiState, userSessions }, requestedKbSlug: string) => {
+    const kbSlug = resolveKnowledgebaseSlug(requestedKbSlug, userSessions);
+    captureJsonResponse(
+      apiState,
+      await flushKnowledgebaseDocument(
+        HOCUSPOCUS_CONTROL_URL,
+        kbSlug,
+        resolveHocuspocusServiceToken(),
+      ),
+    );
+  },
+);
+
+When(
+  '{string} mutates collaboration document {string} by renaming {string} to {string}',
+  async ({ apiState, userSessions }, alias: string, requestedDocument: string, currentLabel: string, nextLabel: string) => {
+    const session = userSessions.get(alias);
+    if (!session) throw new Error(`No user session exists for "${alias}"`);
+    const logicalDocument = `kb-${session.logicalKbKey}`;
+    const physicalDocument = `kb-${session.kbSlug}`;
+    if (requestedDocument !== logicalDocument && requestedDocument !== physicalDocument) {
+      throw new Error(`Requested document "${requestedDocument}" does not match ${logicalDocument} or ${physicalDocument}`);
+    }
+    await renameYjsEntityLabel(session, currentLabel, nextLabel);
+    apiState.kbSlug = session.kbSlug;
+  },
+);
 
 When('the page is reloaded', async ({ page, userSessions }) => {
-  const activePage = getActivePage(userSessions, page);
-  const activeSession = userSessions.values().next().value;
-
-  await activePage.reload({ waitUntil: 'domcontentloaded' });
-  if (activeSession) {
-    await activeSession.graphPage.waitForGraphLoaded();
-  }
-  await waitForYjsConnection(activePage, 15_000);
-  await waitForYjsEntities(activePage, 1, 15_000);
+  const targetPage = activePage(userSessions, page);
+  const session = primarySession(userSessions);
+  await targetPage.reload({ waitUntil: 'domcontentloaded' });
+  if (session) await session.graphPage.waitForGraphLoaded();
+  await waitForYjsConnection(targetPage, 15_000);
+  await waitForYjsEntities(targetPage, 1, 15_000);
 });
 
-Then('the response status is {int}', async ({ apiState }, statusCode: number) => {
-  expect(apiState.responseStatus).toBe(statusCode);
+Then('the response status is {int}', async ({ apiState }, expectedStatus: number) => {
+  expect(apiState.responseStatus).toBe(expectedStatus);
   expect(apiState.error).toBeUndefined();
 });
 
-Then('the response contains {string} {string}', async ({}, key: string, expectedValue: string) => {
-  const response = getJsonResponse<Record<string, unknown>>();
-  expect(response[key]).toBe(expectedValue);
+Then('the preceding captured response status is {int}', async ({ apiState }, expectedStatus: number) => {
+  expect(apiState.responseStatus).toBe(expectedStatus);
+  expect(apiState.error).toBeUndefined();
 });
 
-Then('the response contains concept types with display metadata', async () => {
-  const response = getJsonResponse<ConceptTypesResponse>();
-  expect(Array.isArray(response.concept_types)).toBe(true);
+Then('the response contains {string} {string}', async ({ apiState }, key: string, expectedValue: string) => {
+  expect(capturedJson<Record<string, unknown>>(apiState)[key]).toBe(expectedValue);
+});
+
+Then('the response contains concept types with display metadata', async ({ apiState }) => {
+  const response = capturedJson<ConceptTypesResponse>(apiState);
   expect(response.concept_types.length).toBeGreaterThan(0);
-  // Assert the display object actually carries renderable metadata (icon +
-  // color), not merely that some truthy `display` value exists.
   for (const conceptType of response.concept_types) {
-    expect(conceptType.display).toEqual(
-      expect.objectContaining({
-        icon: expect.any(String),
-        color: expect.any(String),
-      }),
-    );
+    expect(conceptType.display).toEqual(expect.objectContaining({ icon: expect.any(String), color: expect.any(String) }));
   }
 });
 
-Then('each concept type has a type_name, display icon, color, and bg_color', async () => {
-  const response = getJsonResponse<ConceptTypesResponse>();
-
-  for (const conceptType of response.concept_types) {
-    expect(typeof conceptType.type_name).toBe('string');
-    expect(conceptType.type_name.length).toBeGreaterThan(0);
-    expect(typeof conceptType.display?.icon).toBe('string');
-    expect(typeof conceptType.display?.color).toBe('string');
-    expect(typeof conceptType.display?.bg_color).toBe('string');
+Then('each concept type has a type_name, display icon, color, and bg_color', async ({ apiState }) => {
+  for (const conceptType of capturedJson<ConceptTypesResponse>(apiState).concept_types) {
+    expect(conceptType.type_name).toEqual(expect.any(String));
+    expect(conceptType.display?.icon).toEqual(expect.any(String));
+    expect(conceptType.display?.color).toEqual(expect.any(String));
+    expect(conceptType.display?.bg_color).toEqual(expect.any(String));
   }
 });
 
 Then(
   'concept type {string} should have display color {string}',
-  async ({}, typeName: string, expectedColor: string) => {
-    const response = getJsonResponse<ConceptTypesResponse>();
-    const conceptType = response.concept_types.find((type) => type.type_name === typeName);
-
+  async ({ apiState }, typeName: string, expectedColor: string) => {
+    const conceptType = capturedJson<ConceptTypesResponse>(apiState).concept_types
+      .find((candidate) => candidate.type_name === typeName);
     expect(conceptType, `Concept type "${typeName}" was not returned`).toBeDefined();
     expect(conceptType?.display?.color).toBe(expectedColor);
   },
 );
 
-Then('the response contains a {string} array', async ({}, key: string) => {
-  const response = getJsonResponse<Record<string, unknown>>();
-  expect(Array.isArray(response[key])).toBe(true);
+Then(/^the preceding captured response contains an? "([^"]+)" array$/, async ({ apiState }, key: string) => {
+  expect(Array.isArray(capturedJson<Record<string, unknown>>(apiState)[key])).toBe(true);
 });
 
-Then('each concept has a concept_uuid, label, type_name, position_x, and position_y', async () => {
-  const response = getJsonResponse<StructuredGraphResponse>();
-  expect(response.concepts.length).toBeGreaterThan(0);
-  response.concepts.forEach(assertConceptShape);
-});
+Then(
+  'each concept in the preceding captured response has a concept_uuid, label, type_name, position_x, and position_y',
+  async ({ apiState }) => {
+    const graph = graphFromCapturedResponse(apiState);
+    expect(graph.concepts.length).toBeGreaterThan(0);
+    for (const concept of graph.concepts) {
+      expect(isUuid(concept.concept_uuid)).toBe(true);
+      expect(concept.label).toEqual(expect.any(String));
+      expect(concept.type_name).toEqual(expect.any(String));
+      expect(concept.position_x).toEqual(expect.any(Number));
+      expect(concept.position_y).toEqual(expect.any(Number));
+    }
+  },
+);
 
-Then('the response contains a concept with label {string}', async ({}, expectedLabel: string) => {
-  const response = getJsonResponse<StructuredGraphResponse>();
-  expect(getGraphConceptLabels(response)).toContain(expectedLabel);
-});
+Then(
+  'the preceding captured response contains a concept with label {string}',
+  async ({ apiState }, expectedLabel: string) => {
+    expect(graphConceptLabels(graphFromCapturedResponse(apiState))).toContain(expectedLabel);
+  },
+);
 
-Then('the backend response contains concept with label {string}', async ({}, expectedLabel: string) => {
-  const response = getJsonResponse<StructuredGraphResponse>();
-  expect(getGraphConceptLabels(response)).toContain(expectedLabel);
-});
-
-Then('the response concepts include musicians, bands, songs, genres, and instruments', async () => {
-  const response = getJsonResponse<StructuredGraphResponse>();
-  const conceptTypes = new Set(response.concepts.map((concept) => concept.type_name));
-
-  expect(conceptTypes.has('musician')).toBe(true);
-  expect(conceptTypes.has('band')).toBe(true);
-  expect(conceptTypes.has('song')).toBe(true);
-  expect(conceptTypes.has('genre')).toBe(true);
-  expect(conceptTypes.has('instrument')).toBe(true);
-});
-
-Then('each concept has a concept_uuid that is a valid UUID', async () => {
-  const response = getJsonResponse<StructuredGraphResponse>();
-  expect(response.concepts.length).toBeGreaterThan(0);
-  response.concepts.forEach((concept) => {
-    expect(isUuid(concept.concept_uuid)).toBe(true);
-  });
-});
-
-Then('the response arrows have arrow_uuid, source_concept_uuid, and target_concept_uuid', async () => {
-  const response = getJsonResponse<StructuredGraphResponse>();
-  expect(response.arrows.length).toBeGreaterThan(0);
-  response.arrows.forEach(assertArrowShape);
-});
-
-Then('arrow source and target UUIDs reference existing concepts', async () => {
-  const response = getJsonResponse<StructuredGraphResponse>();
-  const conceptUuids = new Set(response.concepts.map((concept) => concept.concept_uuid));
-
-  for (const arrow of response.arrows) {
-    expect(conceptUuids.has(arrow.source_concept_uuid)).toBe(true);
-    expect(conceptUuids.has(arrow.target_concept_uuid)).toBe(true);
+Then('the preceding captured response concepts include musicians, bands, songs, genres, and instruments', async ({ apiState }) => {
+  const types = new Set(graphFromCapturedResponse(apiState).concepts.map((concept) => concept.type_name));
+  for (const requiredType of ['musician', 'band', 'song', 'genre', 'instrument']) {
+    expect(types.has(requiredType), `Expected concept type "${requiredType}"`).toBe(true);
   }
 });
 
-Then('the Y.js document contains at least {int} entities', async ({ page, userSessions }, minimumCount: number) => {
-  const activePage = getActivePage(userSessions, page);
-  await waitForYjsEntities(activePage, minimumCount, 15_000);
-  const entities = await getYjsEntities(activePage);
-  expect(entities.length).toBeGreaterThanOrEqual(minimumCount);
+Then('each concept in the preceding captured response has a concept_uuid that is a valid UUID', async ({ apiState }) => {
+  const concepts = graphFromCapturedResponse(apiState).concepts;
+  expect(concepts.length).toBeGreaterThan(0);
+  for (const concept of concepts) expect(isUuid(concept.concept_uuid)).toBe(true);
 });
 
-Then('the Y.js entities use UUID-based concept_uuid identifiers', async ({ page, userSessions }) => {
-  const activePage = getActivePage(userSessions, page);
-  const entities = await getYjsEntities(activePage);
+Then(
+  'the preceding captured response arrows have arrow_uuid, source_concept_uuid, and target_concept_uuid',
+  async ({ apiState }) => {
+    const arrows = graphFromCapturedResponse(apiState).arrows;
+    expect(arrows.length).toBeGreaterThan(0);
+    for (const arrow of arrows) {
+      expect(isUuid(arrow.arrow_uuid)).toBe(true);
+      expect(isUuid(arrow.source_concept_uuid)).toBe(true);
+      expect(isUuid(arrow.target_concept_uuid)).toBe(true);
+    }
+  },
+);
 
-  expect(entities.length).toBeGreaterThan(0);
-  entities.forEach((entity) => {
-    expect(isUuid(entity.concept_uuid)).toBe(true);
-  });
-});
+Then(
+  'arrow source and target UUIDs in the preceding captured response reference existing concepts',
+  async ({ apiState }) => {
+    const graph = graphFromCapturedResponse(apiState);
+    const conceptUuids = new Set(graph.concepts.map((concept) => concept.concept_uuid));
+    for (const arrow of graph.arrows) {
+      expect(conceptUuids.has(arrow.source_concept_uuid)).toBe(true);
+      expect(conceptUuids.has(arrow.target_concept_uuid)).toBe(true);
+    }
+  },
+);
 
-Then('each Y.js entity has a label and type_name field', async ({ page, userSessions }) => {
-  const activePage = getActivePage(userSessions, page);
-  const entities = await getYjsEntities(activePage);
-
-  expect(entities.length).toBeGreaterThan(0);
-  entities.forEach((entity) => {
-    expect(typeof entity.label).toBe('string');
-    expect((entity.label ?? '').length).toBeGreaterThan(0);
-    expect(typeof entity.type_name).toBe('string');
-    expect((entity.type_name ?? '').length).toBeGreaterThan(0);
-  });
-});
-
-Then('the Y.js document contains an entity labeled {string}', async ({ page, userSessions }, label: string) => {
-  const activePage = getActivePage(userSessions, page);
-  await waitForYjsEntityByLabel(activePage, label, 15_000);
-  const entity = await getYjsEntityByLabel(activePage, label);
-
-  expect(entity).not.toBeNull();
-  expect(entity?.label).toBe(label);
-  expect(isUuid(entity?.concept_uuid)).toBe(true);
-});
+Then(
+  'the backing database for knowledgebase {string} exists',
+  async ({ userSessions, workspaceFactory, request }, requestedKbSlug: string) => {
+    const kbSlug = resolveKnowledgebaseSlug(requestedKbSlug, userSessions);
+    const admin = await workspaceFactory.getAdminAccount();
+    const response = await request.get(
+      `${BACKEND_URL}/registry/knowledgebases/test-databases/${encodeURIComponent(kbSlug)}`,
+      { headers: { Authorization: `Bearer ${admin.token}` } },
+    );
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toEqual(expect.objectContaining({ slug: kbSlug, exists: true }));
+  },
+);

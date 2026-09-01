@@ -1,31 +1,43 @@
-const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
+const DEFAULT_BACKEND_URL = 'http://localhost:8000';
 
-export async function verifyTokenWithBackend(token, documentName) {
+export async function verifyTokenWithBackend(
+  token,
+  documentName,
+  {
+    backendUrl = process.env.BACKEND_URL || DEFAULT_BACKEND_URL,
+    fetchImpl = fetch,
+  } = {},
+) {
   if (!token) {
     throw new Error('Authentication required. Please log in again.');
   }
 
   let response;
-
   try {
-    response = await fetch(`${BACKEND_URL}/auth/verify`, {
+    response = await fetchImpl(`${backendUrl.replace(/\/$/, '')}/auth/verify`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        token,
-        document_name: documentName,
-      }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, document_name: documentName }),
     });
   } catch (error) {
-    throw new Error(`Authentication service unavailable: ${error.message}`);
+    const safeMessage = String(error?.message ?? error).split(token).join('[REDACTED]');
+    throw new Error(`Authentication service unavailable: ${safeMessage}`);
   }
 
-  const payload = await response.json().catch(() => ({}));
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error('Authentication service returned malformed JSON.');
+  }
 
   if (!response.ok) {
-    throw new Error(payload?.detail || 'Authentication failed.');
+    const detail = typeof payload?.detail === 'string' ? payload.detail : 'Authentication failed.';
+    throw new Error(detail.split(token).join('[REDACTED]'));
+  }
+
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('Authentication service returned malformed JSON.');
   }
 
   return payload;

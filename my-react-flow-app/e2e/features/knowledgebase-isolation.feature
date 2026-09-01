@@ -27,7 +27,7 @@ Feature: Knowledgebase routing, sharing, and isolation
     When "Alice" opens the root URL
     Then "Alice" should see the knowledgebase chooser
 
-  @isolation @critical
+  @isolation @critical @multi-user
   Scenario: Different knowledgebases use isolated Y.js rooms and graph databases
     Given a knowledgebase named "Music" with schema "music" exists
     And a knowledgebase named "Cuisine" with schema "culinary" exists
@@ -43,7 +43,7 @@ Feature: Knowledgebase routing, sharing, and isolation
     And "Bob" should be connected to Y.js room "kb-cuisine"
     And knowledgebases "Music" and "Cuisine" should use different backing graph databases
 
-  @isolation @critical
+  @isolation @critical @multi-user
   Scenario: A graph mutation stays isolated from another knowledgebase
     Given a knowledgebase named "Music" with schema "music" exists
     And a knowledgebase named "Cuisine" with schema "culinary" exists
@@ -61,7 +61,7 @@ Feature: Knowledgebase routing, sharing, and isolation
     And the backing graph database for knowledgebase "Music" should contain label "Music Only"
     But the backing graph database for knowledgebase "Cuisine" should not contain label "Music Only"
 
-  @sync @critical
+  @sync @critical @multi-user
   Scenario: Different assigned teams share one knowledgebase graph
     Given a knowledgebase named "Music" with schema "music" exists
     And a team named "Curators" exists

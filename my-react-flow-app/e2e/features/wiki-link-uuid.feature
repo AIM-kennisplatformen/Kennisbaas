@@ -8,6 +8,7 @@ Feature: Wiki links target concepts by UUID
   Background:
     Given I am authenticated and authorized for a unique music knowledgebase
     And the graph has loaded
+    And the knowledgebase document is flushed to the backend
     And I click on the node titled "Luna Rivers"
     And the detail panel should be visible
     And the wiki editor is ready

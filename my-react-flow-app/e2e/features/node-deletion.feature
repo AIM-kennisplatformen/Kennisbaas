@@ -17,7 +17,6 @@ Feature: Node deletion via Backspace/Delete
     When I select the node titled "Luna Rivers"
     And I press Backspace and confirm the deletion
     Then the graph should not contain node "Luna Rivers"
-    When I wait for 2 seconds
     And I reload the page
     Then the graph should not contain node "Luna Rivers"
 

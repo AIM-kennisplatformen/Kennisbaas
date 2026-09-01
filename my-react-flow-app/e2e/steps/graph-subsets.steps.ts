@@ -5,9 +5,36 @@ import { getYjsEntityByLabel } from '../support/yjs-helpers';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 
-let entry: WorkspaceEntry;
-let lastSchema: Record<string, any> | null = null;
-let createdConceptId = '';
+type SubsetSchema = {
+  graph_subset_field?: string;
+  concept_types?: Array<{
+    type_name?: string;
+    attributes?: Array<{ name?: string; multi_valued?: boolean }>;
+  }>;
+};
+
+type GraphSubsetState = {
+  entry?: WorkspaceEntry;
+  lastSchema?: SubsetSchema;
+  createdConceptId?: string;
+  pendingWikiResponse?: PendingWikiResponse;
+};
+
+const graphSubsetStates = new WeakMap<object, GraphSubsetState>();
+
+function getGraphSubsetState(scenarioKey: object): GraphSubsetState {
+  let state = graphSubsetStates.get(scenarioKey);
+  if (!state) {
+    state = {};
+    graphSubsetStates.set(scenarioKey, state);
+  }
+  return state;
+}
+
+function requireEntry(state: GraphSubsetState): WorkspaceEntry {
+  if (!state.entry) throw new Error('The Demand knowledgebase has not been created for this scenario');
+  return state.entry;
+}
 
 const WIKI_TIMEOUT_MS = 15000;
 
@@ -19,7 +46,6 @@ interface PendingWikiResponse {
   requestsBeforeTypeChange: number;
 }
 
-const pendingWikiResponses = new WeakMap<Page, PendingWikiResponse>();
 
 function getWikiLink(page: Page, displayText: string) {
   return page
@@ -142,46 +168,52 @@ async function moveConceptToSubset(page: Page, title: string, subset: string): P
 
 Given(
   'I have a Demand knowledgebase with a team named {string}',
-  async ({ workspaceFactory, graphPage, page }, teamName: string) => {
-    entry = await workspaceFactory.enterAsUser(
+  async ({ workspaceFactory, graphPage, page, scenarioKey }, teamName: string) => {
+    const state = getGraphSubsetState(scenarioKey);
+    state.entry = await workspaceFactory.enterAsUser(
       'Subset User',
       'subset-demand',
       teamName,
       'demand',
     );
-    await workspaceFactory.installEntry(page, entry);
-    graphPage.setWorkspace(entry);
+    await workspaceFactory.installEntry(page, state.entry);
+    graphPage.setWorkspace(state.entry);
   },
 );
 
 Given(
   'the knowledgebase has subset values {string} and {string}',
-  async ({ workspaceFactory }, first: string, second: string) => {
+  async ({ workspaceFactory, scenarioKey }, first: string, second: string) => {
+    const entry = requireEntry(getGraphSubsetState(scenarioKey));
     await workspaceFactory.replaceSubsetValues(entry.knowledgebase, [first, second]);
   },
 );
 
 Given(
   'the active team is assigned only subset {string}',
-  async ({ workspaceFactory }, value: string) => {
+  async ({ workspaceFactory, scenarioKey }, value: string) => {
+    const entry = requireEntry(getGraphSubsetState(scenarioKey));
     await workspaceFactory.replaceTeamSubsets(entry.knowledgebase, entry.team!, [value]);
   },
 );
 
 Given(
   'the active team is assigned subsets {string} and {string}',
-  async ({ workspaceFactory }, first: string, second: string) => {
+  async ({ workspaceFactory, scenarioKey }, first: string, second: string) => {
+    const entry = requireEntry(getGraphSubsetState(scenarioKey));
     await workspaceFactory.replaceTeamSubsets(entry.knowledgebase, entry.team!, [first, second]);
   },
 );
 
-When('I read the active knowledgebase schema', async ({ page }) => {
+When('I read the active knowledgebase schema', async ({ page, scenarioKey }) => {
+  const state = getGraphSubsetState(scenarioKey);
+  const entry = requireEntry(state);
   const response = await page.request.get(
     `${BACKEND_URL}/schema/knowledgebases/${encodeURIComponent(entry.knowledgebase.slug)}/concept-types`,
     { headers: { Authorization: `Bearer ${entry.userToken}` } },
   );
   expect(response.status()).toBe(200);
-  lastSchema = await response.json();
+  state.lastSchema = await response.json();
 });
 
 When('I open the subset knowledgebase', async ({ graphPage, page }) => {
@@ -232,7 +264,7 @@ When(
 
 When(
   'I begin opening the wiki for {string} with a delayed empty response',
-  async ({ graphPage, page }, title: string) => {
+  async ({ graphPage, page, scenarioKey }, title: string) => {
     const entity = await getYjsEntityByLabel(page, title);
     const conceptId = entity?.concept_uuid != null ? String(entity.concept_uuid) : '';
     expect(conceptId, `concept "${title}" should exist in Y.js`).not.toBe('');
@@ -256,10 +288,10 @@ When(
       requestsBeforeTypeChange: 0,
       handler,
     };
-    pendingWikiResponses.set(page, pending);
+    getGraphSubsetState(scenarioKey).pendingWikiResponse = pending;
     await page.route(pattern, handler);
 
-    await graphPage.clickNodeByTitle(title);
+    await graphPage.clickNodeByLabel(title);
     await expect.poll(
       () => graphPage.getCcnNodeId(),
       { timeout: WIKI_TIMEOUT_MS },
@@ -275,7 +307,7 @@ When(
 
 When(
   'I change the concept {string} to type {string}',
-  async ({ page }, title: string, typeName: string) => {
+  async ({ page, scenarioKey }, title: string, typeName: string) => {
     const changed = await page.evaluate(({ title: label, typeName: nextType }) => {
       // @ts-expect-error - window.ydoc is exposed by the app for E2E state setup.
       const entities = window.ydoc?.getMap('entities');
@@ -291,7 +323,7 @@ When(
     }, { title, typeName });
     expect(changed).toBe(true);
 
-    const pending = pendingWikiResponses.get(page);
+    const pending = getGraphSubsetState(scenarioKey).pendingWikiResponse;
     expect(pending).toBeDefined();
     await expect.poll(
       () => pending!.requestCount,
@@ -300,10 +332,10 @@ When(
   },
 );
 
-When('the delayed empty wiki response completes', async ({ page }) => {
-  const pending = pendingWikiResponses.get(page);
-  expect(pending).toBeDefined();
-  pending!.release();
+When('the delayed empty wiki response completes', async ({ page, scenarioKey }) => {
+  const pending = getGraphSubsetState(scenarioKey).pendingWikiResponse;
+  if (!pending) throw new Error('No delayed wiki response was started for this scenario');
+  pending.release();
   await waitForRenderedUi(page);
 });
 
@@ -330,7 +362,7 @@ When(
     await page.route(wikiRoute, fulfillFixtureWiki);
 
     try {
-      await graphPage.clickNodeByTitle(title);
+      await graphPage.clickNodeByLabel(title);
       await expect.poll(
         () => graphPage.getCcnNodeId(),
         {
@@ -383,14 +415,15 @@ When('I try to open the filtered wiki link {string}', async ({ page }, displayTe
   await waitForRenderedUi(page);
 });
 
-When('I create a new problem concept', async ({ graphPage, page }) => {
+When('I create a new problem concept', async ({ graphPage, page, scenarioKey }) => {
   await graphPage.doubleClickCanvasAt(0.7, 0.7);
   await page.getByTestId('tsm-type-problem').click();
-  createdConceptId = await page.evaluate(() => window.__lastTsmSelection?.conceptUuid || '');
-  expect(createdConceptId).not.toBe('');
-  await expect(graphPage.getNodeById(createdConceptId).getByRole('textbox', { name: /Rename/ })).toBeVisible();
+  const state = getGraphSubsetState(scenarioKey);
+  state.createdConceptId = await page.evaluate(() => window.__lastTsmSelection?.conceptUuid || '');
+  if (!state.createdConceptId) throw new Error('Problem concept creation did not expose a concept UUID');
+  await expect(graphPage.getNodeById(state.createdConceptId).getByRole('textbox', { name: /Rename/ })).toBeVisible();
   await page.keyboard.press('Enter');
-  await graphPage.getNodeById(createdConceptId).click();
+  await graphPage.getNodeById(state.createdConceptId).click();
   await expect(graphPage.detailPanel).toBeVisible({ timeout: 10000 });
 });
 
@@ -401,34 +434,42 @@ When('I add subset tag {string}', async ({ page }, value: string) => {
 
 When(
   'the manager replaces the active team\'s subsets with {string}',
-  async ({ workspaceFactory }, value: string) => {
+  async ({ workspaceFactory, scenarioKey }, value: string) => {
+    const entry = requireEntry(getGraphSubsetState(scenarioKey));
     await workspaceFactory.replaceTeamSubsets(entry.knowledgebase, entry.team!, [value]);
   },
 );
 
-Then('the schema subset field should be {string}', async ({ page }, fieldName: string) => {
-  expect(page).toBeDefined();
-  expect(lastSchema?.graph_subset_field).toBe(fieldName);
+Then('the schema subset field should be {string}', async ({ scenarioKey }, fieldName: string) => {
+  const schema = getGraphSubsetState(scenarioKey).lastSchema;
+  if (!schema) throw new Error('The active knowledgebase schema has not been read');
+  expect(schema.graph_subset_field).toBe(fieldName);
 });
 
-Then('the subset field should allow multiple values', async () => {
-  const problem = lastSchema?.concept_types?.find((item: any) => item.type_name === 'problem');
-  const domain = problem?.attributes?.find((item: any) => item.name === 'domain');
+Then('the subset field should allow multiple values', async ({ scenarioKey }) => {
+  const schema = getGraphSubsetState(scenarioKey).lastSchema;
+  if (!schema) throw new Error('The active knowledgebase schema has not been read');
+  const problem = schema.concept_types?.find((item) => item.type_name === 'problem');
+  const domain = problem?.attributes?.find((item) => item.name === 'domain');
   expect(domain?.multi_valued).toBe(true);
 });
 
-Then('the new concept subset values should be {string}', async ({ page }, value: string) => {
+Then('the new concept subset values should be {string}', async ({ page, scenarioKey }, value: string) => {
+  const conceptId = getGraphSubsetState(scenarioKey).createdConceptId;
+  if (!conceptId) throw new Error('No new problem concept was created for this scenario');
   await expect.poll(() => page.evaluate((id) => {
     const entity = window.ydoc?.getMap('entities').get(id);
     return Array.isArray(entity?.domain) ? entity.domain.join(',') : '';
-  }, createdConceptId)).toBe(value);
+  }, conceptId)).toBe(value);
 });
 
-Then('the new concept subset values should be empty', async ({ page }) => {
+Then('the new concept subset values should be empty', async ({ page, scenarioKey }) => {
+  const conceptId = getGraphSubsetState(scenarioKey).createdConceptId;
+  if (!conceptId) throw new Error('No new problem concept was created for this scenario');
   await expect.poll(() => page.evaluate((id) => {
     const entity = window.ydoc?.getMap('entities').get(id);
     return Array.isArray(entity?.domain) ? entity.domain.length : -1;
-  }, createdConceptId)).toBe(0);
+  }, conceptId)).toBe(0);
 });
 
 Then('the subset control should be below the concept title', async ({ page }) => {
@@ -486,7 +527,8 @@ Then(
 
 Then(
   'the active team should be assigned only subset {string}',
-  async ({ workspaceFactory }, value: string) => {
+  async ({ workspaceFactory, scenarioKey }, value: string) => {
+    const entry = requireEntry(getGraphSubsetState(scenarioKey));
     const context = await workspaceFactory.getTeamSubsetContext(entry.knowledgebase, entry.team!);
     expect(context.assigned_values).toEqual([value]);
   },
@@ -535,17 +577,18 @@ Then('the filtered wiki link should offer no navigation or repair actions', asyn
   await expect(page.getByTestId('wiki-link-repair-recreate-relation')).toHaveCount(0);
 });
 
-Then('the wiki editor should contain heading {string}', async ({ page }, heading: string) => {
+Then('the wiki editor should contain heading {string}', async ({ page, scenarioKey }, heading: string) => {
   const editor = page.getByTestId('detail-panel').locator('[contenteditable="true"]').first();
+  const state = getGraphSubsetState(scenarioKey);
   try {
     await expect(editor.getByRole('heading', { name: heading, exact: true })).toBeVisible({
       timeout: WIKI_TIMEOUT_MS,
     });
   } finally {
-    const pending = pendingWikiResponses.get(page);
+    const pending = state.pendingWikiResponse;
     if (pending) {
       await page.unroute(pending.pattern, pending.handler);
-      pendingWikiResponses.delete(page);
+      delete state.pendingWikiResponse;
     }
   }
 });

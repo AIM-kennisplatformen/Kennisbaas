@@ -346,7 +346,15 @@ When('I press the platform modifier shortcut {string} in the wiki editor', async
 });
 
 When('I press the platform modifier shift shortcut {string} in the wiki editor', async ({ page }, key: string) => {
+  const isListToggle = key === '7' || key === '8';
+  const wasInsideList = isListToggle ? await isSelectionInsideListItem(page) : null;
   await page.keyboard.press(`${FORMAT_MODIFIER_KEY}+Shift+${key}`);
+  if (isListToggle) {
+    await expect.poll(
+      async () => isSelectionInsideListItem(page),
+      { timeout: DEFAULT_WIKI_TIMEOUT_MS, intervals: [50, 100, 200] },
+    ).toBe(!wasInsideList);
+  }
 });
 
 When('I place the caret at the start of the wiki editor', async ({ page }) => {

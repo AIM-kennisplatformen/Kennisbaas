@@ -1,4 +1,4 @@
-import { expect, Page, request as playwrightRequest } from '@playwright/test';
+import { expect, request as playwrightRequest, type Page } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
@@ -6,23 +6,13 @@ import {
 } from '../support/auth-helpers';
 
 /**
- * Step definitions for real email + password authentication (issue #82).
- *
- * These exercise a NEW login layer that sits in front of the existing
- * team-entry screen. The user identity token is stored in localStorage under
- * `kg.auth.userToken` (distinct from the team token in sessionStorage under
- * `kg.auth.token`).
- *
- * The users registry is a single global TypeDB database. To keep these serial
- * scenarios deterministic, the backend exposes a guarded test-only reset
- * endpoint (`POST /auth/test-reset`, enabled by ALLOW_TEST_RESET) that wipes
- * the registry back to just the bootstrap admin.
+ * Account email/password authentication steps. Account JWTs live in local
+ * storage and authorize registry and user-facing knowledgebase routes. The
+ * separate KB-entry JWT remains session-scoped for browser collaboration.
  */
 
 export const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 
-// Re-exported from the shared helper so existing importers (admin-users.steps)
-// keep working while the credentials live in one place (support/auth-helpers).
 export { BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD };
 
 export const USER_TOKEN_STORAGE_KEY = 'kg.auth.userToken';
@@ -34,63 +24,6 @@ async function backendRequest() {
   return playwrightRequest.newContext();
 }
 
-export async function resetUsersRegistry(): Promise<void> {
-  let lastError = 'unknown reset error';
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const request = await backendRequest();
-    try {
-      const response = await request.post(`${BACKEND_URL}/auth/test-reset`);
-      if (response.status() === 200 || response.status() === 204) {
-        return;
-      }
-      lastError = `${response.status()} ${await response.text()}`;
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error);
-    } finally {
-      await request.dispose();
-    }
-  }
-  throw new Error(`Failed to reset users registry after retries: ${lastError}`);
-}
-
-export async function ensureRegisteredUser(
-  email: string,
-  password: string,
-  name: string,
-  isAdmin = false,
-): Promise<void> {
-  // Log in as the bootstrap admin to obtain an admin token, then create the
-  // user via the admin API. This mirrors how a real admin would provision a
-  // user, exercising the production code path.
-  const request = await backendRequest();
-  try {
-    const loginResponse = await request.post(`${BACKEND_URL}/auth/login`, {
-      data: { email: BOOTSTRAP_ADMIN_EMAIL, password: BOOTSTRAP_ADMIN_PASSWORD },
-    });
-    if (loginResponse.status() !== 200) {
-      throw new Error(
-        `Bootstrap admin login failed: ${loginResponse.status()} ${await loginResponse.text()}`,
-      );
-    }
-    const { token } = (await loginResponse.json()) as { token: string };
-
-    const createResponse = await request.post(`${BACKEND_URL}/admin/users`, {
-      headers: { Authorization: `Bearer ${token}` },
-      data: { email, password, name, is_admin: isAdmin },
-    });
-    if (
-      createResponse.status() !== 200
-      && createResponse.status() !== 201
-      && createResponse.status() !== 409
-    ) {
-      throw new Error(
-        `Failed to create user ${email}: ${createResponse.status()} ${await createResponse.text()}`,
-      );
-    }
-  } finally {
-    await request.dispose();
-  }
-}
 
 async function loginViaApi(email: string, password: string) {
   const request = await backendRequest();
@@ -140,22 +73,9 @@ export async function submitLoginForm(page: Page, email: string, password: strin
 
 // ── Givens ──────────────────────────────────────────────────────
 
-Given('the users registry is reset to the bootstrap admin', async ({}) => {
-  await resetUsersRegistry();
-});
-
-Given(
-  'a registered user {string} with password {string} and name {string} exists',
-  async ({}, email: string, password: string, name: string) => {
-    await ensureRegisteredUser(email, password, name, false);
-  },
-);
 
 Given('the development user list is delayed', async ({ page }) => {
-  let releaseResponse!: () => void;
-  const responseGate = new Promise<void>((resolve) => {
-    releaseResponse = resolve;
-  });
+  const { promise: responseGate, resolve: releaseResponse } = Promise.withResolvers<void>();
   releaseDevUsersResponses.set(page, releaseResponse);
   await page.route('**/auth/dev-users', async (route) => {
     await responseGate;
@@ -206,6 +126,11 @@ Given(
   'the user has logged in with email {string} and password {string}',
   async ({ page }, email: string, password: string) => {
     await page.goto('/login');
+    await page.evaluate(() => {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+    });
+    await page.reload();
     await submitLoginForm(page, email, password);
     await expect(page.getByTestId('login-screen')).toHaveCount(0);
   },
@@ -239,40 +164,40 @@ When('they log out of their account', async ({ page }) => {
   await page.getByTestId('account-logout-button').click();
 });
 
+
 When(
-  'they change their password from {string} to {string}',
-  async ({ page }, currentPassword: string, newPassword: string) => {
-    const token = await getUserToken(page);
-    const request = await backendRequest();
-    try {
-      const response = await request.post(`${BACKEND_URL}/auth/change-password`, {
-        headers: { Authorization: `Bearer ${token}` },
-        data: { current_password: currentPassword, new_password: newPassword },
-      });
-      (page as unknown as { __lastPwChangeStatus?: number }).__lastPwChangeStatus =
-        response.status();
-    } finally {
-      await request.dispose();
-    }
+  'they open Account management from the account menu',
+  async ({ page }) => {
+    await page.getByTestId('identity-self').click();
+    await page.getByTestId('identity-manage-account').click();
+    await expect(page.getByTestId('account-settings')).toBeVisible({ timeout: 15000 });
   },
 );
 
 When(
-  'a locked-out user {string} resets their password to {string} via the reset flow',
+  'they change their password from {string} to {string} through the Account drawer',
+  async ({ page }, currentPassword: string, newPassword: string) => {
+    const account = page.getByTestId('account-settings');
+    await account.getByLabel('Current password').fill(currentPassword);
+    await account.getByLabel('New password', { exact: true }).fill(newPassword);
+    await account.getByLabel('Confirm new password').fill(newPassword);
+    await account.getByRole('button', { name: 'Change password', exact: true }).click();
+  },
+);
+
+When(
+  'the backend password-reset API redeems a test-only token for {string} with new password {string}',
   async ({}, email: string, newPassword: string) => {
-    // AC-14 reset flow for a user who cannot log in. The verified channel is the
-    // single-use reset token: request it, then redeem it to set a new password.
     const request = await backendRequest();
     try {
-      const reqResponse = await request.post(`${BACKEND_URL}/auth/request-password-reset`, {
+      const requestResponse = await request.post(`${BACKEND_URL}/auth/request-password-reset`, {
         data: { email },
       });
-      expect(reqResponse.status()).toBe(200);
-      const { reset_token: resetToken } = (await reqResponse.json()) as {
-        reset_token: string | null;
+      expect(requestResponse.status()).toBe(200);
+      const { reset_token: resetToken } = (await requestResponse.json()) as {
+        reset_token?: string | null;
       };
-      expect(resetToken).toBeTruthy();
-
+      if (!resetToken) throw new Error('The guarded reset endpoint did not return a test token.');
       const resetResponse = await request.post(`${BACKEND_URL}/auth/reset-password`, {
         data: { reset_token: resetToken, new_password: newPassword },
       });
@@ -303,6 +228,21 @@ Then('the login dialog should not be visible', async ({ page }) => {
 
 Then('the session-expired dialog should not be visible', async ({ page }) => {
   await expect(page.getByTestId('session-expired-dialog')).toHaveCount(0);
+});
+
+Then('the Account management drawer should be visible', async ({ page }) => {
+  await expect(page.getByTestId('management-drawer')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('tab', { name: 'Account', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByTestId('account-settings')).toBeVisible();
+});
+
+Then('the Account drawer should confirm the password change', async ({ page }) => {
+  await expect(page.getByTestId('account-settings').getByRole('status')).toHaveText(
+    'Password changed.',
+  );
 });
 
 Then('the login form should be interactive', async ({ page }) => {
@@ -350,36 +290,29 @@ Then('local storage should still contain the same user auth token', async ({ pag
 
 Then(
   'the registry credential for {string} is a salted hash and not the plaintext password {string}',
-  async ({}, email: string, plaintext: string) => {
+  async ({ workspaceFactory }, email: string, plaintext: string) => {
+    const admin = await workspaceFactory.getAdminAccount();
     const request = await backendRequest();
     try {
-      // 1) The admin API must NOT expose the hash (or plaintext) at all.
-      const loginResponse = await request.post(`${BACKEND_URL}/auth/login`, {
-        data: { email: BOOTSTRAP_ADMIN_EMAIL, password: BOOTSTRAP_ADMIN_PASSWORD },
-      });
-      const { token } = (await loginResponse.json()) as { token: string };
       const usersResponse = await request.get(`${BACKEND_URL}/admin/users`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${admin.token}` },
       });
       expect(usersResponse.status()).toBe(200);
       const users = (await usersResponse.json()) as Array<Record<string, unknown>>;
       const record = users.find(
-        (u) => String(u.email).toLowerCase() === email.toLowerCase(),
+        (user) => String(user.email).toLowerCase() === email.toLowerCase(),
       );
       expect(record).toBeTruthy();
       expect(JSON.stringify(record)).not.toContain(plaintext);
       expect(record).not.toHaveProperty('password');
       expect(record).not.toHaveProperty('password_hash');
 
-      // 2) Inspect the ACTUAL stored credential (test-only endpoint) and assert
-      //    it is a salted bcrypt hash, never the plaintext (AC-3).
       const inspect = await request.get(
         `${BACKEND_URL}/auth/test-inspect-credential?email=${encodeURIComponent(email)}`,
+        { headers: { Authorization: `Bearer ${admin.token}` } },
       );
       expect(inspect.status()).toBe(200);
       const { password_hash: hash } = (await inspect.json()) as { password_hash: string | null };
-      expect(hash).toBeTruthy();
-      // bcrypt modular-crypt prefix ($2a$ / $2b$ / $2y$) + cost + 53-char tail.
       expect(hash).toMatch(/^\$2[aby]\$\d{2}\$.{53}$/);
       expect(hash).not.toContain(plaintext);
       expect(hash).not.toBe(plaintext);
@@ -389,10 +322,25 @@ Then(
   },
 );
 
-Then('the password change should succeed', async ({ page }) => {
-  const status = (page as unknown as { __lastPwChangeStatus?: number }).__lastPwChangeStatus;
-  expect(status).toBe(200);
-});
+Then(
+  'the authenticated {string} response should identify {string}',
+  async ({ page }, path: string, email: string) => {
+    const token = await getUserToken(page);
+    if (!token) throw new Error('No account token is available for the authenticated request.');
+    const request = await backendRequest();
+    try {
+      const response = await request.get(`${BACKEND_URL}${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      expect(response.status()).toBe(200);
+      const body = (await response.json()) as { email?: string };
+      expect(body.email?.toLowerCase()).toBe(email.toLowerCase());
+    } finally {
+      await request.dispose();
+    }
+  },
+);
+
 
 Then(
   'login with email {string} and password {string} should be rejected',

@@ -1,8 +1,27 @@
+import { randomUUID } from 'node:crypto';
+import { rmSync } from 'node:fs';
+
 import { defineConfig, devices } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
 import { assertValidLoggingEnv, isE2EQuiet, isE2EVerbose } from './e2e/support/logging';
+import {
+  LOCAL_E2E_HOCUSPOCUS_SERVICE_TOKEN,
+  resolveHocuspocusServiceToken,
+} from './e2e/support/api-helpers';
 
 assertValidLoggingEnv();
+const inheritedDockerRunId = process.env.E2E_DOCKER_RUN_ID?.trim();
+const dockerRunId = inheritedDockerRunId || randomUUID();
+if (!process.env.HOCUSPOCUS_SERVICE_TOKEN?.trim()) {
+  process.env.HOCUSPOCUS_SERVICE_TOKEN = LOCAL_E2E_HOCUSPOCUS_SERVICE_TOKEN;
+}
+const hocuspocusServiceToken = resolveHocuspocusServiceToken();
+if (!inheritedDockerRunId) {
+  rmSync(new URL('./.docker-compose-used', import.meta.url), { force: true });
+}
+process.env.E2E_DOCKER_RUN_ID = dockerRunId;
+process.env.HOCUSPOCUS_SERVICE_TOKEN = hocuspocusServiceToken;
+
 
 /**
  * BDD Configuration for playwright-bdd.
@@ -24,19 +43,19 @@ export default defineConfig({
   testDir,
   globalTeardown: './e2e/global-teardown.ts',
 
-  /* Default test timeout — 60s for persistence tests that restart Docker */
+  /* Persistence and multi-user scenarios may need up to 60 seconds. */
   timeout: 60_000,
 
-  /* Run tests in files in parallel */
+  /* Files may be scheduled independently, but the suite stays on one worker. */
   fullyParallel: true,
 
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
 
-  /* Retry on CI only */
-  retries: process.env.CI ? 2 : 0,
+  /* Retries are disabled so infrastructure and product failures stay visible. */
+  retries: 0,
 
-  /* Use 1 worker to avoid race conditions on shared Y.js documents */
+  /* Registry-reset features are not yet safe for concurrent workers. */
   workers: 1,
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
@@ -62,42 +81,26 @@ export default defineConfig({
   },
 
   /*
-   * Configure projects for major browsers.
-   *
-   * Projects are selected by TAG (not filename) so renaming a feature never
-   * silently changes how it runs. See e2e/README.md for the tag taxonomy.
-   *
-   *   - chromium                : default project. Everything EXCEPT @serial and
-   *                               @team-isolation. Runs in parallel.
-   *   - chromium-serial         : @serial features (collaboration, wiki-collab,
-   *                               backend persistence/typedb/api, schema-migrations).
-   *                               Single-worker; depends on chromium so it does not
-   *                               contend with parallel tests for Hocuspocus/TypeDB.
-   *   - chromium-team-isolation : @team-isolation feature only. Needs its own
-   *                               single-worker project because it asserts
-   *                               cross-team isolation across multiple sessions.
+   * Projects are selected by tag, not filename. Renaming a feature therefore
+   * cannot silently change its execution lane.
    */
   projects: [
-    // Regular tests run in parallel (go first so serial tests don't block them)
     {
       name: 'chromium',
-      grepInvert: /@serial|@team-isolation/,
+      grepInvert: /@serial|@knowledgebase-isolation/,
       use: { ...devices['Desktop Chrome'] },
     },
-    // Serial tests (like collaboration tests) run with 1 worker to avoid conflicts.
-    // They depend on chromium completing first to avoid shared Hocuspocus resource
-    // contention. @team-isolation is excluded here so it cannot double-match.
     {
       name: 'chromium-serial',
       grep: /@serial/,
-      grepInvert: /@team-isolation/,
+      grepInvert: /@knowledgebase-isolation/,
       use: { ...devices['Desktop Chrome'] },
       fullyParallel: false,
       dependencies: ['chromium'],
     },
     {
-      name: 'chromium-team-isolation',
-      grep: /@team-isolation/,
+      name: 'chromium-knowledgebase-isolation',
+      grep: /@knowledgebase-isolation/,
       use: { ...devices['Desktop Chrome'] },
       fullyParallel: false,
     },
@@ -120,11 +123,15 @@ export default defineConfig({
    */
   webServer: [
     {
-      command: "docker compose up --build -d --remove-orphans typedb backend hocuspocus frontend && until curl -sf http://localhost:8000/health >/dev/null; do sleep 2; done && until curl -sf http://localhost:1235/health >/dev/null; do sleep 2; done && until curl -sf http://localhost:5173/ >/dev/null; do sleep 2; done && printf '1' > my-react-flow-app/.docker-compose-used && tail -f /dev/null",
+      command: "docker compose up --build -d --remove-orphans mailpit typedb backend hocuspocus frontend && printf '%s' \"$E2E_DOCKER_RUN_ID\" > my-react-flow-app/.docker-compose-used && until curl -sf http://localhost:8000/health >/dev/null; do sleep 2; done && until curl -sf http://localhost:8000/health/typedb >/dev/null; do sleep 2; done && until curl -sf http://localhost:1235/health >/dev/null; do sleep 2; done && until curl -sf http://localhost:5173/ >/dev/null; do sleep 2; done && until curl -sf http://localhost:8025/livez >/dev/null; do sleep 2; done && tail -f /dev/null",
       cwd: '..',
+      env: {
+        E2E_DOCKER_RUN_ID: dockerRunId,
+        HOCUSPOCUS_SERVICE_TOKEN: hocuspocusServiceToken,
+      },
       url: 'http://localhost:5173',
       reuseExistingServer: true,
-      timeout: 180 * 1000, // 3 minutes to start the full Docker-backed stack
+      timeout: 180 * 1000,
       stdout: isE2EVerbose ? 'pipe' : 'ignore',
       stderr: isE2EQuiet ? 'ignore' : 'pipe',
     },

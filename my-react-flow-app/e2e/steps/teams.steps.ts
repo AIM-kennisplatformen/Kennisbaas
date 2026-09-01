@@ -1,11 +1,14 @@
-import { expect, APIRequestContext, request as playwrightRequest } from '@playwright/test';
+import { expect, request as playwrightRequest, type APIRequestContext } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
+import type {
+  TestAccount,
+  TestTeam,
+  TestWorkspaceFactory,
+} from '../support/test-workspace';
 import {
   BACKEND_URL,
   BOOTSTRAP_ADMIN_EMAIL,
   BOOTSTRAP_ADMIN_PASSWORD,
-  ensureRegisteredUser,
-  resetUsersRegistry,
 } from './user-authentication.steps';
 import {
   clearMailbox,
@@ -17,36 +20,88 @@ import {
 /**
  * API-driven step definitions for teams / membership / invitations (issue #43).
  *
- * These drive the backend registry + API directly (no UI), matching the
- * test-first BDD-E2E convention. The suite is @serial (one worker) and resets
- * the shared registry in the Background, so module-level state is safe.
- *
- * Endpoints under test live at /registry/teams (distinct from the legacy
- * slug-based /teams/{slug} graph path). Identity tokens come from /auth/login.
+ * These steps exercise the account-authorized global team registry. Mutable
+ * response and identity state is keyed by the scenario fixture.
  */
 
-// ── Shared per-scenario state ────────────────────────────────────
+interface MembershipRecord {
+  user_id: string;
+  is_owner: boolean;
+}
 
-const tokensByEmail = new Map<string, string>();
-const passwordsByEmail = new Map<string, string>();
-const teamIdsByName = new Map<string, string>();
-let activeEmail: string | null = null; // who is "signed in"
-// The invitation last created via a Given/When, so decline/accept steps can
-// target it without re-deriving ids.
-let lastInvitationId: string | null = null;
-let lastInvitationToken: string | null = null;
-let lastDeclineToken: string | null = null;
-let lastResponseStatus = 0;
+interface TeamsScenarioState {
+  tokensByEmail: Map<string, string>;
+  passwordsByEmail: Map<string, string>;
+  accountsByEmail: Map<string, TestAccount>;
+  teamsByName: Map<string, TestTeam>;
+  teamIdsByName: Map<string, string>;
+  activeEmail?: string;
+  lastInvitationId?: string;
+  lastInvitationToken?: string;
+  lastDeclineToken?: string;
+  lastResponseStatus?: number;
+  membershipResponse?: {
+    teamName: string;
+    requestedBy: string;
+    members: MembershipRecord[];
+  };
+}
 
-function resetScenarioState(): void {
-  tokensByEmail.clear();
-  passwordsByEmail.clear();
-  teamIdsByName.clear();
-  activeEmail = null;
-  lastInvitationId = null;
-  lastInvitationToken = null;
-  lastDeclineToken = null;
-  lastResponseStatus = 0;
+const stateByScenario = new WeakMap<object, TeamsScenarioState>();
+
+function scenarioState(scenarioKey: object): TeamsScenarioState {
+  let state = stateByScenario.get(scenarioKey);
+  if (!state) {
+    state = {
+      tokensByEmail: new Map(),
+      passwordsByEmail: new Map([[BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD]]),
+      accountsByEmail: new Map(),
+      teamsByName: new Map(),
+      teamIdsByName: new Map(),
+    };
+    stateByScenario.set(scenarioKey, state);
+  }
+  return state;
+}
+
+async function resetUsersRegistry(workspaceFactory: TestWorkspaceFactory): Promise<void> {
+  const admin = await workspaceFactory.getAdminAccount();
+  const request = await ctx();
+  try {
+
+    const response = await request.post(`${BACKEND_URL}/auth/test-reset`, {
+      headers: { Authorization: `Bearer ${admin.token}` },
+    });
+    if (![200, 204].includes(response.status())) {
+      throw new Error(`Users registry reset failed: ${response.status()} ${await response.text()}`);
+    }
+    workspaceFactory.invalidateAdminAccount();
+  } finally {
+    await request.dispose();
+  }
+}
+
+async function prepareRegistryScenario(
+  scenarioKey: object,
+  workspaceFactory: TestWorkspaceFactory,
+): Promise<void> {
+  stateByScenario.delete(scenarioKey);
+  await resetUsersRegistry(workspaceFactory);
+  await clearMailbox();
+}
+
+async function ensureScenarioAccount(
+  scenarioKey: object,
+  workspaceFactory: TestWorkspaceFactory,
+  email: string,
+  name: string,
+  password: string,
+): Promise<TestAccount> {
+  const account = await workspaceFactory.ensureExactAccount(email, name, password);
+  const state = scenarioState(scenarioKey);
+  state.accountsByEmail.set(email.toLowerCase(), account);
+  state.passwordsByEmail.set(email, password);
+  return account;
 }
 
 async function ctx(): Promise<APIRequestContext> {
@@ -69,32 +124,31 @@ async function loginToken(email: string, password: string): Promise<string> {
   }
 }
 
-function authHeader(email: string): Record<string, string> {
-  const token = tokensByEmail.get(email);
+function authHeader(scenarioKey: object, email: string): Record<string, string> {
+  const token = scenarioState(scenarioKey).tokensByEmail.get(email);
   if (!token) {
     throw new Error(`No session token recorded for ${email}; sign them in first.`);
   }
   return { Authorization: `Bearer ${token}` };
 }
 
-async function teamIdByName(name: string): Promise<string> {
-  const cached = teamIdsByName.get(name);
-  if (cached) {
-    return cached;
-  }
-  // Fall back to the admin list so we can resolve teams created by anyone.
+async function teamIdByName(scenarioKey: object, name: string): Promise<string> {
+  const state = scenarioState(scenarioKey);
+  const cached = state.teamIdsByName.get(name);
+  if (cached) return cached;
   const adminToken = await loginToken(BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD);
   const request = await ctx();
   try {
-    const res = await request.get(`${BACKEND_URL}/registry/teams`, {
+    const response = await request.get(`${BACKEND_URL}/registry/teams`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
-    const teams = (await res.json()) as Array<{ team_id: string; name: string }>;
-    const match = teams.find((t) => t.name === name);
-    if (!match) {
-      throw new Error(`Team "${name}" not found in the registry.`);
+    if (response.status() !== 200) {
+      throw new Error(`List teams failed: ${response.status()} ${await response.text()}`);
     }
-    teamIdsByName.set(name, match.team_id);
+    const teams = (await response.json()) as Array<{ team_id: string; name: string }>;
+    const match = teams.find((team) => team.name === name);
+    if (!match) throw new Error(`Team "${name}" not found in the registry.`);
+    state.teamIdsByName.set(name, match.team_id);
     return match.team_id;
   } finally {
     await request.dispose();
@@ -119,17 +173,23 @@ async function userIdByEmail(email: string): Promise<string> {
   }
 }
 
-async function membersOf(team: string, asEmail: string) {
-  const teamId = await teamIdByName(team);
+async function membersOf(
+  scenarioKey: object,
+  team: string,
+  requestedBy: string,
+): Promise<MembershipRecord[]> {
+  const teamId = await teamIdByName(scenarioKey, team);
   const request = await ctx();
   try {
-    const res = await request.get(`${BACKEND_URL}/registry/teams/${teamId}/members`, {
-      headers: authHeader(asEmail),
+    const response = await request.get(`${BACKEND_URL}/registry/teams/${teamId}/members`, {
+      headers: authHeader(scenarioKey, requestedBy),
     });
-    if (res.status() !== 200) {
-      throw new Error(`List members failed: ${res.status()} ${await res.text()}`);
+    if (response.status() !== 200) {
+      throw new Error(`List members failed: ${response.status()} ${await response.text()}`);
     }
-    return (await res.json()) as Array<{ user_id: string; is_owner: boolean }>;
+    const members = (await response.json()) as MembershipRecord[];
+    scenarioState(scenarioKey).membershipResponse = { teamName: team, requestedBy, members };
+    return members;
   } finally {
     await request.dispose();
   }
@@ -137,65 +197,65 @@ async function membersOf(team: string, asEmail: string) {
 
 /** Admin view of a team's members, or null if the team no longer exists. */
 async function adminMembers(
+  scenarioKey: object,
   team: string,
-): Promise<Array<{ user_id: string; is_owner: boolean }> | null> {
+): Promise<MembershipRecord[] | null> {
   let teamId: string;
   try {
-    teamId = await teamIdByName(team);
+    teamId = await teamIdByName(scenarioKey, team);
   } catch {
-    return null; // team was deleted / never existed
+    return null;
   }
   const adminToken = await loginToken(BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD);
   const request = await ctx();
   try {
-    const res = await request.get(`${BACKEND_URL}/registry/teams/${teamId}/members`, {
+    const response = await request.get(`${BACKEND_URL}/registry/teams/${teamId}/members`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
-    if (res.status() !== 200) {
-      return null;
-    }
-    return (await res.json()) as Array<{ user_id: string; is_owner: boolean }>;
+    if (response.status() !== 200) return null;
+    return (await response.json()) as MembershipRecord[];
   } finally {
     await request.dispose();
   }
 }
 
-async function isMember(team: string, email: string): Promise<boolean> {
-  const members = await adminMembers(team);
-  if (members === null) {
-    return false;
-  }
+async function isMember(scenarioKey: object, team: string, email: string): Promise<boolean> {
+  const members = await adminMembers(scenarioKey, team);
+  if (members === null) return false;
   let userId: string;
   try {
     userId = await userIdByEmail(email);
   } catch {
     return false;
   }
-  return members.some((m) => m.user_id === userId);
+  return members.some((member) => member.user_id === userId);
 }
 
-async function ownerCheck(team: string, email: string): Promise<boolean> {
-  const members = await adminMembers(team);
-  if (members === null) {
-    return false;
-  }
+async function ownerCheck(scenarioKey: object, team: string, email: string): Promise<boolean> {
+  const members = await adminMembers(scenarioKey, team);
+  if (members === null) return false;
   const userId = await userIdByEmail(email);
-  return members.some((m) => m.user_id === userId && m.is_owner);
+  return members.some((member) => member.user_id === userId && member.is_owner);
 }
 
-async function createTeamAs(email: string, name: string): Promise<string> {
+async function createTeamAs(
+  scenarioKey: object,
+  email: string,
+  name: string,
+): Promise<string> {
+  const state = scenarioState(scenarioKey);
   const request = await ctx();
   try {
-    const res = await request.post(`${BACKEND_URL}/registry/teams`, {
-      headers: authHeader(email),
+    const response = await request.post(`${BACKEND_URL}/registry/teams`, {
+      headers: authHeader(scenarioKey, email),
       data: { name },
     });
-    lastResponseStatus = res.status();
-    if (res.status() !== 201) {
-      throw new Error(`Create team failed: ${res.status()} ${await res.text()}`);
+    state.lastResponseStatus = response.status();
+    if (response.status() !== 201) {
+      throw new Error(`Create team failed: ${response.status()} ${await response.text()}`);
     }
-    const body = (await res.json()) as { team_id: string };
-    teamIdsByName.set(name, body.team_id);
+    const body = (await response.json()) as { team_id: string };
+    state.teamIdsByName.set(name, body.team_id);
     return body.team_id;
   } finally {
     await request.dispose();
@@ -203,23 +263,25 @@ async function createTeamAs(email: string, name: string): Promise<string> {
 }
 
 async function inviteAs(
+  scenarioKey: object,
   email: string,
   inviteeEmail: string,
   team: string,
 ): Promise<number> {
-  const teamId = await teamIdByName(team);
+  const state = scenarioState(scenarioKey);
+  const teamId = await teamIdByName(scenarioKey, team);
   const request = await ctx();
   try {
-    const res = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/invitations`, {
-      headers: authHeader(email),
+    const response = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/invitations`, {
+      headers: authHeader(scenarioKey, email),
       data: { email: inviteeEmail },
     });
-    lastResponseStatus = res.status();
-    if (res.status() === 201) {
-      const body = (await res.json()) as { invitation_id: string };
-      lastInvitationId = body.invitation_id;
+    state.lastResponseStatus = response.status();
+    if (response.status() === 201) {
+      const body = (await response.json()) as { invitation_id: string };
+      state.lastInvitationId = body.invitation_id;
     }
-    return res.status();
+    return response.status();
   } finally {
     await request.dispose();
   }
@@ -250,61 +312,115 @@ async function fetchDeclineToken(inviteeEmail: string): Promise<string> {
 
 // ── Background / Givens ──────────────────────────────────────────
 
-Given('the users registry has been reset to the bootstrap admin', async () => {
-  resetScenarioState();
-  await clearMailbox();
-  await resetUsersRegistry();
-});
-
 Given(
-  'a registered user {string} named {string} with password {string}',
-  async ({}, email: string, name: string, password: string) => {
-    await ensureRegisteredUser(email, password, name, false);
-    passwordsByEmail.set(email, password);
+  'the users registry has been reset to the bootstrap admin',
+  async ({ scenarioKey, workspaceFactory }) => {
+    await prepareRegistryScenario(scenarioKey, workspaceFactory);
   },
 );
 
-Given('{string} is signed in', async ({}, email: string) => {
-  const password = passwordsByEmail.get(email);
-  if (!password) {
-    throw new Error(`No password recorded for ${email}; register them first.`);
-  }
-  tokensByEmail.set(email, await loginToken(email, password));
-  activeEmail = email;
+Given(
+  'the users registry is reset to the bootstrap admin',
+  async ({ scenarioKey, workspaceFactory }) => {
+    await prepareRegistryScenario(scenarioKey, workspaceFactory);
+  },
+);
+
+Given(
+  'a registered user {string} named {string} with password {string}',
+  async ({ scenarioKey, workspaceFactory }, email: string, name: string, password: string) => {
+    await ensureScenarioAccount(scenarioKey, workspaceFactory, email, name, password);
+  },
+);
+
+Given(
+  'a registered user {string} with password {string} and name {string} exists',
+  async ({ scenarioKey, workspaceFactory }, email: string, password: string, name: string) => {
+    await ensureScenarioAccount(scenarioKey, workspaceFactory, email, name, password);
+  },
+);
+
+Given('{string} is signed in', async ({ scenarioKey }, email: string) => {
+  const state = scenarioState(scenarioKey);
+  const password = state.passwordsByEmail.get(email);
+  if (!password) throw new Error(`No password recorded for ${email}; register them first.`);
+  state.tokensByEmail.set(email, await loginToken(email, password));
+  state.activeEmail = email;
 });
 
-Given('the bootstrap admin is signed in', async () => {
-  tokensByEmail.set(
-    BOOTSTRAP_ADMIN_EMAIL,
-    await loginToken(BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD),
-  );
-  activeEmail = BOOTSTRAP_ADMIN_EMAIL;
+Given('the bootstrap admin is signed in', async ({ scenarioKey, workspaceFactory }) => {
+  const admin = await workspaceFactory.getAdminAccount();
+  const state = scenarioState(scenarioKey);
+  state.accountsByEmail.set(admin.email.toLowerCase(), admin);
+  state.tokensByEmail.set(admin.email, admin.token);
+  state.activeEmail = admin.email;
 });
 
-Given('{string} owns a team named {string}', async ({}, email: string, name: string) => {
-  if (!tokensByEmail.has(email)) {
-    const password = passwordsByEmail.get(email);
-    if (!password) {
-      throw new Error(`No password recorded for ${email}.`);
+Given('a team named {string} exists', async ({ scenarioKey, workspaceFactory }, name: string) => {
+  const team = await workspaceFactory.ensureExactTeam(name);
+  const state = scenarioState(scenarioKey);
+  state.teamsByName.set(name, team);
+  state.teamIdsByName.set(name, team.teamId);
+});
+
+Given(
+  '{string} belongs to the team {string}',
+  async ({ scenarioKey, workspaceFactory }, email: string, teamName: string) => {
+    const state = scenarioState(scenarioKey);
+    const account = state.accountsByEmail.get(email.toLowerCase());
+    if (!account) throw new Error(`No exact account recorded for ${email}.`);
+    const team = state.teamsByName.get(teamName) ?? await workspaceFactory.ensureExactTeam(teamName);
+    state.teamsByName.set(teamName, team);
+    state.teamIdsByName.set(teamName, team.teamId);
+    await workspaceFactory.ensureMembership(account, team);
+  },
+);
+
+Given(
+  'the following registered users belong to the team {string}:',
+  async (
+    { scenarioKey, workspaceFactory },
+    teamName: string,
+    dataTable: { hashes(): Array<{ email: string; name: string; password: string }> },
+  ) => {
+    const state = scenarioState(scenarioKey);
+    const team = state.teamsByName.get(teamName) ?? await workspaceFactory.ensureExactTeam(teamName);
+    state.teamsByName.set(teamName, team);
+    state.teamIdsByName.set(teamName, team.teamId);
+    for (const row of dataTable.hashes()) {
+      const account = await ensureScenarioAccount(
+        scenarioKey,
+        workspaceFactory,
+        row.email,
+        row.name,
+        row.password,
+      );
+      await workspaceFactory.ensureMembership(account, team);
     }
-    tokensByEmail.set(email, await loginToken(email, password));
+  },
+);
+
+Given('{string} owns a team named {string}', async ({ scenarioKey }, email: string, name: string) => {
+  const state = scenarioState(scenarioKey);
+  if (!state.tokensByEmail.has(email)) {
+    const password = state.passwordsByEmail.get(email);
+    if (!password) throw new Error(`No password recorded for ${email}.`);
+    state.tokensByEmail.set(email, await loginToken(email, password));
   }
-  await createTeamAs(email, name);
+  await createTeamAs(scenarioKey, email, name);
 });
 
-Given('{string} has been added to {string}', async ({}, email: string, team: string) => {
-  // Add directly via the admin API so the Given is independent of the invite
-  // flow (which has its own scenarios).
-  const teamId = await teamIdByName(team);
+Given('{string} has been added to {string}', async ({ scenarioKey }, email: string, team: string) => {
+  const teamId = await teamIdByName(scenarioKey, team);
   const userId = await userIdByEmail(email);
   const adminToken = await loginToken(BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD);
   const request = await ctx();
   try {
-    const res = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/members`, {
+    const response = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/members`, {
       headers: { Authorization: `Bearer ${adminToken}` },
       data: { user_id: userId, is_owner: false },
     });
-    expect([200, 201]).toContain(res.status());
+    expect([200, 201]).toContain(response.status());
   } finally {
     await request.dispose();
   }
@@ -312,108 +428,123 @@ Given('{string} has been added to {string}', async ({}, email: string, team: str
 
 Given(
   '{string} has invited {string} to {string}',
-  async ({}, email: string, inviteeEmail: string, team: string) => {
-    const status = await inviteAs(email, inviteeEmail, team);
+  async ({ scenarioKey }, email: string, inviteeEmail: string, team: string) => {
+    const state = scenarioState(scenarioKey);
+    const status = await inviteAs(scenarioKey, email, inviteeEmail, team);
     expect(status).toBe(201);
-    lastInvitationToken = await fetchInviteToken(inviteeEmail);
-    lastDeclineToken = await fetchDeclineToken(inviteeEmail);
+    state.lastInvitationToken = await fetchInviteToken(inviteeEmail);
+    state.lastDeclineToken = await fetchDeclineToken(inviteeEmail);
   },
 );
 
 // ── Whens ────────────────────────────────────────────────────────
 
-When('{string} creates a team named {string}', async ({}, email: string, name: string) => {
-  await createTeamAs(email, name);
-});
+When(
+  '{string} creates a team named {string}',
+  async ({ scenarioKey }, email: string, name: string) => {
+    await createTeamAs(scenarioKey, email, name);
+  },
+);
 
-When('the admin creates a team named {string}', async ({}, name: string) => {
-  await createTeamAs(BOOTSTRAP_ADMIN_EMAIL, name);
-});
-
-When('the admin renames {string} to {string}', async ({}, oldName: string, newName: string) => {
-  const teamId = await teamIdByName(oldName);
-  const request = await ctx();
-  try {
-    const res = await request.patch(`${BACKEND_URL}/registry/teams/${teamId}`, {
-      headers: authHeader(BOOTSTRAP_ADMIN_EMAIL),
-      data: { name: newName },
-    });
-    lastResponseStatus = res.status();
-    expect(res.status()).toBe(200);
-    teamIdsByName.delete(oldName);
-    teamIdsByName.set(newName, teamId);
-  } finally {
-    await request.dispose();
-  }
-});
-
-When('the admin deletes {string}', async ({}, name: string) => {
-  const teamId = await teamIdByName(name);
-  const request = await ctx();
-  try {
-    const res = await request.delete(`${BACKEND_URL}/registry/teams/${teamId}`, {
-      headers: authHeader(BOOTSTRAP_ADMIN_EMAIL),
-    });
-    lastResponseStatus = res.status();
-    expect(res.status()).toBe(204);
-  } finally {
-    await request.dispose();
-  }
-});
-
-When('{string} deletes {string}', async ({}, email: string, name: string) => {
-  const teamId = await teamIdByName(name);
-  const request = await ctx();
-  try {
-    const res = await request.delete(`${BACKEND_URL}/registry/teams/${teamId}`, {
-      headers: authHeader(email),
-    });
-    lastResponseStatus = res.status();
-    expect(res.status()).toBe(204);
-  } finally {
-    await request.dispose();
-  }
-});
-
-When('{string} views the members of {string}', async ({}, email: string, team: string) => {
-  // Materialize the list so the Then steps assert on a known good 200.
-  await membersOf(team, email);
+When('the admin creates a team named {string}', async ({ scenarioKey }, name: string) => {
+  await createTeamAs(scenarioKey, BOOTSTRAP_ADMIN_EMAIL, name);
 });
 
 When(
-  '{string} invites {string} to {string}',
-  async ({}, email: string, inviteeEmail: string, team: string) => {
-    const status = await inviteAs(email, inviteeEmail, team);
-    expect(status).toBe(201);
-    // Capture the token for later accept steps (when present).
+  'the admin renames {string} to {string}',
+  async ({ scenarioKey }, oldName: string, newName: string) => {
+    const state = scenarioState(scenarioKey);
+    const teamId = await teamIdByName(scenarioKey, oldName);
+    const request = await ctx();
     try {
-      lastInvitationToken = await fetchInviteToken(inviteeEmail);
-      lastDeclineToken = await fetchDeclineToken(inviteeEmail);
+      const response = await request.patch(`${BACKEND_URL}/registry/teams/${teamId}`, {
+        headers: authHeader(scenarioKey, BOOTSTRAP_ADMIN_EMAIL),
+        data: { name: newName },
+      });
+      state.lastResponseStatus = response.status();
+      expect(response.status()).toBe(200);
+      state.teamIdsByName.delete(oldName);
+      state.teamIdsByName.set(newName, teamId);
+    } finally {
+      await request.dispose();
+    }
+  },
+);
+
+When('the admin deletes {string}', async ({ scenarioKey }, name: string) => {
+  const state = scenarioState(scenarioKey);
+  const teamId = await teamIdByName(scenarioKey, name);
+  const request = await ctx();
+  try {
+    const response = await request.delete(`${BACKEND_URL}/registry/teams/${teamId}`, {
+      headers: authHeader(scenarioKey, BOOTSTRAP_ADMIN_EMAIL),
+    });
+    state.lastResponseStatus = response.status();
+    expect(response.status()).toBe(204);
+  } finally {
+    await request.dispose();
+  }
+});
+
+When(
+  '{string} deletes {string}',
+  async ({ scenarioKey }, email: string, name: string) => {
+    const state = scenarioState(scenarioKey);
+    const teamId = await teamIdByName(scenarioKey, name);
+    const request = await ctx();
+    try {
+      const response = await request.delete(`${BACKEND_URL}/registry/teams/${teamId}`, {
+        headers: authHeader(scenarioKey, email),
+      });
+      state.lastResponseStatus = response.status();
+      expect(response.status()).toBe(204);
+    } finally {
+      await request.dispose();
+    }
+  },
+);
+
+When(
+  '{string} views the members of {string}',
+  async ({ scenarioKey }, email: string, team: string) => {
+    await membersOf(scenarioKey, team, email);
+  },
+);
+
+When(
+  '{string} invites {string} to {string}',
+  async ({ scenarioKey }, email: string, inviteeEmail: string, team: string) => {
+    const state = scenarioState(scenarioKey);
+    expect(await inviteAs(scenarioKey, email, inviteeEmail, team)).toBe(201);
+    try {
+      state.lastInvitationToken = await fetchInviteToken(inviteeEmail);
+      state.lastDeclineToken = await fetchDeclineToken(inviteeEmail);
     } catch {
-      lastInvitationToken = null;
-      lastDeclineToken = null;
+      state.lastInvitationToken = undefined;
+      state.lastDeclineToken = undefined;
     }
   },
 );
 
 When(
   '{string} attempts to invite {string} to {string}',
-  async ({}, email: string, inviteeEmail: string, team: string) => {
-    await inviteAs(email, inviteeEmail, team);
+  async ({ scenarioKey }, email: string, inviteeEmail: string, team: string) => {
+    await inviteAs(scenarioKey, email, inviteeEmail, team);
   },
 );
 
-When('{string} accepts the invitation', async ({}, email: string) => {
-  if (!lastInvitationToken) {
-    throw new Error('No invitation token captured to accept.');
-  }
+When('{string} accepts the invitation', async ({ scenarioKey }, email: string) => {
+  const state = scenarioState(scenarioKey);
+  if (!state.lastInvitationToken) throw new Error('No invitation token captured to accept.');
+  const password = state.passwordsByEmail.get(email);
+  if (!password) throw new Error(`No password recorded for ${email}.`);
   const request = await ctx();
   try {
-    const res = await request.post(`${BACKEND_URL}/registry/teams/invitations/accept`, {
-      data: { token: lastInvitationToken, new_password: passwordsByEmail.get(email) },
+    const response = await request.post(`${BACKEND_URL}/registry/teams/invitations/accept`, {
+      data: { token: state.lastInvitationToken, new_password: password },
     });
-    lastResponseStatus = res.status();
-    expect(res.status()).toBe(200);
+    state.lastResponseStatus = response.status();
+    expect(response.status()).toBe(200);
   } finally {
     await request.dispose();
   }
@@ -421,51 +552,48 @@ When('{string} accepts the invitation', async ({}, email: string) => {
 
 When(
   '{string} accepts the invitation with password {string}',
-  async ({}, email: string, password: string) => {
-    if (!lastInvitationToken) {
-      lastInvitationToken = await fetchInviteToken(email);
-    }
+  async ({ scenarioKey }, email: string, password: string) => {
+    const state = scenarioState(scenarioKey);
+    state.lastInvitationToken ??= await fetchInviteToken(email);
     const request = await ctx();
     try {
-      const res = await request.post(`${BACKEND_URL}/registry/teams/invitations/accept`, {
-        data: { token: lastInvitationToken, new_password: password },
+      const response = await request.post(`${BACKEND_URL}/registry/teams/invitations/accept`, {
+        data: { token: state.lastInvitationToken, new_password: password },
       });
-      lastResponseStatus = res.status();
-      expect(res.status()).toBe(200);
-      passwordsByEmail.set(email, password);
+      state.lastResponseStatus = response.status();
+      expect(response.status()).toBe(200);
+      state.passwordsByEmail.set(email, password);
     } finally {
       await request.dispose();
     }
   },
 );
 
-When('{string} declines the invitation', async ({}, _email: string) => {
-  if (!lastDeclineToken) {
-    throw new Error('No decline token captured to decline.');
-  }
+When('{string} declines the invitation', async ({ scenarioKey }, _email: string) => {
+  const state = scenarioState(scenarioKey);
+  if (!state.lastDeclineToken) throw new Error('No decline token captured to decline.');
   const request = await ctx();
   try {
-    const res = await request.post(`${BACKEND_URL}/registry/teams/invitations/decline`, {
-      data: { token: lastDeclineToken },
+    const response = await request.post(`${BACKEND_URL}/registry/teams/invitations/decline`, {
+      data: { token: state.lastDeclineToken },
     });
-    lastResponseStatus = res.status();
-    expect(res.status()).toBe(200);
+    state.lastResponseStatus = response.status();
+    expect(response.status()).toBe(200);
   } finally {
     await request.dispose();
   }
 });
 
-When('the invitation expires', async () => {
-  if (!lastInvitationId) {
-    throw new Error('No invitation id captured to expire.');
-  }
+When('the invitation expires', async ({ scenarioKey }) => {
+  const state = scenarioState(scenarioKey);
+  if (!state.lastInvitationId) throw new Error('No invitation ID captured to expire.');
   const request = await ctx();
   try {
-    const res = await request.post(
-      `${BACKEND_URL}/registry/teams/invitations/${lastInvitationId}/test-expire`,
+    const response = await request.post(
+      `${BACKEND_URL}/registry/teams/invitations/${state.lastInvitationId}/test-expire`,
     );
-    lastResponseStatus = res.status();
-    expect(res.status()).toBe(200);
+    state.lastResponseStatus = response.status();
+    expect(response.status()).toBe(200);
   } finally {
     await request.dispose();
   }
@@ -473,18 +601,17 @@ When('the invitation expires', async () => {
 
 When(
   '{string} revokes the invitation for {string} to {string}',
-  async ({}, email: string, _inviteeEmail: string, _team: string) => {
-    if (!lastInvitationId) {
-      throw new Error('No invitation id captured to revoke.');
-    }
+  async ({ scenarioKey }, email: string, _inviteeEmail: string, _team: string) => {
+    const state = scenarioState(scenarioKey);
+    if (!state.lastInvitationId) throw new Error('No invitation ID captured to revoke.');
     const request = await ctx();
     try {
-      const res = await request.post(
-        `${BACKEND_URL}/registry/teams/invitations/${lastInvitationId}/revoke`,
-        { headers: authHeader(email) },
+      const response = await request.post(
+        `${BACKEND_URL}/registry/teams/invitations/${state.lastInvitationId}/revoke`,
+        { headers: authHeader(scenarioKey, email) },
       );
-      lastResponseStatus = res.status();
-      expect(res.status()).toBe(200);
+      state.lastResponseStatus = response.status();
+      expect(response.status()).toBe(200);
     } finally {
       await request.dispose();
     }
@@ -493,82 +620,93 @@ When(
 
 When(
   '{string} makes {string} an owner of {string}',
-  async ({}, email: string, targetEmail: string, team: string) => {
-    const teamId = await teamIdByName(team);
+  async ({ scenarioKey }, email: string, targetEmail: string, team: string) => {
+    const state = scenarioState(scenarioKey);
+    const teamId = await teamIdByName(scenarioKey, team);
     const targetId = await userIdByEmail(targetEmail);
     const request = await ctx();
     try {
-      const res = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/owners`, {
-        headers: authHeader(email),
+      const response = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/owners`, {
+        headers: authHeader(scenarioKey, email),
         data: { user_id: targetId, is_owner: true },
       });
-      lastResponseStatus = res.status();
-      expect(res.status()).toBe(200);
+      state.lastResponseStatus = response.status();
+      expect(response.status()).toBe(200);
     } finally {
       await request.dispose();
     }
   },
 );
 
-When('the admin adds {string} to {string}', async ({}, email: string, team: string) => {
-  const teamId = await teamIdByName(team);
+When('the admin adds {string} to {string}', async ({ scenarioKey }, email: string, team: string) => {
+  const state = scenarioState(scenarioKey);
+  const teamId = await teamIdByName(scenarioKey, team);
   const userId = await userIdByEmail(email);
   const request = await ctx();
   try {
-    const res = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/members`, {
-      headers: authHeader(BOOTSTRAP_ADMIN_EMAIL),
+    const response = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/members`, {
+      headers: authHeader(scenarioKey, BOOTSTRAP_ADMIN_EMAIL),
       data: { user_id: userId, is_owner: false },
     });
-    lastResponseStatus = res.status();
-    expect([200, 201]).toContain(res.status());
+    state.lastResponseStatus = response.status();
+    expect([200, 201]).toContain(response.status());
   } finally {
     await request.dispose();
   }
 });
 
-When('the admin makes {string} an owner of {string}', async ({}, email: string, team: string) => {
-  const teamId = await teamIdByName(team);
-  const userId = await userIdByEmail(email);
-  const request = await ctx();
-  try {
-    const res = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/owners`, {
-      headers: authHeader(BOOTSTRAP_ADMIN_EMAIL),
-      data: { user_id: userId, is_owner: true },
-    });
-    lastResponseStatus = res.status();
-    expect(res.status()).toBe(200);
-  } finally {
-    await request.dispose();
-  }
-});
+When(
+  'the admin makes {string} an owner of {string}',
+  async ({ scenarioKey }, email: string, team: string) => {
+    const state = scenarioState(scenarioKey);
+    const teamId = await teamIdByName(scenarioKey, team);
+    const userId = await userIdByEmail(email);
+    const request = await ctx();
+    try {
+      const response = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/owners`, {
+        headers: authHeader(scenarioKey, BOOTSTRAP_ADMIN_EMAIL),
+        data: { user_id: userId, is_owner: true },
+      });
+      state.lastResponseStatus = response.status();
+      expect(response.status()).toBe(200);
+    } finally {
+      await request.dispose();
+    }
+  },
+);
 
-When('the admin makes {string} a non-owner of {string}', async ({}, email: string, team: string) => {
-  const teamId = await teamIdByName(team);
-  const userId = await userIdByEmail(email);
-  const request = await ctx();
-  try {
-    const res = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/owners`, {
-      headers: authHeader(BOOTSTRAP_ADMIN_EMAIL),
-      data: { user_id: userId, is_owner: false },
-    });
-    lastResponseStatus = res.status();
-    expect(res.status()).toBe(200);
-  } finally {
-    await request.dispose();
-  }
-});
+When(
+  'the admin makes {string} a non-owner of {string}',
+  async ({ scenarioKey }, email: string, team: string) => {
+    const state = scenarioState(scenarioKey);
+    const teamId = await teamIdByName(scenarioKey, team);
+    const userId = await userIdByEmail(email);
+    const request = await ctx();
+    try {
+      const response = await request.post(`${BACKEND_URL}/registry/teams/${teamId}/owners`, {
+        headers: authHeader(scenarioKey, BOOTSTRAP_ADMIN_EMAIL),
+        data: { user_id: userId, is_owner: false },
+      });
+      state.lastResponseStatus = response.status();
+      expect(response.status()).toBe(200);
+    } finally {
+      await request.dispose();
+    }
+  },
+);
 
-When('the admin removes {string} from {string}', async ({}, email: string, team: string) => {
-  const teamId = await teamIdByName(team);
+When('the admin removes {string} from {string}', async ({ scenarioKey }, email: string, team: string) => {
+  const state = scenarioState(scenarioKey);
+  const teamId = await teamIdByName(scenarioKey, team);
   const userId = await userIdByEmail(email);
   const request = await ctx();
   try {
-    const res = await request.delete(
+    const response = await request.delete(
       `${BACKEND_URL}/registry/teams/${teamId}/members/${userId}`,
-      { headers: authHeader(BOOTSTRAP_ADMIN_EMAIL) },
+      { headers: authHeader(scenarioKey, BOOTSTRAP_ADMIN_EMAIL) },
     );
-    lastResponseStatus = res.status();
-    expect(res.status()).toBe(204);
+    state.lastResponseStatus = response.status();
+    expect(response.status()).toBe(204);
   } finally {
     await request.dispose();
   }
@@ -576,10 +714,10 @@ When('the admin removes {string} from {string}', async ({}, email: string, team:
 
 // ── Thens ────────────────────────────────────────────────────────
 
-Then('the team {string} exists in the registry', async ({}, name: string) => {
+Then('the team {string} exists in the registry', async ({ scenarioKey }, name: string) => {
   await expect.poll(async () => {
     try {
-      await teamIdByName(name);
+      await teamIdByName(scenarioKey, name);
       return true;
     } catch {
       return false;
@@ -591,65 +729,79 @@ Then('the team {string} does not exist in the registry', async ({}, name: string
   const adminToken = await loginToken(BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD);
   const request = await ctx();
   try {
-    const res = await request.get(`${BACKEND_URL}/registry/teams`, {
+    const response = await request.get(`${BACKEND_URL}/registry/teams`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
-    const teams = (await res.json()) as Array<{ name: string }>;
-    expect(teams.some((t) => t.name === name)).toBe(false);
+    expect(response.status()).toBe(200);
+    const teams = (await response.json()) as Array<{ name: string }>;
+    expect(teams.some((team) => team.name === name)).toBe(false);
   } finally {
     await request.dispose();
   }
 });
 
-Then('{string} is an owner of {string}', async ({}, email: string, team: string) => {
-  expect(await ownerCheck(team, email)).toBe(true);
+Then('{string} is an owner of {string}', async ({ scenarioKey }, email: string, team: string) => {
+  expect(await ownerCheck(scenarioKey, team, email)).toBe(true);
 });
 
-Then('{string} is a member of {string}', async ({}, email: string, team: string) => {
-  expect(await isMember(team, email)).toBe(true);
+Then('{string} is a member of {string}', async ({ scenarioKey }, email: string, team: string) => {
+  expect(await isMember(scenarioKey, team, email)).toBe(true);
 });
 
-Then('{string} is not a member of {string}', async ({}, email: string, team: string) => {
-  expect(await isMember(team, email)).toBe(false);
+Then('{string} is not a member of {string}', async ({ scenarioKey }, email: string, team: string) => {
+  expect(await isMember(scenarioKey, team, email)).toBe(false);
 });
 
 Then(
-  'the members list includes {string} as an owner',
-  async ({}, email: string) => {
-    expect(activeEmail).not.toBeNull();
-    // Re-derive the team from the last viewed team via owner/member helper.
-    // We resolve through the admin view to keep the assertion robust.
-    const teamName = [...teamIdsByName.keys()].slice(-1)[0];
-    expect(teamName).toBeTruthy();
-    expect(await ownerCheck(teamName as string, email)).toBe(true);
+  'the exact membership API response returned to {string} includes {string} as an owner',
+  async ({ scenarioKey }, requestedBy: string, email: string) => {
+    const state = scenarioState(scenarioKey);
+    const captured = state.membershipResponse;
+    if (!captured) throw new Error('No membership API response was captured.');
+    expect(captured.requestedBy).toBe(requestedBy);
+    const account = state.accountsByEmail.get(email.toLowerCase());
+    if (!account) throw new Error(`No exact account recorded for ${email}.`);
+    expect(
+      captured.members.some(
+        (member) => member.user_id === account.userId && member.is_owner,
+      ),
+    ).toBe(true);
   },
 );
 
 Then(
-  'the members list includes {string} as a non-owner',
-  async ({}, email: string) => {
-    const teamName = [...teamIdsByName.keys()].slice(-1)[0];
-    expect(teamName).toBeTruthy();
-    expect(await isMember(teamName as string, email)).toBe(true);
-    expect(await ownerCheck(teamName as string, email)).toBe(false);
+  'that same membership API response includes {string} as a non-owner',
+  async ({ scenarioKey }, email: string) => {
+    const state = scenarioState(scenarioKey);
+    const captured = state.membershipResponse;
+    if (!captured) throw new Error('No membership API response was captured.');
+    const account = state.accountsByEmail.get(email.toLowerCase());
+    if (!account) throw new Error(`No exact account recorded for ${email}.`);
+    expect(
+      captured.members.some(
+        (member) => member.user_id === account.userId && !member.is_owner,
+      ),
+    ).toBe(true);
   },
 );
 
 Then(
   'a pending invitation to {string} exists for {string}',
-  async ({}, team: string, inviteeEmail: string) => {
-    const teamId = await teamIdByName(team);
+  async ({ scenarioKey }, team: string, inviteeEmail: string) => {
+    const teamId = await teamIdByName(scenarioKey, team);
     const adminToken = await loginToken(BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD);
     const request = await ctx();
     try {
-      const res = await request.get(
+      const response = await request.get(
         `${BACKEND_URL}/registry/teams/${teamId}/invitations`,
         { headers: { Authorization: `Bearer ${adminToken}` } },
       );
-      const invites = (await res.json()) as Array<{ email: string; status: string }>;
+      expect(response.status()).toBe(200);
+      const invitations = (await response.json()) as Array<{ email: string; status: string }>;
       expect(
-        invites.some(
-          (i) => i.email.toLowerCase() === inviteeEmail.toLowerCase() && i.status === 'pending',
+        invitations.some(
+          (invitation) => invitation.email.toLowerCase() === inviteeEmail.toLowerCase()
+            && invitation.status === 'pending',
         ),
       ).toBe(true);
     } finally {
@@ -658,26 +810,32 @@ Then(
   },
 );
 
-Then('no account exists for {string}', async ({}, email: string) => {
+Then('no account exists for {string}', async ({ workspaceFactory }, email: string) => {
+  const admin = await workspaceFactory.getAdminAccount();
   const request = await ctx();
   try {
-    const res = await request.get(
+    const response = await request.get(
       `${BACKEND_URL}/auth/test-inspect-credential?email=${encodeURIComponent(email)}`,
+      { headers: { Authorization: `Bearer ${admin.token}` } },
     );
-    const body = (await res.json()) as { password_hash: string | null };
+    expect(response.status()).toBe(200);
+    const body = (await response.json()) as { password_hash: string | null };
     expect(body.password_hash).toBeNull();
   } finally {
     await request.dispose();
   }
 });
 
-Then('an account exists for {string}', async ({}, email: string) => {
+Then('an account exists for {string}', async ({ workspaceFactory }, email: string) => {
+  const admin = await workspaceFactory.getAdminAccount();
   const request = await ctx();
   try {
-    const res = await request.get(
+    const response = await request.get(
       `${BACKEND_URL}/auth/test-inspect-credential?email=${encodeURIComponent(email)}`,
+      { headers: { Authorization: `Bearer ${admin.token}` } },
     );
-    const body = (await res.json()) as { password_hash: string | null };
+    expect(response.status()).toBe(200);
+    const body = (await response.json()) as { password_hash: string | null };
     expect(body.password_hash).not.toBeNull();
   } finally {
     await request.dispose();
@@ -685,31 +843,28 @@ Then('an account exists for {string}', async ({}, email: string) => {
 });
 
 Then('{string} can log in with password {string}', async ({}, email: string, password: string) => {
-  const token = await loginToken(email, password);
-  expect(token.length).toBeGreaterThan(0);
+  expect((await loginToken(email, password)).length).toBeGreaterThan(0);
 });
 
-Then('the action is not permitted', async () => {
-  expect(lastResponseStatus).toBe(403);
+Then('the action is not permitted', async ({ scenarioKey }) => {
+  expect(scenarioState(scenarioKey).lastResponseStatus).toBe(403);
 });
 
-Then('{string} has no owners', async ({}, team: string) => {
-  const members = await adminMembers(team);
+Then('{string} has no owners', async ({ scenarioKey }, team: string) => {
+  const members = await adminMembers(scenarioKey, team);
   expect(members).not.toBeNull();
-  expect((members || []).some((member) => member.is_owner)).toBe(false);
+  expect((members ?? []).some((member) => member.is_owner)).toBe(false);
 });
 
-Then('the invitation can no longer be accepted', async () => {
-  if (!lastInvitationToken) {
-    throw new Error('No invitation token captured.');
-  }
+Then('the invitation can no longer be accepted', async ({ scenarioKey }) => {
+  const token = scenarioState(scenarioKey).lastInvitationToken;
+  if (!token) throw new Error('No invitation token captured.');
   const request = await ctx();
   try {
-    const res = await request.post(`${BACKEND_URL}/registry/teams/invitations/accept`, {
-      data: { token: lastInvitationToken, new_password: 'irrelevant-pass-9' },
+    const response = await request.post(`${BACKEND_URL}/registry/teams/invitations/accept`, {
+      data: { token, new_password: 'irrelevant-pass-9' },
     });
-    // A terminal invitation yields a 409 conflict (no longer actionable).
-    expect(res.status()).toBe(409);
+    expect(response.status()).toBe(409);
   } finally {
     await request.dispose();
   }

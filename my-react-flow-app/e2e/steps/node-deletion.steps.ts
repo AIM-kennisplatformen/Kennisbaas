@@ -1,6 +1,10 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { When, Then } from '../fixtures/test';
 import { getYjsEntityByLabel, waitForYjsEntityByLabel, waitForYjsReady } from '../support/yjs-helpers';
+import {
+  flushKnowledgebaseDocument,
+  resolveHocuspocusServiceToken,
+} from '../support/api-helpers';
 
 /**
  * Step definitions for node deletion (issues #32 and #35).
@@ -13,39 +17,62 @@ import { getYjsEntityByLabel, waitForYjsEntityByLabel, waitForYjsReady } from '.
 
 const POLL = { timeout: 15_000 } as const;
 
+async function deletionTargetIds(page: Page): Promise<string[]> {
+  const selectedIds = await page.locator('.react-flow__node.selected').evaluateAll((nodes) =>
+    nodes
+      .map((node) => node.getAttribute('data-id'))
+      .filter((id): id is string => Boolean(id)),
+  );
+  if (selectedIds.length > 0) return selectedIds;
+
+  const focusedId = await page.getByTestId('detail-panel').getAttribute('data-node-id').catch(() => null);
+  if (focusedId) return [focusedId];
+  throw new Error('Backspace has no selected or focused concept to delete');
+}
+
+async function waitForDeletion(page: Page, ids: string[]): Promise<void> {
+  await page.waitForFunction(
+    (deletedIds) => {
+      // @ts-expect-error window.ydoc is exposed by the application.
+      const entities = window.ydoc?.getMap('entities');
+      return Boolean(entities) && deletedIds.every((id) => !entities.has(id));
+    },
+    ids,
+    POLL,
+  );
+}
+
 When('I select the node titled {string}', async ({ graphPage, page }, title: string) => {
-  // Ensure the entity is actually present in Y.js before acting, so a cold,
-  // freshly-seeded room cannot race the delete (deleting before initial sync
-  // settles can be undone by the server seed).
   await waitForYjsEntityByLabel(page, title, 15_000);
-  await graphPage.clickNodeByTitle(title);
-  // React Flow tags the selected node with a `.selected` class. Wait for it so
-  // the Backspace/Delete key has a target.
+  await graphPage.clickNodeByLabel(title);
   await expect
     .poll(async () => {
-      const cls = await graphPage
-        .getNodeByTitle(title)
+      const cls = await graphPage.getNodeByLabel(title)
         .first()
         .getAttribute('class')
         .catch(() => '');
       return (cls ?? '').includes('selected');
     }, POLL)
     .toBe(true);
-  // Let the delayed CCN activation (~250ms) and any viewport animation settle
-  // before Backspace, so the key fires from a stable state instead of racing
-  // the selection timer.
   await graphPage.waitForViewportStable();
 });
-
-When('I press Backspace and confirm the deletion', async ({ page }) => {
+When('I press Backspace and confirm the deletion', async ({ graphPage, page }) => {
+  const targetIds = await deletionTargetIds(page);
   await page.keyboard.press('Backspace');
   const dialog = page.getByTestId('delete-confirm-dialog');
   await expect(dialog).toBeVisible();
   await page.getByTestId('delete-confirm-button').click();
   await expect(dialog).toBeHidden();
+  await waitForDeletion(page, targetIds);
+  await flushKnowledgebaseDocument(
+    process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235',
+    graphPage.kbSlug,
+    resolveHocuspocusServiceToken(),
+  );
 });
 
 When('I press Backspace twice and confirm the deletion', async ({ page }) => {
+  const targetIds = await deletionTargetIds(page);
   await page.keyboard.press('Backspace');
   const dialog = page.getByTestId('delete-confirm-dialog');
   await expect(dialog).toBeVisible();
@@ -55,6 +82,7 @@ When('I press Backspace twice and confirm the deletion', async ({ page }) => {
   await expect(dialog).toHaveCount(1);
   await page.getByTestId('delete-confirm-button').click();
   await expect(dialog).toBeHidden();
+  await waitForDeletion(page, targetIds);
 });
 
 When('I press Backspace and cancel the deletion', async ({ page }) => {
@@ -66,6 +94,7 @@ When('I press Backspace and cancel the deletion', async ({ page }) => {
 });
 
 When('I press Backspace, enable "don\'t ask again", and confirm', async ({ page }) => {
+  const targetIds = await deletionTargetIds(page);
   await page.keyboard.press('Backspace');
   const dialog = page.getByTestId('delete-confirm-dialog');
   await expect(dialog).toBeVisible();
@@ -74,6 +103,7 @@ When('I press Backspace, enable "don\'t ask again", and confirm', async ({ page 
   await expect(checkbox).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('delete-confirm-button').click();
   await expect(dialog).toBeHidden();
+  await waitForDeletion(page, targetIds);
 });
 
 // Bare Backspace with no dialog interaction — used after the user has opted out

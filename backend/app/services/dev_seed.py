@@ -17,13 +17,27 @@ real deployment.
 from __future__ import annotations
 
 import logging
-
+from contextlib import contextmanager
+from threading import RLock
+from typing import Iterator
 from app.models.registry import require_schema_definition
 from app.services.knowledgebase import KnowledgebaseError, knowledgebase_service
 from app.services.team_membership import team_membership_service
 from app.services.user_registry import user_registry_service
 
 logger = logging.getLogger(__name__)
+
+_demo_seed_lock = RLock()
+_demo_seed_ready = False
+
+
+@contextmanager
+def demo_seed_reset_guard() -> Iterator[None]:
+    """Exclude dev reconciliation while the test registry is being reset."""
+    global _demo_seed_ready
+    with _demo_seed_lock:
+        _demo_seed_ready = False
+        yield
 
 DEMAND_SUBSET_VALUES = require_schema_definition("demand").default_graph_subset_values
 
@@ -50,12 +64,22 @@ DEMO_KNOWLEDGEBASES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 
 
 def ensure_demo_teams_and_knowledgebases() -> None:
-    """Idempotently seed demo teams, memberships, KBs and assignments.
+    """Idempotently seed the complete demo workspace once per registry generation."""
+    global _demo_seed_ready
+    with _demo_seed_lock:
+        if _demo_seed_ready:
+            return
+        _ensure_demo_teams_and_knowledgebases()
+        team_names = {team.name for team in team_membership_service.list_teams()}
+        knowledgebase_names = {kb.name for kb in knowledgebase_service.list_kbs()}
+        _demo_seed_ready = (
+            all(name in team_names for name, _ in DEMO_TEAMS)
+            and all(name in knowledgebase_names for name, _, _ in DEMO_KNOWLEDGEBASES)
+        )
 
-    Ordering matters: users → teams (+ memberships) → knowledgebases → team↔KB
-    assignments. Any per-item failure is logged and skipped so a partial TypeDB
-    hiccup never aborts the whole seed.
-    """
+
+def _ensure_demo_teams_and_knowledgebases() -> None:
+    """Perform one reconciliation while the caller holds ``_demo_seed_lock``."""
 
     # Users first (so memberships have someone to attach to).
     user_registry_service.ensure_demo_users()

@@ -1,9 +1,8 @@
 """Teams / membership / invitation API (issue #43).
 
-Mounted at ``/registry/teams`` — a *different* prefix from the legacy slug-based
-``/teams/{slug}/...`` graph/document path (which belongs to #44) so the two
-never collide. Every endpoint requires an authenticated user (issue #82 token);
-team-owner rights and the global admin flag gate the privileged operations.
+Mounted at ``/registry/teams``. Every endpoint requires an authenticated account;
+team-owner rights and the global admin flag gate privileged operations.
+
 
 Permission model:
   * Any logged-in user can create a team and becomes its owner (AC-1).

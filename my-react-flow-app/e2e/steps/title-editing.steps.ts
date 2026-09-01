@@ -1,8 +1,9 @@
 import { expect, Page } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
+import { flushKnowledgebaseDocument, resolveHocuspocusServiceToken } from '../support/api-helpers';
 import {
   getYjsEntityByLabel,
-  getYjsEntityPositionByTitle,
+  getYjsEntityPositionByLabel,
   waitForYjsConnection,
   waitForYjsEntities,
   waitForYjsEntityByLabel,
@@ -23,56 +24,26 @@ const RENAME_INPUT = 'input[aria-label^="Rename "]';
 const PANEL_TITLE_INPUT = 'input[aria-label="Edit concept title"]';
 const HOCUSPOCUS_HEALTH_URL = process.env.HOCUSPOCUS_HEALTH_URL || 'http://localhost:1235';
 
-// Per-scenario viewport snapshot for the "no drag/pan" assertion.
-let noteViewportTransform: string | null = null;
-// Per-scenario, per-title Y.js position snapshot for the "node did not
-// move" assertion. Keyed by title so the step pair stays self-contained even
-// if a future scenario notes more than one node's position.
-const notedNodePositions = new Map<string, { x: number; y: number }>();
+type TitleEditingState = {
+  viewportTransform?: string | null;
+  nodePositions: Map<string, { x: number; y: number }>;
+};
+
+const titleEditingStates = new WeakMap<object, TitleEditingState>();
+
+function getTitleEditingState(scenarioKey: object): TitleEditingState {
+  let state = titleEditingStates.get(scenarioKey);
+  if (!state) {
+    state = { nodePositions: new Map() };
+    titleEditingStates.set(scenarioKey, state);
+  }
+  return state;
+}
 
 function detailPanel(page: Page) {
   return page.getByTestId('detail-panel');
 }
 
-/**
- * Force-persist the Hocuspocus in-memory Y.Doc for the current single-user
- * `graphPage` session before a reload (Kennisbaas #100 "survives reload"
- * scenario). `onStoreDocument` is debounced (100–500ms, see
- * hocuspocus-server/src/index.js), so the rename committed just before this
- * step is not guaranteed to have reached TypeDB yet. Reloading tears down
- * the WebSocket connection; if the write hadn't landed, the next connection
- * re-fetches the stale pre-rename graph. Flushing first — via the same
- * `/flush/:documentName` endpoint and isolation-conflict retry pattern used
- * for issue #101's reload-persistence scenarios in layout-controls.steps.ts —
- * makes "survives a reload" deterministic. This is a self-contained copy
- * scoped to this file's `graphPage`-based scenarios (not the named
- * multi-session `userSessions` pattern used elsewhere).
- */
-async function flushKnowledgebaseDocument(kbSlug: string): Promise<void> {
-  const docName = `kb-${kbSlug}`;
-  const flushUrl = `${HOCUSPOCUS_HEALTH_URL}/flush/${encodeURIComponent(docName)}`;
-  const maxAttempts = 3;
-
-  let lastError: Error | null = null;
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    const response = await fetch(flushUrl, { method: 'POST' });
-    if (response.ok) {
-      return;
-    }
-
-    const body = await response.text().catch(() => '');
-    lastError = new Error(`Flush failed for ${docName}: ${response.status} ${body}`);
-
-    const isConcurrentCommitConflict = /isolation conflict|concurrent commit|Transaction timeout/i.test(body);
-    if (!isConcurrentCommitConflict || attempt === maxAttempts) {
-      throw lastError;
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
-  }
-
-  throw lastError ?? new Error(`Flush failed for ${docName}: unknown error`);
-}
 
 // ─────────────────────────────────────────────────
 // Given steps
@@ -81,11 +52,11 @@ async function flushKnowledgebaseDocument(kbSlug: string): Promise<void> {
 Given(
   'two clients are connected to the same shared knowledgebase for title editing',
   async ({ createUserSession }) => {
-    const sessionA = await createUserSession('Alice', 'shared-title-editing');
+    const sessionA = await createUserSession('Alice', { kbKey: 'shared-title-editing' });
     await waitForYjsConnection(sessionA.page, 15000);
     await waitForYjsEntities(sessionA.page, 1, 15000);
 
-    const sessionB = await createUserSession('Bob', 'shared-title-editing');
+    const sessionB = await createUserSession('Bob', { kbKey: 'shared-title-editing' });
     await waitForYjsConnection(sessionB.page, 15000);
     await waitForYjsEntities(sessionB.page, 1, 15000);
   },
@@ -96,7 +67,7 @@ Given(
 // ─────────────────────────────────────────────────
 
 When('I right-click the node titled {string}', async ({ graphPage }, title: string) => {
-  const node = graphPage.getNodeByTitle(title).first();
+  const node = graphPage.getNodeByLabel(title).first();
   await node.waitFor({ state: 'visible' });
   await node.click({ button: 'right' });
 });
@@ -131,20 +102,24 @@ When('I click on empty canvas', async ({ graphPage }) => {
 });
 
 When('the knowledgebase document is flushed to the backend', async ({ graphPage }) => {
-  await flushKnowledgebaseDocument(graphPage.kbSlug);
+  await flushKnowledgebaseDocument(
+    HOCUSPOCUS_HEALTH_URL,
+    graphPage.kbSlug,
+    resolveHocuspocusServiceToken(),
+  );
 });
 
-When('I note the current viewport', async ({ page }) => {
-  noteViewportTransform = await page
+When('I note the current viewport', async ({ page, scenarioKey }) => {
+  getTitleEditingState(scenarioKey).viewportTransform = await page
     .locator('.react-flow__viewport')
     .evaluate((el) => (el as HTMLElement).style.transform)
     .catch(() => null);
 });
 
-When('I note the position of node {string}', async ({ page }, title: string) => {
-  const position = await getYjsEntityPositionByTitle(page, title);
+When('I note the position of node {string}', async ({ page, scenarioKey }, title: string) => {
+  const position = await getYjsEntityPositionByLabel(page, title);
   if (!position) throw new Error(`Y.js entity for "${title}" has no position to note`);
-  notedNodePositions.set(title, position);
+  getTitleEditingState(scenarioKey).nodePositions.set(title, position);
 });
 
 When('I select text in the rename input by dragging', async ({ page }) => {
@@ -206,7 +181,7 @@ When('{string} double-clicks the node titled {string}', async ({ userSessions },
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
   await waitForYjsEntityByLabel(session.page, title, 15000);
-  const node = session.graphPage.getNodeByTitle(title).first();
+  const node = session.graphPage.getNodeByLabel(title).first();
   await node.waitFor({ state: 'visible' });
   await node.dblclick();
 });
@@ -249,18 +224,22 @@ Then('the rename input text should be fully selected', async ({ page }) => {
   expect(selection.length).toBeGreaterThan(0);
 });
 
-Then('the viewport should not have changed', async ({ page }) => {
+Then('the viewport should not have changed', async ({ page, scenarioKey }) => {
+  const state = getTitleEditingState(scenarioKey);
+  if (!('viewportTransform' in state)) {
+    throw new Error('No viewport was recorded. Use "I note the current viewport" first.');
+  }
   const current = await page
     .locator('.react-flow__viewport')
     .evaluate((el) => (el as HTMLElement).style.transform)
     .catch(() => null);
-  expect(current).toBe(noteViewportTransform);
+  expect(current).toBe(state.viewportTransform);
 });
 
-Then('node {string} should not have moved', async ({ page }, title: string) => {
-  const noted = notedNodePositions.get(title);
+Then('node {string} should not have moved', async ({ page, scenarioKey }, title: string) => {
+  const noted = getTitleEditingState(scenarioKey).nodePositions.get(title);
   if (!noted) throw new Error(`No noted position found for "${title}". Use "I note the position of node" first.`);
-  const current = await getYjsEntityPositionByTitle(page, title);
+  const current = await getYjsEntityPositionByLabel(page, title);
   expect(current, `Y.js entity for "${title}" not found`).toBeTruthy();
   expect(current!.x, `Node "${title}" x position changed`).toBeCloseTo(noted.x, 0);
   expect(current!.y, `Node "${title}" y position changed`).toBeCloseTo(noted.y, 0);
@@ -301,6 +280,6 @@ Then(
   async ({ userSessions }, userName: string, title: string) => {
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
-    await expect(session.graphPage.getNodeByTitle(title).first()).toBeVisible();
+    await expect(session.graphPage.getNodeByLabel(title).first()).toBeVisible();
   },
 );

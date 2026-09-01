@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from app.config import get_settings
-from app.services.dev_seed import ensure_demo_teams_and_knowledgebases
+from app.services.dev_seed import demo_seed_reset_guard, ensure_demo_teams_and_knowledgebases
 from app.services.email import EmailDeliveryError, email_service
 from app.services.knowledgebase import knowledgebase_service
 from app.services.team_membership import team_membership_service
@@ -28,7 +28,7 @@ from app.utils.auth import (
     decode_password_reset_token,
     normalize_team_slug,
 )
-from app.utils.deps import get_current_user
+from app.utils.deps import get_current_user, require_admin
 
 
 logger = logging.getLogger(__name__)
@@ -310,9 +310,8 @@ class VerifyRequest(BaseModel):
 
 class VerifyResponse(BaseModel):
     username: str
-    team_slug: str
     schema_name: str
-    kb_slug: str | None = None
+    kb_slug: str
     team_id: str | None = None
     is_admin_context: bool = False
 
@@ -519,12 +518,7 @@ def _verify_kb_token(payload: VerifyRequest) -> VerifyResponse:
             )
 
     return VerifyResponse(
-        # ``team_slug`` echoes the KB slug purely for backward compatibility
-        # with the legacy verify response shape (Hocuspocus keys the room by
-        # this field). The KB slug is also surfaced explicitly as ``kb_slug``;
-        # new consumers should read that instead.
         username=str(claims["name"]) or str(claims["email"]),
-        team_slug=kb_slug,
         schema_name=str(claims["schema_name"]),
         kb_slug=kb_slug,
         team_id=claims["team_id"],  # type: ignore[arg-type]
@@ -557,12 +551,12 @@ async def verify(payload: VerifyRequest) -> VerifyResponse:
 
 
 @router.post("/test-reset")
-async def test_reset():
+async def test_reset(_admin: UserRecord = Depends(require_admin)):
     """Reset the registry and test-created KB databases.
 
-    Guarded by ``Settings.allow_test_reset`` — returns 404 unless explicitly
-    enabled (only the E2E stack sets ``ALLOW_TEST_RESET=true``). Never enable in
-    production.
+    Guarded by ``Settings.allow_test_reset`` and administrator authentication.
+    Collaboration rooms must unload successfully before any registry or TypeDB
+    mutation begins; otherwise the reset fails closed with 503.
     """
 
     settings = get_settings()
@@ -585,17 +579,25 @@ async def test_reset():
                     "Authorization": f"Bearer {settings.hocuspocus_service_token}"
                 },
             )
-            with urllib.request.urlopen(request, timeout=5) as response:  # noqa: S310
+            with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
                 response.read()
-        except (urllib.error.URLError, OSError, ValueError):
-            pass
-        team_membership_service.mark_registry_stale()
-        knowledgebase_service.mark_registry_stale()
-        user_registry_service.reset_to_bootstrap_admin()
-        typedb_service.drop_databases_with_prefix_except(
-            settings.typedb_database_prefix,
-            {settings.registry_database_name},
-        )
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            logger.warning("Registry reset aborted because collaboration unload failed: %s", type(exc).__name__)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "Collaboration rooms could not be unloaded; registry reset "
+                    "was not started."
+                ),
+            ) from exc
+        with demo_seed_reset_guard():
+            team_membership_service.mark_registry_stale()
+            knowledgebase_service.mark_registry_stale()
+            user_registry_service.reset_to_bootstrap_admin()
+            typedb_service.drop_databases_with_prefix_except(
+                settings.typedb_database_prefix,
+                {settings.registry_database_name},
+            )
         return {"reset": True}
 
     return await run_in_threadpool(_reset)
@@ -607,7 +609,10 @@ class InspectCredentialResponse(BaseModel):
 
 
 @router.get("/test-inspect-credential", response_model=InspectCredentialResponse)
-async def test_inspect_credential(email: str) -> InspectCredentialResponse:
+async def test_inspect_credential(
+    email: str,
+    _admin: UserRecord = Depends(require_admin),
+) -> InspectCredentialResponse:
     """Return the RAW stored password hash for an email (E2E only).
 
     Lets the test suite assert the stored credential is a salted bcrypt hash and
@@ -653,26 +658,20 @@ def _require_dev_login() -> None:
     if not get_settings().allow_dev_login:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
-
 @router.get("/dev-users", response_model=list[DevUserResponse])
-async def dev_users() -> list[DevUserResponse]:
-    """List every user in the registry for the dev-only login select.
+async def dev_users(reconcile: bool = False) -> list[DevUserResponse]:
+    """List users for the dev-only login selector.
 
-    Provisions a few non-admin demo users first so the select is useful on a
-    fresh registry. Guarded by ``Settings.allow_dev_login`` (404 otherwise).
-    Never exposes password hashes.
+    Seeded-workspace tests may explicitly request reconciliation after a test
+    reset. Ordinary login-page reads must remain side-effect free so an exact
+    test account is not silently added to demo teams.
     """
 
     _require_dev_login()
 
     def _list() -> list[DevUserResponse]:
-        records = user_registry_service.list_users()
-        # Startup normally provisions the demo workspace. Retain a fallback
-        # for a backend started while TypeDB was cold, but do not repopulate an
-        # intentionally reset E2E registry that already contains test users.
-        if len(records) <= 1:
+        if reconcile:
             ensure_demo_teams_and_knowledgebases()
-            records = user_registry_service.list_users()
         return [
             DevUserResponse(
                 user_id=record.user_id,
@@ -680,7 +679,7 @@ async def dev_users() -> list[DevUserResponse]:
                 name=record.name,
                 is_admin=record.is_admin,
             )
-            for record in records
+            for record in user_registry_service.list_users()
         ]
 
     return await run_in_threadpool(_list)

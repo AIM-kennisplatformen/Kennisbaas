@@ -1,48 +1,56 @@
 import { test as base, createBdd } from 'playwright-bdd';
-import { BrowserContext, Page, Browser, chromium } from '@playwright/test';
+import { BrowserContext, Page, Browser, chromium, TestInfo } from '@playwright/test';
+
 import { GraphPage } from './graph-page';
 import { logError, logInfo, logWarn, shouldForwardBrowserConsole } from '../support/logging';
-import { TestWorkspaceFactory } from '../support/test-workspace';
+import type { StructuredGraphPayload } from '../support/api-helpers';
+import { TestWorkspaceFactory, WorkspaceEntry } from '../support/test-workspace';
 
-/**
- * User session for collaboration testing.
- * Each user has their own browser context and page.
- * In DEMO mode, each user also has their own browser instance for window positioning.
- */
+export interface CreateUserSessionOptions {
+  kbKey?: string;
+  teamKey?: string;
+  schemaName?: string;
+  existing?: {
+    email: string;
+    knowledgebaseName: string;
+    teamName: string;
+  };
+  viaUi?: boolean;
+  replaceExisting?: boolean;
+}
+
+/** An isolated browser session for one named scenario user. */
 export interface UserSession {
-  browser?: Browser; // Only set in DEMO mode (separate browser per user)
+  browser?: Browser;
   context: BrowserContext;
   page: Page;
   graphPage: GraphPage;
   kbSlug: string;
   kbId: string;
+  kbName: string;
   teamId: string;
   teamName: string;
   userToken: string;
   kbToken: string;
+  logicalKbKey: string;
+  logicalTeamKey: string;
+  schemaName: string;
+  existingEmail?: string;
+  viaUi: boolean;
   consoleErrors: string[];
   pageErrors: string[];
 }
 
 export interface GraphStepState {
   initialPositionsById: Map<string, { x: number; y: number }>;
-  initialPositionsByTitle: Map<string, { x: number; y: number }>;
-  entityIdByTitle: Map<string, string>;
+  initialPositionsByLabel: Map<string, { x: number; y: number }>;
+  entityIdByLabel: Map<string, string>;
   /** The true origin position captured by "I note the position" (never mutated). */
-  startPositionsByTitle: Map<string, { x: number; y: number }>;
-  /**
-   * The last position asserted by the per-drag "moved by approximately" step,
-   * used as the baseline for the next incremental delta. Kept separate from
-   * `startPositionsByTitle` so the cumulative "...from start" variant always
-   * measures against the true origin.
-   */
-  lastAssertedPositionsByTitle: Map<string, { x: number; y: number }>;
-  /**
-   * Baseline entity count captured by "I note the current entity and edge
-   * counts". Scenario-scoped (lives on the per-test graphPage) so it cannot
-   * leak across scenarios after a mid-scenario failure.
-   */
+  startPositionsByLabel: Map<string, { x: number; y: number }>;
+  /** Last asserted per-drag position, separate from the true origin. */
+  lastAssertedPositionsByLabel: Map<string, { x: number; y: number }>;
   notedEntityCount?: number;
+  notedEdgeCount?: number;
 }
 
 export interface ApiTestState {
@@ -50,200 +58,212 @@ export interface ApiTestState {
   responseStatus?: number;
   responseBody?: Buffer;
   responseHeaders?: Record<string, string>;
+  responseJson?: unknown;
+  graphDraft?: StructuredGraphPayload;
+  createdConceptUuids: string[];
+  createdArrowUuid?: string;
   error?: string;
 }
 
-/**
- * Extended Playwright test fixtures for BDD testing.
- *
- * IMPORTANT: In playwright-bdd v8+, we must import `test` from 'playwright-bdd'
- * (not '@playwright/test') to ensure the BDD fixtures are included.
- *
- * Fixtures in Playwright are reusable test dependencies that are
- * lazily instantiated and automatically cleaned up. Think of them
- * as dependency injection for tests.
- *
- * We extend the base test with:
- * - `graphPage`: A page object for interacting with the React Flow graph
- * - `userSessions`: Map of user names to their sessions (for collaboration tests)
- * - `createUserSession`: Factory to create new user sessions
- */
+function collectPageErrors(page: Page, graphPage: GraphPage): void {
+  page.on('console', (msg) => {
+    const type = msg.type();
+    const message = msg.text();
+    if (type === 'error') {
+      graphPage.consoleErrors.push(message);
+    }
+
+    if (!shouldForwardBrowserConsole(type)) return;
+    if (type === 'error') {
+      logError(`[Browser console] ${type}: ${message}`);
+    } else if (type === 'warning') {
+      logWarn(`[Browser console] ${type}: ${message}`);
+    } else {
+      logInfo(`[Browser console] ${type}: ${message}`);
+    }
+  });
+
+  page.on('pageerror', (error) => {
+    const message = error instanceof Error ? error.message : String(error);
+    graphPage.pageErrors.push(message);
+    logError(`[Browser pageerror] ${message}`);
+  });
+}
+
+async function attachGraphDiagnostics(
+  testInfo: TestInfo,
+  name: string,
+  graphPage: GraphPage,
+): Promise<void> {
+  if (graphPage.page.isClosed()) {
+    logWarn(`[Fixture] ${name} page was already closed before diagnostics collection.`);
+  }
+  try {
+    const diagnostics = await graphPage.entryDiagnostics();
+    await testInfo.attach(`${name}-diagnostics.json`, {
+      body: Buffer.from(JSON.stringify(diagnostics, null, 2)),
+      contentType: 'application/json',
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    logWarn(`[Fixture] Could not attach ${name} diagnostics: ${message}`);
+  }
+}
+
+async function closeSession(session: UserSession): Promise<void> {
+  await session.context.close().catch((error) => {
+    const message = error instanceof Error ? error.message : String(error);
+    logWarn(`[Fixture] Could not close session context: ${message}`);
+  });
+  if (session.browser) {
+    await session.browser.close().catch((error) => {
+      const message = error instanceof Error ? error.message : String(error);
+      logWarn(`[Fixture] Could not close DEMO browser: ${message}`);
+    });
+  }
+}
+
 export const test = base.extend<{
   graphPage: GraphPage;
   workspaceFactory: TestWorkspaceFactory;
   userSessions: Map<string, UserSession>;
   createUserSession: (
     userName: string,
-    kbKey?: string,
-    teamKey?: string,
+    options?: CreateUserSessionOptions,
   ) => Promise<UserSession>;
   apiState: ApiTestState;
+  scenarioKey: object;
 }>({
-  // Standard single-user graphPage fixture
-  graphPage: async ({ page, workspaceFactory }, use) => {
-    const consoleErrors: string[] = [];
-
-    page.on('console', (msg) => {
-      const type = msg.type();
-      const message = msg.text();
-      if (type === 'error') {
-        consoleErrors.push(message);
-      }
-
-      if (!shouldForwardBrowserConsole(type)) {
-        return;
-      }
-
-      if (type === 'error') {
-        logError(`[Browser console] ${type}: ${message}`);
-      } else if (type === 'warning') {
-        logWarn(`[Browser console] ${type}: ${message}`);
-      } else {
-        logInfo(`[Browser console] ${type}: ${message}`);
-      }
-    });
-
+  graphPage: async ({ page, workspaceFactory }, use, testInfo) => {
     const graphPage = new GraphPage(page);
+    collectPageErrors(page, graphPage);
+
     const graphStepState: GraphStepState = {
       initialPositionsById: new Map<string, { x: number; y: number }>(),
-      initialPositionsByTitle: new Map<string, { x: number; y: number }>(),
-      entityIdByTitle: new Map<string, string>(),
-      startPositionsByTitle: new Map<string, { x: number; y: number }>(),
-      lastAssertedPositionsByTitle: new Map<string, { x: number; y: number }>(),
+      initialPositionsByLabel: new Map<string, { x: number; y: number }>(),
+      entityIdByLabel: new Map<string, string>(),
+      startPositionsByLabel: new Map<string, { x: number; y: number }>(),
+      lastAssertedPositionsByLabel: new Map<string, { x: number; y: number }>(),
     };
-
-    (graphPage as unknown as { consoleErrors: string[] }).consoleErrors = consoleErrors;
-    (graphPage as unknown as { graphStepState: GraphStepState }).graphStepState = graphStepState;
+    // Graph step files own this scenario state; GraphPage only carries the per-page value.
+    const graphPageWithState = graphPage as unknown as { graphStepState: GraphStepState };
+    graphPageWithState.graphStepState = graphStepState;
 
     const entry = await workspaceFactory.enterAsAdmin('isolated-music');
     await workspaceFactory.installEntry(page, entry);
     graphPage.setWorkspace(entry);
 
     await use(graphPage);
-    await page.close().catch(() => undefined);
+
+    if (testInfo.status !== testInfo.expectedStatus) {
+      await attachGraphDiagnostics(testInfo, 'base-entry', graphPage);
+    }
+    await page.close().catch((error) => {
+      const message = error instanceof Error ? error.message : String(error);
+      logWarn(`[Fixture] Could not close base page: ${message}`);
+    });
   },
 
   workspaceFactory: async ({ request }, use, testInfo) => {
     const factory = new TestWorkspaceFactory(request);
-    const startedAt = Date.now();
     await use(factory);
-    const remainingMs = testInfo.timeout - (Date.now() - startedAt);
-    if (testInfo.status === testInfo.expectedStatus && remainingMs > 10_000) {
-      await factory.cleanup();
-    } else {
-      logWarn(
-        `[Fixture] Skipping best-effort workspace cleanup for ${testInfo.title}; `
-        + `status=${testInfo.status}, remainingMs=${remainingMs}`,
-      );
+
+    try {
+      await factory.cleanup({ timeoutMs: 10_000 });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logWarn(`[Fixture] Best-effort workspace cleanup failed for ${testInfo.title}: ${message}`);
     }
   },
 
-  // Map to store user sessions for collaboration tests
-  userSessions: async ({}, use) => {
+  userSessions: async ({ workspaceFactory: _workspaceFactory }, use, testInfo) => {
     const sessions = new Map<string, UserSession>();
     await use(sessions);
 
-    // Cleanup: close all user contexts and browsers after test
-    const entries = Array.from(sessions.values());
-    for (const session of entries) {
-      await session.context.close();
-      // In DEMO mode, also close the separate browser instance
-      if (session.browser) {
-        await session.browser.close();
+    const entries = Array.from(sessions.entries());
+    if (testInfo.status !== testInfo.expectedStatus) {
+      for (const [alias, session] of entries) {
+        await attachGraphDiagnostics(testInfo, `session-${alias}`, session.graphPage);
       }
+    }
+    for (const [, session] of entries) {
+      await closeSession(session);
     }
   },
 
-  // Factory function to create user sessions
   createUserSession: async ({ browser, userSessions, workspaceFactory }, use) => {
-    // Screen dimensions for DEMO mode window positioning
-    // Default to 1920x1080, will be split in half for two users
     const screenWidth = 1920;
     const screenHeight = 1080;
     const halfWidth = Math.floor(screenWidth / 2);
-    
+
     const createSession = async (
       userName: string,
-      kbKey = 'shared-music',
-      teamKey = `${kbKey}-team`,
+      options: CreateUserSessionOptions = {},
     ): Promise<UserSession> => {
-      // Check if session already exists
-      if (userSessions.has(userName)) {
-        return userSessions.get(userName)!;
+      const logicalKbKey = options.kbKey ?? options.existing?.knowledgebaseName ?? 'shared-music';
+      const logicalTeamKey = options.teamKey ?? options.existing?.teamName ?? `${logicalKbKey}-team`;
+      const schemaName = options.schemaName ?? 'music';
+      const viaUi = options.viaUi === true;
+      const existingSession = userSessions.get(userName);
+
+      if (existingSession && options.replaceExisting) {
+        userSessions.delete(userName);
+        await closeSession(existingSession);
+      } else if (existingSession) {
+        const sameContext = existingSession.logicalKbKey === logicalKbKey
+          && existingSession.logicalTeamKey === logicalTeamKey
+          && existingSession.schemaName === schemaName
+          && existingSession.existingEmail === options.existing?.email
+          && existingSession.viaUi === viaUi;
+        if (sameContext) return existingSession;
+
+        const active = `${existingSession.existingEmail ?? userName} in `
+          + `${existingSession.logicalKbKey}/${existingSession.logicalTeamKey}`
+          + ` (${existingSession.schemaName}) via ${existingSession.viaUi ? 'UI' : 'direct entry'}`;
+        const requested = `${options.existing?.email ?? userName} in `
+          + `${logicalKbKey}/${logicalTeamKey} (${schemaName}) via ${viaUi ? 'UI' : 'direct entry'}`;
+        throw new Error(
+          `Session alias ${userName} already uses ${active}; requested ${requested}. `
+          + 'Pass replaceExisting:true only for an explicit reconnect.',
+        );
       }
+
+      const entry = options.existing
+        ? await workspaceFactory.enterExistingUser(
+          options.existing.email,
+          options.existing.knowledgebaseName,
+          options.existing.teamName,
+        )
+        : await workspaceFactory.enterAsUser(userName, logicalKbKey, logicalTeamKey, schemaName);
 
       let userBrowser: Browser | undefined;
       let context: BrowserContext;
-      
-      // In DEMO mode, launch a separate browser per user with window positioning
       if (process.env.DEMO) {
-        // Calculate window position: first user (Alice) on left, second user (Bob) on right
-        const userIndex = userSessions.size; // 0 for first user, 1 for second, etc.
+        const userIndex = userSessions.size;
         const xPosition = userIndex === 0 ? 0 : halfWidth;
-        
         userBrowser = await chromium.launch({
           headless: false,
           args: [
             `--window-position=${xPosition},0`,
             `--window-size=${halfWidth},${screenHeight}`,
           ],
-          slowMo: 500, // Slow down for demo visibility
+          slowMo: 500,
         });
-        
         context = await userBrowser.newContext({
           viewport: { width: halfWidth, height: screenHeight },
           storageState: undefined,
         });
-        
-        logInfo(`[Fixture] DEMO mode: ${userName} browser at x=${xPosition}, size=${halfWidth}x${screenHeight}`);
+        logInfo(
+          `[Fixture] DEMO mode: ${userName} browser at x=${xPosition}, size=${halfWidth}x${screenHeight}`,
+        );
       } else {
-        // Normal mode: use shared browser, create isolated context
-        context = await browser.newContext({
-          // Each context has isolated cookies/storage
-          storageState: undefined,
-        });
+        context = await browser.newContext({ storageState: undefined });
       }
 
       const page = await context.newPage();
       const graphPage = new GraphPage(page);
-      const consoleErrors: string[] = [];
-      const pageErrors: string[] = [];
-
-      page.on('console', (msg) => {
-        const type = msg.type();
-        const message = msg.text();
-
-        if (type === 'error') {
-          consoleErrors.push(message);
-        }
-
-        if (!shouldForwardBrowserConsole(type)) {
-          return;
-        }
-
-        if (type === 'error') {
-          logError(`[Browser console] ${type}: ${message}`);
-        } else if (type === 'warning') {
-          logWarn(`[Browser console] ${type}: ${message}`);
-        } else {
-          logInfo(`[Browser console] ${type}: ${message}`);
-        }
-      });
-
-      page.on('pageerror', (error) => {
-        const message = error instanceof Error ? error.message : String(error);
-        pageErrors.push(message);
-        logError(`[Browser pageerror] ${message}`);
-      });
-
-      const entry = await workspaceFactory.enterAsUser(userName, kbKey, teamKey);
-      await workspaceFactory.installEntry(page, entry);
+      collectPageErrors(page, graphPage);
       graphPage.setWorkspace(entry);
-      await page.goto(`/kb/${encodeURIComponent(entry.knowledgebase.slug)}`);
-
-      // Wait for the graph to load
-      await graphPage.waitForGraphLoaded();
-
       const session: UserSession = {
         browser: userBrowser,
         context,
@@ -251,35 +271,85 @@ export const test = base.extend<{
         graphPage,
         kbSlug: entry.knowledgebase.slug,
         kbId: entry.knowledgebase.kbId,
+        kbName: entry.knowledgebase.name,
         teamId: entry.team?.teamId || '',
-        teamName: entry.team?.name || '',
+        teamName: entry.team?.name || 'Administrator access',
         userToken: entry.userToken,
         kbToken: entry.kbToken,
-        consoleErrors,
-        pageErrors,
+        logicalKbKey,
+        logicalTeamKey,
+        schemaName,
+        existingEmail: options.existing?.email,
+        viaUi,
+        consoleErrors: graphPage.consoleErrors,
+        pageErrors: graphPage.pageErrors,
       };
       userSessions.set(userName, session);
+        let activeEntry: WorkspaceEntry = entry;
+        if (viaUi) {
+          await page.goto('/login');
+          await page.getByTestId('login-screen').waitFor({ state: 'visible', timeout: 15_000 });
+          await page.getByTestId('login-email-input').fill(entry.account.email);
+          await page.getByTestId('login-password-input').fill(entry.account.password);
+          await page.getByTestId('login-submit-button').click();
 
-      logInfo(
-        `[Fixture] Created session for ${userName} `
-        + `(knowledgebase: ${entry.knowledgebase.slug}, team: ${entry.team?.name || 'admin'})`,
-      );
-      return session;
+          const expectedPath = `/kb/${encodeURIComponent(entry.knowledgebase.slug)}`;
+          const optionTestId = `kb-team-option-${entry.team?.teamId ?? '__admin__'}-${entry.knowledgebase.slug}`;
+          await page.waitForFunction(
+            ({ path, testId }) => (
+              window.location.pathname === path
+              || document.querySelector(`[data-testid="${testId}"]`) !== null
+            ),
+            { path: expectedPath, testId: optionTestId },
+            { timeout: 15_000 },
+          );
+          if (new URL(page.url()).pathname !== expectedPath) {
+            try {
+              await page.getByTestId(optionTestId).click({ timeout: 1_000 });
+            } catch {
+              // A sole chooser option may auto-enter after it becomes visible but before
+              // the explicit click lands. Only accept that race once the target URL wins.
+              await page.waitForURL((url) => url.pathname === expectedPath, { timeout: 15_000 });
+            }
+          }
+          await page.waitForURL((url) => url.pathname === expectedPath, { timeout: 15_000 });
+
+          const tokens = await page.evaluate(() => ({
+            userToken: window.localStorage.getItem('kg.auth.userToken'),
+            kbToken: window.sessionStorage.getItem('kg.auth.token'),
+          }));
+          if (!tokens.userToken || !tokens.kbToken) {
+            throw new Error('UI knowledgebase entry did not issue both account and knowledgebase tokens.');
+          }
+          activeEntry = { ...entry, userToken: tokens.userToken, kbToken: tokens.kbToken };
+          graphPage.setWorkspace(activeEntry);
+          session.userToken = activeEntry.userToken;
+          session.kbToken = activeEntry.kbToken;
+        } else {
+          await workspaceFactory.installEntry(page, entry);
+          await graphPage.goto();
+        }
+
+        await graphPage.waitForGraphLoaded();
+
+        logInfo(
+          `[Fixture] Created session for ${userName} `
+          + `(knowledgebase: ${entry.knowledgebase.slug}, team: ${entry.team?.name || 'admin'})`,
+        );
+        return session;
     };
 
     await use(createSession);
   },
 
   apiState: async ({}, use) => {
-    const apiState: ApiTestState = {};
+    const apiState: ApiTestState = { createdConceptUuids: [] };
     await use(apiState);
+  },
+
+  scenarioKey: async ({}, use) => {
+    await use({});
   },
 });
 
-/**
- * Create BDD bindings using our extended test.
- *
- * The `Given`, `When`, `Then` functions returned here are bound to
- * our custom fixtures, so step definitions can access `graphPage`.
- */
 export const { Given, When, Then, Before, After } = createBdd(test);

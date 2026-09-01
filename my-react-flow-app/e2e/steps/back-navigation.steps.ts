@@ -15,9 +15,7 @@ import { getYjsEntityByLabel, waitForYjsEntityByLabel } from '../support/yjs-hel
 
 const POLL = { timeout: 15_000 } as const;
 
-// Per-scenario state, keyed by the fresh graphPage instance so it cannot leak
-// across scenarios (a new graphPage is created per test by the fixture).
-const renamedNodes = new WeakMap<GraphPage, { id: string; label: string }>();
+const renamedNodes = new WeakMap<object, { id: string; label: string }>();
 
 function knowledgebaseRootPath(kbSlug: string): string {
   return `/kb/${encodeURIComponent(kbSlug)}`;
@@ -25,6 +23,18 @@ function knowledgebaseRootPath(kbSlug: string): string {
 
 function nodePath(kbSlug: string, conceptUuid: string): string {
   return `/kb/${encodeURIComponent(kbSlug)}/node/${encodeURIComponent(conceptUuid)}`;
+}
+
+function routeConceptUuid(pathname: string): string | null {
+  const match = /\/node\/([^/]+)$/.exec(pathname);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+async function waitForRouteApplied(graphPage: GraphPage): Promise<void> {
+  await expect.poll(async () => {
+    const routeId = routeConceptUuid(new URL(graphPage.page.url()).pathname);
+    return (await graphPage.getCcnNodeId()) === routeId;
+  }, POLL).toBe(true);
 }
 
 async function uuidForLabel(page: Page, label: string): Promise<string> {
@@ -55,30 +65,26 @@ async function rightClickCurrentCcn(graphPage: GraphPage): Promise<string> {
 
 When('I focus the node titled {string}', async ({ graphPage, page }, title: string) => {
   const uuid = await uuidForLabel(page, title);
-  await graphPage.clickNodeByTitle(title);
-  // CCN activation is intentionally delayed (~250ms) and the URL push follows;
-  // poll both so the assertion is not racing the selection timer.
+  await graphPage.clickNodeByLabel(title);
+  await expect(graphPage.detailPanel).toBeVisible();
   await expect.poll(() => graphPage.getCcnNodeId(), POLL).toBe(uuid);
-  await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(nodePath(graphPage.kbSlug, uuid));
-  // Let the focus animation settle. The route param (useParams) only flushes on
-  // the renders the animation triggers; without this wait a very fast Back can
-  // race that flush and become a no-op. A real user never clicks Back mid-focus.
+  await expect.poll(() => new URL(page.url()).pathname, POLL)
+    .toBe(nodePath(graphPage.kbSlug, uuid));
   await graphPage.waitForViewportStable();
 });
 
-When('I press the browser back button', async ({ page }) => {
-  const response = await page.goBack({ waitUntil: 'commit' });
-  if (response === null && new URL(page.url()).pathname === '/') {
-    throw new Error('Browser Back did not produce an application history entry.');
-  }
+When('I press the browser back button', async ({ graphPage, page }) => {
+  const before = new URL(page.url()).pathname;
+  await page.goBack({ waitUntil: 'commit' });
+  await expect.poll(() => new URL(page.url()).pathname, POLL).not.toBe(before);
+  await waitForRouteApplied(graphPage);
 });
 
-When('I press the browser forward button', async ({ page }) => {
-  const before = page.url();
+When('I press the browser forward button', async ({ graphPage, page }) => {
+  const before = new URL(page.url()).pathname;
   await page.goForward({ waitUntil: 'commit' });
-  if (page.url() === before) {
-    throw new Error('Browser Forward did not advance application history.');
-  }
+  await expect.poll(() => new URL(page.url()).pathname, POLL).not.toBe(before);
+  await waitForRouteApplied(graphPage);
 });
 
 When('I clear the central node by clicking empty canvas', async ({ graphPage }) => {
@@ -94,20 +100,9 @@ When('I clean up the layout from the toolbar', async ({ page }) => {
 });
 
 When('I delete the current central node from the context menu', async ({ graphPage, page }) => {
-  const id = await rightClickCurrentCcn(graphPage);
+  await rightClickCurrentCcn(graphPage);
   await page.getByTestId('context-menu-delete-concept').click();
-  // #32: node deletion now asks for confirmation; accept it.
   await page.getByTestId('delete-confirm-button').click();
-  await expect
-    .poll(
-      () =>
-        page.evaluate((conceptId) => {
-          // @ts-expect-error window.ydoc is exposed by the app
-          return window.ydoc?.getMap('entities')?.has(conceptId) ?? false;
-        }, id),
-      POLL,
-    )
-    .toBe(false);
 });
 
 When('I open the knowledgebase switch flow', async ({ page }) => {
@@ -128,7 +123,6 @@ When('I open the deep link for node {string}', async ({ graphPage, page }, title
     window.history.pushState({}, '', path);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }, nodePath(graphPage.kbSlug, uuid));
-  await expect.poll(() => graphPage.getCcnNodeId(), POLL).toBe(uuid);
 });
 
 When('I open a deep link for a non-existent node', async ({ graphPage, page }) => {
@@ -137,23 +131,22 @@ When('I open a deep link for a non-existent node', async ({ graphPage, page }) =
     window.history.pushState({}, '', nextPath);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }, path);
-  await expect.poll(() => new URL(page.url()).pathname, POLL)
-    .toBe(knowledgebaseRootPath(graphPage.kbSlug));
 });
 
-When('I rename node {string} to {string}', async ({ graphPage, page }, current: string, next: string) => {
+When('I rename node {string} to {string}', async ({ graphPage, page, scenarioKey }, current: string, next: string) => {
   const uuid = await uuidForLabel(page, current);
-  await page.evaluate(
-    ({ id, label }) => {
-      // @ts-expect-error window.ydoc is exposed by the app
-      const entitiesMap = window.ydoc?.getMap('entities');
-      const existing = entitiesMap?.get(id);
-      if (existing) entitiesMap.set(id, { ...existing, label });
-    },
-    { id: uuid, label: next },
-  );
+  const node = graphPage.getNodeByLabel(current).first();
+  await expect(node).toBeVisible();
+  await node.dblclick();
+  // The aria-label follows the live title, so keep the locator stable while
+  // fill() writes each keystroke through Y.js and changes that label.
+  const input = page.locator('input[aria-label^="Rename "]').first();
+  await expect(input).toBeVisible();
+  await input.fill(next);
+  await input.press('Enter');
+  await expect(input).toBeHidden();
   await waitForYjsEntityByLabel(page, next, 15_000);
-  renamedNodes.set(graphPage, { id: uuid, label: next });
+  renamedNodes.set(scenarioKey, { id: uuid, label: next });
 });
 
 // ─────────────────────────────────────────────────
@@ -219,8 +212,8 @@ Then('I should see the team entry flow', async ({ page }) => {
   await expect(page.getByTestId('identity-switch-popover')).toBeVisible();
 });
 
-Then('the renamed node is still labeled {string}', async ({ graphPage, page }, label: string) => {
-  const record = renamedNodes.get(graphPage);
+Then('the renamed node is still labeled {string}', async ({ scenarioKey, page }, label: string) => {
+  const record = renamedNodes.get(scenarioKey);
   if (!record) throw new Error('No renamed node recorded for this scenario');
   await expect
     .poll(

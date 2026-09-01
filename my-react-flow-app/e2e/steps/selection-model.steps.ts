@@ -1,7 +1,9 @@
-import { expect } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { When, Then } from '../fixtures/test';
+import type { GraphPage } from '../fixtures/graph-page';
+import { waitForAnimationComplete } from '../support/react-flow-helpers';
 import {
-  expectPositionChangedByTitle,
+  expectPositionChangedByLabel,
   getEntityPosition,
   getYjsEntity,
   getYjsEntityPosition,
@@ -23,11 +25,118 @@ import {
 
 const POLL = { timeout: 15_000 } as const;
 
-// Pre-move baselines for collaborative batch-move assertions, keyed by label.
-const collabSelectionBaselines = new Map<string, { x: number; y: number }>();
+type SelectionModelState = {
+  collaborationBaselines: Map<string, { x: number; y: number }>;
+  groupDragBaselines: { id: string; x: number; y: number }[];
+};
 
-// Pre-move baselines (id → position) for the single-client group drag.
-let groupDragBaselines: { id: string; x: number; y: number }[] = [];
+const selectionModelStates = new WeakMap<object, SelectionModelState>();
+
+function getSelectionModelState(scenarioKey: object): SelectionModelState {
+  let state = selectionModelStates.get(scenarioKey);
+  if (!state) {
+    state = { collaborationBaselines: new Map(), groupDragBaselines: [] };
+    selectionModelStates.set(scenarioKey, state);
+  }
+  return state;
+}
+
+async function reachablePointerPosition(node: Locator): Promise<{ x: number; y: number } | null> {
+  return await node.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const inset = 8;
+    const points = [
+      [rect.width / 2, rect.height / 2],
+      [inset, inset],
+      [rect.width - inset, inset],
+      [inset, rect.height - inset],
+      [rect.width - inset, rect.height - inset],
+    ];
+    for (const [relativeX, relativeY] of points) {
+      const x = rect.left + relativeX;
+      const y = rect.top + relativeY;
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+      const hit = document.elementFromPoint(x, y);
+      if (hit !== null && (hit === element || element.contains(hit))) {
+        return { x: relativeX, y: relativeY };
+      }
+    }
+    return null;
+  });
+}
+
+async function waitForNodePositionStable(node: Locator): Promise<void> {
+  let previous: { x: number; y: number; width: number; height: number } | null = null;
+  let stableReads = 0;
+  await expect
+    .poll(async () => {
+      const current = await node.boundingBox();
+      if (!current) {
+        previous = null;
+        stableReads = 0;
+        return stableReads;
+      }
+      const unchanged = previous !== null
+        && Math.abs(current.x - previous.x) < 0.5
+        && Math.abs(current.y - previous.y) < 0.5
+        && Math.abs(current.width - previous.width) < 0.5
+        && Math.abs(current.height - previous.height) < 0.5;
+      stableReads = unchanged ? stableReads + 1 : 0;
+      previous = current;
+      return stableReads;
+    }, {
+      timeout: 3_000,
+      message: 'Selection target did not reach a stable rendered position',
+    })
+    .toBeGreaterThanOrEqual(2);
+}
+
+async function revealStableSelectionTarget(
+  graphPage: GraphPage,
+  page: Page,
+  node: Locator,
+): Promise<void> {
+  await graphPage.waitForAutoLayoutSettled();
+  await waitForAnimationComplete(page);
+  await waitForNodePositionStable(node);
+  if (await reachablePointerPosition(node)) return;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const [canvasBox, nodeBox, panelBox] = await Promise.all([
+      graphPage.graphCanvas.boundingBox(),
+      node.boundingBox(),
+      graphPage.detailPanel.boundingBox(),
+    ]);
+    if (!canvasBox || !nodeBox) throw new Error('Selection target has no rendered canvas position');
+
+    const panelRight = panelBox ? panelBox.x + panelBox.width : canvasBox.x;
+    const safeLeft = Math.max(
+      canvasBox.x + nodeBox.width / 2 + 32,
+      panelRight + nodeBox.width / 2 + 32,
+    );
+    const safeRight = canvasBox.x + canvasBox.width - nodeBox.width / 2 - 32;
+    const currentCenterX = nodeBox.x + nodeBox.width / 2;
+    const desiredCenterX = Math.min(safeRight, Math.max(safeLeft, currentCenterX));
+    const maxPan = canvasBox.width / 3;
+    const deltaX = Math.min(maxPan, Math.max(-maxPan, desiredCenterX - currentCenterX));
+    if (Math.abs(deltaX) < 1) break;
+
+    const startX = deltaX > 0
+      ? canvasBox.x + canvasBox.width - deltaX - 32
+      : canvasBox.x + canvasBox.width - 32;
+    const endX = startX + deltaX;
+    const y = canvasBox.y + canvasBox.height - 64;
+    await page.mouse.move(startX, y);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(endX, y, { steps: 8 });
+    await page.mouse.up({ button: 'middle' });
+    await waitForAnimationComplete(page);
+    await waitForNodePositionStable(node);
+    if (await reachablePointerPosition(node)) return;
+  }
+
+  throw new Error('Selection target remained covered after panning the stabilized graph');
+}
 
 // ─────────────────────────────────────────────────
 // Single-client actions
@@ -35,14 +144,17 @@ let groupDragBaselines: { id: string; x: number; y: number }[] = [];
 
 When('I shift-click the node titled {string}', async ({ graphPage, page }, title: string) => {
   await waitForYjsEntityByLabel(page, title, 15_000);
-  const node = graphPage.getNodeByTitle(title).first();
+  const node = graphPage.getNodeByLabel(title).first();
   await node.waitFor({ state: 'visible' });
-  await node.click({ modifiers: ['Shift'] });
+  await revealStableSelectionTarget(graphPage, page, node);
+  const position = await reachablePointerPosition(node);
+  if (!position) throw new Error(`Node ${title} has no reachable pointer position`);
+  await node.click({ modifiers: ['Shift'], position });
 });
 
 When('I double-click the node titled {string}', async ({ graphPage, page }, title: string) => {
   await waitForYjsEntityByLabel(page, title, 15_000);
-  const node = graphPage.getNodeByTitle(title).first();
+  const node = graphPage.getNodeByLabel(title).first();
   await node.waitFor({ state: 'visible' });
   await node.dblclick();
 });
@@ -80,16 +192,15 @@ When('I click empty space inside the selection box', async ({ graphPage }) => {
 
 When(
   'I drag the first selected node by {int}, {int} pixels',
-  async ({ page }, deltaX: number, deltaY: number) => {
-    // Snapshot every selected node's Y.js position before the group drag so we
-    // can assert the whole selection moved together and persisted.
+  async ({ page, scenarioKey }, deltaX: number, deltaY: number) => {
+    const state = getSelectionModelState(scenarioKey);
     const selectedIds = await page.$$eval('.react-flow__node.selected', (els) =>
       els.map((el) => el.getAttribute('data-id')).filter((id): id is string => Boolean(id)),
     );
-    groupDragBaselines = [];
+    state.groupDragBaselines = [];
     for (const id of selectedIds) {
       const pos = await getYjsEntityPosition(page, id);
-      if (pos) groupDragBaselines.push({ id, x: pos.x, y: pos.y });
+      if (pos) state.groupDragBaselines.push({ id, x: pos.x, y: pos.y });
     }
 
     const node = page.locator('.react-flow__node.selected').first();
@@ -103,7 +214,6 @@ When(
     await page.mouse.move(startX + deltaX / 2, startY + deltaY / 2, { steps: 8 });
     await page.mouse.move(startX + deltaX, startY + deltaY, { steps: 8 });
     await page.mouse.up();
-    await page.waitForTimeout(300);
   },
 );
 
@@ -151,7 +261,7 @@ Then('at least {int} nodes should be selected', async ({ graphPage }, count: num
 });
 
 Then('the node titled {string} should not be selected', async ({ graphPage }, title: string) => {
-  await expect(graphPage.getNodeByTitle(title).first()).not.toHaveClass(/selected/);
+  await expect(graphPage.getNodeByLabel(title).first()).not.toHaveClass(/selected/);
 });
 
 Then('the node titled {string} should be in rename mode', async ({ page }, title: string) => {
@@ -194,22 +304,20 @@ Then('no selection bounding box should be visible', async ({ page }) => {
   await expect(page.locator('.react-flow__nodesselection-rect')).toBeHidden();
 });
 
-Then('the selected nodes should have moved together', async ({ page }) => {
-  expect(groupDragBaselines.length, 'no pre-drag baselines captured').toBeGreaterThanOrEqual(2);
+Then('the selected nodes should have moved together', async ({ page, scenarioKey }) => {
+  const baselines = getSelectionModelState(scenarioKey).groupDragBaselines;
+  expect(baselines.length, 'no pre-drag baselines captured').toBeGreaterThanOrEqual(2);
   await expect
     .poll(async () => {
       const deltas: { dx: number; dy: number }[] = [];
-      for (const b of groupDragBaselines) {
-        const pos = await getYjsEntityPosition(page, b.id);
+      for (const baseline of baselines) {
+        const pos = await getYjsEntityPosition(page, baseline.id);
         if (!pos) return false;
-        deltas.push({ dx: pos.x - b.x, dy: pos.y - b.y });
+        deltas.push({ dx: pos.x - baseline.x, dy: pos.y - baseline.y });
       }
-      // Every selected node moved a non-trivial amount AND by the same delta
-      // (i.e. the group translated as one), proving the node-handle group drag
-      // both moved the whole selection and persisted it to Y.js. Zoom-agnostic.
-      const movedEnough = deltas.every((d) => Math.hypot(d.dx, d.dy) > 20);
+      const movedEnough = deltas.every((delta) => Math.hypot(delta.dx, delta.dy) > 20);
       const sameDelta = deltas.every(
-        (d) => Math.abs(d.dx - deltas[0].dx) < 5 && Math.abs(d.dy - deltas[0].dy) < 5,
+        (delta) => Math.abs(delta.dx - deltas[0].dx) < 5 && Math.abs(delta.dy - deltas[0].dy) < 5,
       );
       return movedEnough && sameDelta;
     }, POLL)
@@ -224,19 +332,19 @@ When('{string} shift-selects the node titled {string}', async ({ userSessions },
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
   await waitForYjsEntityByLabel(session.page, title, 15_000);
-  const node = session.graphPage.getNodeByTitle(title).first();
+  const node = session.graphPage.getNodeByLabel(title).first();
   await node.waitFor({ state: 'visible' });
+  await revealStableSelectionTarget(session.graphPage, session.page, node);
   await node.click({ modifiers: ['Shift'] });
 });
 
 When(
   '{string} batch-drags the selection via node {string} by {int}, {int} pixels',
-  async ({ userSessions }, userName: string, title: string, deltaX: number, deltaY: number) => {
+  async ({ userSessions, scenarioKey }, userName: string, title: string, deltaX: number, deltaY: number) => {
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
 
-    // Record the pre-move position of every selected node so a collaborator can
-    // assert they all moved. Positions are identical across clients pre-move.
+    const baselines = getSelectionModelState(scenarioKey).collaborationBaselines;
     const selectedIds = await session.page.$$eval('.react-flow__node.selected', (els) =>
       els.map((el) => el.getAttribute('data-id')).filter((id): id is string => Boolean(id)),
     );
@@ -244,12 +352,11 @@ When(
       const entity = await getYjsEntity(session.page, id);
       const label = typeof entity?.label === 'string' ? entity.label : null;
       const pos = getEntityPosition(entity);
-      if (label && pos) collabSelectionBaselines.set(label, pos);
+      if (label && pos) baselines.set(label, pos);
     }
 
     await waitForYjsEntityByLabel(session.page, title, 5_000);
-    await session.graphPage.dragNodeByTitle(title, deltaX, deltaY);
-    await session.page.waitForTimeout(300);
+    await session.graphPage.dragNodeByLabel(title, deltaX, deltaY);
   },
 );
 
@@ -269,11 +376,11 @@ Then('{string} should see no selected nodes', async ({ userSessions }, userName:
   expect(await session.graphPage.getSelectedNodeCount()).toBe(0);
 });
 
-Then('{string} should see node {string} has moved', async ({ userSessions }, userName: string, title: string) => {
+Then('{string} should see node {string} has moved', async ({ userSessions, scenarioKey }, userName: string, title: string) => {
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
-  const baseline = collabSelectionBaselines.get(title);
+  const baseline = getSelectionModelState(scenarioKey).collaborationBaselines.get(title);
   if (!baseline) throw new Error(`No pre-move baseline recorded for node "${title}"`);
   await waitForYjsConnection(session.page, 15_000);
-  await expectPositionChangedByTitle(session.page, title, baseline, 5, 15_000);
+  await expectPositionChangedByLabel(session.page, title, baseline, 5, 15_000);
 });

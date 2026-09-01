@@ -1,19 +1,27 @@
 import { expect, Page } from '@playwright/test';
-import { Given, Then, When, UserSession } from '../fixtures/test';
+import { Given, Then, When } from '../fixtures/test';
+import { flushKnowledgebaseDocument, resolveHocuspocusServiceToken } from '../support/api-helpers';
 import { getYjsEntityByLabel } from '../support/yjs-helpers';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const HOCUSPOCUS_HEALTH_URL = process.env.HOCUSPOCUS_HEALTH_URL || 'http://localhost:1235';
-const HOCUSPOCUS_SERVICE_TOKEN = process.env.HOCUSPOCUS_SERVICE_TOKEN || 'dev-hocuspocus-service-token';
 
-/**
- * Per-user scratch state for the "notes every node's position" / "sees every
- * node at its noted position" step pair (issue #101 reload-persistence
- * scenarios). Keyed by concept_uuid (stable across reload) rather than DOM
- * bounding-box coordinates (which are viewport/zoom dependent and would drift
- * across a reload even when the underlying Y.js position is unchanged).
- */
-const notedPositionsByUser = new Map<string, Map<string, { x: number; y: number }>>();
+
+type LayoutControlState = {
+  notedPositionsByUser: Map<string, Map<string, { x: number; y: number }>>;
+  notedGeometryByPage: WeakMap<Page, Map<string, NodeGeometry>>;
+};
+
+const layoutControlStates = new WeakMap<object, LayoutControlState>();
+
+function getLayoutControlState(scenarioKey: object): LayoutControlState {
+  let state = layoutControlStates.get(scenarioKey);
+  if (!state) {
+    state = { notedPositionsByUser: new Map(), notedGeometryByPage: new WeakMap() };
+    layoutControlStates.set(scenarioKey, state);
+  }
+  return state;
+}
 
 type DataTable = { raw(): string[][] };
 
@@ -24,7 +32,6 @@ type NodeGeometry = {
   bottomHandleOffset: number;
 };
 
-const notedGeometryByPage = new WeakMap<Page, Map<string, NodeGeometry>>();
 
 function parseTableValue(rawValue: string): { remove: boolean; value?: string | number } {
   if (rawValue === '[missing]') {
@@ -128,7 +135,7 @@ async function getAllYjsPositions(page: Page): Promise<Map<string, { x: number; 
 Given(
   '{string} is viewing a newly seeded music knowledgebase',
   async ({ createUserSession }, userName: string) => {
-    await createUserSession(userName, 'fresh-layout');
+    await createUserSession(userName, { kbKey: 'fresh-layout' });
   },
 );
 
@@ -192,13 +199,14 @@ When(
 
 When(
   '{string} notes the rendered geometry of node {string}',
-  async ({ userSessions }, userName: string, nodeLabel: string) => {
+  async ({ userSessions, scenarioKey }, userName: string, nodeLabel: string) => {
     const session = getNamedSession(userSessions, userName);
     const nodeId = await getNodeIdByLabel(session.page, nodeLabel);
-    let geometries = notedGeometryByPage.get(session.page);
+    const state = getLayoutControlState(scenarioKey);
+    let geometries = state.notedGeometryByPage.get(session.page);
     if (!geometries) {
       geometries = new Map();
-      notedGeometryByPage.set(session.page, geometries);
+      state.notedGeometryByPage.set(session.page, geometries);
     }
     geometries.set(nodeLabel, await readNodeGeometry(session.page, nodeId));
   },
@@ -269,9 +277,9 @@ Then(
 
 Then(
   '{string} should see node {string} remeasured around its subtitle lines',
-  async ({ userSessions }, userName: string, nodeLabel: string) => {
+  async ({ userSessions, scenarioKey }, userName: string, nodeLabel: string) => {
     const session = getNamedSession(userSessions, userName);
-    const initial = notedGeometryByPage.get(session.page)?.get(nodeLabel);
+    const initial = getLayoutControlState(scenarioKey).notedGeometryByPage.get(session.page)?.get(nodeLabel);
     if (!initial) {
       throw new Error(`No rendered geometry was noted for node "${nodeLabel}"`);
     }
@@ -422,80 +430,36 @@ Then('every node should occupy a distinct position for {string}', async ({ userS
   ).toBeGreaterThan(0);
 });
 
-When('{string} notes every node\'s position', async ({ userSessions }, userName: string) => {
+When('{string} notes every node\'s position', async ({ userSessions, scenarioKey }, userName: string) => {
   const session = getNamedSession(userSessions, userName);
   const positions = await getAllYjsPositions(session.page);
   expect(positions.size, 'Expected at least one entity to note positions for').toBeGreaterThan(0);
 
-  let notedForUser = notedPositionsByUser.get(userName);
+  const notedByUser = getLayoutControlState(scenarioKey).notedPositionsByUser;
+  let notedForUser = notedByUser.get(userName);
   if (!notedForUser) {
     notedForUser = new Map();
-    notedPositionsByUser.set(userName, notedForUser);
+    notedByUser.set(userName, notedForUser);
   }
   notedForUser.clear();
-  for (const [id, position] of positions) {
-    notedForUser.set(id, position);
-  }
+  for (const [id, position] of positions) notedForUser.set(id, position);
 });
 
-/**
- * Force-persist the Hocuspocus in-memory Y.Doc to the backend/TypeDB and wait
- * for that persist to complete, using the same `/flush/:documentName` endpoint
- * as the "flushed to the backend" step. `onStoreDocument` is debounced
- * (see hocuspocus-server/src/index.js), so a client-side write (e.g. the
- * auto-seeded layout's final positions) is not guaranteed to have reached
- * TypeDB yet just because the client's own Y.Doc/UI looks settled. Reloading
- * before that debounced store lands can drop the connection before the write
- * ever reaches the server, causing the next connection to see "no graph data"
- * and re-seed at (0,0). Flushing first makes "survives a reload" deterministic.
- *
- * A manual flush can still race the extension's own debounced auto-store if
- * that auto-store's debounce timer fires and starts its TypeDB transaction in
- * the small window before this flush call reaches the server and chains onto
- * `__storePromise` (see the flush handler's own comment in
- * hocuspocus-server/src/index.js) — both then commit the same full-graph
- * reconciliation concurrently, and TypeDB rejects the loser with an
- * isolation conflict ("[STC2] ... concurrent commit requires"). The retry
- * here is safe because the flush is idempotent (it re-derives and re-sends
- * the complete current graph); a second attempt lands after the first
- * transaction's data is already committed.
- */
-async function flushKnowledgebaseDocument(session: UserSession): Promise<void> {
-  const docName = `kb-${session.kbSlug}`;
-  const flushUrl = `${HOCUSPOCUS_HEALTH_URL}/flush/${encodeURIComponent(docName)}`;
-  const maxAttempts = 3;
-
-  let lastError: Error | null = null;
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    const response = await fetch(flushUrl, { method: 'POST' });
-    if (response.ok) {
-      return;
-    }
-
-    const body = await response.text().catch(() => '');
-    lastError = new Error(`Flush failed for ${docName}: ${response.status} ${body}`);
-
-    const isConcurrentCommitConflict = /isolation conflict|concurrent commit|Transaction timeout/i.test(body);
-    if (!isConcurrentCommitConflict || attempt === maxAttempts) {
-      throw lastError;
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
-  }
-
-  throw lastError ?? new Error(`Flush failed for ${docName}: unknown error`);
-}
 
 When('{string} reloads the page', async ({ userSessions }, userName: string) => {
   const session = getNamedSession(userSessions, userName);
-  await flushKnowledgebaseDocument(session);
+  await flushKnowledgebaseDocument(
+    HOCUSPOCUS_HEALTH_URL,
+    session.kbSlug,
+    resolveHocuspocusServiceToken(),
+  );
   await session.page.reload({ waitUntil: 'domcontentloaded' });
   await session.graphPage.waitForGraphLoaded();
 });
 
-Then('{string} sees every node at its noted position', async ({ userSessions }, userName: string) => {
+Then('{string} sees every node at its noted position', async ({ userSessions, scenarioKey }, userName: string) => {
   const session = getNamedSession(userSessions, userName);
-  const notedForUser = notedPositionsByUser.get(userName);
+  const notedForUser = getLayoutControlState(scenarioKey).notedPositionsByUser.get(userName);
   if (!notedForUser || notedForUser.size === 0) {
     throw new Error(`No noted positions found for "${userName}". Use "notes every node's position" first.`);
   }
@@ -524,7 +488,11 @@ When(
   'the knowledgebase document for {string} is flushed to the backend',
   async ({ userSessions }, userName: string) => {
     const session = getNamedSession(userSessions, userName);
-    await flushKnowledgebaseDocument(session);
+    await flushKnowledgebaseDocument(
+      HOCUSPOCUS_HEALTH_URL,
+      session.kbSlug,
+      resolveHocuspocusServiceToken(),
+    );
   },
 );
 
@@ -535,7 +503,7 @@ Then(
     const url = `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(session.kbSlug)}/graph`;
 
     const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${HOCUSPOCUS_SERVICE_TOKEN}` },
+      headers: { Authorization: `Bearer ${resolveHocuspocusServiceToken()}` },
     });
     expect(response.ok, `Fetching internal graph for ${session.kbSlug} should succeed`).toBe(true);
 
@@ -555,8 +523,8 @@ Then(
 Given(
   '{string} and {string} are viewing the same newly seeded music knowledgebase',
   async ({ createUserSession }, firstUserName: string, secondUserName: string) => {
-    await createUserSession(firstUserName, 'fresh-layout-multi');
-    await createUserSession(secondUserName, 'fresh-layout-multi');
+    await createUserSession(firstUserName, { kbKey: 'fresh-layout-multi' });
+    await createUserSession(secondUserName, { kbKey: 'fresh-layout-multi' });
   },
 );
 
@@ -611,7 +579,7 @@ Given(
     const kbKey = 'real-layout';
     const firstUserName = `${userName}-seed-setup`;
 
-    const seedSession = await createUserSession(firstUserName, kbKey);
+    const seedSession = await createUserSession(firstUserName, { kbKey });
     await expect.poll(
       async () =>
         seedSession.page.evaluate(() => (window as unknown as {
@@ -629,9 +597,11 @@ Given(
 
     // Flush so the real layout is durably persisted to the backend before
     // the second session's startup-status probe checks `has_graph_data`.
-    const flushUrl = `${HOCUSPOCUS_HEALTH_URL}/flush/${encodeURIComponent(`kb-${seedSession.kbSlug}`)}`;
-    const flushResponse = await fetch(flushUrl, { method: 'POST' });
-    expect(flushResponse.ok, 'Flushing the seeded layout to the backend should succeed').toBe(true);
+    await flushKnowledgebaseDocument(
+      HOCUSPOCUS_HEALTH_URL,
+      seedSession.kbSlug,
+      resolveHocuspocusServiceToken(),
+    );
 
     // Close the setup session so it doesn't count as a second "viewer" in
     // this scenario's later assertions.
@@ -641,6 +611,6 @@ Given(
     // Now connect the actual named user against the SAME already-laid-out
     // room. Its own auto-seed effect must see `hasNonZeroStoredPosition`
     // and skip re-running fcose.
-    await createUserSession(userName, kbKey);
+    await createUserSession(userName, { kbKey });
   },
 );

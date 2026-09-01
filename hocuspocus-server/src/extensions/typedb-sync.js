@@ -5,23 +5,6 @@ import {
   markdownEqualsTemplate,
 } from '../lexical/wiki-serializer.js';
 
-const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
-const SERVICE_TOKEN = process.env.HOCUSPOCUS_SERVICE_TOKEN || '';
-
-function serviceHeaders(extra = {}) {
-  return {
-    Authorization: `Bearer ${SERVICE_TOKEN}`,
-    ...extra,
-  };
-}
-
-function buildGraphUrl(kbSlug) {
-  return `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(kbSlug)}/graph`;
-}
-
-function buildStartupStatusUrl(kbSlug) {
-  return `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(kbSlug)}/startup-status`;
-}
 
 export function graphFingerprint(graph) {
   return JSON.stringify({
@@ -92,51 +75,32 @@ function trackDirtyWikiRoots(document) {
 // the internal KB schema endpoint. We fetch them once per knowledgebase and
 // cache the resulting Map<type_name, wiki_template>.
 
-/** @type {Map<string, Map<string, string>>} teamSlug -> (type_name -> template) */
-const _templateCacheByTeam = new Map();
+/** @type {WeakMap<object, Map<string, Map<string, string>>>} */
+const _templateCacheByKnowledgebase = new WeakMap();
 
-/**
- * Fetch the per-concept-type wiki templates for a team from the backend.
- * Memoized per teamSlug. Returns an empty Map on any failure so callers can
- * safely treat "no templates" as "only empty content counts as no wiki".
- *
- * @param {string} teamSlug
- * @returns {Promise<Map<string, string>>}
- */
-export async function fetchTeamConceptTemplates(teamSlug) {
-  if (_templateCacheByTeam.has(teamSlug)) {
-    return _templateCacheByTeam.get(teamSlug);
+export async function fetchKnowledgebaseConceptTemplates(backendClient, kbSlug) {
+  let clientCache = _templateCacheByKnowledgebase.get(backendClient);
+  if (!clientCache) {
+    clientCache = new Map();
+    _templateCacheByKnowledgebase.set(backendClient, clientCache);
+  }
+  if (clientCache.has(kbSlug)) {
+    return clientCache.get(kbSlug);
   }
 
   const templates = new Map();
-  try {
-    const response = await fetch(
-      `${BACKEND_URL}/schema/internal/knowledgebases/${encodeURIComponent(teamSlug)}/concept-types`,
-      { headers: serviceHeaders() },
-    );
-    if (response.ok) {
-      const payload = await response.json();
-      for (const conceptType of payload?.concept_types ?? []) {
-        if (
-          conceptType
-          && typeof conceptType.type_name === 'string'
-          && typeof conceptType.wiki_template === 'string'
-        ) {
-          templates.set(conceptType.type_name, conceptType.wiki_template);
-        }
-      }
-    } else {
-      console.warn(
-        `[TypeDB Sync] Could not fetch concept templates for team "${teamSlug}": HTTP ${response.status}`,
-      );
+  const payload = await backendClient.fetchConceptTemplates(kbSlug);
+  for (const conceptType of payload?.concept_types ?? []) {
+    if (
+      conceptType
+      && typeof conceptType.type_name === 'string'
+      && typeof conceptType.wiki_template === 'string'
+    ) {
+      templates.set(conceptType.type_name, conceptType.wiki_template);
     }
-  } catch (error) {
-    console.warn(
-      `[TypeDB Sync] Failed to fetch concept templates for team "${teamSlug}": ${error.message}`,
-    );
   }
 
-  _templateCacheByTeam.set(teamSlug, templates);
+  clientCache.set(kbSlug, templates);
   return templates;
 }
 
@@ -195,16 +159,17 @@ function toPlainObject(value) {
  * Extract a knowledgebase slug from a Hocuspocus document name.
  * Document names follow the pattern "kb-{slug}".
  */
-export function getTeamSlug(documentName) {
-  if (!documentName) {
-    return 'default';
+export function getKnowledgebaseSlug(documentName) {
+  if (typeof documentName !== 'string' || !documentName.startsWith('kb-')) {
+    throw new Error(`Invalid knowledgebase document name: ${String(documentName)}`);
   }
 
-  if (documentName.startsWith('kb-')) {
-    return documentName.slice(3) || 'default';
+  const kbSlug = documentName.slice(3);
+  if (!kbSlug.trim()) {
+    throw new Error('Invalid knowledgebase document name: slug is empty');
   }
 
-  return documentName;
+  return kbSlug;
 }
 
 export function graphHasData(graph) {
@@ -311,76 +276,6 @@ export function extractGraphFromYDoc(document) {
   return { concepts, arrows };
 }
 
-export async function fetchGraphFromBackend(teamSlug) {
-  let response;
-
-  try {
-    response = await fetch(buildGraphUrl(teamSlug), { headers: serviceHeaders() });
-  } catch (error) {
-    throw new Error(`Could not reach backend for team ${teamSlug}: ${error.message}`);
-  }
-
-  if (response.status === 404) {
-    return { concepts: [], arrows: [] };
-  }
-
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(
-      `Backend could not provide graph for ${teamSlug}: ${response.status} ${response.statusText} ${errorText}`.trim(),
-    );
-  }
-
-  const payload = await response.json().catch(() => ({}));
-  return {
-    concepts: Array.isArray(payload?.concepts) ? payload.concepts : [],
-    arrows: Array.isArray(payload?.arrows) ? payload.arrows : [],
-  };
-}
-
-export async function inspectGraphBackend(teamSlug) {
-  let response;
-  try {
-    response = await fetch(buildStartupStatusUrl(teamSlug), { headers: serviceHeaders() });
-  } catch (error) {
-    throw new Error(`Could not reach backend for team ${teamSlug}: ${error.message}`);
-  }
-
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(
-      `Backend startup check failed for ${teamSlug}: ${response.status} ${errorText}`.trim(),
-    );
-  }
-
-  return response.json().catch(() => ({ status: 'ok' }));
-}
-
-export async function persistGraphToBackend(teamSlug, graph) {
-  const concepts = Array.isArray(graph?.concepts) ? graph.concepts : [];
-  const arrows = Array.isArray(graph?.arrows) ? graph.arrows : [];
-
-  let response;
-
-  try {
-    response = await fetch(buildGraphUrl(teamSlug), {
-      method: 'POST',
-      headers: serviceHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ concepts, arrows }),
-    });
-  } catch (error) {
-    throw new Error(`Could not persist graph for ${teamSlug}: ${error.message}`);
-  }
-
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(
-      `Failed to persist graph for ${teamSlug}: ${response.status} ${response.statusText} ${errorText}`.trim(),
-    );
-  }
-
-  return response;
-}
 
 /**
  * Hydrate Y.XmlElement wiki roots from backend wiki content.
@@ -389,11 +284,11 @@ export async function persistGraphToBackend(teamSlug, graph) {
  * the Y.Doc using the headless Lexical serializer and registers the entity
  * in the wikisMap.
  *
- * @param {Y.Doc} document     The Hocuspocus shared Y.Doc
- * @param {string} teamSlug
+ * @param {Y.Doc} document
+ * @param {string} kbSlug
  * @param {Array<{concept_uuid: string}>} concepts
  */
-async function hydrateWikiRoots(document, teamSlug, concepts) {
+async function hydrateWikiRoots(document, kbSlug, concepts) {
   // Full-graph responses already include wiki_content on every concept. Using
   // that payload avoids issuing one extra TypeDB request per concept (476 for
   // Demand), which previously starved unrelated requests such as the header
@@ -431,7 +326,7 @@ async function hydrateWikiRoots(document, teamSlug, concepts) {
   }, 'typedb:hydrate');
 
   console.log(
-    `[TypeDB Sync] Hydrated ${wikis.length} wiki roots for team "${teamSlug}"`,
+    `[TypeDB Sync] Hydrated ${wikis.length} wiki roots for knowledgebase "${kbSlug}"`,
   );
 }
 
@@ -446,10 +341,11 @@ async function hydrateWikiRoots(document, teamSlug, concepts) {
  * Registry-only entries (present in wikisMap but without a corresponding
  * `wiki-root-*` in `document.share`) are skipped entirely.
  *
- * @param {Y.Doc} document     The Hocuspocus shared Y.Doc
- * @param {string} teamSlug
+ * @param {object} backendClient
+ * @param {Y.Doc} document
+ * @param {string} kbSlug
  */
-async function serializeAndPersistWikiRoots(document, teamSlug, entityIds = null) {
+async function serializeAndPersistWikiRoots(backendClient, document, kbSlug, entityIds = null) {
   const wikisMap = document.getMap('wikis');
 
   if (wikisMap.size === 0) {
@@ -490,53 +386,15 @@ async function serializeAndPersistWikiRoots(document, teamSlug, entityIds = null
     return;
   }
 
-  try {
-    await persistWikiToBackend(teamSlug, wikis);
+  await backendClient.persistWiki(kbSlug, wikis);
 
-    const clearCount = wikis.filter(w => !w.wiki_content).length;
-    const msg = clearCount > 0
-      ? `Persisted ${wikis.length} wiki entries (${clearCount} clear${clearCount !== 1 ? 's' : ''}) for team "${teamSlug}"`
-      : `Persisted ${wikis.length} wiki entries for team "${teamSlug}"`;
-    console.log(`[TypeDB Sync] ${msg}`);
-  } catch (error) {
-    console.error(
-      `[TypeDB Sync] Failed to persist wiki content for "${teamSlug}": ${error.message}`,
-    );
-  }
+  const clearCount = wikis.filter((wiki) => !wiki.wiki_content).length;
+  const message = clearCount > 0
+    ? `Persisted ${wikis.length} wiki entries (${clearCount} clear${clearCount === 1 ? '' : 's'}) for knowledgebase "${kbSlug}"`
+    : `Persisted ${wikis.length} wiki entries for knowledgebase "${kbSlug}"`;
+  console.log(`[TypeDB Sync] ${message}`);
 }
 
-/**
- * Persist wiki content to the backend via the bulk API.
- * @param {string} teamSlug
- * @param {Array<{concept_uuid: string, wiki_content: string}>} wikis
- */
-export async function persistWikiToBackend(teamSlug, wikis) {
-  if (!wikis || wikis.length === 0) {
-    return;
-  }
-
-  const url = `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(teamSlug)}/wiki/bulk`;
-
-  let response;
-  try {
-    response = await fetch(url, {
-      method: 'POST',
-      headers: serviceHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ wikis }),
-    });
-  } catch (error) {
-    throw new Error(`Could not persist wiki content for ${teamSlug}: ${error.message}`);
-  }
-
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(
-      `Failed to persist wiki content for ${teamSlug}: ${response.status} ${response.statusText} ${errorText}`.trim(),
-    );
-  }
-
-  return response;
-}
 
 // ---------------------------------------------------------------------------
 // WikiProjectionManager — server-side runtime maintenance of entity.has_wiki
@@ -553,61 +411,40 @@ const WIKI_ROOT_PREFIX = 'wiki-root-';
  * authoritative, regardless of which client edited the wiki.
  */
 class WikiProjectionManager {
-  /**
-   * @param {Object} [options]
-   * @param {(typeName: string | null | undefined) => string} [options.templateFor]
-   *   Resolves a concept type_name to its wiki template string. Content that
-   *   still equals this template (modulo whitespace) counts as "no wiki".
-   */
   constructor(options = {}) {
-    /** @type {Y.Doc | null} */
     this._document = null;
-    /** @type {NodeJS.Timeout | null} */
     this._rescanTimer = null;
-    /** @type {(() => void) | null} */
-    this._updateHandler = null;
-    /** @type {(typeName: string | null | undefined) => string} */
+    this._transactionHandler = null;
+    this._pendingRootNames = new Set();
     this._templateFor =
       typeof options.templateFor === 'function' ? options.templateFor : () => '';
   }
 
-  /**
-   * Start observing the document for wiki-root mutations.
-   * @param {Y.Doc} document
-   */
   attach(document) {
     this._document = document;
-
-    const existingWikiRoots = [];
-    for (const [name] of document.share.entries()) {
-      if (name.startsWith(WIKI_ROOT_PREFIX)) {
-        existingWikiRoots.push(name);
+    this._transactionHandler = (transaction) => {
+      if (transaction.origin === 'typedb:hydrate') {
+        return;
       }
-    }
 
-    console.log('[Wiki Projection] attach', {
-      existingWikiRootCount: existingWikiRoots.length,
-      existingWikiRoots,
-      entityCount: document.getMap('entities').size,
-    });
+      for (const changedType of transaction.changedParentTypes.keys()) {
+        const rootName = getTopLevelTypeName(document, changedType);
+        if (rootName?.startsWith(WIKI_ROOT_PREFIX)) {
+          this._pendingRootNames.add(rootName);
+        }
+      }
 
-    this._updateHandler = () => {
-      this._scheduleRescan();
+      if (this._pendingRootNames.size > 0) {
+        this._scheduleRescan();
+      }
     };
 
-    document.on('update', this._updateHandler);
+    document.on('afterTransaction', this._transactionHandler);
     document.on('destroy', () => this.destroy());
-
-    // Kick off an initial rescan so any wiki roots that already exist at
-    // attach-time are evaluated (e.g. after hydrateWikiRoots completes).
-    this._scheduleRescan();
   }
 
-  /** Debounce rescans so rapid typing doesn't thrash entity writes. */
   _scheduleRescan() {
-    if (this._rescanTimer) {
-      clearTimeout(this._rescanTimer);
-    }
+    clearTimeout(this._rescanTimer);
 
     this._rescanTimer = setTimeout(() => {
       this._rescanTimer = null;
@@ -615,160 +452,147 @@ class WikiProjectionManager {
     }, WIKI_PROJECTION_DEBOUNCE_MS);
   }
 
-  /**
-   * Walk every existing `wiki-root-*` shared type and reconcile the
-   * owning entity's `has_wiki` flag.  Only writes when the value changes.
-   */
   _rescanWikiRoots() {
     const document = this._document;
     if (!document) return;
 
+    const rootNames = [...this._pendingRootNames];
+    this._pendingRootNames.clear();
     const entitiesMap = document.getMap('entities');
-    const wikiRootNames = [];
 
-    for (const [name] of document.share.entries()) {
-      if (name.startsWith(WIKI_ROOT_PREFIX)) {
-        wikiRootNames.push(name);
-      }
-    }
-
-    console.log('[Wiki Projection] rescan start', {
-      wikiRootCount: wikiRootNames.length,
-      entityCount: entitiesMap.size,
-      wikiRootNames,
-    });
-
-    for (const name of wikiRootNames) {
-
-      const entityId = name.slice(WIKI_ROOT_PREFIX.length);
+    for (const rootName of rootNames) {
+      const entityId = rootName.slice(WIKI_ROOT_PREFIX.length);
       if (!entityId) continue;
 
       const currentEntity = entitiesMap.get(entityId);
       if (!currentEntity) continue;
 
       const currentValue = toPlainObject(currentEntity);
-      const currentHasWiki = currentValue.has_wiki;
-      const root = document.share.get(name);
-      const rootString = typeof root?.toString === 'function' ? root.toString() : '';
-
-      // Serialize the root once and decide whether it counts as real content.
-      // Empty content and template-only content both mean "no wiki".
-      const markdown = yDocToMarkdown(document, name);
+      const root = document.share.get(rootName);
+      const markdown = yDocToMarkdown(document, rootName);
       const template = this._templateFor(currentValue.type_name);
       const hasWiki = wikiCountsAsPresent(markdown, template);
-
-      console.log('[Wiki Projection] root state', {
-        entityId,
-        rootName: name,
-        label: currentValue.label ?? null,
-        typeName: currentValue.type_name ?? null,
-        currentHasWiki,
-        derivedHasWiki: hasWiki,
-        matchesTemplate: markdownEqualsTemplate(markdown, template),
-        rootLength: typeof root?.length === 'number' ? root.length : null,
-        rootStringLength: rootString.length,
-      });
-
-      // Skip downgrading true → false when the root has no children at all
-      // (length === 0).  An empty root means it was just created by the
-      // client-side editor binding and hasn't been populated with content
-      // yet (lazy bootstrap).  A user-cleared root will always have at
-      // least one Lexical paragraph node (length > 0), so the distinction
-      // is reliable.
       const rootLength = typeof root?.length === 'number' ? root.length : 0;
-      if (!hasWiki && currentHasWiki && rootLength === 0) {
-        console.log(
-          `[Wiki Projection] Skipping ${entityId} true→false (root length 0, likely bootstrapping)`,
-        );
+
+      if (!hasWiki && currentValue.has_wiki && rootLength === 0) {
         continue;
       }
 
-      // Idempotent — only write when the derived value differs
-      if (currentHasWiki !== hasWiki) {
+      if (currentValue.has_wiki !== hasWiki) {
         entitiesMap.set(entityId, { ...currentValue, has_wiki: hasWiki });
-        console.log(
-          `[Wiki Projection] Entity ${entityId} has_wiki: ${currentHasWiki} → ${hasWiki}`,
-        );
       }
     }
   }
 
-  /** Tear down listeners and pending timers. */
   destroy() {
     if (this._rescanTimer) {
       clearTimeout(this._rescanTimer);
       this._rescanTimer = null;
     }
 
-    if (this._document && this._updateHandler) {
-      this._document.off('update', this._updateHandler);
+    if (this._document && this._transactionHandler) {
+      this._document.off('afterTransaction', this._transactionHandler);
     }
 
+    this._pendingRootNames.clear();
     this._document = null;
-    this._updateHandler = null;
+    this._transactionHandler = null;
   }
+}
+
+export function createStoreTracker({ quietPeriodMs = 600 } = {}) {
+  const states = new Map();
+  let globalVersion = 0;
+
+  function stateFor(documentName) {
+    let state = states.get(documentName);
+    if (!state) {
+      state = { active: new Set(), version: 0 };
+      states.set(documentName, state);
+    }
+    return state;
+  }
+
+  return {
+    track(documentName, storePromise) {
+      const state = stateFor(documentName);
+      state.version += 1;
+      globalVersion += 1;
+      state.active.add(storePromise);
+      const remove = () => state.active.delete(storePromise);
+      storePromise.then(remove, remove);
+    },
+
+    async waitForQuiescence(documentName) {
+      while (true) {
+        const selectedStates = documentName
+          ? [states.get(documentName)].filter(Boolean)
+          : [...states.values()];
+        const observedVersion = documentName
+          ? states.get(documentName)?.version ?? 0
+          : globalVersion;
+        const activeStores = selectedStates.flatMap((state) => [...state.active]);
+        await Promise.allSettled(activeStores);
+        await new Promise((resolve) => setTimeout(resolve, quietPeriodMs));
+
+        const currentStates = documentName
+          ? [states.get(documentName)].filter(Boolean)
+          : [...states.values()];
+        const currentVersion = documentName
+          ? states.get(documentName)?.version ?? 0
+          : globalVersion;
+        if (currentVersion === observedVersion && currentStates.every((state) => state.active.size === 0)) {
+          return;
+        }
+      }
+    },
+  };
 }
 
 /**
  * Create the TypeDB sync extension for Hocuspocus.
- *
- * @param {Object} [options]
- * @param {(documentName: string, teamSlug: string) => Promise<void>} [options.onAfterStore]
- *   Optional callback invoked after a successful graph store. Used by
- *   index.js to persist seed wiki content after the first store cycle.
  */
-export function createTypeDBSyncExtension(options = {}) {
-  const { onAfterStore } = options;
+export function createTypeDBSyncExtension({ backendClient, onAfterStore, storeTracker } = {}) {
+  if (!backendClient) {
+    throw new Error('backendClient is required');
+  }
 
   return {
-    /**
-     * On initial document load: fetch structured data from TypeDB backend.
-     * If no data exists (empty graph), seeding is handled by src/index.js.
-     * After loading the graph, hydrate Y.XmlElement wiki roots from backend
-     * wiki content so collaborative editors have content immediately.
-     */
     async onLoadDocument({ document, documentName }) {
-      const teamSlug = getTeamSlug(documentName);
-
-      // Per-concept-type wiki templates for this team. Used to treat
-      // template-only wiki content as "no wiki" when deriving has_wiki.
-      const templates = await fetchTeamConceptTemplates(teamSlug);
-      const templateFor = makeTemplateResolver(templates);
+      const kbSlug = getKnowledgebaseSlug(documentName);
+      let templates = new Map();
 
       try {
-        const graph = await fetchGraphFromBackend(teamSlug);
-
-        if (graphHasData(graph)) {
-          console.log(
-            `[TypeDB Sync] Loaded ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for team "${teamSlug}"`,
-          );
-          populateYDocFromGraph(document, graph.concepts, graph.arrows, templateFor);
-
-          // Hydrate wiki roots from backend wiki content.
-          // This runs in the background so it doesn't block the document load.
-          hydrateWikiRoots(document, teamSlug, graph.concepts).catch((error) => {
-            console.error(
-              `[TypeDB Sync] Wiki hydration failed for team "${teamSlug}": ${error.message}`,
-            );
-          });
-        } else {
-          console.log(`[TypeDB Sync] No structured graph found for team "${teamSlug}"; seed fallback remains enabled`);
-        }
+        templates = await fetchKnowledgebaseConceptTemplates(backendClient, kbSlug);
       } catch (error) {
-        console.error(`[TypeDB Sync] Failed to load graph for team "${teamSlug}": ${error.message}`);
+        console.error(
+          `[TypeDB Sync] Failed to load templates for knowledgebase "${kbSlug}": ${error.message}`,
+        );
       }
 
-      // Store callbacks are triggered by every Y.Doc mutation, including the
-      // wiki registry and server-side wiki hydration. Remember the structured
-      // state loaded from TypeDB so those wiki-only changes do not launch an
-      // expensive no-op reconciliation of the complete graph.
-      document.__lastPersistedGraphFingerprint = graphFingerprint(
-        extractGraphFromYDoc(document),
-      );
+      const templateFor = makeTemplateResolver(templates);
+      try {
+        const graph = await backendClient.fetchGraph(kbSlug);
+        if (graphHasData(graph)) {
+          console.log(
+            `[TypeDB Sync] Loaded ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for knowledgebase "${kbSlug}"`,
+          );
+          populateYDocFromGraph(document, graph.concepts, graph.arrows, templateFor);
+          await hydrateWikiRoots(document, kbSlug, graph.concepts);
+        } else {
+          console.log(
+            `[TypeDB Sync] No structured graph found for knowledgebase "${kbSlug}"; seed fallback remains enabled`,
+          );
+        }
+      } catch (error) {
+        console.error(
+          `[TypeDB Sync] Failed to load graph for knowledgebase "${kbSlug}": ${error.message}`,
+        );
+      }
+
+      document.__lastPersistedGraphFingerprint = graphFingerprint(extractGraphFromYDoc(document));
       trackDirtyWikiRoots(document);
 
-      // Attach the wiki projection manager so that entity.has_wiki stays
-      // in sync with actual wiki-root content for the lifetime of this doc.
       if (!document.__wikiProjectionManager) {
         const manager = new WikiProjectionManager({ templateFor });
         manager.attach(document);
@@ -776,14 +600,11 @@ export function createTypeDBSyncExtension(options = {}) {
       }
     },
 
-    /**
-     * On store (debounced): full graph reconciliation to TypeDB.
-     * Extracts the complete graph from Y.Doc and upserts everything.
-     * After a successful store, fires onAfterStore for wiki seed persistence,
-     * then serializes all wiki roots and bulk-persists to the backend.
-     */
     async onStoreDocument({ document, documentName }) {
-      const teamSlug = getTeamSlug(documentName);
+      if (document.__discardOnDestroy === true) {
+        return;
+      }
+      const kbSlug = getKnowledgebaseSlug(documentName);
       const previousStore = document.__storePromise ?? Promise.resolve();
 
       const currentStore = previousStore.catch(() => undefined).then(async () => {
@@ -794,52 +615,40 @@ export function createTypeDBSyncExtension(options = {}) {
         try {
           if (graphChanged) {
             console.log(
-              `[TypeDB Sync] Persisting ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for team "${teamSlug}"`,
+              `[TypeDB Sync] Persisting ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for knowledgebase "${kbSlug}"`,
             );
-
-            await persistGraphToBackend(teamSlug, graph);
+            await backendClient.persistGraph(kbSlug, graph);
             document.__lastPersistedGraphFingerprint = nextGraphFingerprint;
-            console.log(`[TypeDB Sync] Successfully persisted graph for team "${teamSlug}"`);
-
-            if (typeof onAfterStore === 'function') {
-              try {
-                await onAfterStore(documentName, teamSlug);
-              } catch (afterStoreError) {
-                console.error(`[TypeDB Sync] onAfterStore callback error for "${teamSlug}": ${afterStoreError.message}`);
-              }
-            }
-          } else {
-            console.log(`[TypeDB Sync] Structured graph unchanged for team "${teamSlug}"; skipping full persistence`);
           }
 
-          // Persist only roots changed by a collaborator. Initial TypeDB
-          // hydration and registry-only writes intentionally leave this empty.
+          if (typeof onAfterStore === 'function') {
+            await onAfterStore(documentName, kbSlug);
+          }
+
           const dirtyWikiVersions = new Map(document.__dirtyWikiRootVersions ?? []);
           if (dirtyWikiVersions.size > 0) {
-            try {
-              await serializeAndPersistWikiRoots(
-                document,
-                teamSlug,
-                [...dirtyWikiVersions.keys()],
-              );
+            await serializeAndPersistWikiRoots(
+              backendClient,
+              document,
+              kbSlug,
+              [...dirtyWikiVersions.keys()],
+            );
 
-              for (const [entityId, persistedVersion] of dirtyWikiVersions) {
-                if (document.__dirtyWikiRootVersions?.get(entityId) === persistedVersion) {
-                  document.__dirtyWikiRootVersions.delete(entityId);
-                }
+            for (const [entityId, persistedVersion] of dirtyWikiVersions) {
+              if (document.__dirtyWikiRootVersions?.get(entityId) === persistedVersion) {
+                document.__dirtyWikiRootVersions.delete(entityId);
               }
-            } catch (wikiError) {
-              console.error(
-                `[TypeDB Sync] Wiki serialization failed for "${teamSlug}": ${wikiError.message}`,
-              );
             }
           }
         } catch (error) {
-          console.error(`[TypeDB Sync] Error persisting graph for team "${teamSlug}": ${error.message}`);
+          console.error(
+            `[TypeDB Sync] Failed to persist knowledgebase "${kbSlug}": ${error.message}`,
+          );
         }
       });
 
       document.__storePromise = currentStore;
+      storeTracker?.track(documentName, currentStore);
       await currentStore;
     },
   };

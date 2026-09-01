@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import socket
+import time
+from threading import RLock
 from dataclasses import dataclass
 from typing import Optional
 
@@ -32,13 +34,12 @@ class TypeDBConfig:
     port: int
     database_prefix: str = ""
 
-    def database_name(self, team_slug: str) -> str:
+    def database_name(self, kb_slug: str) -> str:
         prefix = self.database_prefix
         # TypeDB database names must start with a letter and contain only
-        # alphanumerics, underscores, and hyphens.  UUIDs start with a digit
-        # and contain hyphens — sanitize both issues.
-        sanitized = team_slug.replace("-", "_")
-        # Ensure the name starts with a letter
+        # alphanumerics, underscores, and hyphens. UUIDs start with a digit and
+        # contain hyphens, so normalize those database-name constraints here.
+        sanitized = kb_slug.replace("-", "_")
         if sanitized and not sanitized[0].isalpha():
             sanitized = f"t{sanitized}"
         base = f"{sanitized}_kb"
@@ -54,6 +55,7 @@ class TypeDBService:
             database_prefix=settings.typedb_database_prefix,
         )
         self._driver: Optional[Driver] = None
+        self._driver_lock = RLock()
 
     def _get_driver(self) -> Driver:
         if self._driver is None:
@@ -66,9 +68,10 @@ class TypeDBService:
         return self._driver
 
     def close(self) -> None:
-        if self._driver is not None:
-            self._driver.close()
-            self._driver = None
+        with self._driver_lock:
+            if self._driver is not None:
+                self._driver.close()
+                self._driver = None
 
     def health_check(self) -> tuple[bool, Optional[str]]:
         """Verify TypeDB is actually responsive, not just that the port is open.
@@ -80,71 +83,84 @@ class TypeDBService:
         (`databases.all()`) and drop the driver on any failure so the next
         check reconnects cleanly.
         """
-        try:
-            # Fast pre-check: short timeout so the endpoint fails quickly when
-            # TypeDB is fully down instead of hanging on driver setup.
-            with socket.create_connection((self.config.host, self.config.port), timeout=2):
-                pass
+        with self._driver_lock:
+            try:
+                # Fast pre-check: short timeout so the endpoint fails quickly when
+                # TypeDB is fully down instead of hanging on driver setup.
+                with socket.create_connection((self.config.host, self.config.port), timeout=2):
+                    pass
 
-            driver = self._get_driver()
+                driver = self._get_driver()
 
-            if not driver.is_open():
-                raise RuntimeError("TypeDB driver connection is not open")
+                if not driver.is_open():
+                    raise RuntimeError("TypeDB driver connection is not open")
 
-            # Lightweight read action that forces a real request/response with
-            # the server. Confirms TypeDB is reachable at the DB layer.
-            driver.databases.all()
+                # Lightweight read action that forces a real request/response with
+                # the server. Confirms TypeDB is reachable at the DB layer.
+                driver.databases.all()
 
-            return True, None
-        except Exception as exc:
-            # Discard the possibly-stale driver so a recovered server is picked
-            # up on the next health check.
-            self.close()
-            return False, str(exc)
+                return True, None
+            except Exception as exc:
+                # Discard the possibly-stale driver so a recovered server is picked
+                # up on the next health check.
+                self.close()
+                return False, str(exc)
 
-    def ensure_database(self, team_slug: str) -> str:
-        db_name = self.config.database_name(team_slug)
+    def ensure_database(self, kb_slug: str) -> str:
+        db_name = self.config.database_name(kb_slug)
         return self.ensure_named_database(db_name)
 
     def ensure_named_database(self, db_name: str) -> str:
         """Create ``db_name`` if it does not already exist; return its name.
 
-        Used both for per-team graph databases (via ``ensure_database``) and
-        for fixed-name databases such as the global users registry.
+        Used for knowledgebase graph databases and fixed-name databases such as
+        the global account registry.
         """
 
-        driver = self._get_driver()
-        try:
-            driver.databases.get(db_name)
-        except Exception:
-            driver.databases.create(db_name)
-        return db_name
+        with self._driver_lock:
+            databases = self._get_driver().databases
+            if not databases.contains(db_name):
+                databases.create(db_name)
+            return db_name
 
     def database_exists(self, db_name: str) -> bool:
         """Return whether TypeDB currently contains ``db_name``."""
 
-        return self._get_driver().databases.contains(db_name)
+        with self._driver_lock:
+            return self._get_driver().databases.contains(db_name)
+
+    @staticmethod
+    def _delete_database_handle(database) -> None:
+        for attempt, delay in enumerate((0.0, 0.1, 0.25)):
+            if delay:
+                time.sleep(delay)
+            try:
+                database.delete()
+                return
+            except Exception as exc:
+                if "[DBD2]" not in str(exc) or attempt == 2:
+                    raise
 
     def drop_database(self, db_name: str) -> None:
-        """Delete ``db_name`` if it exists. Used by the test-only reset path."""
+        """Delete ``db_name`` once active transactions have released it."""
 
-        driver = self._get_driver()
-        try:
-            database = driver.databases.get(db_name)
-        except Exception:
-            return
-        database.delete()
+        with self._driver_lock:
+            databases = self._get_driver().databases
+            if not databases.contains(db_name):
+                return
+            self._delete_database_handle(databases.get(db_name))
 
     def drop_databases_with_prefix_except(
         self, database_prefix: str, excluded_names: set[str]
     ) -> None:
         """Drop test-created databases matching ``database_prefix``."""
 
-        driver = self._get_driver()
-        for database in driver.databases.all():
-            name = database.name
-            if name.startswith(database_prefix) and name not in excluded_names:
-                database.delete()
+        with self._driver_lock:
+            driver = self._get_driver()
+            for database in driver.databases.all():
+                name = database.name
+                if name.startswith(database_prefix) and name not in excluded_names:
+                    self._delete_database_handle(database)
 
 
 typedb_service = TypeDBService()

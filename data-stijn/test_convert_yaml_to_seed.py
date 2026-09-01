@@ -1,12 +1,195 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
 
-from convert_yaml_to_seed import ConversionError, convert_graph
-from convert_yaml_to_simplified_typeql import render_document
+from convert_yaml_to_seed import ConversionError, convert, convert_graph
+from convert_yaml_to_simplified_typeql import (
+    fallback_page_title,
+    load_graph,
+    markdown_link,
+    render_document,
+)
+
+FULL_FIXTURE = Path(__file__).with_name("DEMAND_KG_v2.2_COMMENTED.yaml")
+EXPECTED_REVERSE_LABELS = {
+    "p-p-link": "is related to",
+    "p-s-link": "addresses",
+    "s-p-link": "is addressed by",
+    "s-s-link": "is related to",
+}
+
+
+def _source_values(record: dict, attribute: str) -> list[str]:
+    result = (record.get("attributes") or {}).get(attribute, [])
+    assert isinstance(result, list)
+    assert all(isinstance(value, str) for value in result)
+    return result
+
+
+def _assert_full_seed_contract(graph: dict, seed: dict) -> None:
+    nuggets = seed["nuggets"]
+    relationships = seed["relationships"]
+    assert len(nuggets) == 475
+    assert len(relationships) == 873
+
+    source_node_ids = [node["id"] for node in graph["nodes"]]
+    source_edge_ids = [edge["id"] for edge in graph["edges"]]
+    assert len(set(source_node_ids)) == 475
+    assert len(set(source_edge_ids)) == 873
+    assert {nugget["id"] for nugget in nuggets} == set(source_node_ids)
+    assert {relationship["id"] for relationship in relationships} == set(
+        source_edge_ids
+    )
+
+    nugget_by_id = {nugget["id"]: nugget for nugget in nuggets}
+    source_names = {
+        node["id"]: _source_values(node, "name")[0] for node in graph["nodes"]
+    }
+    name_counts = Counter(source_names.values())
+    base_nugget_fields = {
+        "id",
+        "type",
+        "title",
+        "description",
+        "domain",
+        "position",
+        "wiki_content",
+    }
+
+    for source_node in graph["nodes"]:
+        node_id = source_node["id"]
+        nugget = nugget_by_id[node_id]
+        expected_fields = base_nugget_fields | (
+            {"solution_kind"} if source_node["type"] == "solution" else set()
+        )
+        assert set(nugget) == expected_fields
+        assert nugget["type"] == source_node["type"]
+        source_name = source_names[node_id]
+        expected_title = (
+            f"{source_name} [{node_id}]"
+            if name_counts[source_name] > 1
+            else source_name
+        )
+        assert nugget["title"] == expected_title
+        assert nugget["description"] == ""
+        assert nugget["domain"] == _source_values(source_node, "domain")
+        assert nugget["position"] == {"x": 0, "y": 0}
+        assert isinstance(nugget["wiki_content"], str)
+        assert nugget["wiki_content"].strip()
+        if source_node["type"] == "solution":
+            assert nugget["solution_kind"] == ", ".join(
+                _source_values(source_node, "solution-kind")
+            )
+
+        urls = list(
+            dict.fromkeys(
+                _source_values(source_node, "url-primary")
+                + _source_values(source_node, "url-source")
+            )
+        )
+        expected_references = [
+            f"- {markdown_link(url, fallback_page_title(url))}" for url in urls
+        ]
+        actual_references = [
+            line
+            for line in nugget["wiki_content"].splitlines()
+            if line.startswith("- [")
+        ]
+        assert actual_references == expected_references
+
+    relationship_by_id = {
+        relationship["id"]: relationship for relationship in relationships
+    }
+    relationship_fields = {
+        "id",
+        "source_id",
+        "target_id",
+        "label_forward",
+        "label_backward",
+        "description",
+    }
+    for source_edge in graph["edges"]:
+        relationship = relationship_by_id[source_edge["id"]]
+        assert set(relationship) == relationship_fields
+        assert relationship["source_id"] == source_edge["origin"]
+        assert relationship["target_id"] == source_edge["destination"]
+        assert relationship["source_id"] in nugget_by_id
+        assert relationship["target_id"] in nugget_by_id
+        source_labels = _source_values(source_edge, "name")
+        assert len(source_labels) <= 1
+        assert relationship["label_forward"] == (
+            source_labels[0] if source_labels else ""
+        )
+        assert relationship["label_backward"] == EXPECTED_REVERSE_LABELS[
+            source_edge["type"]
+        ]
+        assert relationship["description"] == ""
+
+
+def test_full_fixture_matches_runtime_seed_contract_without_network(
+    tmp_path: Path,
+) -> None:
+    output_path = tmp_path / "generated" / "seed.json"
+
+    seed = convert(
+        FULL_FIXTURE,
+        output_path,
+        title_cache=tmp_path / "titles.json",
+        offline=True,
+    )
+
+    assert json.loads(output_path.read_text(encoding="utf-8")) == seed
+    _assert_full_seed_contract(load_graph(FULL_FIXTURE), seed)
+
+
+@pytest.mark.parametrize(
+    ("script_name", "output_name", "expected_summary"),
+    [
+        (
+            "convert_yaml_to_seed.py",
+            "seed.json",
+            "Wrote 475 concepts and 873 relationships",
+        ),
+        (
+            "convert_yaml_to_simplified_typeql.py",
+            "seed.tql",
+            "Wrote 475 concepts and 873 links",
+        ),
+    ],
+)
+def test_converter_clis_create_nested_output_directories_offline(
+    tmp_path: Path,
+    script_name: str,
+    output_name: str,
+    expected_summary: str,
+) -> None:
+    output_path = tmp_path / script_name / "nested" / output_name
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(Path(__file__).with_name(script_name)),
+            str(FULL_FIXTURE),
+            str(output_path),
+            "--offline",
+            "--title-cache",
+            str(tmp_path / script_name / "titles.json"),
+        ],
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=30,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert output_path.is_file()
+    assert expected_summary in result.stdout
 
 
 def sample_graph() -> dict:
