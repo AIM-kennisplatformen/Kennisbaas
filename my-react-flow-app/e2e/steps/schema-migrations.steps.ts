@@ -198,17 +198,24 @@ async function getYjsEntityField(
 
 // ── API response assertions ──────────────────────────────────────
 
-function capturedGraph(apiState: ApiTestState): StructuredGraphResponse {
-  if (typeof apiState.responseJson === 'undefined') {
-    throw new Error('No structured graph response was captured before the migration assertion');
+function routeGraph(apiState: ApiTestState): StructuredGraphResponse {
+  if (typeof apiState.routeResponse?.json === 'undefined') {
+    throw new Error('No route graph response was captured before the migration assertion');
   }
-  return apiState.responseJson as StructuredGraphResponse;
+  return apiState.routeResponse.json as StructuredGraphResponse;
+}
+
+function finalGraph(apiState: ApiTestState): StructuredGraphResponse {
+  if (typeof apiState.finalGraphResponse?.json === 'undefined') {
+    throw new Error('No final graph readback was captured before the migration assertion');
+  }
+  return apiState.finalGraphResponse.json as StructuredGraphResponse;
 }
 
 Then(
-  'every arrow in the preceding captured response has {string} equal to false',
+  /^every arrow in the route response has "([^"]+)" equal to false$/,
   async ({ apiState }, fieldName: string) => {
-    const graph = capturedGraph(apiState);
+    const graph = routeGraph(apiState);
     expect(graph.arrows.length).toBeGreaterThan(0);
     for (const arrow of graph.arrows) {
       expect(arrow).toHaveProperty(fieldName);
@@ -218,9 +225,9 @@ Then(
 );
 
 Then(
-  'every concept in the preceding captured response has {string} equal to false',
+  /^every concept in the route response has "([^"]+)" equal to false$/,
   async ({ apiState }, fieldName: string) => {
-    const graph = capturedGraph(apiState);
+    const graph = routeGraph(apiState);
     expect(graph.concepts.length).toBeGreaterThan(0);
     for (const concept of graph.concepts) {
       expect(concept).toHaveProperty(fieldName);
@@ -230,9 +237,9 @@ Then(
 );
 
 Then(
-  'the preceding captured response contains an arrow with {string} equal to true',
+  /^the final graph readback contains an arrow with "([^"]+)" equal to true$/,
   async ({ apiState }, fieldName: string) => {
-    const match = capturedGraph(apiState).arrows.find(
+    const match = finalGraph(apiState).arrows.find(
       (arrow) => (arrow as Record<string, unknown>)[fieldName] === true,
     );
     expect(match).toBeDefined();
@@ -240,9 +247,9 @@ Then(
 );
 
 Then(
-  'the preceding captured response contains a concept with {string} equal to true',
+  /^the final graph readback contains a concept with "([^"]+)" equal to true$/,
   async ({ apiState }, fieldName: string) => {
-    const match = capturedGraph(apiState).concepts.find(
+    const match = finalGraph(apiState).concepts.find(
       (concept) => (concept as Record<string, unknown>)[fieldName] === true,
     );
     expect(match).toBeDefined();
@@ -287,20 +294,19 @@ Then(
 Then(
   'there are no console errors containing {string}',
   async ({ graphPage, userSessions }, substring: string) => {
-    // Prefer the named scenario user's captured console errors and fall back to
-    // the base graph page only when no knowledgebase session exists.
     const session = primarySession(userSessions);
-    const consoleErrors =
-      session?.consoleErrors ??
-      (graphPage as unknown as { consoleErrors: string[] }).consoleErrors ??
-      [];
+    const consoleErrors = session?.consoleErrors ?? graphPage.consoleErrors;
     const needle = substring.toLowerCase();
-    const matching = consoleErrors.filter((msg: string) =>
-      msg.toLowerCase().includes(needle),
-    );
+    const matching = consoleErrors.filter((message) => message.toLowerCase().includes(needle));
     expect(matching).toEqual([]);
   },
 );
+
+Then('there are no browser page errors', async ({ graphPage, userSessions }) => {
+  const session = primarySession(userSessions);
+  const pageErrors = session?.pageErrors ?? graphPage.pageErrors;
+  expect(pageErrors).toEqual([]);
+});
 
 // ── Collaboration: set field on first edge/entity ────────────────
 

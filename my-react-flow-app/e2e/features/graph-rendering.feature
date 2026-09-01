@@ -14,10 +14,6 @@ Feature: Knowledge Graph Rendering
     Then I should see the graph canvas
     And I should see at least 5 nodes
 
-  @smoke
-  Scenario: Y.js is initialized with entities
-    Then Y.js should be initialized
-    And Y.js should have at least 1 entities
 
   Scenario: Clicking a node opens detail panel
     When I click on the node titled "Luna Rivers"

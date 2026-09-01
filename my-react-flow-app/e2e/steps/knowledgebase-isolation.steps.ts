@@ -8,6 +8,7 @@ import {
   resolveHocuspocusServiceToken,
 } from '../support/api-helpers';
 import { waitForYjsConnection, waitForYjsEntityByLabel } from '../support/yjs-helpers';
+import { redactCredentials } from '../support/logging';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
@@ -69,9 +70,11 @@ Given(
     const page = await context.newPage();
     const graphPage = new GraphPage(page);
     page.on('console', (message) => {
-      if (message.type() === 'error') graphPage.consoleErrors.push(message.text());
+      if (message.type() === 'error') {
+        graphPage.consoleErrors.push(redactCredentials(message.text()));
+      }
     });
-    page.on('pageerror', (error) => graphPage.pageErrors.push(error.message));
+    page.on('pageerror', (error) => graphPage.pageErrors.push(redactCredentials(error.message)));
 
     await page.addInitScript((token) => {
       window.localStorage.setItem('kg.auth.userToken', token);
@@ -304,7 +307,7 @@ Then(
         { headers: { Authorization: `Bearer ${admin.token}` } },
       );
       expect(response.status(), `inspecting backing database for ${kbSlug}`).toBe(200);
-      return (await response.json()) as { slug: string; exists: boolean };
+      return (await response.json()) as { slug: string; exists: boolean; database_name: string };
     };
 
     const [firstDatabase, secondDatabase] = await Promise.all([
@@ -313,6 +316,7 @@ Then(
     ]);
     expect(firstDatabase).toMatchObject({ slug: first.kbSlug, exists: true });
     expect(secondDatabase).toMatchObject({ slug: second.kbSlug, exists: true });
+    expect(firstDatabase.database_name).not.toBe(secondDatabase.database_name);
   },
 );
 
@@ -322,6 +326,7 @@ Then(
     const session = getKnowledgebaseSession(userSessions, knowledgebaseName);
     const serviceToken = resolveHocuspocusServiceToken();
     await flushKnowledgebaseDocument(
+      session.page,
       HOCUSPOCUS_CONTROL_URL,
       session.kbSlug,
       serviceToken,
@@ -342,7 +347,7 @@ Then(
   async ({ userSessions }, knowledgebaseName: string, label: string) => {
     const session = getKnowledgebaseSession(userSessions, knowledgebaseName);
     const serviceToken = resolveHocuspocusServiceToken();
-    await flushKnowledgebaseDocument(HOCUSPOCUS_CONTROL_URL, session.kbSlug, serviceToken);
+    await flushKnowledgebaseDocument(session.page, HOCUSPOCUS_CONTROL_URL, session.kbSlug, serviceToken);
     const response = await getInternalKnowledgebaseGraph(
       BACKEND_URL,
       session.kbSlug,

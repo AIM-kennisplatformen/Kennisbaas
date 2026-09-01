@@ -18,10 +18,3 @@ Feature: Structured Persistence
     When the page is reloaded
     Then "Alice" should see node "Luna Test" in the graph
 
-  @backend
-  Scenario: A collaboration document mutation reaches knowledgebase storage
-    When "Alice" mutates collaboration document "kb-test-persist" by renaming "Luna Rivers" to "Transport Test"
-    And I call POST /flush/kb-test-persist on Hocuspocus
-    And the Hocuspocus service calls GET /internal/knowledgebases/test-persist/graph
-    Then the preceding captured response status is 200
-    And the preceding captured response contains a concept with label "Transport Test"

@@ -1,5 +1,7 @@
 import { Page, Locator, expect } from '@playwright/test';
 import type { WorkspaceEntry } from '../support/test-workspace';
+import { redactCredentials, redactDiagnosticUrl } from '../support/logging';
+import { getViewport } from '../support/react-flow-helpers';
 
 /**
  * Page Object for the React Flow knowledge graph.
@@ -28,6 +30,7 @@ export class GraphPage {
   kbToken = '';
   readonly consoleErrors: string[] = [];
   readonly pageErrors: string[] = [];
+  readonly unexpectedDialogs: string[] = [];
 
   constructor(page: Page) {
     this.page = page;
@@ -37,6 +40,10 @@ export class GraphPage {
 
     // Detail panel selector (adjust based on actual component)
     this.detailPanel = page.locator('[data-testid="detail-panel"]');
+    page.on('dialog', (dialog) => {
+      this.unexpectedDialogs.push(`${dialog.type()}: ${dialog.message()}`);
+      void dialog.dismiss();
+    });
   }
 
   /**
@@ -75,6 +82,7 @@ export class GraphPage {
         const startupReady = startup?.startupState === 'ready'
           || startup?.startupState === 'missing-doc-and-seeded';
         return startupReady
+          && provider?.configuration?.websocketProvider?.status === 'connected'
           && provider?.synced === true
           && ydoc?.getMap('entities').size > 0;
       }, undefined, { timeout: 15_000 });
@@ -93,15 +101,17 @@ export class GraphPage {
   }
 
   async entryDiagnostics(): Promise<Record<string, unknown>> {
-    const redact = (message: string): string => message
-      .replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]')
-      .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[REDACTED_JWT]');
     const errors = {
-      console: this.consoleErrors.map(redact),
-      page: this.pageErrors.map(redact),
+      console: this.consoleErrors.map(redactCredentials),
+      page: this.pageErrors.map(redactCredentials),
     };
     if (this.page.isClosed()) {
-      return { url: this.page.url(), kbSlug: this.kbSlug, pageClosed: true, errors };
+      return {
+        url: redactDiagnosticUrl(this.page.url()),
+        kbSlug: this.kbSlug,
+        pageClosed: true,
+        errors,
+      };
     }
 
     try {
@@ -140,7 +150,9 @@ export class GraphPage {
           provider: {
             present: provider !== null,
             room: provider?.configuration?.name ?? provider?.documentName ?? null,
-            status: typeof provider?.status === 'string' ? provider.status : null,
+            status: typeof provider?.configuration?.websocketProvider?.status === 'string'
+              ? provider.configuration.websocketProvider.status
+              : null,
             synced: provider?.synced === true,
           },
           document: {
@@ -150,13 +162,17 @@ export class GraphPage {
           },
         };
       }, this.kbSlug);
-      return { ...browserState, errors };
+      return {
+        ...browserState,
+        url: redactDiagnosticUrl(browserState.url),
+        errors,
+      };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return {
-        url: this.page.url(),
+        url: redactDiagnosticUrl(this.page.url()),
         kbSlug: this.kbSlug,
-        diagnosticsError: redact(message),
+        diagnosticsError: redactCredentials(message),
         errors,
       };
     }
@@ -214,9 +230,23 @@ export class GraphPage {
    * Get a specific node by its visible label text.
    */
   getNodeByLabel(label: string): Locator {
-    return this.page.locator('.react-flow__node').filter({
-      hasText: label,
-    });
+    const exactTitle = this.page.getByTestId('node-title').getByText(label, { exact: true });
+    return this.page.locator('.react-flow__node').filter({ has: exactTitle });
+  }
+
+  async resolveNodeUuidByTitle(label: string): Promise<string> {
+    const matches = await this.page.evaluate((expectedLabel) => {
+      const entities = window.ydoc?.getMap('entities');
+      if (!entities) return [];
+      return [...entities.entries()].flatMap(([uuid, value]) => {
+        const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+        return entity?.label === expectedLabel ? [String(uuid)] : [];
+      });
+    }, label);
+    if (matches.length !== 1) {
+      throw new Error(`Expected exactly one graph concept titled "${label}", found ${matches.length}`);
+    }
+    return matches[0];
   }
 
   /**
@@ -244,37 +274,12 @@ export class GraphPage {
    * Click on a node by its visible label.
    */
   async clickNodeByLabel(label: string): Promise<void> {
-    const node = this.getNodeByLabel(label).first();
-    await node.waitFor({ state: 'attached' });
-
-    try {
-      await node.click({ timeout: 5000 });
-    } catch (error) {
-      // Nodes can be mounted outside the current viewport while still being present
-      // in the React Flow canvas. Fall back to dispatching a DOM click directly so
-      // the selection handler still runs and the test remains deterministic.
-      const dispatched = await node.evaluate((el) => {
-        const target = el instanceof HTMLElement ? el : el.closest('.react-flow__node');
-        if (!target) {
-          return false;
-        }
-
-        target.dispatchEvent(
-          new MouseEvent('click', {
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-            button: 0,
-          }),
-        );
-
-        return true;
-      });
-
-      if (!dispatched) {
-        throw error;
-      }
-    }
+    const uuid = await this.resolveNodeUuidByTitle(label);
+    const node = this.getNodeById(uuid);
+    await expect(node).toHaveCount(1);
+    await expect(node.getByTestId('node-title')).toHaveText(label);
+    await node.scrollIntoViewIfNeeded();
+    await node.click();
   }
 
   /**
@@ -300,74 +305,32 @@ export class GraphPage {
    * @param deltaX - Horizontal pixels to drag (positive = right)
    * @param deltaY - Vertical pixels to drag (positive = down)
    */
-  async dragNode(node: Locator, deltaX: number, deltaY: number): Promise<void> {
-    // Ensure the node is visible and stable
+  async dragNode(
+    node: Locator,
+    deltaX: number,
+    deltaY: number,
+  ): Promise<{ zoom: number; flowDeltaX: number; flowDeltaY: number }> {
     await node.waitFor({ state: 'visible' });
-
     const handle = node.locator('[data-testid="node-drag-handle"]');
     await handle.waitFor({ state: 'visible' });
-
-    const handleMetrics = await handle.evaluate((el) => {
-      const rect = el.getBoundingClientRect();
-      const viewport = document.querySelector('.react-flow__viewport');
-      let zoom = 1;
-      let x = 0;
-      let y = 0;
-
-      if (viewport) {
-        const transform = window.getComputedStyle(viewport).transform;
-        const match = transform.match(/matrix\(([^)]+)\)/);
-        if (match) {
-          const values = match[1].split(',').map((v) => parseFloat(v.trim()));
-          zoom = values[0] || 1;
-          x = values[4] || 0;
-          y = values[5] || 0;
-        }
-      }
-
-      return {
-        rect: {
-          x: rect.x,
-          y: rect.y,
-          width: rect.width,
-          height: rect.height,
-        },
-        viewport: { x, y, zoom },
-      };
-    });
-    if (!handleMetrics || handleMetrics.rect.width === 0 || handleMetrics.rect.height === 0) {
+    const rect = await handle.boundingBox();
+    if (!rect || rect.width === 0 || rect.height === 0) {
       throw new Error('Could not get drag handle bounding box for drag operation');
     }
+    const { zoom } = await getViewport(this.page);
+    if (!Number.isFinite(zoom) || zoom <= 0) throw new Error(`Invalid React Flow zoom ${zoom}`);
 
-    const startX = handleMetrics.rect.x + handleMetrics.rect.width / 2;
-    const startY = handleMetrics.rect.y + handleMetrics.rect.height / 2;
-    const startFlowX = (startX - handleMetrics.viewport.x) / handleMetrics.viewport.zoom;
-    const startFlowY = (startY - handleMetrics.viewport.y) / handleMetrics.viewport.zoom;
-    const endFlowX = startFlowX + deltaX;
-    const endFlowY = startFlowY + deltaY;
-    const endX = endFlowX * handleMetrics.viewport.zoom + handleMetrics.viewport.x;
-    const endY = endFlowY * handleMetrics.viewport.zoom + handleMetrics.viewport.y;
-
-    // Hover first to trigger any hover effects and ensure events reach the element
+    const startX = rect.x + rect.width / 2;
+    const startY = rect.y + rect.height / 2;
     await this.page.mouse.move(startX, startY);
-    await this.page.waitForTimeout(50); // Small delay for event processing
-    
-    // Press mouse down
     await this.page.mouse.down();
-    await this.page.waitForTimeout(50); // Small delay for drag start recognition
-    
-    // Move to target position with steps (CRITICAL for React Flow)
-    // The steps parameter generates intermediate mousemove events
-    await this.page.mouse.move(endX, endY, { steps: 20 });
-    
-    // Small delay before release to ensure React Flow processes the drag
-    await this.page.waitForTimeout(50);
-    
-    // Release mouse
+    await this.page.mouse.move(startX + deltaX, startY + deltaY, { steps: 20 });
     await this.page.mouse.up();
-    
-    // Wait for React Flow to process the drag stop event and sync to Y.js
-    await this.page.waitForTimeout(100);
+    return {
+      zoom,
+      flowDeltaX: deltaX / zoom,
+      flowDeltaY: deltaY / zoom,
+    };
   }
 
   /**
@@ -571,9 +534,9 @@ export class GraphPage {
     // Intermediate moves so React Flow registers a selection drag, not a click.
     await this.page.mouse.move(fx + (tx - fx) / 2, fy + (ty - fy) / 2, { steps: 10 });
     await this.page.mouse.move(tx, ty, { steps: 10 });
-    await this.page.waitForTimeout(50);
+    ;
     await this.page.mouse.up();
-    await this.page.waitForTimeout(150);
+    ;
   }
 
   /**
@@ -612,7 +575,7 @@ export class GraphPage {
     });
     if (!point) throw new Error('No empty pane point found inside the selection bounds');
     await this.page.mouse.click(point.x, point.y);
-    await this.page.waitForTimeout(100);
+    ;
   }
 
   /**
@@ -756,7 +719,7 @@ export class GraphPage {
     if (!box) throw new Error('Cannot get node bounding box for hover');
     await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     // Give time for CSS hover transition to start
-    await this.page.waitForTimeout(300);
+    ;
   }
 
   /**
@@ -767,7 +730,7 @@ export class GraphPage {
     if (!canvasBox) throw new Error('Cannot get canvas bounding box');
     // Move to top-left corner of canvas, which should be empty
     await this.page.mouse.move(canvasBox.x + 10, canvasBox.y + 10);
-    await this.page.waitForTimeout(300);
+    ;
   }
 
   /**
@@ -1076,9 +1039,9 @@ export class GraphPage {
 
     // Step 3: Move to handle, press, and start dragging
     await this.page.mouse.move(srcCenter.x, srcCenter.y);
-    await this.page.waitForTimeout(100);
+    ;
     await this.page.mouse.down();
-    await this.page.waitForTimeout(100);
+    ;
 
     // Step 4: Drag towards target node center (intermediate movement)
     const tgtNodeBox = await targetNode.boundingBox();
@@ -1086,17 +1049,17 @@ export class GraphPage {
     const tgtNodeCenterX = tgtNodeBox.x + tgtNodeBox.width / 2;
     const tgtNodeCenterY = tgtNodeBox.y + tgtNodeBox.height / 2;
     await this.page.mouse.move(tgtNodeCenterX, tgtNodeCenterY, { steps: 15 });
-    await this.page.waitForTimeout(100);
+    ;
 
     // Step 5: Get target handle center and move precisely to it
     const tgtHandle = this.getTargetHandle(targetNode, targetHandleId);
     const tgtCenter = await this.getHandleCenter(tgtHandle);
     await this.page.mouse.move(tgtCenter.x, tgtCenter.y, { steps: 5 });
-    await this.page.waitForTimeout(100);
+    ;
 
     // Step 6: Release on the target handle
     await this.page.mouse.up();
-    await this.page.waitForTimeout(300);
+    ;
   }
 
   /**
@@ -1114,17 +1077,17 @@ export class GraphPage {
     const srcCenter = await this.getHandleCenter(srcHandle);
 
     await this.page.mouse.move(srcCenter.x, srcCenter.y);
-    await this.page.waitForTimeout(100);
+    ;
     await this.page.mouse.down();
-    await this.page.waitForTimeout(100);
+    ;
 
     const tgtHandle = this.getTargetHandle(node, targetHandleId);
     const tgtCenter = await this.getHandleCenter(tgtHandle);
 
     await this.page.mouse.move(tgtCenter.x, tgtCenter.y, { steps: 10 });
-    await this.page.waitForTimeout(100);
+    ;
     await this.page.mouse.up();
-    await this.page.waitForTimeout(300);
+    ;
   }
 
   /**
@@ -1142,13 +1105,13 @@ export class GraphPage {
     const center = await this.getHandleCenter(handle);
 
     await this.page.mouse.move(center.x, center.y);
-    await this.page.waitForTimeout(100);
+    ;
     await this.page.mouse.down();
-    await this.page.waitForTimeout(100);
+    ;
 
     // Drag away from handle to initiate the connection line
     await this.page.mouse.move(center.x + 60, center.y + 60, { steps: 10 });
-    await this.page.waitForTimeout(200);
+    ;
 
     return { startX: center.x, startY: center.y };
   }
@@ -1158,7 +1121,7 @@ export class GraphPage {
    */
   async releaseDrag(): Promise<void> {
     await this.page.mouse.up();
-    await this.page.waitForTimeout(300);
+    ;
   }
 
   /**
@@ -1175,9 +1138,9 @@ export class GraphPage {
     const srcCenter = await this.getHandleCenter(srcHandle);
 
     await this.page.mouse.move(srcCenter.x, srcCenter.y);
-    await this.page.waitForTimeout(100);
+    ;
     await this.page.mouse.down();
-    await this.page.waitForTimeout(100);
+    ;
 
     // Move to an empty area (top-left corner of canvas)
     const canvasBox = await this.graphCanvas.boundingBox();
@@ -1187,9 +1150,9 @@ export class GraphPage {
     const emptyY = canvasBox.y + 15;
 
     await this.page.mouse.move(emptyX, emptyY, { steps: 15 });
-    await this.page.waitForTimeout(100);
+    ;
     await this.page.mouse.up();
-    await this.page.waitForTimeout(300);
+    ;
   }
 
   /**

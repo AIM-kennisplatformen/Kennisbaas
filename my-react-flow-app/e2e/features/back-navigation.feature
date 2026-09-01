@@ -81,7 +81,7 @@ Feature: Back-Navigation via Client-Side Routing
     And node "Luna Rivers" is the current central node
 
   # The switcher shows teams grouped under knowledgebases.
-  Scenario: Switching knowledgebase opens the grouped switcher
+  Scenario: Opening the knowledgebase switcher shows grouped knowledgebases and teams
     When I focus the node titled "Luna Rivers"
     And I choose to switch knowledgebase
     Then I should see the team entry flow

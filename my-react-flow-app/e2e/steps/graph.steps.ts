@@ -8,6 +8,7 @@ import {
   getYjsEntityPosition,
   waitForYjsEntityByLabel,
 } from '../support/yjs-helpers';
+import { getViewport } from '../support/react-flow-helpers';
 
 /**
  * Graph-specific Step Definitions
@@ -62,6 +63,8 @@ Given('I note the position of node titled {string}', async ({ graphPage, page },
 // ─────────────────────────────────────────────────
 
 When('I click on the node titled {string}', async ({ graphPage }, title: string) => {
+  const uuid = await graphPage.resolveNodeUuidByTitle(title);
+  getGraphStepState(graphPage).lastActedEntityId = uuid;
   await graphPage.clickNodeByLabel(title);
 });
 
@@ -121,8 +124,13 @@ Then('I should see the graph canvas', async ({ graphPage }) => {
 });
 
 Then('I should see at least {int} nodes', async ({ graphPage }, count: number) => {
-  const nodeCount = await graphPage.getNodeCount();
-  expect(nodeCount).toBeGreaterThanOrEqual(count);
+  const intersectingCount = await graphPage.getNodes().evaluateAll((nodes) => nodes.filter((node) => {
+    const rect = node.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0
+      && rect.right > 0 && rect.bottom > 0
+      && rect.left < window.innerWidth && rect.top < window.innerHeight;
+  }).length);
+  expect(intersectingCount).toBeGreaterThanOrEqual(count);
 });
 
 Then('I should see exactly {int} nodes', async ({ graphPage }, count: number) => {
@@ -148,8 +156,10 @@ Then('the detail panel should be visible', async ({ graphPage }) => {
 
 Then('the detail panel should show {string}', async ({ graphPage }, expectedTitle: string) => {
   await graphPage.waitForDetailPanel();
-  const titleLocator = graphPage.detailPanel.locator('h1, h2, [data-testid="entity-title"]').first();
-  await expect(titleLocator).toContainText(expectedTitle);
+  const expectedUuid = getGraphStepState(graphPage).lastActedEntityId
+    ?? await graphPage.resolveNodeUuidByTitle(expectedTitle);
+  await expect(graphPage.detailPanel).toHaveAttribute('data-node-id', expectedUuid);
+  await expect(graphPage.detailPanel.locator('h1').first()).toHaveText(expectedTitle);
 });
 
 Then('the detail panel should not be visible', async ({ graphPage }) => {
@@ -229,10 +239,13 @@ Then(
 
     const actualDeltaX = currentPos.x - baseline.x;
     const actualDeltaY = currentPos.y - baseline.y;
-    const tolerance = positionDeltaTolerance(expectedDeltaX, expectedDeltaY);
+    const { zoom } = await getViewport(page);
+    const expectedFlowDeltaX = expectedDeltaX / zoom;
+    const expectedFlowDeltaY = expectedDeltaY / zoom;
+    const tolerance = positionDeltaTolerance(expectedFlowDeltaX, expectedFlowDeltaY);
 
-    expect(Math.abs(actualDeltaX - expectedDeltaX)).toBeLessThan(tolerance);
-    expect(Math.abs(actualDeltaY - expectedDeltaY)).toBeLessThan(tolerance);
+    expect(Math.abs(actualDeltaX - expectedFlowDeltaX)).toBeLessThan(tolerance);
+    expect(Math.abs(actualDeltaY - expectedFlowDeltaY)).toBeLessThan(tolerance);
 
     // Advance only the per-drag baseline so the next incremental delta is
     // measured from here; do NOT touch the origin baseline.
@@ -257,9 +270,12 @@ Then(
 
     const actualDeltaX = currentPos.x - startPos.x;
     const actualDeltaY = currentPos.y - startPos.y;
-    const tolerance = positionDeltaTolerance(expectedDeltaX, expectedDeltaY);
+    const { zoom } = await getViewport(page);
+    const expectedFlowDeltaX = expectedDeltaX / zoom;
+    const expectedFlowDeltaY = expectedDeltaY / zoom;
+    const tolerance = positionDeltaTolerance(expectedFlowDeltaX, expectedFlowDeltaY);
 
-    expect(Math.abs(actualDeltaX - expectedDeltaX)).toBeLessThan(tolerance);
-    expect(Math.abs(actualDeltaY - expectedDeltaY)).toBeLessThan(tolerance);
+    expect(Math.abs(actualDeltaX - expectedFlowDeltaX)).toBeLessThan(tolerance);
+    expect(Math.abs(actualDeltaY - expectedFlowDeltaY)).toBeLessThan(tolerance);
   }
 );

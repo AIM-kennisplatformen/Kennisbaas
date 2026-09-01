@@ -1,7 +1,8 @@
+import * as Y from 'yjs';
+
 import {
-  extractGraphFromYDoc,
+  createDocumentSnapshotPersister,
   getKnowledgebaseSlug,
-  graphFingerprint,
 } from './extensions/typedb-sync.js';
 
 const CONTROL_HEADERS = {
@@ -81,6 +82,64 @@ async function evictDocument(documents, documentName, document) {
   }
 }
 
+function encodeStateVector(document) {
+  return Buffer.from(Y.encodeStateVector(document)).toString('base64');
+}
+
+function stateVectorCovers(currentBase64, expectedBase64) {
+  try {
+    const current = Y.decodeStateVector(Buffer.from(currentBase64, 'base64'));
+    const expected = Y.decodeStateVector(Buffer.from(expectedBase64, 'base64'));
+    for (const [clientId, expectedClock] of expected) {
+      if ((current.get(clientId) ?? 0) < expectedClock) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function dirtyWikiVersionSignature(document) {
+  return JSON.stringify([...document.__dirtyWikiRootVersions ?? []].sort(([left], [right]) =>
+    String(left).localeCompare(String(right))));
+}
+
+function notSyncedError(message) {
+  const error = new Error(message);
+  error.code = 'DOCUMENT_NOT_SYNCED';
+  return error;
+}
+
+async function beforeDeadline(promise, deadline, timeoutError) {
+  const remainingMs = deadline - Date.now();
+  if (remainingMs <= 0) throw timeoutError;
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => { timer = setTimeout(() => reject(timeoutError), remainingMs); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readJsonBody(request) {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  if (chunks.length === 0) return {};
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+async function enqueueSnapshot(documentName, document, persistDocumentSnapshot) {
+  const previousStore = document.__storePromise ?? Promise.resolve();
+  const currentStore = previousStore.catch(() => undefined).then(
+    () => persistDocumentSnapshot(documentName, document),
+  );
+  document.__storePromise = currentStore;
+  return await currentStore;
+}
+
 export function createControlRequestHandler({
   documents,
   isReady,
@@ -88,6 +147,8 @@ export function createControlRequestHandler({
   backendClient,
   verifyToken,
   fetchTemplates: _fetchTemplates,
+  persistDocumentSnapshot,
+  flushDeadlineMs = 30_000,
   waitForStoreQuiescence = async () => {},
 }) {
   if (!documents || typeof documents.get !== 'function') {
@@ -102,6 +163,8 @@ export function createControlRequestHandler({
   if (typeof verifyToken !== 'function') {
     throw new Error('verifyToken must be a function');
   }
+  const persistSnapshot = persistDocumentSnapshot
+    ?? createDocumentSnapshotPersister({ backendClient });
 
   return async function controlRequestHandler(request, response) {
     if (request.method === 'OPTIONS') {
@@ -173,14 +236,11 @@ export function createControlRequestHandler({
     const flushUrl = new URL(request.url ?? '/', 'http://control.local');
     const flushMatch = flushUrl.pathname.match(/^\/flush\/([^/]+)$/);
     if (flushMatch && request.method === 'POST') {
-      if (!protectedControl(request, response, serviceToken)) {
-        return;
-      }
+      if (!protectedControl(request, response, serviceToken)) return;
 
       const documentName = decodeURIComponent(flushMatch[1]);
-      let kbSlug;
       try {
-        kbSlug = getKnowledgebaseSlug(documentName);
+        getKnowledgebaseSlug(documentName);
       } catch {
         writeJson(response, 404, { error: 'Not Found' });
         return;
@@ -192,29 +252,62 @@ export function createControlRequestHandler({
         return;
       }
 
+      let payload;
+      try {
+        payload = await readJsonBody(request);
+      } catch {
+        writeJson(response, 400, { error: 'Invalid JSON body' });
+        return;
+      }
+      const expectedStateVector = typeof payload.expected_state_vector === 'string'
+        ? payload.expected_state_vector
+        : null;
       const waitForLabelValue = flushUrl.searchParams.get('waitFor');
       if (!await waitForLabel(document, waitForLabelValue)) {
         writeJson(response, 404, { error: 'Expected label not found', documentName });
         return;
       }
 
+      const deadline = Date.now() + flushDeadlineMs;
+      const timeoutError = notSyncedError(`Document ${documentName} did not reach a stable durable snapshot`);
       try {
-        const previousStore = document.__storePromise ?? Promise.resolve();
-        const flushPromise = previousStore.catch(() => undefined).then(async () => {
-          const graph = extractGraphFromYDoc(document);
-          await backendClient.persistGraph(kbSlug, graph);
-          document.__lastPersistedGraphFingerprint = graphFingerprint(graph);
-          return {
-            entities: graph.concepts.length,
-            arrows: graph.arrows.length,
-            entityIds: document.getArray('entityIds').length,
-          };
-        });
-        document.__storePromise = flushPromise;
-        const counts = await flushPromise;
-        writeJson(response, 200, { status: 'ok', ...counts });
+        while (true) {
+          await beforeDeadline(waitForStoreQuiescence(documentName), deadline, timeoutError);
+          const beforeVector = encodeStateVector(document);
+          if (expectedStateVector && !stateVectorCovers(beforeVector, expectedStateVector)) {
+            await beforeDeadline(
+              new Promise((resolve) => setTimeout(resolve, 25)),
+              deadline,
+              timeoutError,
+            );
+            continue;
+          }
+          const beforeDirtyWikis = dirtyWikiVersionSignature(document);
+          const persisted = await beforeDeadline(
+            enqueueSnapshot(documentName, document, persistSnapshot),
+            deadline,
+            timeoutError,
+          );
+          await beforeDeadline(waitForStoreQuiescence(documentName), deadline, timeoutError);
+          const finalStateVector = encodeStateVector(document);
+          const finalDirtyWikis = dirtyWikiVersionSignature(document);
+          if (beforeVector === finalStateVector && beforeDirtyWikis === finalDirtyWikis) {
+            writeJson(response, 200, {
+              status: 'ok',
+              entities: persisted.entities,
+              arrows: persisted.arrows,
+              wikis: persisted.wikis,
+              state_vector: finalStateVector,
+            });
+            return;
+          }
+        }
       } catch (error) {
-        writeJson(response, 500, { error: error?.message ?? String(error) });
+        if (error?.code === 'DOCUMENT_NOT_SYNCED') {
+          writeJson(response, 409, { errorCode: 'DOCUMENT_NOT_SYNCED', error: error.message });
+        } else {
+          writeJson(response, 500, { error: error?.message ?? String(error) });
+        }
       }
       return;
     }

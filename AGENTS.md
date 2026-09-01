@@ -7,7 +7,7 @@ link out to deeper docs rather than duplicating them.
 
 | Path | What it is |
 | --- | --- |
-| `my-react-flow-app/` | React 19 + Vite frontend (React Flow graph + Lexical wiki editor). See [`my-react-flow-app/CLAUDE.md`](my-react-flow-app/CLAUDE.md) for architecture and the **mandatory BDD-E2E test-first rule**. |
+| `my-react-flow-app/` | React 19 + Vite frontend (React Flow graph + Lexical wiki editor). See [`my-react-flow-app/CLAUDE.md`](my-react-flow-app/CLAUDE.md) for architecture and the mandatory lowest-proving-layer test-first rule. |
 | `backend/` | FastAPI + TypeDB backend (Python 3.13, `uv`). |
 | `hocuspocus-server/` | Y.js collaboration server (headless Lexical ↔ Y.js V2 serializer). |
 | `knowledge-graph/` | Sample schema + seed data. |
@@ -43,18 +43,18 @@ bring it up once and let tests reuse it (`reuseExistingServer: true`):
 docker compose up --build -d typedb backend hocuspocus frontend
 ```
 
-Run individual features (run `npx bddgen` once, and again only when `.feature`
-files or `e2e/steps/**` change):
+Run focused features through the stack owner so preflight, service lifecycle,
+BDD generation, redaction, and timing stay identical to full runs:
 
 ```bash
 cd my-react-flow-app
-npx bddgen
-npx playwright test e2e/features/<file>.feature                 # one feature
-npx playwright test e2e/features/<file>.feature -g "scenario"   # one scenario
-# serial/project-scoped features (projects are selected by tag — see e2e/README.md):
-npx playwright test e2e/features/collaboration.feature --project=chromium-serial --no-deps
-npx playwright test e2e/features/knowledgebase-isolation.feature --project=chromium-knowledgebase-isolation --no-deps
+npm run test:e2e -- -- e2e/features/<file>.feature --project=chromium --no-deps
+npm run test:e2e -- -- e2e/features/<file>.feature -g "scenario" --project=chromium --no-deps
+# Shared-state lanes remain one worker:
+npm run test:e2e -- -- e2e/features/collaboration.feature --project=chromium-serial --no-deps --workers=1
+npm run test:e2e -- -- e2e/features/knowledgebase-isolation.feature --project=chromium-knowledgebase-isolation --no-deps --workers=1
 ```
+
 
 ## ⚠️ Gotcha: stale `frontend-node_modules` volume after dependency changes
 
@@ -120,15 +120,15 @@ reviewer:
 - PRs touching **authentication, security, or the data model** (`backend/app/routers/auth.py`,
   `admin.py`, `app/services/user_registry.py`, TypeDB schema/migrations) wait for
   a human reviewer — Robert Holwerda.
-- Everything else (graph/wiki UI, E2E tests, docs, tooling) is merged after an
-  **automated review**, on the condition that the story's BDD-E2E scenarios pass.
+- Everything else (graph/wiki UI, tests, docs, tooling) is merged after an
+  **automated review**, on the condition that the change's owning test lane passes.
 
 Keep PRs single-purpose so a review costs minutes, and state in the description
 which category the PR falls into and why.
 
 ## Conventions
 
-- Frontend testing is **test-first BDD-E2E** — see `my-react-flow-app/CLAUDE.md`.
+- Testing is **test-first at the lowest layer that proves the contract**; business-readable behavior stays executable Gherkin — see `my-react-flow-app/CLAUDE.md`.
 - Backend uses `uv` (not pip); see [`README.md`](README.md).
 - Pre-existing lint errors live in generated `e2e/.features-gen/**` and a few UI
   files; do not treat them as introduced by your change without checking `git`.

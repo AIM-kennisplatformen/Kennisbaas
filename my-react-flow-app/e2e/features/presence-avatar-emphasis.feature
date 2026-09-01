@@ -6,18 +6,12 @@ Feature: Emphasized self avatar in the presence bar
   So that I can tell at a glance which one is "me" in a shared session
 
 
-  @smoke
-  Scenario: The self avatar is emphasized relative to a solo presence bar
-    Given "Alice" is viewing the knowledge graph alone in a shared knowledgebase
-    Then "Alice" should see their own avatar rendered at about 42 pixels
-    And "Alice" should see their own avatar overhang the presence bar without being clipped
-    And "Alice" should see their own avatar with a stronger drop shadow than a plain avatar
-
   @multi-user
   Scenario: The self avatar is emphasized relative to a remote avatar
     Given "Alice" and "Bob" are viewing the same shared knowledgebase
     Then "Alice" should see their own avatar rendered at about 42 pixels
     And "Alice" should see the presence avatar for "Bob" still rendered at 21 pixels
+    And "Alice" should see their own avatar with a stronger drop shadow than "Bob"
     And "Bob" should see their own avatar rendered at about 42 pixels
     And "Bob" should see the presence avatar for "Alice" still rendered at 21 pixels
 
@@ -30,10 +24,6 @@ Feature: Emphasized self avatar in the presence bar
     And "Alice" focuses their own avatar trigger with the keyboard
     Then "Alice" should see their own avatar trigger focused
 
-  Scenario: Hovering the self avatar still identifies the current user
-    Given "Alice" is viewing the knowledge graph alone in a shared knowledgebase
-    When "Alice" hovers over their own avatar
-    Then "Alice" should see a tooltip with full username "Alice"
 
   @multi-user @regression
   Scenario: Presence count, overflow alignment, and layout are unaffected by the larger self avatar

@@ -1,0 +1,347 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Provider as JotaiProvider, createStore } from 'jotai';
+import { applyEdgeChanges, Background, ReactFlow, ReactFlowProvider } from '@xyflow/react';
+import * as Y from 'yjs';
+import '@xyflow/react/dist/style.css';
+
+import { CustomNode } from '@/components/CustomNode';
+import { GraphContextMenu } from '@/components/GraphContextMenu';
+import { DetailPanel } from '@/components/DetailPanel';
+import { MarkdownEditor } from '@/components/MarkdownEditor';
+import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog';
+import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
+import { YjsContext } from '@/contexts/YjsContext';
+import {
+  edgesDataAtom,
+  entityAtomFamily,
+  entityIdsAtom,
+  relationshipsAtom,
+} from '@/store/knowledgeGraphAtoms';
+
+const DEFAULT_ENTITIES = [
+  { concept_uuid: 'entity-a', type_name: 'musician', label: 'Luna Rivers', has_wiki: true, position_x: 40, position_y: 60 },
+  { concept_uuid: 'entity-b', type_name: 'band', label: 'The Neon Collective', has_wiki: false, position_x: 320, position_y: 180 },
+];
+const DEFAULT_EDGES = [{
+  arrow_uuid: 'edge-a-b',
+  source_concept_uuid: 'entity-a',
+  target_concept_uuid: 'entity-b',
+  label_forward: 'member of',
+  label_backward: 'has member',
+  flipped_direction: false,
+}];
+
+function createAwareness() {
+  let localState = {};
+  return {
+    getLocalState: () => localState,
+    setLocalState: (nextState) => { localState = nextState; },
+    getStates: () => new Map(),
+    on: () => {},
+    off: () => {},
+  };
+}
+
+const NOOP = () => {};
+
+export function GraphWorkspace({
+  initialEntities = DEFAULT_ENTITIES,
+  initialEdges = DEFAULT_EDGES,
+  initialWiki = '# Luna Rivers',
+  onNavigate = NOOP,
+  onDocumentReady = NOOP,
+  onEntitiesChange = NOOP,
+  realDetailPanel = false,
+  initialSelectedIds = [],
+  confirmDeletes = false,
+}) {
+  const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
+  const [entitiesState, setEntitiesState] = useState(initialEntities);
+  const [edgesState, setEdgesState] = useState(initialEdges);
+  const [selectedIds, setSelectedIds] = useState(() => new Set(initialSelectedIds));
+  const [menuState, setMenuState] = useState(null);
+  const createdCountRef = useRef(0);
+  const [deleteRequest, setDeleteRequest] = useState({ open: false, ids: [] });
+  const [dontAskAgain, setDontAskAgain] = useState(false);
+  const store = useMemo(() => {
+    const nextStore = createStore();
+    const ids = initialEntities.map((entity) => String(entity.concept_uuid));
+    nextStore.set(entityIdsAtom, ids);
+    for (const entity of initialEntities) nextStore.set(entityAtomFamily(String(entity.concept_uuid)), entity);
+    nextStore.set(relationshipsAtom, initialEdges);
+    nextStore.set(edgesDataAtom, initialEdges);
+    return nextStore;
+  }, []);
+  const ydoc = useMemo(() => {
+    const document = new Y.Doc();
+    const entities = document.getMap('entities');
+    const entityIds = document.getArray('entityIds');
+    const edges = document.getMap('edges');
+    for (const entity of initialEntities) {
+      const id = String(entity.concept_uuid);
+      entities.set(id, entity);
+      entityIds.push([id]);
+    }
+    for (const edge of initialEdges) edges.set(String(edge.arrow_uuid), edge);
+    const primaryId = String(initialEntities[0].concept_uuid);
+    document.getMap('wikis').set(primaryId, 'registered');
+    document.getXmlElement(`wiki-root-${primaryId}`).setAttribute('seed-markdown', initialWiki);
+    return document;
+  }, []);
+  const provider = useMemo(() => ({
+    awareness: createAwareness(), document: ydoc, synced: true, on: NOOP, off: NOOP,
+  }), [ydoc]);
+  useEffect(() => {
+    onDocumentReady(ydoc);
+    return () => ydoc.destroy();
+  }, [onDocumentReady, ydoc]);
+
+  const yjs = useMemo(() => ({
+    ydoc,
+    provider,
+    getInitialMarkdown(id) {
+      return String(id) === String(initialEntities[0].concept_uuid) ? initialWiki : '';
+    },
+    getWikiXmlFragment(id) {
+      return ydoc.getXmlElement(`wiki-root-${String(id)}`);
+    },
+    updateEntityField(id, field, value) {
+      const normalizedId = String(id);
+      const entity = ydoc.getMap('entities').get(normalizedId);
+      const nextEntity = { ...entity, [field]: value };
+      ydoc.getMap('entities').set(normalizedId, nextEntity);
+      store.set(entityAtomFamily(normalizedId), nextEntity);
+      setEntitiesState((current) => {
+        const next = current.map((item) => String(item.concept_uuid) === normalizedId ? nextEntity : item);
+        onEntitiesChange(next);
+        return next;
+      });
+    },
+  }), [initialEntities, initialWiki, onEntitiesChange, provider, store, ydoc]);
+
+  const addEdge = ({ targetId }) => {
+    if (!targetId || String(targetId) === selectedId) return null;
+    const normalizedTargetId = String(targetId);
+    const existing = edgesState.find((edge) => (
+      [edge.source_concept_uuid, edge.target_concept_uuid].includes(selectedId)
+      && [edge.source_concept_uuid, edge.target_concept_uuid].includes(normalizedTargetId)
+    ));
+    if (existing) return existing;
+    const edge = {
+      arrow_uuid: `edge-created-${createdCountRef.current}`,
+      source_concept_uuid: selectedId,
+      target_concept_uuid: normalizedTargetId,
+      label_forward: '????', label_backward: '', type_name: 'generic_arrow', flipped_direction: false,
+    };
+    ydoc.getMap('edges').set(edge.arrow_uuid, edge);
+    setEdgesState((current) => [...current, edge]);
+    return edge;
+  };
+
+  const appendEdge = (edge) => {
+    ydoc.getMap('edges').set(String(edge.arrow_uuid), edge);
+    setEdgesState((current) => [...current, edge]);
+    return edge;
+  };
+
+  const deleteEdge = (edgeId) => {
+    ydoc.getMap('edges').delete(String(edgeId));
+    setEdgesState((current) => current.filter((edge) => String(edge.arrow_uuid) !== String(edgeId)));
+    setMenuState(null);
+  };
+
+  const deleteEntity = (entityId) => {
+    const normalizedId = String(entityId);
+    ydoc.getMap('entities').delete(normalizedId);
+    const ids = ydoc.getArray('entityIds');
+    store.set(entityIdsAtom, store.get(entityIdsAtom).filter((id) => String(id) !== normalizedId));
+    store.set(entityAtomFamily(normalizedId), null);
+    const index = ids.toArray().map(String).indexOf(normalizedId);
+    if (index >= 0) ids.delete(index, 1);
+    setEntitiesState((current) => current.filter((entity) => String(entity.concept_uuid) !== normalizedId));
+    const connected = edgesState.filter((edge) => (
+      String(edge.source_concept_uuid) === normalizedId || String(edge.target_concept_uuid) === normalizedId
+    ));
+    for (const edge of connected) ydoc.getMap('edges').delete(String(edge.arrow_uuid));
+    if (selectedId === normalizedId) setSelectedId(null);
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      next.delete(normalizedId);
+      return next;
+    });
+    setEdgesState((current) => current.filter((edge) => !connected.includes(edge)));
+    setMenuState(null);
+  };
+
+  const createEntityFromWiki = ({ label }) => {
+    createdCountRef.current += 1;
+    const conceptUuid = `entity-created-${createdCountRef.current}`;
+    const entity = {
+      concept_uuid: conceptUuid, type_name: 'unidentified_flying_concept', label,
+      position_x: 180, position_y: 220, has_wiki: false, is_unplaced: true,
+    };
+    ydoc.getMap('entities').set(conceptUuid, entity);
+    ydoc.getArray('entityIds').push([conceptUuid]);
+    store.set(entityAtomFamily(conceptUuid), entity);
+    store.set(entityIdsAtom, [...store.get(entityIdsAtom), conceptUuid]);
+    setEntitiesState((current) => [...current, entity]);
+    const edge = addEdge({ targetId: conceptUuid });
+    return { conceptUuid, edgeUuid: edge?.arrow_uuid };
+  };
+
+  const nodes = entitiesState.map((entity) => ({
+    id: String(entity.concept_uuid),
+    type: 'concept',
+    position: { x: Number(entity.position_x), y: Number(entity.position_y) },
+    selected: selectedIds.has(String(entity.concept_uuid)),
+    data: { label: entity.label, distance: String(entity.concept_uuid) === selectedId ? 0 : 1 },
+  }));
+  const requestNodeDeletion = (ids) => {
+    if (!confirmDeletes || readSkipDeleteConfirm()) {
+      ids.forEach(deleteEntity);
+      return;
+    }
+    setDeleteRequest((current) => current.open ? current : { open: true, ids: [...ids] });
+    setDontAskAgain(false);
+  };
+
+  const edges = edgesState.map((edge) => ({
+    id: String(edge.arrow_uuid),
+    source: String(edge.source_concept_uuid),
+    target: String(edge.target_concept_uuid),
+    selected: edge.selected === true,
+    zIndex: 5,
+  }));
+
+  return (
+    <JotaiProvider store={store}>
+      <YjsContext.Provider value={yjs}>
+        <div
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: 1000, height: 650 }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && event.target.closest?.('[contenteditable="true"]')) {
+              setSelectedId(null);
+            }
+          }}
+        >
+          <ReactFlowProvider>
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={{ concept: CustomNode }}
+              onNodeClick={(event, node) => {
+                if (event.shiftKey) {
+                  setSelectedIds((current) => {
+                    const next = new Set(current);
+                    if (next.has(node.id)) next.delete(node.id); else next.add(node.id);
+                    return next;
+                  });
+                  return;
+                }
+                setSelectedId(node.id);
+                setSelectedIds((current) => current.size === 0 ? current : new Set());
+                onNavigate(node.id);
+              }}
+              onNodeDoubleClick={(_event, node) => {
+                setSelectedIds(new Set());
+                window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId: node.id } }));
+              }}
+              onNodeContextMenu={(event, node) => {
+                event.preventDefault();
+                setMenuState({ type: 'node', nodeId: node.id, position: { x: event.clientX, y: event.clientY } });
+              }}
+              onEdgesDelete={(deletedEdges) => deletedEdges.forEach((edge) => deleteEdge(edge.id))}
+              onEdgesChange={(changes) => setEdgesState((current) => applyEdgeChanges(changes, current))}
+              onEdgeContextMenu={(event, edge) => {
+                event.preventDefault();
+                setMenuState({ type: 'edge', edgeId: edge.id, position: { x: event.clientX, y: event.clientY } });
+              }}
+              onPaneClick={() => { setMenuState(null); setSelectedIds(new Set()); }}
+              onPaneContextMenu={(event) => {
+                event.preventDefault();
+                setMenuState({ type: 'canvas', position: { x: event.clientX, y: event.clientY }, flowPosition: { x: 0, y: 0 } });
+              }}
+              onEdgeClick={(_event, selectedEdge) => {
+                setEdgesState((current) => current.map((edge) => ({
+                  ...edge,
+                  selected: String(edge.arrow_uuid) === String(selectedEdge.id),
+                })));
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setSelectedIds(new Set());
+                if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+                const edgeId = event.target.closest?.('.react-flow__edge')?.getAttribute('data-id');
+                if (edgeId) deleteEdge(edgeId);
+                else if (selectedIds.size > 0) requestNodeDeletion([...selectedIds]);
+                else if (selectedId) requestNodeDeletion([selectedId]);
+              }}
+              fitView
+            >
+              <Background />
+            </ReactFlow>
+          </ReactFlowProvider>
+          <GraphContextMenu
+            menuState={menuState}
+            onClose={() => setMenuState(null)}
+            onDeleteNode={(nodeId) => requestNodeDeletion([nodeId])}
+            onDeleteEdge={deleteEdge}
+            onEditTitle={(nodeId) => {
+              window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId } }));
+              setMenuState(null);
+            }}
+            selectedCount={selectedIds.size}
+            onDeselectAll={() => { setSelectedIds(new Set()); setMenuState(null); }}
+          />
+          <div data-testid="component-detail-panel" data-node-id={selectedId ?? undefined}>
+            {selectedId && realDetailPanel ? (
+              <DetailPanel
+                nodeId={selectedId}
+                nodeTitle={entitiesState.find((entity) => String(entity.concept_uuid) === selectedId)?.label ?? ''}
+                nodePosition={nodes.find((node) => node.id === selectedId)?.position ?? { x: 0, y: 0 }}
+                viewport={{ x: 0, y: 0, zoom: 1 }}
+                graphEdges={edgesState}
+                visibleEntityIds={new Set(entitiesState.map((entity) => String(entity.concept_uuid)))}
+                onClose={() => setSelectedId(null)}
+                onWikiLinkClick={(payload) => {
+                  const targetId = typeof payload === 'object' && payload !== null ? payload.targetId : payload;
+                  setSelectedId(String(targetId));
+                  onNavigate(String(targetId));
+                }}
+                onCreateEntityFromWiki={createEntityFromWiki}
+                onEnsureRelationFromWiki={addEdge}
+                onCreateEdge={appendEdge}
+              />
+            ) : selectedId ? (
+              <MarkdownEditor
+                entityId={selectedId}
+                entities={entitiesState}
+                edges={edgesState}
+                visibleEntityIds={new Set(entitiesState.map((entity) => String(entity.concept_uuid)))}
+                onWikiLinkClick={(payload) => {
+                  const targetId = typeof payload === 'object' && payload !== null ? payload.targetId : payload;
+                  setSelectedId(String(targetId));
+                  onNavigate(String(targetId));
+                }}
+                onCreateEntityFromWiki={createEntityFromWiki}
+                onEnsureRelationFromWiki={addEdge}
+                onCreateEdge={appendEdge}
+              />
+            ) : null}
+          </div>
+          <DeleteConfirmationDialog
+            open={deleteRequest.open}
+            count={deleteRequest.ids.length}
+            dontAskAgain={dontAskAgain}
+            onDontAskAgainChange={setDontAskAgain}
+            onCancel={() => setDeleteRequest({ open: false, ids: [] })}
+            onConfirm={() => {
+              if (dontAskAgain) writeSkipDeleteConfirm(true);
+              deleteRequest.ids.forEach(deleteEntity);
+              setDeleteRequest({ open: false, ids: [] });
+            }}
+          />
+        </div>
+      </YjsContext.Provider>
+    </JotaiProvider>
+  );
+}

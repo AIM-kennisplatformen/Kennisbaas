@@ -19,6 +19,14 @@ from type_bridge import Database
 
 from app.config import get_settings
 from app.models.registry_schema import (
+    CredentialToken,
+    CredentialTokenConsumedAtEpoch,
+    CredentialTokenDigest,
+    CredentialTokenExpiresAtEpoch,
+    CredentialTokenPurpose,
+    CredentialTokenSubject,
+    Invitation,
+    Membership,
     IsAdmin,
     PasswordHash,
     User,
@@ -60,6 +68,22 @@ class LastAdminError(ValueError):
 
 class UserNotFoundError(LookupError):
     """Raised when a user cannot be located by id or email."""
+
+
+class CredentialTokenError(ValueError):
+    def __init__(self, message: str, code: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class CredentialTokenUsedError(CredentialTokenError):
+    def __init__(self) -> None:
+        super().__init__("Credential token has already been used.", "TOKEN_USED")
+
+
+class CredentialTokenInvalidError(CredentialTokenError):
+    def __init__(self, message: str = "Credential token is invalid.") -> None:
+        super().__init__(message, "INVALID_TOKEN")
 
 
 def normalize_email(value: str) -> str:
@@ -271,19 +295,103 @@ class UserRegistryService:
                 refreshed = self._get_by_email(db, normalized)
                 return self._to_record(refreshed)  # type: ignore[arg-type]
 
+    def store_credential_token(
+        self,
+        digest: str,
+        subject_email: str,
+        purpose: str,
+        expires_at_epoch: int,
+    ) -> None:
+        normalized_email = normalize_email(subject_email)
+        if not digest or not normalized_email or not purpose or expires_at_epoch <= 0:
+            raise ValueError("Complete credential token metadata is required.")
+        self.ensure_registry()
+        with self._open() as db:
+            CredentialToken.manager(db).put(
+                CredentialToken(
+                    digest=CredentialTokenDigest(digest),
+                    subject_email=CredentialTokenSubject(normalized_email),
+                    purpose=CredentialTokenPurpose(purpose),
+                    expires_at_epoch=CredentialTokenExpiresAtEpoch(expires_at_epoch),
+                )
+            )
+
+    def consume_credential_token(
+        self,
+        digest: str,
+        subject_email: str,
+        purpose: str,
+        expires_at_epoch: int,
+        new_password: str,
+    ) -> UserRecord:
+        if not new_password:
+            raise ValueError("New password is required.")
+        normalized_email = normalize_email(subject_email)
+        now_epoch = int(time.time())
+        if expires_at_epoch <= now_epoch:
+            raise CredentialTokenError("Credential token has expired.", "TOKEN_EXPIRED")
+        self.ensure_registry()
+        for attempt in range(2):
+            try:
+                with self._open() as db:
+                    with db.transaction("write") as tx:
+                        token = CredentialToken.manager(tx).filter(
+                            digest=CredentialTokenDigest(digest)
+                        ).first()
+                        if token is None:
+                            raise CredentialTokenInvalidError()
+                        if (
+                            token.subject_email.value != normalized_email
+                            or token.purpose.value != purpose
+                            or int(token.expires_at_epoch.value) != expires_at_epoch
+                        ):
+                            raise CredentialTokenInvalidError()
+                        if token.consumed_at_epoch is not None:
+                            raise CredentialTokenUsedError()
+                        user = self._get_by_email(tx, normalized_email)
+                        if user is None:
+                            raise UserNotFoundError(f"User '{normalized_email}' was not found.")
+                        user.password_hash = PasswordHash(hash_password(new_password))
+                        User.manager(tx).update(user)
+                        token.consumed_at_epoch = CredentialTokenConsumedAtEpoch(now_epoch)
+                        CredentialToken.manager(tx).update(token)
+                        return self._to_record(user)
+            except RuntimeError as exc:
+                if attempt == 0 and "[STC2]" in str(exc):
+                    continue
+                raise
+        raise RuntimeError("Credential token conflict retry did not resolve.")
+
     def delete_user(self, user_id: str) -> None:
         self.ensure_registry()
         with self._lock:
             with self._open() as db:
-                user = self._get_by_id(db, user_id)
-                if user is None:
-                    raise UserNotFoundError(f"User '{user_id}' was not found.")
+                with db.transaction("write") as tx:
+                    user = self._get_by_id(tx, user_id)
+                    if user is None:
+                        raise UserNotFoundError(f"User '{user_id}' was not found.")
+                    if bool(user.is_admin.value) and self._count_admins(tx) <= 1:
+                        raise LastAdminError("Cannot delete the last remaining admin.")
 
-                # Last-admin protection: refuse to delete the final admin (AC-12).
-                if bool(user.is_admin.value) and self._count_admins(db) <= 1:
-                    raise LastAdminError("Cannot delete the last remaining admin.")
+                    memberships = Membership.manager(tx).all()
+                    for membership in memberships:
+                        member_id = getattr(
+                            getattr(getattr(membership, "member", None), "user_id", None),
+                            "value",
+                            None,
+                        )
+                        if member_id == user_id:
+                            Membership.manager(tx).delete(membership)
 
-                User.manager(db).delete(user)
+                    invitations = Invitation.manager(tx).all()
+                    for invitation in invitations:
+                        inviter_id = getattr(
+                            getattr(invitation, "invited_by_user_id", None), "value", None
+                        )
+                        if inviter_id == user_id:
+                            Invitation.manager(tx).delete(invitation)
+
+                    User.manager(tx).delete(user)
 
     # ── Bootstrap + test reset ───────────────────────────────────
 

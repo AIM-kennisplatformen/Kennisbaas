@@ -119,18 +119,15 @@ When('I choose to switch knowledgebase', async ({ page }) => {
 
 When('I open the deep link for node {string}', async ({ graphPage, page }, title: string) => {
   const uuid = await uuidForLabel(page, title);
-  await page.evaluate((path) => {
-    window.history.pushState({}, '', path);
-    window.dispatchEvent(new PopStateEvent('popstate'));
-  }, nodePath(graphPage.kbSlug, uuid));
+  await page.goto(new URL(nodePath(graphPage.kbSlug, uuid), page.url()).toString());
+  await graphPage.waitForGraphLoaded();
+  await waitForRouteApplied(graphPage);
 });
 
 When('I open a deep link for a non-existent node', async ({ graphPage, page }) => {
   const path = nodePath(graphPage.kbSlug, randomUUID());
-  await page.evaluate((nextPath) => {
-    window.history.pushState({}, '', nextPath);
-    window.dispatchEvent(new PopStateEvent('popstate'));
-  }, path);
+  await page.goto(new URL(path, page.url()).toString());
+  await graphPage.waitForGraphLoaded();
 });
 
 When('I rename node {string} to {string}', async ({ graphPage, page, scenarioKey }, current: string, next: string) => {
@@ -192,18 +189,20 @@ Then('no application error is shown', async ({ graphPage, page }) => {
   await expect(page.getByTestId('collaboration-error-state')).toHaveCount(0);
   await expect(page.getByTestId('session-expired-dialog')).toHaveCount(0);
   await expect(page.locator('.react-flow')).toBeVisible();
-  const consoleErrors = (graphPage as unknown as { consoleErrors?: string[] }).consoleErrors ?? [];
-  const significantErrors = consoleErrors.filter(
+  expect(graphPage.pageErrors).toEqual([]);
+  expect(graphPage.unexpectedDialogs).toEqual([]);
+  const significantErrors = graphPage.consoleErrors.filter(
     (message) => !message.includes('ResizeObserver')
       && !message.includes('Failed to load resource'),
   );
-  expect(significantErrors).toHaveLength(0);
+  expect(significantErrors).toEqual([]);
 });
 
-Then('the graph should not contain node {string}', async ({ page }, title: string) => {
+Then('the graph should not contain node {string}', async ({ graphPage, page }, title: string) => {
   await expect
     .poll(async () => (await getYjsEntityByLabel(page, title).catch(() => null)) === null, POLL)
     .toBe(true);
+  await expect(graphPage.getNodeByLabel(title)).toHaveCount(0);
 });
 
 Then('I should see the team entry flow', async ({ page }) => {

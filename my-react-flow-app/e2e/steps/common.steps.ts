@@ -57,9 +57,6 @@ When('I wait for {int} seconds', async ({ page }, seconds: number) => {
 When('I wait for the graph to stabilize', async ({ graphPage, page }) => {
   await graphPage.waitForGraphLoaded();
   await waitForYjsReady(page, { timeout: 15000, minEntities: 1 });
-
-  // Give suite-loaded runs extra time for drag-stop persistence to settle into Y.js.
-  await page.waitForTimeout(1500);
 });
 
 // ─────────────────────────────────────────────────

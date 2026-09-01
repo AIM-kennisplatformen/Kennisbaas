@@ -149,7 +149,13 @@ When('I shift-click the node titled {string}', async ({ graphPage, page }, title
   await revealStableSelectionTarget(graphPage, page, node);
   const position = await reachablePointerPosition(node);
   if (!position) throw new Error(`Node ${title} has no reachable pointer position`);
+  const wasSelected = await node.evaluate((element) => element.classList.contains('selected'));
   await node.click({ modifiers: ['Shift'], position });
+  if (wasSelected) {
+    await expect(node).not.toHaveClass(/selected/);
+  } else {
+    await expect(node).toHaveClass(/selected/);
+  }
 });
 
 When('I double-click the node titled {string}', async ({ graphPage, page }, title: string) => {

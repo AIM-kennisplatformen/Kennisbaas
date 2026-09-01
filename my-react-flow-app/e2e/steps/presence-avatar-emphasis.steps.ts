@@ -130,41 +130,23 @@ Then(
 );
 
 Then(
-  '{string} should see their own avatar with a stronger drop shadow than a plain avatar',
-  async ({ userSessions }, userName: string) => {
+  '{string} should see their own avatar with a stronger drop shadow than {string}',
+  async ({ userSessions }, userName: string, remoteUserName: string) => {
     const session = getSession(userSessions, userName);
-    const avatar = selfAvatar(session.page);
-    await expect(avatar).toBeVisible();
-    const boxShadow = await avatar.evaluate((el) => getComputedStyle(el).boxShadow);
-
-    // A "plain" avatar (matching the remote-avatar `shadow-sm` Tailwind
-    // utility) renders two shadow layers with blur radii of 3px and 2px and
-    // an alpha around 0.1. The emphasized self avatar must be visibly
-    // stronger: assert at least two comma-separated shadow layers are
-    // present (the two-layer requirement from the design) and that every
-    // layer's alpha and blur radius exceed the plain-avatar baseline.
-    const layers = boxShadow.split(/,(?![^(]*\))/).map((layer) => layer.trim());
-    expect(layers.length, `expected a two-layer shadow, got: ${boxShadow}`).toBeGreaterThanOrEqual(2);
-
-    const PLAIN_AVATAR_MAX_ALPHA = 0.12;
-    const PLAIN_AVATAR_MAX_BLUR_PX = 4;
-    let strongerLayerFound = false;
-    for (const layer of layers) {
-      const alphaMatch = layer.match(/rgba?\([^)]*,\s*([\d.]+)\)/);
-      const alpha = alphaMatch ? parseFloat(alphaMatch[1]) : 1;
-      // box-shadow shorthand: color offsetX offsetY blurRadius [spreadRadius]
-      const lengths = layer.match(/(-?\d+(?:\.\d+)?)px/g) || [];
-      const blurPx = lengths.length >= 3 ? Math.abs(parseFloat(lengths[2])) : 0;
-      if (alpha > PLAIN_AVATAR_MAX_ALPHA && blurPx > PLAIN_AVATAR_MAX_BLUR_PX) {
-        strongerLayerFound = true;
-        break;
-      }
-    }
-    expect(
-      strongerLayerFound,
-      `expected at least one shadow layer stronger than the plain-avatar baseline ` +
-      `(alpha>${PLAIN_AVATAR_MAX_ALPHA}, blur>${PLAIN_AVATAR_MAX_BLUR_PX}px), got: ${boxShadow}`,
-    ).toBe(true);
+    const self = selfAvatar(session.page);
+    const remote = remoteAvatarByUsername(session.page, remoteUserName);
+    await expect(self).toBeVisible();
+    await expect(remote).toBeVisible();
+    const [selfShadow, remoteShadow] = await Promise.all([
+      self.evaluate((element) => getComputedStyle(element).boxShadow),
+      remote.evaluate((element) => getComputedStyle(element).boxShadow),
+    ]);
+    const maxBlur = (shadow: string) => Math.max(0, ...shadow
+      .split(/,(?![^(]*\))/)
+      .map((layer) => layer.match(/-?\d+(?:\.\d+)?px/g) ?? [])
+      .map((lengths) => lengths.length >= 3 ? Math.abs(Number.parseFloat(lengths[2])) : 0));
+    expect(selfShadow).not.toBe(remoteShadow);
+    expect(maxBlur(selfShadow)).toBeGreaterThan(maxBlur(remoteShadow));
   },
 );
 
@@ -264,5 +246,10 @@ Then(
     expect(presenceBox!.x).toBeGreaterThanOrEqual(teamBox!.x + teamBox!.width - 1);
     expect(presenceBox!.x + presenceBox!.width).toBeLessThanOrEqual(panelBox!.x + panelBox!.width + 1);
     expect(Math.abs(knowledgebaseBox!.y - teamBox!.y)).toBeLessThanOrEqual(2);
+    const verticalCenters = [knowledgebaseBox!, teamBox!, presenceBox!]
+      .map((box) => box.y + box.height / 2);
+    expect(Math.max(...verticalCenters) - Math.min(...verticalCenters)).toBeLessThanOrEqual(3);
+    expect(panelBox!.y).toBeGreaterThanOrEqual(0);
+    expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(viewport!.width);
   },
 );

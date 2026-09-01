@@ -327,6 +327,7 @@ export function useYjsProvider({
         token: token || undefined,
 
         // Connection callbacks
+
         onConnect: () => {
           if (typeof window !== 'undefined') {
             window.__yjsProviderLifecycleCounts.connect += 1;

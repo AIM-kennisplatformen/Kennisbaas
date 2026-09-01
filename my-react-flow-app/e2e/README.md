@@ -32,16 +32,15 @@ npm run test:e2e:demo
 npm run test:e2e:smoke
 ```
 
-Each script generates the BDD specs first. For a focused run, generate after
-changing a feature or step file, then select the feature and its routed project:
+Each command owns BDD generation and the Docker Compose lifecycle. Focused runs
+pass Playwright arguments after `--`; never invoke Playwright directly:
 
 ```bash
-E2E_FEATURES=e2e/features/presence.feature npx bddgen
-npx playwright test e2e/features/presence.feature --project=chromium-serial --no-deps
+npm run test:e2e -- -- e2e/features/presence.feature \
+  --project=chromium-serial --no-deps --workers=1
 
-E2E_FEATURES=e2e/features/knowledgebase-isolation.feature npx bddgen
-npx playwright test e2e/features/knowledgebase-isolation.feature \
-  --project=chromium-knowledgebase-isolation --no-deps
+npm run test:e2e -- -- e2e/features/knowledgebase-isolation.feature \
+  --project=chromium-knowledgebase-isolation --no-deps --workers=1
 ```
 
 Do not edit `e2e/.features-gen`.
@@ -52,12 +51,13 @@ Tags, not filenames, select the execution lane.
 
 | Project | Selection | Workers |
 | --- | --- | --- |
-| `chromium` | excludes `@serial` and `@knowledgebase-isolation` | global limit: 1 |
-| `chromium-serial` | selects `@serial`, excludes `@knowledgebase-isolation` | 1 |
-| `chromium-knowledgebase-isolation` | selects only `@knowledgebase-isolation` | 1 |
+| `chromium` | excludes `@serial` and `@knowledgebase-isolation` | 4 local, 2 CI; `E2E_WORKERS` overrides |
+| `chromium-serial` | selects `@serial`, excludes `@knowledgebase-isolation` | 1 in the owned full run |
+| `chromium-knowledgebase-isolation` | selects only `@knowledgebase-isolation` | 1 in the owned full run |
 
-The suite intentionally keeps `workers: 1`. Registry-reset features have not
-yet been proved safe under concurrent workers.
+Full mode generates once, then runs the parallel, serial, and isolation lanes
+without restarting the stack. Focused serial/isolation commands must pass
+`--workers=1` explicitly.
 
 | Tag | Meaning |
 | --- | --- |
@@ -111,28 +111,23 @@ the visual diagnostics.
 
 ## Docker stack ownership
 
-The Playwright config creates an `E2E_DOCKER_RUN_ID` and removes a stale local
-`.docker-compose-used` marker before the web-server plugin starts. If Playwright
-starts Compose, the command writes that exact ID after `docker compose up`
-succeeds. Global teardown runs `docker compose down --remove-orphans` only when
-the marker still matches the current run ID, then removes the marker.
-
-When `reuseExistingServer` finds a running frontend, the startup command does not
-run and no marker is written. That stack remains running after tests. Scenario
-steps only assert readiness; they never restart shared services.
-
-To reuse one manually started stack:
+All Docker-backed test commands go through the repository-root owner:
 
 ```bash
-docker compose up --build -d --remove-orphans mailpit typedb backend hocuspocus frontend
-curl -fsS http://localhost:8000/health
-curl -fsS http://localhost:8000/health/typedb
-curl -fsS http://localhost:1235/health
-curl -fsS http://localhost:5173/
-curl -fsS http://localhost:8025/livez
+node scripts/run-test-stack.mjs e2e
+node scripts/run-test-stack.mjs api-integration
+node scripts/run-test-stack.mjs e2e -- --headed --workers=1
 ```
 
-Use `--no-deps` for focused Playwright commands against that stack.
+The runner atomically owns `.test-stack.lock/`, fingerprints the Compose files,
+images, lockfiles, and service source, starts one stack, waits for every health
+boundary, runs the selected lane, and tears down only its own stack. A live owner
+or mismatched existing stack is rejected rather than reused.
+
+Set `E2E_REUSE_EXISTING_SERVER=true` only to reuse a stack created from the same
+source fingerprint and Compose configuration. Reuse also verifies the running
+images, service health, and the fingerprint inside backend, Hocuspocus, and
+frontend containers. Reused services are not torn down.
 
 ## Repository-owned test commands
 

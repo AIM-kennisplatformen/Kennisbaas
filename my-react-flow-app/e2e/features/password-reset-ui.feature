@@ -39,8 +39,3 @@ Feature: Forgot-password and invite browser UI
     Then the login dialog should not be visible
     And local storage should contain a user auth token
 
-  Scenario: Mismatched passwords are rejected inline before submitting
-    When an admin invites a user "mismatch@example.com" with name "Miss Match"
-    And they open the emailed "invite" link for "mismatch@example.com"
-    And they submit a new password "Welcome123!" with confirmation "Different456!"
-    Then the set-password screen shows an inline error

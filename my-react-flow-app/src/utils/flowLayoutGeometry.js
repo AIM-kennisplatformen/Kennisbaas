@@ -16,6 +16,18 @@ export const DEFAULT_MIN_ZOOM = 0.5;
 // occupy this fraction of the available graph viewport (issue #99).
 export const MIN_ZOOM_FIT_FRACTION = 0.6;
 
+export function hasCompleteStoredLayout(entities, autoLayoutClaim = null) {
+  if (autoLayoutClaim?.status === 'complete') return true;
+  if (!Array.isArray(entities) || entities.length === 0) return false;
+  const positions = entities.map((entity) => ({
+    x: Number(entity?.position_x),
+    y: Number(entity?.position_y),
+  }));
+  if (positions.some(({ x, y }) => !Number.isFinite(x) || !Number.isFinite(y))) return false;
+  if (positions.length === 1) return true;
+  return new Set(positions.map(({ x, y }) => `${x},${y}`)).size > 1;
+}
+
 /**
  * Compute the bounding box (in flow-space units) of a set of React Flow
  * nodes, using each node's REAL measured footprint

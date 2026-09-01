@@ -12,6 +12,7 @@ import {
   getInternalKnowledgebaseGraph,
   postInternalKnowledgebaseGraph,
   resolveHocuspocusServiceToken,
+  stateVectorCovers,
 } from '../support/api-helpers';
 import type {
   JsonApiResponse,
@@ -63,29 +64,26 @@ type StructuredGraphResponse = StructuredGraphPayload & {
 
 function resetScenarioState(apiState: ApiTestState): void {
   apiState.kbSlug = undefined;
-  apiState.responseStatus = undefined;
-  apiState.responseBody = undefined;
-  apiState.responseHeaders = undefined;
-  apiState.responseJson = undefined;
+  apiState.routeResponse = undefined;
+  apiState.initialGraphResponse = undefined;
+  apiState.upsertResponse = undefined;
+  apiState.flushResponse = undefined;
+  apiState.finalGraphResponse = undefined;
   apiState.graphDraft = undefined;
   apiState.createdConceptUuids.length = 0;
+  apiState.mutatedConceptUuid = undefined;
   apiState.createdArrowUuid = undefined;
-  apiState.error = undefined;
 }
 
-function captureJsonResponse<T>(apiState: ApiTestState, response: JsonApiResponse<T>): void {
-  apiState.responseStatus = response.status;
-  apiState.responseHeaders = response.headers;
-  apiState.responseBody = response.body;
-  apiState.responseJson = response.json;
-  apiState.error = undefined;
+function captureRouteResponse<T>(apiState: ApiTestState, response: JsonApiResponse<T>): void {
+  apiState.routeResponse = response as JsonApiResponse<unknown>;
 }
 
-function capturedJson<T>(apiState: ApiTestState): T {
-  if (typeof apiState.responseJson === 'undefined') {
-    throw new Error('No JSON response has been captured for the current scenario');
+function capturedRouteJson<T>(apiState: ApiTestState): T {
+  if (typeof apiState.routeResponse?.json === 'undefined') {
+    throw new Error('No route response has been captured for the current scenario');
   }
-  return apiState.responseJson as T;
+  return apiState.routeResponse.json as T;
 }
 
 function capturedGraphDraft(apiState: ApiTestState): StructuredGraphPayload {
@@ -128,8 +126,9 @@ function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_PATTERN.test(value);
 }
 
-function graphFromCapturedResponse(apiState: ApiTestState): StructuredGraphResponse {
-  const graph = capturedJson<StructuredGraphResponse>(apiState);
+function graphFromFinalResponse(apiState: ApiTestState): StructuredGraphResponse {
+  const graph = apiState.finalGraphResponse?.json as StructuredGraphResponse | undefined;
+  if (!graph) throw new Error('No final graph readback has been captured');
   expect(Array.isArray(graph.concepts)).toBe(true);
   expect(Array.isArray(graph.arrows)).toBe(true);
   return graph;
@@ -170,6 +169,7 @@ async function provisionSeededKnowledgebase(
   await waitForYjsConnection(session.page, 15_000);
   await waitForYjsEntities(session.page, SEED_MIN_SYNCED_ENTITY_COUNT, 15_000);
   await flushKnowledgebaseDocument(
+    session.page,
     HOCUSPOCUS_CONTROL_URL,
     session.kbSlug,
     resolveHocuspocusServiceToken(),
@@ -192,7 +192,7 @@ async function enterKnowledgebase(
   return session;
 }
 
-async function renameYjsEntityLabel(session: UserSession, currentLabel: string, nextLabel: string): Promise<void> {
+async function renameYjsEntityLabel(session: UserSession, currentLabel: string, nextLabel: string): Promise<string> {
   await waitForYjsEntityByLabel(session.page, currentLabel, 10_000);
   const entity = await getYjsEntityByLabel(session.page, currentLabel);
   if (!entity?.concept_uuid) {
@@ -211,6 +211,7 @@ async function renameYjsEntityLabel(session: UserSession, currentLabel: string, 
     { uuid: entity.concept_uuid, label: nextLabel },
   );
   await waitForYjsEntityByLabel(session.page, nextLabel, 10_000);
+  return String(entity.concept_uuid);
 }
 
 Given('docker-compose services are running', async ({ apiState }) => {
@@ -270,7 +271,7 @@ Given(
       kbSlug,
       resolveHocuspocusServiceToken(),
     );
-    captureJsonResponse(apiState, response);
+    apiState.initialGraphResponse = response;
     apiState.graphDraft = {
       concepts: [...response.json.concepts],
       arrows: [...response.json.arrows],
@@ -279,11 +280,11 @@ Given(
 );
 
 When(/^I call GET \/health$/, async ({ apiState }) => {
-  captureJsonResponse(apiState, await apiGetJson<Record<string, unknown>>(`${BACKEND_URL}/health`));
+  captureRouteResponse(apiState, await apiGetJson<Record<string, unknown>>(`${BACKEND_URL}/health`));
 });
 
 When(/^I call GET \/schema\/concept-types for schema "([^"]+)"$/, async ({ apiState }, schemaName: string) => {
-  captureJsonResponse(apiState, await apiGetConceptTypes<ConceptTypesResponse>(BACKEND_URL, schemaName));
+  captureRouteResponse(apiState, await apiGetConceptTypes<ConceptTypesResponse>(BACKEND_URL, schemaName));
 });
 
 When(
@@ -295,7 +296,7 @@ When(
       throw new Error(`User "${alias}" is not entered in knowledgebase "${requestedKbSlug}"`);
     }
     const kbSlug = session.kbSlug;
-    captureJsonResponse(
+    captureRouteResponse(
       apiState,
       await getAuthorizedKnowledgebaseGraph(BACKEND_URL, kbSlug, session.userToken),
     );
@@ -306,7 +307,7 @@ When(
   /^an unauthenticated client calls GET \/knowledgebases\/([^/]+)\/graph$/,
   async ({ apiState, userSessions }, requestedKbSlug: string) => {
     const kbSlug = resolveKnowledgebaseSlug(requestedKbSlug, userSessions);
-    captureJsonResponse(
+    captureRouteResponse(
       apiState,
       await apiGetJson<StructuredGraphPayload>(
         `${BACKEND_URL}/knowledgebases/${encodeURIComponent(kbSlug)}/graph`,
@@ -324,11 +325,7 @@ When(
       kbSlug,
       resolveHocuspocusServiceToken(),
     );
-    captureJsonResponse(apiState, response);
-    apiState.graphDraft = {
-      concepts: [...response.json.concepts],
-      arrows: [...response.json.arrows],
-    };
+    apiState.finalGraphResponse = response;
   },
 );
 
@@ -398,21 +395,21 @@ When(
       resolveHocuspocusServiceToken(),
       capturedGraphDraft(apiState),
     );
-    captureJsonResponse(apiState, response);
+    apiState.upsertResponse = response as JsonApiResponse<unknown>;
   },
 );
 
 When(
   /^I call POST \/flush\/kb-([^ ]+) on Hocuspocus$/,
-  async ({ apiState, userSessions }, requestedKbSlug: string) => {
+  async ({ apiState, page, userSessions }, requestedKbSlug: string) => {
     const kbSlug = resolveKnowledgebaseSlug(requestedKbSlug, userSessions);
-    captureJsonResponse(
-      apiState,
-      await flushKnowledgebaseDocument(
-        HOCUSPOCUS_CONTROL_URL,
-        kbSlug,
-        resolveHocuspocusServiceToken(),
-      ),
+    const callerPage = sessionForKnowledgebase(requestedKbSlug, userSessions)?.page
+      ?? activePage(userSessions, page);
+    apiState.flushResponse = await flushKnowledgebaseDocument(
+      callerPage,
+      HOCUSPOCUS_CONTROL_URL,
+      kbSlug,
+      resolveHocuspocusServiceToken(),
     );
   },
 );
@@ -427,8 +424,57 @@ When(
     if (requestedDocument !== logicalDocument && requestedDocument !== physicalDocument) {
       throw new Error(`Requested document "${requestedDocument}" does not match ${logicalDocument} or ${physicalDocument}`);
     }
-    await renameYjsEntityLabel(session, currentLabel, nextLabel);
+    apiState.mutatedConceptUuid = await renameYjsEntityLabel(session, currentLabel, nextLabel);
     apiState.kbSlug = session.kbSlug;
+  },
+);
+
+When(
+  'the collaboration room is unloaded and {string} reconnects in a fresh browser context',
+  async ({ createUserSession, userSessions }, alias: string) => {
+    const previousSession = userSessions.get(alias);
+    if (!previousSession) throw new Error(`No user session exists for "${alias}"`);
+    const previousContext = previousSession.context;
+    const response = await previousSession.page.request.post(
+      `${HOCUSPOCUS_CONTROL_URL}/unload/kb-${encodeURIComponent(previousSession.kbSlug)}`,
+      { headers: { Authorization: `Bearer ${resolveHocuspocusServiceToken()}` } },
+    );
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toEqual(expect.objectContaining({ status: 'ok', unloaded: true }));
+
+    const freshSession = await createUserSession(alias, {
+      kbKey: previousSession.logicalKbKey,
+      teamKey: previousSession.logicalTeamKey,
+      schemaName: previousSession.schemaName,
+      replaceExisting: true,
+    });
+    expect(freshSession.context).not.toBe(previousContext);
+  },
+);
+
+Then(
+  '{string} fresh client contains renamed concept {string} by the captured UUID',
+  async ({ apiState, userSessions }, alias: string, expectedLabel: string) => {
+    const session = userSessions.get(alias);
+    if (!session) throw new Error(`No user session exists for "${alias}"`);
+    if (!apiState.mutatedConceptUuid) throw new Error('No mutated concept UUID was captured');
+    await waitForYjsEntityByLabel(session.page, expectedLabel, 15_000);
+    const entity = await getYjsEntityByLabel(session.page, expectedLabel);
+    expect(entity?.concept_uuid).toBe(apiState.mutatedConceptUuid);
+    const node = session.page.locator(`[data-id="${apiState.mutatedConceptUuid}"]`);
+    await expect(node).toBeVisible();
+    await expect(node.getByTestId('node-title')).toHaveText(expectedLabel);
+  },
+);
+
+Then(
+  'the final graph readback contains renamed concept {string} by the captured UUID',
+  async ({ apiState }, expectedLabel: string) => {
+    if (!apiState.mutatedConceptUuid) throw new Error('No mutated concept UUID was captured');
+    const concept = graphFromFinalResponse(apiState).concepts.find(
+      (candidate) => candidate.concept_uuid === apiState.mutatedConceptUuid,
+    );
+    expect(concept?.label).toBe(expectedLabel);
   },
 );
 
@@ -441,22 +487,36 @@ When('the page is reloaded', async ({ page, userSessions }) => {
   await waitForYjsEntities(targetPage, 1, 15_000);
 });
 
-Then('the response status is {int}', async ({ apiState }, expectedStatus: number) => {
-  expect(apiState.responseStatus).toBe(expectedStatus);
-  expect(apiState.error).toBeUndefined();
+Then('the route response status is {int}', async ({ apiState }, expectedStatus: number) => {
+  expect(apiState.routeResponse?.status).toBe(expectedStatus);
 });
 
-Then('the preceding captured response status is {int}', async ({ apiState }, expectedStatus: number) => {
-  expect(apiState.responseStatus).toBe(expectedStatus);
-  expect(apiState.error).toBeUndefined();
+Then('the initial graph response status is {int}', async ({ apiState }, expectedStatus: number) => {
+  expect(apiState.initialGraphResponse?.status).toBe(expectedStatus);
+});
+
+Then('the upsert response status is {int}', async ({ apiState }, expectedStatus: number) => {
+  expect(apiState.upsertResponse?.status).toBe(expectedStatus);
+});
+
+Then('the final graph readback status is {int}', async ({ apiState }, expectedStatus: number) => {
+  expect(apiState.finalGraphResponse?.status).toBe(expectedStatus);
+});
+
+Then('the flush response status is {int}', async ({ apiState }, expectedStatus: number) => {
+  expect(apiState.flushResponse?.status).toBe(expectedStatus);
+  expect(stateVectorCovers(
+    apiState.flushResponse?.json.state_vector ?? '',
+    apiState.flushResponse?.expectedStateVector ?? '',
+  )).toBe(true);
 });
 
 Then('the response contains {string} {string}', async ({ apiState }, key: string, expectedValue: string) => {
-  expect(capturedJson<Record<string, unknown>>(apiState)[key]).toBe(expectedValue);
+  expect(capturedRouteJson<Record<string, unknown>>(apiState)[key]).toBe(expectedValue);
 });
 
 Then('the response contains concept types with display metadata', async ({ apiState }) => {
-  const response = capturedJson<ConceptTypesResponse>(apiState);
+  const response = capturedRouteJson<ConceptTypesResponse>(apiState);
   expect(response.concept_types.length).toBeGreaterThan(0);
   for (const conceptType of response.concept_types) {
     expect(conceptType.display).toEqual(expect.objectContaining({ icon: expect.any(String), color: expect.any(String) }));
@@ -464,7 +524,7 @@ Then('the response contains concept types with display metadata', async ({ apiSt
 });
 
 Then('each concept type has a type_name, display icon, color, and bg_color', async ({ apiState }) => {
-  for (const conceptType of capturedJson<ConceptTypesResponse>(apiState).concept_types) {
+  for (const conceptType of capturedRouteJson<ConceptTypesResponse>(apiState).concept_types) {
     expect(conceptType.type_name).toEqual(expect.any(String));
     expect(conceptType.display?.icon).toEqual(expect.any(String));
     expect(conceptType.display?.color).toEqual(expect.any(String));
@@ -475,21 +535,21 @@ Then('each concept type has a type_name, display icon, color, and bg_color', asy
 Then(
   'concept type {string} should have display color {string}',
   async ({ apiState }, typeName: string, expectedColor: string) => {
-    const conceptType = capturedJson<ConceptTypesResponse>(apiState).concept_types
+    const conceptType = capturedRouteJson<ConceptTypesResponse>(apiState).concept_types
       .find((candidate) => candidate.type_name === typeName);
     expect(conceptType, `Concept type "${typeName}" was not returned`).toBeDefined();
     expect(conceptType?.display?.color).toBe(expectedColor);
   },
 );
 
-Then(/^the preceding captured response contains an? "([^"]+)" array$/, async ({ apiState }, key: string) => {
-  expect(Array.isArray(capturedJson<Record<string, unknown>>(apiState)[key])).toBe(true);
+Then(/^the route response contains an? "([^"]+)" array$/, async ({ apiState }, key: string) => {
+  expect(Array.isArray(capturedRouteJson<Record<string, unknown>>(apiState)[key])).toBe(true);
 });
 
 Then(
-  'each concept in the preceding captured response has a concept_uuid, label, type_name, position_x, and position_y',
+  'each concept in the route response has a concept_uuid, label, type_name, position_x, and position_y',
   async ({ apiState }) => {
-    const graph = graphFromCapturedResponse(apiState);
+    const graph = capturedRouteJson<StructuredGraphResponse>(apiState);
     expect(graph.concepts.length).toBeGreaterThan(0);
     for (const concept of graph.concepts) {
       expect(isUuid(concept.concept_uuid)).toBe(true);
@@ -502,29 +562,29 @@ Then(
 );
 
 Then(
-  'the preceding captured response contains a concept with label {string}',
+  'the final graph readback contains a concept with label {string}',
   async ({ apiState }, expectedLabel: string) => {
-    expect(graphConceptLabels(graphFromCapturedResponse(apiState))).toContain(expectedLabel);
+    expect(graphConceptLabels(graphFromFinalResponse(apiState))).toContain(expectedLabel);
   },
 );
 
-Then('the preceding captured response concepts include musicians, bands, songs, genres, and instruments', async ({ apiState }) => {
-  const types = new Set(graphFromCapturedResponse(apiState).concepts.map((concept) => concept.type_name));
+Then('the final graph readback concepts include musicians, bands, songs, genres, and instruments', async ({ apiState }) => {
+  const types = new Set(graphFromFinalResponse(apiState).concepts.map((concept) => concept.type_name));
   for (const requiredType of ['musician', 'band', 'song', 'genre', 'instrument']) {
     expect(types.has(requiredType), `Expected concept type "${requiredType}"`).toBe(true);
   }
 });
 
-Then('each concept in the preceding captured response has a concept_uuid that is a valid UUID', async ({ apiState }) => {
-  const concepts = graphFromCapturedResponse(apiState).concepts;
+Then('each concept in the final graph readback has a concept_uuid that is a valid UUID', async ({ apiState }) => {
+  const concepts = graphFromFinalResponse(apiState).concepts;
   expect(concepts.length).toBeGreaterThan(0);
   for (const concept of concepts) expect(isUuid(concept.concept_uuid)).toBe(true);
 });
 
 Then(
-  'the preceding captured response arrows have arrow_uuid, source_concept_uuid, and target_concept_uuid',
+  'the final graph readback arrows have arrow_uuid, source_concept_uuid, and target_concept_uuid',
   async ({ apiState }) => {
-    const arrows = graphFromCapturedResponse(apiState).arrows;
+    const arrows = graphFromFinalResponse(apiState).arrows;
     expect(arrows.length).toBeGreaterThan(0);
     for (const arrow of arrows) {
       expect(isUuid(arrow.arrow_uuid)).toBe(true);
@@ -535,9 +595,9 @@ Then(
 );
 
 Then(
-  'arrow source and target UUIDs in the preceding captured response reference existing concepts',
+  'arrow source and target UUIDs in the final graph readback reference existing concepts',
   async ({ apiState }) => {
-    const graph = graphFromCapturedResponse(apiState);
+    const graph = graphFromFinalResponse(apiState);
     const conceptUuids = new Set(graph.concepts.map((concept) => concept.concept_uuid));
     for (const arrow of graph.arrows) {
       expect(conceptUuids.has(arrow.source_concept_uuid)).toBe(true);
@@ -545,6 +605,20 @@ Then(
     }
   },
 );
+
+Then('the final graph readback preserves every original concept and arrow UUID', async ({ apiState }) => {
+  const initial = apiState.initialGraphResponse?.json as StructuredGraphResponse | undefined;
+  if (!initial) throw new Error('No initial graph response was captured');
+  const final = graphFromFinalResponse(apiState);
+  const finalConceptUuids = new Set(final.concepts.map((concept) => concept.concept_uuid));
+  const finalArrowUuids = new Set(final.arrows.map((arrow) => arrow.arrow_uuid));
+  const initialConceptUuids = initial.concepts.map((concept) => concept.concept_uuid).sort();
+  const initialArrowUuids = initial.arrows.map((arrow) => arrow.arrow_uuid).sort();
+  expect(initialConceptUuids.length).toBeGreaterThan(0);
+  expect(initialArrowUuids.length).toBeGreaterThan(0);
+  expect(initialConceptUuids.filter((uuid) => !finalConceptUuids.has(uuid))).toEqual([]);
+  expect(initialArrowUuids.filter((uuid) => !finalArrowUuids.has(uuid))).toEqual([]);
+});
 
 Then(
   'the backing database for knowledgebase {string} exists',
@@ -556,6 +630,11 @@ Then(
       { headers: { Authorization: `Bearer ${admin.token}` } },
     );
     expect(response.status()).toBe(200);
-    expect(await response.json()).toEqual(expect.objectContaining({ slug: kbSlug, exists: true }));
+    const body = await response.json() as { slug: string; exists: boolean; database_name: string };
+    expect(body).toEqual({
+      slug: kbSlug,
+      exists: true,
+      database_name: expect.stringMatching(/^test_.+_kb$/),
+    });
   },
 );

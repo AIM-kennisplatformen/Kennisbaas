@@ -4,7 +4,7 @@ import { BACKEND_URL } from './user-authentication.steps';
 import {
   MAILPIT_URL,
   clearMailbox,
-  extractTokenFromBody,
+  extractTokenForPathFromBody,
   waitForEmailTo,
 } from '../support/mailpit-helpers';
 
@@ -134,7 +134,8 @@ When(
   async ({ scenarioKey }, kind: string, email: string) => {
     const linkPathContains = kind === 'invite' ? '/accept-invite' : '/reset-password';
     const message = await waitForEmailTo(email, { linkPathContains });
-    const token = extractTokenFromBody(message.Text) || extractTokenFromBody(message.HTML);
+    const token = extractTokenForPathFromBody(message.Text, linkPathContains)
+      || extractTokenForPathFromBody(message.HTML, linkPathContains);
     expect(token, 'email body should contain a token link').toBeTruthy();
     scenarioState(scenarioKey).capturedToken = token ?? undefined;
   },
@@ -187,7 +188,8 @@ Then(
   async ({}, kind: string, email: string) => {
     const linkPathContains = kind === 'invite' ? '/accept-invite' : '/reset-password';
     const message = await waitForEmailTo(email, { linkPathContains });
-    const link = extractTokenFromBody(message.Text) || extractTokenFromBody(message.HTML);
+    const link = extractTokenForPathFromBody(message.Text, linkPathContains)
+      || extractTokenForPathFromBody(message.HTML, linkPathContains);
     expect(link, 'email should carry a token link').toBeTruthy();
   },
 );

@@ -10,6 +10,8 @@ export const BOOTSTRAP_ADMIN_PASSWORD =
 // Current shell states that indicate client-side routing has settled.
 const SETTLED_SELECTOR =
   '[data-testid="login-screen"], [data-testid="kb-team-chooser"], [data-testid="collaboration-loading"], [data-testid="collaboration-error"], .react-flow';
+const AUTHENTICATED_SHELL_SELECTOR =
+  '[data-testid="kb-team-chooser"], [data-testid="collaboration-loading"], [data-testid="collaboration-error"], .react-flow';
 
 /**
  * Sign in with the bootstrap admin credentials if the Stage-1 login screen is
@@ -30,10 +32,9 @@ export async function loginStage1IfNeeded(
   await page
     .locator(SETTLED_SELECTOR)
     .first()
-    .waitFor({ state: 'visible', timeout: 15000 })
-    .catch(() => undefined);
+    .waitFor({ state: 'visible', timeout: 15000 });
 
-  const visible = await loginScreen.isVisible().catch(() => false);
+  const visible = await loginScreen.isVisible();
   if (!visible) {
     return;
   }
@@ -41,5 +42,6 @@ export async function loginStage1IfNeeded(
   await page.getByTestId('login-email-input').fill(email);
   await page.getByTestId('login-password-input').fill(password);
   await page.getByTestId('login-submit-button').click();
-  await loginScreen.waitFor({ state: 'hidden' }).catch(() => undefined);
+  await loginScreen.waitFor({ state: 'hidden', timeout: 15000 });
+  await page.locator(AUTHENTICATED_SHELL_SELECTOR).first().waitFor({ state: 'visible', timeout: 15000 });
 }

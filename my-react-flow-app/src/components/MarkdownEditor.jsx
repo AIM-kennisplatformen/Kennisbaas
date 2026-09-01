@@ -142,12 +142,49 @@ function setCollaborativeAwarenessState(
   });
 }
 
-function CollaborationCursorLayer({ binding }) {
+function CollaborationCursorLayer({ binding, entityId, provider }) {
   const setCursorContainerRef = useCallback((element) => {
     binding.cursorsContainer = element;
   }, [binding]);
 
-  return <div ref={setCursorContainerRef} className="collaboration-cursors-layer" aria-hidden="true" />;
+  const layerRef = useRef(null);
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return undefined;
+    const annotate = () => {
+      const clientIdsByName = new Map();
+      for (const [clientId, state] of provider?.awareness?.getStates?.() ?? []) {
+        if (state?.user?.name) clientIdsByName.set(state.user.name, String(clientId));
+      }
+      for (const label of layer.querySelectorAll('span')) {
+        if (label.querySelector('span')) continue;
+        const clientId = clientIdsByName.get((label.textContent ?? '').trim());
+        if (!clientId) continue;
+        label.dataset.remoteUserLabel = 'true';
+        const decoration = label.parentElement?.parentElement ?? label;
+        for (const element of [label, decoration]) {
+          element.dataset.remoteClientId = clientId;
+          element.dataset.entityId = entityId;
+        }
+      }
+    };
+    const observer = new MutationObserver(annotate);
+    observer.observe(layer, { childList: true, subtree: true, characterData: true });
+    annotate();
+    return () => observer.disconnect();
+  }, [entityId, provider]);
+
+  return (
+    <div
+      ref={(element) => {
+        layerRef.current = element;
+        setCursorContainerRef(element);
+      }}
+      className="collaboration-cursors-layer"
+      data-entity-id={entityId}
+      aria-hidden="true"
+    />
+  );
 }
 
 function useWikiCollaborationV2(editor, id, doc, provider, rootName, options = {}) {
@@ -341,7 +378,7 @@ function WikiCollaborationBridge({
     };
   }, [binding, editor, entityId, initialEditorState, provider, rootName]);
 
-  return <CollaborationCursorLayer binding={binding} />;
+  return <CollaborationCursorLayer binding={binding} entityId={entityId} provider={provider} />;
 }
 
 // Plugin to handle link clicks

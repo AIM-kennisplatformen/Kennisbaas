@@ -181,6 +181,26 @@ class ExpiresAtEpoch(Integer):
     """Invitation expiry as a Unix timestamp in seconds (0 = never)."""
 
 
+class CredentialTokenDigest(String):
+    """SHA-256 digest of the raw credential token."""
+
+
+class CredentialTokenSubject(String):
+    """Normalized email authorized by the credential."""
+
+
+class CredentialTokenPurpose(String):
+    """password_reset or invite."""
+
+
+class CredentialTokenExpiresAtEpoch(Integer):
+    """Credential expiry as a Unix timestamp."""
+
+
+class CredentialTokenConsumedAtEpoch(Integer):
+    """Consumption timestamp; absent until the one allowed use."""
+
+
 # ── Entities ─────────────────────────────────────────────────────
 
 
@@ -231,6 +251,18 @@ class GraphSubsetValue(Entity):
     subset_value_id: GraphSubsetValueId = Flag(Key)
     field_name: GraphSubsetFieldName
     value: GraphSubsetValueLabel
+
+
+class CredentialToken(Entity):
+    """Persisted one-time reset/invite credential state."""
+
+    flags = TypeFlags(name="credential_token")
+
+    digest: CredentialTokenDigest = Flag(Key)
+    subject_email: CredentialTokenSubject
+    purpose: CredentialTokenPurpose
+    expires_at_epoch: CredentialTokenExpiresAtEpoch
+    consumed_at_epoch: CredentialTokenConsumedAtEpoch | None = None
 
 
 # ── Relations ────────────────────────────────────────────────────
@@ -326,6 +358,7 @@ def register_registry_schema(db) -> SchemaManager:
         Team,
         Knowledgebase,
         GraphSubsetValue,
+        CredentialToken,
         Membership,
         Invitation,
         TeamKnowledgebaseAssignment,

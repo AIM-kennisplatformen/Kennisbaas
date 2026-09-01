@@ -78,65 +78,53 @@ export function WikiLinkColorPlugin({ entities }) {
       const targetId = node.getTargetId();
       const target = node.getTarget();
       const displayText = node.getDisplayText();
-
+      const hasCustomDisplayText = Boolean(displayText && displayText !== target);
       let resolvedType = null;
-
+      let writableNode = node;
       const byId = targetId ? entityById.get(String(targetId)) : null;
 
       if (byId) {
-        // UUID resolves — self-heal the title and (when no custom display text)
-        // the rendered child text to the entity's current title.
         if (byId.title && byId.title !== target) {
-          node.setTarget(byId.title);
+          writableNode = writableNode.setTarget(byId.title);
         }
-        if (!displayText) {
-          syncChildText(node, byId.title);
-        }
+        if (!hasCustomDisplayText) syncChildText(writableNode, byId.title);
         resolvedType = byId.type_name ?? null;
       } else if (target) {
-        // Fall back to title-based resolution, and backfill targetId so the
-        // link becomes rename-safe going forward.
         const lowerTarget = target.toLowerCase();
         resolvedType = entityTypeMap.get(lowerTarget) || null;
-
         const resolvedId = titleToIdMap.get(lowerTarget) || null;
         if (resolvedId && resolvedId !== targetId) {
-          node.setTargetId(resolvedId);
+          writableNode = writableNode.setTargetId(resolvedId);
         }
       }
 
       const color = colorForType(resolvedType);
-      const currentType = node.getEntityType();
-      const currentColor = node.getColor();
-
-      if (resolvedType !== currentType) {
-        node.setEntityType(resolvedType);
+      if (resolvedType !== writableNode.getEntityType()) {
+        writableNode = writableNode.setEntityType(resolvedType);
       }
-      if (color !== currentColor) {
-        node.setColor(color);
-      }
+      if (color !== writableNode.getColor()) writableNode.setColor(color);
     }
 
     // Register a node transform for WikiLinkNode
     const removeTransform = editor.registerNodeTransform(WikiLinkNode, applyToNode);
-
-    // Also run through existing nodes to apply colors
-    editor.update(() => {
-      const root = $getRoot();
-      const processNode = (node) => {
-        if ($isWikiLinkNode(node)) {
-          applyToNode(node);
-        }
-        // Process children if the node has them
-        if (typeof node.getChildren === 'function') {
-          node.getChildren().forEach(processNode);
-        }
+    const processLinks = () => {
+      const walk = (current) => {
+        if ($isWikiLinkNode(current)) applyToNode(current);
+        if (typeof current.getChildren === 'function') current.getChildren().forEach(walk);
       };
-      root.getChildren().forEach(processNode);
+      $getRoot().getChildren().forEach(walk);
+    };
+
+    editor.update(processLinks, { tag: 'wiki-link-resolution' });
+    const removeUpdateListener = editor.registerUpdateListener(({ tags }) => {
+      if (tags.has('wiki-link-resolution')) return;
+      editor.update(processLinks, { tag: 'wiki-link-resolution' });
     });
 
-    return removeTransform;
+    return () => {
+      removeUpdateListener();
+      removeTransform();
+    };
   }, [editor, entities, schema]);
-
   return null;
 }

@@ -207,14 +207,21 @@ export function populateYDocFromGraph(document, concepts = [], arrows = [], temp
           ? wikiCountsAsPresent(wiki_content, resolveTemplate(rest.type_name))
           : Boolean(incomingHasWiki);
 
-      const cleaned = { ...rest, has_wiki: derivedHasWiki };
+      const cleaned = {
+        ...rest,
+        has_wiki: derivedHasWiki,
+        is_unplaced: rest.is_unplaced ?? false,
+      };
       entitiesMap.set(uuid, cleaned);
       entityIdsArray.push([uuid]);
     }
 
     for (const arrow of arrows) {
       const uuid = String(arrow.arrow_uuid);
-      edgesMap.set(uuid, arrow);
+      edgesMap.set(uuid, {
+        ...arrow,
+        flipped_direction: arrow.flipped_direction ?? false,
+      });
     }
   });
 }
@@ -347,45 +354,21 @@ async function hydrateWikiRoots(document, kbSlug, concepts) {
  */
 async function serializeAndPersistWikiRoots(backendClient, document, kbSlug, entityIds = null) {
   const wikisMap = document.getMap('wikis');
-
-  if (wikisMap.size === 0) {
-    return;
-  }
+  if (wikisMap.size === 0) return 0;
 
   const wikis = [];
-
   const registeredEntityIds = entityIds === null
     ? [...wikisMap.keys()]
     : entityIds.filter((entityId) => wikisMap.has(entityId));
 
   for (const entityId of registeredEntityIds) {
     const rootName = `wiki-root-${entityId}`;
-
-    // Only process entries whose actual wiki root exists in the Y.Doc.
-    // Registry-only entries (no shared root) are skipped — they must not
-    // trigger empty-string clears on the backend.
-    const actualRoot = document.share.get(rootName);
-    if (!actualRoot) {
-      continue;
-    }
-
-    try {
-      const markdown = yDocToMarkdown(document, rootName);
-
-      // Persist regardless of whether markdown is empty — an empty string
-      // signals that the user cleared all wiki content.
-      wikis.push({ concept_uuid: entityId, wiki_content: markdown });
-    } catch (error) {
-      console.error(
-        `[TypeDB Sync] Failed to serialize wiki for ${entityId}: ${error.message}`,
-      );
-    }
+    if (!document.share.get(rootName)) continue;
+    const markdown = yDocToMarkdown(document, rootName);
+    wikis.push({ concept_uuid: entityId, wiki_content: markdown });
   }
 
-  if (wikis.length === 0) {
-    return;
-  }
-
+  if (wikis.length === 0) return 0;
   await backendClient.persistWiki(kbSlug, wikis);
 
   const clearCount = wikis.filter((wiki) => !wiki.wiki_content).length;
@@ -393,6 +376,58 @@ async function serializeAndPersistWikiRoots(backendClient, document, kbSlug, ent
     ? `Persisted ${wikis.length} wiki entries (${clearCount} clear${clearCount === 1 ? '' : 's'}) for knowledgebase "${kbSlug}"`
     : `Persisted ${wikis.length} wiki entries for knowledgebase "${kbSlug}"`;
   console.log(`[TypeDB Sync] ${message}`);
+  return wikis.length;
+}
+
+function countWikiRoots(document) {
+  let count = 0;
+  for (const entityId of document.getMap('wikis').keys()) {
+    if (document.share.has(`wiki-root-${entityId}`)) count += 1;
+  }
+  return count;
+}
+
+export function createDocumentSnapshotPersister({ backendClient, onAfterStore } = {}) {
+  if (!backendClient) throw new Error('backendClient is required');
+
+  return async function persistDocumentSnapshot(documentName, document) {
+    const kbSlug = getKnowledgebaseSlug(documentName);
+    const graph = extractGraphFromYDoc(document);
+    const nextGraphFingerprint = graphFingerprint(graph);
+    const graphChanged = nextGraphFingerprint !== document.__lastPersistedGraphFingerprint;
+
+    if (graphChanged) {
+      console.log(
+        `[TypeDB Sync] Persisting ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for knowledgebase "${kbSlug}"`,
+      );
+      await backendClient.persistGraph(kbSlug, graph);
+      document.__lastPersistedGraphFingerprint = nextGraphFingerprint;
+    }
+
+    if (typeof onAfterStore === 'function') await onAfterStore(documentName, kbSlug);
+
+    const dirtyWikiVersions = new Map(document.__dirtyWikiRootVersions ?? []);
+    if (dirtyWikiVersions.size > 0) {
+      await serializeAndPersistWikiRoots(
+        backendClient,
+        document,
+        kbSlug,
+        [...dirtyWikiVersions.keys()],
+      );
+      for (const [entityId, persistedVersion] of dirtyWikiVersions) {
+        if (document.__dirtyWikiRootVersions?.get(entityId) === persistedVersion) {
+          document.__dirtyWikiRootVersions.delete(entityId);
+        }
+      }
+    }
+
+    return {
+      entities: graph.concepts.length,
+      arrows: graph.arrows.length,
+      wikis: countWikiRoots(document),
+      state_vector: Buffer.from(Y.encodeStateVector(document)).toString('base64'),
+    };
+  };
 }
 
 
@@ -556,8 +591,9 @@ export function createTypeDBSyncExtension({ backendClient, onAfterStore, storeTr
   if (!backendClient) {
     throw new Error('backendClient is required');
   }
-
+  const persistDocumentSnapshot = createDocumentSnapshotPersister({ backendClient, onAfterStore });
   return {
+    persistDocumentSnapshot,
     async onLoadDocument({ document, documentName }) {
       const kbSlug = getKnowledgebaseSlug(documentName);
       let templates = new Map();
@@ -604,48 +640,10 @@ export function createTypeDBSyncExtension({ backendClient, onAfterStore, storeTr
       if (document.__discardOnDestroy === true) {
         return;
       }
-      const kbSlug = getKnowledgebaseSlug(documentName);
       const previousStore = document.__storePromise ?? Promise.resolve();
-
-      const currentStore = previousStore.catch(() => undefined).then(async () => {
-        const graph = extractGraphFromYDoc(document);
-        const nextGraphFingerprint = graphFingerprint(graph);
-        const graphChanged = nextGraphFingerprint !== document.__lastPersistedGraphFingerprint;
-
-        try {
-          if (graphChanged) {
-            console.log(
-              `[TypeDB Sync] Persisting ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for knowledgebase "${kbSlug}"`,
-            );
-            await backendClient.persistGraph(kbSlug, graph);
-            document.__lastPersistedGraphFingerprint = nextGraphFingerprint;
-          }
-
-          if (typeof onAfterStore === 'function') {
-            await onAfterStore(documentName, kbSlug);
-          }
-
-          const dirtyWikiVersions = new Map(document.__dirtyWikiRootVersions ?? []);
-          if (dirtyWikiVersions.size > 0) {
-            await serializeAndPersistWikiRoots(
-              backendClient,
-              document,
-              kbSlug,
-              [...dirtyWikiVersions.keys()],
-            );
-
-            for (const [entityId, persistedVersion] of dirtyWikiVersions) {
-              if (document.__dirtyWikiRootVersions?.get(entityId) === persistedVersion) {
-                document.__dirtyWikiRootVersions.delete(entityId);
-              }
-            }
-          }
-        } catch (error) {
-          console.error(
-            `[TypeDB Sync] Failed to persist knowledgebase "${kbSlug}": ${error.message}`,
-          );
-        }
-      });
+      const currentStore = previousStore.catch(() => undefined).then(
+        () => persistDocumentSnapshot(documentName, document),
+      );
 
       document.__storePromise = currentStore;
       storeTracker?.track(documentName, currentStore);

@@ -1,26 +1,22 @@
-import { randomUUID } from 'node:crypto';
-import { rmSync } from 'node:fs';
+
+import { fileURLToPath } from 'node:url';
 
 import { defineConfig, devices } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
-import { assertValidLoggingEnv, isE2EQuiet, isE2EVerbose } from './e2e/support/logging';
-import {
-  LOCAL_E2E_HOCUSPOCUS_SERVICE_TOKEN,
-  resolveHocuspocusServiceToken,
-} from './e2e/support/api-helpers';
+import { assertValidLoggingEnv } from './e2e/support/logging';
 
 assertValidLoggingEnv();
-const inheritedDockerRunId = process.env.E2E_DOCKER_RUN_ID?.trim();
-const dockerRunId = inheritedDockerRunId || randomUUID();
-if (!process.env.HOCUSPOCUS_SERVICE_TOKEN?.trim()) {
-  process.env.HOCUSPOCUS_SERVICE_TOKEN = LOCAL_E2E_HOCUSPOCUS_SERVICE_TOKEN;
+if (process.env.CI && !process.env.HOCUSPOCUS_SERVICE_TOKEN?.trim()) {
+  throw new Error('CI requires an explicit HOCUSPOCUS_SERVICE_TOKEN.');
 }
-const hocuspocusServiceToken = resolveHocuspocusServiceToken();
-if (!inheritedDockerRunId) {
-  rmSync(new URL('./.docker-compose-used', import.meta.url), { force: true });
-}
-process.env.E2E_DOCKER_RUN_ID = dockerRunId;
-process.env.HOCUSPOCUS_SERVICE_TOKEN = hocuspocusServiceToken;
+const configuredWorkers = Number.parseInt(process.env.E2E_WORKERS || '', 10);
+const defaultWorkers = Number.isFinite(configuredWorkers) && configuredWorkers > 0
+  ? configuredWorkers
+  : process.env.CI
+    ? 2
+    : 4;
+
+const reportLane = (process.env.E2E_REPORT_LANE || 'single').replace(/[^a-z0-9_-]/gi, '-');
 
 
 /**
@@ -41,12 +37,10 @@ const testDir = defineBddConfig({
  */
 export default defineConfig({
   testDir,
-  globalTeardown: './e2e/global-teardown.ts',
 
   /* Persistence and multi-user scenarios may need up to 60 seconds. */
   timeout: 60_000,
 
-  /* Files may be scheduled independently, but the suite stays on one worker. */
   fullyParallel: true,
 
   /* Fail the build on CI if you accidentally left test.only in the source code. */
@@ -55,19 +49,24 @@ export default defineConfig({
   /* Retries are disabled so infrastructure and product failures stay visible. */
   retries: 0,
 
-  /* Registry-reset features are not yet safe for concurrent workers. */
-  workers: 1,
+  workers: defaultWorkers,
+
+  outputDir: `test-results/artifacts-${reportLane}`,
 
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: [['list', { printSteps: false }]],
+  reporter: [
+    [fileURLToPath(new URL('./e2e/support/redacting-reporter.ts', import.meta.url))],
+    ['list', { printSteps: false }],
+    ['json', { outputFile: `test-results/e2e-${reportLane}.json` }],
+  ],
 
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
     baseURL: 'http://localhost:5173',
 
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
+    /* Keep traces only for failed tests. */
+    trace: 'retain-on-failure',
 
     /* Take screenshot on failure */
     screenshot: 'only-on-failure',
@@ -96,7 +95,6 @@ export default defineConfig({
       grepInvert: /@knowledgebase-isolation/,
       use: { ...devices['Desktop Chrome'] },
       fullyParallel: false,
-      dependencies: ['chromium'],
     },
     {
       name: 'chromium-knowledgebase-isolation',
@@ -115,25 +113,4 @@ export default defineConfig({
     // },
   ],
 
-  /**
-   * Web Server Configuration
-   *
-   * Tests use the Docker Compose stack as the single source of truth for the
-   * full application: frontend, backend, Hocuspocus, and TypeDB.
-   */
-  webServer: [
-    {
-      command: "docker compose up --build -d --remove-orphans mailpit typedb backend hocuspocus frontend && printf '%s' \"$E2E_DOCKER_RUN_ID\" > my-react-flow-app/.docker-compose-used && until curl -sf http://localhost:8000/health >/dev/null; do sleep 2; done && until curl -sf http://localhost:8000/health/typedb >/dev/null; do sleep 2; done && until curl -sf http://localhost:1235/health >/dev/null; do sleep 2; done && until curl -sf http://localhost:5173/ >/dev/null; do sleep 2; done && until curl -sf http://localhost:8025/livez >/dev/null; do sleep 2; done && tail -f /dev/null",
-      cwd: '..',
-      env: {
-        E2E_DOCKER_RUN_ID: dockerRunId,
-        HOCUSPOCUS_SERVICE_TOKEN: hocuspocusServiceToken,
-      },
-      url: 'http://localhost:5173',
-      reuseExistingServer: true,
-      timeout: 180 * 1000,
-      stdout: isE2EVerbose ? 'pipe' : 'ignore',
-      stderr: isE2EQuiet ? 'ignore' : 'pipe',
-    },
-  ],
 });

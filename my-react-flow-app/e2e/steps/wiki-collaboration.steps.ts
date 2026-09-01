@@ -2,6 +2,8 @@ import { expect, Locator, Page } from '@playwright/test';
 import { Given, When, Then, UserSession } from '../fixtures/test';
 import { flushKnowledgebaseDocument, resolveHocuspocusServiceToken } from '../support/api-helpers';
 import {
+  getAwarenessUsers,
+  getYjsEntityByLabel,
   waitForAwarenessUser,
   waitForYjsConnection,
   waitForYjsEntityByLabel,
@@ -43,6 +45,8 @@ async function waitForWikiEditor(page: Page, timeout = 15000): Promise<Locator> 
   await expect(detailPanel).toBeVisible({ timeout });
   await expect(editor).toBeVisible({ timeout });
   await expect(editor).toBeEditable({ timeout });
+  await expect(detailPanel.getByText('Loading wiki text…', { exact: true })).toHaveCount(0);
+  await expect(detailPanel.getByText(/collaborative editing unavailable/i)).toHaveCount(0);
 
   return editor;
 }
@@ -67,10 +71,16 @@ async function getWikiEditorText(page: Page): Promise<string> {
 async function openWikiForNode(session: UserSession, nodeTitle: string): Promise<void> {
   await waitForYjsConnection(session.page, DEFAULT_WIKI_TIMEOUT_MS);
   await waitForYjsEntityByLabel(session.page, nodeTitle, DEFAULT_WIKI_TIMEOUT_MS);
+  const entity = await getYjsEntityByLabel(session.page, nodeTitle);
+  if (!entity?.concept_uuid) throw new Error(`No exact UUID found for "${nodeTitle}"`);
   await session.graphPage.clickNodeByLabel(nodeTitle);
   await session.graphPage.waitForDetailPanel();
+  await expect(getDetailPanel(session.page)).toHaveAttribute('data-node-id', entity.concept_uuid);
   await assertPanelTitle(session.page, nodeTitle, DEFAULT_WIKI_TIMEOUT_MS);
   await waitForWikiEditor(session.page, DEFAULT_WIKI_TIMEOUT_MS);
+  await expect.poll(() => session.page.evaluate((rootName) => (
+    window.ydoc?.share.has(rootName) ?? false
+  ), `wiki-root-${entity.concept_uuid}`)).toBe(true);
 }
 
 
@@ -126,7 +136,7 @@ async function selectTextInWikiEditor(page: Page, targetText: string): Promise<v
         selection.removeAllRanges();
         selection.addRange(range);
         editorElement.focus();
-        return true;
+        return !selection.isCollapsed && selection.toString() === text;
       }
 
       currentNode = walker.nextNode();
@@ -160,7 +170,21 @@ function getRemoteCursorLayer(page: Page): Locator {
 }
 
 function getRemoteCursorNameLabel(page: Page, username: string): Locator {
-  return getRemoteCursorLayer(page).locator('span').filter({ hasText: username }).first();
+  const exactName = new RegExp(`^${username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+  return getRemoteCursorLayer(page).locator('span[data-remote-user-label="true"]').filter({ hasText: exactName });
+}
+
+async function assertRemoteDecorationOwnership(page: Page, username: string): Promise<void> {
+  const awarenessUsers = await getAwarenessUsers(page);
+  const user = awarenessUsers.find((candidate) => candidate.name === username);
+  expect(user, `canonical awareness user ${username}`).toBeDefined();
+  const entityId = await getDetailPanel(page).getAttribute('data-node-id');
+  expect(entityId).toBeTruthy();
+  const label = getRemoteCursorNameLabel(page, username);
+  await expect(label).toHaveCount(1);
+  await expect(label).toHaveAttribute('data-remote-client-id', String(user!.clientId));
+  await expect(label).toHaveAttribute('data-entity-id', entityId!);
+  await expect(getRemoteCursorLayer(page)).toHaveAttribute('data-entity-id', entityId!);
 }
 
 async function hasRemoteCursor(page: Page, username: string): Promise<boolean> {
@@ -340,26 +364,8 @@ async function waitForMatchingContentContaining(
 }
 
 async function assertNoBrowserRuntimeErrors(session: UserSession): Promise<void> {
-  const collaborationConsoleErrors = session.consoleErrors.filter((message) => {
-    const normalized = message.toLowerCase();
-    return normalized.includes('collab')
-      || normalized.includes('lexical')
-      || normalized.includes('yjs')
-      || normalized.includes('wiki')
-      || normalized.includes('cursor');
-  });
-
-  const collaborationPageErrors = session.pageErrors.filter((message) => {
-    const normalized = message.toLowerCase();
-    return normalized.includes('collab')
-      || normalized.includes('lexical')
-      || normalized.includes('yjs')
-      || normalized.includes('wiki')
-      || normalized.includes('cursor');
-  });
-
-  expect(collaborationPageErrors).toEqual([]);
-  expect(collaborationConsoleErrors).toEqual([]);
+  expect(session.pageErrors).toEqual([]);
+  expect(session.consoleErrors).toEqual([]);
 }
 
 Given('the collaborative wiki seed is persisted', async ({ userSessions }) => {
@@ -368,6 +374,7 @@ Given('the collaborative wiki seed is persisted', async ({ userSessions }) => {
     throw new Error('No collaboration session exists');
   }
   await flushKnowledgebaseDocument(
+    session.page,
     HOCUSPOCUS_CONTROL_URL,
     session.kbSlug,
     resolveHocuspocusServiceToken(),
@@ -527,6 +534,7 @@ Then(
         intervals: [200, 400, 800, 1200],
       },
     ).toBe(true);
+    await assertRemoteDecorationOwnership(session.page, observedUser);
   },
 );
 
@@ -541,6 +549,7 @@ Then(
         intervals: [200, 400, 800, 1200],
       },
     ).toBe(true);
+    await assertRemoteDecorationOwnership(session.page, observedUser);
   },
 );
 
@@ -555,6 +564,7 @@ Then(
         intervals: [200, 400, 800, 1200],
       },
     ).toBe(true);
+    await assertRemoteDecorationOwnership(session.page, observedUser);
   },
 );
 

@@ -163,66 +163,26 @@ class GraphService:
         self._conn = db
         self.schema_name = schema_name
 
+    def _has(self, model_cls: type[Any], attribute: type[Any]) -> list[Any]:
+        return model_cls.has(self._conn, attribute)
+
+    def _manager(self, model_cls: type[Any]) -> Any:
+        return model_cls.manager(self._conn)
+
     def _all_concept_entities(self) -> list[Concept]:
-        logger.info("GraphService._all_concept_entities: loading concepts via TypeBridge managers")
+        """Hydrate concepts once per concrete class; polymorphic hydration corrupts updates."""
+
         concepts: list[Concept] = []
         for concept_cls in get_all_concept_classes(self.schema_name):
-            concept_type_name = getattr(concept_cls.flags, "name", concept_cls.__name__)
-            logger.debug(
-                "GraphService._all_concept_entities: querying concept class=%s via manager.all()",
-                concept_type_name,
-            )
-            try:
-                concept_batch = concept_cls.manager(self._conn).all()
-            except Exception:
-                logger.exception(
-                    "GraphService._all_concept_entities: manager.all() failed for concept class=%s",
-                    concept_type_name,
-                )
-                raise
-
-            logger.info(
-                "GraphService._all_concept_entities: loaded %d concepts for concept class=%s",
-                len(concept_batch),
-                concept_type_name,
-            )
-            concepts.extend(concept_batch)
-
-        logger.info(
-            "GraphService._all_concept_entities: total concepts loaded=%d",
-            len(concepts),
-        )
+            concepts.extend(self._manager(concept_cls).all())
         return concepts
 
     def _all_arrow_entities(self) -> list[Arrow]:
-        logger.info("GraphService._all_arrow_entities: loading arrows via TypeBridge managers")
+        """Hydrate arrows once per proven concrete relation class."""
+
         arrows: list[Arrow] = []
         for arrow_cls in get_all_arrow_classes(self.schema_name):
-            arrow_type_name = getattr(arrow_cls.flags, "name", arrow_cls.__name__)
-            logger.debug(
-                "GraphService._all_arrow_entities: querying arrow class=%s via manager.all()",
-                arrow_type_name,
-            )
-            try:
-                arrow_batch = arrow_cls.manager(self._conn).all()
-            except Exception:
-                logger.exception(
-                    "GraphService._all_arrow_entities: manager.all() failed for arrow class=%s",
-                    arrow_type_name,
-                )
-                raise
-
-            logger.info(
-                "GraphService._all_arrow_entities: loaded %d arrows for arrow class=%s",
-                len(arrow_batch),
-                arrow_type_name,
-            )
-            arrows.extend(arrow_batch)
-
-        logger.info(
-            "GraphService._all_arrow_entities: total arrows loaded=%d",
-            len(arrows),
-        )
+            arrows.extend(self._manager(arrow_cls).all())
         return arrows
 
     def create_concept(
@@ -647,6 +607,124 @@ class GraphService:
         # (default per-call) transaction for the response.
         return self.get_full_graph()
 
+    @staticmethod
+    def _payload_attributes(payload: dict[str, Any]) -> dict[str, Any]:
+        attributes = dict(payload.get("attributes") or {})
+        reserved = {
+            "concept_uuid",
+            "type_name",
+            "label",
+            "description",
+            "wiki_content",
+            "position_x",
+            "position_y",
+            "is_unplaced",
+            "attributes",
+            "created_at",
+            "updated_at",
+            "iid",
+        }
+        attributes.update(
+            (field_name, value)
+            for field_name, value in payload.items()
+            if field_name not in reserved
+        )
+        return attributes
+
+    def _build_concept_instance(self, payload: dict[str, Any]) -> Concept:
+        type_name = str(payload.get("type_name", ""))
+        concept_cls = get_concept_class_by_name(type_name, self.schema_name)
+        attributes = self._payload_attributes(payload)
+        if concept_cls is None:
+            if type_name and type_name != UnidentifiedFlyingConcept.flags.name:
+                raise ValueError(
+                    f"Concept type '{type_name}' is not allowed for schema '{self.schema_name}'"
+                )
+            concept_cls = UnidentifiedFlyingConcept
+            attributes = {}
+
+        now = _utc_now()
+        kwargs: dict[str, Any] = {
+            "concept_uuid": Id(str(payload["concept_uuid"])),
+            "label": Label(str(payload.get("label", ""))),
+            "description": Description(str(payload.get("description", ""))),
+            "position_x": PositionX(float(payload.get("position_x", 0.0))),
+            "position_y": PositionY(float(payload.get("position_y", 0.0))),
+            "is_unplaced": IsUnplaced(bool(payload.get("is_unplaced", False))),
+            "created_at": CreatedAt(
+                _normalize_datetime_for_typedb(payload.get("created_at")) or now
+            ),
+            "updated_at": UpdatedAt(
+                _normalize_datetime_for_typedb(payload.get("updated_at")) or now
+            ),
+        }
+        if payload.get("wiki_content") is not None:
+            kwargs["wiki_content"] = WikiContent(str(payload["wiki_content"]))
+        kwargs.update(self._wrap_attribute_values(concept_cls, attributes))
+        return concept_cls(**kwargs)
+
+    def _apply_concept_payload(
+        self, concept: Concept, payload: dict[str, Any]
+    ) -> None:
+        for field_name, wrapper_cls in BASE_CONCEPT_FIELDS.items():
+            if field_name == "wiki_content" and payload.get(field_name) is None:
+                continue
+            value = payload.get(field_name)
+            if value is not None:
+                setattr(concept, field_name, wrapper_cls(value))
+
+        attributes = self._payload_attributes(payload)
+        for field_name, wrapped in self._wrap_attribute_values(type(concept), attributes).items():
+            setattr(concept, field_name, wrapped)
+        concept.updated_at = UpdatedAt(_utc_now())
+        self._manager(type(concept)).update(concept)
+
+    def _build_arrow_instance(
+        self,
+        payload: dict[str, Any],
+        concepts_by_uuid: dict[str, Concept],
+    ) -> Arrow:
+        source = concepts_by_uuid[str(payload["source_concept_uuid"])]
+        target = concepts_by_uuid[str(payload["target_concept_uuid"])]
+        now = _utc_now()
+        arrow = GenericArrow(
+            arrow_uuid=Id(str(payload["arrow_uuid"])),
+            source=source,
+            target=target,
+            label_forward=LabelForward(str(payload.get("label_forward", ""))),
+            label_backward=LabelBackward(str(payload.get("label_backward", ""))),
+            description=Description(str(payload.get("description", ""))),
+            flipped_direction=FlippedDirection(bool(payload.get("flipped_direction", False))),
+            created_at=CreatedAt(
+                _normalize_datetime_for_typedb(payload.get("created_at")) or now
+            ),
+            updated_at=UpdatedAt(
+                _normalize_datetime_for_typedb(payload.get("updated_at")) or now
+            ),
+        )
+        arrow.__dict__["source"] = source
+        arrow.__dict__["target"] = target
+        return arrow
+
+    def _apply_arrow_payload(
+        self,
+        arrow: Arrow,
+        payload: dict[str, Any],
+        concepts_by_uuid: dict[str, Concept],
+    ) -> None:
+        arrow.label_forward = LabelForward(str(payload.get("label_forward", "")))
+        arrow.label_backward = LabelBackward(str(payload.get("label_backward", "")))
+        arrow.description = Description(str(payload.get("description", "")))
+        arrow.flipped_direction = FlippedDirection(
+            bool(payload.get("flipped_direction", False))
+        )
+        arrow.source = concepts_by_uuid[str(payload["source_concept_uuid"])]
+        arrow.target = concepts_by_uuid[str(payload["target_concept_uuid"])]
+        arrow.updated_at = UpdatedAt(_utc_now())
+        manager = self._manager(type(arrow))
+        manager.delete(arrow)
+        manager.put(arrow)
+
     def _reconcile_full_graph(
         self,
         concepts: list[dict[str, Any]],
@@ -654,121 +732,63 @@ class GraphService:
         desired_concept_uuid_set: set[str],
         desired_arrow_uuid_set: set[str],
     ) -> None:
-        """Reconcile the graph using ``self._conn`` (the shared write tx).
-
-        Existence is determined up front via a single pass over the existing
-        entities (collected into UUID sets) instead of a per-record polymorphic
-        subclass scan, which also removes the redundant double existence check
-        on the create paths.
-        """
-
-        existing_concepts = self._all_concept_entities()
-        existing_arrows = self._all_arrow_entities()
-        existing_concept_uuid_set = {
-            concept.concept_uuid.value for concept in existing_concepts
-        }
-        existing_arrow_uuid_set = {
-            arrow.arrow_uuid.value for arrow in existing_arrows
-        }
-
-        for concept_payload in concepts:
-            concept_uuid = str(concept_payload["concept_uuid"])
-            attributes = dict(concept_payload.get("attributes") or {})
-            wiki_content = concept_payload.get("wiki_content")
-            for field_name, value in concept_payload.items():
-                if field_name in {
-                    "concept_uuid",
-                    "type_name",
-                    "label",
-                    "description",
-                    "wiki_content",
-                    "position_x",
-                    "position_y",
-                    "is_unplaced",
-                    "attributes",
-                    "created_at",
-                    "updated_at",
-                    "iid",
-                }:
-                    continue
-                attributes[field_name] = value
-
-            if concept_uuid in existing_concept_uuid_set:
-                # Update existing concept
-                updates: dict[str, Any] = {
-                    "label": concept_payload.get("label"),
-                    "description": concept_payload.get("description"),
-                    "position_x": concept_payload.get("position_x"),
-                    "position_y": concept_payload.get("position_y"),
-                    "is_unplaced": concept_payload.get("is_unplaced"),
-                }
-                if wiki_content is not None:
-                    updates["wiki_content"] = wiki_content
-                if attributes:
-                    updates["attributes"] = attributes
-                self.update_concept(concept_uuid, updates)
-            else:
-                # Create new concept
-                self.create_concept(
-                    type_name=str(concept_payload.get("type_name", "")),
-                    concept_uuid=concept_uuid,
-                    label=str(concept_payload.get("label", "")),
-                    description=str(concept_payload.get("description", "")),
-                    position_x=float(concept_payload.get("position_x", 0.0)),
-                    position_y=float(concept_payload.get("position_y", 0.0)),
-                    attributes=attributes,
-                    created_at=concept_payload.get("created_at"),
-                    updated_at=concept_payload.get("updated_at"),
-                    wiki_content=wiki_content,
-                    is_unplaced=bool(concept_payload.get("is_unplaced", False)),
-                )
-
         for arrow_payload in arrows:
             arrow_uuid = str(arrow_payload["arrow_uuid"])
             source_uuid = str(arrow_payload["source_concept_uuid"])
             target_uuid = str(arrow_payload["target_concept_uuid"])
-
             if source_uuid not in desired_concept_uuid_set:
                 raise ValueError(
-                    f"Arrow '{arrow_payload['arrow_uuid']}' references missing source concept '{source_uuid}'"
+                    f"Arrow '{arrow_uuid}' references missing source concept '{source_uuid}'"
                 )
-
             if target_uuid not in desired_concept_uuid_set:
                 raise ValueError(
-                    f"Arrow '{arrow_payload['arrow_uuid']}' references missing target concept '{target_uuid}'"
+                    f"Arrow '{arrow_uuid}' references missing target concept '{target_uuid}'"
                 )
 
-            if arrow_uuid in existing_arrow_uuid_set:
-                # Update existing arrow
-                self.update_arrow(arrow_uuid, {
-                    "source_concept_uuid": source_uuid,
-                    "target_concept_uuid": target_uuid,
-                    "label_forward": arrow_payload.get("label_forward", ""),
-                    "label_backward": arrow_payload.get("label_backward", ""),
-                    "description": arrow_payload.get("description", ""),
-                    "flipped_direction": arrow_payload.get("flipped_direction", False),
-                })
-            else:
-                # Create new arrow
-                self.create_arrow(
-                    arrow_uuid=arrow_uuid,
-                    source_concept_uuid=source_uuid,
-                    target_concept_uuid=target_uuid,
-                    label_forward=str(arrow_payload.get("label_forward", "")),
-                    label_backward=str(arrow_payload.get("label_backward", "")),
-                    description=str(arrow_payload.get("description", "")),
-                    created_at=arrow_payload.get("created_at"),
-                    updated_at=arrow_payload.get("updated_at"),
-                    flipped_direction=bool(arrow_payload.get("flipped_direction", False)),
-                )
+        existing_concepts = self._all_concept_entities()
+        existing_arrows = self._all_arrow_entities()
+        existing_concepts_by_uuid = {
+            concept.concept_uuid.value: concept for concept in existing_concepts
+        }
+        existing_arrows_by_uuid = {
+            arrow.arrow_uuid.value: arrow for arrow in existing_arrows
+        }
+        concepts_by_uuid = dict(existing_concepts_by_uuid)
 
-        for arrow in existing_arrows:
-            if arrow.arrow_uuid.value not in desired_arrow_uuid_set:
-                type(arrow).manager(self._conn).delete(arrow)
+        new_concepts_by_class: dict[type[Concept], list[Concept]] = {}
+        for payload in concepts:
+            concept_uuid = str(payload["concept_uuid"])
+            existing = existing_concepts_by_uuid.get(concept_uuid)
+            if existing is not None:
+                self._apply_concept_payload(existing, payload)
+                continue
+            concept = self._build_concept_instance(payload)
+            new_concepts_by_class.setdefault(type(concept), []).append(concept)
+            concepts_by_uuid[concept_uuid] = concept
 
-        for concept in existing_concepts:
-            if concept.concept_uuid.value not in desired_concept_uuid_set:
-                self.delete_concept(concept.concept_uuid.value)
+        for concept_cls, instances in new_concepts_by_class.items():
+            self._manager(concept_cls).put_many(instances)
+
+        new_arrows_by_class: dict[type[Arrow], list[Arrow]] = {}
+        for payload in arrows:
+            arrow_uuid = str(payload["arrow_uuid"])
+            existing = existing_arrows_by_uuid.get(arrow_uuid)
+            if existing is not None:
+                self._apply_arrow_payload(existing, payload, concepts_by_uuid)
+                continue
+            arrow = self._build_arrow_instance(payload, concepts_by_uuid)
+            new_arrows_by_class.setdefault(type(arrow), []).append(arrow)
+
+        for arrow_cls, instances in new_arrows_by_class.items():
+            self._manager(arrow_cls).put_many(instances)
+
+        for arrow_uuid, arrow in existing_arrows_by_uuid.items():
+            if arrow_uuid not in desired_arrow_uuid_set:
+                self._manager(type(arrow)).delete(arrow)
+
+        for concept_uuid, concept in existing_concepts_by_uuid.items():
+            if concept_uuid not in desired_concept_uuid_set:
+                self._manager(type(concept)).delete(concept)
 
     # ── Wiki Content CRUD ────────────────────────────────────────
 

@@ -1,4 +1,5 @@
-import { request as playwrightRequest } from '@playwright/test';
+import { request as playwrightRequest, type Page } from '@playwright/test';
+import * as Y from 'yjs';
 
 import { SEED_SCHEMA_NAME } from './seed-data';
 
@@ -156,42 +157,64 @@ export function resolveHocuspocusServiceToken(): string {
   throw new Error('HOCUSPOCUS_SERVICE_TOKEN is required for service-authenticated E2E requests');
 }
 
+export type FlushResponsePayload = {
+  status: string;
+  entities: number;
+  arrows: number;
+  wikis: number;
+  state_vector: string;
+};
+
+export type FlushKnowledgebaseResponse = JsonApiResponse<FlushResponsePayload> & {
+  expectedStateVector: string;
+};
+
+export function stateVectorCovers(currentBase64: string, expectedBase64: string): boolean {
+  try {
+    const current = Y.decodeStateVector(Buffer.from(currentBase64, 'base64'));
+    const expected = Y.decodeStateVector(Buffer.from(expectedBase64, 'base64'));
+    for (const [clientId, expectedClock] of expected) {
+      if ((current.get(clientId) ?? 0) < expectedClock) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function flushKnowledgebaseDocument(
+  page: Page,
   controlUrl: string,
   kbSlug: string,
   serviceToken: string,
   options: { waitForLabel?: string } = {},
-): Promise<JsonApiResponse<{ status: string; entities: number; arrows: number; entityIds: number }>> {
+): Promise<FlushKnowledgebaseResponse> {
+  const expectedStateVector = await page.evaluate(() => {
+    if (!window.ydoc || !window.Y) throw new Error('Cannot flush without an active Y.Doc');
+    const bytes = window.Y.encodeStateVector(window.ydoc);
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return window.btoa(binary);
+  });
   const documentName = `kb-${kbSlug}`;
   const url = new URL(`/flush/${encodeURIComponent(documentName)}`, controlUrl);
-  if (options.waitForLabel) {
-    url.searchParams.set('waitFor', options.waitForLabel);
+  if (options.waitForLabel) url.searchParams.set('waitFor', options.waitForLabel);
+
+  const response = await apiJsonRequest<FlushResponsePayload>({
+    method: 'POST',
+    url: url.toString(),
+    bearerToken: requireBearerToken(serviceToken, 'Hocuspocus service token'),
+    payload: { expected_state_vector: expectedStateVector },
+  });
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(
+      `Flush failed for ${documentName} with HTTP ${response.status}: ${response.body.toString('utf-8')}`,
+    );
   }
-
-  requireBearerToken(serviceToken, 'Hocuspocus service token');
-  const retryDelaysMs = [250, 500];
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const response = await apiJsonRequest<{ status: string; entities: number; arrows: number; entityIds: number }>({
-      method: 'POST',
-      url: url.toString(),
-      bearerToken: serviceToken,
-    });
-    if (response.status >= 200 && response.status < 300) {
-      return response;
-    }
-
-    const responseText = response.body.toString('utf-8');
-    const isIsolationConflict = response.status === 500
-      && (responseText.includes('[STC2]') || responseText.includes('concurrent commit requires'));
-    if (!isIsolationConflict || attempt === 2) {
-      throw new Error(
-        `Flush failed for ${documentName} with HTTP ${response.status}: ${responseText}`,
-      );
-    }
-    await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[attempt]));
+  if (!stateVectorCovers(response.json.state_vector, expectedStateVector)) {
+    throw new Error(`Flush response for ${documentName} does not cover the caller state vector`);
   }
-
-  throw new Error(`Flush failed for ${documentName}`);
+  return { ...response, expectedStateVector };
 }
 
 export async function apiGetConceptTypes<T = unknown>(

@@ -272,10 +272,23 @@ async def test_test_database_routes_create_and_inspect_without_ensuring_on_read(
     )
 
     assert before.status_code == 200
-    assert before.json() == {"slug": "orphan", "exists": False}
+    expected_database_name = backend_state.typedb.config.database_name("orphan")
+    assert before.json() == {
+        "slug": "orphan",
+        "exists": False,
+        "database_name": expected_database_name,
+    }
     assert created.status_code == 201
-    assert created.json() == {"slug": "orphan", "exists": True}
-    assert after.json() == {"slug": "orphan", "exists": True}
+    assert created.json() == {
+        "slug": "orphan",
+        "exists": True,
+        "database_name": expected_database_name,
+    }
+    assert after.json() == {
+        "slug": "orphan",
+        "exists": True,
+        "database_name": expected_database_name,
+    }
 
 
 @pytest.mark.asyncio

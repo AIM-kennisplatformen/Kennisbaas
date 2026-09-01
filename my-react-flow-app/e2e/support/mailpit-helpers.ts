@@ -27,7 +27,10 @@ type MailpitMessage = {
 export async function clearMailbox(): Promise<void> {
   const request = await playwrightRequest.newContext();
   try {
-    await request.delete(`${MAILPIT_URL}/api/v1/messages`);
+    const response = await request.delete(`${MAILPIT_URL}/api/v1/messages`);
+    if (!response.ok()) {
+      throw new Error(`MailPit message deletion failed with status ${response.status()}: ${await response.text()}`);
+    }
   } finally {
     await request.dispose();
   }
@@ -88,11 +91,6 @@ export async function waitForEmailTo(
   }
 }
 
-/** Extract the first `token=...` query value from a message body. */
-export function extractTokenFromBody(body: string): string | null {
-  const match = body.match(/[?&]token=([^\s"'&<>]+)/);
-  return match ? decodeURIComponent(match[1]) : null;
-}
 
 /** Extract the `token=...` query value for a specific link path. */
 export function extractTokenForPathFromBody(body: string, path: string): string | null {

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+import hashlib
+import secrets
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -238,6 +241,43 @@ def decode_kb_access_token(token: str) -> dict[str, object]:
 # is "token surfacing" (the reset token is returned by the request endpoint)
 # rather than email; swapping in real email delivery does not change the model.
 
+@dataclass(frozen=True)
+class CredentialTokenClaims:
+    email: str
+    jti: str
+    token_type: str
+    expires_at_epoch: int
+
+
+def credential_token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _decode_credential_token(
+    token: str,
+    expected_type: str,
+    expired_detail: str,
+    invalid_detail: str,
+) -> CredentialTokenClaims:
+    settings = get_settings()
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
+    except ExpiredSignatureError as exc:
+        raise TokenValidationError(expired_detail, "TOKEN_EXPIRED") from exc
+    except JWTError as exc:
+        raise TokenValidationError(invalid_detail, "INVALID_TOKEN") from exc
+    if payload.get("token_type") != expected_type:
+        raise TokenValidationError("Wrong token type.", "INVALID_TOKEN")
+    email = str(payload.get("email", "")).strip().lower()
+    jti = str(payload.get("jti", "")).strip()
+    expires_at_epoch = int(payload.get("exp", 0))
+    if not email:
+        raise TokenValidationError("Credential token is missing the email claim.", "INVALID_USER_CLAIM")
+    if not jti or expires_at_epoch <= 0:
+        raise TokenValidationError("Credential token is missing required claims.", "INVALID_TOKEN")
+    return CredentialTokenClaims(email, jti, expected_type, expires_at_epoch)
+
+
 RESET_TOKEN_TYPE = "password_reset"
 
 
@@ -245,44 +285,29 @@ def create_password_reset_token(email: str) -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     expires_at = now + timedelta(minutes=settings.password_reset_token_minutes)
+    return jwt.encode(
+        {
+            "email": email.strip().lower(),
+            "jti": secrets.token_urlsafe(24),
+            "token_type": RESET_TOKEN_TYPE,
+            "iat": int(now.timestamp()),
+            "exp": int(expires_at.timestamp()),
+        },
+        settings.jwt_secret,
+        algorithm=ALGORITHM,
+    )
 
-    payload = {
-        "email": email.strip().lower(),
-        "token_type": RESET_TOKEN_TYPE,
-        "iat": int(now.timestamp()),
-        "exp": int(expires_at.timestamp()),
-    }
 
-    return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
-
-
-def decode_password_reset_token(token: str) -> str:
-    """Return the email a reset token authorizes, or raise TokenValidationError."""
-
-    settings = get_settings()
-
-    try:
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
-    except ExpiredSignatureError as exc:
-        raise TokenValidationError("Reset link expired. Request a new one.", "TOKEN_EXPIRED") from exc
-    except JWTError as exc:
-        raise TokenValidationError("Invalid reset token.", "INVALID_TOKEN") from exc
-
-    if payload.get("token_type") != RESET_TOKEN_TYPE:
-        raise TokenValidationError("Wrong token type.", "INVALID_TOKEN")
-
-    email = str(payload.get("email", "")).strip().lower()
-    if not email:
-        raise TokenValidationError("Reset token is missing the email claim.", "INVALID_USER_CLAIM")
-
-    return email
+def decode_password_reset_token(token: str) -> CredentialTokenClaims:
+    return _decode_credential_token(
+        token,
+        RESET_TOKEN_TYPE,
+        "Reset link expired. Request a new one.",
+        "Invalid reset token.",
+    )
 
 
 # ── Invite tokens (admin-provisioned accounts) ───────────────────
-#
-# An invite token authorizes the holder to set the initial password for a known
-# email. Same single-purpose model as the reset token, with its own type so the
-# two are never interchangeable, and a longer default lifetime.
 
 INVITE_TOKEN_TYPE = "invite"
 
@@ -291,37 +316,26 @@ def create_invite_token(email: str) -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     expires_at = now + timedelta(minutes=settings.invite_token_minutes)
+    return jwt.encode(
+        {
+            "email": email.strip().lower(),
+            "jti": secrets.token_urlsafe(24),
+            "token_type": INVITE_TOKEN_TYPE,
+            "iat": int(now.timestamp()),
+            "exp": int(expires_at.timestamp()),
+        },
+        settings.jwt_secret,
+        algorithm=ALGORITHM,
+    )
 
-    payload = {
-        "email": email.strip().lower(),
-        "token_type": INVITE_TOKEN_TYPE,
-        "iat": int(now.timestamp()),
-        "exp": int(expires_at.timestamp()),
-    }
 
-    return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
-
-
-def decode_invite_token(token: str) -> str:
-    """Return the email an invite token authorizes, or raise TokenValidationError."""
-
-    settings = get_settings()
-
-    try:
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
-    except ExpiredSignatureError as exc:
-        raise TokenValidationError("Invite link expired. Ask an admin to re-invite you.", "TOKEN_EXPIRED") from exc
-    except JWTError as exc:
-        raise TokenValidationError("Invalid invite token.", "INVALID_TOKEN") from exc
-
-    if payload.get("token_type") != INVITE_TOKEN_TYPE:
-        raise TokenValidationError("Wrong token type.", "INVALID_TOKEN")
-
-    email = str(payload.get("email", "")).strip().lower()
-    if not email:
-        raise TokenValidationError("Invite token is missing the email claim.", "INVALID_USER_CLAIM")
-
-    return email
+def decode_invite_token(token: str) -> CredentialTokenClaims:
+    return _decode_credential_token(
+        token,
+        INVITE_TOKEN_TYPE,
+        "Invite link expired. Ask an admin to re-invite you.",
+        "Invalid invite token.",
+    )
 
 
 # ── Team-invite tokens (issue #43) ───────────────────────────────

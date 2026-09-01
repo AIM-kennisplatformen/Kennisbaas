@@ -2,8 +2,8 @@ import { test as base, createBdd } from 'playwright-bdd';
 import { BrowserContext, Page, Browser, chromium, TestInfo } from '@playwright/test';
 
 import { GraphPage } from './graph-page';
-import { logError, logInfo, logWarn, shouldForwardBrowserConsole } from '../support/logging';
-import type { StructuredGraphPayload } from '../support/api-helpers';
+import { logError, logInfo, logWarn, redactCredentials, shouldForwardBrowserConsole } from '../support/logging';
+import type { FlushKnowledgebaseResponse, JsonApiResponse, StructuredGraphPayload } from '../support/api-helpers';
 import { TestWorkspaceFactory, WorkspaceEntry } from '../support/test-workspace';
 
 export interface CreateUserSessionOptions {
@@ -50,25 +50,27 @@ export interface GraphStepState {
   /** Last asserted per-drag position, separate from the true origin. */
   lastAssertedPositionsByLabel: Map<string, { x: number; y: number }>;
   notedEntityCount?: number;
+  lastActedEntityId?: string;
   notedEdgeCount?: number;
 }
 
 export interface ApiTestState {
   kbSlug?: string;
-  responseStatus?: number;
-  responseBody?: Buffer;
-  responseHeaders?: Record<string, string>;
-  responseJson?: unknown;
+  routeResponse?: JsonApiResponse<unknown>;
+  initialGraphResponse?: JsonApiResponse<StructuredGraphPayload>;
+  upsertResponse?: JsonApiResponse<unknown>;
+  flushResponse?: FlushKnowledgebaseResponse;
+  finalGraphResponse?: JsonApiResponse<StructuredGraphPayload>;
   graphDraft?: StructuredGraphPayload;
   createdConceptUuids: string[];
   createdArrowUuid?: string;
-  error?: string;
+  mutatedConceptUuid?: string;
 }
 
 function collectPageErrors(page: Page, graphPage: GraphPage): void {
   page.on('console', (msg) => {
     const type = msg.type();
-    const message = msg.text();
+    const message = redactCredentials(msg.text());
     if (type === 'error') {
       graphPage.consoleErrors.push(message);
     }
@@ -84,7 +86,8 @@ function collectPageErrors(page: Page, graphPage: GraphPage): void {
   });
 
   page.on('pageerror', (error) => {
-    const message = error instanceof Error ? error.message : String(error);
+    const rawMessage = error instanceof Error ? error.message : String(error);
+    const message = redactCredentials(rawMessage);
     graphPage.pageErrors.push(message);
     logError(`[Browser pageerror] ${message}`);
   });

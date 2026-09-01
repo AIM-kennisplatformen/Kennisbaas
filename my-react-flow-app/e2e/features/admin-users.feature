@@ -96,8 +96,3 @@ Feature: Admin users registry management drawer
     Then the Users management drawer should not be visible
     And the canonical management URL should be "/?panel=users"
 
-  # AC: 82-16
-  Scenario: The admin API rejects non-admin callers
-    Given the user has logged in with email "member@example.com" and password "Sup3rSecret!"
-    When the admin users API is called with the current user token
-    Then the admin API response status should be 403

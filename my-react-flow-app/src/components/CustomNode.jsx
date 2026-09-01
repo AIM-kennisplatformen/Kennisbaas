@@ -38,7 +38,7 @@ function formatSubtitleValue(value) {
   return String(value);
 }
 
-function getSubtitleLines(entity, attributeNames) {
+export function getSubtitleLines(entity, attributeNames) {
   if (!entity || !Array.isArray(attributeNames)) {
     return [];
   }

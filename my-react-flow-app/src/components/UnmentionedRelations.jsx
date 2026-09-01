@@ -91,6 +91,46 @@ function resolveRelation(edge, ccnId) {
   return { otherConceptId, relationLabel };
 }
 
+export function getUnmentionedRelations({
+  entities,
+  edges,
+  ccnId,
+  visibleEntityIds = null,
+  mentionedIds = new Set(),
+  mentionedTitles = new Set(),
+}) {
+  const normalizedCcnId = ccnId == null ? null : String(ccnId);
+  if (!normalizedCcnId) return [];
+  const index = buildEntityIndex(entities);
+  const visibleIds = visibleEntityIds == null
+    ? null
+    : visibleEntityIds instanceof Set
+      ? visibleEntityIds
+      : new Set(Array.from(visibleEntityIds, (id) => String(id)));
+  const seen = new Set();
+  const result = [];
+  for (const edge of Array.isArray(edges) ? edges : []) {
+    const relation = resolveRelation(edge, normalizedCcnId);
+    if (!relation) continue;
+    const { otherConceptId, relationLabel } = relation;
+    if (visibleIds && !visibleIds.has(otherConceptId)) continue;
+    if (seen.has(otherConceptId)) continue;
+    const entity = index.byId.get(otherConceptId);
+    if (!entity) continue;
+    const targetTitle = typeof entity.label === 'string' ? entity.label : '';
+    if (!targetTitle || targetTitle === UNRESOLVED_LABEL) continue;
+    if (mentionedIds.has(otherConceptId) || mentionedTitles.has(targetTitle.toLowerCase())) continue;
+    seen.add(otherConceptId);
+    result.push({
+      conceptId: otherConceptId,
+      title: targetTitle,
+      relationLabel,
+      typeName: entity.type_name || null,
+    });
+  }
+  return result;
+}
+
 /**
  * UnmentionedRelations ("Relations not (yet) mentioned") — Phase 7.
  *
@@ -134,7 +174,6 @@ export function UnmentionedRelations({
   const lastSelectionRef = useRef(null);
 
   const normalizedCcnId = ccnId != null ? String(ccnId) : null;
-  const index = useMemo(() => buildEntityIndex(entities), [entities]);
   const visibleIds = useMemo(
     () => (visibleEntityIds == null
       ? null
@@ -189,63 +228,14 @@ export function UnmentionedRelations({
 
   // Compute the unmentioned related concepts (excluding already-linked targets,
   // "????"-titled concepts, self-edges and unresolved targets).
-  const items = useMemo(() => {
-    if (!normalizedCcnId) {
-      return [];
-    }
-
-    const seen = new Set();
-    const result = [];
-
-    (Array.isArray(edges) ? edges : []).forEach((edge) => {
-      const relation = resolveRelation(edge, normalizedCcnId);
-      if (!relation) {
-        return;
-      }
-
-      const { otherConceptId, relationLabel } = relation;
-
-      // The edge and target remain in the shared graph, but this list is part
-      // of the active subset projection and must not expose out-of-view chips.
-      if (visibleIds && !visibleIds.has(otherConceptId)) {
-        return;
-      }
-
-      // De-duplicate multiple edges to the same concept.
-      if (seen.has(otherConceptId)) {
-        return;
-      }
-
-      const entity = index.byId.get(otherConceptId);
-      if (!entity) {
-        // Target concept no longer exists — not an "unmentioned" relation, it's
-        // a broken edge; skip it (handled elsewhere).
-        return;
-      }
-
-      const targetTitle = typeof entity.label === 'string' ? entity.label : '';
-
-      // Exclude "????"-titled concepts (consistent with autocomplete exclusion).
-      if (!targetTitle || targetTitle === UNRESOLVED_LABEL) {
-        return;
-      }
-
-      // Exclude targets already linked anywhere in the text (by UUID or title).
-      if (mentioned.ids.has(otherConceptId) || mentioned.titles.has(targetTitle.toLowerCase())) {
-        return;
-      }
-
-      seen.add(otherConceptId);
-      result.push({
-        conceptId: otherConceptId,
-        title: targetTitle,
-        relationLabel,
-        typeName: entity.type_name || null,
-      });
-    });
-
-    return result;
-  }, [edges, index, mentioned, normalizedCcnId, visibleIds]);
+  const items = useMemo(() => getUnmentionedRelations({
+    entities,
+    edges,
+    ccnId: normalizedCcnId,
+    visibleEntityIds: visibleIds,
+    mentionedIds: mentioned.ids,
+    mentionedTitles: mentioned.titles,
+  }), [edges, entities, mentioned, normalizedCcnId, visibleIds]);
 
   // If a live subset update hides the open chip, dismiss its portalled actions
   // too; otherwise an invisible relation would remain actionable until blur.

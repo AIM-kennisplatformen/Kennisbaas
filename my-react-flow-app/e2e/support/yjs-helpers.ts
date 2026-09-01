@@ -57,7 +57,7 @@ export interface YjsReadinessSnapshot extends YjsConnectionState {
 }
 
 export interface AwarenessUser {
-  clientId: number | string;
+  clientId: number;
   name: string;
   color: string | null;
 }
@@ -180,7 +180,9 @@ export async function getYjsConnectionState(page: Page): Promise<YjsConnectionSt
     const provider = window.yjsProvider ?? null;
     // @ts-expect-error - startup state exposed on window for diagnostics
     const startup = window.yjsStartup ?? null;
-    const status = typeof provider?.status === 'string' ? provider.status : null;
+    const status = typeof provider?.configuration?.websocketProvider?.status === 'string'
+      ? provider.configuration.websocketProvider.status
+      : null;
 
     return {
       // @ts-expect-error - window.ydoc is exposed by the app
@@ -203,7 +205,9 @@ export async function getYjsReadinessSnapshot(page: Page): Promise<YjsReadinessS
     const provider = window.yjsProvider ?? null;
     // @ts-expect-error - startup state exposed on window for diagnostics
     const startup = window.yjsStartup ?? null;
-    const status = typeof provider?.status === 'string' ? provider.status : null;
+    const status = typeof provider?.configuration?.websocketProvider?.status === 'string'
+      ? provider.configuration.websocketProvider.status
+      : null;
 
     // @ts-expect-error - window.ydoc is exposed by the app
     const ydocPresent = typeof window.ydoc !== 'undefined' && window.ydoc !== null;
@@ -289,32 +293,20 @@ export async function getAwarenessUsers(page: Page): Promise<AwarenessUser[]> {
 
         const userRecord = stateRecord.user && typeof stateRecord.user === 'object'
           ? (stateRecord.user as Record<string, unknown>)
-          : {};
-
-        const name = typeof userRecord.name === 'string'
-          ? userRecord.name
-          : typeof userRecord.username === 'string'
-            ? userRecord.username
-            : typeof stateRecord.name === 'string'
-              ? stateRecord.name
-              : typeof stateRecord.username === 'string'
-                ? stateRecord.username
-                : null;
-
-        if (!name) {
+          : null;
+        if (
+          !userRecord
+          || typeof clientId !== 'number'
+          || typeof userRecord.name !== 'string'
+          || userRecord.name.length === 0
+        ) {
           return null;
         }
 
-        const color = typeof userRecord.color === 'string'
-          ? userRecord.color
-          : typeof stateRecord.color === 'string'
-            ? stateRecord.color
-            : null;
-
         return {
-          clientId: typeof clientId === 'number' || typeof clientId === 'string' ? clientId : String(clientId),
-          name,
-          color,
+          clientId,
+          name: userRecord.name,
+          color: typeof userRecord.color === 'string' ? userRecord.color : null,
         };
       })
 
@@ -389,6 +381,12 @@ export function formatYjsReadinessSnapshot(snapshot: YjsReadinessSnapshot): stri
   ].join(' | ');
 }
 
+export function isYjsConnectionReady(
+  state: Pick<YjsConnectionState, 'providerPresent' | 'status' | 'synced'>,
+): boolean {
+  return state.providerPresent && state.status === 'connected' && state.synced === true;
+}
+
 export async function waitForYjsReady(
   page: Page,
   options: { timeout?: number; minEntities?: number } = {},
@@ -401,11 +399,8 @@ export async function waitForYjsReady(
 
     expect(snapshot.ydocPresent, message).toBe(true);
     expect(snapshot.hasEntitiesMap, message).toBe(true);
-
-    if (snapshot.providerPresent) {
-      expect(snapshot.errorKind, message).toBeNull();
-      expect(snapshot.connected || snapshot.synced, message).toBe(true);
-    }
+    expect(snapshot.errorKind, message).toBeNull();
+    expect(isYjsConnectionReady(snapshot), message).toBe(true);
 
     if (minEntities > 0) {
       expect(snapshot.entityIdsCount, message).toBeGreaterThanOrEqual(minEntities);
@@ -425,15 +420,28 @@ export async function waitForYjsConnection(page: Page, timeout = 15000): Promise
     const message = JSON.stringify(state);
 
     expect(state.ydocPresent, message).toBe(true);
-    expect(state.providerPresent, message).toBe(true);
     expect(state.errorKind, message).toBeNull();
-    expect(state.connected || state.synced, message).toBe(true);
+    expect(isYjsConnectionReady(state), message).toBe(true);
   }).toPass({
     timeout,
     intervals: [250, 500, 1000, 2000],
   });
 
   return await getYjsConnectionState(page);
+}
+
+export async function waitForYjsReconnect(
+  page: Page,
+  reconnect: () => Promise<void>,
+  timeout = 15000,
+): Promise<YjsConnectionState> {
+  const offlineState = await getYjsConnectionState(page);
+  const message = JSON.stringify(offlineState);
+  expect(offlineState.providerPresent, message).toBe(true);
+  expect(offlineState.status, message).not.toBe('connected');
+
+  await reconnect();
+  return await waitForYjsConnection(page, timeout);
 }
 
 /**

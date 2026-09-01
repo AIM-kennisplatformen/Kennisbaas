@@ -8,6 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from app.services.email import EmailDeliveryError, email_service
+from app.services.credential_tokens import issue_credential_token
 from app.services.user_registry import (
     DuplicateEmailError,
     LastAdminError,
@@ -15,8 +16,7 @@ from app.services.user_registry import (
     UserRecord,
     user_registry_service,
 )
-from app.services.team_membership import team_membership_service
-from app.utils.auth import create_invite_token
+from app.utils.auth import INVITE_TOKEN_TYPE
 from app.utils.deps import require_admin
 
 
@@ -103,7 +103,7 @@ async def create_user(
             try:
                 email_service.send_invite(
                     record.email,
-                    create_invite_token(record.email),
+                    issue_credential_token(record.email, INVITE_TOKEN_TYPE),
                     inviter_name=inviter.name,
                 )
             except EmailDeliveryError:
@@ -131,7 +131,7 @@ async def resend_invite(
         try:
             email_service.send_invite(
                 record.email,
-                create_invite_token(record.email),
+                issue_credential_token(record.email, INVITE_TOKEN_TYPE),
                 inviter_name=inviter.name,
             )
         except EmailDeliveryError as exc:
@@ -189,7 +189,6 @@ async def delete_user(
 
     def _delete() -> None:
         try:
-            team_membership_service.remove_user_relations(user_id)
             user_registry_service.delete_user(user_id)
         except LastAdminError as exc:
             raise HTTPException(

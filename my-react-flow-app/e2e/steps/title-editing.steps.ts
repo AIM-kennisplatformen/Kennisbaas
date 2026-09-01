@@ -27,6 +27,9 @@ const HOCUSPOCUS_HEALTH_URL = process.env.HOCUSPOCUS_HEALTH_URL || 'http://local
 type TitleEditingState = {
   viewportTransform?: string | null;
   nodePositions: Map<string, { x: number; y: number }>;
+  entityId?: string;
+  expectedPrefixes?: string[];
+  observerUsers: Set<string>;
 };
 
 const titleEditingStates = new WeakMap<object, TitleEditingState>();
@@ -34,7 +37,7 @@ const titleEditingStates = new WeakMap<object, TitleEditingState>();
 function getTitleEditingState(scenarioKey: object): TitleEditingState {
   let state = titleEditingStates.get(scenarioKey);
   if (!state) {
-    state = { nodePositions: new Map() };
+    state = { nodePositions: new Map(), observerUsers: new Set() };
     titleEditingStates.set(scenarioKey, state);
   }
   return state;
@@ -103,6 +106,7 @@ When('I click on empty canvas', async ({ graphPage }) => {
 
 When('the knowledgebase document is flushed to the backend', async ({ graphPage }) => {
   await flushKnowledgebaseDocument(
+    graphPage.page,
     HOCUSPOCUS_HEALTH_URL,
     graphPage.kbSlug,
     resolveHocuspocusServiceToken(),
@@ -177,27 +181,46 @@ When('I click elsewhere in the detail panel', async ({ page }) => {
 // When steps — collaboration
 // ─────────────────────────────────────────────────
 
-When('{string} double-clicks the node titled {string}', async ({ userSessions }, userName: string, title: string) => {
+When('{string} double-clicks the node titled {string}', async ({ userSessions, scenarioKey }, userName: string, title: string) => {
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
   await waitForYjsEntityByLabel(session.page, title, 15000);
-  const node = session.graphPage.getNodeByLabel(title).first();
-  await node.waitFor({ state: 'visible' });
+  const entity = await getYjsEntityByLabel(session.page, title);
+  if (!entity?.concept_uuid) throw new Error(`No exact UUID found for "${title}"`);
+  getTitleEditingState(scenarioKey).entityId = entity.concept_uuid;
+  const node = session.graphPage.getNodeById(entity.concept_uuid);
+  await expect(node).toHaveCount(1);
+  await expect(node.getByTestId('node-title')).toHaveText(title);
   await node.dblclick();
 });
 
-When('{string} types {string} into the rename input', async ({ userSessions }, userName: string, text: string) => {
+When('{string} types {string} into the rename input', async ({ userSessions, scenarioKey }, userName: string, text: string) => {
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
-  const input = session.page.locator(RENAME_INPUT).first();
-  await expect(input).toBeVisible();
-  // Type character-by-character (not `.fill()`) so each keystroke round-trips
-  // through Y.js individually — this is what proves character-level sync,
-  // not just a final-value sync.
-  await input.clear();
-  for (const char of text) {
-    await input.type(char, { delay: 15 });
+  const state = getTitleEditingState(scenarioKey);
+  if (!state.entityId) throw new Error('No title-editing UUID captured before typing');
+  state.expectedPrefixes = Array.from({ length: text.length }, (_, index) => text.slice(0, index + 1));
+  for (const [candidateName, candidateSession] of userSessions) {
+    if (candidateName === userName) continue;
+    state.observerUsers.add(candidateName);
+    await candidateSession.page.evaluate(({ id }) => {
+      const entities = window.ydoc?.getMap('entities');
+      if (!entities) throw new Error('Remote entities map is unavailable');
+      const diagnostics = window as typeof window & { __observedTitlePrefixes?: string[] };
+      diagnostics.__observedTitlePrefixes = [];
+      entities.observe((event) => {
+        if (!event.keysChanged.has(id)) return;
+        const stored = entities.get(id);
+        const record = typeof stored?.toJSON === 'function' ? stored.toJSON() : stored;
+        diagnostics.__observedTitlePrefixes!.push(String(record?.label ?? ''));
+      });
+    }, { id: state.entityId });
   }
+  const input = session.page.locator(RENAME_INPUT);
+  await expect(input).toHaveCount(1);
+  await expect(input).toBeVisible();
+  await input.clear();
+  for (const char of text) await input.type(char, { delay: 15 });
 });
 
 // ─────────────────────────────────────────────────
@@ -268,10 +291,26 @@ Then('Y.js should not have node titled {string}', async ({ page }, title: string
 
 Then(
   '{string} should see Y.js node titled {string}',
-  async ({ userSessions }, userName: string, title: string) => {
+  async ({ userSessions, scenarioKey }, userName: string, title: string) => {
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
-    await waitForYjsEntityByLabel(session.page, title, 15000);
+    const state = getTitleEditingState(scenarioKey);
+    if (!state.entityId) throw new Error('No title-editing UUID captured');
+    await expect.poll(() => session.page.evaluate(({ id }) => {
+      const stored = window.ydoc?.getMap('entities').get(id);
+      const record = typeof stored?.toJSON === 'function' ? stored.toJSON() : stored;
+      return record?.label ?? null;
+    }, { id: state.entityId! }), { timeout: 15_000 }).toBe(title);
+    if (state.observerUsers.has(userName) && state.expectedPrefixes) {
+      await expect.poll(() => session.page.evaluate((expected) => {
+        const observed = (window as typeof window & { __observedTitlePrefixes?: string[] }).__observedTitlePrefixes ?? [];
+        let cursor = 0;
+        for (const value of observed) {
+          if (value === expected[cursor]) cursor += 1;
+        }
+        return cursor === expected.length;
+      }, state.expectedPrefixes!), { timeout: 15_000 }).toBe(true);
+    }
   },
 );
 

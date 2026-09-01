@@ -20,6 +20,7 @@ Feature: Real-time Collaboration
   @critical @sync @multi-user
   Scenario: Entity edits sync between users
     When "Alice" selects the node titled "Luna Rivers"
+    And "Bob" selects the node titled "Luna Rivers"
     And "Alice" changes the birth year for "Luna Rivers" to "1985" through the detail panel
     Then "Bob" should see birth year "1985" for node "Luna Rivers" within 2 seconds
 

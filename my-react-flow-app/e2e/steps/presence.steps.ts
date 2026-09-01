@@ -41,9 +41,6 @@ async function waitForPresenceBar(page: Page, timeout = 15000): Promise<void> {
   await page.waitForSelector('[data-testid="presence-bar"]', { state: 'visible', timeout });
 }
 
-// Presence avatar colors are assigned per user and rendered as a CSS color
-// value (hex, rgb(), or hsl()). Accept any of those forms; reject empty/garbage.
-const PRESENCE_COLOR_PATTERN = /^(#[0-9a-f]{3,8}|rgb|hsl)/i;
 
 async function expectPresenceAvatarCount(page: Page, count: number, timeout = 15000): Promise<void> {
   // Always wait for the presence bar first, including when asserting 0 avatars.
@@ -60,10 +57,20 @@ async function expectPresenceAvatarCount(page: Page, count: number, timeout = 15
   ).toBe(count);
 }
 
-async function getPresenceAvatarColor(page: Page, username: string): Promise<string | null> {
+async function getPresenceAvatarColor(
+  page: Page,
+  username: string,
+): Promise<{ declared: string; computed: string; supported: boolean }> {
   const avatar = getPresenceAvatarByUsername(page, username);
   await expect(avatar).toBeVisible();
-  return await avatar.getAttribute('data-color');
+  return avatar.evaluate((element) => {
+    const declared = element.getAttribute('data-color') ?? '';
+    return {
+      declared,
+      computed: getComputedStyle(element).backgroundColor,
+      supported: CSS.supports('color', declared),
+    };
+  });
 }
 
 async function getPresenceAvatarInitials(page: Page, username: string): Promise<string> {
@@ -265,28 +272,23 @@ Then('{string} should see initials {string} for presence avatar {string}', async
 Then('{string} should see a color on presence avatar {string}', async ({ userSessions }, userName: string, observedUser: string) => {
   const session = getSession(userSessions, userName);
   const color = await getPresenceAvatarColor(session.page, observedUser);
-  expect(color).toBeTruthy();
-  // Validate it is a real CSS color value rather than any non-empty string.
-  expect(color ?? '').toMatch(PRESENCE_COLOR_PATTERN);
+  expect(color.supported).toBe(true);
+  expect(color.computed).not.toBe('rgba(0, 0, 0, 0)');
+  expect(color.computed).not.toBe('transparent');
 });
 
 Then('{string} should see different presence colors for {string} and {string}', async ({ userSessions }, userName: string, firstObservedUser: string, secondObservedUser: string) => {
   const session = getSession(userSessions, userName);
   const firstColor = await getPresenceAvatarColor(session.page, firstObservedUser);
   const secondColor = await getPresenceAvatarColor(session.page, secondObservedUser);
-
-  // Distinctness contract: each user gets a CSS color value, and two different
-  // users must render visually distinguishable (non-equal) colors.
-  expect(firstColor ?? '').toMatch(PRESENCE_COLOR_PATTERN);
-  expect(secondColor ?? '').toMatch(PRESENCE_COLOR_PATTERN);
-  expect(firstColor).not.toBe(secondColor);
+  expect(firstColor.supported).toBe(true);
+  expect(secondColor.supported).toBe(true);
+  expect(firstColor.computed).not.toBe(secondColor.computed);
 });
 
 Then('{string} should see at most {int} presence avatars', async ({ userSessions }, userName: string, maxCount: number) => {
   const session = getSession(userSessions, userName);
-  await waitForPresenceBar(session.page, 30000);
-  const count = await getPresenceAvatars(session.page).count();
-  expect(count).toBeLessThanOrEqual(maxCount);
+  await expectPresenceAvatarCount(session.page, maxCount, 30000);
 });
 
 Then('{string} should see presence overflow indicator {string}', async ({ userSessions }, userName: string, overflowText: string) => {
@@ -329,5 +331,10 @@ Then(
     expect(presenceBox!.x).toBeGreaterThanOrEqual(teamBox!.x + teamBox!.width - 1);
     expect(presenceBox!.x + presenceBox!.width).toBeLessThanOrEqual(panelBox!.x + panelBox!.width + 1);
     expect(Math.abs(knowledgebaseBox!.y - teamBox!.y)).toBeLessThanOrEqual(2);
+    const verticalCenters = [knowledgebaseBox!, teamBox!, presenceBox!]
+      .map((box) => box.y + box.height / 2);
+    expect(Math.max(...verticalCenters) - Math.min(...verticalCenters)).toBeLessThanOrEqual(3);
+    expect(panelBox!.y).toBeGreaterThanOrEqual(0);
+    expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(viewport!.width);
   },
 );

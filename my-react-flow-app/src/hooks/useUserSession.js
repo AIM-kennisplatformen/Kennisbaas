@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { getStoredUserSession, getStoredUserToken } from '../utils/authSession';
+import { clearStoredUserToken, getStoredUserSession, getStoredUserToken } from '../utils/authSession';
 
 const SESSION_EVENT = 'kg:user-session-change';
 export const SESSION_EXPIRED_EVENT = 'kg:user-session-expired';
@@ -50,6 +50,8 @@ export async function refreshUserSession() {
   })
     .then(async (response) => {
       if (!response.ok) {
+        clearStoredUserToken();
+        notifyUserSessionExpired();
         return null;
       }
       const profile = await response.json();

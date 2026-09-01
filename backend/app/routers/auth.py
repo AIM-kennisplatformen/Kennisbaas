@@ -8,21 +8,24 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.services.dev_seed import demo_seed_reset_guard, ensure_demo_teams_and_knowledgebases
+from app.services.credential_tokens import issue_credential_token
 from app.services.email import EmailDeliveryError, email_service
 from app.services.knowledgebase import knowledgebase_service
 from app.services.team_membership import team_membership_service
 from app.services.typedb import typedb_service
 from app.services.user_registry import (
+    CredentialTokenError,
     UserNotFoundError,
     UserRecord,
     user_registry_service,
 )
 from app.utils.auth import (
+    INVITE_TOKEN_TYPE,
+    RESET_TOKEN_TYPE,
     TokenValidationError,
-    create_invite_token,
     create_kb_access_token,
-    create_password_reset_token,
     create_user_access_token,
+    credential_token_digest,
     decode_invite_token,
     decode_kb_access_token,
     decode_password_reset_token,
@@ -207,7 +210,7 @@ async def request_password_reset(
             # No account enumeration: respond the same as the success case.
             return RequestPasswordResetResponse(reset_token=None)
 
-        reset_token = create_password_reset_token(user.email)
+        reset_token = issue_credential_token(user.email, RESET_TOKEN_TYPE)
 
         # Deliver the reset link by email. Delivery is best-effort: a transport
         # failure must not reveal whether the account exists, so it is logged
@@ -236,7 +239,7 @@ async def reset_password(payload: ResetPasswordRequest) -> dict[str, bool]:
         )
 
     try:
-        email = decode_password_reset_token(payload.reset_token)
+        claims = decode_password_reset_token(payload.reset_token)
     except TokenValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -246,13 +249,22 @@ async def reset_password(payload: ResetPasswordRequest) -> dict[str, bool]:
 
     def _reset() -> dict[str, bool]:
         try:
-            user_registry_service.set_password_for_email(email, payload.new_password)
-        except UserNotFoundError as exc:
+            user_registry_service.consume_credential_token(
+                credential_token_digest(payload.reset_token),
+                claims.email,
+                claims.token_type,
+                claims.expires_at_epoch,
+                payload.new_password,
+            )
+        except CredentialTokenError as exc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
+                status_code=(status.HTTP_409_CONFLICT if exc.code == "TOKEN_USED" else status.HTTP_400_BAD_REQUEST),
                 detail=str(exc),
+                headers={"X-Auth-Error-Code": exc.code},
             ) from exc
-        except Exception as exc:  # registry/TypeDB unavailable
+        except UserNotFoundError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        except Exception as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=f"Password reset is temporarily unavailable: {exc}",
@@ -277,7 +289,7 @@ async def accept_invite(payload: AcceptInviteRequest) -> dict[str, bool]:
         )
 
     try:
-        email = decode_invite_token(payload.invite_token)
+        claims = decode_invite_token(payload.invite_token)
     except TokenValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -287,13 +299,22 @@ async def accept_invite(payload: AcceptInviteRequest) -> dict[str, bool]:
 
     def _accept() -> dict[str, bool]:
         try:
-            user_registry_service.set_password_for_email(email, payload.new_password)
-        except UserNotFoundError as exc:
+            user_registry_service.consume_credential_token(
+                credential_token_digest(payload.invite_token),
+                claims.email,
+                claims.token_type,
+                claims.expires_at_epoch,
+                payload.new_password,
+            )
+        except CredentialTokenError as exc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
+                status_code=(status.HTTP_409_CONFLICT if exc.code == "TOKEN_USED" else status.HTTP_400_BAD_REQUEST),
                 detail=str(exc),
+                headers={"X-Auth-Error-Code": exc.code},
             ) from exc
-        except Exception as exc:  # registry/TypeDB unavailable
+        except UserNotFoundError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        except Exception as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=f"Invite acceptance is temporarily unavailable: {exc}",

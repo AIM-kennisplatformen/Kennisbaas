@@ -26,6 +26,7 @@ import { SessionExpiredDialog } from './components/session/SessionExpiredDialog'
 import { TodoDrawer } from './components/TodoDrawer';
 import { TypeSelectorMenu } from './components/TypeSelectorMenu';
 import { GraphContextMenu } from './components/GraphContextMenu';
+import { DeleteConfirmationDialog } from './components/DeleteConfirmationDialog';
 import { InlineEdgeLabelInput } from './components/InlineEdgeLabelInput';
 import { getNodeTitle } from './utils/wikiLoader';
 import { calculateNodeDistances } from './utils/graphTraversal';
@@ -37,10 +38,10 @@ import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
 import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
 import { YjsContext, useYjs } from './contexts/YjsContext';
 import { useSchemaDiscovery } from './hooks/useSchemaDiscovery';
-import { LoginScreen } from './components/LoginScreen';
 import { ForgotPasswordScreen } from './components/ForgotPasswordScreen';
 import { SetPasswordScreen } from './components/SetPasswordScreen';
 import { AcceptInvitationScreen } from './components/AcceptInvitationScreen';
+import { LoginPage } from './pages/LoginPage';
 import { KnowledgebaseTeamChooser } from './components/KnowledgebaseTeamChooser';
 import { enterKnowledgebase } from './utils/kbEntry';
 import { pickDistinctColor } from './utils/collaboratorColors';
@@ -51,17 +52,13 @@ import {
   clearStoredUserToken,
   getStoredUserSession,
   purgeExpiredUserToken,
-  setStoredUserToken,
   getCurrentEntry,
 } from './utils/authSession';
 import {
   acceptInvite,
   acceptTeamInvitation,
   declineTeamInvitation,
-  devLoginAs,
-  fetchDevUsers,
   inspectTeamInvitation,
-  loginWithEmailPassword,
   requestPasswordReset,
   resetPassword,
 } from './utils/apiClient';
@@ -83,33 +80,15 @@ import {
   getNodesFlowBounds,
   getPanTranslateExtent,
   getRelatedNodePlacement,
+  hasCompleteStoredLayout,
 } from './utils/flowLayoutGeometry';
+import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from './utils/deleteConfirmationPreference';
 
 // Register all built-in commands once, at module load time.
 registerBuiltinCommands();
 
 const DEBUG_GRAPH_PROJECTION = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GRAPH_PROJECTION === 'true';
 
-// #32 follow-up: persist the user's "don't ask again" choice for the delete
-// confirmation. Stored per-browser (localStorage) so the dialog stays away after
-// a reload. Wrapped in try/catch because localStorage can throw in private mode.
-const SKIP_DELETE_CONFIRM_STORAGE_KEY = 'kb:skip-delete-confirm';
-
-function readSkipDeleteConfirm() {
-  try {
-    return window.localStorage.getItem(SKIP_DELETE_CONFIRM_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeSkipDeleteConfirm(value) {
-  try {
-    window.localStorage.setItem(SKIP_DELETE_CONFIRM_STORAGE_KEY, value ? '1' : '0');
-  } catch {
-    // Ignore: a failed persist just means the dialog reappears next session.
-  }
-}
 
 // A management history entry carries only the selected record owned by its
 // panel. Tab changes use the router's default push behavior; record changes
@@ -1816,12 +1795,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   }, [applyFcosePositions, updateLayoutMetrics]);
 
   useEffect(() => {
-    const hasNonZeroStoredPosition = entities.some((entity) => {
-      const x = Number(entity?.position_x);
-      const y = Number(entity?.position_y);
-
-      return Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0);
-    });
+    const claimKey = 'auto-seeded-layout';
+    const existingClaim = ydoc?.getMap('layoutMeta').get(claimKey);
+    const hasStoredLayout = hasCompleteStoredLayout(entities, existingClaim);
     const allNodesMeasured = !schemaLoading && nodes.length > 0 && nodes.every((node) => (
       node.data?.subtitleSchemaKey === subtitleSchemaKey
       && node.data?.subtitleMeasurementKey === subtitleMeasurementKeysById.get(String(node.id))
@@ -1837,7 +1813,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       || entities.length === 0
       || nodes.length !== entities.length
       || !allNodesMeasured
-      || hasNonZeroStoredPosition
+      || hasStoredLayout
       || !ydoc
       || typeof window === 'undefined'
     ) {
@@ -1845,9 +1821,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     }
 
     const layoutMeta = ydoc.getMap('layoutMeta');
-    const claimKey = 'auto-seeded-layout';
     const now = Date.now();
-    const existingClaim = layoutMeta.get(claimKey);
     const isStaleClaim = existingClaim?.status === 'running'
       && now - Number(existingClaim?.startedAt ?? 0) > 15000;
 
@@ -2845,60 +2819,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onCancel={handleTsmCancel}
         />
 
-        {/* #32: confirm before deleting a concept (Backspace/Delete or context menu) */}
-        <Dialog
+        <DeleteConfirmationDialog
           open={deleteConfirm.open}
-          onOpenChange={(open) => {
-            if (!open) resolveDeleteConfirm(false);
-          }}
-        >
-          <DialogContent
-            showCloseButton={false}
-            data-testid="delete-confirm-dialog"
-            className="sm:max-w-md"
-          >
-            <DialogHeader>
-              <DialogTitle>
-                {deleteConfirm.count > 1 ? 'Delete concepts?' : 'Delete concept?'}
-              </DialogTitle>
-              <DialogDescription>
-                {deleteConfirm.count > 1
-                  ? `Are you sure you want to delete ${deleteConfirm.count} concepts and their relations? This cannot be undone.`
-                  : 'Are you sure you want to delete this concept and its relations? This cannot be undone.'}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="delete-dont-ask"
-                checked={dontAskAgain}
-                onCheckedChange={(checked) => setDontAskAgain(checked === true)}
-                data-testid="delete-dont-ask-checkbox"
-              />
-              <Label
-                htmlFor="delete-dont-ask"
-                className="text-sm font-normal text-muted-foreground"
-              >
-                Don&apos;t ask again
-              </Label>
-            </div>
-            <DialogFooter>
-              <Button
-                variant="outline"
-                onClick={() => resolveDeleteConfirm(false)}
-                data-testid="delete-cancel-button"
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={handleConfirmDelete}
-                data-testid="delete-confirm-button"
-              >
-                Delete
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+          count={deleteConfirm.count}
+          dontAskAgain={dontAskAgain}
+          onDontAskAgainChange={setDontAskAgain}
+          onCancel={() => resolveDeleteConfirm(false)}
+          onConfirm={handleConfirmDelete}
+        />
       </div>
     </div>
   );
@@ -3138,90 +3066,6 @@ function RootRoute() {
   return <RootAuthPage />;
 }
 
-// ── User-identity gating (issue #82) ─────────────────────────────
-
-/**
- * Email/password login page (Stage 1). On success it stores the user identity
- * token (localStorage) and navigates to the post-login destination.
- */
-function LoginPage() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [devUsers, setDevUsers] = useState([]);
-  const [devUsersLoading, setDevUsersLoading] = useState(import.meta.env.DEV);
-
-  const existing = getStoredUserSession();
-  const redirectTo = location.state?.from || '/';
-
-  // Dev-only: fetch the list of users for the "log in as user" select. The
-  // helper returns [] when the backend dev-login endpoint is disabled, so the
-  // select stays hidden outside local development.
-  useEffect(() => {
-    if (!import.meta.env.DEV) {
-      return;
-    }
-    let cancelled = false;
-    fetchDevUsers().then((users) => {
-      if (!cancelled) {
-        setDevUsers(users);
-        setDevUsersLoading(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const handleSubmit = useCallback(async ({ email, password }) => {
-    setSubmitting(true);
-    setError('');
-    try {
-      const result = await loginWithEmailPassword(email, password);
-      setStoredUserToken(result.token);
-      notifyUserSessionChanged();
-      navigate(redirectTo, { replace: true });
-    } catch (loginError) {
-      clearStoredUserToken();
-      setError(loginError?.message || 'Invalid email or password.');
-    } finally {
-      setSubmitting(false);
-    }
-  }, [navigate, redirectTo]);
-
-  const handleDevLogin = useCallback(async (userId) => {
-    setSubmitting(true);
-    setError('');
-    try {
-      const result = await devLoginAs({ userId });
-      setStoredUserToken(result.token);
-      notifyUserSessionChanged();
-      navigate(redirectTo, { replace: true });
-    } catch (loginError) {
-      clearStoredUserToken();
-      setError(loginError?.message || 'Dev login failed.');
-    } finally {
-      setSubmitting(false);
-    }
-  }, [navigate, redirectTo]);
-
-  if (existing?.token) {
-    return <Navigate to={redirectTo} replace />;
-  }
-
-  return (
-    <LoginScreen
-      submitting={submitting}
-      error={error}
-      onSubmit={handleSubmit}
-      onForgotPassword={() => navigate('/forgot-password')}
-      devUsers={devUsers}
-      devUsersLoading={devUsersLoading}
-      onDevLogin={handleDevLogin}
-    />
-  );
-}
 
 /**
  * "Forgot password" request page (issue #82, AC-14). Posts the email to the

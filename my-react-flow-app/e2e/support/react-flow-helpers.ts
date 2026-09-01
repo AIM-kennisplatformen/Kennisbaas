@@ -16,32 +16,33 @@ export interface Viewport {
   zoom: number;
 }
 
+export function parseViewportTransform(transform: string): Viewport {
+  if (transform === 'none') return { x: 0, y: 0, zoom: 1 };
+  const matrix2d = transform.match(/^matrix\(([^)]+)\)$/);
+  if (matrix2d) {
+    const values = matrix2d[1].split(',').map((value) => Number.parseFloat(value.trim()));
+    if (values.length === 6 && values.every(Number.isFinite)) {
+      return { zoom: values[0], x: values[4], y: values[5] };
+    }
+  }
+  const matrix3d = transform.match(/^matrix3d\(([^)]+)\)$/);
+  if (matrix3d) {
+    const values = matrix3d[1].split(',').map((value) => Number.parseFloat(value.trim()));
+    if (values.length === 16 && values.every(Number.isFinite)) {
+      return { zoom: values[0], x: values[12], y: values[13] };
+    }
+  }
+  throw new Error(`Unsupported React Flow viewport transform: ${transform}`);
+}
+
 /**
  * Get the current React Flow viewport state.
  */
 export async function getViewport(page: Page): Promise<Viewport> {
-  return await page.evaluate(() => {
-    // React Flow stores viewport in a transform on .react-flow__viewport
-    const viewport = document.querySelector('.react-flow__viewport');
-    if (!viewport) {
-      return { x: 0, y: 0, zoom: 1 };
-    }
-
-    const transform = window.getComputedStyle(viewport).transform;
-    // Parse matrix(a, b, c, d, tx, ty) - for 2D transform
-    // Or matrix3d for 3D
-    const match = transform.match(/matrix\(([^)]+)\)/);
-    if (match) {
-      const values = match[1].split(',').map((v) => parseFloat(v.trim()));
-      return {
-        zoom: values[0], // Scale factor is in a (first value)
-        x: values[4], // Translation X
-        y: values[5], // Translation Y
-      };
-    }
-
-    return { x: 0, y: 0, zoom: 1 };
-  });
+  const transform = await page.locator('.react-flow__viewport').evaluate(
+    (viewport) => window.getComputedStyle(viewport).transform,
+  );
+  return parseViewportTransform(transform);
 }
 
 /**

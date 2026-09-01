@@ -69,8 +69,9 @@ async function addSpreadNodes(
   page: Page,
   { count, spanMultiplier }: { count: number; spanMultiplier: number },
 ): Promise<void> {
+  const batchLabel = `Zoom Test ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await page.evaluate(
-    ({ count: nodeCount, spanMultiplier: multiplier }) => {
+    ({ count: nodeCount, spanMultiplier: multiplier, batchLabel: labelPrefix }) => {
       // @ts-expect-error - window.ydoc is exposed by the app
       const ydoc = window.ydoc;
       if (!ydoc) throw new Error('window.ydoc is not available');
@@ -96,7 +97,7 @@ async function addSpreadNodes(
           const id = `zoom-test-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`;
           entitiesMap.set(id, {
             concept_uuid: id,
-            label: `Zoom Test ${i}`,
+            label: `${labelPrefix} ${i}`,
             type_name: 'unidentified_flying_concept',
             position_x: x,
             position_y: y,
@@ -107,12 +108,18 @@ async function addSpreadNodes(
         }
       });
     },
-    { count, spanMultiplier },
+    { count, spanMultiplier, batchLabel },
   );
 
-  // Let the new nodes mount and get measured (React Flow's ResizeObserver
-  // reports real `measured.{width,height}` a frame or two after mount).
-  await page.waitForTimeout(300);
+  await expect.poll(() => page.evaluate((labelPrefix) => {
+    const addedNodes = Array.from(document.querySelectorAll('.react-flow__node'))
+      .filter((node) => node.textContent?.includes(labelPrefix));
+    return addedNodes.filter((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    }).length;
+  }, batchLabel), { timeout: 5_000, message: 'Spread nodes never mounted with measured bounds' })
+    .toBe(count);
 }
 
 async function zoomOutToLimit(page: Page): Promise<void> {
@@ -247,8 +254,6 @@ When('I pan the graph to each horizontal and vertical limit', async ({ page }) =
 
 When('the browser viewport is resized to {int} by {int}', async ({ page }, width: number, height: number) => {
   await page.setViewportSize({ width, height });
-  // Let the ResizeObserver-driven recomputation settle.
-  await page.waitForTimeout(200);
 });
 
 // ─────────────────────────────────────────────────

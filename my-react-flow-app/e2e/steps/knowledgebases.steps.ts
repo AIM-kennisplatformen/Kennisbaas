@@ -622,6 +622,7 @@ Then(
     const kb = await findKnowledgebase(BOOTSTRAP_ADMIN_EMAIL, kbName);
     if (!kb) throw new Error(`Knowledgebase "${kbName}" not found.`);
     await flushKnowledgebaseDocument(
+      page,
       process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235',
       kb.slug,
       resolveHocuspocusServiceToken(),

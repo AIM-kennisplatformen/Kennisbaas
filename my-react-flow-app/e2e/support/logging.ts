@@ -15,6 +15,29 @@ export function assertValidLoggingEnv(): void {
   }
 }
 
+const SENSITIVE_QUERY_KEY = /(?:token|password|secret|authorization|credential)/i;
+
+export function redactCredentials(value: string): string {
+  return value
+    .replace(/Bearer\s+[^\s"']+/gi, 'Bearer [REDACTED]')
+    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[REDACTED_JWT]')
+    .replace(/([?&](?:[^=&#]*(?:token|password|secret|credential)[^=&#]*)=)[^&#\s"']+/gi, '$1[REDACTED]')
+    .replace(/(\\?"[^"\n]*(?:token|password|secret|authorization|credential)[^"\n]*\\?"\s*:\s*\\?")[^"\\]*(\\?")/gi, '$1[REDACTED]$2')
+    .replace(/("(?:[^"\\]*(?:token|password|secret|authorization|credential)[^"\\]*)"\s*:\s*")[^"]*(")/gi, '$1[REDACTED]$2');
+}
+
+export function redactDiagnosticUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    for (const key of [...url.searchParams.keys()]) {
+      if (SENSITIVE_QUERY_KEY.test(key)) url.searchParams.set(key, '[REDACTED]');
+    }
+    return redactCredentials(url.toString());
+  } catch {
+    return redactCredentials(value);
+  }
+}
+
 export function logInfo(message: string, ...args: unknown[]): void {
   if (!isE2EVerbose || isE2EQuiet) return;
   console.log(message, ...args);

@@ -32,6 +32,7 @@ dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
     "httpx>=0.26.0",
+    "pytest-bdd==8.1.0",
 ]
 
 [build-system]
@@ -52,4 +53,13 @@ url = "https://pypi.org/simple"
 dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
+    "pytest-bdd==8.1.0",
+]
+
+[tool.pytest.ini_options]
+addopts = "-m 'not integration'"
+markers = [
+    "api_bdd: executable business-readable backend API behavior",
+    "migrated_api: scenario migrated from the Playwright browser lane",
+    "integration: requires live TypeDB, Hocuspocus, SMTP, or MailPit services",
 ]

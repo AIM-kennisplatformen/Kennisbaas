@@ -15,10 +15,10 @@ type GraphConcept = Record<string, unknown> & { concept_uuid: string };
 type StructuredGraphResponse = { concepts: GraphConcept[]; arrows: GraphArrow[] };
 
 function capturedGraph(apiState: ApiTestState): StructuredGraphResponse {
-  if (typeof apiState.responseJson === 'undefined') {
-    throw new Error('No graph response was captured before the relation-role assertion');
+  if (typeof apiState.finalGraphResponse?.json === 'undefined') {
+    throw new Error('No final graph readback was captured before the relation-role assertion');
   }
-  return apiState.responseJson as StructuredGraphResponse;
+  return apiState.finalGraphResponse.json as StructuredGraphResponse;
 }
 
 function isUuid(value: unknown): value is string {
@@ -33,13 +33,13 @@ function createdArrow(apiState: ApiTestState, graph: StructuredGraphResponse): G
     (candidate) => String(candidate.arrow_uuid) === apiState.createdArrowUuid,
   );
   if (!arrow) {
-    throw new Error(`Arrow ${apiState.createdArrowUuid} is missing from the captured graph response`);
+    throw new Error(`Arrow ${apiState.createdArrowUuid} is missing from the final graph readback`);
   }
   return arrow;
 }
 
 Then(
-  'the created arrow in the preceding captured response has matching source and target concept UUIDs',
+  'the created arrow in the final graph readback has matching source and target concept UUIDs',
   async ({ apiState }) => {
     const arrow = createdArrow(apiState, capturedGraph(apiState));
     const [expectedSourceUuid, expectedTargetUuid] = apiState.createdConceptUuids.slice(-2);
@@ -55,7 +55,7 @@ Then(
 );
 
 Then(
-  "the created arrow's source and target in the preceding captured response reference existing concepts",
+  "the created arrow's source and target in the final graph readback reference existing concepts",
   async ({ apiState }) => {
     const graph = capturedGraph(apiState);
     const arrow = createdArrow(apiState, graph);
@@ -67,7 +67,7 @@ Then(
 );
 
 Then(
-  'every arrow in the preceding captured response references existing concepts via both role players',
+  'every arrow in the final graph readback references existing concepts via both role players',
   async ({ apiState }) => {
     const graph = capturedGraph(apiState);
     const conceptUuids = new Set(graph.concepts.map((concept) => String(concept.concept_uuid)));

@@ -1,7 +1,8 @@
-import { expect, Page } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import { Given, Then, When } from '../fixtures/test';
 import { flushKnowledgebaseDocument, resolveHocuspocusServiceToken } from '../support/api-helpers';
 import { getYjsEntityByLabel } from '../support/yjs-helpers';
+import { SEED_TOTAL_ENTITY_COUNT } from '../support/seed-data';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const HOCUSPOCUS_HEALTH_URL = process.env.HOCUSPOCUS_HEALTH_URL || 'http://localhost:1235';
@@ -144,7 +145,8 @@ When(
   async ({ userSessions }, userName: string, typeName: string, dataTable: DataTable) => {
     const session = getNamedSession(userSessions, userName);
     const orderedAttributes = dataTable.raw().flat();
-    await session.page.route('**/schema/knowledgebases/**/concept-types*', async (route) => {
+    const schemaPattern = '**/schema/knowledgebases/**/concept-types*';
+    const handler = async (route: Route) => {
       const response = await route.fetch();
       const payload = await response.json() as {
         concept_types?: Array<{ type_name?: string; subtitle_attributes?: string[] }>;
@@ -155,10 +157,15 @@ When(
       }
       conceptType.subtitle_attributes = orderedAttributes;
       await route.fulfill({ response, json: payload });
-    });
+    };
+    await session.page.route(schemaPattern, handler);
 
-    await session.page.reload({ waitUntil: 'domcontentloaded' });
-    await session.graphPage.waitForGraphLoaded();
+    try {
+      await session.page.reload({ waitUntil: 'domcontentloaded' });
+      await session.graphPage.waitForGraphLoaded();
+    } finally {
+      await session.page.unroute(schemaPattern, handler);
+    }
   },
 );
 
@@ -314,50 +321,46 @@ Then('the clean-up layout button should contain text {string}', async ({ page, u
   await expect(assertionPage.getByTestId('cleanup-layout-button')).toContainText(label);
 });
 
-Then('the graph layout should eventually stabilize for {string}', async ({ userSessions }, userName: string) => {
-  const session = userSessions.get(userName);
-  if (!session) {
-    throw new Error(`User ${userName} not found`);
-  }
+async function seededLayoutSnapshot(page: Page) {
+  return await page.evaluate(() => {
+    const entitiesMap = window.ydoc?.getMap('entities');
+    const claim = window.ydoc?.getMap('layoutMeta').get('auto-seeded-layout') ?? null;
+    const metrics = window.__layoutMetrics ?? null;
+    const positions = [];
+    entitiesMap?.forEach((entity) => {
+      const data = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+      positions.push({ x: Number(data?.position_x), y: Number(data?.position_y) });
+    });
+    const finitePositions = positions.filter(({ x, y }) => Number.isFinite(x) && Number.isFinite(y));
+    const distinctPositions = new Set(finitePositions.map(({ x, y }) => `${x},${y}`));
+    return {
+      claimStatus: claim?.status ?? null,
+      claimClientId: claim?.clientId ?? null,
+      localClientId: window.ydoc?.clientID ?? null,
+      isAnimating: metrics?.isAnimating ?? null,
+      lastLayoutCompletedSource: metrics?.lastLayoutCompletedSource ?? null,
+      entityCount: positions.length,
+      finitePositionCount: finitePositions.length,
+      distinctPositionCount: distinctPositions.size,
+    };
+  });
+}
 
-  await expect.poll(
-    async () => await session.page.evaluate(() => {
-      const metrics = window.__layoutMetrics;
-      if (metrics?.isAnimating) return false;
-      // The client that WON the auto-seeded-layout claim race sets this
-      // local metric when its own fcose animation finishes.
-      if (metrics?.autoFcoseCompletedAt) return true;
-
-      // A client that LOST the claim race (issue #101 multi-client
-      // scenario) never runs fcose locally — it only receives the winner's
-      // final positions via Y.js sync, so `autoFcoseCompletedAt` never
-      // sets on this client. Treat "entities loaded with distinct,
-      // non-zero positions" as an equally valid stabilization signal.
-      // @ts-expect-error - window.ydoc is exposed by the app
-      const entitiesMap = window.ydoc?.getMap('entities');
-      if (!entitiesMap || entitiesMap.size === 0) return false;
-
-      let hasNonZero = false;
-      const positions = new Set<string>();
-      entitiesMap.forEach((entity: unknown) => {
-        const data = typeof (entity as { toJSON?: () => unknown })?.toJSON === 'function'
-          ? (entity as { toJSON: () => Record<string, unknown> }).toJSON()
-          : entity as Record<string, unknown>;
-        const x = Number(data?.position_x);
-        const y = Number(data?.position_y);
-        if (Number.isFinite(x) && Number.isFinite(y)) {
-          if (x !== 0 || y !== 0) hasNonZero = true;
-          positions.add(`${Math.round(x)},${Math.round(y)}`);
-        }
-      });
-
-      return hasNonZero && positions.size === entitiesMap.size;
-    }),
-    {
-      timeout: 20000,
-      intervals: [250, 500, 1000, 2000],
-    },
-  ).toBe(true);
+Then('the claimant graph layout should complete for {string}', async ({ userSessions }, userName: string) => {
+  const session = getNamedSession(userSessions, userName);
+  await expect.poll(() => seededLayoutSnapshot(session.page), {
+    timeout: 20_000,
+    intervals: [250, 500, 1000, 2000],
+  }).toEqual({
+    claimStatus: 'complete',
+    claimClientId: expect.any(Number),
+    localClientId: expect.any(Number),
+    isAnimating: false,
+    lastLayoutCompletedSource: 'auto-seeded',
+    entityCount: SEED_TOTAL_ENTITY_COUNT,
+    finitePositionCount: SEED_TOTAL_ENTITY_COUNT,
+    distinctPositionCount: SEED_TOTAL_ENTITY_COUNT,
+  });
 });
 
 Then(
@@ -449,6 +452,7 @@ When('{string} notes every node\'s position', async ({ userSessions, scenarioKey
 When('{string} reloads the page', async ({ userSessions }, userName: string) => {
   const session = getNamedSession(userSessions, userName);
   await flushKnowledgebaseDocument(
+    session.page,
     HOCUSPOCUS_HEALTH_URL,
     session.kbSlug,
     resolveHocuspocusServiceToken(),
@@ -489,6 +493,7 @@ When(
   async ({ userSessions }, userName: string) => {
     const session = getNamedSession(userSessions, userName);
     await flushKnowledgebaseDocument(
+      session.page,
       HOCUSPOCUS_HEALTH_URL,
       session.kbSlug,
       resolveHocuspocusServiceToken(),
@@ -497,25 +502,29 @@ When(
 );
 
 Then(
-  'the backend graph for {string} reports every concept at a non-zero position',
+  'the backend graph for {string} matches every Y.js coordinate by UUID',
   async ({ userSessions }, userName: string) => {
     const session = getNamedSession(userSessions, userName);
     const url = `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(session.kbSlug)}/graph`;
-
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${resolveHocuspocusServiceToken()}` },
     });
     expect(response.ok, `Fetching internal graph for ${session.kbSlug} should succeed`).toBe(true);
 
-    const body = await response.json() as { concepts: Array<{ position_x: number; position_y: number; label?: string }> };
-    expect(body.concepts.length, 'Backend graph should contain at least one concept').toBeGreaterThan(0);
-
-    for (const concept of body.concepts) {
-      const isZero = concept.position_x === 0 && concept.position_y === 0;
-      expect(
-        isZero,
-        `Concept "${concept.label ?? '?'}" was persisted at (0,0), the un-laid-out seed position`,
-      ).toBe(false);
+    const body = await response.json() as {
+      concepts: Array<{ concept_uuid: string; position_x: number; position_y: number }>;
+    };
+    const yjsPositions = await getAllYjsPositions(session.page);
+    expect(yjsPositions.size).toBe(SEED_TOTAL_ENTITY_COUNT);
+    expect(body.concepts.length).toBe(SEED_TOTAL_ENTITY_COUNT);
+    const backendByUuid = new Map(body.concepts.map((concept) => [concept.concept_uuid, concept]));
+    for (const [uuid, expectedPosition] of yjsPositions) {
+      const persisted = backendByUuid.get(uuid);
+      expect(persisted, `TypeDB concept ${uuid} should exist`).toBeDefined();
+      expect(Number.isFinite(persisted?.position_x)).toBe(true);
+      expect(Number.isFinite(persisted?.position_y)).toBe(true);
+      expect(persisted?.position_x).toBeCloseTo(expectedPosition.x, 5);
+      expect(persisted?.position_y).toBeCloseTo(expectedPosition.y, 5);
     }
   },
 );
@@ -528,41 +537,40 @@ Given(
   },
 );
 
-Then('exactly one client claimed the auto-seeded layout', async ({ userSessions }) => {
+Then('exactly one client should complete the claimant layout', async ({ userSessions }) => {
   const sessions = Array.from(userSessions.values());
-  expect(sessions.length, 'Expected at least two active sessions').toBeGreaterThanOrEqual(2);
-
-  // Every connected client observes the same Y.js-synced `layoutMeta` claim
-  // record, so it cannot tell us WHICH client ran the layout — only that one
-  // did. `window.__layoutMetrics.lastLayoutCompletedSource` is set locally by
-  // `handleFcoseLayout()` only on the client whose own effect actually ran
-  // the fcose animation; an observing client that merely received the
-  // Y.js-synced final positions never sets its own local metric to
-  // 'auto-seeded'. This makes it the only reliable per-client signal for
-  // "exactly one, not zero, not more than one" ran the claimed layout.
-  const claimants = await Promise.all(
-    sessions.map((session) =>
-      session.page.evaluate(() => (window as unknown as {
-        __layoutMetrics?: { lastLayoutCompletedSource?: string | null };
-      }).__layoutMetrics?.lastLayoutCompletedSource === 'auto-seeded'),
-    ),
-  );
-
-  const claimCount = claimants.filter(Boolean).length;
-  expect(claimCount, 'Exactly one connected client should have run the auto-seeded layout').toBe(1);
-
-  // Cross-check against the shared Y.js claim record itself: it must exist
-  // and be marked complete, corroborating that a layout actually ran (not
-  // just that no client happened to report running one).
-  const [firstSession] = sessions;
-  const claim = await firstSession.page.evaluate(() => {
-    // @ts-expect-error - window.ydoc is exposed by the app
-    const layoutMeta = window.ydoc?.getMap('layoutMeta');
-    const record = layoutMeta?.get('auto-seeded-layout');
-    return record ? { ...record } : null;
+  expect(sessions.length).toBeGreaterThanOrEqual(2);
+  await expect.poll(async () => {
+    const snapshots = await Promise.all(sessions.map((session) => seededLayoutSnapshot(session.page)));
+    return {
+      completedClaims: snapshots.filter((snapshot) => snapshot.claimStatus === 'complete').length,
+      claimants: snapshots.filter((snapshot) => (
+        snapshot.lastLayoutCompletedSource === 'auto-seeded'
+        && snapshot.localClientId === snapshot.claimClientId
+      )).length,
+      claimClientIds: new Set(snapshots.map((snapshot) => snapshot.claimClientId)).size,
+    };
+  }, { timeout: 20_000, intervals: [250, 500, 1000, 2000] }).toEqual({
+    completedClaims: sessions.length,
+    claimants: 1,
+    claimClientIds: 1,
   });
-  expect(claim, 'The shared Y.js auto-seeded-layout claim record should exist').toBeTruthy();
-  expect(claim?.status).toBe('complete');
+});
+
+Then('every connected client should observe the completed seeded layout', async ({ userSessions }) => {
+  const sessions = Array.from(userSessions.values());
+  for (const session of sessions) {
+    await expect.poll(() => seededLayoutSnapshot(session.page), {
+      timeout: 20_000,
+      intervals: [250, 500, 1000, 2000],
+    }).toMatchObject({
+      claimStatus: 'complete',
+      isAnimating: false,
+      entityCount: SEED_TOTAL_ENTITY_COUNT,
+      finitePositionCount: SEED_TOTAL_ENTITY_COUNT,
+      distinctPositionCount: SEED_TOTAL_ENTITY_COUNT,
+    });
+  }
 });
 
 Given(
@@ -598,6 +606,7 @@ Given(
     // Flush so the real layout is durably persisted to the backend before
     // the second session's startup-status probe checks `has_graph_data`.
     await flushKnowledgebaseDocument(
+      seedSession.page,
       HOCUSPOCUS_HEALTH_URL,
       seedSession.kbSlug,
       resolveHocuspocusServiceToken(),

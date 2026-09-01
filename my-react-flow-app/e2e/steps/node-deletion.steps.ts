@@ -65,6 +65,7 @@ When('I press Backspace and confirm the deletion', async ({ graphPage, page }) =
   await expect(dialog).toBeHidden();
   await waitForDeletion(page, targetIds);
   await flushKnowledgebaseDocument(
+    page,
     process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235',
     graphPage.kbSlug,
     resolveHocuspocusServiceToken(),
@@ -143,7 +144,11 @@ When('I reload the page', async ({ graphPage, page }) => {
   await waitForYjsReady(page, { timeout: 15_000, minEntities: 1 });
 });
 
-Then('the graph should contain node {string}', async ({ page }, title: string) => {
+Then('the graph should contain node {string}', async ({ graphPage, page }, title: string) => {
   await waitForYjsEntityByLabel(page, title, 15_000);
-  expect(await getYjsEntityByLabel(page, title)).not.toBeNull();
+  const entity = await getYjsEntityByLabel(page, title);
+  if (!entity?.concept_uuid) throw new Error(`No exact UUID found for "${title}"`);
+  const rendered = graphPage.getNodeById(entity.concept_uuid);
+  await expect(rendered).toHaveCount(1);
+  await expect(rendered.getByTestId('node-title')).toHaveText(title);
 });

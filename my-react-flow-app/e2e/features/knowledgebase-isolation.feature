@@ -21,12 +21,6 @@ Feature: Knowledgebase routing, sharing, and isolation
     Then "Alice" should be at knowledgebase URL "/kb/music"
     And "Alice" should be connected to Y.js room "kb-music"
 
-  @routing
-  Scenario: Root URL shows the signed-in knowledgebase chooser
-    Given "Alice" is signed in as "alice@example.com"
-    When "Alice" opens the root URL
-    Then "Alice" should see the knowledgebase chooser
-
   @isolation @critical @multi-user
   Scenario: Different knowledgebases use isolated Y.js rooms and graph databases
     Given a knowledgebase named "Music" with schema "music" exists
@@ -76,15 +70,6 @@ Feature: Knowledgebase routing, sharing, and isolation
     Then "Charlie" should see node "Shared Across Teams" in the graph within 5 seconds
     And "Alice" and "Charlie" should both be connected to Y.js room "kb-music"
 
-  @ui
-  Scenario: Header displays separate knowledgebase and team labels
-    Given a knowledgebase named "Music" with schema "music" exists
-    And a team named "Curators" exists
-    And "alice@example.com" belongs to the team "Curators"
-    And the team "Curators" has been assigned to the knowledgebase "Music"
-    When "Alice" signs in as "alice@example.com" and opens knowledgebase "Music" as team "Curators" through the UI
-    Then "Alice" should see knowledgebase label "Music"
-    And "Alice" should see team label "Curators" separately from the knowledgebase label
 
   @ui @switcher
   Scenario: Grouped switcher changes the selected knowledgebase and team

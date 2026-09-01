@@ -19,6 +19,7 @@ import {
   getYjsEntityByLabel,
   getYjsEntityPosition,
   waitForYjsConnection,
+  waitForYjsReconnect,
   waitForYjsEntities,
   waitForYjsEntityByLabel,
 } from '../support/yjs-helpers';
@@ -98,27 +99,25 @@ When('{string} waits for the Y.js sync', async ({ userSessions }, userName: stri
 
 When(
   '{string} changes the birth year for {string} to {string} through the detail panel',
-  async ({ userSessions }, userName: string, nodeLabel: string, year: string) => {
+  async ({ userSessions, scenarioKey }, userName: string, nodeLabel: string, year: string) => {
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
     await waitForYjsEntityByLabel(session.page, nodeLabel, 5000);
-    await expect(session.page.getByTestId('detail-panel')).toBeVisible();
+    const entity = await getYjsEntityByLabel(session.page, nodeLabel);
+    if (!entity?.concept_uuid) throw new Error(`No exact UUID found for "${nodeLabel}"`);
+    getCollaborationState(scenarioKey).entityUuidsByOriginalLabel.set(nodeLabel, entity.concept_uuid);
+    await expect(session.page.getByTestId('detail-panel')).toHaveAttribute('data-node-id', entity.concept_uuid);
     const input = session.page.getByLabel(/birth year/i);
     await expect(input).toBeVisible();
     await input.fill(year);
     await input.press('Tab');
     await session.page.waitForFunction(
-      ({ label, expectedYear }) => {
-        // @ts-expect-error - window.ydoc is exposed by the app
-        const entities = window.ydoc?.getMap('entities');
-        if (!entities) return false;
-        for (const [, value] of entities.entries()) {
-          const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
-          if (entity?.label === label && String(entity?.birth_year) === expectedYear) return true;
-        }
-        return false;
+      ({ id, expectedYear }) => {
+        const stored = window.ydoc?.getMap('entities').get(id);
+        const record = typeof stored?.toJSON === 'function' ? stored.toJSON() : stored;
+        return String(record?.birth_year) === expectedYear;
       },
-      { label: nodeLabel, expectedYear: year },
+      { id: entity.concept_uuid, expectedYear: year },
       { timeout: 5000 },
     );
   },
@@ -151,34 +150,42 @@ When(
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
     await waitForYjsEntityByLabel(session.page, title, 5000);
-
     const beforeEntity = await getYjsEntityByLabel(session.page, title);
     const beforePosition = getEntityPosition(beforeEntity);
     if (!beforePosition) throw new Error(`Node "${title}" has no position before drag`);
     const state = getCollaborationState(scenarioKey);
+    state.entityUuidsByOriginalLabel.set(title, beforeEntity.concept_uuid);
     const key = `${userName}:${title}`;
 
     await session.graphPage.dragNodeByLabel(title, deltaX, deltaY);
     const afterPosition = await expectPositionChangedByLabel(session.page, title, beforePosition, 5, 15000);
     state.positionsAfterDrag.set(key, afterPosition);
-  }
+  },
 );
 
 When('{string} loses connection briefly', async ({ userSessions }, userName: string) => {
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
   await session.context.setOffline(true);
-  await session.page.waitForFunction(() => {
-    // @ts-expect-error - provider exposed on window for diagnostics
-    return window.yjsProvider?.status !== 'connected';
-  }, { timeout: 5000 });
+  await session.page.evaluate(() => window.yjsProvider?.configuration?.websocketProvider?.disconnect());
+  await session.page.waitForFunction(
+    () => window.yjsProvider?.configuration?.websocketProvider?.status === 'disconnected',
+    undefined,
+    { timeout: 5000 },
+  );
 });
 
 When('{string} reconnects', async ({ userSessions }, userName: string) => {
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
-  await session.context.setOffline(false);
-  await waitForYjsConnection(session.page, 15000);
+  await waitForYjsReconnect(
+    session.page,
+    async () => {
+      await session.context.setOffline(false);
+      await session.page.evaluate(() => window.yjsProvider?.configuration?.websocketProvider?.connect());
+    },
+    15_000,
+  );
 });
 
 When('both users wait for sync', async ({ userSessions }) => {
@@ -300,6 +307,15 @@ Then(
       5,
       seconds * 1000,
     );
+    const entityId = state.entityUuidsByOriginalLabel.get(title);
+    if (!entityId) throw new Error(`No dragged UUID captured for node "${title}"`);
+    const renderedNode = observerSession.graphPage.getNodeById(entityId);
+    await expect(renderedNode).toHaveCount(1);
+    await expect(renderedNode.getByTestId('node-title')).toHaveText(title);
+    await expect.poll(() => renderedNode.evaluate((element, expected) => {
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+      return Math.abs(matrix.e - expected.x) <= 5 && Math.abs(matrix.f - expected.y) <= 5;
+    }, finalPosition!), { timeout: seconds * 1000 }).toBe(true);
   }
 );
 
@@ -326,13 +342,13 @@ Then('{string} should sync with the latest state', async ({ userSessions }, user
     return {
       entityIdsCount: entityIds.length,
       entitiesMapSize: entitiesMap.size,
-      providerStatus: typeof provider?.status === 'string' ? provider.status : null,
+      providerStatus: provider?.configuration?.websocketProvider?.status ?? null,
       synced: provider?.synced === true,
     };
   });
 
-  // Provider should be connected
-  expect(state.providerStatus === 'connected' || state.synced).toBe(true);
+  expect(state.providerStatus).toBe('connected');
+  expect(state.synced).toBe(true);
   // Must have entities
   expect(state.entityIdsCount).toBeGreaterThan(0);
   expect(state.entitiesMapSize).toBeGreaterThan(0);
@@ -347,26 +363,26 @@ Then('{string} should sync with the latest state', async ({ userSessions }, user
 
 Then(
   '{string} should see birth year {string} for node {string} within {int} seconds',
-  async ({ userSessions }, userName: string, expectedYear: string, nodeTitle: string, seconds: number) => {
+  async ({ userSessions, scenarioKey }, userName: string, expectedYear: string, nodeTitle: string, seconds: number) => {
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
-
+    const entityId = getCollaborationState(scenarioKey).entityUuidsByOriginalLabel.get(nodeTitle);
+    if (!entityId) throw new Error(`No edited UUID captured for node "${nodeTitle}"`);
     await session.page.waitForFunction(
-      ({ label, year }) => {
-        // @ts-expect-error - window.ydoc is exposed by the app
-        if (!window.ydoc) return false;
-        // @ts-expect-error - accessing Y.js API
-        const entitiesMap = window.ydoc.getMap('entities');
-        for (const [, entity] of entitiesMap.entries()) {
-          const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-          if (entityData?.label === label && String(entityData?.birth_year) === year) return true;
-        }
-        return false;
+      ({ id, year }) => {
+        const stored = window.ydoc?.getMap('entities').get(id);
+        const record = typeof stored?.toJSON === 'function' ? stored.toJSON() : stored;
+        return String(record?.birth_year) === year;
       },
-      { label: nodeTitle, year: expectedYear },
+      { id: entityId, year: expectedYear },
       { timeout: seconds * 1000 },
     );
-  }
+    const node = session.graphPage.getNodeById(entityId);
+    await expect(node).toHaveCount(1);
+    await expect(node.getByTestId('node-title')).toHaveText(nodeTitle);
+    await expect(session.page.getByTestId('detail-panel')).toHaveAttribute('data-node-id', entityId);
+    await expect(session.page.getByLabel(/birth year/i)).toHaveValue(expectedYear);
+  },
 );
 
 Then(
@@ -388,6 +404,9 @@ Then(
       { id: entityId, label: expectedTitle },
       { timeout: 5000 },
     );
+    const renderedNode = session.graphPage.getNodeById(entityId);
+    await expect(renderedNode).toHaveCount(1);
+    await expect(renderedNode.getByTestId('node-title')).toHaveText(expectedTitle);
   }
 );
 
@@ -410,5 +429,8 @@ Then(
       { id: entityId, label: expectedTitle },
       { timeout: seconds * 1000 },
     );
+    const renderedNode = session.graphPage.getNodeById(entityId);
+    await expect(renderedNode).toHaveCount(1);
+    await expect(renderedNode.getByTestId('node-title')).toHaveText(expectedTitle);
   }
 );

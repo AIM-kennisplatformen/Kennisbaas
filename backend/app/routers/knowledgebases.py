@@ -400,6 +400,7 @@ class CreateLegacyTeamRequest(BaseModel):
 class TestDatabaseResponse(BaseModel):
     slug: str
     exists: bool
+    database_name: str
 
 
 @router.post("/test-create-legacy-team", status_code=status.HTTP_201_CREATED)
@@ -449,7 +450,7 @@ async def inspect_test_database(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"TypeDB operation failed: {exc}",
         ) from exc
-    return TestDatabaseResponse(slug=normalized, exists=exists)
+    return TestDatabaseResponse(slug=normalized, exists=exists, database_name=db_name)
 
 
 @router.post(
@@ -473,4 +474,4 @@ async def create_test_database(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"TypeDB operation failed: {exc}",
         ) from exc
-    return TestDatabaseResponse(slug=normalized, exists=True)
+    return TestDatabaseResponse(slug=normalized, exists=True, database_name=db_name)

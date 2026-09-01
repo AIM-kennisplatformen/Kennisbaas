@@ -160,6 +160,8 @@ grakn-core-*/
 playwright-report/
 playwright/.cache/
 test-results/
+.test-stack.lock/
+**/.vitest-attachments/
 
 # playwright-bdd generated files
 **/e2e/.features-gen/

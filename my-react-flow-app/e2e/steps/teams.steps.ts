@@ -12,7 +12,6 @@ import {
 } from './user-authentication.steps';
 import {
   clearMailbox,
-  extractTokenFromBody,
   extractTokenForPathFromBody,
   waitForEmailTo,
 } from '../support/mailpit-helpers';
@@ -132,7 +131,7 @@ function authHeader(scenarioKey: object, email: string): Record<string, string> 
   return { Authorization: `Bearer ${token}` };
 }
 
-async function teamIdByName(scenarioKey: object, name: string): Promise<string> {
+async function findTeamIdByName(scenarioKey: object, name: string): Promise<string | null> {
   const state = scenarioState(scenarioKey);
   const cached = state.teamIdsByName.get(name);
   if (cached) return cached;
@@ -147,7 +146,7 @@ async function teamIdByName(scenarioKey: object, name: string): Promise<string> 
     }
     const teams = (await response.json()) as Array<{ team_id: string; name: string }>;
     const match = teams.find((team) => team.name === name);
-    if (!match) throw new Error(`Team "${name}" not found in the registry.`);
+    if (!match) return null;
     state.teamIdsByName.set(name, match.team_id);
     return match.team_id;
   } finally {
@@ -155,22 +154,33 @@ async function teamIdByName(scenarioKey: object, name: string): Promise<string> 
   }
 }
 
-async function userIdByEmail(email: string): Promise<string> {
+async function teamIdByName(scenarioKey: object, name: string): Promise<string> {
+  const teamId = await findTeamIdByName(scenarioKey, name);
+  if (!teamId) throw new Error(`Team "${name}" not found in the registry.`);
+  return teamId;
+}
+
+async function findUserIdByEmail(email: string): Promise<string | null> {
   const adminToken = await loginToken(BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD);
   const request = await ctx();
   try {
-    const res = await request.get(`${BACKEND_URL}/admin/users`, {
+    const response = await request.get(`${BACKEND_URL}/admin/users`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
-    const users = (await res.json()) as Array<{ user_id: string; email: string }>;
-    const match = users.find((u) => u.email.toLowerCase() === email.toLowerCase());
-    if (!match) {
-      throw new Error(`User ${email} not found in the registry.`);
+    if (response.status() !== 200) {
+      throw new Error(`List users failed: ${response.status()} ${await response.text()}`);
     }
-    return match.user_id;
+    const users = (await response.json()) as Array<{ user_id: string; email: string }>;
+    return users.find((user) => user.email.toLowerCase() === email.toLowerCase())?.user_id ?? null;
   } finally {
     await request.dispose();
   }
+}
+
+async function userIdByEmail(email: string): Promise<string> {
+  const userId = await findUserIdByEmail(email);
+  if (!userId) throw new Error(`User ${email} not found in the registry.`);
+  return userId;
 }
 
 async function membersOf(
@@ -195,24 +205,23 @@ async function membersOf(
   }
 }
 
-/** Admin view of a team's members, or null if the team no longer exists. */
+/** Admin view of a team's members, or null after an authoritative team-list read proves absence. */
 async function adminMembers(
   scenarioKey: object,
   team: string,
 ): Promise<MembershipRecord[] | null> {
-  let teamId: string;
-  try {
-    teamId = await teamIdByName(scenarioKey, team);
-  } catch {
-    return null;
-  }
+  const teamId = await findTeamIdByName(scenarioKey, team);
+  if (!teamId) return null;
   const adminToken = await loginToken(BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD);
   const request = await ctx();
   try {
     const response = await request.get(`${BACKEND_URL}/registry/teams/${teamId}/members`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
-    if (response.status() !== 200) return null;
+    if (response.status() === 404) return null;
+    if (response.status() !== 200) {
+      throw new Error(`List members failed: ${response.status()} ${await response.text()}`);
+    }
     return (await response.json()) as MembershipRecord[];
   } finally {
     await request.dispose();
@@ -222,12 +231,8 @@ async function adminMembers(
 async function isMember(scenarioKey: object, team: string, email: string): Promise<boolean> {
   const members = await adminMembers(scenarioKey, team);
   if (members === null) return false;
-  let userId: string;
-  try {
-    userId = await userIdByEmail(email);
-  } catch {
-    return false;
-  }
+  const userId = await findUserIdByEmail(email);
+  if (!userId) return false;
   return members.some((member) => member.user_id === userId);
 }
 
@@ -291,8 +296,8 @@ async function fetchInviteToken(inviteeEmail: string): Promise<string> {
   const message = await waitForEmailTo(inviteeEmail, {
     linkPathContains: '/accept-invitation',
   });
-  const body = message.Text || message.HTML || '';
-  const token = extractTokenForPathFromBody(body, '/accept-invitation') || extractTokenFromBody(body);
+  const token = extractTokenForPathFromBody(message.Text, '/accept-invitation')
+    || extractTokenForPathFromBody(message.HTML, '/accept-invitation');
   if (!token) {
     throw new Error(`No accept-invitation token found in email to ${inviteeEmail}`);
   }
@@ -303,7 +308,8 @@ async function fetchDeclineToken(inviteeEmail: string): Promise<string> {
   const message = await waitForEmailTo(inviteeEmail, {
     linkPathContains: '/decline-invitation',
   });
-  const token = extractTokenForPathFromBody(message.Text || message.HTML || '', '/decline-invitation');
+  const token = extractTokenForPathFromBody(message.Text, '/decline-invitation')
+    || extractTokenForPathFromBody(message.HTML, '/decline-invitation');
   if (!token) {
     throw new Error(`No decline-invitation token found in email to ${inviteeEmail}`);
   }

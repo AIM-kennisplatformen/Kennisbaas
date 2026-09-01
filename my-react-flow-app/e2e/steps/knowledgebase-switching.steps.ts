@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page, type Route } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
 import type { WorkspaceEntry } from '../support/test-workspace';
 import {
@@ -21,6 +21,7 @@ type SameKnowledgebaseSwitchState = {
   nodeIds: Record<ProjectionTeam, string>;
   subsetValues: Record<ProjectionTeam, string>;
   schemaResponses: Array<{ teamId: string; assignedValues: string[] }>;
+  schemaRoute: { pattern: string; handler: (route: Route) => Promise<void> };
   roomName: string;
   preservationBeforeSwitch: PreservationSnapshot;
 };
@@ -424,7 +425,8 @@ Given(
     await workspaceFactory.replaceTeamSubsets(entryA.knowledgebase, entryB.team, [subsetValues.B]);
 
     const schemaResponses: SameKnowledgebaseSwitchState['schemaResponses'] = [];
-    await page.route('**/schema/knowledgebases/**/concept-types*', async (route) => {
+    const schemaPattern = '**/schema/knowledgebases/**/concept-types*';
+    const schemaHandler = async (route: Route) => {
       const response = await route.fetch();
       const payload = await response.json() as {
         graph_subset?: { assigned_values?: string[] };
@@ -437,7 +439,8 @@ Given(
         });
       }
       await route.fulfill({ response });
-    });
+    };
+    await page.route(schemaPattern, schemaHandler);
 
     await workspaceFactory.installEntry(page, entryA);
     graphPage.setWorkspace(entryA);
@@ -486,6 +489,7 @@ Given(
     }, subsetValues);
 
     await flushKnowledgebaseDocument(
+      page,
       HOCUSPOCUS_CONTROL_URL,
       entryA.knowledgebase.slug,
       resolveHocuspocusServiceToken(),
@@ -501,6 +505,7 @@ Given(
       nodeIds,
       subsetValues,
       schemaResponses,
+      schemaRoute: { pattern: schemaPattern, handler: schemaHandler },
       roomName: `kb-${entryA.knowledgebase.slug}`,
       preservationBeforeSwitch,
     };
@@ -547,7 +552,17 @@ Then(
 
 Then('the collaboration document and wiki state should be preserved', async ({ page, scenarioKey }) => {
   const state = requireSameKnowledgebaseState(scenarioKey);
-  await expect.poll(() => capturePreservationSnapshot(page)).toEqual(state.preservationBeforeSwitch);
+  const activeTeamId = await page.evaluate(() => JSON.parse(
+    window.sessionStorage.getItem('kg.kb.currentEntry') || 'null',
+  )?.teamId ?? null);
+  const isFinalAssertion = activeTeamId === state.entries.A.team?.teamId;
+  try {
+    await expect.poll(() => capturePreservationSnapshot(page)).toEqual(state.preservationBeforeSwitch);
+  } finally {
+    if (isFinalAssertion) {
+      await page.unroute(state.schemaRoute.pattern, state.schemaRoute.handler);
+    }
+  }
 });
 
 Then('team B and its subset projection should be restored', async ({ graphPage, page, scenarioKey }) => {

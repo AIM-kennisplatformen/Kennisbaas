@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any
@@ -10,9 +11,9 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.config import Settings
-from app.routers import auth as auth_router
-from app.routers import graph_v2, knowledgebases, schema
+from app.routers import admin, auth as auth_router, graph_v2, knowledgebases, schema, teams
 from app.services import knowledgebase as knowledgebase_module
+from app.services import credential_tokens as credential_tokens_module
 from app.services.knowledgebase import (
     AssignedTeamRecord,
     KnowledgebaseError,
@@ -20,10 +21,26 @@ from app.services.knowledgebase import (
     KnowledgebaseRecord,
 )
 from app.services.typedb import TypeDBConfig
+from app.services.team_membership import (
+    InvitationNotActionableError,
+    InvitationNotFoundError,
+    InvitationRecord,
+    MemberRecord,
+    MembershipError,
+    PermissionDeniedError,
+    TeamNotFoundError,
+    TeamRecord,
+)
 from app.services.user_registry import UserRecord
 from app.utils import auth as auth_utils
 from app.utils import deps
 from app.utils.auth import normalize_team_slug
+
+def pytest_bdd_apply_tag(tag: str, function: Any) -> Any:
+    if tag in {"api_bdd", "migrated_api", "integration"}:
+        return getattr(pytest.mark, tag)(function)
+    return True
+
 
 
 class FakeUserRegistry:
@@ -42,6 +59,8 @@ class FakeUserRegistry:
             email: f"hashed:{password}" for email, password in self.passwords.items()
         }
         self.reset_count = 0
+        self.credential_tokens: dict[str, dict[str, object]] = {}
+        self.next_user_id = 1
 
     def get_user_by_id(self, user_id: str) -> UserRecord | None:
         return self.users.get(user_id)
@@ -49,6 +68,25 @@ class FakeUserRegistry:
     def get_user_by_email(self, email: str) -> UserRecord | None:
         normalized = email.strip().lower()
         return next((user for user in self.users.values() if user.email == normalized), None)
+    def create_user(
+        self,
+        email: str,
+        password: str,
+        name: str,
+        is_admin: bool = False,
+    ) -> UserRecord:
+        from app.services.user_registry import DuplicateEmailError
+
+        normalized = email.strip().lower()
+        if self.get_user_by_email(normalized) is not None:
+            raise DuplicateEmailError(f"A user with email '{normalized}' already exists.")
+        user = UserRecord(f"created-{self.next_user_id}", normalized, name.strip(), is_admin)
+        self.next_user_id += 1
+        self.users[user.user_id] = user
+        self.passwords[user.email] = password
+        self.password_hashes[user.email] = f"hashed:{password}"
+        return user
+
 
     def list_users(self) -> list[UserRecord]:
         return list(self.users.values())
@@ -69,6 +107,45 @@ class FakeUserRegistry:
         if user is None:
             raise LookupError(email)
         self.set_password(user.user_id, new_password)
+        return user
+
+    def store_credential_token(
+        self,
+        digest: str,
+        subject_email: str,
+        purpose: str,
+        expires_at_epoch: int,
+    ) -> None:
+        self.credential_tokens[digest] = {
+            "subject_email": subject_email,
+            "purpose": purpose,
+            "expires_at_epoch": expires_at_epoch,
+            "consumed": False,
+        }
+
+    def consume_credential_token(
+        self,
+        digest: str,
+        subject_email: str,
+        purpose: str,
+        expires_at_epoch: int,
+        new_password: str,
+    ) -> UserRecord:
+        from app.services.user_registry import CredentialTokenInvalidError, CredentialTokenUsedError
+
+        token = self.credential_tokens.get(digest)
+        if (
+            token is None
+            or token["subject_email"] != subject_email
+            or token["purpose"] != purpose
+            or token["expires_at_epoch"] != expires_at_epoch
+            or expires_at_epoch <= int(time.time())
+        ):
+            raise CredentialTokenInvalidError()
+        if token["consumed"]:
+            raise CredentialTokenUsedError()
+        user = self.set_password_for_email(subject_email, new_password)
+        token["consumed"] = True
         return user
 
     def reset_to_bootstrap_admin(self) -> None:
@@ -158,6 +235,9 @@ class FakeKnowledgebaseService:
         return next(
             (kb for kb in self.knowledgebases.values() if kb.slug == normalized), None
         )
+
+    def unload_kb_rooms_for_team(self, team_id: str) -> None:
+        self.unloaded_rooms.append(team_id)
 
     def eligible_teams_for_user_in_kb(
         self, user_id: str, kb_id: str
@@ -314,6 +394,40 @@ class FakeGraphService:
     def has_any_concept(self) -> bool:
         self.events.append("has-any-concept")
         return self.has_data
+class FakeEmailService:
+    def __init__(self) -> None:
+        self.messages: list[dict[str, str]] = []
+
+    def send_password_reset(self, recipient: str, token: str) -> None:
+        self.messages.append({"kind": "reset", "recipient": recipient, "token": token})
+
+    def send_invite(self, recipient: str, token: str, *, inviter_name: str) -> None:
+        self.messages.append({
+            "kind": "invite",
+            "recipient": recipient,
+            "token": token,
+            "inviter_name": inviter_name,
+        })
+
+    def send_team_invite(
+        self,
+        recipient: str,
+        token: str,
+        decline_token: str,
+        *,
+        team_name: str,
+        inviter_name: str,
+    ) -> None:
+        self.messages.append({
+            "kind": "team_invite",
+            "recipient": recipient,
+            "token": token,
+            "decline_token": decline_token,
+            "team_name": team_name,
+            "inviter_name": inviter_name,
+        })
+
+
 
 
 class FakeTeamRegistry:
@@ -327,9 +441,161 @@ class FakeTeamRegistry:
 class FakeTeamMembershipService:
     def __init__(self) -> None:
         self.mark_stale_count = 0
+        self.teams: dict[str, TeamRecord] = {}
+        self.members: dict[str, dict[str, bool]] = {}
+        self.invitations: dict[str, InvitationRecord] = {}
+        self.next_team_id = 1
+        self.next_invitation_id = 1
 
     def mark_registry_stale(self) -> None:
         self.mark_stale_count += 1
+
+    def create_team(self, name: str, creator_user_id: str) -> TeamRecord:
+        team = TeamRecord(f"team-{self.next_team_id}", name.strip())
+        self.next_team_id += 1
+        self.teams[team.team_id] = team
+        self.members[team.team_id] = {creator_user_id: True}
+        return team
+
+    def list_teams(self) -> list[TeamRecord]:
+        return list(self.teams.values())
+
+    def list_teams_for_user(self, user_id: str) -> list[TeamRecord]:
+        return [team for team in self.teams.values() if user_id in self.members[team.team_id]]
+
+    def _require_team(self, team_id: str) -> TeamRecord:
+        team = self.teams.get(team_id)
+        if team is None:
+            raise TeamNotFoundError(f"Team '{team_id}' was not found.")
+        return team
+
+    def _authorized(self, team_id: str, actor_user_id: str, actor_is_admin: bool) -> bool:
+        return actor_is_admin or actor_user_id in self.members.get(team_id, {})
+
+    def get_team_authorized(self, team_id: str, actor_user_id: str, actor_is_admin: bool) -> TeamRecord:
+        team = self._require_team(team_id)
+        if not self._authorized(team_id, actor_user_id, actor_is_admin):
+            raise PermissionDeniedError("Not permitted.")
+        return team
+
+    def rename_team_authorized(
+        self, team_id: str, name: str, actor_user_id: str, actor_is_admin: bool
+    ) -> TeamRecord:
+        team = self._require_team(team_id)
+        if not actor_is_admin and not self.members[team_id].get(actor_user_id, False):
+            raise PermissionDeniedError("Not permitted.")
+        renamed = TeamRecord(team_id, name.strip())
+        self.teams[team_id] = renamed
+        return renamed
+
+    def delete_team_authorized(self, team_id: str, actor_user_id: str, actor_is_admin: bool) -> None:
+        self._require_team(team_id)
+        if not actor_is_admin and not self.members[team_id].get(actor_user_id, False):
+            raise PermissionDeniedError("Not permitted.")
+        del self.teams[team_id]
+        self.members.pop(team_id, None)
+        self.invitations = {
+            key: invitation
+            for key, invitation in self.invitations.items()
+            if invitation.team_id != team_id
+        }
+
+    def list_members_authorized(
+        self, team_id: str, actor_user_id: str, actor_is_admin: bool
+    ) -> list[MemberRecord]:
+        self.get_team_authorized(team_id, actor_user_id, actor_is_admin)
+        return [MemberRecord(user_id, owner) for user_id, owner in self.members[team_id].items()]
+
+    def add_member(self, team_id: str, user_id: str, is_owner: bool = False) -> MemberRecord:
+        self._require_team(team_id)
+        self.members[team_id][user_id] = is_owner
+        return MemberRecord(user_id, is_owner)
+
+    def remove_member_authorized(
+        self, team_id: str, user_id: str, actor_user_id: str, actor_is_admin: bool
+    ) -> None:
+        self.get_team_authorized(team_id, actor_user_id, actor_is_admin)
+        if not actor_is_admin and not self.members[team_id].get(actor_user_id, False):
+            raise PermissionDeniedError("Not permitted.")
+        self.members[team_id].pop(user_id, None)
+
+    def set_owner_authorized(
+        self,
+        team_id: str,
+        user_id: str,
+        is_owner: bool,
+        actor_user_id: str,
+        actor_is_admin: bool,
+    ) -> MemberRecord:
+        self.get_team_authorized(team_id, actor_user_id, actor_is_admin)
+        if not actor_is_admin and not self.members[team_id].get(actor_user_id, False):
+            raise PermissionDeniedError("Not permitted.")
+        if user_id not in self.members[team_id]:
+            raise MembershipError(f"User '{user_id}' is not a member.")
+        self.members[team_id][user_id] = is_owner
+        return MemberRecord(user_id, is_owner)
+
+    def create_invitation_authorized(
+        self, team_id: str, email: str, inviter_user_id: str, inviter_is_admin: bool
+    ) -> tuple[InvitationRecord, TeamRecord]:
+        team = self.get_team_authorized(team_id, inviter_user_id, inviter_is_admin)
+        invitation = InvitationRecord(
+            f"invitation-{self.next_invitation_id}",
+            team_id,
+            email.strip().lower(),
+            "pending",
+            inviter_user_id,
+            int(time.time()) + 3600,
+        )
+        self.next_invitation_id += 1
+        self.invitations[invitation.invitation_id] = invitation
+        return invitation, team
+
+    def list_invitations_authorized(
+        self, team_id: str, actor_user_id: str, actor_is_admin: bool
+    ) -> list[InvitationRecord]:
+        self.get_team_authorized(team_id, actor_user_id, actor_is_admin)
+        return [item for item in self.invitations.values() if item.team_id == team_id]
+
+    def get_invitation(self, invitation_id: str) -> InvitationRecord | None:
+        return self.invitations.get(invitation_id)
+
+    def _set_invitation_status(self, invitation_id: str, status: str) -> InvitationRecord:
+        invitation = self.invitations.get(invitation_id)
+        if invitation is None:
+            raise InvitationNotFoundError(f"Invitation '{invitation_id}' was not found.")
+        if invitation.status != "pending":
+            raise InvitationNotActionableError("Invitation is no longer actionable.")
+        updated = InvitationRecord(
+            invitation.invitation_id,
+            invitation.team_id,
+            invitation.email,
+            status,
+            invitation.invited_by_user_id,
+            invitation.expires_at_epoch,
+        )
+        self.invitations[invitation_id] = updated
+        return updated
+
+    def accept_invitation(self, invitation_id: str, user_id: str) -> MemberRecord:
+        invitation = self._set_invitation_status(invitation_id, "accepted")
+        self.members[invitation.team_id][user_id] = False
+        return MemberRecord(user_id, False)
+
+    def decline_invitation(self, invitation_id: str) -> InvitationRecord:
+        return self._set_invitation_status(invitation_id, "declined")
+
+    def revoke_invitation_authorized(
+        self, invitation_id: str, actor_user_id: str, actor_is_admin: bool
+    ) -> InvitationRecord:
+        invitation = self.invitations.get(invitation_id)
+        if invitation is None:
+            raise InvitationNotFoundError(f"Invitation '{invitation_id}' was not found.")
+        self.get_team_authorized(invitation.team_id, actor_user_id, actor_is_admin)
+        return self._set_invitation_status(invitation_id, "revoked")
+
+    def expire_invitation(self, invitation_id: str) -> InvitationRecord:
+        return self._set_invitation_status(invitation_id, "expired")
 
 
 class FakeGraphSubsetService:
@@ -366,6 +632,7 @@ class BackendState:
     typedb: FakeTypeDBService
     team_registry: FakeTeamRegistry
     team_memberships: FakeTeamMembershipService
+    email: FakeEmailService
 
 
 def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
@@ -384,8 +651,9 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
     fake_team_registry = FakeTeamRegistry()
     fake_team_memberships = FakeTeamMembershipService()
     fake_graph_subsets = FakeGraphSubsetService()
+    fake_email = FakeEmailService()
 
-    for module in (auth_router, auth_utils, deps, knowledgebases, knowledgebase_module):
+    for module in (auth_router, auth_utils, deps, knowledgebases, knowledgebase_module, teams):
         monkeypatch.setattr(module, "get_settings", lambda: settings)
 
     monkeypatch.setattr(deps, "user_registry_service", fake_users)
@@ -393,23 +661,31 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
     monkeypatch.setattr(auth_router, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(auth_router, "typedb_service", fake_typedb)
     monkeypatch.setattr(auth_router, "team_membership_service", fake_team_memberships)
+    monkeypatch.setattr(auth_router, "email_service", fake_email)
+    monkeypatch.setattr(credential_tokens_module, "user_registry_service", fake_users)
+    monkeypatch.setattr(admin, "user_registry_service", fake_users)
+    monkeypatch.setattr(admin, "email_service", fake_email)
+    monkeypatch.setattr(teams, "user_registry_service", fake_users)
+    monkeypatch.setattr(teams, "team_membership_service", fake_team_memberships)
+    monkeypatch.setattr(teams, "knowledgebase_service", fake_knowledgebases)
+    monkeypatch.setattr(teams, "email_service", fake_email)
 
     monkeypatch.setattr(graph_v2, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(graph_v2, "typedb_service", fake_typedb)
     monkeypatch.setattr(graph_v2, "Database", FakeDatabase)
     monkeypatch.setattr(graph_v2, "register_schema", lambda _db, _schema: None)
     monkeypatch.setattr(graph_v2, "GraphService", lambda _db, _schema: fake_graph)
-
     monkeypatch.setattr(knowledgebases, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(knowledgebases, "typedb_service", fake_typedb)
     monkeypatch.setattr(knowledgebases, "team_registry_service", fake_team_registry)
     monkeypatch.setattr(knowledgebases, "graph_subset_service", fake_graph_subsets)
-
     monkeypatch.setattr(schema, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(schema, "graph_subset_service", fake_graph_subsets)
 
     app = FastAPI()
     app.include_router(auth_router.router, prefix="/auth", tags=["auth"])
+    app.include_router(admin.router, prefix="/admin", tags=["admin"])
+    app.include_router(teams.router, prefix="/registry/teams", tags=["teams"])
     app.include_router(
         knowledgebases.router,
         prefix="/registry/knowledgebases",
@@ -426,6 +702,7 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
         typedb=fake_typedb,
         team_registry=fake_team_registry,
         team_memberships=fake_team_memberships,
+        email=fake_email,
     )
 
 

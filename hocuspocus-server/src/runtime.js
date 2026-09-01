@@ -147,6 +147,7 @@ export function createRuntime({
     isReady: () => ready,
     serviceToken,
     backendClient,
+    persistDocumentSnapshot: syncExtension.persistDocumentSnapshot,
     verifyToken,
     fetchTemplates,
     waitForStoreQuiescence: (documentName) => storeTracker.waitForQuiescence(documentName),

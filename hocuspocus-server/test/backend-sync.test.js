@@ -7,6 +7,7 @@ import {
   createTypeDBSyncExtension,
   createStoreTracker,
   graphFingerprint,
+  populateYDocFromGraph,
 } from '../src/extensions/typedb-sync.js';
 
 function jsonResponse(body, status = 200) {
@@ -139,6 +140,36 @@ test('TypeDB extension hydrates graph and projects only changed wiki roots', asy
   document.destroy();
 });
 
+test('Yjs population normalizes legacy records before exposing exact IDs', () => {
+  const document = new Y.Doc();
+  const legacyConcepts = [{
+    concept_uuid: 'legacy-concept',
+    type_name: 'person',
+    label: 'Legacy concept',
+  }];
+  const legacyArrows = [{
+    arrow_uuid: 'legacy-arrow',
+    source_concept_uuid: 'legacy-concept',
+    target_concept_uuid: 'other-concept',
+  }];
+  assert.equal(Object.hasOwn(legacyConcepts[0], 'is_unplaced'), false);
+  assert.equal(Object.hasOwn(legacyArrows[0], 'flipped_direction'), false);
+
+  populateYDocFromGraph(document, legacyConcepts, legacyArrows);
+
+  const entities = [...document.getMap('entities').entries()];
+  const arrows = [...document.getMap('edges').entries()];
+  assert.equal(entities.length, 1);
+  assert.equal(arrows.length, 1);
+  assert.equal(entities[0][0], 'legacy-concept');
+  assert.equal(entities[0][1].is_unplaced, false);
+  assert.equal(arrows[0][0], 'legacy-arrow');
+  assert.equal(arrows[0][1].source_concept_uuid, 'legacy-concept');
+  assert.equal(arrows[0][1].target_concept_uuid, 'other-concept');
+  assert.equal(arrows[0][1].flipped_direction, false);
+  document.destroy();
+});
+
 test('TypeDB extension serializes overlapping stores per document', async () => {
   const document = new Y.Doc();
   document.__lastPersistedGraphFingerprint = graphFingerprint({ concepts: [], arrows: [] });
@@ -196,10 +227,35 @@ test('TypeDB extension retries a graph after a persistence error', async () => {
   };
   const extension = createTypeDBSyncExtension({ backendClient });
 
-  await extension.onStoreDocument({ document, documentName: 'kb-music' });
+  await assert.rejects(
+    extension.onStoreDocument({ document, documentName: 'kb-music' }),
+    /temporary failure/,
+  );
   assert.equal(document.__lastPersistedGraphFingerprint, emptyFingerprint);
   await extension.onStoreDocument({ document, documentName: 'kb-music' });
   assert.equal(attempts, 2);
   assert.notEqual(document.__lastPersistedGraphFingerprint, emptyFingerprint);
+  document.destroy();
+});
+
+test('TypeDB extension rejects a store when wiki persistence fails', async () => {
+  const document = new Y.Doc();
+  document.__lastPersistedGraphFingerprint = graphFingerprint({ concepts: [], arrows: [] });
+  document.__dirtyWikiRootVersions = new Map([['one', 1]]);
+  document.getMap('wikis').set('one', 'registered');
+  markdownToYDoc('# Changed wiki', document, 'wiki-root-one');
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() { return { concepts: [], arrows: [] }; },
+    async persistGraph() {},
+    async persistWiki() { throw new Error('wiki persistence failed'); },
+  };
+  const extension = createTypeDBSyncExtension({ backendClient });
+
+  await assert.rejects(
+    extension.onStoreDocument({ document, documentName: 'kb-music' }),
+    /wiki persistence failed/,
+  );
+  assert.equal(document.__dirtyWikiRootVersions.get('one'), 1);
   document.destroy();
 });

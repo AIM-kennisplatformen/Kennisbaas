@@ -1,4 +1,4 @@
-import { expect, request as playwrightRequest, type Page } from '@playwright/test';
+import { expect, request as playwrightRequest, type Page, type Route } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
@@ -18,7 +18,15 @@ export { BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD };
 export const USER_TOKEN_STORAGE_KEY = 'kg.auth.userToken';
 
 const notedUserTokens = new WeakMap<Page, string>();
-const releaseDevUsersResponses = new WeakMap<Page, () => void>();
+const loginResponses = new WeakMap<Page, { status: number; errorCode: string | null }>();
+const releaseDevUsersResponses = new WeakMap<
+  Page,
+  {
+    release: () => void;
+    handler: (route: Route) => Promise<void>;
+    pendingRequests: Promise<void>[];
+  }
+>();
 
 async function backendRequest() {
   return playwrightRequest.newContext();
@@ -68,19 +76,30 @@ export async function submitLoginForm(page: Page, email: string, password: strin
   await expect(page.getByTestId('login-screen')).toBeVisible({ timeout: 15000 });
   await page.getByTestId('login-email-input').fill(email);
   await page.getByTestId('login-password-input').fill(password);
+  const responsePromise = page.waitForResponse((response) => (
+    new URL(response.url()).pathname === '/auth/login' && response.request().method() === 'POST'
+  ));
   await page.getByTestId('login-submit-button').click();
+  const response = await responsePromise;
+  loginResponses.set(page, {
+    status: response.status(),
+    errorCode: response.headers()['x-auth-error-code'] ?? null,
+  });
 }
 
 // ── Givens ──────────────────────────────────────────────────────
 
 
 Given('the development user list is delayed', async ({ page }) => {
-  const { promise: responseGate, resolve: releaseResponse } = Promise.withResolvers<void>();
-  releaseDevUsersResponses.set(page, releaseResponse);
-  await page.route('**/auth/dev-users', async (route) => {
-    await responseGate;
-    await route.continue();
-  });
+  const { promise: responseGate, resolve: release } = Promise.withResolvers<void>();
+  const pendingRequests: Promise<void>[] = [];
+  const handler = async (route: Route) => {
+    const request = responseGate.then(() => route.continue());
+    pendingRequests.push(request);
+    await request;
+  };
+  releaseDevUsersResponses.set(page, { release, handler, pendingRequests });
+  await page.route('**/auth/dev-users', handler);
 });
 
 When('the user opens the login page', async ({ page }) => {
@@ -88,7 +107,12 @@ When('the user opens the login page', async ({ page }) => {
 });
 
 When('the development user list finishes loading', async ({ page }) => {
-  releaseDevUsersResponses.get(page)?.();
+  const installedRoute = releaseDevUsersResponses.get(page);
+  if (!installedRoute) throw new Error('No delayed development-user route is installed.');
+  installedRoute.release();
+  await Promise.all(installedRoute.pendingRequests);
+  await page.unroute('**/auth/dev-users', installedRoute.handler);
+  releaseDevUsersResponses.delete(page);
 });
 
 When('the user opens a protected page', async ({ page }) => {
@@ -100,14 +124,36 @@ Given('the user is viewing protected destination {string}', async ({ page }, des
   await expect(page).toHaveURL(new RegExp(destination.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'));
 });
 
-When('the active user session expires', async ({ page }) => {
-  await page.evaluate(() => {
-    window.localStorage.removeItem('kg.auth.userToken');
-    window.dispatchEvent(new Event('kg:user-session-change'));
-    window.dispatchEvent(new CustomEvent('kg:user-session-expired', {
-      detail: { destination: window.location.pathname + window.location.search },
-    }));
+When('the active user session expires', async ({ page, workspaceFactory }) => {
+  const admin = await workspaceFactory.getAdminAccount();
+  const reset = await page.request.post(`${BACKEND_URL}/auth/test-reset`, {
+    headers: { Authorization: `Bearer ${admin.token}` },
   });
+  expect(reset.status()).toBe(200);
+  const renewedAdmin = await page.request.post(`${BACKEND_URL}/auth/login`, {
+    data: { email: BOOTSTRAP_ADMIN_EMAIL, password: BOOTSTRAP_ADMIN_PASSWORD },
+  });
+  expect(renewedAdmin.status()).toBe(200);
+  const renewedAdminToken = ((await renewedAdmin.json()) as { token: string }).token;
+  const recreated = await page.request.post(`${BACKEND_URL}/admin/users`, {
+    headers: { Authorization: `Bearer ${renewedAdminToken}` },
+    data: {
+      email: 'member@example.com',
+      name: 'Mona Member',
+      password: 'Sup3rSecret!',
+      is_admin: false,
+    },
+  });
+  expect(recreated.status()).toBe(201);
+  const responsePromise = page.waitForResponse((response) => (
+    new URL(response.url()).pathname === '/auth/me' && response.status() === 401
+  ));
+  await page.evaluate(async () => {
+    // Browser-context import is required: the page must execute its own production client instance.
+    const { authedFetch } = await import('/src/utils/apiClient.js');
+    await authedFetch('/auth/me');
+  });
+  await responsePromise;
   await expect(page.getByTestId('session-expired-dialog')).toBeVisible();
 });
 
@@ -256,9 +302,11 @@ Then('the protected destination {string} should be restored', async ({ page }, d
 });
 
 Then('the login screen should show an inline error', async ({ page }) => {
+  const response = loginResponses.get(page);
+  expect(response).toEqual({ status: 401, errorCode: 'INVALID_CREDENTIALS' });
   const error = page.getByTestId('login-error-message');
   await expect(error).toBeVisible();
-  await expect(error).not.toHaveText('');
+  await expect(error).toHaveText('Invalid email or password');
 });
 
 Then('local storage should contain a user auth token', async ({ page }) => {
@@ -277,7 +325,24 @@ Then('the user auth token should identify {string}', async ({ page }, email: str
   expect(token).toBeTruthy();
   const claims = decodeJwt(token as string);
   expect(String(claims?.email).toLowerCase()).toBe(email.toLowerCase());
+  expect(typeof claims?.sub).toBe('string');
+  expect(claims?.is_admin).toBe(false);
+  expect(Number(claims?.exp)).toBeGreaterThan(Math.floor(Date.now() / 1000));
 });
+
+Then(
+  'the authenticated {string} response should identify {string}',
+  async ({ page }, path: string, email: string) => {
+    const token = await getUserToken(page);
+    expect(token).toBeTruthy();
+    const response = await page.request.get(`${BACKEND_URL}${path}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(response.status()).toBe(200);
+    const body = await response.json() as { email?: string };
+    expect(body.email?.toLowerCase()).toBe(email.toLowerCase());
+  },
+);
 
 Then('local storage should still contain the same user auth token', async ({ page }) => {
   const expected = notedUserTokens.get(page);
@@ -322,24 +387,6 @@ Then(
   },
 );
 
-Then(
-  'the authenticated {string} response should identify {string}',
-  async ({ page }, path: string, email: string) => {
-    const token = await getUserToken(page);
-    if (!token) throw new Error('No account token is available for the authenticated request.');
-    const request = await backendRequest();
-    try {
-      const response = await request.get(`${BACKEND_URL}${path}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      expect(response.status()).toBe(200);
-      const body = (await response.json()) as { email?: string };
-      expect(body.email?.toLowerCase()).toBe(email.toLowerCase());
-    } finally {
-      await request.dispose();
-    }
-  },
-);
 
 
 Then(

@@ -65,6 +65,8 @@ services:
       # over Docker bind mounts on macOS/Windows. Force polling so restarts fire
       # reliably (the backend analog of the frontend's CHOKIDAR_USEPOLLING).
       WATCHFILES_FORCE_POLLING: "true"
+      E2E_STACK_FINGERPRINT: ${E2E_STACK_FINGERPRINT:-development}
+      E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}
       ALLOW_TEST_RESET: "true"
       # Local/dev only: enable the guarded passwordless dev-login endpoints
       # (GET /auth/dev-users, POST /auth/dev-login) that back the "log in as
@@ -84,11 +86,18 @@ services:
       mailpit:
         condition: service_started
 
+  hocuspocus:
+    environment:
+      E2E_STACK_FINGERPRINT: ${E2E_STACK_FINGERPRINT:-development}
+      E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}
+
   frontend:
     environment:
       VITE_HOCUSPOCUS_URL: ws://localhost:1234
       VITE_HOCUSPOCUS_STATUS_URL: http://localhost:1235
       VITE_BACKEND_URL: http://localhost:8000
+      E2E_STACK_FINGERPRINT: ${E2E_STACK_FINGERPRINT:-development}
+      E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}
       # Vite's file watcher misses host edits over some Docker bind mounts
       # (macOS/Windows). Polling makes HMR pick them up reliably.
       CHOKIDAR_USEPOLLING: "true"

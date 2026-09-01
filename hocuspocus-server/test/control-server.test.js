@@ -10,6 +10,7 @@ async function mountControl(t, overrides = {}) {
   const backendClient = overrides.backendClient ?? {
     async inspectStartup() { return { has_graph_data: true }; },
     async persistGraph() {},
+    async persistWiki() {},
   };
   const verifyToken = overrides.verifyToken ?? (async (token) => {
     if (token !== 'kb-token') {
@@ -22,6 +23,8 @@ async function mountControl(t, overrides = {}) {
     isReady: () => state.ready,
     serviceToken: 'service-token',
     backendClient,
+    persistDocumentSnapshot: overrides.persistDocumentSnapshot,
+    flushDeadlineMs: overrides.flushDeadlineMs,
     verifyToken,
     fetchTemplates: async () => new Map(),
     waitForStoreQuiescence: overrides.waitForStoreQuiescence,
@@ -45,10 +48,15 @@ async function mountControl(t, overrides = {}) {
   };
 }
 
-function servicePost(headers = {}) {
+function servicePost(headers = {}, body) {
   return {
     method: 'POST',
-    headers: { Authorization: 'Bearer service-token', ...headers },
+    headers: {
+      Authorization: 'Bearer service-token',
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...headers,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   };
 }
 
@@ -133,6 +141,7 @@ test('flush persists the loaded document and returns deterministic counts', asyn
       async persistGraph(kbSlug, graph) { persisted = { kbSlug, graph }; },
     },
   });
+  const expectedStateVector = Buffer.from(Y.encodeStateVector(document)).toString('base64');
 
   const response = await control.request('/flush/kb-music?waitFor=Alice', servicePost());
   assert.equal(response.status, 200);
@@ -140,7 +149,8 @@ test('flush persists the loaded document and returns deterministic counts', asyn
     status: 'ok',
     entities: 1,
     arrows: 1,
-    entityIds: 1,
+    wikis: 0,
+    state_vector: expectedStateVector,
   });
   assert.equal(persisted.kbSlug, 'music');
   assert.equal(persisted.graph.concepts[0].concept_uuid, 'concept-1');
@@ -160,6 +170,58 @@ test('flush maps persistence failures to 500', async (t) => {
   const response = await control.request('/flush/kb-music', servicePost());
   assert.equal(response.status, 500);
   assert.match((await response.json()).error, /store failed/);
+  document.destroy();
+});
+
+test('flush returns DOCUMENT_NOT_SYNCED when the expected vector never arrives', async (t) => {
+  const document = new Y.Doc();
+  const callerDocument = new Y.Doc();
+  callerDocument.getMap('entities').set('missing', { concept_uuid: 'missing' });
+  const expectedStateVector = Buffer.from(Y.encodeStateVector(callerDocument)).toString('base64');
+  const control = await mountControl(t, {
+    documents: new Map([['kb-music', document]]),
+    flushDeadlineMs: 30,
+  });
+
+  const response = await control.request(
+    '/flush/kb-music',
+    servicePost({}, { expected_state_vector: expectedStateVector }),
+  );
+
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).errorCode, 'DOCUMENT_NOT_SYNCED');
+  callerDocument.destroy();
+  document.destroy();
+});
+
+test('flush repeats persistence when the document changes during a snapshot', async (t) => {
+  const document = new Y.Doc();
+  document.getMap('entities').set('one', { concept_uuid: 'one', label: 'One' });
+  document.getArray('entityIds').push(['one']);
+  let calls = 0;
+  const control = await mountControl(t, {
+    documents: new Map([['kb-music', document]]),
+    persistDocumentSnapshot: async (_documentName, currentDocument) => {
+      calls += 1;
+      if (calls === 1) {
+        currentDocument.getMap('entities').set('two', { concept_uuid: 'two', label: 'Two' });
+        currentDocument.getArray('entityIds').push(['two']);
+      }
+      return {
+        entities: currentDocument.getMap('entities').size,
+        arrows: currentDocument.getMap('edges').size,
+        wikis: currentDocument.getMap('wikis').size,
+      };
+    },
+  });
+
+  const response = await control.request('/flush/kb-music', servicePost());
+  const payload = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(calls, 2);
+  assert.equal(payload.entities, 2);
+  assert.equal(payload.state_vector, Buffer.from(Y.encodeStateVector(document)).toString('base64'));
   document.destroy();
 });
 

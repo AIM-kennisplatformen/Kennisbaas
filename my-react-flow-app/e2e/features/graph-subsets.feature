@@ -7,10 +7,6 @@ Feature: Schema-defined graph subsets
   Background:
     Given I have a Demand knowledgebase with a team named "Subset researchers"
 
-  Scenario: Demand exposes domain as its multi-valued subset field
-    When I read the active knowledgebase schema
-    Then the schema subset field should be "domain"
-    And the subset field should allow multiple values
 
   Scenario: A single team subset is applied to new concepts
     Given the knowledgebase has subset values "DataOps" and "Responsible Data"
@@ -61,8 +57,7 @@ Feature: Schema-defined graph subsets
     And the filtered wiki link "Subset Link Target" should remain readable and disabled
     When I try to open the filtered wiki link "Subset Link Target"
     Then the filtered wiki link should offer no navigation or repair actions
-    And the detail panel should show "Subset Link Source"
-    And the URL should reference the node titled "Subset Link Source"
+    And the detail panel and URL should still reference subset source alias "Subset Link Source"
     When I move the concept "Subset Link Target" to subset "DataOps"
     Then the wiki link "Subset Link Target" should have status "healthy"
     And the wiki link edit popover should be closed

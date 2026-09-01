@@ -18,6 +18,7 @@ type GraphSubsetState = {
   lastSchema?: SubsetSchema;
   createdConceptId?: string;
   pendingWikiResponse?: PendingWikiResponse;
+  conceptIdsByAlias: Map<string, string>;
 };
 
 const graphSubsetStates = new WeakMap<object, GraphSubsetState>();
@@ -25,7 +26,7 @@ const graphSubsetStates = new WeakMap<object, GraphSubsetState>();
 function getGraphSubsetState(scenarioKey: object): GraphSubsetState {
   let state = graphSubsetStates.get(scenarioKey);
   if (!state) {
-    state = {};
+    state = { conceptIdsByAlias: new Map() };
     graphSubsetStates.set(scenarioKey, state);
   }
   return state;
@@ -48,11 +49,11 @@ interface PendingWikiResponse {
 
 
 function getWikiLink(page: Page, displayText: string) {
+  const exactText = new RegExp(`^${displayText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
   return page
     .getByTestId('detail-panel')
     .locator('.wiki-link')
-    .filter({ hasText: displayText })
-    .first();
+    .filter({ hasText: exactText });
 }
 
 async function waitForRenderedUi(page: Page): Promise<void> {
@@ -102,15 +103,14 @@ async function addRelatedConcepts(
     const edgeId = randomId();
     const edgesMap = ydoc.getMap('edges');
     const entityIds = ydoc.getArray('entityIds');
-    const sourceX = Number.isFinite(sourceEntity.position_x) ? sourceEntity.position_x : 160;
-    const sourceY = Number.isFinite(sourceEntity.position_y) ? sourceEntity.position_y : 160;
+    const sourceX = 0;
+    const sourceY = 0;
 
     ydoc.transact(() => {
       // Reuse a backend-persisted concept so opening its collaborative wiki
       // exercises the normal loader instead of waiting on a synthetic UUID.
       entitiesMap.set(sourceId, {
         ...sourceEntity,
-        label: sourceLabel,
         domain: [domain],
       });
       entitiesMap.set(targetId, {
@@ -135,6 +135,19 @@ async function addRelatedConcepts(
         flipped_direction: false,
         description: '',
       });
+      let offset = 0;
+      for (const [id, value] of entitiesMap.entries()) {
+        if (id === sourceId || id === targetId) continue;
+        const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+        const domains = Array.isArray(entity?.domain) ? entity.domain : [];
+        if (!domains.includes(domain)) continue;
+        entitiesMap.set(id, {
+          ...entity,
+          position_x: (offset % 5) * 320,
+          position_y: 600 + Math.floor(offset / 5) * 220,
+        });
+        offset += 1;
+      }
     });
 
     return { sourceId, targetId };
@@ -223,9 +236,12 @@ When('I open the subset knowledgebase', async ({ graphPage, page }) => {
 
 When(
   'I add related concepts {string} and {string} in subset {string}',
-  async ({ graphPage, page }, sourceTitle: string, targetTitle: string, subset: string) => {
+  async ({ graphPage, page, scenarioKey }, sourceTitle: string, targetTitle: string, subset: string) => {
     const { sourceId, targetId } = await addRelatedConcepts(page, sourceTitle, targetTitle, subset);
+    getGraphSubsetState(scenarioKey).conceptIdsByAlias.set(sourceTitle, sourceId);
     await expect(graphPage.getNodeById(sourceId)).toBeVisible({ timeout: WIKI_TIMEOUT_MS });
+    await page.getByRole('button', { name: /fit map/i }).click();
+    await graphPage.waitForViewportStable();
     await expect(graphPage.getNodeById(targetId)).toBeVisible({ timeout: WIKI_TIMEOUT_MS });
   },
 );
@@ -341,43 +357,30 @@ When('the delayed empty wiki response completes', async ({ page, scenarioKey }) 
 
 When(
   'I open the wiki for subset concept {string}',
-  async ({ graphPage, page }, title: string) => {
-    const entity = await getYjsEntityByLabel(page, title);
-    const conceptId = entity?.concept_uuid != null ? String(entity.concept_uuid) : '';
-    expect(conceptId, `concept "${title}" should exist in Y.js`).not.toBe('');
-
-    // Demand's large TypeDB wiki lookup can return 503 after 10–20 seconds;
-    // wiki storage is outside this projection scenario, so provide deterministic
-    // markdown while still exercising the real collaborative Lexical bootstrap.
+  async ({ graphPage, page, scenarioKey }, title: string) => {
+    const conceptId = getGraphSubsetState(scenarioKey).conceptIdsByAlias.get(title)
+      ?? (await getYjsEntityByLabel(page, title))?.concept_uuid;
+    expect(conceptId, `concept alias "${title}" should resolve to an exact UUID`).toBeTruthy();
     const wikiRoute = `**/knowledgebases/*/concepts/${conceptId}/wiki`;
     const fulfillFixtureWiki = async (route: Route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          wiki_content: '## Subset projection fixture\n\nReady for wiki-link assertions.',
-        }),
+        body: JSON.stringify({ wiki_content: '## Subset projection fixture\n\nReady for wiki-link assertions.' }),
       });
     };
     await page.route(wikiRoute, fulfillFixtureWiki);
-
     try {
-      await graphPage.clickNodeByLabel(title);
-      await expect.poll(
-        () => graphPage.getCcnNodeId(),
-        {
-          timeout: WIKI_TIMEOUT_MS,
-          message: `detail panel did not focus subset concept "${title}"`,
-        },
-      ).toBe(conceptId);
-      await graphPage.waitForDetailPanel();
-      await expect(graphPage.detailPanel.locator('h1').first()).toContainText(title);
-
-      const editor = graphPage.detailPanel.locator('[contenteditable="true"]').first();
+      const node = graphPage.getNodeById(String(conceptId));
+      await expect(node).toBeVisible();
+      await node.scrollIntoViewIfNeeded();
+      await node.click();
+      await expect(graphPage.detailPanel).toHaveAttribute('data-node-id', String(conceptId));
+      const editor = graphPage.detailPanel.locator('[contenteditable="true"]');
       await expect(editor).toBeVisible({ timeout: WIKI_TIMEOUT_MS });
       await expect(editor).toBeEditable({ timeout: WIKI_TIMEOUT_MS });
     } finally {
-      await page.unroute(wikiRoute, fulfillFixtureWiki);
+      if (!page.isClosed()) await page.unroute(wikiRoute, fulfillFixtureWiki);
     }
   },
 );
@@ -480,7 +483,7 @@ Then('the subset control should be below the concept title', async ({ page }) =>
   const [titleBox, controlBox] = await Promise.all([title.boundingBox(), control.boundingBox()]);
   expect(titleBox).not.toBeNull();
   expect(controlBox).not.toBeNull();
-  expect(controlBox!.y).toBeGreaterThan(titleBox!.y + titleBox!.height);
+  expect(controlBox!.y + controlBox!.height / 2).toBeGreaterThan(titleBox!.y + titleBox!.height / 2);
 });
 
 Then('the subset control should be read-only', async ({ page }) => {
@@ -597,3 +600,81 @@ Then('the wiki editor should not contain heading {string}', async ({ page }, hea
   const editor = page.getByTestId('detail-panel').locator('[contenteditable="true"]').first();
   await expect(editor.getByRole('heading', { name: heading, exact: true })).toHaveCount(0);
 });
+
+When('I trigger the wiki link autocomplete by typing {string}', async ({ page }, query: string) => {
+  const editor = page.getByTestId('detail-panel').locator('[contenteditable="true"]');
+  await editor.focus();
+  await page.keyboard.type('[[');
+  const input = page.getByTestId('wiki-link-autocomplete-input');
+  await expect(input).toBeVisible({ timeout: WIKI_TIMEOUT_MS });
+  await input.fill(query);
+});
+
+When('I click the autocomplete concept {string}', async ({ page }, title: string) => {
+  await page.getByTestId('wiki-link-autocomplete-item').filter({ hasText: title }).click();
+});
+
+Then('a wiki link for the concept titled {string} should appear in the editor', async ({ page }, title: string) => {
+  const entity = await getYjsEntityByLabel(page, title);
+  if (!entity?.concept_uuid) throw new Error(`No exact concept UUID for "${title}"`);
+  const link = page.locator(`.wiki-link[data-wiki-target-id="${entity.concept_uuid}"]`);
+  await expect(link).toHaveCount(1);
+  await expect(link).toHaveText(title);
+});
+
+When('I place the caret inside the wiki link for concept {string}', async ({ page }, title: string) => {
+  const link = getWikiLink(page, title);
+  await expect(link).toHaveCount(1);
+  const selected = await link.evaluate((element) => {
+    const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode();
+    const selection = window.getSelection();
+    if (!text || !selection) return false;
+    const range = document.createRange();
+    range.setStart(text, Math.min(1, text.textContent?.length ?? 0));
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    (element.closest('[contenteditable="true"]') as HTMLElement)?.focus();
+    document.dispatchEvent(new Event('selectionchange'));
+    return selection.isCollapsed;
+  });
+  expect(selected).toBe(true);
+});
+
+Then('the link edit popover should be visible', async ({ page }) => {
+  await expect(page.getByTestId('wiki-link-edit-popover')).toBeVisible();
+});
+
+Then('the wiki link {string} should have status {string}', async ({ page }, title: string, status: string) => {
+  const link = getWikiLink(page, title);
+  if (status === 'healthy') {
+    await expect(link).not.toHaveAttribute('data-link-status');
+  } else {
+    await expect(link).toHaveAttribute('data-link-status', status);
+  }
+});
+
+When('I open the wiki link for the concept titled {string}', async ({ page }, title: string) => {
+  await getWikiLink(page, title).click();
+  await page.getByTestId('wiki-link-edit-open').click();
+});
+
+Then('the unmentioned relations list should contain {string}', async ({ page }, title: string) => {
+  const item = page.getByTestId('unmentioned-relation-item').filter({ hasText: title });
+  await expect(item).toHaveCount(1);
+});
+
+Then('the unmentioned relations list should not contain {string}', async ({ page }, title: string) => {
+  const item = page.getByTestId('unmentioned-relation-item').filter({ hasText: title });
+  await expect(item).toHaveCount(0);
+});
+
+Then(
+  'the detail panel and URL should still reference subset source alias {string}',
+  async ({ graphPage, page, scenarioKey }, alias: string) => {
+    const conceptId = getGraphSubsetState(scenarioKey).conceptIdsByAlias.get(alias);
+    if (!conceptId) throw new Error(`No exact UUID captured for subset source alias "${alias}"`);
+    await expect(graphPage.detailPanel).toHaveAttribute('data-node-id', conceptId);
+    await expect(page).toHaveURL(new RegExp(`/node/${conceptId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+  },
+);

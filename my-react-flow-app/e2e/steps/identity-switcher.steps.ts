@@ -43,9 +43,14 @@ Given('the graph is visible', async ({ page }) => {
 
 const MY_ACCESS_PATTERN = '**/registry/knowledgebases/my-access';
 
-// Per-page gate so "held until released" can be set up once per scenario and
-// released explicitly by a later step.
-const heldAccessGates = new WeakMap<Page, () => void>();
+type InstalledRoute = {
+  handler: (route: Route) => Promise<void>;
+  release?: () => void;
+  pendingRequests?: Promise<void>[];
+};
+
+const heldAccessRoutes = new WeakMap<Page, InstalledRoute>();
+const failedAccessRoutes = new WeakMap<Page, InstalledRoute>();
 
 function slugify(name: string): string {
   return name
@@ -176,20 +181,25 @@ Given('the next knowledgebase access response is held until released', async ({ 
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  heldAccessGates.set(page, release);
-  await page.route(MY_ACCESS_PATTERN, async (route) => {
-    await gate;
-    await fulfillFromRealBackend(route);
-  });
+  const pendingRequests: Promise<void>[] = [];
+  const handler = async (route: Route) => {
+    const request = gate.then(() => fulfillFromRealBackend(route));
+    pendingRequests.push(request);
+    await request;
+  };
+  heldAccessRoutes.set(page, { release, handler, pendingRequests });
+  await page.route(MY_ACCESS_PATTERN, handler);
 });
 
 When('I release the held knowledgebase access response', async ({ page }) => {
-  const release = heldAccessGates.get(page);
-  if (!release) {
+  const installedRoute = heldAccessRoutes.get(page);
+  if (!installedRoute?.release) {
     throw new Error('No held knowledgebase access response to release; call the Given step first.');
   }
-  release();
-  heldAccessGates.delete(page);
+  installedRoute.release();
+  await Promise.all(installedRoute.pendingRequests ?? []);
+  await page.unroute(MY_ACCESS_PATTERN, installedRoute.handler);
+  heldAccessRoutes.delete(page);
 });
 
 Given('the next knowledgebase access response will fail with a server error', async ({ page }) => {
@@ -197,13 +207,15 @@ Given('the next knowledgebase access response will fail with a server error', as
   // switcher's fetch effect (mount → cleanup → remount), so a single request
   // is not a reliable unit here. The route is removed right after the
   // assertion below, so it cannot bleed into later steps in the scenario.
-  await page.route(MY_ACCESS_PATTERN, async (route) => {
+  const handler = async (route: Route) => {
     await route.fulfill({
       status: 500,
       contentType: 'application/json',
       body: JSON.stringify({ detail: 'Injected refresh failure for BDD test' }),
     });
-  });
+  };
+  failedAccessRoutes.set(page, { handler });
+  await page.route(MY_ACCESS_PATTERN, handler);
 });
 
 Then('the switcher should show a loading state', async ({ page }) => {
@@ -219,9 +231,15 @@ Then('the switcher should show cached knowledgebases immediately', async ({ page
 });
 
 Then('the switcher should show a non-blocking refresh error', async ({ page }) => {
-  await expect(page.getByTestId('identity-switch-refresh-error')).toBeVisible();
-  // The cached list must remain visible/usable alongside the error notice.
-  await expect(page.getByTestId('identity-switch-list')).toBeVisible();
+  const installedRoute = failedAccessRoutes.get(page);
+  if (!installedRoute) throw new Error('No injected access failure route is installed.');
+  try {
+    await expect(page.getByTestId('identity-switch-refresh-error')).toBeVisible();
+    await expect(page.getByTestId('identity-switch-list')).toBeVisible();
+  } finally {
+    await page.unroute(MY_ACCESS_PATTERN, installedRoute.handler);
+    failedAccessRoutes.delete(page);
+  }
 });
 
 Then('the switcher should list the current knowledgebase', async ({ page, graphPage }) => {
