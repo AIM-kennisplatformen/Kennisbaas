@@ -60,6 +60,10 @@ export function GraphWorkspace({
   initialSelectedIds = [],
   confirmDeletes = false,
   schemaContext = null,
+  // Opt-in: the drawer is fixed-position chrome that shifts everything rendered
+  // after it, which moves the detail-panel wrapper over the graph pane. Only the
+  // scenarios that assert on the todo list should pay for that.
+  realTodoDrawer = false,
 }) {
   const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
   const [entitiesState, setEntitiesState] = useState(initialEntities);
@@ -336,7 +340,7 @@ export function GraphWorkspace({
             selectedCount={selectedIds.size}
             onDeselectAll={() => { setSelectedIds(new Set()); setMenuState(null); }}
           />
-          <TodoDrawer onSelectNode={NOOP} />
+          {realTodoDrawer && <TodoDrawer onSelectNode={NOOP} />}
           <TypeSelectorMenu
             open={tsmOpen}
             anchorPosition={{ x: 500, y: 300 }}
