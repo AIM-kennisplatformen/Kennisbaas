@@ -140,6 +140,20 @@ If the frontend cannot connect to Hocuspocus:
 2. Check for Y.js state: `window.ydoc.getMap('entities').toJSON()`
 3. Verify both clients show the same data
 
+### `Stale client state merged into knowledgebase` in the logs
+
+Every room load hydrates the Y.Doc from TypeDB and therefore mints new Y.js ids.
+A browser that kept its Y.Doc across a disconnect (auto-reconnect, token
+refresh, manual reconnect) and re-syncs after the room was unloaded pushes the
+previous load's items back, which doubles every entity and wiki root. The
+server detects this through a duplicate concept uuid in `entityIds`, refuses to
+persist the document, and closes all connections of the room with code `4205`
+and reason `STALE_DOCUMENT`. The frontend recognises that reason and remounts
+the room with a fresh Y.Doc, after which the room reloads cleanly from TypeDB.
+The log line is expected whenever the last client of a room reconnects after a
+disconnect (laptop sleep, proxy timeout, server restart); seeing it in a tight
+loop for the same room is worth investigating.
+
 ### Docker Issues
 
 ```bash

@@ -43,3 +43,16 @@ Feature: Real-time Collaboration
     And "Bob" renames node "Luna Rivers" to "Luna Reconnect Test" through the graph UI
     And "Alice" reconnects
     Then "Alice" should see node "Luna Rivers" with title "Luna Reconnect Test" within 5 seconds
+
+  @connection @multi-user
+  Scenario: The last user reconnects after the room was unloaded without duplicating the graph
+    # With nobody else connected the server unloads the room on disconnect and reloads it
+    # from TypeDB with fresh Y.js ids. The browser still holds the old document; syncing
+    # it back used to double every entity and wiki article and persist the doubled text.
+    Given "Bob" closes their browser tab
+    And "Alice" is connected to Y.js room "kb-music"
+    And "Alice" remembers the size of the shared document
+    When "Alice" loses connection briefly
+    And "Alice" reconnects
+    Then "Alice" should see the shared document at its remembered size within 15 seconds
+    And "Alice" should see node "Luna Rivers" in the graph within 5 seconds

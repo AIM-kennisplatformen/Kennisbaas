@@ -24,6 +24,7 @@ const DEFAULT_MEMORY_EVENTS = new Set([
   'store:wiki-root:start',
   'store:wiki-root:complete',
   'store:wiki:complete',
+  'stale-merge:detected',
 ]);
 
 export function redactRequestHeaders(headers = {}) {

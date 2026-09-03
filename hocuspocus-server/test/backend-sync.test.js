@@ -140,6 +140,62 @@ test('TypeDB extension hydrates graph and projects only changed wiki roots', asy
   document.destroy();
 });
 
+test('TypeDB extension refuses a stale client merge and resets its connections instead of persisting duplicates', async () => {
+  const graph = {
+    concepts: [
+      { concept_uuid: 'concept-1', type_name: 'person', label: 'Alice', wiki_content: '# Alice bio' },
+      { concept_uuid: 'concept-2', type_name: 'person', label: 'Bob', wiki_content: '# Bob bio' },
+    ],
+    arrows: [],
+  };
+  const persistedWikis = [];
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() { return graph; },
+    async persistGraph() {},
+    async persistWiki(_kbSlug, wikis) { persistedWikis.push(...wikis); },
+  };
+  const errors = [];
+  const extension = createTypeDBSyncExtension({
+    backendClient,
+    logError: (message) => errors.push(message),
+  });
+
+  // Session 1: the room is loaded, a client syncs it, then the room is unloaded.
+  const firstLoad = new Y.Doc();
+  await extension.onLoadDocument({ document: firstLoad, documentName: 'kb-music' });
+  const staleClientState = Y.encodeStateAsUpdate(firstLoad);
+  firstLoad.destroy();
+
+  // Session 2: the room is hydrated again from TypeDB (new Y.js ids) and the same
+  // client reconnects, pushing the state it still holds from session 1.
+  const closed = [];
+  const document = new Y.Doc();
+  document.getConnections = () => [{ close: (event) => closed.push(event) }];
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+  assert.equal(document.getArray('entityIds').length, 2);
+
+  Y.applyUpdate(document, staleClientState, 'connection');
+  await nextTurn();
+
+  assert.equal(document.getArray('entityIds').length, 4, 'the merge itself duplicates the index');
+  assert.equal(document.__staleMergeDetected, true);
+  assert.equal(document.__discardOnDestroy, true);
+  assert.deepEqual(closed, [{ code: 4205, reason: 'STALE_DOCUMENT' }]);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /stale client state/i);
+  assert.match(errors[0], /kb-music|"music"/);
+
+  // Neither the dirty tracker nor a subsequent store may write the doubled wikis back.
+  assert.equal(document.__dirtyWikiRootVersions.size, 0);
+  await extension.onStoreDocument({ document, documentName: 'kb-music' });
+  assert.equal(persistedWikis.length, 0);
+
+  // The has_wiki projection must not queue a rescan of hundreds of doubled roots either.
+  assert.equal(document.__wikiProjectionManager._pendingRootNames.size, 0);
+  document.destroy();
+});
+
 test('Yjs population normalizes legacy records before exposing exact IDs', () => {
   const document = new Y.Doc();
   const legacyConcepts = [{

@@ -28,6 +28,97 @@ function getTopLevelTypeName(document, changedType) {
   return null;
 }
 
+const HYDRATE_ORIGIN = 'typedb:hydrate';
+const STALE_MERGE_META_KEY = 'typedb:staleMerge';
+
+/**
+ * WebSocket close event sent to every client of a room whose document has been
+ * polluted by a stale client state (see {@link installStaleMergeGuard}).
+ * 4205 is Hocuspocus' "Reset Connection": the server asks the client to drop
+ * its view of the document and start over. The frontend recognises the reason.
+ */
+export const STALE_DOCUMENT_CLOSE_EVENT = Object.freeze({ code: 4205, reason: 'STALE_DOCUMENT' });
+
+/**
+ * Transactions that must not be treated as user edits: backend hydration and a
+ * detected stale-client merge (which is about to be discarded).
+ */
+function isIgnoredTransaction(transaction) {
+  return transaction.origin === HYDRATE_ORIGIN
+    || transaction.meta.get(STALE_MERGE_META_KEY) === true;
+}
+
+function hasDuplicateEntityIds(entityIdsArray) {
+  const ids = entityIdsArray.toArray();
+  return new Set(ids).size !== ids.length;
+}
+
+function defaultCloseConnections(document, event) {
+  for (const connection of document.getConnections?.() ?? []) {
+    try {
+      connection.close(event);
+    } catch (error) {
+      console.error(`[TypeDB Sync] Failed to close a connection: ${error.message}`);
+    }
+  }
+}
+
+/**
+ * Detect a stale client state being merged into a freshly loaded room.
+ *
+ * Every room load hydrates the Y.Doc from TypeDB and therefore mints new Y.js
+ * item ids. A client that kept its Y.Doc across a disconnect (auto-reconnect,
+ * token refresh, manual reconnect) pushes the previous load's items back on
+ * sync. Y.js keeps both: the entity index and every wiki root are doubled, and
+ * without this guard the doubled markdown would be written back to TypeDB and
+ * compound on the next reconnect until the server runs out of memory.
+ *
+ * The one reliable fingerprint of such a merge is a duplicate concept uuid in
+ * `entityIds`: uuids are unique, so no legitimate edit can produce one. When it
+ * appears, the transaction is flagged for the other observers (nothing is
+ * marked dirty, nothing is rescanned), the document is marked as discarded so
+ * no store persists it, and all clients are asked to reset their document so
+ * the room reloads clean from TypeDB.
+ */
+function installStaleMergeGuard(document, { kbSlug, closeConnections, logError, onDetected } = {}) {
+  if (document.__staleMergeGuardInstalled) {
+    return;
+  }
+  document.__staleMergeGuardInstalled = true;
+  const entityIdsArray = document.getArray('entityIds');
+
+  const onAfterTransaction = (transaction) => {
+    if (
+      transaction.origin === HYDRATE_ORIGIN
+      || document.__staleMergeDetected === true
+      || !transaction.changed.has(entityIdsArray)
+      || !hasDuplicateEntityIds(entityIdsArray)
+    ) {
+      return;
+    }
+
+    transaction.meta.set(STALE_MERGE_META_KEY, true);
+    document.__staleMergeDetected = true;
+    document.__discardOnDestroy = true;
+
+    const connections = document.getConnections?.() ?? [];
+    logError(
+      `[TypeDB Sync] Stale client state merged into knowledgebase "${kbSlug}": `
+      + `entity index has ${entityIdsArray.length} entries for ${document.getMap('entities').size} entities. `
+      + `Discarding this document and resetting ${connections.length} connection(s) so clients reload it.`,
+    );
+    onDetected?.({ entityIndexLength: entityIdsArray.length, connections: connections.length });
+
+    // Leave the current sync message handler before tearing the sockets down.
+    setImmediate(() => closeConnections(document, STALE_DOCUMENT_CLOSE_EVENT));
+  };
+
+  document.on('afterTransaction', onAfterTransaction);
+  document.on('destroy', () => {
+    document.off('afterTransaction', onAfterTransaction);
+  });
+}
+
 /**
  * Track only user-originated wiki-root mutations. Backend hydration populates
  * hundreds of roots when a large room opens; those writes already came from
@@ -42,7 +133,7 @@ function trackDirtyWikiRoots(document) {
   document.__dirtyWikiRootVersions = versions;
 
   const onAfterTransaction = (transaction) => {
-    if (transaction.origin === 'typedb:hydrate') {
+    if (isIgnoredTransaction(transaction)) {
       return;
     }
 
@@ -330,7 +421,7 @@ async function hydrateWikiRoots(document, kbSlug, concepts) {
         );
       }
     }
-  }, 'typedb:hydrate');
+  }, HYDRATE_ORIGIN);
 
   console.log(
     `[TypeDB Sync] Hydrated ${wikis.length} wiki roots for knowledgebase "${kbSlug}"`,
@@ -508,7 +599,7 @@ class WikiProjectionManager {
   attach(document) {
     this._document = document;
     this._transactionHandler = (transaction) => {
-      if (transaction.origin === 'typedb:hydrate') {
+      if (isIgnoredTransaction(transaction)) {
         return;
       }
 
@@ -642,6 +733,8 @@ export function createTypeDBSyncExtension({
   onAfterStore,
   storeTracker,
   onMemorySnapshot,
+  closeConnections = defaultCloseConnections,
+  logError = console.error,
 } = {}) {
   if (!backendClient) {
     throw new Error('backendClient is required');
@@ -688,6 +781,18 @@ export function createTypeDBSyncExtension({
       }
 
       document.__lastPersistedGraphFingerprint = graphFingerprint(extractGraphFromYDoc(document));
+      // Must observe transactions before the dirty tracker and the projection
+      // manager so that a detected stale merge is flagged before they run.
+      installStaleMergeGuard(document, {
+        kbSlug,
+        closeConnections,
+        logError,
+        onDetected: (details) => onMemorySnapshot?.('stale-merge:detected', {
+          documentName,
+          document,
+          ...details,
+        }),
+      });
       trackDirtyWikiRoots(document);
 
       if (!document.__wikiProjectionManager) {

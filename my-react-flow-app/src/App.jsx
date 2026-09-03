@@ -2842,6 +2842,12 @@ function KnowledgebaseRoom() {
   const [renewedToken, setRenewedToken] = useState(null);
   const [renewalFailed, setRenewalFailed] = useState(false);
   const [activeEntry, setActiveEntry] = useState(() => getCurrentEntry(slug));
+  // Bumped when the server rejects our Y.Doc as stale (STALE_DOCUMENT close). It is part
+  // of the YjsInitializer key, so the whole room remounts and syncs into a fresh document.
+  const [documentGeneration, setDocumentGeneration] = useState(0);
+  const handleStaleDocument = useCallback(() => {
+    setDocumentGeneration((generation) => generation + 1);
+  }, []);
   const authSession = renewedToken
     ? { ...initialAuthSession, token: renewedToken }
     : initialAuthSession;
@@ -2954,11 +2960,12 @@ function KnowledgebaseRoom() {
 
   return (
     <YjsInitializer
-      key={slug}
+      key={`${slug}:${documentGeneration}`}
       teamSlug={slug}
       token={authSession.token}
       userName={authSession.username}
       onAuthFailure={handleAuthFailure}
+      onStaleDocument={handleStaleDocument}
     >
       <ReactFlowProvider>
         <FlowContent
@@ -3382,7 +3389,14 @@ function CollaborationStartupScreen({ startupState, error, onRetry }) {
  * @param {string} props.teamSlug - Team identifier for Y.js room (default: 'default')
  * @param {React.ReactNode} props.children
  */
-function YjsInitializer({ teamSlug = 'default', token = null, userName = '', onAuthFailure, children }) {
+function YjsInitializer({
+  teamSlug = 'default',
+  token = null,
+  userName = '',
+  onAuthFailure,
+  onStaleDocument,
+  children,
+}) {
   const assignedColorRef = useRef(null);
   const hasSeededInitialWikisRef = useRef(false);
 
@@ -3402,7 +3416,7 @@ function YjsInitializer({ teamSlug = 'default', token = null, userName = '', onA
     reconnect,
     disconnect,
     serverUrl,
-  } = useYjsProvider({ teamSlug, token });
+  } = useYjsProvider({ teamSlug, token, onStaleDocument });
 
   // Create the binding between Y.js and Jotai atoms
   const yjsBinding = useGraphYjsBinding(ydoc);
