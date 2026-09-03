@@ -43,6 +43,7 @@ class KnowledgebaseResponse(BaseModel):
     name: str
     slug: str
     schema_name: str
+    is_published: bool = False
 
 
 class CreateKnowledgebaseRequest(BaseModel):
@@ -52,6 +53,10 @@ class CreateKnowledgebaseRequest(BaseModel):
 
 class RenameKnowledgebaseRequest(BaseModel):
     name: str
+
+
+class PublicationRequest(BaseModel):
+    is_published: bool
 
 
 class AssignedTeamResponse(BaseModel):
@@ -175,6 +180,27 @@ async def rename_knowledgebase(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
         ) from exc
+    return KnowledgebaseResponse(**record.to_public_dict())
+
+
+@router.put("/{kb_id}/publication", response_model=KnowledgebaseResponse)
+async def set_knowledgebase_publication(
+    kb_id: str,
+    body: PublicationRequest,
+    _admin: UserRecord = Depends(require_admin),
+) -> KnowledgebaseResponse:
+    """Publish or withdraw a whole knowledgebase for the public site (#109).
+
+    Admin-only: publishing puts the knowledgebase on the open internet, and #85
+    has not yet settled whether anyone else should be able to.
+    """
+
+    try:
+        record = await run_in_threadpool(
+            knowledgebase_service.set_publication, kb_id, body.is_published
+        )
+    except KnowledgebaseNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return KnowledgebaseResponse(**record.to_public_dict())
 
 

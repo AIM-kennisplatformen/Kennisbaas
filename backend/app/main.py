@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 
-from app.routers import graph_v2
+from app.routers import graph_v2, public
 from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
 from app.routers.knowledgebases import router as knowledgebases_router
@@ -115,3 +115,4 @@ app.include_router(
 )
 app.include_router(schema_router)
 app.include_router(graph_v2.router, tags=["graph-v2"])
+app.include_router(public.router, tags=["public-site"])

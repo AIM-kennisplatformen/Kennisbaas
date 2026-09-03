@@ -116,6 +116,16 @@ class KnowledgebaseSchemaName(String):
     """Domain schema (e.g. ``music``, ``culinary``) applied to the KB's graph DB."""
 
 
+class KnowledgebaseIsPublished(Boolean):
+    """Whether this knowledgebase is served to anonymous visitors (#109).
+
+    The public site reads nothing that is not flagged here, so the flag is the
+    single gate between team-scoped content and the open internet. It defaults
+    to false and a record written before the flag existed reads as false, so a
+    knowledgebase is only ever public because somebody said so.
+    """
+
+
 class AssignmentId(String):
     """UUIDv7 canonical identity for a team↔knowledgebase assignment relation."""
 
@@ -241,6 +251,7 @@ class Knowledgebase(Entity):
     name: KnowledgebaseName
     slug: KnowledgebaseSlug = Flag(Unique)
     schema_name: KnowledgebaseSchemaName
+    is_published: KnowledgebaseIsPublished = KnowledgebaseIsPublished(False)
 
 
 class GraphSubsetValue(Entity):
