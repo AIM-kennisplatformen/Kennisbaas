@@ -2456,6 +2456,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         flipped_direction: false,
         description: '',
       },
+      { registerWiki: true },
     );
 
     // Open the TSM (creation mode) so the user can refine the concept's type.

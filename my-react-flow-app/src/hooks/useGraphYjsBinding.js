@@ -8,6 +8,7 @@ import {
   relationshipsAtom
 } from '../store/knowledgeGraphAtoms';
 import { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
+import { createEntityAndEdgeTransaction } from '../yjs/graphTransactions';
 export { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
 
 
@@ -421,19 +422,12 @@ export function useGraphYjsBinding(ydoc) {
   }, [edgesMap]);
 
   /**
-   * Atomically create a new entity AND a new edge in a single Y.js transaction.
-   * Used by story 010 (drop-on-empty-canvas) so both appear together for collaborators.
+   * Atomically create a new entity and edge. Wiki-created concepts may also
+   * register their empty collaborative root in the same Y.js transaction.
    */
-  const createEntityAndEdge = useCallback((entityData, edgeData) => {
+  const createEntityAndEdge = useCallback((entityData, edgeData, options) => {
     if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
-    ydoc.transact(() => {
-      const conceptUuid = String(entityData.concept_uuid);
-      entitiesMap.set(conceptUuid, normalizeEntityRecord(conceptUuid, entityData));
-      entityIdsArray.push([conceptUuid]);
-
-      const arrowUuid = String(edgeData.arrow_uuid);
-      edgesMap.set(arrowUuid, normalizeEdgeRecord(arrowUuid, edgeData));
-    });
+    createEntityAndEdgeTransaction(ydoc, entityData, edgeData, options);
   }, [ydoc, entitiesMap, entityIdsArray, edgesMap]);
 
   /**

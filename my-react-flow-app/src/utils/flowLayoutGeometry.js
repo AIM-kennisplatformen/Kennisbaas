@@ -214,13 +214,13 @@ export function getNodeCenter(nodePosition) {
   };
 }
 
-// Flow-space offsets for placing a related node in each quadrant of a source
-// node. Preferred order: SE → SW → NE → NW (per the Phase 4 placement rule).
+// Flow-space offsets for placing a wiki-created related node in each quadrant.
+// Preferred order: SE → SW → NE → NW, 160px from the source per story 024.
 export const RELATED_NODE_PLACEMENT_OFFSETS = [
-  { quadrant: 'SE', dx: 220, dy: 140 },
-  { quadrant: 'SW', dx: -220, dy: 140 },
-  { quadrant: 'NE', dx: 220, dy: -140 },
-  { quadrant: 'NW', dx: -220, dy: -140 },
+  { quadrant: 'SE', dx: 160, dy: 160 },
+  { quadrant: 'SW', dx: -160, dy: 160 },
+  { quadrant: 'NE', dx: 160, dy: -160 },
+  { quadrant: 'NW', dx: -160, dy: -160 },
 ];
 
 /**

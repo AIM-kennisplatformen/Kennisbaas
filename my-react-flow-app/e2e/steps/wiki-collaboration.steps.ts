@@ -403,6 +403,22 @@ When('{string} types {string} in the wiki editor', async ({ userSessions }, user
   await appendToWikiEditor(session.page, text);
 });
 
+When(
+  '{string} creates wiki concept {string} with type {string}',
+  async ({ userSessions }, userName: string, label: string, typeName: string) => {
+    const page = getSession(userSessions, userName).page;
+    const editor = await waitForWikiEditor(page);
+    await editor.focus();
+    await page.keyboard.type('[[');
+    const autocomplete = page.getByTestId('wiki-link-autocomplete-input');
+    await expect(autocomplete).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
+    await autocomplete.fill(label);
+    await page.getByTestId('wiki-link-autocomplete-create').click();
+    await expect(page.getByTestId('type-selector-menu')).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
+    await page.getByTestId(`tsm-type-${typeName}`).click();
+  },
+);
+
 When('{string} places the caret in the wiki editor', async ({ userSessions }, userName: string) => {
   const session = getSession(userSessions, userName);
   await setCaretPosition(session.page, 'start');
@@ -506,6 +522,74 @@ Then('{string} should see {string} in the wiki editor within {int} seconds', asy
   const session = getSession(userSessions, userName);
   await waitForEditorText(session.page, text, seconds * 1000);
 });
+
+Then(
+  '{string} should see wiki-created concept {string} with its edge and wiki link within {int} seconds',
+  async ({ userSessions }, userName: string, label: string, seconds: number) => {
+    const page = getSession(userSessions, userName).page;
+    await expect.poll(
+      async () => page.evaluate((expectedLabel) => {
+        // @ts-expect-error - window.ydoc is exposed by the app for collaboration diagnostics.
+        const ydoc = window.ydoc;
+        if (!ydoc) return null;
+
+        const entities = ydoc.getMap('entities');
+        const edges = ydoc.getMap('edges');
+        let sourceId = '';
+        let targetId = '';
+        let targetEntity: Record<string, unknown> | null = null;
+
+        for (const [entityId, value] of entities.entries()) {
+          const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+          if (entity?.label === 'Luna Rivers') sourceId = String(entityId);
+          if (entity?.label === expectedLabel) {
+            targetId = String(entityId);
+            targetEntity = entity as Record<string, unknown>;
+          }
+        }
+
+        let matchingEdge: Record<string, unknown> | null = null;
+        for (const value of edges.values()) {
+          const edge = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+          if (
+            String(edge?.source_concept_uuid ?? '') === sourceId
+            && String(edge?.target_concept_uuid ?? '') === targetId
+          ) {
+            matchingEdge = edge as Record<string, unknown>;
+            break;
+          }
+        }
+
+        const node = targetId
+          ? document.querySelector(`.react-flow__node[data-id="${targetId}"] [data-unplaced="true"]`)
+          : null;
+        const link = targetId
+          ? document.querySelector(`[data-testid="detail-panel"] .wiki-link[data-wiki-target-id="${targetId}"]`)
+          : null;
+
+        return {
+          label: targetEntity?.label ?? null,
+          typeName: targetEntity?.type_name ?? null,
+          isUnplaced: targetEntity?.is_unplaced === true,
+          edgeLabel: matchingEdge?.label_forward ?? null,
+          renderedUnplacedNode: node !== null,
+          linkText: link?.textContent?.trim() ?? null,
+        };
+      }, label),
+      {
+        timeout: seconds * 1000,
+        intervals: [100, 200, 400, 800],
+      },
+    ).toEqual({
+      label,
+      typeName: 'genre',
+      isUnplaced: true,
+      edgeLabel: '????',
+      renderedUnplacedNode: true,
+      linkText: label,
+    });
+  },
+);
 
 Then('{string} should not see {string} in the wiki editor', async ({ userSessions }, userName: string, text: string) => {
   const session = getSession(userSessions, userName);

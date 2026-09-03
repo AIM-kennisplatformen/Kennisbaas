@@ -9,6 +9,8 @@ import { GraphContextMenu } from '@/components/GraphContextMenu';
 import { DetailPanel } from '@/components/DetailPanel';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
 import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog';
+import { TodoDrawer } from '@/components/TodoDrawer';
+import { TypeSelectorMenu } from '@/components/TypeSelectorMenu';
 import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
 import { YjsContext } from '@/contexts/YjsContext';
 import {
@@ -17,6 +19,9 @@ import {
   entityIdsAtom,
   relationshipsAtom,
 } from '@/store/knowledgeGraphAtoms';
+import { activeKnowledgebaseContextAtom } from '@/store/schemaAtom';
+import { getRelatedNodePlacement } from '@/utils/flowLayoutGeometry';
+import { createEntityAndEdgeTransaction } from '@/yjs/graphTransactions';
 
 const DEFAULT_ENTITIES = [
   { concept_uuid: 'entity-a', type_name: 'musician', label: 'Luna Rivers', has_wiki: true, position_x: 40, position_y: 60 },
@@ -54,6 +59,7 @@ export function GraphWorkspace({
   realDetailPanel = false,
   initialSelectedIds = [],
   confirmDeletes = false,
+  schemaContext = null,
 }) {
   const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
   const [entitiesState, setEntitiesState] = useState(initialEntities);
@@ -62,16 +68,19 @@ export function GraphWorkspace({
   const [menuState, setMenuState] = useState(null);
   const createdCountRef = useRef(0);
   const [deleteRequest, setDeleteRequest] = useState({ open: false, ids: [] });
+  const [tsmOpen, setTsmOpen] = useState(false);
+  const pendingWikiNodeRef = useRef(null);
   const [dontAskAgain, setDontAskAgain] = useState(false);
   const store = useMemo(() => {
     const nextStore = createStore();
     const ids = initialEntities.map((entity) => String(entity.concept_uuid));
     nextStore.set(entityIdsAtom, ids);
+    if (schemaContext) nextStore.set(activeKnowledgebaseContextAtom, schemaContext);
     for (const entity of initialEntities) nextStore.set(entityAtomFamily(String(entity.concept_uuid)), entity);
     nextStore.set(relationshipsAtom, initialEdges);
     nextStore.set(edgesDataAtom, initialEdges);
     return nextStore;
-  }, []);
+  }, [initialEdges, initialEntities, schemaContext]);
   const ydoc = useMemo(() => {
     const document = new Y.Doc();
     const entities = document.getMap('entities');
@@ -87,7 +96,7 @@ export function GraphWorkspace({
     document.getMap('wikis').set(primaryId, 'registered');
     document.getXmlElement(`wiki-root-${primaryId}`).setAttribute('seed-markdown', initialWiki);
     return document;
-  }, []);
+  }, [initialEdges, initialEntities, initialWiki]);
   const provider = useMemo(() => ({
     awareness: createAwareness(), document: ydoc, synced: true, on: NOOP, off: NOOP,
   }), [ydoc]);
@@ -176,17 +185,52 @@ export function GraphWorkspace({
   const createEntityFromWiki = ({ label }) => {
     createdCountRef.current += 1;
     const conceptUuid = `entity-created-${createdCountRef.current}`;
+    const edgeUuid = `edge-created-${createdCountRef.current}`;
+    const currentEntity = entitiesState.find((entity) => String(entity.concept_uuid) === selectedId);
+    const placement = getRelatedNodePlacement({
+      x: Number(currentEntity?.position_x ?? 0),
+      y: Number(currentEntity?.position_y ?? 0),
+    }, {
+      flowToScreen: ({ x, y }) => ({ x, y }),
+      visibleArea: { left: 0, top: 0, right: 1000, bottom: 650 },
+    });
     const entity = {
-      concept_uuid: conceptUuid, type_name: 'unidentified_flying_concept', label,
-      position_x: 180, position_y: 220, has_wiki: false, is_unplaced: true,
+      concept_uuid: conceptUuid,
+      type_name: 'unidentified_flying_concept',
+      label,
+      position_x: placement.x,
+      position_y: placement.y,
+      has_wiki: false,
+      is_unplaced: true,
     };
-    ydoc.getMap('entities').set(conceptUuid, entity);
-    ydoc.getArray('entityIds').push([conceptUuid]);
+    const edge = {
+      arrow_uuid: edgeUuid,
+      source_concept_uuid: selectedId,
+      target_concept_uuid: conceptUuid,
+      label_forward: '????',
+      label_backward: '',
+      type_name: 'generic_arrow',
+      flipped_direction: false,
+    };
+    createEntityAndEdgeTransaction(ydoc, entity, edge, { registerWiki: true });
     store.set(entityAtomFamily(conceptUuid), entity);
     store.set(entityIdsAtom, [...store.get(entityIdsAtom), conceptUuid]);
+    store.set(relationshipsAtom, [...store.get(relationshipsAtom), edge]);
+    store.set(edgesDataAtom, [...store.get(edgesDataAtom), edge]);
     setEntitiesState((current) => [...current, entity]);
-    const edge = addEdge({ targetId: conceptUuid });
-    return { conceptUuid, edgeUuid: edge?.arrow_uuid };
+    setEdgesState((current) => [...current, edge]);
+    pendingWikiNodeRef.current = conceptUuid;
+    setTimeout(() => setTsmOpen(true), 80);
+    return { conceptUuid, edgeUuid };
+  };
+
+  const selectWikiEntityType = (typeName) => {
+    const conceptUuid = pendingWikiNodeRef.current;
+    setTsmOpen(false);
+    pendingWikiNodeRef.current = null;
+    if (conceptUuid && typeName !== 'unidentified_flying_concept') {
+      yjs.updateEntityField(conceptUuid, 'type_name', typeName);
+    }
   };
 
   const nodes = entitiesState.map((entity) => ({
@@ -291,6 +335,14 @@ export function GraphWorkspace({
             }}
             selectedCount={selectedIds.size}
             onDeselectAll={() => { setSelectedIds(new Set()); setMenuState(null); }}
+          />
+          <TodoDrawer onSelectNode={NOOP} />
+          <TypeSelectorMenu
+            open={tsmOpen}
+            anchorPosition={{ x: 500, y: 300 }}
+            mode="creation"
+            currentTypeName="unidentified_flying_concept"
+            onSelect={selectWikiEntityType}
           />
           <div data-testid="component-detail-panel" data-node-id={selectedId ?? undefined}>
             {selectedId && realDetailPanel ? (

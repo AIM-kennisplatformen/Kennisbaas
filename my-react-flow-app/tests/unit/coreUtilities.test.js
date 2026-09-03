@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { getNodesFlowBounds, hasCompleteStoredLayout, worldToScreenPosition } from '../../src/utils/flowLayoutGeometry';
+import {
+  getNodesFlowBounds,
+  getRelatedNodePlacement,
+  hasCompleteStoredLayout,
+  worldToScreenPosition,
+} from '../../src/utils/flowLayoutGeometry';
 import { validateNode } from '../../src/utils/nodeValidation';
 import { calculateNodeDistances } from '../../src/utils/graphTraversal';
 import { fuzzyFilter, fuzzyMatchIndices } from '../../src/utils/fuzzyMatch';
@@ -20,6 +25,27 @@ describe('graph geometry and traversal', () => {
     ])).toEqual({ x: -10, y: 20, width: 120, height: 50 });
     expect(worldToScreenPosition({ x: 10, y: 20 }, { x: 5, y: -5, zoom: 2 }))
       .toEqual({ x: 25, y: 35 });
+  });
+
+  it('places new wiki concepts 160 pixels away using the first visible quadrant', () => {
+    const flowToScreen = ({ x, y }) => ({ x, y });
+
+    expect(getRelatedNodePlacement({ x: 400, y: 300 }, {
+      flowToScreen,
+      visibleArea: { left: 0, top: 0, right: 1000, bottom: 800 },
+    })).toEqual({ x: 560, y: 460, quadrant: 'SE' });
+    expect(getRelatedNodePlacement({ x: 700, y: 300 }, {
+      flowToScreen,
+      visibleArea: { left: 0, top: 0, right: 900, bottom: 800 },
+    })).toEqual({ x: 540, y: 460, quadrant: 'SW' });
+    expect(getRelatedNodePlacement({ x: 400, y: 600 }, {
+      flowToScreen,
+      visibleArea: { left: 0, top: 0, right: 1000, bottom: 750 },
+    })).toEqual({ x: 560, y: 440, quadrant: 'NE' });
+    expect(getRelatedNodePlacement({ x: 700, y: 600 }, {
+      flowToScreen,
+      visibleArea: { left: 0, top: 0, right: 900, bottom: 750 },
+    })).toEqual({ x: 540, y: 440, quadrant: 'NW' });
   });
 
   it('distinguishes partial, complete, single-node, and claimed layouts', () => {
