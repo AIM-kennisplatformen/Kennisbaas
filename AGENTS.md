@@ -128,6 +128,12 @@ reviewer:
 - Everything else (graph/wiki UI, tests, docs, tooling) is merged after an
   **automated review**, on the condition that the change's owning test lane passes.
 
+For a PR that changes what a user sees or clicks, that automated review includes
+a **story UX review** (`.claude/skills/story-ux-review/`): it walks the diff and
+the running app looking for what the story promised but nobody implemented —
+controls that do not match their label, half-finished CRUD, errors with no
+visible response, and stale state after someone else changed the same thing.
+
 Keep PRs single-purpose so a review costs minutes, and state in the description
 which category the PR falls into and why.
 
