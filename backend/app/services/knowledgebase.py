@@ -29,6 +29,7 @@ from app.models.registry_schema import (
     AssignmentId,
     Knowledgebase,
     KnowledgebaseId,
+    KnowledgebaseIsPublished,
     KnowledgebaseName,
     KnowledgebaseSchemaName,
     KnowledgebaseSlug,
@@ -65,6 +66,9 @@ class KnowledgebaseRecord:
     name: str
     slug: str
     schema_name: str
+    # Defaulted so every existing construction site keeps a knowledgebase
+    # private: publishing is something somebody has to ask for (#109).
+    is_published: bool = False
 
     def to_public_dict(self) -> dict[str, object]:
         return {
@@ -72,6 +76,7 @@ class KnowledgebaseRecord:
             "name": self.name,
             "slug": self.slug,
             "schema_name": self.schema_name,
+            "is_published": self.is_published,
         }
 
 
@@ -149,11 +154,17 @@ class KnowledgebaseService:
 
     @staticmethod
     def _record(kb: Knowledgebase) -> KnowledgebaseRecord:
+        # getattr rather than kb.is_published: a registry row written before the
+        # flag existed carries no such attribute, and reading that as published
+        # would put every pre-existing knowledgebase on the public site the
+        # moment this ships. Absent means private.
+        published = getattr(kb, "is_published", None)
         return KnowledgebaseRecord(
             kb_id=kb.kb_id.value,
             name=kb.name.value,
             slug=kb.slug.value,
             schema_name=kb.schema_name.value,
+            is_published=bool(getattr(published, "value", False)),
         )
 
     # ── Low-level fetch helpers ──────────────────────────────────
@@ -277,6 +288,46 @@ class KnowledgebaseService:
                 Knowledgebase.manager(db).update(kb)
                 refreshed = self._get_kb(db, kb_id)
                 return self._record(refreshed)  # type: ignore[arg-type]
+
+    def set_publication(self, kb_id: str, is_published: bool) -> KnowledgebaseRecord:
+        """Publish or withdraw a knowledgebase as a whole (#109, #85).
+
+        The publication unit is the knowledgebase, as decided in #85: a KB is
+        served to anonymous visitors or it is not, with nothing in between. The
+        remaining publication questions in #85 (versioning, snapshots, who
+        besides an admin may publish) are deliberately not answered here.
+        """
+
+        self.ensure_registry()
+        with self._lock:
+            with self._open() as db:
+                kb = self._get_kb(db, kb_id)
+                if kb is None:
+                    raise KnowledgebaseNotFoundError(
+                        f"Knowledgebase '{kb_id}' was not found."
+                    )
+                kb.is_published = KnowledgebaseIsPublished(bool(is_published))
+                Knowledgebase.manager(db).update(kb)
+                refreshed = self._get_kb(db, kb_id)
+                return self._record(refreshed)  # type: ignore[arg-type]
+
+    def get_published_kb_by_slug(self, slug: str) -> KnowledgebaseRecord | None:
+        """Look a knowledgebase up for the public site.
+
+        Deliberately returns None for a knowledgebase that exists but is not
+        published, so a caller cannot tell the two apart and the public routes
+        answer 404 either way.
+        """
+
+        record = self.get_kb_by_slug(slug)
+        if record is None or not record.is_published:
+            return None
+        return record
+
+    def list_published_kbs(self) -> list[KnowledgebaseRecord]:
+        """Every knowledgebase an anonymous visitor may open."""
+
+        return [kb for kb in self.list_kbs() if kb.is_published]
 
     def delete_kb(self, kb_id: str) -> None:
         """Delete a knowledgebase, drop its graph DB, evict its room (AC-1/AC-7)."""

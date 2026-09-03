@@ -11,7 +11,15 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.config import Settings
-from app.routers import admin, auth as auth_router, graph_v2, knowledgebases, schema, teams
+from app.routers import (
+    admin,
+    auth as auth_router,
+    graph_v2,
+    knowledgebases,
+    public,
+    schema,
+    teams,
+)
 from app.services import knowledgebase as knowledgebase_module
 from app.services import credential_tokens as credential_tokens_module
 from app.services.knowledgebase import (
@@ -298,10 +306,37 @@ class FakeKnowledgebaseService:
         if not clean_name:
             raise KnowledgebaseError("Knowledgebase name is required.")
         renamed = KnowledgebaseRecord(
-            record.kb_id, clean_name, record.slug, record.schema_name
+            record.kb_id,
+            clean_name,
+            record.slug,
+            record.schema_name,
+            record.is_published,
         )
         self.knowledgebases[kb_id] = renamed
         return renamed
+
+    def set_publication(self, kb_id: str, is_published: bool) -> KnowledgebaseRecord:
+        record = self.knowledgebases.get(kb_id)
+        if record is None:
+            raise KnowledgebaseNotFoundError(f"Knowledgebase '{kb_id}' was not found.")
+        updated = KnowledgebaseRecord(
+            record.kb_id,
+            record.name,
+            record.slug,
+            record.schema_name,
+            bool(is_published),
+        )
+        self.knowledgebases[kb_id] = updated
+        return updated
+
+    def get_published_kb_by_slug(self, slug: str) -> KnowledgebaseRecord | None:
+        record = self.get_kb_by_slug(slug)
+        if record is None or not record.is_published:
+            return None
+        return record
+
+    def list_published_kbs(self) -> list[KnowledgebaseRecord]:
+        return [kb for kb in self.knowledgebases.values() if kb.is_published]
 
     def delete_kb(self, kb_id: str) -> None:
         record = self.knowledgebases.get(kb_id)
@@ -599,12 +634,32 @@ class FakeTeamMembershipService:
 
 
 class FakeGraphSubsetService:
+    def __init__(self) -> None:
+        # Off by default so every existing test keeps the shape it asserted on;
+        # the public-site tests switch a domain axis on explicitly.
+        self.field_name: str | None = None
+        self.values: list[str] = []
+
     def team_context(self, kb_id: str, team_id: str | None) -> SimpleNamespace:
         return SimpleNamespace(
             assigned_values=(),
             to_public_dict=lambda: {
                 "field_name": None,
                 "values": [],
+                "assigned_values": [],
+            },
+        )
+
+    def list_values(self, kb_id: str) -> SimpleNamespace:
+        field_name = self.field_name
+        values = list(self.values)
+        return SimpleNamespace(
+            assigned_values=(),
+            to_public_dict=lambda: {
+                "field_name": field_name,
+                "values": [
+                    {"value_id": f"value-{value}", "value": value} for value in values
+                ],
                 "assigned_values": [],
             },
         )
@@ -629,6 +684,7 @@ class BackendState:
     users: FakeUserRegistry
     knowledgebases: FakeKnowledgebaseService
     graph: FakeGraphService
+    graph_subsets: FakeGraphSubsetService
     typedb: FakeTypeDBService
     team_registry: FakeTeamRegistry
     team_memberships: FakeTeamMembershipService
@@ -681,6 +737,11 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
     monkeypatch.setattr(knowledgebases, "graph_subset_service", fake_graph_subsets)
     monkeypatch.setattr(schema, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(schema, "graph_subset_service", fake_graph_subsets)
+    monkeypatch.setattr(public, "knowledgebase_service", fake_knowledgebases)
+    monkeypatch.setattr(public, "typedb_service", fake_typedb)
+    monkeypatch.setattr(public, "Database", FakeDatabase)
+    monkeypatch.setattr(public, "GraphService", lambda _db, _schema: fake_graph)
+    monkeypatch.setattr(public, "graph_subset_service", fake_graph_subsets)
 
     app = FastAPI()
     app.include_router(auth_router.router, prefix="/auth", tags=["auth"])
@@ -693,12 +754,14 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
     )
     app.include_router(schema.router)
     app.include_router(graph_v2.router, tags=["graph-v2"])
+    app.include_router(public.router, tags=["public-site"])
     return BackendState(
         app=app,
         settings=settings,
         users=fake_users,
         knowledgebases=fake_knowledgebases,
         graph=fake_graph,
+        graph_subsets=fake_graph_subsets,
         typedb=fake_typedb,
         team_registry=fake_team_registry,
         team_memberships=fake_team_memberships,
