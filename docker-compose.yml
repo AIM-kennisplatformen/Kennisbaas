@@ -38,7 +38,7 @@ services:
       - "1728:8000"
     volumes:
       - typedb-data:/opt/typedb-server-linux-arm64/server/data
-    restart: "no"
+    restart: "unless-stopped"
     healthcheck:
       test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/127.0.0.1/1729' || exit 1"]
       interval: 10s
@@ -63,7 +63,7 @@ services:
     depends_on:
       typedb:
         condition: service_healthy
-    restart: "no"
+    restart: "unless-stopped"
     healthcheck:
       test:
         [
@@ -94,7 +94,7 @@ services:
       MEMORY_LOG_DETAIL: ${MEMORY_LOG_DETAIL:-false}
       BACKEND_URL: http://backend:8000
       HOCUSPOCUS_SERVICE_TOKEN: ${HOCUSPOCUS_SERVICE_TOKEN:-dev-hocuspocus-service-token}
-    restart: "no"
+    restart: "unless-stopped"
     depends_on:
       backend:
         condition: service_healthy
@@ -122,7 +122,7 @@ services:
       VITE_HOCUSPOCUS_STATUS_URL: https://collab-status.kennisbaas.demopreview.nl
       VITE_BACKEND_URL: https://api.kennisbaas.demopreview.nl
     command: npm run dev -- --host 0.0.0.0 --port 5173
-    restart: "no"
+    restart: "unless-stopped"
     depends_on:
       backend:
         condition: service_healthy
