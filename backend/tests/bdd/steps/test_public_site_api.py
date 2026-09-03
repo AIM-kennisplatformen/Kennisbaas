@@ -127,7 +127,9 @@ def public_site_contract(
         )
 
         assert offered.status_code == 200
-        assert offered.json() == {"field_name": "domain", "values": ["jazz", "rock"]}
+        assert offered.json() == {
+            "name": "Music", "field_name": "domain", "values": ["jazz", "rock"],
+        }
         assert [c["concept_uuid"] for c in picked.json()["concepts"]] == ["c-jazz"]
 
     elif contract == "unpicked-domain-is-absent":
@@ -194,6 +196,17 @@ def public_site_contract(
         assert [c["concept_uuid"] for c in graph.json()["concepts"]] == ["c-done"]
         # Nor readable around the graph through its own route.
         assert wiki.status_code == 404
+
+    elif contract == "entry-names-the-knowledgebase":
+        _give_backing_database(backend_state)
+        _publish(api_client, music_id)
+        _with_domains(backend_state, "domain", ["jazz"])
+
+        offered = api_client.get("/public/knowledgebases/music/domains")
+
+        # The chooser is the first thing a visitor sees; it should name the
+        # knowledgebase rather than show them its slug.
+        assert offered.json()["name"] == "Music"
 
     else:
         raise AssertionError(f"Unknown public site contract '{contract}'")

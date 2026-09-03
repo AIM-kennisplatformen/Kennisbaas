@@ -43,7 +43,7 @@ export function PublicGraphView({
   api = DEFAULT_API,
 }) {
   const [state, setState] = useState(LoadState.LOADING);
-  const [domains, setDomains] = useState({ fieldName: null, values: [] });
+  const [domains, setDomains] = useState({ name: '', fieldName: null, values: [] });
   const [graph, setGraph] = useState(null);
   const [readConcept, setReadConcept] = useState(null);
   const [wiki, setWiki] = useState({ conceptUuid: null, content: '', loading: false });
@@ -58,7 +58,7 @@ export function PublicGraphView({
       if (cancelled) return;
       const fieldName = payload?.field_name ?? null;
       const values = payload?.values ?? [];
-      setDomains({ fieldName, values });
+      setDomains({ name: payload?.name ?? '', fieldName, values });
       // A knowledgebase without a domain axis has nothing to choose; one with
       // an axis waits for the visitor rather than guessing on their behalf.
       if (fieldName && values.length > 0 && !hasPicked) {
@@ -151,7 +151,7 @@ export function PublicGraphView({
   if (state === LoadState.CHOOSING) {
     return (
       <DomainChooser
-        knowledgebaseName={knowledgebaseName || slug}
+        knowledgebaseName={knowledgebaseName || domains.name || slug}
         fieldName={domains.fieldName}
         values={domains.values}
         onConfirm={onChooseDomains}

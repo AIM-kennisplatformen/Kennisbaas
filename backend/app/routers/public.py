@@ -40,6 +40,9 @@ class PublicKnowledgebaseResponse(BaseModel):
 
 
 class PublicDomainsResponse(BaseModel):
+    # The chooser is the first thing a visitor sees, so the way in carries the
+    # knowledgebase's name: showing them a slug would be showing them plumbing.
+    name: str
     field_name: str | None
     values: list[str]
 
@@ -118,7 +121,7 @@ async def get_public_domains(kb_slug: str) -> PublicDomainsResponse:
 
     kb = await run_in_threadpool(_published_or_404, kb_slug)
     field_name, values = await run_in_threadpool(_domain_field, kb)
-    return PublicDomainsResponse(field_name=field_name, values=values)
+    return PublicDomainsResponse(name=kb.name, field_name=field_name, values=values)
 
 
 @router.get("/public/knowledgebases/{kb_slug}/graph")

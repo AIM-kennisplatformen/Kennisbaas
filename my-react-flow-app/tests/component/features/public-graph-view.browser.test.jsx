@@ -33,7 +33,7 @@ function fakeApi({ notFound = false, fieldName = 'domain', values = ['jazz', 'ro
 
   return {
     fetchPublicDomains: () => (notFound ? reject404() : Promise.resolve({
-      field_name: fieldName, values,
+      name: 'Music', field_name: fieldName, values,
     })),
     fetchPublicGraph: (_slug, chosen) => {
       if (notFound) return reject404();
@@ -74,7 +74,10 @@ describeFeature(feature, ({ Scenario }) => {
     Then('no graph is shown until a domain is chosen, and choosing one reveals only that domain', async () => {
       const screen = await render(<PublicRoute api={fakeApi()} />);
 
-      await expect.element(screen.getByTestId('public-domain-chooser')).toBeVisible();
+      const chooser = screen.getByTestId('public-domain-chooser');
+      await expect.element(chooser).toBeVisible();
+      // A visitor should be told which knowledgebase they are entering, by name.
+      await expect.element(chooser).toHaveTextContent('Music');
       await expect.element(screen.getByTestId('public-graph-view')).not.toBeInTheDocument();
 
       await screen.getByTestId('public-domain-option-jazz').click();

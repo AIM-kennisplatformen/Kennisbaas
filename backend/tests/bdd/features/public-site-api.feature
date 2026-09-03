@@ -37,3 +37,6 @@ Feature: Public site API for anonymous visitors
 
   Scenario: A concept that is still being made is not published with the rest
     Then the public site API contract "drafts-stay-private" is enforced
+
+  Scenario: The way in names the knowledgebase the visitor is entering
+    Then the public site API contract "entry-names-the-knowledgebase" is enforced
