@@ -253,3 +253,57 @@ test('seed extraction normalizes runtime fields and loadAllSeedData reads explic
   const loaded = loadAllSeedData(directory, { music: 'seed.json' });
   assert.equal(loaded.get('music').entities[0].label, 'Alice');
 });
+
+test('an unusable memory log interval falls back to the default instead of polling wildly', async () => {
+  const fakes = createFakes();
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() { return { concepts: [], arrows: [] }; },
+    async persistGraph() {},
+    async persistWiki() {},
+    async inspectStartup() { return {}; },
+  };
+
+  const previousInterval = process.env.MEMORY_LOG_INTERVAL_MS;
+  const previousWarn = console.warn;
+  const runWith = async (value) => {
+    const warnings = [];
+    console.warn = (message) => warnings.push(message);
+    if (value === undefined) delete process.env.MEMORY_LOG_INTERVAL_MS;
+    else process.env.MEMORY_LOG_INTERVAL_MS = value;
+    try {
+      const runtime = createRuntime({
+        backendClient,
+        verifyToken: async () => ({}),
+        serverFactory: fakes.serverFactory,
+        httpServerFactory: fakes.httpServerFactory,
+        serviceToken: 'service-token',
+      });
+      runtime.setReady();
+      await runtime.close();
+    } finally {
+      console.warn = previousWarn;
+    }
+    return warnings;
+  };
+
+  try {
+    // parseInt("30s") is 30, which would poll every 30 ms and bury the logs it
+    // was set to produce; "off" would be NaN, which silently starts no timer.
+    for (const unusable of ['30s', 'off', '-1', '2.5']) {
+      const warnings = await runWith(unusable);
+      assert.equal(warnings.length, 1, `"${unusable}" should be rejected out loud`);
+      assert.match(warnings[0], new RegExp(`MEMORY_LOG_INTERVAL_MS="${unusable}"`));
+      assert.match(warnings[0], /30000 ms/);
+    }
+
+    // A whole number of milliseconds is taken as given, 0 included: that is how
+    // the periodic snapshots are turned off.
+    for (const usable of [undefined, '', '5000', '0']) {
+      assert.deepEqual(await runWith(usable), [], `"${usable}" should be accepted`);
+    }
+  } finally {
+    if (previousInterval === undefined) delete process.env.MEMORY_LOG_INTERVAL_MS;
+    else process.env.MEMORY_LOG_INTERVAL_MS = previousInterval;
+  }
+});

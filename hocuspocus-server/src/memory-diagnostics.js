@@ -3,6 +3,15 @@ import { getHeapStatistics } from 'node:v8';
 const DEFAULT_INTERVAL_MS = 30_000;
 const MAX_LARGEST_DOCUMENTS = 5;
 const MEBIBYTE = 1024 * 1024;
+/**
+ * How long a server-wide document summary may be reused. Summarising walks
+ * every loaded document and every shared type it holds, while a single store of
+ * a large knowledgebase takes dozens of snapshots (one per ten wiki roots).
+ * Recomputing per snapshot would put an O(documents x shared types) scan on the
+ * hot path this diagnostic exists to make cheaper; the totals do not change
+ * meaningfully within one store anyway.
+ */
+const DEFAULT_SUMMARY_TTL_MS = 1_000;
 
 function toMegabytes(bytes) {
   return Math.round((Number(bytes) / MEBIBYTE) * 10) / 10;
@@ -78,8 +87,24 @@ export function createMemoryDiagnostics({
   memoryUsage = process.memoryUsage,
   heapStatistics = getHeapStatistics,
   intervalMs = DEFAULT_INTERVAL_MS,
+  summaryTtlMs = DEFAULT_SUMMARY_TTL_MS,
+  now = Date.now,
 } = {}) {
   let timer = null;
+  let cachedSummary = null;
+  let cachedSummaryAt = 0;
+
+  // Reuses the previous walk over every loaded document while it is still fresh
+  // (see DEFAULT_SUMMARY_TTL_MS). `fresh: false` marks a reused summary so a
+  // reader can tell totals that were measured now from totals that were not.
+  function summarizeDocumentsCached(timestamp) {
+    if (cachedSummary && timestamp - cachedSummaryAt < summaryTtlMs) {
+      return { ...cachedSummary, fresh: false };
+    }
+    cachedSummary = summarizeDocuments(documents);
+    cachedSummaryAt = timestamp;
+    return { ...cachedSummary, fresh: true };
+  }
 
   function snapshot(event, details = {}) {
     const {
@@ -98,7 +123,7 @@ export function createMemoryDiagnostics({
       array_buffers: toMegabytes(usage.arrayBuffers),
       heap_limit: toMegabytes(heap.heap_size_limit),
     };
-    const { totals, largest } = summarizeDocuments(documents);
+    const { totals, largest, fresh } = summarizeDocumentsCached(now());
     const resolvedDocument = document ?? documents?.get?.(documentName);
     const payload = {
       event,
@@ -115,6 +140,7 @@ export function createMemoryDiagnostics({
           }
         : undefined,
       document_totals: totals,
+      document_totals_reused: fresh ? undefined : true,
       largest_documents: largest,
       ...safeDetails,
     };

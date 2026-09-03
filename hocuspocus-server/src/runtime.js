@@ -17,6 +17,8 @@ const ALLOWED_DEBUG_HEADERS = new Set([
   'x-forwarded-for',
 ]);
 
+const DEFAULT_MEMORY_LOG_INTERVAL_MS = 30_000;
+
 const DEFAULT_MEMORY_EVENTS = new Set([
   'load:start',
   'load:complete',
@@ -205,10 +207,25 @@ export function createRuntime({
       console.error(`[ERROR] Document: ${documentName}`, error);
     },
   });
-  const configuredMemoryInterval = Number.parseInt(
-    process.env.MEMORY_LOG_INTERVAL_MS || '30000',
-    10,
-  );
+  // Number() rather than parseInt() on purpose: parseInt("30s") is 30, so a
+  // plausible typo would poll every 30 milliseconds instead of every 30 seconds
+  // and bury the very logs it was set to produce. Anything that is not a whole
+  // non-negative number of milliseconds is a mistake worth saying out loud —
+  // and 0 stays a valid way to turn the periodic snapshots off.
+  const rawMemoryInterval = process.env.MEMORY_LOG_INTERVAL_MS;
+  const parsedMemoryInterval = rawMemoryInterval === undefined || rawMemoryInterval.trim() === ''
+    ? DEFAULT_MEMORY_LOG_INTERVAL_MS
+    : Number(rawMemoryInterval);
+  const memoryIntervalIsUsable = Number.isInteger(parsedMemoryInterval) && parsedMemoryInterval >= 0;
+  const configuredMemoryInterval = memoryIntervalIsUsable
+    ? parsedMemoryInterval
+    : DEFAULT_MEMORY_LOG_INTERVAL_MS;
+  if (!memoryIntervalIsUsable) {
+    console.warn(
+      `[MEMORY] Ignoring MEMORY_LOG_INTERVAL_MS="${rawMemoryInterval}": expected a whole `
+      + `number of milliseconds. Falling back to ${DEFAULT_MEMORY_LOG_INTERVAL_MS} ms.`,
+    );
+  }
   memoryDiagnostics = createMemoryDiagnostics({
     documents: server.documents,
     getConnectionsCount: () => server.getConnectionsCount?.() ?? 0,

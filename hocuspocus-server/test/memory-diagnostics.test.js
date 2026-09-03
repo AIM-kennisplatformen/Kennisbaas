@@ -63,3 +63,44 @@ test('memory diagnostics report bounded process and document metrics', () => {
 
   document.destroy();
 });
+
+test('a burst of snapshots reuses one walk over the loaded documents', () => {
+  const document = new Y.Doc();
+  document.getMap('entities').set('concept-1', { label: 'One' });
+
+  // Counts the walks: summarising is the only thing that iterates the map.
+  let walks = 0;
+  const documents = {
+    size: 1,
+    entries() { walks += 1; return [['kb-music', document]][Symbol.iterator](); },
+    get: () => document,
+  };
+
+  let clock = 0;
+  const diagnostics = createMemoryDiagnostics({
+    documents,
+    log: () => {},
+    memoryUsage: () => ({ rss: 0, heapTotal: 0, heapUsed: 0, external: 0, arrayBuffers: 0 }),
+    heapStatistics: () => ({ heap_size_limit: 1 }),
+    summaryTtlMs: 1000,
+    now: () => clock,
+  });
+
+  // One store of a large knowledgebase takes dozens of snapshots in a few ms.
+  const first = diagnostics.snapshot('store:wiki-root:start');
+  for (let i = 0; i < 40; i += 1) {
+    clock += 5;
+    diagnostics.snapshot('store:wiki-root:complete');
+  }
+  assert.equal(walks, 1, 'the burst must not re-walk every document per snapshot');
+  assert.equal(first.document_totals_reused, undefined, 'the first walk is measured, not reused');
+  assert.equal(diagnostics.snapshot('store:settled').document_totals_reused, true);
+  assert.equal(diagnostics.snapshot('store:settled').document_totals.entities, 1);
+
+  // Past the TTL the totals are measured again, so they cannot go stale.
+  clock += 1000;
+  assert.equal(diagnostics.snapshot('periodic').document_totals_reused, undefined);
+  assert.equal(walks, 2);
+
+  document.destroy();
+});
