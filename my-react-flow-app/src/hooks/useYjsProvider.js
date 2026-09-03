@@ -451,11 +451,14 @@ export function useYjsProvider({
           if (typeof window !== 'undefined') {
             window.__yjsProviderLifecycleCounts.close += 1;
           }
+          // Same order as onDisconnect: a close that arrives after this effect
+          // was torn down belongs to a provider nobody owns any more, and acting
+          // on it would charge a reset to the room that replaced us.
+          if (isCancelled) return;
           if (isStaleDocumentClose(event)) {
             handleStaleDocument(roomName, event);
             return;
           }
-          if (isCancelled) return;
 
           console.log(`[YjsProvider] Connection closed:`, event?.reason);
           logDocState('onClose');

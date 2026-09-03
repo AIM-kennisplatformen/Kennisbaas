@@ -514,7 +514,7 @@ async function serializeAndPersistWikiRoots(
     const entityId = registeredEntityIds[index];
     const rootName = `wiki-root-${entityId}`;
     if (!document.share.get(rootName)) continue;
-    if (serializedWikiRoots === 0 || serializedWikiRoots % 10 === 0) {
+    if (serializedWikiRoots % 10 === 0) {
       onMemorySnapshot?.('store:wiki-root:start', {
         wiki_root_index: serializedWikiRoots + 1,
         wiki_roots_total: registeredEntityIds.length,
@@ -874,6 +874,24 @@ export function createTypeDBSyncExtension({
         document,
         duration_ms: Date.now() - loadStartedAt,
       });
+    },
+
+    // onLoadDocument closes the connections a room had at the moment it became
+    // unusable, but a document is only unloaded once its last client leaves, so
+    // a client that attaches in between would join an unusable room and never
+    // hear about it — its edits are silently dropped by the guard in
+    // onStoreDocument. This hook is the one that runs per connection, so it is
+    // where a late joiner gets the same close the others already got.
+    async connected({ documentName, document, instance }) {
+      const room = document ?? instance?.documents?.get?.(documentName);
+      if (!room) {
+        return;
+      }
+      if (room.__graphLoadFailed === true) {
+        closeConnections(room, GRAPH_UNAVAILABLE_CLOSE_EVENT);
+      } else if (room.__staleMergeDetected === true) {
+        closeConnections(room, STALE_DOCUMENT_CLOSE_EVENT);
+      }
     },
 
     async onStoreDocument({ document, documentName, clientsCount }) {

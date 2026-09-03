@@ -278,6 +278,83 @@ test('a room whose stored graph cannot be read serves nothing, persists nothing,
   document.destroy();
 });
 
+test('a client that joins an unusable room after the load failed is sent away too', async () => {
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() { throw new Error('HTTP 404: Knowledgebase not found'); },
+    async persistGraph() {},
+    async persistWiki() {},
+  };
+  const extension = createTypeDBSyncExtension({ backendClient, logError: () => {} });
+
+  const closed = [];
+  const document = new Y.Doc();
+  document.getConnections = () => [{ close: (event) => closed.push(event) }];
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+  await nextTurn();
+  closed.length = 0;
+
+  // The room stays loaded until its last client leaves, so a client can attach
+  // after the one-off close from onLoadDocument has already gone out. Without
+  // this it would sit in an empty room and lose every edit to the store guard.
+  await extension.connected({
+    documentName: 'kb-music',
+    instance: { documents: new Map([['kb-music', document]]) },
+  });
+  assert.deepEqual(closed, [{ code: 4205, reason: 'GRAPH_DATA_UNAVAILABLE' }]);
+  document.destroy();
+});
+
+test('a client that joins a room discarded for a stale merge is asked to reset as well', async () => {
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() {
+      return { concepts: [{ concept_uuid: 'concept-1', label: 'Alice' }], arrows: [] };
+    },
+    async persistGraph() {},
+    async persistWiki() {},
+  };
+  const extension = createTypeDBSyncExtension({ backendClient, logError: () => {} });
+
+  const closed = [];
+  const document = new Y.Doc();
+  document.getConnections = () => [{ close: (event) => closed.push(event) }];
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+  document.transact(() => {
+    document.getArray('entityIds').push(['concept-1']);
+  }, 'connection');
+  await nextTurn();
+  assert.equal(document.__staleMergeDetected, true);
+  closed.length = 0;
+
+  await extension.connected({ documentName: 'kb-music', document });
+  assert.deepEqual(closed, [{ code: 4205, reason: 'STALE_DOCUMENT' }]);
+  document.destroy();
+});
+
+test('a healthy room lets its clients connect', async () => {
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() {
+      return { concepts: [{ concept_uuid: 'concept-1', label: 'Alice' }], arrows: [] };
+    },
+    async persistGraph() {},
+    async persistWiki() {},
+  };
+  const extension = createTypeDBSyncExtension({ backendClient, logError: () => {} });
+
+  const closed = [];
+  const document = new Y.Doc();
+  document.getConnections = () => [{ close: (event) => closed.push(event) }];
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+
+  await extension.connected({ documentName: 'kb-music', document });
+  // An unknown room is not this hook's business either.
+  await extension.connected({ documentName: 'kb-absent', instance: { documents: new Map() } });
+  assert.deepEqual(closed, []);
+  document.destroy();
+});
+
 test('a failing store is logged instead of rejecting, so one unreachable knowledgebase cannot kill the process', async () => {
   const graph = {
     concepts: [{ concept_uuid: 'concept-1', type_name: 'person', label: 'Alice', wiki_content: '# Alice bio' }],
