@@ -49,6 +49,7 @@ export const StartupErrorKind = {
   COLLABORATION_UNAVAILABLE: 'collaboration-unavailable',
   SAVED_GRAPH_UNAVAILABLE: 'saved-graph-unavailable',
   AUTHENTICATION_FAILED: 'authentication-failed',
+  DOCUMENT_RESET_LOOP: 'document-reset-loop',
 };
 
 function createStartupError(kind, reason = null) {
@@ -222,6 +223,9 @@ export function useYjsProvider({
   const loadStateRef = useRef(null);
   const hasCompletedStartupRef = useRef(false);
   const onStaleDocumentRef = useRef(onStaleDocument);
+  // Once per hook instance: the Y.Doc is discarded by handling this, so a second
+  // reset would have nothing left to act on. The owner is expected to remount us
+  // (see the onStaleDocument contract), which gives the next attempt a fresh ref.
   const staleDocumentHandledRef = useRef(false);
   onStaleDocumentRef.current = onStaleDocument;
 
@@ -426,11 +430,11 @@ export function useYjsProvider({
           if (typeof window !== 'undefined') {
             window.__yjsProviderLifecycleCounts.disconnect += 1;
           }
+          if (isCancelled) return;
           if (isStaleDocumentClose(event)) {
             handleStaleDocument(roomName, event);
             return;
           }
-          if (isCancelled) return;
 
           console.log(`[YjsProvider] Disconnected from ${roomName}`, event?.reason);
           logDocState('onDisconnect');
