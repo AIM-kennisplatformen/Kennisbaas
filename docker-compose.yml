@@ -10,9 +10,9 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # DEMO vs LOCAL configuration
 # ─────────────────────────────────────────────────────────────────────────────
-# This base file is the DEMO / DEPLOYMENT configuration (used by Dokploy). The
-# `frontend` service points at the hosted demopreview.nl services. Deployment
-# platforms read ONLY this file, so demo deploys get the remote URLs.
+# This base file is the DEMO / DEPLOYMENT configuration used by Dokploy. Public
+# URLs default to the main demo but can be overridden per deployment through
+# Dokploy's Environment tab. No service publishes a host port in this file.
 #
 # For LOCAL development and E2E tests, `docker-compose.override.yml` is merged
 # automatically by `docker compose up` (no -f flags needed) and repoints the
@@ -33,9 +33,11 @@
 services:
   typedb:
     image: typedb/typedb:3.11.5
-    ports:
-      - "1729:1729"
-      - "1728:8000"
+    # Internal container ports only. Dokploy routes selected services through
+    # Traefik; local host bindings live in docker-compose.override.yml.
+    expose:
+      - "1729" # TypeDB protocol (backend only)
+      - "8000" # TypeDB HTTP endpoint (optional; used by TypeDB Studio)
     volumes:
       - typedb-data:/opt/typedb-server-linux-arm64/server/data
     restart: "unless-stopped"
@@ -48,8 +50,8 @@ services:
 
   backend:
     build: ./backend
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
     command: ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       TYPEDB_HOST: typedb
@@ -69,7 +71,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_USE_TLS: "true"
       EMAIL_FROM: "${EMAIL_FROM:-Kennisbaas <no-reply@kennisbaas.local>}"
-      FRONTEND_BASE_URL: https://kennisbaas.demopreview.nl
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-https://kennisbaas.demopreview.nl}
     depends_on:
       typedb:
         condition: service_healthy
@@ -93,9 +95,9 @@ services:
     build:
       context: .
       dockerfile: hocuspocus-server/Dockerfile
-    ports:
-      - "1234:1234"
-      - "1235:1235"
+    expose:
+      - "1234"
+      - "1235"
     environment:
       PORT: 1234
       HEALTH_PORT: 1235
@@ -125,17 +127,17 @@ services:
 
   frontend:
     build: ./my-react-flow-app
-    ports:
-      - "5173:5173"
+    expose:
+      - "5173"
     # DEMO URLs (used by Dokploy). For local dev/tests these are overridden
     # per-key by docker-compose.override.yml (map-style `environment` merges
     # key-by-key, so the override only needs to set the keys it changes).
     environment:
       VITE_APP_MODE: demo
-      VITE_HOCUSPOCUS_URL: wss://collab.kennisbaas.demopreview.nl
-      VITE_HOCUSPOCUS_STATUS_URL: https://collab-status.kennisbaas.demopreview.nl
+      VITE_HOCUSPOCUS_URL: ${VITE_HOCUSPOCUS_URL:-wss://collab.kennisbaas.demopreview.nl}
+      VITE_HOCUSPOCUS_STATUS_URL: ${VITE_HOCUSPOCUS_STATUS_URL:-https://collab-status.kennisbaas.demopreview.nl}
       VITE_OFFLINE_EDIT_GRACE_MS: ${VITE_OFFLINE_EDIT_GRACE_MS:-120000}
-      VITE_BACKEND_URL: https://api.kennisbaas.demopreview.nl
+      VITE_BACKEND_URL: ${VITE_BACKEND_URL:-https://api.kennisbaas.demopreview.nl}
     command: npm run dev -- --host 0.0.0.0 --port 5173
     restart: "unless-stopped"
     depends_on:
