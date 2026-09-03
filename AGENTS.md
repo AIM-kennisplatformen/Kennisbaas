@@ -96,6 +96,14 @@ docker compose exec -T frontend sh -c 'ls /app/node_modules/<pkg> && echo OK'
   (`createBindingV2__EXPERIMENTAL`, `syncLexicalUpdateToYjsV2__EXPERIMENTAL`, etc.)
   is used on both sides — **any Lexical version bump must change both
   `package.json` files together**, or collaborative documents will desync/corrupt.
+- **WebSocket close reasons are a contract between the two packages.** The server
+ closes a room with `STALE_DOCUMENT` (client's Y.Doc no longer matches the room)
+ or `GRAPH_DATA_UNAVAILABLE` (server could not read the stored graph); the
+ frontend keys its recovery and its error copy off those exact strings. They are
+ declared twice — `hocuspocus-server/src/extensions/typedb-sync.js` and
+ `my-react-flow-app/src/hooks/useYjsProvider.js` — and each side has its own
+ test asserting the literal, so **nothing fails if you change only one side**.
+ Treat a rename like a Lexical bump: change both, or neither.
 - Quick server-side serializer sanity check (markdown ↔ Y.Doc round-trip):
 
   ```bash

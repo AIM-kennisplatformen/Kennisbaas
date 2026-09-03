@@ -49,12 +49,9 @@ Feature: Real-time Collaboration
     # With nobody else connected the server unloads the room on disconnect and reloads it
     # from TypeDB with fresh Y.js ids. The browser still holds the old document; syncing
     # it back used to double every entity and wiki article and persist the doubled text.
-    # A brand-new knowledgebase gets its wiki articles hydrated into the room on the
-    # second load, so the first reconnect cycle only serves to produce a fully loaded room.
     Given "Bob" closes their browser tab
     And "Alice" is connected to Y.js room "kb-music"
-    And "Alice" loses connection briefly
-    And "Alice" reconnects
+    And "Alice" has reconnected once so the room is fully hydrated
     And "Alice" remembers the size of the shared document
     When "Alice" loses connection briefly
     And "Alice" reconnects

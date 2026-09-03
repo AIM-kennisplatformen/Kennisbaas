@@ -10,7 +10,7 @@
  */
 
 import { expect, Page } from '@playwright/test';
-import { Given, When, Then } from '../fixtures/test';
+import { Given, When, Then, type UserSession } from '../fixtures/test';
 import {
   expectPositionChanged,
   expectPositionChangedByLabel,
@@ -69,12 +69,18 @@ async function readSharedDocumentSize(
       return { entityCount: 0, entityIdCount: 0, wikiRootName: null, wikiRootLength: 0 };
     }
     // Roots the browser never opened arrive as generic AbstractTypes without a
-    // `length` getter; their child count is still tracked in `_length`.
+    // `length` getter; their child count is still tracked in `_length`. Fail
+    // loudly if a Y.js upgrade renames that, rather than reporting an empty
+    // root and turning this into a confusing timeout.
     const childCount = (key: string): number => {
       const sharedType = ydoc.share.get(key);
       if (!sharedType) return 0;
       if (typeof sharedType.length === 'number') return sharedType.length;
-      return typeof sharedType._length === 'number' ? sharedType._length : 0;
+      if (typeof sharedType._length === 'number') return sharedType._length;
+      throw new Error(
+        `Cannot measure shared type "${key}": neither length nor _length is a number. `
+        + 'A Y.js upgrade probably renamed the internal child counter.',
+      );
     };
     let wikiRootName: string | null = rootName;
     if (!wikiRootName) {
@@ -238,9 +244,33 @@ Given(
   },
 );
 
+/**
+ * A brand-new knowledgebase only gets its wiki articles hydrated into the room
+ * on the *second* load: the seed wikis reach TypeDB after the first store. This
+ * step performs that first reconnect cycle so a scenario that measures the room
+ * starts from a fully loaded one, instead of hiding the warm-up in steps that
+ * read as part of the behaviour under test.
+ */
+Given('{string} has reconnected once so the room is fully hydrated', async ({ userSessions }, userName: string) => {
+  const session = userSessions.get(userName);
+  if (!session) throw new Error(`User ${userName} not found`);
+  await goOffline(session);
+  await comeBackOnline(session);
+});
+
 When('{string} loses connection briefly', async ({ userSessions }, userName: string) => {
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
+  await goOffline(session);
+});
+
+When('{string} reconnects', async ({ userSessions }, userName: string) => {
+  const session = userSessions.get(userName);
+  if (!session) throw new Error(`User ${userName} not found`);
+  await comeBackOnline(session);
+});
+
+async function goOffline(session: UserSession): Promise<void> {
   await session.context.setOffline(true);
   await session.page.evaluate(() => window.yjsProvider?.configuration?.websocketProvider?.disconnect());
   await session.page.waitForFunction(
@@ -248,11 +278,9 @@ When('{string} loses connection briefly', async ({ userSessions }, userName: str
     undefined,
     { timeout: 5000 },
   );
-});
+}
 
-When('{string} reconnects', async ({ userSessions }, userName: string) => {
-  const session = userSessions.get(userName);
-  if (!session) throw new Error(`User ${userName} not found`);
+async function comeBackOnline(session: UserSession): Promise<void> {
   await waitForYjsReconnect(
     session.page,
     async () => {
@@ -261,7 +289,7 @@ When('{string} reconnects', async ({ userSessions }, userName: string) => {
     },
     15_000,
   );
-});
+}
 
 When('both users wait for sync', async ({ userSessions }) => {
   const entries = Array.from(userSessions.entries());
