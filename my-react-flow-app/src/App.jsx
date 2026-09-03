@@ -29,6 +29,7 @@ import { GraphContextMenu } from './components/GraphContextMenu';
 import { DeleteConfirmationDialog } from './components/DeleteConfirmationDialog';
 import { InlineEdgeLabelInput } from './components/InlineEdgeLabelInput';
 import { getNodeTitle } from './utils/wikiLoader';
+import { buildKnowledgebasePageTitle } from './utils/pageTitle';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
@@ -2844,6 +2845,16 @@ function KnowledgebaseRoom() {
   const authSession = renewedToken
     ? { ...initialAuthSession, token: renewedToken }
     : initialAuthSession;
+
+  useEffect(() => {
+    if (!activeEntry?.kbName) return undefined;
+
+    const previousTitle = document.title;
+    document.title = buildKnowledgebasePageTitle(activeEntry.kbName);
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [activeEntry?.kbName]);
 
   useEffect(() => {
     if (!slug) {

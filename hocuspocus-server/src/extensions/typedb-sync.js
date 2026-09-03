@@ -352,7 +352,13 @@ async function hydrateWikiRoots(document, kbSlug, concepts) {
  * @param {Y.Doc} document
  * @param {string} kbSlug
  */
-async function serializeAndPersistWikiRoots(backendClient, document, kbSlug, entityIds = null) {
+async function serializeAndPersistWikiRoots(
+  backendClient,
+  document,
+  kbSlug,
+  entityIds = null,
+  onMemorySnapshot = null,
+) {
   const wikisMap = document.getMap('wikis');
   if (wikisMap.size === 0) return 0;
 
@@ -361,11 +367,26 @@ async function serializeAndPersistWikiRoots(backendClient, document, kbSlug, ent
     ? [...wikisMap.keys()]
     : entityIds.filter((entityId) => wikisMap.has(entityId));
 
-  for (const entityId of registeredEntityIds) {
+  let serializedWikiRoots = 0;
+  for (let index = 0; index < registeredEntityIds.length; index += 1) {
+    const entityId = registeredEntityIds[index];
     const rootName = `wiki-root-${entityId}`;
     if (!document.share.get(rootName)) continue;
+    if (serializedWikiRoots === 0 || serializedWikiRoots % 10 === 0) {
+      onMemorySnapshot?.('store:wiki-root:start', {
+        wiki_root_index: serializedWikiRoots + 1,
+        wiki_roots_total: registeredEntityIds.length,
+      });
+    }
     const markdown = yDocToMarkdown(document, rootName);
     wikis.push({ concept_uuid: entityId, wiki_content: markdown });
+    serializedWikiRoots += 1;
+    if (serializedWikiRoots % 10 === 0 || index === registeredEntityIds.length - 1) {
+      onMemorySnapshot?.('store:wiki-root:complete', {
+        wiki_roots_serialized: serializedWikiRoots,
+        wiki_roots_total: registeredEntityIds.length,
+      });
+    }
   }
 
   if (wikis.length === 0) return 0;
@@ -387,39 +408,68 @@ function countWikiRoots(document) {
   return count;
 }
 
-export function createDocumentSnapshotPersister({ backendClient, onAfterStore } = {}) {
+export function createDocumentSnapshotPersister({
+  backendClient,
+  onAfterStore,
+  onMemorySnapshot,
+} = {}) {
   if (!backendClient) throw new Error('backendClient is required');
 
   return async function persistDocumentSnapshot(documentName, document) {
+    const startedAt = Date.now();
+    const memorySnapshot = (event, details = {}) => onMemorySnapshot?.(event, {
+      documentName,
+      document,
+      ...details,
+    });
     const kbSlug = getKnowledgebaseSlug(documentName);
+    memorySnapshot('store:snapshot:start', {
+      dirty_wiki_roots: document.__dirtyWikiRootVersions?.size ?? 0,
+    });
     const graph = extractGraphFromYDoc(document);
     const nextGraphFingerprint = graphFingerprint(graph);
     const graphChanged = nextGraphFingerprint !== document.__lastPersistedGraphFingerprint;
-
+    memorySnapshot('store:graph-extracted', {
+      concepts: graph.concepts.length,
+      arrows: graph.arrows.length,
+      graph_changed: graphChanged,
+    });
     if (graphChanged) {
       console.log(
         `[TypeDB Sync] Persisting ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for knowledgebase "${kbSlug}"`,
       );
       await backendClient.persistGraph(kbSlug, graph);
       document.__lastPersistedGraphFingerprint = nextGraphFingerprint;
+      memorySnapshot('store:graph-persisted', {
+        concepts: graph.concepts.length,
+        arrows: graph.arrows.length,
+      });
     }
 
     if (typeof onAfterStore === 'function') await onAfterStore(documentName, kbSlug);
 
     const dirtyWikiVersions = new Map(document.__dirtyWikiRootVersions ?? []);
     if (dirtyWikiVersions.size > 0) {
+      memorySnapshot('store:wiki:start', { dirty_wiki_roots: dirtyWikiVersions.size });
       await serializeAndPersistWikiRoots(
         backendClient,
         document,
         kbSlug,
         [...dirtyWikiVersions.keys()],
+        (event, details) => memorySnapshot(event, details),
       );
+      memorySnapshot('store:wiki:complete', { dirty_wiki_roots: dirtyWikiVersions.size });
       for (const [entityId, persistedVersion] of dirtyWikiVersions) {
         if (document.__dirtyWikiRootVersions?.get(entityId) === persistedVersion) {
           document.__dirtyWikiRootVersions.delete(entityId);
         }
       }
     }
+    memorySnapshot('store:snapshot:complete', {
+      duration_ms: Date.now() - startedAt,
+      concepts: graph.concepts.length,
+      arrows: graph.arrows.length,
+    });
 
     return {
       entities: graph.concepts.length,
@@ -587,14 +637,25 @@ export function createStoreTracker({ quietPeriodMs = 600 } = {}) {
 /**
  * Create the TypeDB sync extension for Hocuspocus.
  */
-export function createTypeDBSyncExtension({ backendClient, onAfterStore, storeTracker } = {}) {
+export function createTypeDBSyncExtension({
+  backendClient,
+  onAfterStore,
+  storeTracker,
+  onMemorySnapshot,
+} = {}) {
   if (!backendClient) {
     throw new Error('backendClient is required');
   }
-  const persistDocumentSnapshot = createDocumentSnapshotPersister({ backendClient, onAfterStore });
+  const persistDocumentSnapshot = createDocumentSnapshotPersister({
+    backendClient,
+    onAfterStore,
+    onMemorySnapshot,
+  });
   return {
     persistDocumentSnapshot,
     async onLoadDocument({ document, documentName }) {
+      const loadStartedAt = Date.now();
+      onMemorySnapshot?.('load:start', { documentName, document });
       const kbSlug = getKnowledgebaseSlug(documentName);
       let templates = new Map();
 
@@ -634,12 +695,24 @@ export function createTypeDBSyncExtension({ backendClient, onAfterStore, storeTr
         manager.attach(document);
         document.__wikiProjectionManager = manager;
       }
+      onMemorySnapshot?.('load:complete', {
+        documentName,
+        document,
+        duration_ms: Date.now() - loadStartedAt,
+      });
     },
 
-    async onStoreDocument({ document, documentName }) {
+    async onStoreDocument({ document, documentName, clientsCount }) {
       if (document.__discardOnDestroy === true) {
         return;
       }
+      document.__pendingStoreCount = (document.__pendingStoreCount ?? 0) + 1;
+      onMemorySnapshot?.('store:queued', {
+        documentName,
+        document,
+        clientsCount,
+        pending_stores: document.__pendingStoreCount,
+      });
       const previousStore = document.__storePromise ?? Promise.resolve();
       const currentStore = previousStore.catch(() => undefined).then(
         () => persistDocumentSnapshot(documentName, document),
@@ -647,7 +720,17 @@ export function createTypeDBSyncExtension({ backendClient, onAfterStore, storeTr
 
       document.__storePromise = currentStore;
       storeTracker?.track(documentName, currentStore);
-      await currentStore;
+      try {
+        await currentStore;
+      } finally {
+        document.__pendingStoreCount -= 1;
+        onMemorySnapshot?.('store:settled', {
+          documentName,
+          document,
+          clientsCount,
+          pending_stores: document.__pendingStoreCount,
+        });
+      }
     },
   };
 }

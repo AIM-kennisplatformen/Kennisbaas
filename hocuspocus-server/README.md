@@ -84,6 +84,8 @@ npm run test:e2e:headed -- --grep @collaboration
 | `PORT` | `1234` | WebSocket server port |
 | `NODE_ENV` | `development` | Set to `production` to reduce logging |
 | `DEBUG` | `false` | Enable debug logging |
+| `MEMORY_LOG_INTERVAL_MS` | `30000` | Interval for periodic `[MEMORY]` process, connection, and loaded-document metrics; set to `0` to disable periodic snapshots |
+| `MEMORY_LOG_DETAIL` | `false` | Log every graph store phase; default logging keeps periodic, lifecycle, hydration, queue-pressure, and wiki-serialization snapshots |
 
 ## Architecture
 

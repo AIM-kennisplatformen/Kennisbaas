@@ -93,6 +93,7 @@ services:
 
   frontend:
     environment:
+      VITE_APP_MODE: development
       VITE_HOCUSPOCUS_URL: ws://localhost:1234
       VITE_HOCUSPOCUS_STATUS_URL: http://localhost:1235
       VITE_BACKEND_URL: http://localhost:8000

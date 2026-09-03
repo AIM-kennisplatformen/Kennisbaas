@@ -1,6 +1,7 @@
 import http from 'http';
 import { Server } from '@hocuspocus/server';
 import { createControlRequestHandler } from './control-server.js';
+import { createMemoryDiagnostics } from './memory-diagnostics.js';
 import {
   createTypeDBSyncExtension,
   createStoreTracker,
@@ -14,6 +15,15 @@ const ALLOWED_DEBUG_HEADERS = new Set([
   'origin',
   'user-agent',
   'x-forwarded-for',
+]);
+
+const DEFAULT_MEMORY_EVENTS = new Set([
+  'load:start',
+  'load:complete',
+  'store:wiki:start',
+  'store:wiki-root:start',
+  'store:wiki-root:complete',
+  'store:wiki:complete',
 ]);
 
 export function redactRequestHeaders(headers = {}) {
@@ -52,6 +62,19 @@ export function createRuntime({
   let ready = false;
   const storeTracker = createStoreTracker();
   const documentsNeedingWikiSeed = new Map();
+  let memoryDiagnostics = null;
+  const detailedMemoryLogging = process.env.MEMORY_LOG_DETAIL === 'true';
+  const logMemorySnapshot = (event, details) => {
+    const pendingStores = details?.pending_stores ?? 0;
+    if (
+      detailedMemoryLogging
+      || DEFAULT_MEMORY_EVENTS.has(event)
+      || (event === 'store:queued' && pendingStores > 1)
+      || (event === 'store:settled' && pendingStores > 0)
+    ) {
+      memoryDiagnostics?.snapshot(event, details);
+    }
+  };
 
   async function onAfterStore(documentName, kbSlug) {
     const schemaName = documentsNeedingWikiSeed.get(documentName);
@@ -66,6 +89,7 @@ export function createRuntime({
     backendClient,
     onAfterStore,
     storeTracker,
+    onMemorySnapshot: logMemorySnapshot,
   });
   const server = serverFactory({
     name: 'hocuspocus-collab-server',
@@ -85,19 +109,31 @@ export function createRuntime({
       };
     },
 
-    async onConnect({ context, documentName, requestHeaders }) {
+    async onConnect({ context, documentName, requestHeaders, document, clientsCount }) {
       console.log(
         `[CONNECT] Client connected to document: ${documentName}`
         + ` as ${context?.user?.name || 'unknown-user'}`,
       );
+      memoryDiagnostics?.snapshot('connection:opened', {
+        documentName,
+        document,
+        clientsCount,
+      });
       if (process.env.DEBUG) {
         console.log('  Headers:', redactRequestHeaders(requestHeaders));
       }
     },
 
     async onLoadDocument({ documentName, document, context }) {
+      const loadStartedAt = Date.now();
+      memoryDiagnostics?.snapshot('seed-check:start', { documentName, document });
       const kbSlug = getKnowledgebaseSlug(documentName);
       if (document.getArray('entityIds').length > 0 || seedDataBySchema.size === 0) {
+        memoryDiagnostics?.snapshot('seed-check:skipped', {
+          documentName,
+          document,
+          duration_ms: Date.now() - loadStartedAt,
+        });
         return document;
       }
 
@@ -115,6 +151,11 @@ export function createRuntime({
 
       const seed = schemaName ? seedDataBySchema.get(schemaName) : null;
       if (!seed) {
+        memoryDiagnostics?.snapshot('seed-check:no-seed', {
+          documentName,
+          document,
+          duration_ms: Date.now() - loadStartedAt,
+        });
         return document;
       }
 
@@ -122,23 +163,43 @@ export function createRuntime({
       if (seed.wikis.length > 0) {
         documentsNeedingWikiSeed.set(documentName, schemaName);
       }
+      memoryDiagnostics?.snapshot('seed-check:complete', {
+        documentName,
+        document,
+        duration_ms: Date.now() - loadStartedAt,
+      });
       return document;
     },
 
-    async onDisconnect({ context, documentName }) {
+    async onDisconnect({ context, documentName, document, clientsCount }) {
       console.log(
         `[DISCONNECT] Client disconnected from: ${documentName}`
         + ` as ${context?.user?.name || 'unknown-user'}`,
       );
+      memoryDiagnostics?.snapshot('connection:closed', {
+        documentName,
+        document,
+        clientsCount,
+      });
     },
 
     async onDestroy({ documentName }) {
       console.log(`[DESTROY] Document destroyed: ${documentName}`);
+      memoryDiagnostics?.snapshot('document:destroyed', { documentName });
     },
 
     async onError({ error, documentName }) {
       console.error(`[ERROR] Document: ${documentName}`, error);
     },
+  });
+  const configuredMemoryInterval = Number.parseInt(
+    process.env.MEMORY_LOG_INTERVAL_MS || '30000',
+    10,
+  );
+  memoryDiagnostics = createMemoryDiagnostics({
+    documents: server.documents,
+    getConnectionsCount: () => server.getConnectionsCount?.() ?? 0,
+    intervalMs: configuredMemoryInterval,
   });
 
   const fetchTemplates = (kbSlug) => fetchKnowledgebaseConceptTemplates(backendClient, kbSlug);
@@ -159,10 +220,19 @@ export function createRuntime({
     healthServer,
     setReady(nextReady = true) {
       ready = Boolean(nextReady);
+      if (ready) {
+        memoryDiagnostics.snapshot('runtime:ready');
+        memoryDiagnostics.start();
+      } else {
+        memoryDiagnostics.stop();
+      }
     },
     async close() {
       ready = false;
+      memoryDiagnostics.stop();
+      memoryDiagnostics.snapshot('runtime:shutdown:start');
       await server.destroy();
+      memoryDiagnostics.snapshot('runtime:shutdown:complete');
       await closeHttpServer(healthServer);
     },
   };
