@@ -68,10 +68,18 @@ async function readSharedDocumentSize(
     if (!ydoc) {
       return { entityCount: 0, entityIdCount: 0, wikiRootName: null, wikiRootLength: 0 };
     }
+    // Roots the browser never opened arrive as generic AbstractTypes without a
+    // `length` getter; their child count is still tracked in `_length`.
+    const childCount = (key: string): number => {
+      const sharedType = ydoc.share.get(key);
+      if (!sharedType) return 0;
+      if (typeof sharedType.length === 'number') return sharedType.length;
+      return typeof sharedType._length === 'number' ? sharedType._length : 0;
+    };
     let wikiRootName: string | null = rootName;
     if (!wikiRootName) {
       for (const key of ydoc.share.keys()) {
-        if (String(key).startsWith('wiki-root-') && ydoc.share.get(key)?.length > 0) {
+        if (String(key).startsWith('wiki-root-') && childCount(String(key)) > 0) {
           wikiRootName = String(key);
           break;
         }
@@ -81,7 +89,7 @@ async function readSharedDocumentSize(
       entityCount: ydoc.getMap('entities').size,
       entityIdCount: ydoc.getArray('entityIds').length,
       wikiRootName,
-      wikiRootLength: wikiRootName ? (ydoc.share.get(wikiRootName)?.length ?? 0) : 0,
+      wikiRootLength: wikiRootName ? childCount(wikiRootName) : 0,
     };
   }, preferredWikiRoot);
 }
@@ -210,13 +218,20 @@ Given(
   async ({ userSessions, scenarioKey }, userName: string) => {
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
-    await waitForSync(session.page);
 
-    const size = await readSharedDocumentSize(session.page);
-    expect(size.entityCount, JSON.stringify(size)).toBeGreaterThan(0);
-    expect(size.entityIdCount, JSON.stringify(size)).toBe(size.entityCount);
-    expect(size.wikiRootName, 'expected at least one hydrated wiki root').not.toBeNull();
-    expect(size.wikiRootLength).toBeGreaterThan(0);
+    // Wait for a consistent, fully hydrated document: the connection may still be
+    // settling (a server-side reset re-syncs into a fresh Y.Doc) and wiki roots
+    // only arrive once the room has been loaded from TypeDB.
+    let size: SharedDocumentSize | null = null;
+    await expect(async () => {
+      const connection = await getYjsConnectionState(session.page);
+      expect(connection.connected && connection.synced, JSON.stringify(connection)).toBe(true);
+      size = await readSharedDocumentSize(session.page);
+      expect(size.entityCount, JSON.stringify(size)).toBeGreaterThan(0);
+      expect(size.entityIdCount, JSON.stringify(size)).toBe(size.entityCount);
+      expect(size.wikiRootName, 'expected at least one hydrated wiki root').not.toBeNull();
+      expect(size.wikiRootLength).toBeGreaterThan(0);
+    }).toPass({ timeout: 15000, intervals: [250, 500, 1000] });
 
     getCollaborationState(scenarioKey).rememberedDocumentSize = size;
     logInfo(`[Collaboration] ${userName} remembers document size ${JSON.stringify(size)}`);
