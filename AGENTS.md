@@ -109,10 +109,15 @@ docker compose exec -T frontend sh -c 'ls /app/node_modules/<pkg> && echo OK'
 
 ## Branches and review
 
-`editing` is the **integration branch and the branch deployed on the server** —
-feature branches target `editing`, not `main`. Because merges do not land on the
-default branch, GitHub does **not** auto-close linked issues; close them by hand
-after merging.
+`development` is the **integration branch and the branch deployed on the server** —
+feature branches target `development`, not `main`. Because merges do not land on
+the default branch, GitHub does **not** auto-close linked issues; close them by
+hand after merging.
+
+This branch was called `editing` until 3 Sep 2026. `main` was a stale February
+snapshot; it was reset to `development` at commit `4cf1a48` and is now a mirror
+rather than a branch anyone commits to. The old tip survives as the tag
+`archive/main-2026-02-26`.
 
 Review is **risk-based**, so that delivery does not queue behind a single
 reviewer:
