@@ -30,6 +30,8 @@ import { DeleteConfirmationDialog } from './components/DeleteConfirmationDialog'
 import { InlineEdgeLabelInput } from './components/InlineEdgeLabelInput';
 import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
+import { PublicGraphView } from './public/PublicGraphView';
+import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
 import { hasExceededResetBudget, roomDocumentKey } from './utils/documentReset';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
@@ -3314,6 +3316,39 @@ function DeclineInvitationPage() {
  * null for expired tokens). The stale token is purged in an effect (not during
  * render) so the read stays side-effect free.
  */
+/**
+ * The public site route (#109): no session, no collaboration, no mutation.
+ *
+ * Deliberately outside RequireUserSession — a visitor without an account must
+ * reach a published knowledgebase without being sent to /login. The domain pick
+ * lives in the query string so the view is shareable and survives a reload.
+ */
+function PublicKnowledgebaseRoute() {
+  const { slug } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const chosenDomains = useMemo(
+    () => parseChosenDomains(searchParams),
+    [searchParams],
+  );
+  const handleChooseDomains = useCallback((domains) => {
+    setSearchParams(serializeChosenDomains(domains), { replace: false });
+  }, [setSearchParams]);
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = buildKnowledgebasePageTitle(slug || 'Public graph');
+    return () => { document.title = previousTitle; };
+  }, [slug]);
+
+  return (
+    <PublicGraphView
+      slug={slug}
+      chosenDomains={chosenDomains}
+      onChooseDomains={handleChooseDomains}
+    />
+  );
+}
+
 function RequireUserSession({ children }) {
   const location = useLocation();
   const session = useUserSession();
@@ -3659,6 +3694,8 @@ export default function App({ store }) {
             </RequireUserSession>
           )}
         />
+        {/* #109: the public site is reachable without a session. */}
+        <Route path="/public/:slug" element={<PublicKnowledgebaseRoute />} />
         <Route path="*" element={<Navigate to="/" replace state={{ forceTeamEntry: true }} />} />
       </Routes>
       <SessionExpiredDialog />
