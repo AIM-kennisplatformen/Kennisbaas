@@ -25,6 +25,7 @@ const DEFAULT_MEMORY_EVENTS = new Set([
   'store:wiki-root:complete',
   'store:wiki:complete',
   'stale-merge:detected',
+  'seed-check:graph-unavailable',
 ]);
 
 export function redactRequestHeaders(headers = {}) {
@@ -129,6 +130,17 @@ export function createRuntime({
       const loadStartedAt = Date.now();
       memoryDiagnostics?.snapshot('seed-check:start', { documentName, document });
       const kbSlug = getKnowledgebaseSlug(documentName);
+      // An unreadable graph is not an empty one. Seeding here would hand the
+      // room demo content and the next successful store would write it over
+      // whatever is actually stored for this knowledgebase.
+      if (document.__graphLoadFailed === true) {
+        memoryDiagnostics?.snapshot('seed-check:graph-unavailable', {
+          documentName,
+          document,
+          duration_ms: Date.now() - loadStartedAt,
+        });
+        return document;
+      }
       if (document.getArray('entityIds').length > 0 || seedDataBySchema.size === 0) {
         memoryDiagnostics?.snapshot('seed-check:skipped', {
           documentName,

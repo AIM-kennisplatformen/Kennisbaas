@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Y from 'yjs';
 import { createBackendClient } from '../src/backend-client.js';
-import { markdownToYDoc } from '../src/lexical/wiki-serializer.js';
+import { markdownToYDoc, yDocToMarkdown } from '../src/lexical/wiki-serializer.js';
 import {
   createTypeDBSyncExtension,
   createStoreTracker,
@@ -196,6 +196,137 @@ test('TypeDB extension refuses a stale client merge and resets its connections i
   document.destroy();
 });
 
+test('a knowledgebase whose stored index is already duplicated loads deduplicated and keeps its clients', async () => {
+  // The graph that was persisted before the stale-merge guard existed: concept-1 twice.
+  const graph = {
+    concepts: [
+      { concept_uuid: 'concept-1', type_name: 'person', label: 'Alice', wiki_content: '# Alice bio' },
+      { concept_uuid: 'concept-2', type_name: 'person', label: 'Bob', wiki_content: '# Bob bio' },
+      { concept_uuid: 'concept-1', type_name: 'person', label: 'Alice (repeated row)', wiki_content: '# Repeated Alice bio' },
+    ],
+    arrows: [],
+  };
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() { return graph; },
+    async persistGraph() {},
+    async persistWiki() {},
+  };
+  const errors = [];
+  const extension = createTypeDBSyncExtension({
+    backendClient,
+    logError: (message) => errors.push(message),
+  });
+
+  const closed = [];
+  const document = new Y.Doc();
+  document.getConnections = () => [{ close: (event) => closed.push(event) }];
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+
+  assert.deepEqual(document.getArray('entityIds').toArray(), ['concept-1', 'concept-2']);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /repeats 1 concept uuid/i);
+  // Graph and wiki must agree on which of the repeated rows won.
+  assert.equal(document.getMap('entities').get('concept-1').label, 'Alice');
+  assert.match(yDocToMarkdown(document, 'wiki-root-concept-1'), /# Alice bio/);
+
+  // The stored duplicate must not be charged to the next client edit: without the
+  // load-time cleanup this edit would reset the room, which would reload the same
+  // duplicated graph and reset again on the next edit, forever.
+  document.transact(() => {
+    document.getArray('entityIds').push(['concept-3']);
+    document.getMap('entities').set('concept-3', { concept_uuid: 'concept-3', label: 'Carol' });
+  }, 'connection');
+  await nextTurn();
+
+  assert.equal(document.__staleMergeDetected, undefined);
+  assert.equal(document.__discardOnDestroy, undefined);
+  assert.deepEqual(closed, []);
+  assert.equal(errors.length, 1);
+  document.destroy();
+});
+
+test('a room whose stored graph cannot be read serves nothing, persists nothing, and sends its clients away', async () => {
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() { throw new Error('HTTP 404: Knowledgebase not found'); },
+    async persistGraph() { throw new Error('persistGraph must not be called'); },
+    async persistWiki() { throw new Error('persistWiki must not be called'); },
+  };
+  const errors = [];
+  const extension = createTypeDBSyncExtension({
+    backendClient,
+    logError: (message) => errors.push(message),
+  });
+
+  const closed = [];
+  const document = new Y.Doc();
+  document.getConnections = () => [{ close: (event) => closed.push(event) }];
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+
+  assert.equal(document.__graphLoadFailed, true);
+  assert.equal(document.getArray('entityIds').length, 0);
+  assert.match(errors[0], /failed to load graph/i);
+
+  // The close reaches the client only after Hocuspocus has attached it.
+  assert.deepEqual(closed, []);
+  await nextTurn();
+  assert.deepEqual(closed, [{ code: 4205, reason: 'GRAPH_DATA_UNAVAILABLE' }]);
+
+  // A store would otherwise write the empty (or seeded) room over the stored graph.
+  await extension.onStoreDocument({ document, documentName: 'kb-music' });
+  document.destroy();
+});
+
+test('a failing store is logged instead of rejecting, so one unreachable knowledgebase cannot kill the process', async () => {
+  const graph = {
+    concepts: [{ concept_uuid: 'concept-1', type_name: 'person', label: 'Alice', wiki_content: '# Alice bio' }],
+    arrows: [],
+  };
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() { return graph; },
+    async persistGraph() { throw new Error('HTTP 404: Knowledgebase not found'); },
+    async persistWiki() {},
+  };
+  const errors = [];
+  const extension = createTypeDBSyncExtension({
+    backendClient,
+    logError: (message) => errors.push(message),
+  });
+
+  const document = new Y.Doc();
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+  const fingerprintAfterLoad = document.__lastPersistedGraphFingerprint;
+  document.transact(() => {
+    document.getMap('entities').set('concept-1', { concept_uuid: 'concept-1', label: 'Alice renamed' });
+  }, 'connection');
+
+  // Hocuspocus re-throws whatever this hook rejects with from inside its own
+  // .catch(), which Node turns into a process-killing unhandled rejection.
+  await extension.onStoreDocument({ document, documentName: 'kb-music' });
+
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /store failed for "kb-music"/i);
+  // The rename stays unpersisted, so the next store retries it.
+  assert.equal(document.__lastPersistedGraphFingerprint, fingerprintAfterLoad);
+  document.destroy();
+});
+
+test('graph population indexes every concept uuid exactly once and reports the repeats', () => {
+  const document = new Y.Doc();
+  const result = populateYDocFromGraph(document, [
+    { concept_uuid: 'concept-1', label: 'Alice' },
+    { concept_uuid: 'concept-1', label: 'Alice (repeated row)' },
+    { concept_uuid: 'concept-2', label: 'Bob' },
+  ], []);
+
+  assert.deepEqual(result, { duplicateConcepts: 1 });
+  assert.deepEqual(document.getArray('entityIds').toArray(), ['concept-1', 'concept-2']);
+  assert.equal(document.getMap('entities').get('concept-1').label, 'Alice');
+  document.destroy();
+});
+
 test('Yjs population normalizes legacy records before exposing exact IDs', () => {
   const document = new Y.Doc();
   const legacyConcepts = [{
@@ -281,12 +412,14 @@ test('TypeDB extension retries a graph after a persistence error', async () => {
     },
     async persistWiki() {},
   };
-  const extension = createTypeDBSyncExtension({ backendClient });
+  const errors = [];
+  const extension = createTypeDBSyncExtension({
+    backendClient,
+    logError: (message) => errors.push(message),
+  });
 
-  await assert.rejects(
-    extension.onStoreDocument({ document, documentName: 'kb-music' }),
-    /temporary failure/,
-  );
+  await extension.onStoreDocument({ document, documentName: 'kb-music' });
+  assert.match(errors[0], /temporary failure/);
   assert.equal(document.__lastPersistedGraphFingerprint, emptyFingerprint);
   await extension.onStoreDocument({ document, documentName: 'kb-music' });
   assert.equal(attempts, 2);
@@ -294,7 +427,7 @@ test('TypeDB extension retries a graph after a persistence error', async () => {
   document.destroy();
 });
 
-test('TypeDB extension rejects a store when wiki persistence fails', async () => {
+test('TypeDB extension keeps a wiki root dirty when its persistence fails', async () => {
   const document = new Y.Doc();
   document.__lastPersistedGraphFingerprint = graphFingerprint({ concepts: [], arrows: [] });
   document.__dirtyWikiRootVersions = new Map([['one', 1]]);
@@ -306,12 +439,14 @@ test('TypeDB extension rejects a store when wiki persistence fails', async () =>
     async persistGraph() {},
     async persistWiki() { throw new Error('wiki persistence failed'); },
   };
-  const extension = createTypeDBSyncExtension({ backendClient });
+  const errors = [];
+  const extension = createTypeDBSyncExtension({
+    backendClient,
+    logError: (message) => errors.push(message),
+  });
 
-  await assert.rejects(
-    extension.onStoreDocument({ document, documentName: 'kb-music' }),
-    /wiki persistence failed/,
-  );
+  await extension.onStoreDocument({ document, documentName: 'kb-music' });
+  assert.match(errors[0], /wiki persistence failed/);
   assert.equal(document.__dirtyWikiRootVersions.get('one'), 1);
   document.destroy();
 });

@@ -197,10 +197,9 @@ test('runtime retries queued seed wiki content after a failed first store', asyn
     documentName: 'kb-music',
     context: { auth: { schema_name: 'music' } },
   });
-  await assert.rejects(
-    syncExtension.onStoreDocument({ document, documentName: 'kb-music' }),
-    /temporary wiki failure/,
-  );
+  // The failing store is logged rather than rejected, so the queued seed wiki
+  // survives for the next attempt instead of taking the process down with it.
+  await syncExtension.onStoreDocument({ document, documentName: 'kb-music' });
   await syncExtension.onStoreDocument({ document, documentName: 'kb-music' });
 
   assert.equal(wikiAttempts, 2);
