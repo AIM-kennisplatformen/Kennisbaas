@@ -111,3 +111,9 @@ Feature: Collaborative Wiki Editing
     And "Bob" reloads the page and reopens the wiki for node "Luna Rivers"
     Then both "Alice" and "Bob" should eventually see matching wiki content containing "RELOAD-PERSISTENCE-MARKER"
     And neither "Alice" nor "Bob" should have browser collaboration runtime errors
+
+  @story-create-entity-from-wiki @multi-user
+  Scenario: A wiki-created concept synchronizes as one graph change
+    Given "Alice" and "Bob" have opened the wiki for node "Luna Rivers"
+    When "Alice" creates wiki concept "Collaborative Jazz" with type "genre"
+    Then "Bob" should see wiki-created concept "Collaborative Jazz" with its edge and wiki link within 2 seconds

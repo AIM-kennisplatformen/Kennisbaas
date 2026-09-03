@@ -104,19 +104,27 @@ function registerCollaborationListenersV2(editor, provider, binding) {
  * Spin up a short-lived headless editor bound to the given Y.Doc and root
  * name using the V2 experimental API, run `callback`, then tear down.
  *
+ * With `readOnly: true` only the binding object is created and no listeners
+ * are registered in either direction, so nothing the editor does can reach
+ * the Y.Doc. That makes it safe to bind straight to the live document for
+ * reads (see {@link yDocToMarkdown}).
+ *
  * @template T
  * @param {Y.Doc} doc          Y.Doc to bind to
  * @param {string} rootName    Root key within the Y.Doc (e.g. "wiki-root-{uuid}")
  * @param {(editor: import('lexical').LexicalEditor, binding: any, provider: any) => T} callback
+ * @param {{ readOnly?: boolean }} [options]
  * @returns {T}
  */
-function withHeadlessCollaborationEditor(doc, rootName, callback) {
+function withHeadlessCollaborationEditor(doc, rootName, callback, { readOnly = false } = {}) {
   const editor = createHeadlessWikiEditor();
   const id = rootName;
   const docMap = new Map([[id, doc]]);
   const provider = createNoOpProvider();
   const binding = createBindingV2__EXPERIMENTAL(editor, id, doc, docMap, { rootName });
-  const unsubscribe = registerCollaborationListenersV2(editor, provider, binding);
+  const unsubscribe = readOnly
+    ? () => {}
+    : registerCollaborationListenersV2(editor, provider, binding);
 
   try {
     return callback(editor, binding, provider);
@@ -157,10 +165,16 @@ export function markdownToYDoc(markdown, ydoc, rootName) {
 /**
  * Export the content of a Y.XmlElement to a markdown string.
  *
- * Clones the Y.Doc state into a temporary document, binds a headless
- * Lexical editor to it via V2, syncs the initial Y.js state to Lexical
- * using syncYjsStateToLexicalV2__EXPERIMENTAL, then exports markdown.
- * The clone ensures no side-effects on the live document.
+ * Binds a read-only headless Lexical editor straight to the live root, syncs
+ * the Y.js state into Lexical with syncYjsStateToLexicalV2__EXPERIMENTAL,
+ * then exports markdown.
+ *
+ * The binding is read-only: no update listener and no Y.js observer are
+ * registered, so Lexical normalisation cannot write back into the document.
+ * This deliberately avoids the earlier approach of cloning the whole Y.Doc per
+ * read: with hundreds of wiki roots that made every read (and therefore every
+ * has_wiki rescan and every store) copy the entire knowledgebase, which
+ * scaled quadratically and blocked the event loop for minutes.
  *
  * @param {Y.Doc}  ydoc       The Hocuspocus shared Y.Doc
  * @param {string} rootName   Root key (e.g. "wiki-root-{uuid}")
@@ -173,15 +187,9 @@ export function yDocToMarkdown(ydoc, rootName) {
     return '';
   }
 
-  // Clone the live Y.Doc state into a disposable temp doc so we don't
-  // mutate the live document while reading.
-  const tempDoc = new Y.Doc();
-  const stateUpdate = Y.encodeStateAsUpdate(ydoc);
-  Y.applyUpdate(tempDoc, stateUpdate);
-
   let markdown = '';
 
-  withHeadlessCollaborationEditor(tempDoc, rootName, (editor, binding, provider) => {
+  withHeadlessCollaborationEditor(ydoc, rootName, (editor, binding, provider) => {
     // Sync existing Y.js state → Lexical editor using V2 initial sync
     syncYjsStateToLexicalV2__EXPERIMENTAL(binding, provider);
 
@@ -192,9 +200,7 @@ export function yDocToMarkdown(ydoc, rootName) {
     editor.getEditorState().read(() => {
       markdown = $convertToMarkdownString(TRANSFORMERS_WITH_WIKI);
     });
-  });
-
-  tempDoc.destroy();
+  }, { readOnly: true });
 
   return markdown;
 }

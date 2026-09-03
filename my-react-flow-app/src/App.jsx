@@ -29,6 +29,8 @@ import { GraphContextMenu } from './components/GraphContextMenu';
 import { DeleteConfirmationDialog } from './components/DeleteConfirmationDialog';
 import { InlineEdgeLabelInput } from './components/InlineEdgeLabelInput';
 import { getNodeTitle } from './utils/wikiLoader';
+import { buildKnowledgebasePageTitle } from './utils/pageTitle';
+import { hasExceededResetBudget, roomDocumentKey } from './utils/documentReset';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
@@ -2456,6 +2458,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         flipped_direction: false,
         description: '',
       },
+      { registerWiki: true },
     );
 
     // Open the TSM (creation mode) so the user can refine the concept's type.
@@ -2840,9 +2843,31 @@ function KnowledgebaseRoom() {
   const [renewedToken, setRenewedToken] = useState(null);
   const [renewalFailed, setRenewalFailed] = useState(false);
   const [activeEntry, setActiveEntry] = useState(() => getCurrentEntry(slug));
+  // Bumped when the server rejects our Y.Doc as stale (STALE_DOCUMENT close). It is part
+  // of the YjsInitializer key, so the whole room remounts and syncs into a fresh document.
+  const [documentResetCount, setDocumentResetCount] = useState(0);
+  const [resetNoticeDismissed, setResetNoticeDismissed] = useState(false);
+  const handleStaleDocument = useCallback(() => {
+    setDocumentResetCount((count) => count + 1);
+    setResetNoticeDismissed(false);
+  }, []);
+  const handleRetryAfterResetLoop = useCallback(() => {
+    setDocumentResetCount(0);
+    setResetNoticeDismissed(true);
+  }, []);
   const authSession = renewedToken
     ? { ...initialAuthSession, token: renewedToken }
     : initialAuthSession;
+
+  useEffect(() => {
+    if (!activeEntry?.kbName) return undefined;
+
+    const previousTitle = document.title;
+    document.title = buildKnowledgebasePageTitle(activeEntry.kbName);
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [activeEntry?.kbName]);
 
   useEffect(() => {
     if (!slug) {
@@ -2940,23 +2965,42 @@ function KnowledgebaseRoom() {
     return <Navigate to="/" replace state={{ requestedKbSlug: slug }} />;
   }
 
+  // Every reset reloads the room from the server, so a room that keeps being
+  // rejected would otherwise remount forever, discarding the user's work each
+  // round without ever telling them. Stop and hand it back to the user instead.
+  if (hasExceededResetBudget(documentResetCount)) {
+    return (
+      <CollaborationStartupScreen
+        startupState={StartupState.ERROR}
+        error={{ kind: StartupErrorKind.DOCUMENT_RESET_LOOP, reason: null }}
+        onRetry={handleRetryAfterResetLoop}
+      />
+    );
+  }
+
   return (
-    <YjsInitializer
-      key={slug}
-      teamSlug={slug}
-      token={authSession.token}
-      userName={authSession.username}
-      onAuthFailure={handleAuthFailure}
-    >
-      <ReactFlowProvider>
-        <FlowContent
-          teamSlug={getDisplayTeamSlug(slug)}
-          entryContext={activeEntry}
-          onEnterKnowledgebase={handleEnterKnowledgebase}
-          onLogout={handleLogout}
-        />
-      </ReactFlowProvider>
-    </YjsInitializer>
+    <>
+      <YjsInitializer
+        key={roomDocumentKey(slug, documentResetCount)}
+        teamSlug={slug}
+        token={authSession.token}
+        userName={authSession.username}
+        onAuthFailure={handleAuthFailure}
+        onStaleDocument={handleStaleDocument}
+      >
+        <ReactFlowProvider>
+          <FlowContent
+            teamSlug={getDisplayTeamSlug(slug)}
+            entryContext={activeEntry}
+            onEnterKnowledgebase={handleEnterKnowledgebase}
+            onLogout={handleLogout}
+          />
+        </ReactFlowProvider>
+      </YjsInitializer>
+      {documentResetCount > 0 && !resetNoticeDismissed && (
+        <DocumentResetNotice onDismiss={() => setResetNoticeDismissed(true)} />
+      )}
+    </>
   );
 }
 
@@ -3286,20 +3330,72 @@ function RequireUserSession({ children }) {
   return children;
 }
 
+const STARTUP_ERROR_COPY = {
+  [StartupErrorKind.SAVED_GRAPH_UNAVAILABLE]: {
+    title: 'We couldn’t load the saved graph right now.',
+    message: 'Your graph has not been lost. Please wait a moment and try again or refresh the page.',
+  },
+  [StartupErrorKind.DOCUMENT_RESET_LOOP]: {
+    title: 'This graph keeps being reloaded.',
+    message: 'The server rejected this browser’s copy of the graph several times in a row, '
+      + 'so we stopped retrying. Everything that was saved is still on the server; '
+      + 'changes you made while disconnected could not be kept.',
+  },
+};
+
+const DEFAULT_STARTUP_ERROR_COPY = {
+  title: 'We couldn’t reach the shared graph right now.',
+  message: 'Please wait a moment and try again or refresh the page.',
+};
+
+/**
+ * Shown after the room was reloaded because the server rejected this browser's
+ * document. The reload is silent otherwise, and anything the user changed while
+ * disconnected is gone with the discarded document — they should hear that from
+ * the app rather than discover it by missing their work.
+ */
+function DocumentResetNotice({ onDismiss }) {
+  return (
+    <div
+      role="status"
+      data-testid="document-reset-notice"
+      style={{
+        position: 'fixed',
+        bottom: '24px',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        zIndex: 1000,
+        display: 'flex',
+        alignItems: 'center',
+        gap: '16px',
+        maxWidth: '620px',
+        padding: '14px 18px',
+        background: 'rgba(255, 255, 255, 0.97)',
+        border: '1px solid rgba(148, 163, 184, 0.45)',
+        borderRadius: '12px',
+        boxShadow: '0 12px 32px rgba(15, 23, 42, 0.16)',
+        fontSize: '14px',
+        lineHeight: 1.5,
+        color: '#334155',
+      }}
+    >
+      <span>
+        The connection was reset and this graph was reloaded from the server.
+        If you changed anything while you were disconnected, it could not be saved.
+      </span>
+      <Button type="button" variant="outline" size="sm" onClick={onDismiss}>
+        Dismiss
+      </Button>
+    </div>
+  );
+}
+
 function CollaborationStartupScreen({ startupState, error, onRetry }) {
   const isLoading = startupState === StartupState.CHECKING || startupState === StartupState.CONNECTING;
+  const errorCopy = STARTUP_ERROR_COPY[error?.kind] ?? DEFAULT_STARTUP_ERROR_COPY;
 
-  const title = isLoading
-    ? 'Opening your graph…'
-    : error?.kind === StartupErrorKind.SAVED_GRAPH_UNAVAILABLE
-      ? 'We couldn’t load the saved graph right now.'
-      : 'We couldn’t reach the shared graph right now.';
-
-  const message = isLoading
-    ? 'This can take a moment.'
-    : error?.kind === StartupErrorKind.SAVED_GRAPH_UNAVAILABLE
-      ? 'Your graph has not been lost. Please wait a moment and try again or refresh the page.'
-      : 'Please wait a moment and try again or refresh the page.';
+  const title = isLoading ? 'Opening your graph…' : errorCopy.title;
+  const message = isLoading ? 'This can take a moment.' : errorCopy.message;
 
   return (
     <div
@@ -3370,7 +3466,14 @@ function CollaborationStartupScreen({ startupState, error, onRetry }) {
  * @param {string} props.teamSlug - Team identifier for Y.js room (default: 'default')
  * @param {React.ReactNode} props.children
  */
-function YjsInitializer({ teamSlug = 'default', token = null, userName = '', onAuthFailure, children }) {
+function YjsInitializer({
+  teamSlug = 'default',
+  token = null,
+  userName = '',
+  onAuthFailure,
+  onStaleDocument,
+  children,
+}) {
   const assignedColorRef = useRef(null);
   const hasSeededInitialWikisRef = useRef(false);
 
@@ -3390,7 +3493,7 @@ function YjsInitializer({ teamSlug = 'default', token = null, userName = '', onA
     reconnect,
     disconnect,
     serverUrl,
-  } = useYjsProvider({ teamSlug, token });
+  } = useYjsProvider({ teamSlug, token, onStaleDocument });
 
   // Create the binding between Y.js and Jotai atoms
   const yjsBinding = useGraphYjsBinding(ydoc);

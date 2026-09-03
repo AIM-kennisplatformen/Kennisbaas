@@ -22,10 +22,32 @@ Feature: Wiki link autocomplete
     And I activate the visible Wiki Link toolbar action
     Then the concept autocomplete search field is visible and enabled
 
-  Scenario: Create new creates a node and a relation and inserts a link
+  Scenario: Create new opens the type selector in creation mode
     When I type the wiki trigger query "Brand New Concept"
     And I activate Create new
-    Then exact created UUID "entity-created-1" exists as a node, edge target, and wiki link
+    Then the type selector offers genre and Keep it untyped
+
+  Scenario: Type selection creates the complete linked concept contract
+    When I type the wiki trigger query "Jazz Fusion"
+    And I activate Create new
+    And I select type "genre" from the type selector
+    Then created concept "entity-created-1" has label "Jazz Fusion", type "genre", unplaced state, and south-east position
+    And edge "edge-created-1" connects the current concept to "entity-created-1" with placeholder label
+    And wiki "entity-created-1" is registered with an empty collaborative root
+    And a wiki link resolves to UUID "entity-created-1"
+
+  Scenario: Created concept enters the todo list without changing the current concept
+    When I type the wiki trigger query "Jazz Fusion"
+    And I activate Create new
+    And I select type "genre" from the type selector
+    Then "Jazz Fusion" appears in the todo list because it has no wiki article
+    And current concept "entity-a" and its editor remain active
+
+  Scenario: Escape keeps the created concept untyped
+    When I type the wiki trigger query "Unclassified Sound"
+    And I activate Create new
+    And I press Escape in the type selector
+    Then created concept "entity-created-1" remains an unplaced UFC with its edge and wiki link
 
   Scenario: Escape dismisses the autocomplete and keeps the typed text
     When I type the wiki trigger query "the neon"

@@ -28,6 +28,122 @@ function getTopLevelTypeName(document, changedType) {
   return null;
 }
 
+const HYDRATE_ORIGIN = 'typedb:hydrate';
+const STALE_MERGE_META_KEY = 'typedb:staleMerge';
+
+/**
+ * WebSocket close event sent to every client of a room whose document has been
+ * polluted by a stale client state (see {@link installStaleMergeGuard}).
+ * 4205 is Hocuspocus' "Reset Connection": the server asks the client to drop
+ * its view of the document and start over. The frontend recognises the reason.
+ */
+export const STALE_DOCUMENT_CLOSE_EVENT = Object.freeze({ code: 4205, reason: 'STALE_DOCUMENT' });
+
+/**
+ * WebSocket close event sent when the stored graph of a room could not be read.
+ * Also a "Reset Connection", but for the opposite reason: the client's document
+ * is fine and the *server* has nothing trustworthy to serve. The frontend maps
+ * this reason to its "your graph has not been lost, try again" screen.
+ */
+export const GRAPH_UNAVAILABLE_CLOSE_EVENT = Object.freeze({
+  code: 4205,
+  reason: 'GRAPH_DATA_UNAVAILABLE',
+});
+
+/**
+ * Transactions that must not be treated as user edits: backend hydration and a
+ * detected stale-client merge (which is about to be discarded).
+ */
+function isIgnoredTransaction(transaction) {
+  return transaction.origin === HYDRATE_ORIGIN
+    || transaction.meta.get(STALE_MERGE_META_KEY) === true;
+}
+
+function hasDuplicateEntityIds(entityIdsArray) {
+  const ids = entityIdsArray.toArray();
+  return new Set(ids).size !== ids.length;
+}
+
+function defaultCloseConnections(document, event) {
+  for (const connection of document.getConnections?.() ?? []) {
+    try {
+      connection.close(event);
+    } catch (error) {
+      console.error(`[TypeDB Sync] Failed to close a connection: ${error.message}`);
+    }
+  }
+}
+
+/**
+ * Detect a stale client state being merged into a freshly loaded room.
+ *
+ * Every room load hydrates the Y.Doc from TypeDB and therefore mints new Y.js
+ * item ids. A client that kept its Y.Doc across a disconnect (auto-reconnect,
+ * token refresh, manual reconnect) pushes the previous load's items back on
+ * sync. Y.js keeps both: the entity index and every wiki root are doubled, and
+ * without this guard the doubled markdown would be written back to TypeDB and
+ * compound on the next reconnect until the server runs out of memory.
+ *
+ * The one reliable fingerprint of such a merge is a duplicate concept uuid in
+ * `entityIds`. That fingerprint is only meaningful because
+ * {@link populateYDocFromGraph} is the single writer that builds the index and
+ * indexes every uuid exactly once, whatever the stored graph looks like: a
+ * duplicate therefore cannot predate the room and can only have been merged in.
+ * Were the index allowed to load with a duplicate already in it, the first edit
+ * of every session would trip this guard and the room would reset forever.
+ *
+ * When a duplicate appears, the transaction is flagged for the other observers
+ * (nothing is marked dirty, nothing is rescanned), the document is marked as
+ * discarded so no store persists it, and all clients are asked to reset their
+ * document so the room reloads clean from TypeDB.
+ *
+ * Deduplicating the index instead of discarding the document would not do:
+ * the duplicated index is only the *detectable* half of the merge. The same
+ * merge doubles the content of every wiki root, and that is what fills the heap
+ * and would be written back to TypeDB. Only a reload from TypeDB gets rid of it.
+ */
+function installStaleMergeGuard(
+  document,
+  { kbSlug, closeConnections = defaultCloseConnections, logError = console.error, onDetected } = {},
+) {
+  if (document.__staleMergeGuardInstalled) {
+    return;
+  }
+  document.__staleMergeGuardInstalled = true;
+  const entityIdsArray = document.getArray('entityIds');
+
+  const onAfterTransaction = (transaction) => {
+    if (
+      transaction.origin === HYDRATE_ORIGIN
+      || document.__staleMergeDetected === true
+      || !transaction.changed.has(entityIdsArray)
+      || !hasDuplicateEntityIds(entityIdsArray)
+    ) {
+      return;
+    }
+
+    transaction.meta.set(STALE_MERGE_META_KEY, true);
+    document.__staleMergeDetected = true;
+    document.__discardOnDestroy = true;
+
+    const connections = document.getConnections?.() ?? [];
+    logError(
+      `[TypeDB Sync] Stale client state merged into knowledgebase "${kbSlug}": `
+      + `entity index has ${entityIdsArray.length} entries for ${document.getMap('entities').size} entities. `
+      + `Discarding this document and resetting ${connections.length} connection(s) so clients reload it.`,
+    );
+    onDetected?.({ entityIndexLength: entityIdsArray.length, connections: connections.length });
+
+    // Leave the current sync message handler before tearing the sockets down.
+    setImmediate(() => closeConnections(document, STALE_DOCUMENT_CLOSE_EVENT));
+  };
+
+  document.on('afterTransaction', onAfterTransaction);
+  document.on('destroy', () => {
+    document.off('afterTransaction', onAfterTransaction);
+  });
+}
+
 /**
  * Track only user-originated wiki-root mutations. Backend hydration populates
  * hundreds of roots when a large room opens; those writes already came from
@@ -42,7 +158,7 @@ function trackDirtyWikiRoots(document) {
   document.__dirtyWikiRootVersions = versions;
 
   const onAfterTransaction = (transaction) => {
-    if (transaction.origin === 'typedb:hydrate') {
+    if (isIgnoredTransaction(transaction)) {
       return;
     }
 
@@ -180,12 +296,21 @@ export function graphHasData(graph) {
 /**
  * Populate a Y.Doc from structured graph data (from backend API).
  * Uses schema-aligned field names throughout.
+ *
+ * This is the only writer that builds the entity index, and it indexes every
+ * concept uuid exactly once even when the stored graph repeats one. That
+ * uniqueness is what {@link installStaleMergeGuard} relies on to tell a stale
+ * client merge apart from legitimate data.
+ *
+ * @returns {{ duplicateConcepts: number }} how many repeated concept rows were
+ *   skipped — a stored graph that needs deduplicating, not a client problem.
  */
 export function populateYDocFromGraph(document, concepts = [], arrows = [], templateFor = null) {
   const entitiesMap = document.getMap('entities');
   const entityIdsArray = document.getArray('entityIds');
   const edgesMap = document.getMap('edges');
   const resolveTemplate = typeof templateFor === 'function' ? templateFor : () => '';
+  let duplicateConcepts = 0;
 
   document.transact(() => {
     entitiesMap.forEach((_, key) => entitiesMap.delete(key));
@@ -194,8 +319,15 @@ export function populateYDocFromGraph(document, concepts = [], arrows = [], temp
     }
     edgesMap.forEach((_, key) => edgesMap.delete(key));
 
+    const indexedUuids = new Set();
+
     for (const concept of concepts) {
       const uuid = String(concept.concept_uuid);
+      if (indexedUuids.has(uuid)) {
+        duplicateConcepts += 1;
+        continue;
+      }
+      indexedUuids.add(uuid);
       const { wiki_content, has_wiki: incomingHasWiki, ...rest } = concept;
 
       // If wiki_content is present (backend load path), derive from the durable
@@ -224,6 +356,8 @@ export function populateYDocFromGraph(document, concepts = [], arrows = [], temp
       });
     }
   });
+
+  return { duplicateConcepts };
 }
 
 /**
@@ -300,16 +434,24 @@ async function hydrateWikiRoots(document, kbSlug, concepts) {
   // that payload avoids issuing one extra TypeDB request per concept (476 for
   // Demand), which previously starved unrelated requests such as the header
   // switcher and startup-status probe.
-  const wikis = concepts
-    .filter((concept) => (
-      concept?.concept_uuid
-      && typeof concept.wiki_content === 'string'
-      && markdownHasVisibleText(concept.wiki_content)
-    ))
-    .map((concept) => ({
-      concept_uuid: String(concept.concept_uuid),
-      wiki_content: concept.wiki_content,
-    }));
+  // Keyed by uuid so a repeated concept hydrates its root once, from the same
+  // row that populateYDocFromGraph indexed. Importing twice would otherwise
+  // re-parse and overwrite the root with the *last* row, leaving the graph
+  // showing one row's label and the wiki another row's content.
+  const wikisByUuid = new Map();
+  for (const concept of concepts) {
+    const uuid = concept?.concept_uuid ? String(concept.concept_uuid) : '';
+    if (
+      !uuid
+      || wikisByUuid.has(uuid)
+      || typeof concept.wiki_content !== 'string'
+      || !markdownHasVisibleText(concept.wiki_content)
+    ) {
+      continue;
+    }
+    wikisByUuid.set(uuid, { concept_uuid: uuid, wiki_content: concept.wiki_content });
+  }
+  const wikis = [...wikisByUuid.values()];
 
   if (wikis.length === 0) {
     return;
@@ -330,7 +472,7 @@ async function hydrateWikiRoots(document, kbSlug, concepts) {
         );
       }
     }
-  }, 'typedb:hydrate');
+  }, HYDRATE_ORIGIN);
 
   console.log(
     `[TypeDB Sync] Hydrated ${wikis.length} wiki roots for knowledgebase "${kbSlug}"`,
@@ -352,7 +494,13 @@ async function hydrateWikiRoots(document, kbSlug, concepts) {
  * @param {Y.Doc} document
  * @param {string} kbSlug
  */
-async function serializeAndPersistWikiRoots(backendClient, document, kbSlug, entityIds = null) {
+async function serializeAndPersistWikiRoots(
+  backendClient,
+  document,
+  kbSlug,
+  entityIds = null,
+  onMemorySnapshot = null,
+) {
   const wikisMap = document.getMap('wikis');
   if (wikisMap.size === 0) return 0;
 
@@ -361,11 +509,26 @@ async function serializeAndPersistWikiRoots(backendClient, document, kbSlug, ent
     ? [...wikisMap.keys()]
     : entityIds.filter((entityId) => wikisMap.has(entityId));
 
-  for (const entityId of registeredEntityIds) {
+  let serializedWikiRoots = 0;
+  for (let index = 0; index < registeredEntityIds.length; index += 1) {
+    const entityId = registeredEntityIds[index];
     const rootName = `wiki-root-${entityId}`;
     if (!document.share.get(rootName)) continue;
+    if (serializedWikiRoots % 10 === 0) {
+      onMemorySnapshot?.('store:wiki-root:start', {
+        wiki_root_index: serializedWikiRoots + 1,
+        wiki_roots_total: registeredEntityIds.length,
+      });
+    }
     const markdown = yDocToMarkdown(document, rootName);
     wikis.push({ concept_uuid: entityId, wiki_content: markdown });
+    serializedWikiRoots += 1;
+    if (serializedWikiRoots % 10 === 0 || index === registeredEntityIds.length - 1) {
+      onMemorySnapshot?.('store:wiki-root:complete', {
+        wiki_roots_serialized: serializedWikiRoots,
+        wiki_roots_total: registeredEntityIds.length,
+      });
+    }
   }
 
   if (wikis.length === 0) return 0;
@@ -387,39 +550,68 @@ function countWikiRoots(document) {
   return count;
 }
 
-export function createDocumentSnapshotPersister({ backendClient, onAfterStore } = {}) {
+export function createDocumentSnapshotPersister({
+  backendClient,
+  onAfterStore,
+  onMemorySnapshot,
+} = {}) {
   if (!backendClient) throw new Error('backendClient is required');
 
   return async function persistDocumentSnapshot(documentName, document) {
+    const startedAt = Date.now();
+    const memorySnapshot = (event, details = {}) => onMemorySnapshot?.(event, {
+      documentName,
+      document,
+      ...details,
+    });
     const kbSlug = getKnowledgebaseSlug(documentName);
+    memorySnapshot('store:snapshot:start', {
+      dirty_wiki_roots: document.__dirtyWikiRootVersions?.size ?? 0,
+    });
     const graph = extractGraphFromYDoc(document);
     const nextGraphFingerprint = graphFingerprint(graph);
     const graphChanged = nextGraphFingerprint !== document.__lastPersistedGraphFingerprint;
-
+    memorySnapshot('store:graph-extracted', {
+      concepts: graph.concepts.length,
+      arrows: graph.arrows.length,
+      graph_changed: graphChanged,
+    });
     if (graphChanged) {
       console.log(
         `[TypeDB Sync] Persisting ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for knowledgebase "${kbSlug}"`,
       );
       await backendClient.persistGraph(kbSlug, graph);
       document.__lastPersistedGraphFingerprint = nextGraphFingerprint;
+      memorySnapshot('store:graph-persisted', {
+        concepts: graph.concepts.length,
+        arrows: graph.arrows.length,
+      });
     }
 
     if (typeof onAfterStore === 'function') await onAfterStore(documentName, kbSlug);
 
     const dirtyWikiVersions = new Map(document.__dirtyWikiRootVersions ?? []);
     if (dirtyWikiVersions.size > 0) {
+      memorySnapshot('store:wiki:start', { dirty_wiki_roots: dirtyWikiVersions.size });
       await serializeAndPersistWikiRoots(
         backendClient,
         document,
         kbSlug,
         [...dirtyWikiVersions.keys()],
+        (event, details) => memorySnapshot(event, details),
       );
+      memorySnapshot('store:wiki:complete', { dirty_wiki_roots: dirtyWikiVersions.size });
       for (const [entityId, persistedVersion] of dirtyWikiVersions) {
         if (document.__dirtyWikiRootVersions?.get(entityId) === persistedVersion) {
           document.__dirtyWikiRootVersions.delete(entityId);
         }
       }
     }
+    memorySnapshot('store:snapshot:complete', {
+      duration_ms: Date.now() - startedAt,
+      concepts: graph.concepts.length,
+      arrows: graph.arrows.length,
+    });
 
     return {
       entities: graph.concepts.length,
@@ -458,7 +650,7 @@ class WikiProjectionManager {
   attach(document) {
     this._document = document;
     this._transactionHandler = (transaction) => {
-      if (transaction.origin === 'typedb:hydrate') {
+      if (isIgnoredTransaction(transaction)) {
         return;
       }
 
@@ -587,14 +779,27 @@ export function createStoreTracker({ quietPeriodMs = 600 } = {}) {
 /**
  * Create the TypeDB sync extension for Hocuspocus.
  */
-export function createTypeDBSyncExtension({ backendClient, onAfterStore, storeTracker } = {}) {
+export function createTypeDBSyncExtension({
+  backendClient,
+  onAfterStore,
+  storeTracker,
+  onMemorySnapshot,
+  closeConnections = defaultCloseConnections,
+  logError = console.error,
+} = {}) {
   if (!backendClient) {
     throw new Error('backendClient is required');
   }
-  const persistDocumentSnapshot = createDocumentSnapshotPersister({ backendClient, onAfterStore });
+  const persistDocumentSnapshot = createDocumentSnapshotPersister({
+    backendClient,
+    onAfterStore,
+    onMemorySnapshot,
+  });
   return {
     persistDocumentSnapshot,
     async onLoadDocument({ document, documentName }) {
+      const loadStartedAt = Date.now();
+      onMemorySnapshot?.('load:start', { documentName, document });
       const kbSlug = getKnowledgebaseSlug(documentName);
       let templates = new Map();
 
@@ -613,7 +818,16 @@ export function createTypeDBSyncExtension({ backendClient, onAfterStore, storeTr
           console.log(
             `[TypeDB Sync] Loaded ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for knowledgebase "${kbSlug}"`,
           );
-          populateYDocFromGraph(document, graph.concepts, graph.arrows, templateFor);
+          const { duplicateConcepts } = populateYDocFromGraph(
+            document, graph.concepts, graph.arrows, templateFor,
+          );
+          if (duplicateConcepts > 0) {
+            logError(
+              `[TypeDB Sync] The stored graph of knowledgebase "${kbSlug}" repeats `
+              + `${duplicateConcepts} concept uuid(s). The room was loaded with each concept once, `
+              + 'so clients are unaffected, but the stored graph needs deduplicating.',
+            );
+          }
           await hydrateWikiRoots(document, kbSlug, graph.concepts);
         } else {
           console.log(
@@ -621,12 +835,33 @@ export function createTypeDBSyncExtension({ backendClient, onAfterStore, storeTr
           );
         }
       } catch (error) {
-        console.error(
-          `[TypeDB Sync] Failed to load graph for knowledgebase "${kbSlug}": ${error.message}`,
+        // A room that could not read its stored graph is indistinguishable from
+        // an empty one, and the seed fallback would fill it with demo content
+        // that the next successful store would write over the real data. Mark
+        // the document unusable and send everyone away to retry instead.
+        document.__graphLoadFailed = true;
+        logError(
+          `[TypeDB Sync] Failed to load graph for knowledgebase "${kbSlug}": ${error.message}. `
+          + 'Serving nothing and asking clients to retry rather than seeding over stored data.',
         );
+        // Connections are attached to the document only after this hook returns,
+        // so the close has to wait a tick to reach anyone.
+        setImmediate(() => closeConnections(document, GRAPH_UNAVAILABLE_CLOSE_EVENT));
       }
 
       document.__lastPersistedGraphFingerprint = graphFingerprint(extractGraphFromYDoc(document));
+      // Must observe transactions before the dirty tracker and the projection
+      // manager so that a detected stale merge is flagged before they run.
+      installStaleMergeGuard(document, {
+        kbSlug,
+        closeConnections,
+        logError,
+        onDetected: (details) => onMemorySnapshot?.('stale-merge:detected', {
+          documentName,
+          document,
+          ...details,
+        }),
+      });
       trackDirtyWikiRoots(document);
 
       if (!document.__wikiProjectionManager) {
@@ -634,12 +869,45 @@ export function createTypeDBSyncExtension({ backendClient, onAfterStore, storeTr
         manager.attach(document);
         document.__wikiProjectionManager = manager;
       }
+      onMemorySnapshot?.('load:complete', {
+        documentName,
+        document,
+        duration_ms: Date.now() - loadStartedAt,
+      });
     },
 
-    async onStoreDocument({ document, documentName }) {
-      if (document.__discardOnDestroy === true) {
+    // onLoadDocument closes the connections a room had at the moment it became
+    // unusable, but a document is only unloaded once its last client leaves, so
+    // a client that attaches in between would join an unusable room and never
+    // hear about it — its edits are silently dropped by the guard in
+    // onStoreDocument. This hook is the one that runs per connection, so it is
+    // where a late joiner gets the same close the others already got.
+    async connected({ documentName, document, instance }) {
+      const room = document ?? instance?.documents?.get?.(documentName);
+      if (!room) {
         return;
       }
+      if (room.__graphLoadFailed === true) {
+        closeConnections(room, GRAPH_UNAVAILABLE_CLOSE_EVENT);
+      } else if (room.__staleMergeDetected === true) {
+        closeConnections(room, STALE_DOCUMENT_CLOSE_EVENT);
+      }
+    },
+
+    async onStoreDocument({ document, documentName, clientsCount }) {
+      // __graphLoadFailed stays set for the lifetime of the document on purpose:
+      // its clients have been sent away, so it is unloaded and reloaded from
+      // scratch once the backend answers again.
+      if (document.__discardOnDestroy === true || document.__graphLoadFailed === true) {
+        return;
+      }
+      document.__pendingStoreCount = (document.__pendingStoreCount ?? 0) + 1;
+      onMemorySnapshot?.('store:queued', {
+        documentName,
+        document,
+        clientsCount,
+        pending_stores: document.__pendingStoreCount,
+      });
       const previousStore = document.__storePromise ?? Promise.resolve();
       const currentStore = previousStore.catch(() => undefined).then(
         () => persistDocumentSnapshot(documentName, document),
@@ -647,7 +915,28 @@ export function createTypeDBSyncExtension({ backendClient, onAfterStore, storeTr
 
       document.__storePromise = currentStore;
       storeTracker?.track(documentName, currentStore);
-      await currentStore;
+      try {
+        await currentStore;
+      } catch (error) {
+        // This hook must never reject. Hocuspocus logs a failing store and then
+        // re-throws it from inside its own .catch() handler, which nobody awaits:
+        // Node sees an unhandled rejection and kills the process, so one
+        // unreachable knowledgebase disconnects every other room on the server.
+        // Retrying is safe to leave to the next store — the graph fingerprint and
+        // the dirty wiki roots are only cleared after a successful persist.
+        logError(
+          `[TypeDB Sync] Store failed for "${documentName}"; keeping the document dirty `
+          + `for the next attempt: ${error.message}`,
+        );
+      } finally {
+        document.__pendingStoreCount -= 1;
+        onMemorySnapshot?.('store:settled', {
+          documentName,
+          document,
+          clientsCount,
+          pending_stores: document.__pendingStoreCount,
+        });
+      }
     },
   };
 }

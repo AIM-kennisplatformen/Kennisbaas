@@ -84,6 +84,8 @@ npm run test:e2e:headed -- --grep @collaboration
 | `PORT` | `1234` | WebSocket server port |
 | `NODE_ENV` | `development` | Set to `production` to reduce logging |
 | `DEBUG` | `false` | Enable debug logging |
+| `MEMORY_LOG_INTERVAL_MS` | `30000` | Interval for periodic `[MEMORY]` process, connection, and loaded-document metrics; set to `0` to disable periodic snapshots |
+| `MEMORY_LOG_DETAIL` | `false` | Log every graph store phase; default logging keeps periodic, lifecycle, hydration, queue-pressure, and wiki-serialization snapshots |
 
 ## Architecture
 
@@ -137,6 +139,40 @@ If the frontend cannot connect to Hocuspocus:
 1. Open browser DevTools console
 2. Check for Y.js state: `window.ydoc.getMap('entities').toJSON()`
 3. Verify both clients show the same data
+
+### `Stale client state merged into knowledgebase` in the logs
+
+Every room load hydrates the Y.Doc from TypeDB and therefore mints new Y.js ids.
+A browser that kept its Y.Doc across a disconnect (auto-reconnect, token
+refresh, manual reconnect) and re-syncs after the room was unloaded pushes the
+previous load's items back, which doubles every entity and wiki root. The
+server detects this through a duplicate concept uuid in `entityIds`, refuses to
+persist the document, and closes all connections of the room with code `4205`
+and reason `STALE_DOCUMENT`. The frontend recognises that reason and remounts
+the room with a fresh Y.Doc, after which the room reloads cleanly from TypeDB.
+The log line is expected whenever the last client of a room reconnects after a
+disconnect (laptop sleep, proxy timeout, server restart); seeing it in a tight
+loop for the same room is worth investigating.
+
+### `Knowledgebase '<slug>' was not found` shortly after a deploy
+
+TypeDB is usually still cold when the backend starts. The backend does not wait
+for it: `ensure_registry()` fails, is logged as `Users registry bootstrap
+deferred`, and the API serves traffic while every knowledgebase lookup returns
+404. A few minutes later the registry is created lazily and a page refresh
+works again.
+
+Two things protect the data in that window. A room that cannot read its stored
+graph is **not** treated as an empty room: it is never filled from the seed
+files (which would otherwise be written over the real graph on the next store),
+its clients are closed with `GRAPH_DATA_UNAVAILABLE`, and the frontend shows
+"your graph has not been lost, try again". And a store that fails is logged
+instead of rejected — Hocuspocus re-throws a rejecting store hook from inside
+its own `.catch()`, which Node turns into a process-killing unhandled
+rejection, so one unreachable knowledgebase would disconnect every other room.
+
+If the message keeps appearing after TypeDB is up, the knowledgebase really is
+gone from the registry and an admin has to recreate it.
 
 ### Docker Issues
 

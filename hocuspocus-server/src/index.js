@@ -67,6 +67,15 @@ async function shutdown(signal) {
   }
 }
 
+// One process serves every knowledgebase, and Hocuspocus re-throws a failing
+// store hook from inside its own .catch() handler. Letting Node's default
+// behaviour stand would mean a single unreachable knowledgebase disconnects
+// every room on the server and forces all of their clients through a reload.
+// Staying up is the better trade-off, so log loudly and keep serving.
+process.on('unhandledRejection', (reason) => {
+  console.error('[UNHANDLED REJECTION] Kept the server running:', reason);
+});
+
 process.once('SIGINT', () => void shutdown('SIGINT'));
 process.once('SIGTERM', () => void shutdown('SIGTERM'));
 

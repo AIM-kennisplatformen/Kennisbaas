@@ -10,12 +10,13 @@
  */
 
 import { expect, Page } from '@playwright/test';
-import { Given, When, Then } from '../fixtures/test';
+import { Given, When, Then, type UserSession } from '../fixtures/test';
 import {
   expectPositionChanged,
   expectPositionChangedByLabel,
   expectPositionMatchesByLabel,
   getEntityPosition,
+  getYjsConnectionState,
   getYjsEntityByLabel,
   getYjsEntityPosition,
   waitForYjsConnection,
@@ -25,9 +26,17 @@ import {
 } from '../support/yjs-helpers';
 import { logInfo } from '../support/logging';
 
+type SharedDocumentSize = {
+  entityCount: number;
+  entityIdCount: number;
+  wikiRootName: string | null;
+  wikiRootLength: number;
+};
+
 type CollaborationState = {
   entityUuidsByOriginalLabel: Map<string, string>;
   positionsAfterDrag: Map<string, { x: number; y: number }>;
+  rememberedDocumentSize: SharedDocumentSize | null;
 };
 
 const collaborationStates = new WeakMap<object, CollaborationState>();
@@ -38,10 +47,57 @@ function getCollaborationState(scenarioKey: object): CollaborationState {
     state = {
       entityUuidsByOriginalLabel: new Map(),
       positionsAfterDrag: new Map(),
+      rememberedDocumentSize: null,
     };
     collaborationStates.set(scenarioKey, state);
   }
   return state;
+}
+
+/**
+ * Measure the shared Y.Doc: entity index vs entity map, plus the child count of
+ * one non-empty wiki root. A stale-document merge doubles all three.
+ */
+async function readSharedDocumentSize(
+  page: Page,
+  preferredWikiRoot: string | null = null,
+): Promise<SharedDocumentSize> {
+  return await page.evaluate((rootName) => {
+    // @ts-expect-error - window.ydoc is exposed by the app
+    const ydoc = window.ydoc;
+    if (!ydoc) {
+      return { entityCount: 0, entityIdCount: 0, wikiRootName: null, wikiRootLength: 0 };
+    }
+    // Roots the browser never opened arrive as generic AbstractTypes without a
+    // `length` getter; their child count is still tracked in `_length`. Fail
+    // loudly if a Y.js upgrade renames that, rather than reporting an empty
+    // root and turning this into a confusing timeout.
+    const childCount = (key: string): number => {
+      const sharedType = ydoc.share.get(key);
+      if (!sharedType) return 0;
+      if (typeof sharedType.length === 'number') return sharedType.length;
+      if (typeof sharedType._length === 'number') return sharedType._length;
+      throw new Error(
+        `Cannot measure shared type "${key}": neither length nor _length is a number. `
+        + 'A Y.js upgrade probably renamed the internal child counter.',
+      );
+    };
+    let wikiRootName: string | null = rootName;
+    if (!wikiRootName) {
+      for (const key of ydoc.share.keys()) {
+        if (String(key).startsWith('wiki-root-') && childCount(String(key)) > 0) {
+          wikiRootName = String(key);
+          break;
+        }
+      }
+    }
+    return {
+      entityCount: ydoc.getMap('entities').size,
+      entityIdCount: ydoc.getArray('entityIds').length,
+      wikiRootName,
+      wikiRootLength: wikiRootName ? childCount(wikiRootName) : 0,
+    };
+  }, preferredWikiRoot);
 }
 
 /**
@@ -163,9 +219,58 @@ When(
   },
 );
 
+Given(
+  '{string} remembers the size of the shared document',
+  async ({ userSessions, scenarioKey }, userName: string) => {
+    const session = userSessions.get(userName);
+    if (!session) throw new Error(`User ${userName} not found`);
+
+    // Wait for a consistent, fully hydrated document: the connection may still be
+    // settling (a server-side reset re-syncs into a fresh Y.Doc) and wiki roots
+    // only arrive once the room has been loaded from TypeDB.
+    let size: SharedDocumentSize | null = null;
+    await expect(async () => {
+      const connection = await getYjsConnectionState(session.page);
+      expect(connection.connected && connection.synced, JSON.stringify(connection)).toBe(true);
+      size = await readSharedDocumentSize(session.page);
+      expect(size.entityCount, JSON.stringify(size)).toBeGreaterThan(0);
+      expect(size.entityIdCount, JSON.stringify(size)).toBe(size.entityCount);
+      expect(size.wikiRootName, 'expected at least one hydrated wiki root').not.toBeNull();
+      expect(size.wikiRootLength).toBeGreaterThan(0);
+    }).toPass({ timeout: 15000, intervals: [250, 500, 1000] });
+
+    getCollaborationState(scenarioKey).rememberedDocumentSize = size;
+    logInfo(`[Collaboration] ${userName} remembers document size ${JSON.stringify(size)}`);
+  },
+);
+
+/**
+ * A brand-new knowledgebase only gets its wiki articles hydrated into the room
+ * on the *second* load: the seed wikis reach TypeDB after the first store. This
+ * step performs that first reconnect cycle so a scenario that measures the room
+ * starts from a fully loaded one, instead of hiding the warm-up in steps that
+ * read as part of the behaviour under test.
+ */
+Given('{string} has reconnected once so the room is fully hydrated', async ({ userSessions }, userName: string) => {
+  const session = userSessions.get(userName);
+  if (!session) throw new Error(`User ${userName} not found`);
+  await goOffline(session);
+  await comeBackOnline(session);
+});
+
 When('{string} loses connection briefly', async ({ userSessions }, userName: string) => {
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
+  await goOffline(session);
+});
+
+When('{string} reconnects', async ({ userSessions }, userName: string) => {
+  const session = userSessions.get(userName);
+  if (!session) throw new Error(`User ${userName} not found`);
+  await comeBackOnline(session);
+});
+
+async function goOffline(session: UserSession): Promise<void> {
   await session.context.setOffline(true);
   await session.page.evaluate(() => window.yjsProvider?.configuration?.websocketProvider?.disconnect());
   await session.page.waitForFunction(
@@ -173,11 +278,9 @@ When('{string} loses connection briefly', async ({ userSessions }, userName: str
     undefined,
     { timeout: 5000 },
   );
-});
+}
 
-When('{string} reconnects', async ({ userSessions }, userName: string) => {
-  const session = userSessions.get(userName);
-  if (!session) throw new Error(`User ${userName} not found`);
+async function comeBackOnline(session: UserSession): Promise<void> {
   await waitForYjsReconnect(
     session.page,
     async () => {
@@ -186,7 +289,7 @@ When('{string} reconnects', async ({ userSessions }, userName: string) => {
     },
     15_000,
   );
-});
+}
 
 When('both users wait for sync', async ({ userSessions }) => {
   const entries = Array.from(userSessions.entries());
@@ -355,6 +458,41 @@ Then('{string} should sync with the latest state', async ({ userSessions }, user
   // Consistency: both data structures should have entries
   expect(state.entitiesMapSize).toBeGreaterThanOrEqual(state.entityIdsCount);
 });
+
+Then(
+  '{string} should see the shared document at its remembered size within {int} seconds',
+  async ({ userSessions, scenarioKey }, userName: string, seconds: number) => {
+    const session = userSessions.get(userName);
+    if (!session) throw new Error(`User ${userName} not found`);
+    const remembered = getCollaborationState(scenarioKey).rememberedDocumentSize;
+    if (!remembered) throw new Error(`${userName} never remembered the document size`);
+
+    // The server may first reset the connection (STALE_DOCUMENT) and the app then
+    // re-syncs into a fresh Y.Doc, so poll the final state instead of a snapshot.
+    const deadline = Date.now() + seconds * 1000;
+    let latest: SharedDocumentSize | null = null;
+    while (Date.now() < deadline) {
+      const connection = await getYjsConnectionState(session.page);
+      if (connection.connected && connection.synced) {
+        latest = await readSharedDocumentSize(session.page, remembered.wikiRootName);
+        if (
+          latest.entityIdCount === remembered.entityIdCount
+          && latest.entityCount === remembered.entityCount
+          && latest.wikiRootLength === remembered.wikiRootLength
+        ) {
+          return;
+        }
+      }
+      await session.page.waitForTimeout(250);
+    }
+
+    throw new Error(
+      `${userName}'s document did not return to its remembered size within ${seconds}s. `
+      + `Remembered ${JSON.stringify(remembered)}, last seen ${JSON.stringify(latest)}. `
+      + 'A doubled entity index or wiki root means a stale document was merged into the room.',
+    );
+  },
+);
 
 // ─────────────────────────────────────────────────
 // Title-based steps (lookup by name instead of ID)

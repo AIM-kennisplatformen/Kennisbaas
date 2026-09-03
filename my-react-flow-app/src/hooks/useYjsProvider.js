@@ -49,6 +49,7 @@ export const StartupErrorKind = {
   COLLABORATION_UNAVAILABLE: 'collaboration-unavailable',
   SAVED_GRAPH_UNAVAILABLE: 'saved-graph-unavailable',
   AUTHENTICATION_FAILED: 'authentication-failed',
+  DOCUMENT_RESET_LOOP: 'document-reset-loop',
 };
 
 function createStartupError(kind, reason = null) {
@@ -95,6 +96,30 @@ function mapCloseReasonToStartupError(reason) {
   }
 
   return createStartupError(StartupErrorKind.COLLABORATION_UNAVAILABLE, reason);
+}
+
+/**
+ * Close reason the Hocuspocus server sends (with code 4205, "Reset Connection")
+ * when it detects that a client merged a stale Y.Doc into a freshly loaded
+ * room. Mirrors STALE_DOCUMENT_CLOSE_EVENT in
+ * hocuspocus-server/src/extensions/typedb-sync.js.
+ *
+ * The server hydrates a room from TypeDB on every load, which mints new Y.js
+ * ids. A Y.Doc that survived a disconnect (auto-reconnect, token refresh,
+ * manual reconnect) therefore no longer matches the room and must not be
+ * reused: syncing it would double every entity and wiki root.
+ */
+export const STALE_DOCUMENT_CLOSE_REASON = 'STALE_DOCUMENT';
+
+/**
+ * Whether a WebSocket close event is the server asking us to drop our Y.Doc.
+ * Only the reason is checked, because proxies may rewrite the close code.
+ *
+ * @param {{ code?: number, reason?: string } | null | undefined} event
+ * @returns {boolean}
+ */
+export function isStaleDocumentClose(event) {
+  return event?.reason === STALE_DOCUMENT_CLOSE_REASON;
 }
 
 // Per-attempt timeout for the startup-status probe. The server can be busy
@@ -171,13 +196,18 @@ async function fetchStartupStatus(roomName, token) {
  * @param {string} options.teamSlug - Team identifier for the Y.js room (required for collaborative mode)
  * @param {string} options.token - JWT token for authentication (Phase 4+)
  * @param {boolean} options.localOnly - If true, skip server connection (for testing/offline)
+ * @param {() => void} [options.onStaleDocument] - Called after the server closed the
+ *   connection with STALE_DOCUMENT. The caller must discard this hook instance's Y.Doc
+ *   (remount the owning component) so the room is re-synced into a fresh document.
+ *   Without a handler the page reloads, which achieves the same.
  * @returns {Object} Provider state and controls
  */
 export function useYjsProvider({
   teamSlug = 'default',
   token = null,
   localOnly = false,
-  } = {}) {
+  onStaleDocument = null,
+} = {}) {
   // State
   const [connectionState, setConnectionState] = useState(ConnectionState.DISCONNECTED);
   const [startupState, setStartupState] = useState(StartupState.CHECKING);
@@ -192,6 +222,12 @@ export function useYjsProvider({
   const providersRef = useRef(new Set());
   const loadStateRef = useRef(null);
   const hasCompletedStartupRef = useRef(false);
+  const onStaleDocumentRef = useRef(onStaleDocument);
+  // Once per hook instance: the Y.Doc is discarded by handling this, so a second
+  // reset would have nothing left to act on. The owner is expected to remount us
+  // (see the onStaleDocument contract), which gives the next attempt a fresh ref.
+  const staleDocumentHandledRef = useRef(false);
+  onStaleDocumentRef.current = onStaleDocument;
 
   // Create or get the Y.Doc (stable across re-renders)
   const getYdoc = useCallback(() => {
@@ -230,6 +266,28 @@ export function useYjsProvider({
 
   useEffect(() => () => {
     destroyAllProviders();
+  }, [destroyAllProviders]);
+
+  // The server refused our Y.Doc (see isStaleDocumentClose). Every provider of
+  // this hook shares that document, so tear them all down before the provider's
+  // automatic retry can push the same stale state again, then hand over to the
+  // owner to remount with a fresh document.
+  const handleStaleDocument = useCallback((roomName, event) => {
+    if (staleDocumentHandledRef.current) return;
+    staleDocumentHandledRef.current = true;
+
+    console.warn(
+      `[YjsProvider] Server reset ${roomName}: this document no longer matches the room `
+      + `(${event?.code ?? 'no code'} ${event?.reason ?? ''}). Reloading it into a fresh Y.Doc.`,
+    );
+    destroyAllProviders();
+    setConnectionState(ConnectionState.DISCONNECTED);
+
+    if (typeof onStaleDocumentRef.current === 'function') {
+      onStaleDocumentRef.current();
+    } else if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
   }, [destroyAllProviders]);
 
   // Connect to Hocuspocus server
@@ -373,6 +431,10 @@ export function useYjsProvider({
             window.__yjsProviderLifecycleCounts.disconnect += 1;
           }
           if (isCancelled) return;
+          if (isStaleDocumentClose(event)) {
+            handleStaleDocument(roomName, event);
+            return;
+          }
 
           console.log(`[YjsProvider] Disconnected from ${roomName}`, event?.reason);
           logDocState('onDisconnect');
@@ -389,7 +451,14 @@ export function useYjsProvider({
           if (typeof window !== 'undefined') {
             window.__yjsProviderLifecycleCounts.close += 1;
           }
+          // Same order as onDisconnect: a close that arrives after this effect
+          // was torn down belongs to a provider nobody owns any more, and acting
+          // on it would charge a reset to the room that replaced us.
           if (isCancelled) return;
+          if (isStaleDocumentClose(event)) {
+            handleStaleDocument(roomName, event);
+            return;
+          }
 
           console.log(`[YjsProvider] Connection closed:`, event?.reason);
           logDocState('onClose');
@@ -453,6 +522,7 @@ export function useYjsProvider({
     getYdoc,
     connectionAttempt,
     destroyAllProviders,
+    handleStaleDocument,
   ]);
 
   useEffect(() => {
