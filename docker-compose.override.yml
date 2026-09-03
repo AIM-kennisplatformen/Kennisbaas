@@ -22,9 +22,8 @@
 services:
   # MailPit: local SMTP sink + web UI for inspecting outbound mail in dev/E2E.
   # SMTP on 1025 (backend sends here), web UI + REST API on 8025. The base
-  # (demo/Dokploy) file has no mailpit service and leaves EMAIL_BACKEND=console,
-  # so deployments never depend on it. Real-provider transport is a separate
-  # user story (user-stories/email-transport-deployment).
+  # (demo/Dokploy) file uses SMTP2GO; this override replaces those settings
+  # with MailPit so local development never sends real mail.
   mailpit:
     image: axllent/mailpit:latest
     ports:

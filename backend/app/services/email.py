@@ -3,10 +3,9 @@
 A small, pluggable email service used for transactional mail — currently
 password-reset and account-invite messages. Two backends are provided:
 
-* ``smtp``    — sends via SMTP. In development this targets **MailPit**
-                (``mailpit`` host, port 1025); in production it targets a real
-                provider. The deployment transport choice is tracked in a
-                separate user story (see ``user-stories/``).
+* ``smtp``    — sends via SMTP. Local development targets **MailPit**
+                (``mailpit`` host, port 1025); the demo deployment targets
+                **SMTP2GO** (``mail.smtp2go.com``, port 2525, STARTTLS).
 * ``console`` — logs the rendered message instead of sending. This is the safe
                 default for tests and any environment without SMTP configured,
                 so a missing mail server never breaks auth flows.

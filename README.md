@@ -107,11 +107,17 @@ email module (`backend/app/services/email.py`). The backend is selected by
 | `FRONTEND_BASE_URL` | `http://localhost:5173` | Base URL for links in emails |
 
 **Local dev / E2E:** `docker-compose.override.yml` runs a **MailPit** container
-(SMTP `:1025`, web UI + REST API `:8025`) and points the backend at it
-(`EMAIL_BACKEND=smtp`). Open <http://localhost:8025> to inspect sent mail. The
-base `docker-compose.yml` (demo/Dokploy) has no MailPit and leaves
-`EMAIL_BACKEND=console`. **Choosing a production transport is deferred to a
-user story** (`user-stories/031-email-transport-for-deployment.md`).
+(SMTP `:1025`, web UI + REST API on `:8025`) and replaces the demo SMTP2GO
+settings with MailPit. Open <http://localhost:8025> to inspect sent mail.
+
+**Demo / Dokploy:** `docker-compose.yml` enables SMTP through SMTP2GO at
+`mail.smtp2go.com:2525` with STARTTLS. In the Compose service's **Environment**
+tab, set `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM`. `EMAIL_FROM` must
+use an address or domain verified under SMTP2GO **Sending → Verified Senders**;
+verifying a sender domain is recommended so SMTP2GO can establish SPF and DKIM
+alignment. The public link base is fixed to
+`https://kennisbaas.demopreview.nl`. Redeploy the Compose service after changing
+these values. Credentials remain in Dokploy and must not be committed.
 
 **Frontend screens:** the flow is clickable in the browser — the login screen
 has a **“Forgot your password?”** link → `/forgot-password` (request a reset),

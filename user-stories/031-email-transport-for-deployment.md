@@ -22,11 +22,10 @@ It is consumed by:
 - `POST /admin/users` (with `invite: true` or no password) and
   `POST /admin/users/{id}/invite` → `send_invite` (admin-provisioned accounts).
 
-What is **deferred to this story** is the production transport: the demo/Dokploy
-`docker-compose.yml` has no MailPit service and leaves `EMAIL_BACKEND=console`,
-so deployed environments do not yet deliver real mail.
-
-This story chooses and configures the deployment transport.
+The demo/Dokploy deployment uses SMTP2GO's authenticated SMTP relay. The base
+`docker-compose.yml` selects the `smtp` backend and supplies the provider host,
+port, STARTTLS setting, and public frontend URL. Credentials and the verified
+From address are injected through Dokploy's environment management.
 
 ## Acceptance Criteria
 
@@ -72,9 +71,9 @@ Then the required EMAIL_* / SMTP_* settings and the chosen provider are document
 - Backend selection + SMTP settings live in `app/config.py`
   (`email_backend`, `smtp_host/port/username/password/use_tls/timeout_seconds`,
   `email_from`, `frontend_base_url`).
-- Candidate transports: managed SMTP relay (e.g. provider SMTP creds) or a
-  transactional API behind a thin backend (e.g. add an `api`-type backend to
-  `EmailService` alongside `smtp`/`console`).
+- The selected deployment transport is SMTP2GO SMTP on
+  `mail.smtp2go.com:2525` with STARTTLS. Dokploy supplies `SMTP_USERNAME`,
+  `SMTP_PASSWORD`, and the verified `EMAIL_FROM`; none are committed.
 - `frontend_base_url` must be set to the public frontend URL in deployment so
   the links in emails resolve correctly.
 - The frontend `/reset-password` and `/accept-invite` routes/screens that

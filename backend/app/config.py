@@ -37,10 +37,9 @@ class Settings(BaseSettings):
     invite_token_minutes: int = 60 * 24 * 7  # 7 days
 
     # ── Email / outbound transport ───────────────────────────────
-    # Backend selection: "smtp" sends real mail (MailPit in dev, a real provider
-    # in prod — deployment transport is tracked in a separate user story);
-    # "console" logs the message instead of sending (safe default for tests and
-    # any environment without SMTP configured).
+    # Backend selection: "smtp" sends real mail (MailPit locally, SMTP2GO in
+    # the demo deployment); "console" logs instead and remains the safe default
+    # for tests and environments without an explicitly configured transport.
     email_backend: str = "console"
     smtp_host: str = "mailpit"
     smtp_port: int = 1025

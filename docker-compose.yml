@@ -60,6 +60,16 @@ services:
       # Backend → Hocuspocus HTTP control plane (room eviction on KB delete, #44).
       HOCUSPOCUS_CONTROL_URL: http://hocuspocus:1235
       HOCUSPOCUS_SERVICE_TOKEN: ${HOCUSPOCUS_SERVICE_TOKEN:-dev-hocuspocus-service-token}
+      # Demo/Dokploy outbound mail via SMTP2GO. Supply credentials and a
+      # verified sender through Dokploy's Environment tab; never commit them.
+      EMAIL_BACKEND: smtp
+      SMTP_HOST: mail.smtp2go.com
+      SMTP_PORT: "2525"
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_USE_TLS: "true"
+      EMAIL_FROM: "${EMAIL_FROM:-Kennisbaas <no-reply@kennisbaas.local>}"
+      FRONTEND_BASE_URL: https://kennisbaas.demopreview.nl
     depends_on:
       typedb:
         condition: service_healthy
