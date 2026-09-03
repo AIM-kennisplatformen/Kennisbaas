@@ -25,3 +25,6 @@ Feature: A visitor without an account reads a published graph
 
   Scenario: The view settles instead of reloading itself forever
     Then the loaders run once per visit rather than on every render
+
+  Scenario: Changing the domain pick closes a wiki that is no longer in view
+    Then a concept read under one pick is not left on screen after picking another

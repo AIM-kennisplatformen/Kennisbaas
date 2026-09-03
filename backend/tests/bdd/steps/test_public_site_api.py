@@ -28,6 +28,17 @@ def _publish(client: TestClient, kb_id: str, published: bool = True) -> None:
     assert response.status_code == 200
 
 
+def _give_backing_database(state: Any, slug: str = "music") -> str:
+    """A knowledgebase that is readable at all has a backing graph database.
+
+    Set up here rather than in the shared fixture, which other tests rely on
+    starting without one (see the absent-database startup-status contract).
+    """
+
+    typedb = state.typedb
+    return typedb.ensure_named_database(typedb.config.database_name(slug))
+
+
 def _with_domains(state: Any, field_name: str, values: list[str]) -> None:
     state.graph_subsets.field_name = field_name
     state.graph_subsets.values = values
@@ -54,6 +65,7 @@ def public_site_contract(
         assert set(after.json()[0]) == {"slug", "name", "schema_name"}
 
     elif contract == "read-published-graph":
+        _give_backing_database(backend_state)
         _publish(api_client, music_id)
 
         response = api_client.get("/public/knowledgebases/music/graph")
@@ -62,6 +74,7 @@ def public_site_contract(
         assert [c["concept_uuid"] for c in response.json()["concepts"]] == ["concept-1"]
 
     elif contract == "read-published-wiki":
+        _give_backing_database(backend_state)
         _publish(api_client, music_id)
 
         response = api_client.get(
@@ -90,6 +103,7 @@ def public_site_contract(
         assert set(unpublished.json()) == set(never_existed.json())
 
     elif contract == "withdrawal-takes-effect":
+        _give_backing_database(backend_state)
         _publish(api_client, music_id)
         assert api_client.get("/public/knowledgebases/music/graph").status_code == 200
 
@@ -99,11 +113,12 @@ def public_site_contract(
         assert api_client.get("/public/knowledgebases").json() == []
 
     elif contract == "domain-projection":
+        _give_backing_database(backend_state)
         _publish(api_client, music_id)
         _with_domains(backend_state, "domain", ["jazz", "rock"])
         backend_state.graph.graph["concepts"] = [
-            {"concept_uuid": "c-jazz", "label": "Bebop", "domain": "jazz"},
-            {"concept_uuid": "c-rock", "label": "Punk", "domain": "rock"},
+            {"concept_uuid": "c-jazz", "label": "Bebop", "type_name": "genre", "domain": "jazz"},
+            {"concept_uuid": "c-rock", "label": "Punk", "type_name": "genre", "domain": "rock"},
         ]
 
         offered = api_client.get("/public/knowledgebases/music/domains")
@@ -116,11 +131,12 @@ def public_site_contract(
         assert [c["concept_uuid"] for c in picked.json()["concepts"]] == ["c-jazz"]
 
     elif contract == "unpicked-domain-is-absent":
+        _give_backing_database(backend_state)
         _publish(api_client, music_id)
         _with_domains(backend_state, "domain", ["jazz", "rock"])
         backend_state.graph.graph["concepts"] = [
-            {"concept_uuid": "c-jazz", "label": "Bebop", "domain": "jazz"},
-            {"concept_uuid": "c-rock", "label": "Punk", "domain": "rock"},
+            {"concept_uuid": "c-jazz", "label": "Bebop", "type_name": "genre", "domain": "jazz"},
+            {"concept_uuid": "c-rock", "label": "Punk", "type_name": "genre", "domain": "rock"},
         ]
         backend_state.graph.wikis["c-rock"] = "# Punk"
 
@@ -147,6 +163,37 @@ def public_site_contract(
         assert graph.status_code == 401
         assert wiki.status_code == 401
         assert graph.headers["x-auth-error-code"] == "MISSING_TOKEN"
+
+    elif contract == "read-never-creates":
+        _publish(api_client, music_id)
+        typedb = backend_state.typedb
+        db_name = typedb.config.database_name("music")
+        typedb.databases.discard(db_name)
+
+        graph = api_client.get("/public/knowledgebases/music/graph")
+
+        # These routes take no credential at all, so a GET must never create a
+        # database or write a schema. A missing one is simply not readable.
+        assert graph.status_code == 404
+        assert db_name not in typedb.databases
+
+    elif contract == "drafts-stay-private":
+        _give_backing_database(backend_state)
+        _publish(api_client, music_id)
+        backend_state.graph.graph["concepts"] = [
+            {"concept_uuid": "c-done", "label": "Finished", "type_name": "musician"},
+            {"concept_uuid": "c-unplaced", "label": "Dragged out", "type_name": "musician", "is_unplaced": True},
+            {"concept_uuid": "c-untyped", "label": "No type", "type_name": "unidentified_flying_concept"},
+            {"concept_uuid": "c-placeholder", "label": "????", "type_name": "musician"},
+        ]
+        backend_state.graph.wikis["c-unplaced"] = "# Draft"
+
+        graph = api_client.get("/public/knowledgebases/music/graph")
+        wiki = api_client.get("/public/knowledgebases/music/concepts/c-unplaced/wiki")
+
+        assert [c["concept_uuid"] for c in graph.json()["concepts"]] == ["c-done"]
+        # Nor readable around the graph through its own route.
+        assert wiki.status_code == 404
 
     else:
         raise AssertionError(f"Unknown public site contract '{contract}'")

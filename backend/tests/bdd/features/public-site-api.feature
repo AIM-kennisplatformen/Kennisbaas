@@ -31,3 +31,9 @@ Feature: Public site API for anonymous visitors
 
   Scenario: The account-authorized routes stay closed to anonymous callers
     Then the public site API contract "private-routes-stay-closed" is enforced
+
+  Scenario: An anonymous read never brings a database into existence
+    Then the public site API contract "read-never-creates" is enforced
+
+  Scenario: A concept that is still being made is not published with the rest
+    Then the public site API contract "drafts-stay-private" is enforced

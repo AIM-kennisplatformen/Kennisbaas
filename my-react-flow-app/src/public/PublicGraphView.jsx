@@ -90,6 +90,15 @@ export function PublicGraphView({
 
   const flow = useMemo(() => toFlowGraph(graph), [graph]);
 
+  // The panel is keyed to a concept, but the projection it came from can change
+  // under it: after a new pick the server may no longer serve that concept at
+  // all, and leaving its article on screen would show a visitor something their
+  // current pick does not contain.
+  useEffect(() => {
+    setReadConcept(null);
+    setWiki({ conceptUuid: null, content: '', loading: false });
+  }, [chosenDomains]);
+
   const openConcept = useCallback((conceptUuid) => {
     setReadConcept(conceptUuid);
     setWiki({ conceptUuid, content: '', loading: true });

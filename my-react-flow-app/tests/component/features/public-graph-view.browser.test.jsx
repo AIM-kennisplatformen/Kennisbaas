@@ -9,6 +9,7 @@ import { mswWorker } from '../setup';
 import { PublicGraphView } from '@/public/PublicGraphView';
 
 const feature = await loadFeature('./public-graph-view.feature');
+const STABLE_API = fakeApi();
 
 const GRAPH = {
   'c-jazz': { concept_uuid: 'c-jazz', label: 'Bebop', type_name: 'genre', domain: 'jazz', position_x: 60, position_y: 60 },
@@ -141,6 +142,40 @@ describeFeature(feature, ({ Scenario }) => {
       await expect.element(screen.getByTestId('public-not-found')).toBeVisible();
       await expect.element(screen.getByTestId('public-graph-view')).not.toBeInTheDocument();
       await expect.element(screen.getByTestId('public-domain-chooser')).not.toBeInTheDocument();
+    });
+  });
+
+  Scenario('Changing the domain pick closes a wiki that is no longer in view', ({ Then }) => {
+    Then('a concept read under one pick is not left on screen after picking another', async () => {
+      // The panel is keyed to a concept, not to a pick. Switching domains used
+      // to leave the previous concept's article on screen even though the
+      // concept itself was no longer part of the projection the server sent.
+      function SwitchablePick() {
+        const [chosen, setChosen] = useState(['jazz']);
+        return (
+          <div style={{ width: 900, height: 620 }}>
+            <button type="button" data-testid="switch-to-rock" onClick={() => setChosen(['rock'])}>
+              rock
+            </button>
+            <PublicGraphView
+              slug="music"
+              chosenDomains={chosen}
+              onChooseDomains={setChosen}
+              api={STABLE_API}
+            />
+          </div>
+        );
+      }
+
+      const screen = await render(<SwitchablePick />);
+      await screen.getByTestId('public-concept-c-jazz').click();
+      await expect.element(screen.getByTestId('public-wiki-panel'))
+        .toHaveAttribute('data-concept-uuid', 'c-jazz');
+
+      await screen.getByTestId('switch-to-rock').click();
+
+      await expect.element(screen.getByTestId('public-concept-c-rock')).toBeVisible();
+      await expect.element(screen.getByTestId('public-wiki-panel')).not.toBeInTheDocument();
     });
   });
 

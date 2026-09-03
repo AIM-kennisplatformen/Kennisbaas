@@ -740,7 +740,6 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
     monkeypatch.setattr(public, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(public, "typedb_service", fake_typedb)
     monkeypatch.setattr(public, "Database", FakeDatabase)
-    monkeypatch.setattr(public, "register_schema", lambda _db, _schema: None)
     monkeypatch.setattr(public, "GraphService", lambda _db, _schema: fake_graph)
     monkeypatch.setattr(public, "graph_subset_service", fake_graph_subsets)
 

@@ -13,6 +13,40 @@ from __future__ import annotations
 from typing import Any
 
 
+# The placeholder type the app gives a concept that has not been typed yet.
+UNIDENTIFIED_TYPE = "unidentified_flying_concept"
+# The marker the app writes into a label it has not been given yet.
+LABEL_PLACEHOLDER = "????"
+
+
+def is_draft_concept(concept: dict[str, Any]) -> bool:
+    """Whether this concept is still being made and must stay off the public site.
+
+    #109 lists unfinished nodes among the things a visitor may not see:
+    publishing a knowledgebase is a decision about the knowledgebase, not a
+    decision to expose every half-made concept inside it.
+
+    Only the domain-independent checks the app's own validateNode applies are
+    used here — no type, the placeholder type, a missing or placeholder label,
+    or a concept that was never placed on the canvas. The schema-driven checks
+    are deliberately left out, and so is has_wiki: a concept with no article
+    yet is not a draft, it is a perfectly good node to click through.
+    """
+
+    if concept.get("is_unplaced") is True:
+        return True
+
+    type_name = concept.get("type_name")
+    if not type_name or type_name == UNIDENTIFIED_TYPE:
+        return True
+
+    label = concept.get("label")
+    if not label or LABEL_PLACEHOLDER in str(label):
+        return True
+
+    return False
+
+
 def _domain_values(concept: dict[str, Any], field_name: str) -> list[str]:
     raw = concept.get(field_name)
     if isinstance(raw, list):
@@ -38,11 +72,19 @@ def project_graph_to_domains(
     on the public site that would publish drafts nobody chose to publish, so an
     unfiled concept is left out instead.
 
+    Concepts still being made are dropped first, whatever the pick — see
+    {@link is_draft_concept}. That rule holds even when there is no domain axis,
+    or a knowledgebase without domains would publish its drafts.
+
     Arrows follow their endpoints: an arrow with an end outside the projection
     would render as an edge into nothing.
     """
 
-    concepts = [dict(concept) for concept in graph.get("concepts", [])]
+    concepts = [
+        dict(concept)
+        for concept in graph.get("concepts", [])
+        if not is_draft_concept(concept)
+    ]
     arrows = [dict(arrow) for arrow in graph.get("arrows", [])]
 
     if field_name:
