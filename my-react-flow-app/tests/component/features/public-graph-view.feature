@@ -22,3 +22,6 @@ Feature: A visitor without an account reads a published graph
 
   Scenario: The chosen domains survive a reload
     Then entering with domains already in the URL skips the chooser and shows that projection
+
+  Scenario: The view settles instead of reloading itself forever
+    Then the loaders run once per visit rather than on every render

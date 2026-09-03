@@ -2,6 +2,9 @@ import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
 import { expect } from 'vitest';
 import { useState } from 'react';
 import { render } from 'vitest-browser-react';
+import { http, HttpResponse } from 'msw';
+
+import { mswWorker } from '../setup';
 
 import { PublicGraphView } from '@/public/PublicGraphView';
 
@@ -138,6 +141,42 @@ describeFeature(feature, ({ Scenario }) => {
       await expect.element(screen.getByTestId('public-not-found')).toBeVisible();
       await expect.element(screen.getByTestId('public-graph-view')).not.toBeInTheDocument();
       await expect.element(screen.getByTestId('public-domain-chooser')).not.toBeInTheDocument();
+    });
+  });
+
+  Scenario('The view settles instead of reloading itself forever', ({ Then }) => {
+    Then('the loaders run once per visit rather than on every render', async () => {
+      // Renders through the real fetch layer, with no api prop, because that is
+      // where the defect lived: the default api object was built inline as a
+      // default parameter, so every render gave it a fresh identity, the
+      // effects depending on it re-ran, and the view never left "Loading". A
+      // stub passed in from a test is stable and would hide that entirely.
+      const counts = { domains: 0, graph: 0 };
+      mswWorker.use(
+        http.get('*/public/knowledgebases/music/domains', () => {
+          counts.domains += 1;
+          return HttpResponse.json({ field_name: 'domain', values: ['jazz', 'rock'] });
+        }),
+        http.get('*/public/knowledgebases/music/graph', () => {
+          counts.graph += 1;
+          return HttpResponse.json({
+            concepts: [GRAPH['c-jazz']],
+            arrows: [],
+          });
+        }),
+      );
+
+      const screen = await render(
+        <div style={{ width: 900, height: 620 }}>
+          <PublicGraphView slug="music" chosenDomains={['jazz']} onChooseDomains={() => {}} />
+        </div>,
+      );
+
+      await expect.element(screen.getByTestId('public-concept-c-jazz')).toBeVisible();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(counts.domains).toBe(1);
+      expect(counts.graph).toBe(1);
     });
   });
 

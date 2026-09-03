@@ -13,6 +13,12 @@ import {
 
 const NODE_TYPES = { publicConcept: PublicConceptNode };
 
+// Module-level so the identity is stable. As a default parameter this object
+// would be rebuilt on every render, and since it is an effect dependency the
+// loaders would re-run forever and the view would never leave its loading
+// state. Only the tests, which pass their own stable stub, would be fooled.
+const DEFAULT_API = { fetchPublicDomains, fetchPublicGraph, fetchPublicWiki };
+
 const LoadState = {
   LOADING: 'loading',
   CHOOSING: 'choosing',
@@ -34,7 +40,7 @@ export function PublicGraphView({
   knowledgebaseName = '',
   chosenDomains,
   onChooseDomains,
-  api = { fetchPublicDomains, fetchPublicGraph, fetchPublicWiki },
+  api = DEFAULT_API,
 }) {
   const [state, setState] = useState(LoadState.LOADING);
   const [domains, setDomains] = useState({ fieldName: null, values: [] });
