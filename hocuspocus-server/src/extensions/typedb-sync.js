@@ -454,7 +454,7 @@ async function hydrateWikiRoots(document, kbSlug, concepts) {
   const wikis = [...wikisByUuid.values()];
 
   if (wikis.length === 0) {
-    return;
+    return 0;
   }
 
   const wikisMap = document.getMap('wikis');
@@ -477,6 +477,7 @@ async function hydrateWikiRoots(document, kbSlug, concepts) {
   console.log(
     `[TypeDB Sync] Hydrated ${wikis.length} wiki roots for knowledgebase "${kbSlug}"`,
   );
+  return wikis.length;
 }
 
 /**
@@ -777,6 +778,31 @@ export function createStoreTracker({ quietPeriodMs = 600 } = {}) {
 }
 
 /**
+ * A knowledgebase that exists cannot stop existing between two room loads, so a
+ * 404 on its slug says the request reached a backend that does not own it.
+ * That happens when a second deployment of this stack shares a Docker network
+ * with the first: both register the same service name, and DNS hands out
+ * whichever address it likes per lookup. The symptom is a room that loads fine
+ * one minute and refuses the next, which reads as flakiness until someone says
+ * out loud that there are two backends.
+ *
+ * @param {Error} error - The failure from the backend call.
+ * @param {string} kbSlug
+ * @returns {string} A hint to append to the failure, empty when it does not apply.
+ */
+function crossDeploymentHint(error, kbSlug) {
+  const message = String(error?.message ?? '');
+  if (!message.includes('404') || !/not found/i.test(message)) {
+    return '';
+  }
+  return ` The backend answering ${process.env.BACKEND_URL ?? 'BACKEND_URL'} does not know `
+    + `knowledgebase "${kbSlug}". If this room loaded successfully before, this is the wrong `
+    + 'backend: another deployment sharing this Docker network answers to the same service '
+    + 'name, and DNS alternates between them. Check that only one stack is running, or point '
+    + 'BACKEND_URL at a name unique to this deployment.';
+}
+
+/**
  * Create the TypeDB sync extension for Hocuspocus.
  */
 export function createTypeDBSyncExtension({
@@ -802,7 +828,17 @@ export function createTypeDBSyncExtension({
       onMemorySnapshot?.('load:start', { documentName, document });
       const kbSlug = getKnowledgebaseSlug(documentName);
       let templates = new Map();
+      // A room load is the wait every first client of a knowledgebase pays for,
+      // and it is three backend-bound phases in a row. Timing them separately is
+      // what makes "opening the graph is slow" answerable: without the split, a
+      // slow template call, a slow graph read and slow wiki hydration all look
+      // the same from outside.
+      const phase = { templates_ms: 0, graph_ms: 0, hydrate_ms: 0 };
+      let concepts = 0;
+      let arrows = 0;
+      let hydratedWikis = 0;
 
+      const templatesStartedAt = Date.now();
       try {
         templates = await fetchKnowledgebaseConceptTemplates(backendClient, kbSlug);
       } catch (error) {
@@ -810,10 +846,15 @@ export function createTypeDBSyncExtension({
           `[TypeDB Sync] Failed to load templates for knowledgebase "${kbSlug}": ${error.message}`,
         );
       }
+      phase.templates_ms = Date.now() - templatesStartedAt;
 
       const templateFor = makeTemplateResolver(templates);
       try {
+        const graphStartedAt = Date.now();
         const graph = await backendClient.fetchGraph(kbSlug);
+        phase.graph_ms = Date.now() - graphStartedAt;
+        concepts = graph.concepts.length;
+        arrows = graph.arrows.length;
         if (graphHasData(graph)) {
           console.log(
             `[TypeDB Sync] Loaded ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for knowledgebase "${kbSlug}"`,
@@ -828,7 +869,9 @@ export function createTypeDBSyncExtension({
               + 'so clients are unaffected, but the stored graph needs deduplicating.',
             );
           }
-          await hydrateWikiRoots(document, kbSlug, graph.concepts);
+          const hydrateStartedAt = Date.now();
+          hydratedWikis = await hydrateWikiRoots(document, kbSlug, graph.concepts);
+          phase.hydrate_ms = Date.now() - hydrateStartedAt;
         } else {
           console.log(
             `[TypeDB Sync] No structured graph found for knowledgebase "${kbSlug}"; seed fallback remains enabled`,
@@ -842,7 +885,8 @@ export function createTypeDBSyncExtension({
         document.__graphLoadFailed = true;
         logError(
           `[TypeDB Sync] Failed to load graph for knowledgebase "${kbSlug}": ${error.message}. `
-          + 'Serving nothing and asking clients to retry rather than seeding over stored data.',
+          + 'Serving nothing and asking clients to retry rather than seeding over stored data.'
+          + crossDeploymentHint(error, kbSlug),
         );
         // Connections are attached to the document only after this hook returns,
         // so the close has to wait a tick to reach anyone.
@@ -873,6 +917,10 @@ export function createTypeDBSyncExtension({
         documentName,
         document,
         duration_ms: Date.now() - loadStartedAt,
+        ...phase,
+        concepts,
+        arrows,
+        hydrated_wikis: hydratedWikis,
       });
     },
 

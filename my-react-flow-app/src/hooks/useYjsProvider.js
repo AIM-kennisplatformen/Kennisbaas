@@ -22,6 +22,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import * as Y from 'yjs';
 import { decodeJwtPayload } from '../utils/authSession';
+import { createStartupTimeline } from '../utils/startupTimeline';
 
 // Default WebSocket URL - can be overridden by environment variable
 const HOCUSPOCUS_URL = import.meta.env.VITE_HOCUSPOCUS_URL || 'ws://localhost:1234';
@@ -326,6 +327,21 @@ export function useYjsProvider({
     setStartupState(StartupState.CHECKING);
     setConnectionState(ConnectionState.CONNECTING);
 
+    // Opening a knowledgebase is a probe, a handshake and an initial sync of
+    // every entity and wiki root. Only the sum is visible to the user, so the
+    // phases are measured here: a slow open can then be attributed to a service
+    // instead of guessed at.
+    const timeline = createStartupTimeline();
+    const logTimeline = (outcome) => {
+      const { total_ms, phases } = timeline.summary();
+      console.log(`[YjsProvider] startup timeline for ${roomName}: ${outcome} in ${total_ms}ms`, {
+        roomName,
+        outcome,
+        total_ms,
+        phases,
+      });
+    };
+
     const startProvider = async () => {
       // Fail fast on a token that can never authenticate. The startup-status
       // probe is TypeDB-backed and the WebSocket handshake is a second
@@ -350,7 +366,9 @@ export function useYjsProvider({
       } catch (startupError) {
         if (isCancelled) return;
 
+        timeline.mark('startup-status');
         console.error(`[YjsProvider] Startup check failed for ${roomName}`, startupError.reason || startupError.kind);
+        logTimeline(`startup-status failed (${startupError.reason || startupError.kind})`);
         destroyAllProviders();
         setError(startupError);
         setStartupState(StartupState.ERROR);
@@ -360,6 +378,7 @@ export function useYjsProvider({
 
       if (isCancelled) return;
 
+      timeline.mark('startup-status');
       loadStateRef.current = startupStatus.loadState || null;
       setLoadState(startupStatus.loadState || null);
       setStartupState(StartupState.CONNECTING);
@@ -391,6 +410,7 @@ export function useYjsProvider({
             window.__yjsProviderLifecycleCounts.connect += 1;
           }
           if (isCancelled) return;
+          timeline.mark('websocket-connected');
           console.log(`[YjsProvider] Connected to ${roomName}`);
           logDocState('onConnect');
           setConnectionState(ConnectionState.CONNECTED);
@@ -407,8 +427,10 @@ export function useYjsProvider({
               ? StartupState.SEEDED
               : StartupState.READY;
 
+          timeline.mark('initial-sync');
           console.log(`[YjsProvider] Synced with ${roomName}`);
           logDocState('onSynced');
+          logTimeline('ready');
           console.log('[YjsProvider] layout readiness boundary', {
             roomName,
             ydocClientId: ydoc.clientID,
@@ -465,6 +487,8 @@ export function useYjsProvider({
           setConnectionState(ConnectionState.DISCONNECTED);
 
           if (!hasCompletedStartupRef.current) {
+            timeline.mark('closed-before-sync');
+            logTimeline(`closed before sync (${event?.reason || 'no reason'})`);
             const startupError = mapCloseReasonToStartupError(event?.reason);
             setError(startupError);
             setStartupState(StartupState.ERROR);

@@ -527,3 +527,75 @@ test('TypeDB extension keeps a wiki root dirty when its persistence fails', asyn
   assert.equal(document.__dirtyWikiRootVersions.get('one'), 1);
   document.destroy();
 });
+
+test('a room load reports how long each backend phase took', async () => {
+  const document = new Y.Doc();
+  const snapshots = [];
+  const extension = createTypeDBSyncExtension({
+    backendClient: {
+      async fetchConceptTemplates() {
+        return { concept_types: [{ type_name: 'person', wiki_template: '# Empty template' }] };
+      },
+      async fetchGraph() {
+        return {
+          concepts: [
+            { concept_uuid: 'concept-1', type_name: 'person', label: 'Alice', wiki_content: '# Biography' },
+            { concept_uuid: 'concept-2', type_name: 'person', label: 'Bob' },
+          ],
+          arrows: [{
+            arrow_uuid: 'arrow-1',
+            source_concept_uuid: 'concept-1',
+            target_concept_uuid: 'concept-2',
+          }],
+        };
+      },
+      async persistGraph() {},
+      async persistWiki() {},
+    },
+    onMemorySnapshot: (event, details) => snapshots.push({ event, ...details }),
+  });
+
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+
+  const complete = snapshots.find((snapshot) => snapshot.event === 'load:complete');
+  assert.ok(complete, 'a finished load must be reported');
+  // Without a per-phase breakdown a slow room load cannot be attributed to the
+  // template call, the graph read or the wiki hydration.
+  for (const phase of ['templates_ms', 'graph_ms', 'hydrate_ms']) {
+    assert.equal(typeof complete[phase], 'number', `load:complete must report ${phase}`);
+  }
+  assert.equal(complete.concepts, 2);
+  assert.equal(complete.arrows, 1);
+  assert.equal(complete.hydrated_wikis, 1);
+});
+
+test('a backend that does not know the knowledgebase is named as the wrong backend', async () => {
+  const document = new Y.Doc();
+  const errors = [];
+  const extension = createTypeDBSyncExtension({
+    backendClient: {
+      async fetchConceptTemplates() { return { concept_types: [] }; },
+      async fetchGraph() {
+        throw new Error(
+          'Backend request failed (GET /internal/knowledgebases/demant/graph): '
+          + 'HTTP 404: {"detail":"Knowledgebase \'demant\' was not found."}',
+        );
+      },
+      async persistGraph() {},
+      async persistWiki() {},
+    },
+    closeConnections: () => {},
+    logError: (line) => errors.push(line),
+  });
+
+  await extension.onLoadDocument({ document, documentName: 'kb-demant' });
+
+  // A room that loads fine one minute and 404s the next is not a missing
+  // knowledgebase: it is a second deployment answering on the same service name.
+  // Saying so in the log is the difference between a three-hour hunt and a
+  // one-line diagnosis.
+  const line = errors.find((entry) => entry.includes('demant'));
+  assert.ok(line, 'a failed load must be logged');
+  assert.match(line, /404/);
+  assert.match(line, /wrong backend|another deployment|second deployment/i);
+});

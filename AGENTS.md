@@ -33,6 +33,39 @@ points at the hosted `*.kennisbaas.demopreview.nl` services, and Dokploy reads
 > **key-by-key**. The override only sets the three URL keys; `CHOKIDAR_USEPOLLING`
 > and other base keys are inherited automatically.
 
+## ⚠️ Two deployments on one host
+
+A second deployment of this stack on the same Docker host (a dev environment, a
+feature demo) **must be given its own hostnames and its own internal URLs**.
+Both stacks join the shared external `dokploy-network`, where Compose registers
+every service under its plain service name: `backend`, `hocuspocus` and
+`frontend` then each point at two containers, and Docker's DNS alternates
+between them per lookup. Rooms load from one database and 404 against the
+other, wiki writes fail intermittently, and the app looks flaky rather than
+misconfigured.
+
+The **internal** URLs are therefore overridable per deployment (Dokploy: the
+app's Environment tab):
+
+| Variable | Give the second deployment |
+| --- | --- |
+| `BACKEND_URL` | its own backend container name, e.g. `http://<project>-backend-1:8000` |
+| `HOCUSPOCUS_CONTROL_URL` | likewise for hocuspocus, e.g. `http://<project>-hocuspocus-1:1235` |
+
+Its **public** hostnames are two separate things: the domains configured per app
+in Dokploy (which must not repeat across deployments — Traefik picks one of the
+claimants and which one can change on any config reload), and the `VITE_*` URLs
+the browser is told to call. The `VITE_*` values are still hardcoded here, so a
+second deployment cannot yet be given its own; `configure-smtp2go-demo` makes
+them overridable the same way, and until it lands a second deployment's frontend
+will talk to the demo's services.
+
+Verify after every deploy — read-only, changes nothing:
+
+```bash
+ssh <docker-host> 'bash -s' < scripts/check-deployment-isolation.sh
+```
+
 ## Full stack & E2E tests
 
 The E2E suite (`cd my-react-flow-app && npm run test:e2e`) uses Docker Compose as
