@@ -150,6 +150,8 @@ export function createControlRequestHandler({
   persistDocumentSnapshot,
   flushDeadlineMs = 30_000,
   waitForStoreQuiescence = async () => {},
+  logInfo = console.log,
+  logError = console.error,
 }) {
   if (!documents || typeof documents.get !== 'function') {
     throw new Error('documents map is required');
@@ -188,7 +190,17 @@ export function createControlRequestHandler({
     const startupMatch = request.url?.match(/^\/startup-status\/([^?]+)$/);
     if (startupMatch && request.method === 'GET') {
       const documentName = decodeURIComponent(startupMatch[1]);
+      // Every client blocks on this probe before it may connect, and its
+      // failures used to be answered with a bare status code and no log line at
+      // all: the frontend showed "we couldn't load the saved graph" while the
+      // server looked perfectly healthy. Each probe therefore reports its
+      // outcome and how the time was spent, so a slow or refusing backend is
+      // visible here instead of having to be inferred from the client.
+      const probeStartedAt = Date.now();
+      const since = (from) => `${Date.now() - from}ms`;
+
       if (!isReady()) {
+        logError(`[STARTUP-STATUS] ${documentName} WS_LISTENER_NOT_READY total=${since(probeStartedAt)}`);
         writeJson(response, 503, {
           status: 'starting',
           documentName,
@@ -201,13 +213,21 @@ export function createControlRequestHandler({
       try {
         kbSlug = getKnowledgebaseSlug(documentName);
       } catch {
+        logError(`[STARTUP-STATUS] ${documentName} NOT_A_KNOWLEDGEBASE_ROOM total=${since(probeStartedAt)}`);
         writeJson(response, 404, { error: 'Not Found' });
         return;
       }
 
+      const verifyStartedAt = Date.now();
+      let verifyMs;
       try {
         await verifyToken(bearerToken(request), documentName);
-      } catch {
+        verifyMs = since(verifyStartedAt);
+      } catch (error) {
+        logError(
+          `[STARTUP-STATUS] ${documentName} AUTHENTICATION_FAILED `
+          + `verify=${since(verifyStartedAt)} total=${since(probeStartedAt)}: ${error?.message ?? error}`,
+        );
         writeJson(response, 401, {
           status: 'error',
           documentName,
@@ -216,14 +236,25 @@ export function createControlRequestHandler({
         return;
       }
 
+      const backendStartedAt = Date.now();
       try {
         const backendStatus = await backendClient.inspectStartup(kbSlug);
+        const loadState = backendStatus?.has_graph_data ? 'loaded' : 'missing';
+        logInfo(
+          `[STARTUP-STATUS] ${documentName} ok loadState=${loadState} `
+          + `verify=${verifyMs} backend=${since(backendStartedAt)} total=${since(probeStartedAt)}`,
+        );
         writeJson(response, 200, {
           status: 'ok',
           documentName,
-          loadState: backendStatus?.has_graph_data ? 'loaded' : 'missing',
+          loadState,
         });
-      } catch {
+      } catch (error) {
+        logError(
+          `[STARTUP-STATUS] ${documentName} STRUCTURED_SYNC_UNAVAILABLE `
+          + `verify=${verifyMs} backend=${since(backendStartedAt)} total=${since(probeStartedAt)}: `
+          + `${error?.message ?? error}`,
+        );
         writeJson(response, 503, {
           status: 'error',
           documentName,

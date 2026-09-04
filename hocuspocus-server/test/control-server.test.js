@@ -28,6 +28,8 @@ async function mountControl(t, overrides = {}) {
     verifyToken,
     fetchTemplates: async () => new Map(),
     waitForStoreQuiescence: overrides.waitForStoreQuiescence,
+    logInfo: overrides.logInfo,
+    logError: overrides.logError,
   });
   const server = http.createServer(handler);
   await new Promise((resolve, reject) => {
@@ -106,6 +108,46 @@ test('startup status accepts only a verified KB-entry credential and maps backen
   });
   assert.equal(loaded.status, 200);
   assert.equal((await loaded.json()).loadState, 'loaded');
+});
+
+test('every startup probe reports its outcome and duration, and a rejected one reports why', async (t) => {
+  const info = [];
+  const errors = [];
+  let backendFails = true;
+  const control = await mountControl(t, {
+    logInfo: (line) => info.push(line),
+    logError: (line) => errors.push(line),
+    backendClient: {
+      async inspectStartup() {
+        if (backendFails) {
+          throw new Error('Backend request failed (GET /internal/knowledgebases/music/startup-status): HTTP 503');
+        }
+        return { has_graph_data: true };
+      },
+      async persistGraph() {},
+    },
+  });
+
+  const rejected = await control.request('/startup-status/kb-music', {
+    headers: { Authorization: 'Bearer kb-token' },
+  });
+  assert.equal(rejected.status, 503);
+  const failureLine = errors.find((line) => line.includes('kb-music'));
+  assert.ok(failureLine, 'a probe answered with 503 must say why in the log');
+  assert.match(failureLine, /STRUCTURED_SYNC_UNAVAILABLE/);
+  assert.match(failureLine, /HTTP 503/);
+  assert.match(failureLine, /backend=\d+ms/);
+
+  backendFails = false;
+  const accepted = await control.request('/startup-status/kb-music', {
+    headers: { Authorization: 'Bearer kb-token' },
+  });
+  assert.equal(accepted.status, 200);
+  const successLine = info.find((line) => line.includes('kb-music'));
+  assert.ok(successLine, 'a probe that succeeds must still be measurable in the log');
+  assert.match(successLine, /loadState=loaded/);
+  assert.match(successLine, /verify=\d+ms/);
+  assert.match(successLine, /backend=\d+ms/);
 });
 
 test('protected controls reject missing, wrong, and KB-entry bearers before document lookup', async (t) => {
