@@ -9,9 +9,16 @@ import { loadAllSeedData, transformSeedData } from '../src/seed-data.js';
 
 function createFakes() {
   const captured = {};
-  const server = {
+  const hocuspocus = {
     documents: new Map(),
+    connectionsCount: 0,
+    getConnectionsCount() { return this.connectionsCount; },
+  };
+  const server = {
+    hocuspocus,
+    listened: false,
     destroyed: false,
+    async listen() { this.listened = true; },
     async destroy() { this.destroyed = true; },
   };
   const healthServer = {
@@ -38,19 +45,21 @@ function createFakes() {
   };
 }
 
-async function invokeHandler(handler, url, method = 'GET') {
+async function invokeHandler(handler, url, method = 'GET', headers = {}) {
   let status;
   let body = '';
   const response = {
     writeHead(nextStatus) { status = nextStatus; },
     end(chunk = '') { body += chunk; },
   };
-  await handler({ url, method, headers: {} }, response);
+  await handler({ url, method, headers }, response);
   return { status, body: body ? JSON.parse(body) : null };
 }
 
 test('runtime authentication exposes canonical KB context and marks connections writable', async () => {
   const fakes = createFakes();
+  const verificationCalls = [];
+  const auth = { username: 'alice', kb_slug: 'music', schema_name: 'music' };
   const runtime = createRuntime({
     backendClient: {
       async fetchConceptTemplates() { return { concept_types: [] }; },
@@ -59,21 +68,28 @@ test('runtime authentication exposes canonical KB context and marks connections 
       async persistWiki() {},
       async inspectStartup() { return {}; },
     },
-    verifyToken: async () => ({ username: 'alice', kb_slug: 'music', schema_name: 'music' }),
+    verifyToken: async (token, documentName) => {
+      verificationCalls.push({ token, documentName });
+      return auth;
+    },
     serverFactory: fakes.serverFactory,
     httpServerFactory: fakes.httpServerFactory,
     serviceToken: 'service-token',
   });
-  const connection = { readOnly: true };
+  const connectionConfig = { readOnly: true };
 
   const context = await fakes.captured.options.onAuthenticate({
     token: 'kb-token',
     documentName: 'kb-music',
-    connection,
+    connectionConfig,
   });
 
-  assert.equal(connection.readOnly, false);
-  assert.deepEqual(context.user, { name: 'alice', kbSlug: 'music' });
+  assert.equal(connectionConfig.readOnly, false);
+  assert.deepEqual(context, {
+    user: { name: 'alice', kbSlug: 'music' },
+    auth,
+  });
+  assert.deepEqual(verificationCalls, [{ token: 'kb-token', documentName: 'kb-music' }]);
   await runtime.close();
 });
 
@@ -161,6 +177,113 @@ test('runtime readiness transitions drive health and close destroys both servers
   assert.equal((await invokeHandler(fakes.captured.handler, '/health')).status, 503);
 });
 
+test('runtime diagnostics and control operations use the v4 collaboration core', async () => {
+  const fakes = createFakes();
+  const document = new Y.Doc();
+  document.getConnectionsCount = () => 2;
+  fakes.server.hocuspocus.documents.set('kb-music', document);
+  fakes.server.hocuspocus.connectionsCount = 3;
+  const logs = [];
+  const previousLog = console.log;
+  const previousInterval = process.env.MEMORY_LOG_INTERVAL_MS;
+  console.log = (message) => logs.push(message);
+  process.env.MEMORY_LOG_INTERVAL_MS = '0';
+
+  try {
+    const runtime = createRuntime({
+      backendClient: {
+        async fetchConceptTemplates() { return { concept_types: [] }; },
+        async fetchGraph() { return { concepts: [], arrows: [] }; },
+        async persistGraph() {},
+        async persistWiki() {},
+        async inspectStartup() { return {}; },
+      },
+      verifyToken: async () => ({}),
+      serverFactory: fakes.serverFactory,
+      httpServerFactory: fakes.httpServerFactory,
+      serviceToken: 'service-token',
+    });
+
+    runtime.setReady();
+    const readySnapshot = logs
+      .filter((message) => typeof message === 'string' && message.startsWith('[MEMORY] '))
+      .map((message) => JSON.parse(message.slice('[MEMORY] '.length)))
+      .find((payload) => payload.event === 'runtime:ready');
+    assert.equal(readySnapshot.loaded_documents, 1);
+    assert.equal(readySnapshot.connections, 3);
+
+    const unload = await invokeHandler(
+      fakes.captured.handler,
+      '/unload/kb-music',
+      'POST',
+      { authorization: 'Bearer service-token' },
+    );
+    assert.equal(unload.status, 200);
+    assert.equal(unload.body.unloaded, true);
+    assert.equal(fakes.server.hocuspocus.documents.size, 0);
+    await runtime.close();
+  } finally {
+    console.log = previousLog;
+    if (previousInterval === undefined) delete process.env.MEMORY_LOG_INTERVAL_MS;
+    else process.env.MEMORY_LOG_INTERVAL_MS = previousInterval;
+    document.destroy();
+  }
+});
+
+test('runtime uses v4 connection and document lifecycle hooks', async () => {
+  const fakes = createFakes();
+  const logs = [];
+  const previousLog = console.log;
+  console.log = (message) => logs.push(message);
+  const document = new Y.Doc();
+  document.getConnectionsCount = () => 2;
+  fakes.server.hocuspocus.documents.set('kb-music', document);
+
+  try {
+    const runtime = createRuntime({
+      backendClient: {
+        async fetchConceptTemplates() { return { concept_types: [] }; },
+        async fetchGraph() { return { concepts: [], arrows: [] }; },
+        async persistGraph() {},
+        async persistWiki() {},
+        async inspectStartup() { return {}; },
+      },
+      verifyToken: async () => ({}),
+      serverFactory: fakes.serverFactory,
+      httpServerFactory: fakes.httpServerFactory,
+      serviceToken: 'service-token',
+    });
+
+    await fakes.captured.options.onConnect({
+      documentName: 'kb-music',
+      requestHeaders: new Headers({ host: 'example.test' }),
+    });
+    assert.equal(logs.some((message) => String(message).includes('[CONNECT]')), false);
+
+    await fakes.captured.options.connected({
+      context: { user: { name: 'alice' } },
+      documentName: 'kb-music',
+      instance: fakes.server.hocuspocus,
+    });
+    assert.equal(logs.some((message) => String(message).includes('[CONNECT]') && String(message).includes('alice')), true);
+    const openedSnapshot = logs
+      .filter((message) => typeof message === 'string' && message.startsWith('[MEMORY] '))
+      .map((message) => JSON.parse(message.slice('[MEMORY] '.length)))
+      .find((payload) => payload.event === 'connection:opened');
+    assert.equal(openedSnapshot.document.name, 'kb-music');
+    assert.equal(openedSnapshot.document.clients, 2);
+
+    await fakes.captured.options.afterUnloadDocument({ documentName: 'kb-music' });
+    assert.equal(logs.some((message) => String(message).includes('[DESTROY] Document destroyed: kb-music')), true);
+    assert.equal(typeof fakes.captured.options.onDestroy, 'undefined');
+    assert.equal(typeof fakes.captured.options.onError, 'undefined');
+    await runtime.close();
+  } finally {
+    console.log = previousLog;
+    document.destroy();
+  }
+});
+
 test('runtime retries queued seed wiki content after a failed first store', async () => {
   const fakes = createFakes();
   const persistedWikis = [];
@@ -197,9 +320,12 @@ test('runtime retries queued seed wiki content after a failed first store', asyn
     documentName: 'kb-music',
     context: { auth: { schema_name: 'music' } },
   });
-  // The failing store is logged rather than rejected, so the queued seed wiki
-  // survives for the next attempt instead of taking the process down with it.
-  await syncExtension.onStoreDocument({ document, documentName: 'kb-music' });
+  // A rejected store leaves the queued seed wiki available for the next v4
+  // store attempt instead of reporting persistence success.
+  await assert.rejects(
+    syncExtension.onStoreDocument({ document, documentName: 'kb-music' }),
+    /temporary wiki failure/,
+  );
   await syncExtension.onStoreDocument({ document, documentName: 'kb-music' });
 
   assert.equal(wikiAttempts, 2);
@@ -211,8 +337,14 @@ test('runtime retries queued seed wiki content after a failed first store', asyn
   await runtime.close();
 });
 
-test('request header redaction uses an allowlist and excludes credentials and arbitrary headers', () => {
-  assert.deepEqual(redactRequestHeaders({
+test('request header redaction uses an allowlist for objects and web-standard Headers', () => {
+  const expected = {
+    host: 'example.test',
+    origin: 'https://app.test',
+    'user-agent': 'test-agent',
+    'x-forwarded-for': '127.0.0.1',
+  };
+  const headers = {
     host: 'example.test',
     Origin: 'https://app.test',
     'user-agent': 'test-agent',
@@ -220,12 +352,10 @@ test('request header redaction uses an allowlist and excludes credentials and ar
     authorization: 'Bearer secret',
     cookie: 'session=secret',
     'x-custom': 'secret',
-  }), {
-    host: 'example.test',
-    origin: 'https://app.test',
-    'user-agent': 'test-agent',
-    'x-forwarded-for': '127.0.0.1',
-  });
+  };
+
+  assert.deepEqual(redactRequestHeaders(headers), expected);
+  assert.deepEqual(redactRequestHeaders(new Headers(headers)), expected);
 });
 
 test('seed extraction normalizes runtime fields and loadAllSeedData reads explicit files', (t) => {

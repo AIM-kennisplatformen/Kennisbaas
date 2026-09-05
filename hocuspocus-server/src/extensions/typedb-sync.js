@@ -918,16 +918,14 @@ export function createTypeDBSyncExtension({
       try {
         await currentStore;
       } catch (error) {
-        // This hook must never reject. Hocuspocus logs a failing store and then
-        // re-throws it from inside its own .catch() handler, which nobody awaits:
-        // Node sees an unhandled rejection and kills the process, so one
-        // unreachable knowledgebase disconnects every other room on the server.
-        // Retrying is safe to leave to the next store — the graph fingerprint and
-        // the dirty wiki roots are only cleared after a successful persist.
+        // Hocuspocus v4 catches rejected stores, keeps the document loaded, and
+        // retries on a later store. Resolving here would incorrectly report
+        // success and allow dirty state to unload.
         logError(
           `[TypeDB Sync] Store failed for "${documentName}"; keeping the document dirty `
           + `for the next attempt: ${error.message}`,
         );
+        throw error;
       } finally {
         document.__pendingStoreCount -= 1;
         onMemorySnapshot?.('store:settled', {

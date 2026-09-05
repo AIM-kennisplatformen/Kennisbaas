@@ -10,7 +10,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@hocuspocus/server": "^2.15.0",
+    "@hocuspocus/server": "^4.6.0",
     "@lexical/code": "^0.45.0",
     "@lexical/headless": "^0.45.0",
     "@lexical/link": "^0.45.0",
@@ -24,6 +24,6 @@
     "yjs": "^13.6.29"
   },
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22"
   }
 }

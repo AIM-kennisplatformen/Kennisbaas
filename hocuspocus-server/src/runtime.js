@@ -31,8 +31,11 @@ const DEFAULT_MEMORY_EVENTS = new Set([
 ]);
 
 export function redactRequestHeaders(headers = {}) {
+  const entries = typeof headers?.entries === 'function'
+    ? headers.entries()
+    : Object.entries(headers);
   return Object.fromEntries(
-    Object.entries(headers)
+    [...entries]
       .map(([name, value]) => [name.toLowerCase(), value])
       .filter(([name]) => ALLOWED_DEBUG_HEADERS.has(name)),
   );
@@ -52,7 +55,7 @@ export function createRuntime({
   backendClient,
   verifyToken,
   seedDataBySchema = new Map(),
-  serverFactory = (options) => Server.configure(options),
+  serverFactory = (options) => new Server(options),
   httpServerFactory = (handler) => http.createServer(handler),
   serviceToken = process.env.HOCUSPOCUS_SERVICE_TOKEN || '',
 } = {}) {
@@ -102,18 +105,29 @@ export function createRuntime({
     debounce: 100,
     maxDebounce: 500,
     timeout: 30_000,
+    stopOnSignals: false,
+    flushDelay: false,
+    unloadImmediately: true,
     quiet: process.env.NODE_ENV === 'production',
 
-    async onAuthenticate({ token, documentName, connection }) {
+    async onAuthenticate({ token, documentName, connectionConfig }) {
       const auth = await verifyToken(token, documentName);
-      connection.readOnly = false;
+      connectionConfig.readOnly = false;
       return {
         user: { name: auth.username, kbSlug: auth.kb_slug },
         auth,
       };
     },
 
-    async onConnect({ context, documentName, requestHeaders, document, clientsCount }) {
+    async onConnect({ requestHeaders }) {
+      if (process.env.DEBUG) {
+        console.log('  Headers:', redactRequestHeaders(requestHeaders));
+      }
+    },
+
+    async connected({ context, documentName, instance }) {
+      const document = instance.documents.get(documentName);
+      const clientsCount = document?.getConnectionsCount?.() ?? 0;
       console.log(
         `[CONNECT] Client connected to document: ${documentName}`
         + ` as ${context?.user?.name || 'unknown-user'}`,
@@ -123,9 +137,6 @@ export function createRuntime({
         document,
         clientsCount,
       });
-      if (process.env.DEBUG) {
-        console.log('  Headers:', redactRequestHeaders(requestHeaders));
-      }
     },
 
     async onLoadDocument({ documentName, document, context }) {
@@ -198,15 +209,22 @@ export function createRuntime({
       });
     },
 
-    async onDestroy({ documentName }) {
+    async afterUnloadDocument({ documentName }) {
       console.log(`[DESTROY] Document destroyed: ${documentName}`);
       memoryDiagnostics?.snapshot('document:destroyed', { documentName });
     },
-
-    async onError({ error, documentName }) {
-      console.error(`[ERROR] Document: ${documentName}`, error);
-    },
   });
+  const hocuspocus = server?.hocuspocus;
+  if (
+    !hocuspocus?.documents
+    || typeof hocuspocus.documents.get !== 'function'
+    || typeof hocuspocus.getConnectionsCount !== 'function'
+  ) {
+    throw new Error(
+      'serverFactory must return a v4 Server wrapper exposing '
+      + 'hocuspocus.documents and hocuspocus.getConnectionsCount()',
+    );
+  }
   // Number() rather than parseInt() on purpose: parseInt("30s") is 30, so a
   // plausible typo would poll every 30 milliseconds instead of every 30 seconds
   // and bury the very logs it was set to produce. Anything that is not a whole
@@ -227,14 +245,14 @@ export function createRuntime({
     );
   }
   memoryDiagnostics = createMemoryDiagnostics({
-    documents: server.documents,
-    getConnectionsCount: () => server.getConnectionsCount?.() ?? 0,
+    documents: hocuspocus.documents,
+    getConnectionsCount: () => hocuspocus.getConnectionsCount(),
     intervalMs: configuredMemoryInterval,
   });
 
   const fetchTemplates = (kbSlug) => fetchKnowledgebaseConceptTemplates(backendClient, kbSlug);
   const controlHandler = createControlRequestHandler({
-    documents: server.documents,
+    documents: hocuspocus.documents,
     isReady: () => ready,
     serviceToken,
     backendClient,

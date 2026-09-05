@@ -494,10 +494,9 @@ export function useYjsProvider({
           setConnectionState(ConnectionState.DISCONNECTED);
         },
 
-        // Retry configuration
-        connect: true,
-        preserveConnection: true,
-        broadcast: true,
+        // Keep v3-compatible room routing and immediate delivery during rollout.
+        sessionAwareness: false,
+        flushDelay: false,
       });
       providersRef.current.add(provider);
 
