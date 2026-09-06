@@ -639,6 +639,8 @@ class FakeGraphSubsetService:
         # the public-site tests switch a domain axis on explicitly.
         self.field_name: str | None = None
         self.values: list[str] = []
+        self.list_values_calls = 0
+        self.read_values_calls = 0
 
     def team_context(self, kb_id: str, team_id: str | None) -> SimpleNamespace:
         return SimpleNamespace(
@@ -650,7 +652,7 @@ class FakeGraphSubsetService:
             },
         )
 
-    def list_values(self, kb_id: str) -> SimpleNamespace:
+    def _context(self) -> SimpleNamespace:
         field_name = self.field_name
         values = list(self.values)
         return SimpleNamespace(
@@ -663,6 +665,14 @@ class FakeGraphSubsetService:
                 "assigned_values": [],
             },
         )
+
+    def list_values(self, kb_id: str) -> SimpleNamespace:
+        self.list_values_calls += 1
+        return self._context()
+
+    def read_values(self, kb_id: str) -> SimpleNamespace:
+        self.read_values_calls += 1
+        return self._context()
 
 
 class FakeDatabase:

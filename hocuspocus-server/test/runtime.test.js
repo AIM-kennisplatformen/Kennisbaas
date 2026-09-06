@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Y from 'yjs';
+import { Connection, Document } from '@hocuspocus/server';
 import { createRuntime, redactRequestHeaders } from '../src/runtime.js';
 import { loadAllSeedData, transformSeedData } from '../src/seed-data.js';
 
@@ -280,6 +281,64 @@ test('runtime uses v4 connection and document lifecycle hooks', async () => {
     await runtime.close();
   } finally {
     console.log = previousLog;
+    document.destroy();
+  }
+});
+
+test('real v4 core dispatches connected with its registered Document and Connection', async () => {
+  const fakes = createFakes();
+  const logs = [];
+  const previousLog = console.log;
+  console.log = (message) => logs.push(message);
+  const runtime = createRuntime({
+    backendClient: {
+      async fetchConceptTemplates() { return { concept_types: [] }; },
+      async fetchGraph() { return { concepts: [], arrows: [] }; },
+      async persistGraph() {},
+      async persistWiki() {},
+      async inspectStartup() { return {}; },
+    },
+    verifyToken: async () => ({}),
+    httpServerFactory: fakes.httpServerFactory,
+    serviceToken: 'service-token',
+  });
+  const instance = runtime.server.hocuspocus;
+  const document = new Document('kb-music');
+  instance.documents.set(document.name, document);
+  const request = new Request('http://localhost/kb-music');
+  const connection = new Connection(
+    { readyState: 1, send() {}, close() {} },
+    request,
+    document,
+    'socket-1',
+    { user: { name: 'alice' } },
+  );
+
+  try {
+    await instance.hooks('connected', {
+      context: connection.context,
+      documentName: document.name,
+      instance,
+      request,
+      requestHeaders: request.headers,
+      requestParameters: new URLSearchParams(),
+      socketId: connection.socketId,
+      connectionConfig: { readOnly: false, isAuthenticated: true },
+      connection,
+      providerVersion: '4.6.0',
+    });
+
+    assert.equal(logs.some((message) => String(message).includes('[CONNECT]') && String(message).includes('alice')), true);
+    const openedSnapshot = logs
+      .filter((message) => typeof message === 'string' && message.startsWith('[MEMORY] '))
+      .map((message) => JSON.parse(message.slice('[MEMORY] '.length)))
+      .find((payload) => payload.event === 'connection:opened');
+    assert.equal(openedSnapshot.document.name, 'kb-music');
+    assert.equal(openedSnapshot.document.clients, 1);
+  } finally {
+    console.log = previousLog;
+    connection.close();
+    instance.documents.delete(document.name);
     document.destroy();
   }
 });

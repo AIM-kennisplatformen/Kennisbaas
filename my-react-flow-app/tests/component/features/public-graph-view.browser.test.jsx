@@ -1,5 +1,6 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
 import { expect } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { useState } from 'react';
 import { render } from 'vitest-browser-react';
 import { http, HttpResponse } from 'msw';
@@ -14,12 +15,13 @@ const STABLE_API = fakeApi();
 const GRAPH = {
   'c-jazz': { concept_uuid: 'c-jazz', label: 'Bebop', type_name: 'genre', domain: 'jazz', position_x: 60, position_y: 60 },
   'c-bebop': { concept_uuid: 'c-bebop', label: 'Charlie Parker', type_name: 'musician', domain: 'jazz', position_x: 60, position_y: 260 },
-  'c-rock': { concept_uuid: 'c-rock', label: 'Punk', type_name: 'genre', domain: 'rock', position_x: 60, position_y: 60 },
+  'c-rock': { concept_uuid: 'c-rock', label: 'Punk', type_name: 'genre', domain: 'rock', position_x: 5000, position_y: 5000 },
 };
 
 const ARROWS = [
   { arrow_uuid: 'a-1', source_concept_uuid: 'c-jazz', target_concept_uuid: 'c-bebop', label_forward: 'played by' },
 ];
+const FIXED_JAZZ_DOMAINS = ['jazz'];
 
 /** A stand-in for the /public routes that projects exactly like the server. */
 function fakeApi({ notFound = false, fieldName = 'domain', values = ['jazz', 'rock'] } = {}) {
@@ -51,6 +53,16 @@ function fakeApi({ notFound = false, fieldName = 'domain', values = ['jazz', 'ro
       return Promise.resolve({ wiki_content: `# ${GRAPH[conceptUuid].label}\n\nAn article.` });
     },
   };
+}
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
 }
 
 /** Holds the domain pick the way the route does, so the chooser really commits. */
@@ -217,14 +229,154 @@ describeFeature(feature, ({ Scenario }) => {
       expect(counts.graph).toBe(1);
     });
   });
-
-  Scenario('The chosen domains survive a reload', ({ Then }) => {
-    Then('entering with domains already in the URL skips the chooser and shows that projection', async () => {
+  Scenario('Chosen domains supplied by the route restore the projection', ({ Then }) => {
+    Then('entering with route domains skips the chooser and shows that projection', async () => {
       const screen = await render(<PublicRoute initialDomains={['rock']} api={fakeApi()} />);
 
       await expect.element(screen.getByTestId('public-concept-c-rock')).toBeVisible();
       await expect.element(screen.getByTestId('public-domain-chooser')).not.toBeInTheDocument();
       await expect.element(screen.getByTestId('public-concept-c-jazz')).not.toBeInTheDocument();
+    });
+  });
+
+  Scenario('A new domain projection replaces the old one atomically', ({ Then }) => {
+    Then('the old graph is hidden while the newly chosen domain loads', async () => {
+      const baseApi = fakeApi();
+      const rockGraph = deferred();
+      const api = {
+        ...baseApi,
+        fetchPublicGraph: (slug, chosen) => (
+          chosen.includes('rock')
+            ? rockGraph.promise
+            : baseApi.fetchPublicGraph(slug, chosen)
+        ),
+      };
+      function SwitchableProjection() {
+        const [chosen, setChosen] = useState(['jazz']);
+        return (
+          <div style={{ width: 900, height: 620 }}>
+            <button type="button" data-testid="load-rock" onClick={() => setChosen(['rock'])}>rock</button>
+            <PublicGraphView slug="music" chosenDomains={chosen} onChooseDomains={setChosen} api={api} />
+          </div>
+        );
+      }
+      const screen = await render(<SwitchableProjection />);
+      await expect.element(screen.getByTestId('public-concept-c-jazz')).toBeVisible();
+
+      await screen.getByTestId('load-rock').click();
+
+      await expect.element(screen.getByTestId('public-graph-loading')).toBeVisible();
+      await expect.element(screen.getByTestId('public-concept-c-jazz')).not.toBeInTheDocument();
+      rockGraph.resolve({ concepts: [GRAPH['c-rock']], arrows: [] });
+      await expect.element(screen.getByTestId('public-concept-c-rock')).toBeVisible();
+      const nodeBounds = screen.getByTestId('public-concept-c-rock').element().getBoundingClientRect();
+      const viewBounds = screen.getByTestId('public-graph-view').element().getBoundingClientRect();
+      expect(nodeBounds.left).toBeGreaterThanOrEqual(viewBounds.left);
+      expect(nodeBounds.right).toBeLessThanOrEqual(viewBounds.right);
+    });
+  });
+
+  Scenario('Late wiki responses cannot replace the current article', ({ Then }) => {
+    Then('a slow earlier article cannot overwrite the neighbour selected afterward', async () => {
+      const baseApi = fakeApi();
+      const firstWiki = deferred();
+      const api = {
+        ...baseApi,
+        fetchPublicWiki: (slug, conceptUuid, chosen) => (
+          conceptUuid === 'c-jazz'
+            ? firstWiki.promise
+            : baseApi.fetchPublicWiki(slug, conceptUuid, chosen)
+        ),
+      };
+      const screen = await render(<PublicRoute initialDomains={['jazz']} api={api} />);
+      await screen.getByTestId('public-concept-c-jazz').click();
+      await screen.getByTestId('public-neighbour-c-bebop').click();
+      await expect.element(screen.getByTestId('public-wiki-content')).toHaveTextContent('Charlie Parker');
+
+      firstWiki.resolve({ wiki_content: '# Bebop\n\nStale article.' });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      await expect.element(screen.getByTestId('public-wiki-panel'))
+        .toHaveAttribute('data-concept-uuid', 'c-bebop');
+      await expect.element(screen.getByTestId('public-wiki-content')).toHaveTextContent('Charlie Parker');
+    });
+  });
+
+  Scenario('Changing knowledgebases clears the previous article', ({ Then }) => {
+    Then('an article from the previous knowledgebase disappears immediately', async () => {
+      function SwitchableKnowledgebase() {
+        const [slug, setSlug] = useState('music-a');
+        return (
+          <div style={{ width: 900, height: 620 }}>
+            <button type="button" data-testid="switch-kb" onClick={() => setSlug('music-b')}>switch</button>
+            <PublicGraphView slug={slug} chosenDomains={FIXED_JAZZ_DOMAINS} onChooseDomains={() => {}} api={STABLE_API} />
+          </div>
+        );
+      }
+      const screen = await render(<SwitchableKnowledgebase />);
+      await screen.getByTestId('public-concept-c-jazz').click();
+      await expect.element(screen.getByTestId('public-wiki-panel')).toBeVisible();
+
+      await screen.getByTestId('switch-kb').click();
+
+      await expect.element(screen.getByTestId('public-wiki-panel')).not.toBeInTheDocument();
+    });
+  });
+
+  Scenario('Empty graph projections explain the result', ({ Then }) => {
+    Then('an empty projection is distinct from a pending graph', async () => {
+      const emptyApi = {
+        ...fakeApi(),
+        fetchPublicGraph: () => Promise.resolve({ concepts: [], arrows: [] }),
+      };
+      const screen = await render(<PublicRoute initialDomains={['jazz']} api={emptyApi} />);
+
+      await expect.element(screen.getByTestId('public-graph-empty')).toBeVisible();
+      await expect.element(screen.getByTestId('public-graph-loading')).not.toBeInTheDocument();
+    });
+  });
+
+  Scenario('Failed wiki reads explain the error', ({ Then }) => {
+    Then('a failed article load is not presented as an empty article', async () => {
+      const failedWikiApi = {
+        ...fakeApi(),
+        fetchPublicWiki: () => Promise.reject(new Error('temporary wiki failure')),
+      };
+      const screen = await render(<PublicRoute initialDomains={['jazz']} api={failedWikiApi} />);
+
+      await screen.getByTestId('public-concept-c-jazz').click();
+
+      await expect.element(screen.getByTestId('public-wiki-error')).toBeVisible();
+      await expect.element(screen.getByTestId('public-wiki-content')).not.toBeInTheDocument();
+    });
+  });
+
+  Scenario('Public concepts work from the keyboard', ({ Then }) => {
+    Then('pressing Enter on a public concept opens its article', async () => {
+      const screen = await render(<PublicRoute initialDomains={['jazz']} api={fakeApi()} />);
+      const concept = screen.getByTestId('public-concept-c-jazz');
+      await expect.element(concept).toBeVisible();
+      expect(concept.element().tagName).toBe('BUTTON');
+
+      concept.element().focus();
+      await userEvent.keyboard('{Enter}');
+
+      await expect.element(screen.getByTestId('public-wiki-content')).toHaveTextContent('Bebop');
+    });
+  });
+
+  Scenario('Failed graph reads offer a recovery path', ({ Then }) => {
+    Then('a failed projection can return to the domain chooser', async () => {
+      const graphErrorApi = {
+        ...fakeApi(),
+        fetchPublicGraph: () => Promise.reject(new Error('temporary graph failure')),
+      };
+      const screen = await render(<PublicRoute initialDomains={['jazz']} api={graphErrorApi} />);
+      await expect.element(screen.getByTestId('public-graph-error')).toBeVisible();
+
+      await screen.getByTestId('public-change-domains').click();
+
+      await expect.element(screen.getByTestId('public-domain-chooser')).toBeVisible();
     });
   });
 });

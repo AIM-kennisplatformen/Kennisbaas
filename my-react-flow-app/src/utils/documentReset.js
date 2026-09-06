@@ -15,6 +15,30 @@
  */
 export const MAX_DOCUMENT_RESETS = 2;
 
+export function createDocumentResetState(slug) {
+  return { slug, generation: 0, consecutiveFailures: 0 };
+}
+
+export function reduceDocumentResetState(state, event) {
+  switch (event.type) {
+    case 'stale':
+      return {
+        ...state,
+        generation: state.generation + 1,
+        consecutiveFailures: state.consecutiveFailures + 1,
+      };
+    case 'synced':
+    case 'retry':
+      return { ...state, consecutiveFailures: 0 };
+    case 'slug':
+      return event.slug === state.slug
+        ? state
+        : { ...state, slug: event.slug, consecutiveFailures: 0 };
+    default:
+      return state;
+  }
+}
+
 /**
  * Whether we have reloaded so often that we should stop and tell the user
  * instead of trying again.

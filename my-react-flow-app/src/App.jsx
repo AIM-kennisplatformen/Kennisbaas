@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { ReactFlow, ReactFlowProvider, SelectionMode, applyNodeChanges, useReactFlow } from '@xyflow/react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import '@xyflow/react/dist/style.css';
@@ -32,7 +32,12 @@ import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
 import { PublicGraphView } from './public/PublicGraphView';
 import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
-import { hasExceededResetBudget, roomDocumentKey } from './utils/documentReset';
+import {
+  createDocumentResetState,
+  hasExceededResetBudget,
+  reduceDocumentResetState,
+  roomDocumentKey,
+} from './utils/documentReset';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
@@ -2845,18 +2850,29 @@ function KnowledgebaseRoom() {
   const [renewedToken, setRenewedToken] = useState(null);
   const [renewalFailed, setRenewalFailed] = useState(false);
   const [activeEntry, setActiveEntry] = useState(() => getCurrentEntry(slug));
-  // Bumped when the server rejects our Y.Doc as stale (STALE_DOCUMENT close). It is part
-  // of the YjsInitializer key, so the whole room remounts and syncs into a fresh document.
-  const [documentResetCount, setDocumentResetCount] = useState(0);
+  // Generation owns remount identity; consecutiveFailures owns the loop budget.
+  // A successful replacement sync clears only the budget, never the generation.
+  const [documentReset, dispatchDocumentReset] = useReducer(
+    reduceDocumentResetState,
+    slug,
+    createDocumentResetState,
+  );
   const [resetNoticeDismissed, setResetNoticeDismissed] = useState(false);
   const handleStaleDocument = useCallback(() => {
-    setDocumentResetCount((count) => count + 1);
+    dispatchDocumentReset({ type: 'stale' });
     setResetNoticeDismissed(false);
   }, []);
   const handleRetryAfterResetLoop = useCallback(() => {
-    setDocumentResetCount(0);
+    dispatchDocumentReset({ type: 'retry' });
     setResetNoticeDismissed(true);
   }, []);
+  const handleDocumentSynced = useCallback(() => {
+    dispatchDocumentReset({ type: 'synced' });
+  }, []);
+  useEffect(() => {
+    dispatchDocumentReset({ type: 'slug', slug });
+    setResetNoticeDismissed(true);
+  }, [slug]);
   const authSession = renewedToken
     ? { ...initialAuthSession, token: renewedToken }
     : initialAuthSession;
@@ -2970,7 +2986,10 @@ function KnowledgebaseRoom() {
   // Every reset reloads the room from the server, so a room that keeps being
   // rejected would otherwise remount forever, discarding the user's work each
   // round without ever telling them. Stop and hand it back to the user instead.
-  if (hasExceededResetBudget(documentResetCount)) {
+  const consecutiveResetFailures = documentReset.slug === slug
+    ? documentReset.consecutiveFailures
+    : 0;
+  if (hasExceededResetBudget(consecutiveResetFailures)) {
     return (
       <CollaborationStartupScreen
         startupState={StartupState.ERROR}
@@ -2983,12 +3002,13 @@ function KnowledgebaseRoom() {
   return (
     <>
       <YjsInitializer
-        key={roomDocumentKey(slug, documentResetCount)}
+        key={roomDocumentKey(slug, documentReset.generation)}
         teamSlug={slug}
         token={authSession.token}
         userName={authSession.username}
         onAuthFailure={handleAuthFailure}
         onStaleDocument={handleStaleDocument}
+        onSynced={handleDocumentSynced}
       >
         <ReactFlowProvider>
           <FlowContent
@@ -2999,7 +3019,7 @@ function KnowledgebaseRoom() {
           />
         </ReactFlowProvider>
       </YjsInitializer>
-      {documentResetCount > 0 && !resetNoticeDismissed && (
+      {documentReset.slug === slug && documentReset.generation > 0 && !resetNoticeDismissed && (
         <DocumentResetNotice onDismiss={() => setResetNoticeDismissed(true)} />
       )}
     </>
@@ -3326,6 +3346,10 @@ function DeclineInvitationPage() {
 function PublicKnowledgebaseRoute() {
   const { slug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [loadedKnowledgebase, setLoadedKnowledgebase] = useState({ slug: null, name: '' });
+  const publicKnowledgebaseName = loadedKnowledgebase.slug === slug
+    ? loadedKnowledgebase.name
+    : '';
   const chosenDomains = useMemo(
     () => parseChosenDomains(searchParams),
     [searchParams],
@@ -3333,17 +3357,22 @@ function PublicKnowledgebaseRoute() {
   const handleChooseDomains = useCallback((domains) => {
     setSearchParams(serializeChosenDomains(domains), { replace: false });
   }, [setSearchParams]);
+  const handleKnowledgebaseName = useCallback((name) => {
+    setLoadedKnowledgebase({ slug, name });
+  }, [slug]);
 
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = buildKnowledgebasePageTitle(slug || 'Public graph');
+    document.title = buildKnowledgebasePageTitle(publicKnowledgebaseName || slug || 'Public graph');
     return () => { document.title = previousTitle; };
-  }, [slug]);
+  }, [publicKnowledgebaseName, slug]);
 
   return (
     <PublicGraphView
       slug={slug}
       chosenDomains={chosenDomains}
+      knowledgebaseName={publicKnowledgebaseName}
+      onKnowledgebaseName={handleKnowledgebaseName}
       onChooseDomains={handleChooseDomains}
     />
   );
@@ -3507,6 +3536,7 @@ function YjsInitializer({
   userName = '',
   onAuthFailure,
   onStaleDocument,
+  onSynced,
   children,
 }) {
   const assignedColorRef = useRef(null);
@@ -3604,6 +3634,10 @@ function YjsInitializer({
 
     setLocalUser({ name: userName, color: assignedColorRef.current });
   }, [isConnected, isSynced, provider, setLocalUser, userName]);
+
+  useEffect(() => {
+    if (isSynced) onSynced?.();
+  }, [isSynced, onSynced]);
 
   useEffect(() => {
     if (errorKind === StartupErrorKind.AUTHENTICATION_FAILED && onAuthFailure) {

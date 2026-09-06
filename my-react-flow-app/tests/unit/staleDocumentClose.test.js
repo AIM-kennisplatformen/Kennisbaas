@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { isStaleDocumentClose } from '../../src/hooks/useYjsProvider';
+import {
+  StartupErrorKind,
+  isStaleDocumentClose,
+  mapCloseReasonToStartupError,
+} from '../../src/hooks/useYjsProvider';
 
 // Mirrors STALE_DOCUMENT_CLOSE_EVENT in hocuspocus-server/src/extensions/typedb-sync.js:
 // the server closes every connection of a room with this event after it detects that a
@@ -21,5 +25,16 @@ describe('isStaleDocumentClose', () => {
     expect(isStaleDocumentClose({ code: 4205, reason: 'Reset Connection' })).toBe(false);
     expect(isStaleDocumentClose(undefined)).toBe(false);
     expect(isStaleDocumentClose(null)).toBe(false);
+  });
+});
+
+describe('mapCloseReasonToStartupError', () => {
+  it('keeps the graph-unavailable reason contract exact', () => {
+    expect(mapCloseReasonToStartupError('GRAPH_DATA_UNAVAILABLE')).toEqual({
+      kind: StartupErrorKind.SAVED_GRAPH_UNAVAILABLE,
+      reason: 'GRAPH_DATA_UNAVAILABLE',
+    });
+    expect(mapCloseReasonToStartupError('graph_data_unavailable').kind)
+      .toBe(StartupErrorKind.COLLABORATION_UNAVAILABLE);
   });
 });

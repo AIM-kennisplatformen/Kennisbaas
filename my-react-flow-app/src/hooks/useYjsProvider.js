@@ -90,7 +90,7 @@ function isTokenStructurallyValid(token) {
   return true;
 }
 
-function mapCloseReasonToStartupError(reason) {
+export function mapCloseReasonToStartupError(reason) {
   if (reason === 'GRAPH_DATA_UNAVAILABLE') {
     return createStartupError(StartupErrorKind.SAVED_GRAPH_UNAVAILABLE, reason);
   }

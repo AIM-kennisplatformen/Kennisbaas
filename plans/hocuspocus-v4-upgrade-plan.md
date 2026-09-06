@@ -416,7 +416,7 @@ TypeDB data and replace only the frontend dependency volume:
 
 ```bash
 docker compose rm -sf frontend
-docker volume rm poc-robert-react-flow_frontend-node_modules
+docker volume rm "$(docker compose config --format json | jq -r '.volumes."frontend-node_modules".name')"
 docker compose up --build -d frontend
 ```
 
@@ -429,6 +429,7 @@ Verify the running container resolves provider 4.6.0 before browser testing.
 ```bash
 cd hocuspocus-server && npm test
 cd ../my-react-flow-app && npm run test:unit
+npm run test:component
 ```
 
 The unit lane must include the exact stale-document close-reason tests.
@@ -442,8 +443,8 @@ cd my-react-flow-app
 npm run test:e2e -- -- e2e/features/collaboration.feature --project=chromium-serial --no-deps --workers=1
 npm run test:e2e -- -- e2e/features/wiki-collaboration.feature --project=chromium-serial --no-deps --workers=1
 npm run test:e2e -- -- e2e/features/presence.feature --project=chromium-serial --no-deps --workers=1
-npm run test:e2e -- -- e2e/features/graph-persistence.feature --project=chromium --no-deps
-npm run test:e2e -- -- e2e/features/knowledgebase-switching.feature --project=chromium --no-deps
+npm run test:e2e -- -- e2e/features/graph-persistence.feature --project=chromium-serial --no-deps --workers=1
+npm run test:e2e -- -- e2e/features/knowledgebase-switching.feature --project=chromium-serial --no-deps --workers=1
 npm run test:e2e -- -- e2e/features/knowledgebase-isolation.feature --project=chromium-knowledgebase-isolation --no-deps --workers=1
 ```
 

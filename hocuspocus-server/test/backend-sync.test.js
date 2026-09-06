@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Document, Hocuspocus } from '@hocuspocus/server';
+import { Connection, Document, Hocuspocus, Server } from '@hocuspocus/server';
 import * as Y from 'yjs';
 import { createBackendClient } from '../src/backend-client.js';
 import { markdownToYDoc, yDocToMarkdown } from '../src/lexical/wiki-serializer.js';
@@ -171,13 +171,16 @@ test('TypeDB extension refuses a stale client merge and resets its connections i
   // Session 2: the room is hydrated again from TypeDB (new Y.js ids) and the same
   // client reconnects, pushing the state it still holds from session 1.
   const closed = [];
+  const sent = [];
   const document = new Document('kb-music');
-  document.addConnection({
-    socketId: 'socket-1',
-    messageAddress: 'kb-music',
-    send() {},
-    close: (event) => closed.push(event),
-  });
+  const connection = new Connection(
+    { readyState: 1, send: (message) => sent.push(message), close() {} },
+    new Request('http://localhost/kb-music'),
+    document,
+    'socket-1',
+    {},
+  );
+  connection.onClose((_closedDocument, event) => closed.push(event));
   await extension.onLoadDocument({ document, documentName: 'kb-music' });
   assert.equal(document.getArray('entityIds').length, 2);
 
@@ -188,6 +191,8 @@ test('TypeDB extension refuses a stale client merge and resets its connections i
   assert.equal(document.__staleMergeDetected, true);
   assert.equal(document.__discardOnDestroy, true);
   assert.deepEqual(closed, [{ code: 4205, reason: 'STALE_DOCUMENT' }]);
+  assert.equal(document.getConnectionsCount(), 0);
+  assert.equal(sent.some((message) => Buffer.from(message).includes(Buffer.from('STALE_DOCUMENT'))), true);
   assert.equal(errors.length, 1);
   assert.match(errors[0], /stale client state/i);
   assert.match(errors[0], /kb-music|"music"/);
@@ -453,6 +458,160 @@ test('v4 store runner keeps a failed room loaded and available for retry', async
     instance.documents.delete('kb-music');
     document.destroy();
   }
+});
+
+test('v4 unload retries a failed store before destroying the dirty room', async () => {
+  const emptyFingerprint = graphFingerprint({ concepts: [], arrows: [] });
+  let attempts = 0;
+  const extension = createTypeDBSyncExtension({
+    backendClient: {
+      async fetchConceptTemplates() { return { concept_types: [] }; },
+      async fetchGraph() { return { concepts: [], arrows: [] }; },
+      async persistGraph() {
+        attempts += 1;
+        if (attempts < 3) throw new Error(`temporary failure ${attempts}`);
+      },
+      async persistWiki() {},
+    },
+    logError: () => {},
+    storeRetryDelayMs: 0,
+  });
+  const instance = new Hocuspocus({ extensions: [extension], debounce: 0, maxDebounce: 0 });
+  const document = new Document('kb-music');
+  document.isLoading = false;
+  document.__lastPersistedGraphFingerprint = emptyFingerprint;
+  document.getMap('entities').set('one', { concept_uuid: 'one', label: 'One' });
+  document.getArray('entityIds').push(['one']);
+  instance.documents.set(document.name, document);
+  const connection = new Connection(
+    { readyState: 1, send() {}, close() {} },
+    new Request('http://localhost/kb-music'),
+    document,
+    'socket-1',
+    {},
+  );
+  const payload = {
+    clientsCount: 1,
+    document,
+    documentName: document.name,
+    instance,
+    lastContext: {},
+    lastTransactionOrigin: { source: 'connection', connection },
+  };
+
+  await instance.storeDocumentHooks(document, payload, true);
+  assert.equal(attempts, 1);
+  assert.equal(instance.documents.get(document.name), document);
+
+  connection.close();
+  await instance.unloadDocument(document);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  assert.equal(attempts, 3);
+  assert.equal(instance.documents.has(document.name), false);
+  assert.equal(document.isDestroyed, true);
+});
+
+test('v4 server shutdown waits for a failed store retry before unloading', async () => {
+  const emptyFingerprint = graphFingerprint({ concepts: [], arrows: [] });
+  let attempts = 0;
+  const extension = createTypeDBSyncExtension({
+    backendClient: {
+      async fetchConceptTemplates() { return { concept_types: [] }; },
+      async fetchGraph() { return { concepts: [], arrows: [] }; },
+      async persistGraph() {
+        attempts += 1;
+        if (attempts === 1) throw new Error('temporary shutdown failure');
+      },
+      async persistWiki() {},
+    },
+    logError: () => {},
+    storeRetryDelayMs: 0,
+  });
+  const server = new Server({
+    port: 0,
+    stopOnSignals: false,
+    extensions: [extension],
+    debounce: 0,
+    maxDebounce: 0,
+  });
+  await server.listen();
+  const instance = server.hocuspocus;
+  const document = new Document('kb-music');
+  document.isLoading = false;
+  document.__lastPersistedGraphFingerprint = emptyFingerprint;
+  document.getMap('entities').set('one', { concept_uuid: 'one', label: 'One' });
+  document.getArray('entityIds').push(['one']);
+  instance.documents.set(document.name, document);
+  const connection = new Connection(
+    { readyState: 1, send() {}, close() {} },
+    new Request('http://localhost/kb-music'),
+    document,
+    'socket-1',
+    {},
+  );
+  connection.onClose(() => { void instance.unloadDocument(document); });
+  const payload = {
+    clientsCount: 1,
+    document,
+    documentName: document.name,
+    instance,
+    lastContext: {},
+    lastTransactionOrigin: { source: 'connection', connection },
+  };
+  const previousError = console.error;
+  console.error = () => {};
+
+  try {
+    await instance.storeDocumentHooks(document, payload, true);
+    await server.destroy();
+  } finally {
+    console.error = previousError;
+  }
+
+  assert.equal(attempts, 2);
+  assert.equal(instance.documents.size, 0);
+  assert.equal(document.isDestroyed, true);
+});
+
+test('a stale merge aborts wiki serialization already waiting behind graph persistence', async () => {
+  const graph = {
+    concepts: [{ concept_uuid: 'concept-1', type_name: 'person', label: 'Alice', wiki_content: '# Alice' }],
+    arrows: [],
+  };
+  let releaseGraphStore;
+  const persistedWikis = [];
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() { return graph; },
+    persistGraph() { return new Promise((resolve) => { releaseGraphStore = resolve; }); },
+    async persistWiki(_kbSlug, wikis) { persistedWikis.push(...wikis); },
+  };
+  const extension = createTypeDBSyncExtension({ backendClient, logError: () => {} });
+
+  const firstLoad = new Y.Doc();
+  await extension.onLoadDocument({ document: firstLoad, documentName: 'kb-music' });
+  const staleClientState = Y.encodeStateAsUpdate(firstLoad);
+  firstLoad.destroy();
+
+  const document = new Y.Doc();
+  document.getConnections = () => [];
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+  document.transact(() => {
+    document.getMap('entities').set('concept-1', { concept_uuid: 'concept-1', label: 'Alice edited' });
+  }, { source: 'connection', connection: {} });
+  markdownToYDoc('# Edited wiki', document, 'wiki-root-concept-1');
+  const store = extension.onStoreDocument({ document, documentName: 'kb-music' });
+  await nextTurn();
+
+  Y.applyUpdate(document, staleClientState, { source: 'connection', connection: {} });
+  await nextTurn();
+  releaseGraphStore();
+  await store;
+
+  assert.equal(document.__discardOnDestroy, true);
+  assert.deepEqual(persistedWikis, []);
+  document.destroy();
 });
 
 test('graph population indexes every concept uuid exactly once and reports the repeats', () => {

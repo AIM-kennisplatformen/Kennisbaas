@@ -111,9 +111,9 @@ class GraphSubsetService:
         relations = KnowledgebaseSubsetValue.manager(db).filter(knowledgebase=kb).all()
         return [relation.subset_value for relation in relations if relation.subset_value is not None]
 
-    def list_values(self, kb_id: str) -> TeamSubsetContext:
-        self.initialize_defaults(kb_id, assign_existing_teams=True)
-        self.ensure_registry()
+    def read_values(self, kb_id: str) -> TeamSubsetContext:
+        """Read the configured catalog without creating defaults or assignments."""
+
         with self._open() as db:
             kb = self._get_kb(db, kb_id)
             if kb is None:
@@ -124,6 +124,10 @@ class GraphSubsetService:
                 key=lambda item: item.value.casefold(),
             )
             return TeamSubsetContext(field_name, tuple(records), ())
+
+    def list_values(self, kb_id: str) -> TeamSubsetContext:
+        self.initialize_defaults(kb_id, assign_existing_teams=True)
+        return self.read_values(kb_id)
 
     def replace_values(self, kb_id: str, values: list[str]) -> TeamSubsetContext:
         clean_values = self._normalize_values(values)

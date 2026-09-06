@@ -31,6 +31,14 @@ function getTopLevelTypeName(document, changedType) {
 const HYDRATE_ORIGIN = 'typedb:hydrate';
 const STALE_MERGE_META_KEY = 'typedb:staleMerge';
 
+class DiscardedDocumentError extends Error {}
+
+function assertDocumentPersistable(document) {
+  if (document.__discardOnDestroy === true) {
+    throw new DiscardedDocumentError('Document was discarded while persistence was running');
+  }
+}
+
 /**
  * WebSocket close event sent to every client of a room whose document has been
  * polluted by a stale client state (see {@link installStaleMergeGuard}).
@@ -564,6 +572,7 @@ export function createDocumentSnapshotPersister({
       document,
       ...details,
     });
+    assertDocumentPersistable(document);
     const kbSlug = getKnowledgebaseSlug(documentName);
     memorySnapshot('store:snapshot:start', {
       dirty_wiki_roots: document.__dirtyWikiRootVersions?.size ?? 0,
@@ -581,6 +590,7 @@ export function createDocumentSnapshotPersister({
         `[TypeDB Sync] Persisting ${graph.concepts.length} concepts and ${graph.arrows.length} arrows for knowledgebase "${kbSlug}"`,
       );
       await backendClient.persistGraph(kbSlug, graph);
+      assertDocumentPersistable(document);
       document.__lastPersistedGraphFingerprint = nextGraphFingerprint;
       memorySnapshot('store:graph-persisted', {
         concepts: graph.concepts.length,
@@ -589,6 +599,7 @@ export function createDocumentSnapshotPersister({
     }
 
     if (typeof onAfterStore === 'function') await onAfterStore(documentName, kbSlug);
+    assertDocumentPersistable(document);
 
     const dirtyWikiVersions = new Map(document.__dirtyWikiRootVersions ?? []);
     if (dirtyWikiVersions.size > 0) {
@@ -786,6 +797,7 @@ export function createTypeDBSyncExtension({
   onMemorySnapshot,
   closeConnections = defaultCloseConnections,
   logError = console.error,
+  storeRetryDelayMs = 1_000,
 } = {}) {
   if (!backendClient) {
     throw new Error('backendClient is required');
@@ -795,6 +807,76 @@ export function createTypeDBSyncExtension({
     onAfterStore,
     onMemorySnapshot,
   });
+  const retryDelayMs = Number.isFinite(storeRetryDelayMs) && storeRetryDelayMs >= 0
+    ? storeRetryDelayMs
+    : 1_000;
+
+  function enqueueStore(documentName, document) {
+    const previousStore = document.__storePromise ?? Promise.resolve();
+    const currentStore = previousStore.catch(() => undefined).then(
+      () => persistDocumentSnapshot(documentName, document),
+    );
+    document.__storePromise = currentStore;
+    storeTracker?.track(documentName, currentStore);
+    return currentStore;
+  }
+
+  function scheduleUnloadRetry(documentName, document, instance) {
+    if (!instance || document.__storeRetryTimer) return;
+    document.__storeRetryTimer = setTimeout(() => {
+      document.__storeRetryTimer = null;
+      if (
+        document.getConnectionsCount?.() === 0
+        && instance.documents.get(documentName) === document
+      ) {
+        void instance.unloadDocument(document);
+      }
+    }, retryDelayMs);
+  }
+
+  async function attemptStore({
+    document,
+    documentName,
+    clientsCount = 0,
+    instance = null,
+    retryUnloadOnFailure = false,
+  }) {
+    document.__pendingStoreCount = (document.__pendingStoreCount ?? 0) + 1;
+    onMemorySnapshot?.('store:queued', {
+      documentName,
+      document,
+      clientsCount,
+      pending_stores: document.__pendingStoreCount,
+    });
+    const currentStore = enqueueStore(documentName, document);
+
+    try {
+      await currentStore;
+      document.__storeFailed = false;
+    } catch (error) {
+      if (error instanceof DiscardedDocumentError) {
+        document.__storeFailed = false;
+        return;
+      }
+      document.__storeFailed = true;
+      logError(
+        `[TypeDB Sync] Store failed for "${documentName}"; keeping the document dirty `
+        + `for the next attempt: ${error.message}`,
+      );
+      if (retryUnloadOnFailure || clientsCount === 0) {
+        scheduleUnloadRetry(documentName, document, instance);
+      }
+      throw error;
+    } finally {
+      document.__pendingStoreCount -= 1;
+      onMemorySnapshot?.('store:settled', {
+        documentName,
+        document,
+        clientsCount,
+        pending_stores: document.__pendingStoreCount,
+      });
+    }
+  }
   return {
     persistDocumentSnapshot,
     async onLoadDocument({ document, documentName }) {
@@ -894,47 +976,31 @@ export function createTypeDBSyncExtension({
       }
     },
 
-    async onStoreDocument({ document, documentName, clientsCount }) {
+    async onStoreDocument({ document, documentName, clientsCount, instance }) {
       // __graphLoadFailed stays set for the lifetime of the document on purpose:
       // its clients have been sent away, so it is unloaded and reloaded from
       // scratch once the backend answers again.
       if (document.__discardOnDestroy === true || document.__graphLoadFailed === true) {
         return;
       }
-      document.__pendingStoreCount = (document.__pendingStoreCount ?? 0) + 1;
-      onMemorySnapshot?.('store:queued', {
-        documentName,
-        document,
-        clientsCount,
-        pending_stores: document.__pendingStoreCount,
-      });
-      const previousStore = document.__storePromise ?? Promise.resolve();
-      const currentStore = previousStore.catch(() => undefined).then(
-        () => persistDocumentSnapshot(documentName, document),
-      );
+      await attemptStore({ document, documentName, clientsCount, instance });
+    },
 
-      document.__storePromise = currentStore;
-      storeTracker?.track(documentName, currentStore);
-      try {
-        await currentStore;
-      } catch (error) {
-        // Hocuspocus v4 catches rejected stores, keeps the document loaded, and
-        // retries on a later store. Resolving here would incorrectly report
-        // success and allow dirty state to unload.
-        logError(
-          `[TypeDB Sync] Store failed for "${documentName}"; keeping the document dirty `
-          + `for the next attempt: ${error.message}`,
-        );
-        throw error;
-      } finally {
-        document.__pendingStoreCount -= 1;
-        onMemorySnapshot?.('store:settled', {
-          documentName,
-          document,
-          clientsCount,
-          pending_stores: document.__pendingStoreCount,
-        });
+    async beforeUnloadDocument({ document, documentName, instance }) {
+      if (
+        document.__storeFailed !== true
+        || document.__discardOnDestroy === true
+        || document.__graphLoadFailed === true
+      ) {
+        return;
       }
+      await attemptStore({
+        document,
+        documentName,
+        clientsCount: 0,
+        instance,
+        retryUnloadOnFailure: true,
+      });
     },
   };
 }

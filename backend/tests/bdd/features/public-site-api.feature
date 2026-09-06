@@ -40,3 +40,12 @@ Feature: Public site API for anonymous visitors
 
   Scenario: The way in names the knowledgebase the visitor is entering
     Then the public site API contract "entry-names-the-knowledgebase" is enforced
+
+  Scenario: Reading public domains never mutates subset configuration
+    Then the public site API contract "domain-read-is-side-effect-free" is enforced
+
+  Scenario: Removed domains cannot be requested through a stale public URL
+    Then the public site API contract "unknown-domain-is-rejected" is enforced
+
+  Scenario: A public datastore outage is reported as temporary unavailability
+    Then the public site API contract "datastore-unavailable" is enforced

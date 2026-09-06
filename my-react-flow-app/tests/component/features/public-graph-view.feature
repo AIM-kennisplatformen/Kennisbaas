@@ -20,11 +20,32 @@ Feature: A visitor without an account reads a published graph
   Scenario: A knowledgebase that is not published tells the visitor plainly
     Then an unreadable knowledgebase shows a not-found notice instead of an empty graph
 
-  Scenario: The chosen domains survive a reload
-    Then entering with domains already in the URL skips the chooser and shows that projection
+  Scenario: Chosen domains supplied by the route restore the projection
+    Then entering with route domains skips the chooser and shows that projection
 
   Scenario: The view settles instead of reloading itself forever
     Then the loaders run once per visit rather than on every render
 
   Scenario: Changing the domain pick closes a wiki that is no longer in view
     Then a concept read under one pick is not left on screen after picking another
+
+  Scenario: A new domain projection replaces the old one atomically
+    Then the old graph is hidden while the newly chosen domain loads
+
+  Scenario: Late wiki responses cannot replace the current article
+    Then a slow earlier article cannot overwrite the neighbour selected afterward
+
+  Scenario: Changing knowledgebases clears the previous article
+    Then an article from the previous knowledgebase disappears immediately
+
+  Scenario: Empty graph projections explain the result
+    Then an empty projection is distinct from a pending graph
+
+  Scenario: Failed wiki reads explain the error
+    Then a failed article load is not presented as an empty article
+
+  Scenario: Public concepts work from the keyboard
+    Then pressing Enter on a public concept opens its article
+
+  Scenario: Failed graph reads offer a recovery path
+    Then a failed projection can return to the domain chooser

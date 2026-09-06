@@ -27,6 +27,7 @@ import {
 import { logInfo } from '../support/logging';
 
 type SharedDocumentSize = {
+  clientId: number | null;
   entityCount: number;
   entityIdCount: number;
   wikiRootName: string | null;
@@ -66,7 +67,7 @@ async function readSharedDocumentSize(
     // @ts-expect-error - window.ydoc is exposed by the app
     const ydoc = window.ydoc;
     if (!ydoc) {
-      return { entityCount: 0, entityIdCount: 0, wikiRootName: null, wikiRootLength: 0 };
+      return { clientId: null, entityCount: 0, entityIdCount: 0, wikiRootName: null, wikiRootLength: 0 };
     }
     // Roots the browser never opened arrive as generic AbstractTypes without a
     // `length` getter; their child count is still tracked in `_length`. Fail
@@ -83,6 +84,7 @@ async function readSharedDocumentSize(
       );
     };
     let wikiRootName: string | null = rootName;
+    const clientId = ydoc.clientID;
     if (!wikiRootName) {
       for (const key of ydoc.share.keys()) {
         if (String(key).startsWith('wiki-root-') && childCount(String(key)) > 0) {
@@ -92,6 +94,7 @@ async function readSharedDocumentSize(
       }
     }
     return {
+      clientId,
       entityCount: ydoc.getMap('entities').size,
       entityIdCount: ydoc.getArray('entityIds').length,
       wikiRootName,
@@ -476,7 +479,8 @@ Then(
       if (connection.connected && connection.synced) {
         latest = await readSharedDocumentSize(session.page, remembered.wikiRootName);
         if (
-          latest.entityIdCount === remembered.entityIdCount
+          latest.clientId !== remembered.clientId
+          && latest.entityIdCount === remembered.entityIdCount
           && latest.entityCount === remembered.entityCount
           && latest.wikiRootLength === remembered.wikiRootLength
         ) {

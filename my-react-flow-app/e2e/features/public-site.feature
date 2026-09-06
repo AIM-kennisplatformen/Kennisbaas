@@ -15,16 +15,28 @@ Feature: The public site serves a published knowledgebase to anonymous visitors
     When the visitor opens the public site for "Public Research"
     Then the visitor is not redirected to the login screen
     And the visitor is offered a domain choice
+    And the page title names "Public Research"
 
   Scenario: A visitor picks a domain and clicks through the graph
     Given a knowledgebase named "Public Research" with schema "demand" exists
-    And the knowledgebase "Public Research" holds a concept in the domain "Data Quality"
+    And the knowledgebase "Public Research" holds linked concepts in the domain "Data Quality"
     And the knowledgebase "Public Research" is published
     And auth storage is cleared for the test browser
     When the visitor opens the public site for "Public Research"
     And the visitor chooses the domain "Data Quality"
     Then the visitor sees the public graph
-    And opening the first concept shows its wiki read-only
+    And opening the first concept shows its stored wiki and linked neighbour
+
+  Scenario: A visitor's chosen domains survive a real reload
+    Given a knowledgebase named "Public Research" with schema "demand" exists
+    And the knowledgebase "Public Research" holds linked concepts in the domain "Data Quality"
+    And the knowledgebase "Public Research" is published
+    And auth storage is cleared for the test browser
+    When the visitor opens the public site for "Public Research"
+    And the visitor chooses the domain "Data Quality"
+    And the visitor reloads the public page
+    Then the visitor sees the public graph
+    And the visitor is not offered a domain choice
 
   Scenario: An unpublished knowledgebase is out of reach for a visitor
     Given a knowledgebase named "Private Research" with schema "demand" exists

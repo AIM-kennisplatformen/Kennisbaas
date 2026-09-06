@@ -235,6 +235,7 @@ class KnowledgebaseService:
                     name=KnowledgebaseName(clean_name),
                     slug=KnowledgebaseSlug(slug),
                     schema_name=KnowledgebaseSchemaName(clean_schema),
+                    is_published=KnowledgebaseIsPublished(False),
                 )
                 Knowledgebase.manager(db).put(kb)
                 record = self._record(kb)
@@ -713,6 +714,7 @@ class KnowledgebaseService:
                             name=KnowledgebaseName(slug),
                             slug=KnowledgebaseSlug(slug),
                             schema_name=KnowledgebaseSchemaName(schema_name),
+                            is_published=KnowledgebaseIsPublished(False),
                         )
                         Knowledgebase.manager(db).put(kb)
                         created["knowledgebases"] += 1
