@@ -208,5 +208,43 @@ def public_site_contract(
         # knowledgebase rather than show them its slug.
         assert offered.json()["name"] == "Music"
 
+    elif contract == "domain-read-is-side-effect-free":
+        _with_domains(backend_state, "domain", ["jazz", "rock"])
+        _publish(api_client, music_id)
+
+        response = api_client.get("/public/knowledgebases/music/domains")
+
+        assert response.status_code == 200
+        assert backend_state.graph_subsets.read_values_calls == 1
+        assert backend_state.graph_subsets.list_values_calls == 0
+
+    elif contract == "unknown-domain-is-rejected":
+        _give_backing_database(backend_state)
+        _with_domains(backend_state, "domain", ["jazz"])
+        backend_state.graph.graph["concepts"][0]["domain"] = "archived"
+        _publish(api_client, music_id)
+
+        graph = api_client.get(
+            "/public/knowledgebases/music/graph", params={"domain": "archived"}
+        )
+        wiki = api_client.get(
+            "/public/knowledgebases/music/concepts/concept-1/wiki",
+            params={"domain": "archived"},
+        )
+
+        assert graph.status_code == 400
+        assert wiki.status_code == 400
+
+    elif contract == "datastore-unavailable":
+        _publish(api_client, music_id)
+        backend_state.typedb.fail_database_operations = True
+        try:
+            response = api_client.get("/public/knowledgebases/music/graph")
+        finally:
+            backend_state.typedb.fail_database_operations = False
+
+        assert response.status_code == 503
+        assert response.json()["detail"] == "Public graph data is temporarily unavailable."
+
     else:
         raise AssertionError(f"Unknown public site contract '{contract}'")

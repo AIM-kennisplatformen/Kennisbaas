@@ -79,7 +79,7 @@ docker compose up --build -d typedb backend hocuspocus frontend
 
 # Targeted (keeps TypeDB data):
 docker compose rm -sf frontend
-docker volume rm poc-robert-react-flow_frontend-node_modules
+docker volume rm "$(docker compose config --format json | jq -r '.volumes."frontend-node_modules".name')"
 docker compose up --build -d frontend
 ```
 

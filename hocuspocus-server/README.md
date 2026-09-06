@@ -166,10 +166,10 @@ Two things protect the data in that window. A room that cannot read its stored
 graph is **not** treated as an empty room: it is never filled from the seed
 files (which would otherwise be written over the real graph on the next store),
 its clients are closed with `GRAPH_DATA_UNAVAILABLE`, and the frontend shows
-"your graph has not been lost, try again". And a store that fails is logged
-instead of rejected — Hocuspocus re-throws a rejecting store hook from inside
-its own `.catch()`, which Node turns into a process-killing unhandled
-rejection, so one unreachable knowledgebase would disconnect every other room.
+"your graph has not been lost, try again". A failed store rejects into
+Hocuspocus v4's store runner, which keeps the dirty document loaded. The TypeDB
+extension retries before unload and vetoes that unload until persistence
+succeeds, including while the server is shutting down.
 
 If the message keeps appearing after TypeDB is up, the knowledgebase really is
 gone from the registry and an admin has to recreate it.

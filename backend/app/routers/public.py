@@ -16,6 +16,7 @@ The account-authorized routes in ``graph_v2`` are untouched and stay behind
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -45,6 +46,33 @@ class PublicDomainsResponse(BaseModel):
     name: str
     field_name: str | None
     values: list[str]
+
+async def _run_public_read(function: Callable[..., Any], *args: object) -> Any:
+    try:
+        return await run_in_threadpool(function, *args)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Public graph data is temporarily unavailable.",
+        ) from exc
+
+
+def _validated_domains(
+    field_name: str | None,
+    catalog_values: list[str],
+    requested: list[str],
+) -> list[str]:
+    allowed = set(catalog_values)
+    if any(value not in allowed for value in requested):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unknown public domain selection.",
+        )
+    if field_name is None:
+        return []
+    return requested
 
 
 def _published_or_404(kb_slug: str) -> KnowledgebaseRecord:
@@ -93,7 +121,7 @@ def _domain_field(kb: KnowledgebaseRecord) -> tuple[str | None, list[str]]:
     """The domain axis a visitor picks from, if this knowledgebase has one."""
 
     try:
-        context = graph_subset_service.list_values(kb.kb_id)
+        context = graph_subset_service.read_values(kb.kb_id)
     except LookupError:
         return None, []
     payload = context.to_public_dict()
@@ -106,7 +134,7 @@ def _domain_field(kb: KnowledgebaseRecord) -> tuple[str | None, list[str]]:
 async def list_public_knowledgebases() -> list[PublicKnowledgebaseResponse]:
     """Every knowledgebase a visitor may open. Unpublished ones are not listed."""
 
-    records = await run_in_threadpool(knowledgebase_service.list_published_kbs)
+    records = await _run_public_read(knowledgebase_service.list_published_kbs)
     return [
         PublicKnowledgebaseResponse(
             slug=record.slug, name=record.name, schema_name=record.schema_name
@@ -119,8 +147,8 @@ async def list_public_knowledgebases() -> list[PublicKnowledgebaseResponse]:
 async def get_public_domains(kb_slug: str) -> PublicDomainsResponse:
     """The domains a visitor chooses between on the way in."""
 
-    kb = await run_in_threadpool(_published_or_404, kb_slug)
-    field_name, values = await run_in_threadpool(_domain_field, kb)
+    kb = await _run_public_read(_published_or_404, kb_slug)
+    field_name, values = await _run_public_read(_domain_field, kb)
     return PublicDomainsResponse(name=kb.name, field_name=field_name, values=values)
 
 
@@ -135,10 +163,11 @@ async def get_public_graph(
     graph rather than the whole thing: the visitor has to choose.
     """
 
-    kb = await run_in_threadpool(_published_or_404, kb_slug)
-    graph = await run_in_threadpool(_read_graph, kb)
-    field_name, _values = await run_in_threadpool(_domain_field, kb)
-    return project_graph_to_domains(graph, field_name, domain)
+    kb = await _run_public_read(_published_or_404, kb_slug)
+    field_name, values = await _run_public_read(_domain_field, kb)
+    selected_domains = _validated_domains(field_name, values, domain)
+    graph = await _run_public_read(_read_graph, kb)
+    return project_graph_to_domains(graph, field_name, selected_domains)
 
 
 @router.get("/public/knowledgebases/{kb_slug}/concepts/{concept_uuid}/wiki")
@@ -153,11 +182,12 @@ async def get_public_wiki(
     read a concept that was projected out of it.
     """
 
-    kb = await run_in_threadpool(_published_or_404, kb_slug)
-    graph = await run_in_threadpool(_read_graph, kb)
-    field_name, _values = await run_in_threadpool(_domain_field, kb)
+    kb = await _run_public_read(_published_or_404, kb_slug)
+    field_name, values = await _run_public_read(_domain_field, kb)
+    selected_domains = _validated_domains(field_name, values, domain)
+    graph = await _run_public_read(_read_graph, kb)
 
-    if concept_uuid not in visible_concept_uuids(graph, field_name, domain):
+    if concept_uuid not in visible_concept_uuids(graph, field_name, selected_domains):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Concept '{concept_uuid}' was not found",
@@ -167,7 +197,7 @@ async def get_public_wiki(
         with _open_published_db(kb) as db:
             return GraphService(db, kb.schema_name).get_wiki_content(concept_uuid)
 
-    wiki_content = await run_in_threadpool(_wiki)
+    wiki_content = await _run_public_read(_wiki)
     if wiki_content is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

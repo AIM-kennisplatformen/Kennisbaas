@@ -19,7 +19,7 @@
     "test:frontend": "npm run test:unit && npm run test:component"
   },
   "dependencies": {
-    "@hocuspocus/provider": "^3.4.3",
+    "@hocuspocus/provider": "^4.6.0",
     "@lexical/code": "^0.45.0",
     "@lexical/link": "^0.45.0",
     "@lexical/list": "^0.45.0",

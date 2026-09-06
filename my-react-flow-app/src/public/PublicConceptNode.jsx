@@ -13,12 +13,18 @@ import { Handle, Position } from '@xyflow/react';
 export function PublicConceptNode({ data }) {
   return (
     <div
-      data-testid={`public-concept-${data.conceptUuid}`}
       data-type-name={data.typeName || undefined}
       className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-slate-800 shadow-sm"
     >
       <Handle type="target" position={Position.Left} isConnectable={false} style={{ opacity: 0 }} />
-      <span className="text-sm font-medium">{data.label}</span>
+      <button
+        type="button"
+        data-testid={`public-concept-${data.conceptUuid}`}
+        className="nodrag nopan text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+        onClick={() => data.onOpen(data.conceptUuid)}
+      >
+        {data.label}
+      </button>
       <Handle type="source" position={Position.Right} isConnectable={false} style={{ opacity: 0 }} />
     </div>
   );

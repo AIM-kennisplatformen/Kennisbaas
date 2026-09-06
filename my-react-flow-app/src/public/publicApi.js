@@ -61,9 +61,10 @@ export function serializeChosenDomains(chosenDomains = []) {
   return params.toString();
 }
 
-async function publicJson(path, chosenDomains) {
+async function publicJson(path, chosenDomains, { signal } = {}) {
   const response = await fetch(`${BACKEND_URL}${buildPublicPath(path, chosenDomains)}`, {
     headers: { Accept: 'application/json' },
+    signal,
   });
   if (!response.ok) {
     const error = new Error(`Public request failed with ${response.status}`);
@@ -73,18 +74,19 @@ async function publicJson(path, chosenDomains) {
   return response.json();
 }
 
-export function fetchPublicDomains(slug) {
-  return publicJson(`/knowledgebases/${encodeURIComponent(slug)}/domains`, []);
+export function fetchPublicDomains(slug, options) {
+  return publicJson(`/knowledgebases/${encodeURIComponent(slug)}/domains`, [], options);
 }
 
-export function fetchPublicGraph(slug, chosenDomains) {
-  return publicJson(`/knowledgebases/${encodeURIComponent(slug)}/graph`, chosenDomains);
+export function fetchPublicGraph(slug, chosenDomains, options) {
+  return publicJson(`/knowledgebases/${encodeURIComponent(slug)}/graph`, chosenDomains, options);
 }
 
-export function fetchPublicWiki(slug, conceptUuid, chosenDomains) {
+export function fetchPublicWiki(slug, conceptUuid, chosenDomains, options) {
   return publicJson(
     `/knowledgebases/${encodeURIComponent(slug)}/concepts/${encodeURIComponent(conceptUuid)}/wiki`,
     chosenDomains,
+    options,
   );
 }
 

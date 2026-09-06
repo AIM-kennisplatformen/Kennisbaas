@@ -251,7 +251,7 @@ class Knowledgebase(Entity):
     name: KnowledgebaseName
     slug: KnowledgebaseSlug = Flag(Unique)
     schema_name: KnowledgebaseSchemaName
-    is_published: KnowledgebaseIsPublished = KnowledgebaseIsPublished(False)
+    is_published: KnowledgebaseIsPublished | None = None
 
 
 class GraphSubsetValue(Entity):

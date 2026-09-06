@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Connection, Document, Hocuspocus, Server } from '@hocuspocus/server';
 import * as Y from 'yjs';
 import { createBackendClient } from '../src/backend-client.js';
 import { markdownToYDoc, yDocToMarkdown } from '../src/lexical/wiki-serializer.js';
@@ -170,18 +171,28 @@ test('TypeDB extension refuses a stale client merge and resets its connections i
   // Session 2: the room is hydrated again from TypeDB (new Y.js ids) and the same
   // client reconnects, pushing the state it still holds from session 1.
   const closed = [];
-  const document = new Y.Doc();
-  document.getConnections = () => [{ close: (event) => closed.push(event) }];
+  const sent = [];
+  const document = new Document('kb-music');
+  const connection = new Connection(
+    { readyState: 1, send: (message) => sent.push(message), close() {} },
+    new Request('http://localhost/kb-music'),
+    document,
+    'socket-1',
+    {},
+  );
+  connection.onClose((_closedDocument, event) => closed.push(event));
   await extension.onLoadDocument({ document, documentName: 'kb-music' });
   assert.equal(document.getArray('entityIds').length, 2);
 
-  Y.applyUpdate(document, staleClientState, 'connection');
+  Y.applyUpdate(document, staleClientState, { source: 'connection', connection: {} });
   await nextTurn();
 
   assert.equal(document.getArray('entityIds').length, 4, 'the merge itself duplicates the index');
   assert.equal(document.__staleMergeDetected, true);
   assert.equal(document.__discardOnDestroy, true);
   assert.deepEqual(closed, [{ code: 4205, reason: 'STALE_DOCUMENT' }]);
+  assert.equal(document.getConnectionsCount(), 0);
+  assert.equal(sent.some((message) => Buffer.from(message).includes(Buffer.from('STALE_DOCUMENT'))), true);
   assert.equal(errors.length, 1);
   assert.match(errors[0], /stale client state/i);
   assert.match(errors[0], /kb-music|"music"/);
@@ -288,8 +299,15 @@ test('a client that joins an unusable room after the load failed is sent away to
   const extension = createTypeDBSyncExtension({ backendClient, logError: () => {} });
 
   const closed = [];
-  const document = new Y.Doc();
-  document.getConnections = () => [{ close: (event) => closed.push(event) }];
+  const document = new Document('kb-music');
+  document.addConnection({
+    socketId: 'socket-1',
+    messageAddress: 'kb-music',
+    send() {},
+    close: (event) => closed.push(event),
+  });
+  const instance = new Hocuspocus();
+  instance.documents.set('kb-music', document);
   await extension.onLoadDocument({ document, documentName: 'kb-music' });
   await nextTurn();
   closed.length = 0;
@@ -297,10 +315,7 @@ test('a client that joins an unusable room after the load failed is sent away to
   // The room stays loaded until its last client leaves, so a client can attach
   // after the one-off close from onLoadDocument has already gone out. Without
   // this it would sit in an empty room and lose every edit to the store guard.
-  await extension.connected({
-    documentName: 'kb-music',
-    instance: { documents: new Map([['kb-music', document]]) },
-  });
+  await extension.connected({ documentName: 'kb-music', instance });
   assert.deepEqual(closed, [{ code: 4205, reason: 'GRAPH_DATA_UNAVAILABLE' }]);
   document.destroy();
 });
@@ -355,7 +370,7 @@ test('a healthy room lets its clients connect', async () => {
   document.destroy();
 });
 
-test('a failing store is logged instead of rejecting, so one unreachable knowledgebase cannot kill the process', async () => {
+test('a failing store rejects after logging and keeps graph state retryable', async () => {
   const graph = {
     concepts: [{ concept_uuid: 'concept-1', type_name: 'person', label: 'Alice', wiki_content: '# Alice bio' }],
     arrows: [],
@@ -377,16 +392,225 @@ test('a failing store is logged instead of rejecting, so one unreachable knowled
   const fingerprintAfterLoad = document.__lastPersistedGraphFingerprint;
   document.transact(() => {
     document.getMap('entities').set('concept-1', { concept_uuid: 'concept-1', label: 'Alice renamed' });
-  }, 'connection');
+  }, { source: 'connection', connection: {} });
 
-  // Hocuspocus re-throws whatever this hook rejects with from inside its own
-  // .catch(), which Node turns into a process-killing unhandled rejection.
-  await extension.onStoreDocument({ document, documentName: 'kb-music' });
+  await assert.rejects(
+    extension.onStoreDocument({ document, documentName: 'kb-music' }),
+    /Knowledgebase not found/,
+  );
 
   assert.equal(errors.length, 1);
   assert.match(errors[0], /store failed for "kb-music"/i);
-  // The rename stays unpersisted, so the next store retries it.
   assert.equal(document.__lastPersistedGraphFingerprint, fingerprintAfterLoad);
+  document.destroy();
+});
+
+test('v4 store runner keeps a failed room loaded and available for retry', async () => {
+  const emptyFingerprint = graphFingerprint({ concepts: [], arrows: [] });
+  let attempts = 0;
+  const extension = createTypeDBSyncExtension({
+    backendClient: {
+      async fetchConceptTemplates() { return { concept_types: [] }; },
+      async fetchGraph() { return { concepts: [], arrows: [] }; },
+      async persistGraph() {
+        attempts += 1;
+        if (attempts === 1) throw new Error('temporary persistence failure');
+      },
+      async persistWiki() {},
+    },
+    logError: () => {},
+  });
+  const instance = new Hocuspocus({
+    extensions: [extension],
+    debounce: 0,
+    maxDebounce: 0,
+  });
+  const document = new Document('kb-music');
+  document.isLoading = false;
+  document.__lastPersistedGraphFingerprint = emptyFingerprint;
+  document.getMap('entities').set('one', { concept_uuid: 'one', label: 'One' });
+  document.getArray('entityIds').push(['one']);
+  instance.documents.set('kb-music', document);
+  const payload = {
+    clientsCount: 0,
+    document,
+    documentName: 'kb-music',
+    instance,
+    lastContext: {},
+    lastTransactionOrigin: { source: 'connection', connection: {} },
+  };
+  const errors = [];
+  const previousError = console.error;
+  console.error = (...values) => errors.push(values);
+
+  try {
+    await instance.storeDocumentHooks(document, payload, true);
+    assert.equal(attempts, 1);
+    assert.equal(instance.documents.get('kb-music'), document);
+    assert.equal(document.__lastPersistedGraphFingerprint, emptyFingerprint);
+    assert.equal(errors.some((values) => String(values[0]).includes('Document stays in memory')), true);
+
+    await instance.storeDocumentHooks(document, payload, true);
+    assert.equal(attempts, 2);
+    assert.notEqual(document.__lastPersistedGraphFingerprint, emptyFingerprint);
+  } finally {
+    console.error = previousError;
+    instance.documents.delete('kb-music');
+    document.destroy();
+  }
+});
+
+test('v4 unload retries a failed store before destroying the dirty room', async () => {
+  const emptyFingerprint = graphFingerprint({ concepts: [], arrows: [] });
+  let attempts = 0;
+  const extension = createTypeDBSyncExtension({
+    backendClient: {
+      async fetchConceptTemplates() { return { concept_types: [] }; },
+      async fetchGraph() { return { concepts: [], arrows: [] }; },
+      async persistGraph() {
+        attempts += 1;
+        if (attempts < 3) throw new Error(`temporary failure ${attempts}`);
+      },
+      async persistWiki() {},
+    },
+    logError: () => {},
+    storeRetryDelayMs: 0,
+  });
+  const instance = new Hocuspocus({ extensions: [extension], debounce: 0, maxDebounce: 0 });
+  const document = new Document('kb-music');
+  document.isLoading = false;
+  document.__lastPersistedGraphFingerprint = emptyFingerprint;
+  document.getMap('entities').set('one', { concept_uuid: 'one', label: 'One' });
+  document.getArray('entityIds').push(['one']);
+  instance.documents.set(document.name, document);
+  const connection = new Connection(
+    { readyState: 1, send() {}, close() {} },
+    new Request('http://localhost/kb-music'),
+    document,
+    'socket-1',
+    {},
+  );
+  const payload = {
+    clientsCount: 1,
+    document,
+    documentName: document.name,
+    instance,
+    lastContext: {},
+    lastTransactionOrigin: { source: 'connection', connection },
+  };
+
+  await instance.storeDocumentHooks(document, payload, true);
+  assert.equal(attempts, 1);
+  assert.equal(instance.documents.get(document.name), document);
+
+  connection.close();
+  await instance.unloadDocument(document);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  assert.equal(attempts, 3);
+  assert.equal(instance.documents.has(document.name), false);
+  assert.equal(document.isDestroyed, true);
+});
+
+test('v4 server shutdown waits for a failed store retry before unloading', async () => {
+  const emptyFingerprint = graphFingerprint({ concepts: [], arrows: [] });
+  let attempts = 0;
+  const extension = createTypeDBSyncExtension({
+    backendClient: {
+      async fetchConceptTemplates() { return { concept_types: [] }; },
+      async fetchGraph() { return { concepts: [], arrows: [] }; },
+      async persistGraph() {
+        attempts += 1;
+        if (attempts === 1) throw new Error('temporary shutdown failure');
+      },
+      async persistWiki() {},
+    },
+    logError: () => {},
+    storeRetryDelayMs: 0,
+  });
+  const server = new Server({
+    port: 0,
+    stopOnSignals: false,
+    extensions: [extension],
+    debounce: 0,
+    maxDebounce: 0,
+  });
+  await server.listen();
+  const instance = server.hocuspocus;
+  const document = new Document('kb-music');
+  document.isLoading = false;
+  document.__lastPersistedGraphFingerprint = emptyFingerprint;
+  document.getMap('entities').set('one', { concept_uuid: 'one', label: 'One' });
+  document.getArray('entityIds').push(['one']);
+  instance.documents.set(document.name, document);
+  const connection = new Connection(
+    { readyState: 1, send() {}, close() {} },
+    new Request('http://localhost/kb-music'),
+    document,
+    'socket-1',
+    {},
+  );
+  connection.onClose(() => { void instance.unloadDocument(document); });
+  const payload = {
+    clientsCount: 1,
+    document,
+    documentName: document.name,
+    instance,
+    lastContext: {},
+    lastTransactionOrigin: { source: 'connection', connection },
+  };
+  const previousError = console.error;
+  console.error = () => {};
+
+  try {
+    await instance.storeDocumentHooks(document, payload, true);
+    await server.destroy();
+  } finally {
+    console.error = previousError;
+  }
+
+  assert.equal(attempts, 2);
+  assert.equal(instance.documents.size, 0);
+  assert.equal(document.isDestroyed, true);
+});
+
+test('a stale merge aborts wiki serialization already waiting behind graph persistence', async () => {
+  const graph = {
+    concepts: [{ concept_uuid: 'concept-1', type_name: 'person', label: 'Alice', wiki_content: '# Alice' }],
+    arrows: [],
+  };
+  let releaseGraphStore;
+  const persistedWikis = [];
+  const backendClient = {
+    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchGraph() { return graph; },
+    persistGraph() { return new Promise((resolve) => { releaseGraphStore = resolve; }); },
+    async persistWiki(_kbSlug, wikis) { persistedWikis.push(...wikis); },
+  };
+  const extension = createTypeDBSyncExtension({ backendClient, logError: () => {} });
+
+  const firstLoad = new Y.Doc();
+  await extension.onLoadDocument({ document: firstLoad, documentName: 'kb-music' });
+  const staleClientState = Y.encodeStateAsUpdate(firstLoad);
+  firstLoad.destroy();
+
+  const document = new Y.Doc();
+  document.getConnections = () => [];
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+  document.transact(() => {
+    document.getMap('entities').set('concept-1', { concept_uuid: 'concept-1', label: 'Alice edited' });
+  }, { source: 'connection', connection: {} });
+  markdownToYDoc('# Edited wiki', document, 'wiki-root-concept-1');
+  const store = extension.onStoreDocument({ document, documentName: 'kb-music' });
+  await nextTurn();
+
+  Y.applyUpdate(document, staleClientState, { source: 'connection', connection: {} });
+  await nextTurn();
+  releaseGraphStore();
+  await store;
+
+  assert.equal(document.__discardOnDestroy, true);
+  assert.deepEqual(persistedWikis, []);
   document.destroy();
 });
 
@@ -495,7 +719,10 @@ test('TypeDB extension retries a graph after a persistence error', async () => {
     logError: (message) => errors.push(message),
   });
 
-  await extension.onStoreDocument({ document, documentName: 'kb-music' });
+  await assert.rejects(
+    extension.onStoreDocument({ document, documentName: 'kb-music' }),
+    /temporary failure/,
+  );
   assert.match(errors[0], /temporary failure/);
   assert.equal(document.__lastPersistedGraphFingerprint, emptyFingerprint);
   await extension.onStoreDocument({ document, documentName: 'kb-music' });
@@ -522,7 +749,10 @@ test('TypeDB extension keeps a wiki root dirty when its persistence fails', asyn
     logError: (message) => errors.push(message),
   });
 
-  await extension.onStoreDocument({ document, documentName: 'kb-music' });
+  await assert.rejects(
+    extension.onStoreDocument({ document, documentName: 'kb-music' }),
+    /wiki persistence failed/,
+  );
   assert.match(errors[0], /wiki persistence failed/);
   assert.equal(document.__dirtyWikiRootVersions.get('one'), 1);
   document.destroy();

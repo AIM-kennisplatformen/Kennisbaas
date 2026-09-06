@@ -90,7 +90,7 @@ function isTokenStructurallyValid(token) {
   return true;
 }
 
-function mapCloseReasonToStartupError(reason) {
+export function mapCloseReasonToStartupError(reason) {
   if (reason === 'GRAPH_DATA_UNAVAILABLE') {
     return createStartupError(StartupErrorKind.SAVED_GRAPH_UNAVAILABLE, reason);
   }
@@ -494,10 +494,9 @@ export function useYjsProvider({
           setConnectionState(ConnectionState.DISCONNECTED);
         },
 
-        // Retry configuration
-        connect: true,
-        preserveConnection: true,
-        broadcast: true,
+        // Keep v3-compatible room routing and immediate delivery during rollout.
+        sessionAwareness: false,
+        flushDelay: false,
       });
       providersRef.current.add(provider);
 

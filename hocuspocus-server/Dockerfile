@@ -1,7 +1,7 @@
 # Hocuspocus Server Dockerfile
 # Phase 1: Minimal Y.js collaboration server
 
-FROM node:20-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 

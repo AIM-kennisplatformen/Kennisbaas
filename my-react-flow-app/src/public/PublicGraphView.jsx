@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlow, Background, Controls, ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
@@ -19,13 +19,22 @@ const NODE_TYPES = { publicConcept: PublicConceptNode };
 // state. Only the tests, which pass their own stable stub, would be fooled.
 const DEFAULT_API = { fetchPublicDomains, fetchPublicGraph, fetchPublicWiki };
 
-const LoadState = {
+const CatalogStatus = {
   LOADING: 'loading',
-  CHOOSING: 'choosing',
   READY: 'ready',
   NOT_FOUND: 'not-found',
   ERROR: 'error',
 };
+
+const ResourceStatus = {
+  IDLE: 'idle',
+  LOADING: 'loading',
+  READY: 'ready',
+  EMPTY: 'empty',
+  ERROR: 'error',
+};
+
+const NOOP = () => {};
 
 /**
  * The public, read-only knowledge graph (#109).
@@ -40,74 +49,151 @@ export function PublicGraphView({
   knowledgebaseName = '',
   chosenDomains,
   onChooseDomains,
+  onKnowledgebaseName = NOOP,
   api = DEFAULT_API,
 }) {
-  const [state, setState] = useState(LoadState.LOADING);
-  const [domains, setDomains] = useState({ name: '', fieldName: null, values: [] });
-  const [graph, setGraph] = useState(null);
-  const [readConcept, setReadConcept] = useState(null);
-  const [wiki, setWiki] = useState({ conceptUuid: null, content: '', loading: false });
+  const [catalog, setCatalog] = useState({
+    slug: null,
+    status: CatalogStatus.LOADING,
+    name: '',
+    fieldName: null,
+    values: [],
+  });
+  const [graphRequest, setGraphRequest] = useState({
+    key: null,
+    status: ResourceStatus.IDLE,
+    data: null,
+  });
+  const [graphAttempt, setGraphAttempt] = useState(0);
+  const [selection, setSelection] = useState({ projectionKey: null, conceptUuid: null });
+  const [wiki, setWiki] = useState({ key: null, status: ResourceStatus.IDLE, content: '' });
+  const wikiAbortRef = useRef(null);
 
   const hasPicked = chosenDomains.length > 0;
+  const projectionKey = useMemo(
+    () => JSON.stringify([slug, ...chosenDomains]),
+    [chosenDomains, slug],
+  );
+  const currentCatalog = catalog.slug === slug
+    ? catalog
+    : { status: CatalogStatus.LOADING, name: '', fieldName: null, values: [] };
+  const showChooser = currentCatalog.status === CatalogStatus.READY
+    && currentCatalog.fieldName
+    && currentCatalog.values.length > 0
+    && !hasPicked;
+  const shouldLoadGraph = currentCatalog.status === CatalogStatus.READY && !showChooser;
 
   useEffect(() => {
-    let cancelled = false;
-    setState(LoadState.LOADING);
+    const controller = new AbortController();
+    setCatalog({
+      slug,
+      status: CatalogStatus.LOADING,
+      name: '',
+      fieldName: null,
+      values: [],
+    });
 
-    api.fetchPublicDomains(slug).then((payload) => {
-      if (cancelled) return;
-      const fieldName = payload?.field_name ?? null;
-      const values = payload?.values ?? [];
-      setDomains({ name: payload?.name ?? '', fieldName, values });
-      // A knowledgebase without a domain axis has nothing to choose; one with
-      // an axis waits for the visitor rather than guessing on their behalf.
-      if (fieldName && values.length > 0 && !hasPicked) {
-        setState(LoadState.CHOOSING);
-      } else {
-        setState(LoadState.READY);
+    api.fetchPublicDomains(slug, { signal: controller.signal }).then((payload) => {
+      if (controller.signal.aborted) return;
+      const name = payload?.name ?? '';
+      setCatalog({
+        slug,
+        status: CatalogStatus.READY,
+        name,
+        fieldName: payload?.field_name ?? null,
+        values: payload?.values ?? [],
+      });
+      onKnowledgebaseName(name);
+    }).catch((error) => {
+      if (controller.signal.aborted) return;
+      setCatalog({
+        slug,
+        status: error?.status === 404 ? CatalogStatus.NOT_FOUND : CatalogStatus.ERROR,
+        name: '',
+        fieldName: null,
+        values: [],
+      });
+    });
+
+    return () => controller.abort();
+  }, [api, onKnowledgebaseName, slug]);
+
+  useEffect(() => {
+    if (!shouldLoadGraph) return undefined;
+    const controller = new AbortController();
+    setGraphRequest({ key: projectionKey, status: ResourceStatus.LOADING, data: null });
+
+    api.fetchPublicGraph(slug, chosenDomains, { signal: controller.signal }).then((payload) => {
+      if (controller.signal.aborted) return;
+      const status = (payload?.concepts?.length ?? 0) === 0
+        ? ResourceStatus.EMPTY
+        : ResourceStatus.READY;
+      setGraphRequest({ key: projectionKey, status, data: payload });
+    }).catch((error) => {
+      if (controller.signal.aborted) return;
+      if (error?.status === 404) {
+        setCatalog((current) => ({ ...current, status: CatalogStatus.NOT_FOUND }));
+        return;
       }
-    }).catch((error) => {
-      if (cancelled) return;
-      setState(error?.status === 404 ? LoadState.NOT_FOUND : LoadState.ERROR);
+      setGraphRequest({ key: projectionKey, status: ResourceStatus.ERROR, data: null });
     });
 
-    return () => { cancelled = true; };
-  }, [api, slug, hasPicked]);
+    return () => controller.abort();
+  }, [api, chosenDomains, graphAttempt, projectionKey, shouldLoadGraph, slug]);
 
   useEffect(() => {
-    if (state !== LoadState.READY) return undefined;
-    let cancelled = false;
+    wikiAbortRef.current?.abort();
+    setSelection({ projectionKey: null, conceptUuid: null });
+    setWiki({ key: null, status: ResourceStatus.IDLE, content: '' });
+  }, [projectionKey]);
 
-    api.fetchPublicGraph(slug, chosenDomains).then((payload) => {
-      if (!cancelled) setGraph(payload);
-    }).catch((error) => {
-      if (cancelled) return;
-      setState(error?.status === 404 ? LoadState.NOT_FOUND : LoadState.ERROR);
-    });
+  useEffect(() => () => wikiAbortRef.current?.abort(), []);
 
-    return () => { cancelled = true; };
-  }, [api, slug, chosenDomains, state]);
-
-  const flow = useMemo(() => toFlowGraph(graph), [graph]);
-
-  // The panel is keyed to a concept, but the projection it came from can change
-  // under it: after a new pick the server may no longer serve that concept at
-  // all, and leaving its article on screen would show a visitor something their
-  // current pick does not contain.
-  useEffect(() => {
-    setReadConcept(null);
-    setWiki({ conceptUuid: null, content: '', loading: false });
-  }, [chosenDomains]);
+  const currentGraphRequest = graphRequest.key === projectionKey
+    ? graphRequest
+    : { status: ResourceStatus.LOADING, data: null };
+  const flow = useMemo(
+    () => toFlowGraph(
+      currentGraphRequest.status === ResourceStatus.READY ? currentGraphRequest.data : null,
+    ),
+    [currentGraphRequest.data, currentGraphRequest.status],
+  );
 
   const openConcept = useCallback((conceptUuid) => {
-    setReadConcept(conceptUuid);
-    setWiki({ conceptUuid, content: '', loading: true });
-    api.fetchPublicWiki(slug, conceptUuid, chosenDomains)
-      .then((payload) => setWiki({
-        conceptUuid, content: payload?.wiki_content ?? '', loading: false,
-      }))
-      .catch(() => setWiki({ conceptUuid, content: '', loading: false }));
-  }, [api, slug, chosenDomains]);
+    const requestKey = `${projectionKey}:${conceptUuid}`;
+    wikiAbortRef.current?.abort();
+    const controller = new AbortController();
+    wikiAbortRef.current = controller;
+    setSelection({ projectionKey, conceptUuid });
+    setWiki({ key: requestKey, status: ResourceStatus.LOADING, content: '' });
+    api.fetchPublicWiki(slug, conceptUuid, chosenDomains, { signal: controller.signal })
+      .then((payload) => {
+        if (controller.signal.aborted) return;
+        setWiki((current) => current.key === requestKey ? {
+          key: requestKey,
+          status: ResourceStatus.READY,
+          content: payload?.wiki_content ?? '',
+        } : current);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setWiki((current) => current.key === requestKey ? {
+          key: requestKey,
+          status: ResourceStatus.ERROR,
+          content: '',
+        } : current);
+      });
+  }, [api, chosenDomains, projectionKey, slug]);
+
+  const nodes = useMemo(() => flow.nodes.map((node) => ({
+    ...node,
+    data: { ...node.data, onOpen: openConcept },
+  })), [flow.nodes, openConcept]);
+  const readConcept = selection.projectionKey === projectionKey ? selection.conceptUuid : null;
+  const wikiKey = readConcept ? `${projectionKey}:${readConcept}` : null;
+  const currentWiki = wiki.key === wikiKey
+    ? wiki
+    : { status: ResourceStatus.LOADING, content: '' };
 
   const neighbours = useMemo(() => {
     if (!readConcept) return [];
@@ -124,7 +210,7 @@ export function PublicGraphView({
     return found;
   }, [flow, readConcept]);
 
-  if (state === LoadState.NOT_FOUND) {
+  if (currentCatalog.status === CatalogStatus.NOT_FOUND) {
     return (
       <div data-testid="public-not-found" className="mx-auto mt-24 max-w-xl text-center">
         <h1 className="text-xl font-semibold text-slate-900">This graph is not available.</h1>
@@ -135,27 +221,65 @@ export function PublicGraphView({
     );
   }
 
-  if (state === LoadState.ERROR) {
+  if (currentCatalog.status === CatalogStatus.ERROR) {
     return (
-      <div data-testid="public-error" className="mx-auto mt-24 max-w-xl text-center">
+      <div data-testid="public-error" role="alert" className="mx-auto mt-24 max-w-xl text-center">
         <h1 className="text-xl font-semibold text-slate-900">We couldn’t load this graph.</h1>
         <p className="mt-2 text-sm text-slate-600">Please try again in a moment.</p>
       </div>
     );
   }
 
-  if (state === LoadState.LOADING) {
-    return <div data-testid="public-loading" className="mt-24 text-center text-slate-500">Loading…</div>;
+  if (currentCatalog.status === CatalogStatus.LOADING) {
+    return <div data-testid="public-loading" role="status" className="mt-24 text-center text-slate-500">Loading…</div>;
   }
 
-  if (state === LoadState.CHOOSING) {
+  if (showChooser) {
     return (
       <DomainChooser
-        knowledgebaseName={knowledgebaseName || domains.name || slug}
-        fieldName={domains.fieldName}
-        values={domains.values}
+        knowledgebaseName={knowledgebaseName || currentCatalog.name || slug}
+        fieldName={currentCatalog.fieldName}
+        values={currentCatalog.values}
         onConfirm={onChooseDomains}
       />
+    );
+  }
+
+  if (currentGraphRequest.status === ResourceStatus.LOADING) {
+    return <div data-testid="public-graph-loading" role="status" className="mt-24 text-center text-slate-500">Loading graph…</div>;
+  }
+
+  if (currentGraphRequest.status === ResourceStatus.ERROR) {
+    return (
+      <div data-testid="public-graph-error" role="alert" className="mx-auto mt-24 max-w-xl text-center">
+        <h1 className="text-xl font-semibold text-slate-900">We couldn’t load this graph.</h1>
+        <button type="button" className="mt-4 text-sm text-blue-700 hover:underline" onClick={() => setGraphAttempt((attempt) => attempt + 1)}>
+          Try again
+        </button>
+        {currentCatalog.fieldName && (
+          <button
+            type="button"
+            data-testid="public-change-domains"
+            className="ml-4 mt-4 text-sm text-blue-700 hover:underline"
+            onClick={() => onChooseDomains([])}
+          >
+            Choose different domains
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (currentGraphRequest.status === ResourceStatus.EMPTY) {
+    return (
+      <div data-testid="public-graph-empty" role="status" className="mx-auto mt-24 max-w-xl text-center">
+        <h1 className="text-xl font-semibold text-slate-900">No concepts match this domain selection.</h1>
+        {currentCatalog.fieldName && (
+          <button type="button" data-testid="public-change-domains" className="mt-4 text-sm text-blue-700 hover:underline" onClick={() => onChooseDomains([])}>
+            Choose different domains
+          </button>
+        )}
+      </div>
     );
   }
 
@@ -164,14 +288,15 @@ export function PublicGraphView({
       <div className="relative flex-1" style={{ flex: 1, minWidth: 0, height: '100%' }}>
         <ReactFlowProvider>
           <ReactFlow
-            nodes={flow.nodes}
+            key={projectionKey}
+            nodes={nodes}
             edges={flow.edges}
             nodeTypes={NODE_TYPES}
             nodesDraggable={false}
             nodesConnectable={false}
             elementsSelectable={false}
             edgesFocusable={false}
-            onNodeClick={(_event, node) => openConcept(node.id)}
+            onNodeClick={NOOP}
             fitView
           >
             <Background />
@@ -185,11 +310,20 @@ export function PublicGraphView({
           data-concept-uuid={readConcept}
           className="w-96 overflow-y-auto border-l border-slate-200 bg-white p-6"
         >
-          {wiki.loading ? (
-            <p className="text-sm text-slate-500">Loading…</p>
-          ) : (
+          {currentWiki.status === ResourceStatus.LOADING && (
+            <p role="status" className="text-sm text-slate-500">Loading…</p>
+          )}
+          {currentWiki.status === ResourceStatus.ERROR && (
+            <div data-testid="public-wiki-error" role="alert">
+              <p className="text-sm text-slate-700">We couldn’t load this article.</p>
+              <button type="button" className="mt-2 text-sm text-blue-700 hover:underline" onClick={() => openConcept(readConcept)}>
+                Try again
+              </button>
+            </div>
+          )}
+          {currentWiki.status === ResourceStatus.READY && (
             <article data-testid="public-wiki-content" className="whitespace-pre-wrap text-sm text-slate-800">
-              {wiki.content || 'This concept has no wiki article yet.'}
+              {currentWiki.content || 'This concept has no wiki article yet.'}
             </article>
           )}
           {neighbours.length > 0 && (

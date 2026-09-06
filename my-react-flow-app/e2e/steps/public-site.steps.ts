@@ -8,6 +8,7 @@ import {
 } from '../support/api-helpers';
 
 const PUBLIC_CONCEPT_UUID = '01a06666-0000-7000-8000-00000000c001';
+const PUBLIC_NEIGHBOUR_UUID = '01a06666-0000-7000-8000-00000000c002';
 
 /**
  * Steps for the public site (#109).
@@ -108,30 +109,70 @@ When('the visitor chooses the domain {string}', async ({ page }, domain: string)
   await page.getByTestId('public-domain-confirm').click();
 });
 
+When('the visitor reloads the public page', async ({ page }) => {
+  await page.reload();
+});
+
 Given(
-  'the knowledgebase {string} holds a concept in the domain {string}',
+  'the knowledgebase {string} holds linked concepts in the domain {string}',
   async ({ scenarioKey }, name: string, domain: string) => {
     // A freshly created knowledgebase is empty, and nothing seeds it for a
     // visitor: seeding runs when a collaboration room opens, which the public
-    // site never does. So the fixture writes the graph through the same
-    // service-authenticated route Hocuspocus persists with.
+    // site never does. Arrange graph and wiki data through Hocuspocus' internal
+    // persistence routes without authenticating the visitor.
     const slug = await slugFor(scenarioKey, name);
+    const serviceToken = resolveHocuspocusServiceToken();
     await postInternalKnowledgebaseGraph(
       BACKEND_URL,
       slug,
-      resolveHocuspocusServiceToken(),
+      serviceToken,
       {
-        concepts: [{
-          concept_uuid: PUBLIC_CONCEPT_UUID,
-          type_name: 'problem',
-          label: 'Missing lineage',
-          position_x: 120,
-          position_y: 120,
-          domain,
+        concepts: [
+          {
+            concept_uuid: PUBLIC_CONCEPT_UUID,
+            type_name: 'problem',
+            label: 'Missing lineage',
+            position_x: 120,
+            position_y: 120,
+            domain,
+          },
+          {
+            concept_uuid: PUBLIC_NEIGHBOUR_UUID,
+            type_name: 'problem',
+            label: 'Trusted lineage',
+            position_x: 420,
+            position_y: 120,
+            domain,
+          },
+        ],
+        arrows: [{
+          arrow_uuid: '01a06666-0000-7000-8000-00000000a001',
+          source_concept_uuid: PUBLIC_CONCEPT_UUID,
+          target_concept_uuid: PUBLIC_NEIGHBOUR_UUID,
+          label_forward: 'resolved by',
+          label_backward: 'resolves',
+          description: 'Public neighbour fixture',
         }],
-        arrows: [],
       },
     );
+    const request = await playwrightRequest.newContext();
+    try {
+      const response = await request.post(
+        `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(slug)}/wiki/bulk`,
+        {
+          headers: { Authorization: `Bearer ${serviceToken}` },
+          data: {
+            wikis: [
+              { concept_uuid: PUBLIC_CONCEPT_UUID, wiki_content: '# Missing lineage\n\nPublic article one.' },
+              { concept_uuid: PUBLIC_NEIGHBOUR_UUID, wiki_content: '# Trusted lineage\n\nPublic article two.' },
+            ],
+          },
+        },
+      );
+      expect(response.status(), 'seeding public wiki fixtures').toBe(200);
+    } finally {
+      await request.dispose();
+    }
   },
 );
 
@@ -145,19 +186,32 @@ Then('the visitor is offered a domain choice', async ({ page }) => {
   await expect(page.getByTestId('public-domain-chooser')).toBeVisible({ timeout: 20000 });
 });
 
+Then('the visitor is not offered a domain choice', async ({ page }) => {
+  await expect(page.getByTestId('public-domain-chooser')).toHaveCount(0);
+});
+
+Then('the page title names {string}', async ({ page }, name: string) => {
+  await expect(page).toHaveTitle(new RegExp(name));
+});
+
 Then('the visitor sees the public graph', async ({ page }) => {
   await expect(page.getByTestId('public-graph-view')).toBeVisible({ timeout: 20000 });
 });
 
-Then('opening the first concept shows its wiki read-only', async ({ page }) => {
+Then('opening the first concept shows its stored wiki and linked neighbour', async ({ page }) => {
   const concepts = page.locator('[data-testid^="public-concept-"]');
   await expect(concepts.first()).toBeVisible({ timeout: 20000 });
   await concepts.first().click();
 
   await expect(page.getByTestId('public-wiki-panel')).toBeVisible({ timeout: 20000 });
-  // Read-only means there is nothing to type into, anywhere on the page.
+  await expect(page.getByTestId('public-wiki-content')).toContainText('Public article one.');
   await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
   await expect(page.locator('textarea')).toHaveCount(0);
+
+  await page.getByTestId(`public-neighbour-${PUBLIC_NEIGHBOUR_UUID}`).click();
+  await expect(page.getByTestId('public-wiki-panel'))
+    .toHaveAttribute('data-concept-uuid', PUBLIC_NEIGHBOUR_UUID);
+  await expect(page.getByTestId('public-wiki-content')).toContainText('Public article two.');
 });
 
 Then('the visitor is told the graph is not available', async ({ page }) => {
