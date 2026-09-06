@@ -35,13 +35,20 @@ function summarizePosition(positionLike) {
  *
  * @param {Y.Doc} ydoc - The Y.js document (from useYjsProvider or local ydoc.js)
  */
-export function useGraphYjsBinding(ydoc) {
+export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
   const setEntityIds = useSetAtom(entityIdsAtom);
   const setEdgesData = useSetAtom(edgesDataAtom);
   const setRelationships = useSetAtom(relationshipsAtom);
 
   // Track if we're currently syncing from Y.js to prevent loops
   const isSyncingFromYjs = useRef(false);
+  const mutate = useCallback((mutation, options) => {
+    if (typeof userMutationGuard === 'function') {
+      return userMutationGuard(mutation, options);
+    }
+    mutation();
+    return true;
+  }, [userMutationGuard]);
 
   // Get Y.js shared types from the document
   // Memoize to avoid recreating on every render
@@ -225,68 +232,45 @@ export function useGraphYjsBinding(ydoc) {
    * Update a single entity's data in Y.js.
    * The Y.js observer will sync this to Jotai.
    */
-  const updateEntity = useCallback((entityId, entityData) => {
+  const updateEntity = useCallback((entityId, entityData) => mutate(() => {
     if (!entitiesMap) return;
     const normalizedId = String(entityId);
     entitiesMap.set(normalizedId, normalizeEntityRecord(normalizedId, entityData));
-  }, [entitiesMap]);
+  }), [entitiesMap, mutate]);
 
   /**
    * Update a single field of an entity.
    * Merges with existing data.
    */
-  const updateEntityField = useCallback((entityId, field, value) => {
+  const updateEntityField = useCallback((entityId, field, value) => mutate(() => {
     if (!entitiesMap) return;
     const normalizedId = String(entityId);
     const existing = normalizeEntityRecord(normalizedId, entitiesMap.get(normalizedId));
     if (existing) {
       entitiesMap.set(normalizedId, { ...existing, [field]: value });
     }
-  }, [entitiesMap]);
+  }), [entitiesMap, mutate]);
 
   /**
    * Update entity position (used during node drag).
    */
-  const updateEntityPosition = useCallback((entityId, position) => {
+  const updateEntityPosition = useCallback((entityId, position) => mutate(() => {
     const normalizedId = String(entityId);
     const nextPosition = {
       x: Number(position?.x ?? 0),
       y: Number(position?.y ?? 0),
     };
 
-    if (!entitiesMap) {
-      console.warn('[GraphYjsBinding] updateEntityPosition skipped', {
-        ydocClientId: ydoc?.clientID ?? null,
-        entityId: normalizedId,
-        reason: 'entitiesMap-unavailable',
-        nextPosition,
-      });
-      return;
-    }
-
+    if (!entitiesMap) return;
     const existing = normalizeEntityRecord(normalizedId, entitiesMap.get(normalizedId));
-    console.log('[GraphYjsBinding] updateEntityPosition called', {
-      ydocClientId: ydoc?.clientID ?? null,
-      entityId: normalizedId,
-      previousPosition: summarizePosition(existing),
-      nextPosition,
-      entityExists: Boolean(existing),
-    });
-
     if (existing) {
       entitiesMap.set(normalizedId, {
         ...existing,
         position_x: nextPosition.x,
         position_y: nextPosition.y,
       });
-      console.log('[GraphYjsBinding] updateEntityPosition wrote', {
-        ydocClientId: ydoc?.clientID ?? null,
-        entityId: normalizedId,
-        previousPosition: summarizePosition(existing),
-        nextPosition,
-      });
     }
-  }, [entitiesMap, ydoc]);
+  }), [entitiesMap, mutate]);
 
   /**
    * Batch update positions for all entities (used after layout computation).
@@ -295,28 +279,8 @@ export function useGraphYjsBinding(ydoc) {
    *
    * @param {Array<{id: string|number, position: {x: number, y: number}}>} nodePositions
    */
-  const syncAllPositions = useCallback((nodePositions) => {
-    const positionSummaries = nodePositions.map(({ id, position }) => ({
-      id: String(id),
-      position: summarizePosition(position),
-    }));
-
-    console.log('[GraphYjsBinding] syncAllPositions called', {
-      ydocClientId: ydoc?.clientID ?? null,
-      nodeCount: nodePositions.length,
-      positions: positionSummaries,
-    });
-
-    if (!ydoc || !entitiesMap) {
-      console.warn('[GraphYjsBinding] syncAllPositions skipped', {
-        ydocClientId: ydoc?.clientID ?? null,
-        hasYdoc: Boolean(ydoc),
-        hasEntitiesMap: Boolean(entitiesMap),
-        nodeCount: nodePositions.length,
-      });
-      return;
-    }
-
+  const syncAllPositions = useCallback((nodePositions) => mutate(() => {
+    if (!ydoc || !entitiesMap) return;
     ydoc.transact(() => {
       for (const { id, position } of nodePositions) {
         const normalizedId = String(id);
@@ -330,25 +294,19 @@ export function useGraphYjsBinding(ydoc) {
         }
       }
     });
-
-    console.log('[GraphYjsBinding] syncAllPositions wrote', {
-      ydocClientId: ydoc.clientID,
-      nodeCount: nodePositions.length,
-      positions: positionSummaries,
-    });
-  }, [ydoc, entitiesMap]);
+  }), [ydoc, entitiesMap, mutate]);
 
   /**
    * Create a new entity.
    */
-  const createEntity = useCallback((entityData) => {
+  const createEntity = useCallback((entityData) => mutate(() => {
     if (!ydoc || !entitiesMap || !entityIdsArray) return;
     ydoc.transact(() => {
       const conceptUuid = String(entityData.concept_uuid);
       entitiesMap.set(conceptUuid, normalizeEntityRecord(conceptUuid, entityData));
       entityIdsArray.push([conceptUuid]);
     });
-  }, [ydoc, entitiesMap, entityIdsArray]);
+  }), [ydoc, entitiesMap, entityIdsArray, mutate]);
 
   /**
    * Delete one or more entities and cascade-delete all connected edges.
@@ -356,109 +314,87 @@ export function useGraphYjsBinding(ydoc) {
    * The entire cascade executes within a single Y.js transaction so all
    * collaborators receive the deletion atomically (story 012, AC-6).
    */
-  const deleteEntities = useCallback((entityIds) => {
+  const deleteEntities = useCallback((entityIds) => mutate(() => {
     if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
     const normalizedIds = [...new Set(
       (Array.isArray(entityIds) ? entityIds : [entityIds])
         .map((id) => String(id))
         .filter((id) => id.length > 0),
     )];
-
-    if (normalizedIds.length === 0) {
-      return;
-    }
-
+    if (normalizedIds.length === 0) return;
     const idsToDelete = new Set(normalizedIds);
-
     ydoc.transact(() => {
-      // 1. Cascade-delete connected edges
-      const edgeKeysToDelete = [];
       for (const [key, edge] of edgesMap.entries()) {
         if (
-          idsToDelete.has(String(edge?.source_concept_uuid ?? '')) ||
-          idsToDelete.has(String(edge?.target_concept_uuid ?? ''))
+          idsToDelete.has(String(edge?.source_concept_uuid ?? ''))
+          || idsToDelete.has(String(edge?.target_concept_uuid ?? ''))
         ) {
-          edgeKeysToDelete.push(key);
+          edgesMap.delete(key);
         }
       }
-      for (const key of edgeKeysToDelete) {
-        edgesMap.delete(key);
-      }
-
-      // 2. Delete entity data
-      for (const entityId of idsToDelete) {
-        entitiesMap.delete(entityId);
-      }
-
-      // 3. Remove from ID array
-      const remainingIds = entityIdsArray
-        .toArray()
+      for (const entityId of idsToDelete) entitiesMap.delete(entityId);
+      const remainingIds = entityIdsArray.toArray()
         .map((id) => String(id))
         .filter((id) => !idsToDelete.has(id));
-
       if (remainingIds.length !== entityIdsArray.length) {
         entityIdsArray.delete(0, entityIdsArray.length);
-        if (remainingIds.length > 0) {
-          entityIdsArray.push(remainingIds);
-        }
+        if (remainingIds.length > 0) entityIdsArray.push(remainingIds);
       }
     });
-  }, [ydoc, entitiesMap, entityIdsArray, edgesMap]);
+  }), [ydoc, entitiesMap, entityIdsArray, edgesMap, mutate]);
 
   /**
    * Delete a single entity and cascade-delete connected edges.
    */
-  const deleteEntity = useCallback((entityId) => {
-    deleteEntities([entityId]);
-  }, [deleteEntities]);
+  const deleteEntity = useCallback((entityId) => deleteEntities([entityId]), [deleteEntities]);
 
   /**
    * Create a new edge.
    */
-  const createEdge = useCallback((edgeData) => {
+  const createEdge = useCallback((edgeData) => mutate(() => {
     if (!edgesMap) return;
     const arrowUuid = String(edgeData.arrow_uuid);
     edgesMap.set(arrowUuid, normalizeEdgeRecord(arrowUuid, edgeData));
-  }, [edgesMap]);
+  }), [edgesMap, mutate]);
 
   /**
    * Atomically create a new entity and edge. Wiki-created concepts may also
    * register their empty collaborative root in the same Y.js transaction.
    */
-  const createEntityAndEdge = useCallback((entityData, edgeData, options) => {
+  const createEntityAndEdge = useCallback((entityData, edgeData, options) => mutate(() => {
     if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
     createEntityAndEdgeTransaction(ydoc, entityData, edgeData, options);
-  }, [ydoc, entitiesMap, entityIdsArray, edgesMap]);
+  }), [ydoc, entitiesMap, entityIdsArray, edgesMap, mutate]);
 
   /**
    * Delete an edge.
    */
-  const deleteEdge = useCallback((edgeId) => {
+  const deleteEdge = useCallback((edgeId) => mutate(() => {
     if (!edgesMap) return;
     edgesMap.delete(String(edgeId));
-  }, [edgesMap]);
+  }), [edgesMap, mutate]);
 
   /**
    * Update an edge's data.
    */
-  const updateEdge = useCallback((edgeId, edgeData) => {
+  const updateEdge = useCallback((edgeId, edgeData) => mutate(() => {
     if (!edgesMap) return;
     const normalizedId = String(edgeId);
     edgesMap.set(normalizedId, normalizeEdgeRecord(normalizedId, edgeData));
-  }, [edgesMap]);
+  }), [edgesMap, mutate]);
 
   /**
    * Update a single field of an edge.
    * Merges with existing data.
    */
-  const updateEdgeField = useCallback((edgeId, field, value) => {
+  const updateEdgeField = useCallback((edgeId, field, value) => mutate(() => {
     if (!edgesMap) return;
     const normalizedId = String(edgeId);
     const existing = normalizeEdgeRecord(normalizedId, edgesMap.get(normalizedId));
     if (existing) {
       edgesMap.set(normalizedId, { ...existing, [field]: value });
     }
-  }, [edgesMap]);
+  }), [edgesMap, mutate]);
 
   return {
     // Initialization

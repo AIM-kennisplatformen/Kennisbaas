@@ -285,6 +285,7 @@ export function UnmentionedRelations({
    * a new trailing paragraph so the action always succeeds predictably.
    */
   const handleInsert = useCallback(() => {
+    if (!editor.isEditable()) return;
     if (!openMenu) {
       return;
     }

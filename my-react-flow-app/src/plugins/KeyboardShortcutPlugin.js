@@ -279,6 +279,7 @@ export function KeyboardShortcutPlugin() {
     return editor.registerCommand(
       KEY_DOWN_COMMAND,
       (event) => {
+        if (!editor.isEditable()) return false;
         if (event.key === 'Enter' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
           const didExitList = exitEmptyListItem(editor);
 

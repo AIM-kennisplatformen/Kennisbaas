@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Provider as JotaiProvider, createStore } from 'jotai';
 import { applyEdgeChanges, Background, ReactFlow, ReactFlowProvider } from '@xyflow/react';
 import * as Y from 'yjs';
@@ -22,6 +22,7 @@ import {
 import { activeKnowledgebaseContextAtom } from '@/store/schemaAtom';
 import { getRelatedNodePlacement } from '@/utils/flowLayoutGeometry';
 import { createEntityAndEdgeTransaction } from '@/yjs/graphTransactions';
+import { CollaborationEditing, runUserMutation } from '@/collaboration/collaborationSession';
 
 const DEFAULT_ENTITIES = [
   { concept_uuid: 'entity-a', type_name: 'musician', label: 'Luna Rivers', has_wiki: true, position_x: 40, position_y: 60 },
@@ -64,6 +65,7 @@ export function GraphWorkspace({
   // after it, which moves the detail-panel wrapper over the graph pane. Only the
   // scenarios that assert on the todo list should pay for that.
   realTodoDrawer = false,
+  editingState = CollaborationEditing.ENABLED,
 }) {
   const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
   const [entitiesState, setEntitiesState] = useState(initialEntities);
@@ -75,6 +77,14 @@ export function GraphWorkspace({
   const [tsmOpen, setTsmOpen] = useState(false);
   const pendingWikiNodeRef = useRef(null);
   const [dontAskAgain, setDontAskAgain] = useState(false);
+  const collaborationSession = useMemo(() => ({
+    editing: editingState,
+    editBlockAt: editingState === CollaborationEditing.BLOCKED ? 0 : null,
+  }), [editingState]);
+  const userMutationGuard = useCallback(
+    (mutation, options) => runUserMutation(collaborationSession, mutation, options),
+    [collaborationSession],
+  );
   const store = useMemo(() => {
     const nextStore = createStore();
     const ids = initialEntities.map((entity) => String(entity.concept_uuid));
@@ -118,52 +128,69 @@ export function GraphWorkspace({
     getWikiXmlFragment(id) {
       return ydoc.getXmlElement(`wiki-root-${String(id)}`);
     },
+    editingState,
+    editBlockAt: collaborationSession.editBlockAt,
+    userMutationGuard,
+    canUserMutate: editingState !== CollaborationEditing.BLOCKED,
     updateEntityField(id, field, value) {
-      const normalizedId = String(id);
-      const entity = ydoc.getMap('entities').get(normalizedId);
-      const nextEntity = { ...entity, [field]: value };
-      ydoc.getMap('entities').set(normalizedId, nextEntity);
-      store.set(entityAtomFamily(normalizedId), nextEntity);
-      setEntitiesState((current) => {
-        const next = current.map((item) => String(item.concept_uuid) === normalizedId ? nextEntity : item);
-        onEntitiesChange(next);
-        return next;
+      return userMutationGuard(() => {
+        const normalizedId = String(id);
+        const entity = ydoc.getMap('entities').get(normalizedId);
+        const nextEntity = { ...entity, [field]: value };
+        ydoc.getMap('entities').set(normalizedId, nextEntity);
+        store.set(entityAtomFamily(normalizedId), nextEntity);
+        setEntitiesState((current) => {
+          const next = current.map((item) => String(item.concept_uuid) === normalizedId ? nextEntity : item);
+          onEntitiesChange(next);
+          return next;
+        });
       });
     },
-  }), [initialEntities, initialWiki, onEntitiesChange, provider, store, ydoc]);
+  }), [collaborationSession.editBlockAt, editingState, initialEntities, initialWiki, onEntitiesChange, provider, store, userMutationGuard, ydoc]);
 
   const addEdge = ({ targetId }) => {
-    if (!targetId || String(targetId) === selectedId) return null;
-    const normalizedTargetId = String(targetId);
-    const existing = edgesState.find((edge) => (
-      [edge.source_concept_uuid, edge.target_concept_uuid].includes(selectedId)
-      && [edge.source_concept_uuid, edge.target_concept_uuid].includes(normalizedTargetId)
-    ));
-    if (existing) return existing;
-    const edge = {
-      arrow_uuid: `edge-created-${createdCountRef.current}`,
-      source_concept_uuid: selectedId,
-      target_concept_uuid: normalizedTargetId,
-      label_forward: '????', label_backward: '', type_name: 'generic_arrow', flipped_direction: false,
-    };
-    ydoc.getMap('edges').set(edge.arrow_uuid, edge);
-    setEdgesState((current) => [...current, edge]);
-    return edge;
+    let result = null;
+    userMutationGuard(() => {
+      if (!targetId || String(targetId) === selectedId) return;
+      const normalizedTargetId = String(targetId);
+      const existing = edgesState.find((edge) => (
+        [edge.source_concept_uuid, edge.target_concept_uuid].includes(selectedId)
+        && [edge.source_concept_uuid, edge.target_concept_uuid].includes(normalizedTargetId)
+      ));
+      if (existing) {
+        result = existing;
+        return;
+      }
+      const edge = {
+        arrow_uuid: `edge-created-${createdCountRef.current}`,
+        source_concept_uuid: selectedId,
+        target_concept_uuid: normalizedTargetId,
+        label_forward: '????', label_backward: '', type_name: 'generic_arrow', flipped_direction: false,
+      };
+      ydoc.getMap('edges').set(edge.arrow_uuid, edge);
+      setEdgesState((current) => [...current, edge]);
+      result = edge;
+    });
+    return result;
   };
 
   const appendEdge = (edge) => {
-    ydoc.getMap('edges').set(String(edge.arrow_uuid), edge);
-    setEdgesState((current) => [...current, edge]);
-    return edge;
+    let result = null;
+    userMutationGuard(() => {
+      ydoc.getMap('edges').set(String(edge.arrow_uuid), edge);
+      setEdgesState((current) => [...current, edge]);
+      result = edge;
+    });
+    return result;
   };
 
-  const deleteEdge = (edgeId) => {
+  const deleteEdge = (edgeId) => userMutationGuard(() => {
     ydoc.getMap('edges').delete(String(edgeId));
     setEdgesState((current) => current.filter((edge) => String(edge.arrow_uuid) !== String(edgeId)));
     setMenuState(null);
-  };
+  });
 
-  const deleteEntity = (entityId) => {
+  const deleteEntity = (entityId) => userMutationGuard(() => {
     const normalizedId = String(entityId);
     ydoc.getMap('entities').delete(normalizedId);
     const ids = ydoc.getArray('entityIds');
@@ -184,48 +211,52 @@ export function GraphWorkspace({
     });
     setEdgesState((current) => current.filter((edge) => !connected.includes(edge)));
     setMenuState(null);
-  };
+  });
 
   const createEntityFromWiki = ({ label }) => {
-    createdCountRef.current += 1;
-    const conceptUuid = `entity-created-${createdCountRef.current}`;
-    const edgeUuid = `edge-created-${createdCountRef.current}`;
-    const currentEntity = entitiesState.find((entity) => String(entity.concept_uuid) === selectedId);
-    const placement = getRelatedNodePlacement({
-      x: Number(currentEntity?.position_x ?? 0),
-      y: Number(currentEntity?.position_y ?? 0),
-    }, {
-      flowToScreen: ({ x, y }) => ({ x, y }),
-      visibleArea: { left: 0, top: 0, right: 1000, bottom: 650 },
+    let result = null;
+    userMutationGuard(() => {
+      createdCountRef.current += 1;
+      const conceptUuid = `entity-created-${createdCountRef.current}`;
+      const edgeUuid = `edge-created-${createdCountRef.current}`;
+      const currentEntity = entitiesState.find((entity) => String(entity.concept_uuid) === selectedId);
+      const placement = getRelatedNodePlacement({
+        x: Number(currentEntity?.position_x ?? 0),
+        y: Number(currentEntity?.position_y ?? 0),
+      }, {
+        flowToScreen: ({ x, y }) => ({ x, y }),
+        visibleArea: { left: 0, top: 0, right: 1000, bottom: 650 },
+      });
+      const entity = {
+        concept_uuid: conceptUuid,
+        type_name: 'unidentified_flying_concept',
+        label,
+        position_x: placement.x,
+        position_y: placement.y,
+        has_wiki: false,
+        is_unplaced: true,
+      };
+      const edge = {
+        arrow_uuid: edgeUuid,
+        source_concept_uuid: selectedId,
+        target_concept_uuid: conceptUuid,
+        label_forward: '????',
+        label_backward: '',
+        type_name: 'generic_arrow',
+        flipped_direction: false,
+      };
+      createEntityAndEdgeTransaction(ydoc, entity, edge, { registerWiki: true });
+      store.set(entityAtomFamily(conceptUuid), entity);
+      store.set(entityIdsAtom, [...store.get(entityIdsAtom), conceptUuid]);
+      store.set(relationshipsAtom, [...store.get(relationshipsAtom), edge]);
+      store.set(edgesDataAtom, [...store.get(edgesDataAtom), edge]);
+      setEntitiesState((current) => [...current, entity]);
+      setEdgesState((current) => [...current, edge]);
+      pendingWikiNodeRef.current = conceptUuid;
+      setTimeout(() => setTsmOpen(true), 80);
+      result = { conceptUuid, edgeUuid };
     });
-    const entity = {
-      concept_uuid: conceptUuid,
-      type_name: 'unidentified_flying_concept',
-      label,
-      position_x: placement.x,
-      position_y: placement.y,
-      has_wiki: false,
-      is_unplaced: true,
-    };
-    const edge = {
-      arrow_uuid: edgeUuid,
-      source_concept_uuid: selectedId,
-      target_concept_uuid: conceptUuid,
-      label_forward: '????',
-      label_backward: '',
-      type_name: 'generic_arrow',
-      flipped_direction: false,
-    };
-    createEntityAndEdgeTransaction(ydoc, entity, edge, { registerWiki: true });
-    store.set(entityAtomFamily(conceptUuid), entity);
-    store.set(entityIdsAtom, [...store.get(entityIdsAtom), conceptUuid]);
-    store.set(relationshipsAtom, [...store.get(relationshipsAtom), edge]);
-    store.set(edgesDataAtom, [...store.get(edgesDataAtom), edge]);
-    setEntitiesState((current) => [...current, entity]);
-    setEdgesState((current) => [...current, edge]);
-    pendingWikiNodeRef.current = conceptUuid;
-    setTimeout(() => setTsmOpen(true), 80);
-    return { conceptUuid, edgeUuid };
+    return result;
   };
 
   const selectWikiEntityType = (typeName) => {

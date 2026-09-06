@@ -416,11 +416,13 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
   }, [onOpenChange, toolbarState.visible]);
 
   const formatInline = useCallback((format) => {
+    if (!editor.isEditable()) return;
     editor.dispatchCommand(FORMAT_TEXT_COMMAND, format);
     scheduleToolbarUpdate();
   }, [editor, scheduleToolbarUpdate]);
 
   const applyParagraph = useCallback(() => {
+    if (!editor.isEditable()) return;
     editor.update(() => {
       const selection = getCurrentOrStoredSelection(lastRangeSelectionRef);
 
@@ -434,6 +436,7 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
   }, [editor]);
 
   const applyHeading = useCallback((headingTag) => {
+    if (!editor.isEditable()) return;
     editor.update(() => {
       const selection = getCurrentOrStoredSelection(lastRangeSelectionRef);
 
@@ -451,6 +454,7 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
   }, [editor]);
 
   const toggleList = useCallback((listType) => {
+    if (!editor.isEditable()) return;
     editor.update(() => {
       const selection = getCurrentOrStoredSelection(lastRangeSelectionRef);
 
@@ -469,6 +473,7 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
   }, [editor]);
 
   const toggleQuote = useCallback(() => {
+    if (!editor.isEditable()) return;
     editor.update(() => {
       const selection = getCurrentOrStoredSelection(lastRangeSelectionRef);
 
@@ -486,6 +491,7 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
   }, [editor]);
 
   const insertCodeBlock = useCallback(() => {
+    if (!editor.isEditable()) return;
     editor.update(() => {
       const selection = getCurrentOrStoredSelection(lastRangeSelectionRef);
 
@@ -513,11 +519,13 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
   }, [applyHeading, applyParagraph]);
 
   const openWikiLinkAutocomplete = useCallback(() => {
+    if (!editor.isEditable()) return;
     editor.dispatchCommand(OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND, {});
     hideToolbar();
   }, [editor, hideToolbar]);
 
   const openExternalLinkInput = useCallback(() => {
+    if (!editor.isEditable()) return;
     // Open the link picker directly in URL-input mode (skip concept search).
     editor.dispatchCommand(OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND, { startInUrlMode: true });
     hideToolbar();

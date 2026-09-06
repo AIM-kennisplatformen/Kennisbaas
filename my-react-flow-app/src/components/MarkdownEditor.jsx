@@ -533,6 +533,52 @@ const createEditorTheme = (isUnfinished) => ({
 const IMPORT_TRANSFORMERS_WITH_WIKI = [...TRANSFORMERS, WIKI_LINK];
 const MARKDOWN_SHORTCUT_TRANSFORMERS = [UNORDERED_LIST, ORDERED_LIST, WIKI_LINK];
 
+function EditingBoundaryPlugin({ editingState, editBlockAt }) {
+  const [editor] = useLexicalComposerContext();
+  const compositionStartedAtRef = useRef(null);
+  const editingStateRef = useRef(editingState);
+  const editBlockAtRef = useRef(editBlockAt);
+  editingStateRef.current = editingState;
+  editBlockAtRef.current = editBlockAt;
+
+  useEffect(() => editor.registerRootListener((root, previousRoot) => {
+    const onCompositionStart = (event) => {
+      if (editingStateRef.current === 'blocked') {
+        event.preventDefault();
+        editor.setEditable(false);
+        return;
+      }
+      compositionStartedAtRef.current = Date.now();
+    };
+    const onCompositionEnd = () => {
+      compositionStartedAtRef.current = null;
+      if (editingStateRef.current === 'blocked') editor.setEditable(false);
+    };
+    previousRoot?.removeEventListener('compositionstart', onCompositionStart);
+    previousRoot?.removeEventListener('compositionend', onCompositionEnd);
+    root?.addEventListener('compositionstart', onCompositionStart);
+    root?.addEventListener('compositionend', onCompositionEnd);
+  }), [editor]);
+
+  useEffect(() => {
+    if (editingState !== 'blocked') {
+      editor.setEditable(true);
+      return;
+    }
+    const compositionStartedAt = compositionStartedAtRef.current;
+    if (
+      compositionStartedAt !== null
+      && Number.isFinite(editBlockAt)
+      && compositionStartedAt < editBlockAt
+    ) {
+      return;
+    }
+    editor.setEditable(false);
+  }, [editBlockAt, editingState, editor]);
+
+  return null;
+}
+
 function CollaborativeMarkdownEditor({
   entityId,
   markdown = '',
@@ -716,6 +762,10 @@ function CollaborativeMarkdownEditor({
         </div>
         <ClickableLinkPlugin disabled />
         <ExternalLinkSafetyPlugin />
+        <EditingBoundaryPlugin
+          editingState={yjsContext?.editingState ?? 'enabled'}
+          editBlockAt={yjsContext?.editBlockAt ?? null}
+        />
         <KeyboardShortcutPlugin />
         <FloatingToolbarPlugin onOpenChange={setIsFloatingToolbarOpen} />
         <MarkdownShortcutPlugin transformers={MARKDOWN_SHORTCUT_TRANSFORMERS} />

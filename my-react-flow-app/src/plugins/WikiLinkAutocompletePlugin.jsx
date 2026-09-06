@@ -375,6 +375,7 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
    * after insertion so the user can immediately retype it.
    */
   const insertWikiLink = useCallback((targetId, targetTitle, displayText) => {
+    if (!editor.isEditable()) return false;
     editor.update(() => {
       const selection = restoreSelection();
 
@@ -414,6 +415,7 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
   }, [editor, restoreSelection]);
 
   const handleSelectEntity = useCallback((entity) => {
+    if (!editor.isEditable()) return;
     if (!entity) {
       return;
     }
@@ -440,6 +442,7 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
   }, [closeMenu, editor, insertWikiLink, onEnsureRelation]);
 
   const handleCreateNew = useCallback(() => {
+    if (!editor.isEditable()) return;
     if (typeof onCreateEntityFromWiki !== 'function') {
       closeMenu();
       return;
@@ -494,6 +497,7 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
    * was selected, the URL itself becomes the link text (design §7.2).
    */
   const confirmUrl = useCallback(() => {
+    if (!editor.isEditable()) return;
     const href = normalizeExternalUrl(urlValue);
 
     if (!href) {

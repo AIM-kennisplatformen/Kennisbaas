@@ -321,6 +321,7 @@ export function WikiLinkStatusPlugin({
    * Mirrors LinkEditPlugin's unlink behaviour.
    */
   const removeLink = useCallback(() => {
+    if (!editor.isEditable()) return;
     if (!menuState) {
       return;
     }
@@ -344,6 +345,7 @@ export function WikiLinkStatusPlugin({
    * target ("Link to existing concept"). The new link replaces the old text.
    */
   const linkToExisting = useCallback(() => {
+    if (!editor.isEditable()) return;
     if (!menuState) {
       return;
     }
@@ -375,6 +377,7 @@ export function WikiLinkStatusPlugin({
    * onCreateEntityFromWiki.
    */
   const createNewEntity = useCallback(() => {
+    if (!editor.isEditable()) return;
     if (!menuState || typeof onCreateEntityFromWiki !== 'function') {
       hideMenu();
       return;
@@ -406,6 +409,7 @@ export function WikiLinkStatusPlugin({
    * offered for orphaned links (the target concept still exists).
    */
   const recreateRelation = useCallback(() => {
+    if (!editor.isEditable()) return;
     if (!menuState || typeof createEdge !== 'function') {
       hideMenu();
       return;

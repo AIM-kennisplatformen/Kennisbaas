@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { ReactFlow, ReactFlowProvider, SelectionMode, applyNodeChanges, useReactFlow } from '@xyflow/react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import '@xyflow/react/dist/style.css';
@@ -23,6 +23,7 @@ import { FloatingButtonBar } from './components/FloatingButtonBar';
 import { IdentityPanel } from './components/IdentityPanel';
 import { ManagementLayer } from './components/management/ManagementLayer';
 import { SessionExpiredDialog } from './components/session/SessionExpiredDialog';
+import { CollaborationStatus } from './components/CollaborationStatus';
 import { TodoDrawer } from './components/TodoDrawer';
 import { TypeSelectorMenu } from './components/TypeSelectorMenu';
 import { GraphContextMenu } from './components/GraphContextMenu';
@@ -32,12 +33,6 @@ import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
 import { PublicGraphView } from './public/PublicGraphView';
 import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
-import {
-  createDocumentResetState,
-  hasExceededResetBudget,
-  reduceDocumentResetState,
-  roomDocumentKey,
-} from './utils/documentReset';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
@@ -51,6 +46,7 @@ import { ForgotPasswordScreen } from './components/ForgotPasswordScreen';
 import { SetPasswordScreen } from './components/SetPasswordScreen';
 import { AcceptInvitationScreen } from './components/AcceptInvitationScreen';
 import { LoginPage } from './pages/LoginPage';
+import { runUserMutation } from './collaboration/collaborationSession';
 import { KnowledgebaseTeamChooser } from './components/KnowledgebaseTeamChooser';
 import { enterKnowledgebase } from './utils/kbEntry';
 import { pickDistinctColor } from './utils/collaboratorColors';
@@ -2850,29 +2846,6 @@ function KnowledgebaseRoom() {
   const [renewedToken, setRenewedToken] = useState(null);
   const [renewalFailed, setRenewalFailed] = useState(false);
   const [activeEntry, setActiveEntry] = useState(() => getCurrentEntry(slug));
-  // Generation owns remount identity; consecutiveFailures owns the loop budget.
-  // A successful replacement sync clears only the budget, never the generation.
-  const [documentReset, dispatchDocumentReset] = useReducer(
-    reduceDocumentResetState,
-    slug,
-    createDocumentResetState,
-  );
-  const [resetNoticeDismissed, setResetNoticeDismissed] = useState(false);
-  const handleStaleDocument = useCallback(() => {
-    dispatchDocumentReset({ type: 'stale' });
-    setResetNoticeDismissed(false);
-  }, []);
-  const handleRetryAfterResetLoop = useCallback(() => {
-    dispatchDocumentReset({ type: 'retry' });
-    setResetNoticeDismissed(true);
-  }, []);
-  const handleDocumentSynced = useCallback(() => {
-    dispatchDocumentReset({ type: 'synced' });
-  }, []);
-  useEffect(() => {
-    dispatchDocumentReset({ type: 'slug', slug });
-    setResetNoticeDismissed(true);
-  }, [slug]);
   const authSession = renewedToken
     ? { ...initialAuthSession, token: renewedToken }
     : initialAuthSession;
@@ -2983,46 +2956,23 @@ function KnowledgebaseRoom() {
     return <Navigate to="/" replace state={{ requestedKbSlug: slug }} />;
   }
 
-  // Every reset reloads the room from the server, so a room that keeps being
-  // rejected would otherwise remount forever, discarding the user's work each
-  // round without ever telling them. Stop and hand it back to the user instead.
-  const consecutiveResetFailures = documentReset.slug === slug
-    ? documentReset.consecutiveFailures
-    : 0;
-  if (hasExceededResetBudget(consecutiveResetFailures)) {
-    return (
-      <CollaborationStartupScreen
-        startupState={StartupState.ERROR}
-        error={{ kind: StartupErrorKind.DOCUMENT_RESET_LOOP, reason: null }}
-        onRetry={handleRetryAfterResetLoop}
-      />
-    );
-  }
 
   return (
-    <>
-      <YjsInitializer
-        key={roomDocumentKey(slug, documentReset.generation)}
-        teamSlug={slug}
-        token={authSession.token}
-        userName={authSession.username}
-        onAuthFailure={handleAuthFailure}
-        onStaleDocument={handleStaleDocument}
-        onSynced={handleDocumentSynced}
-      >
-        <ReactFlowProvider>
-          <FlowContent
-            teamSlug={getDisplayTeamSlug(slug)}
-            entryContext={activeEntry}
-            onEnterKnowledgebase={handleEnterKnowledgebase}
-            onLogout={handleLogout}
-          />
-        </ReactFlowProvider>
-      </YjsInitializer>
-      {documentReset.slug === slug && documentReset.generation > 0 && !resetNoticeDismissed && (
-        <DocumentResetNotice onDismiss={() => setResetNoticeDismissed(true)} />
-      )}
-    </>
+    <YjsInitializer
+      teamSlug={slug}
+      token={authSession.token}
+      userName={authSession.username}
+      onAuthFailure={handleAuthFailure}
+    >
+      <ReactFlowProvider>
+        <FlowContent
+          teamSlug={getDisplayTeamSlug(slug)}
+          entryContext={activeEntry}
+          onEnterKnowledgebase={handleEnterKnowledgebase}
+          onLogout={handleLogout}
+        />
+      </ReactFlowProvider>
+    </YjsInitializer>
   );
 }
 
@@ -3399,12 +3349,6 @@ const STARTUP_ERROR_COPY = {
     title: 'We couldn’t load the saved graph right now.',
     message: 'Your graph has not been lost. Please wait a moment and try again or refresh the page.',
   },
-  [StartupErrorKind.DOCUMENT_RESET_LOOP]: {
-    title: 'This graph keeps being reloaded.',
-    message: 'The server rejected this browser’s copy of the graph several times in a row, '
-      + 'so we stopped retrying. Everything that was saved is still on the server; '
-      + 'changes you made while disconnected could not be kept.',
-  },
 };
 
 const DEFAULT_STARTUP_ERROR_COPY = {
@@ -3412,47 +3356,6 @@ const DEFAULT_STARTUP_ERROR_COPY = {
   message: 'Please wait a moment and try again or refresh the page.',
 };
 
-/**
- * Shown after the room was reloaded because the server rejected this browser's
- * document. The reload is silent otherwise, and anything the user changed while
- * disconnected is gone with the discarded document — they should hear that from
- * the app rather than discover it by missing their work.
- */
-function DocumentResetNotice({ onDismiss }) {
-  return (
-    <div
-      role="status"
-      data-testid="document-reset-notice"
-      style={{
-        position: 'fixed',
-        bottom: '24px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 1000,
-        display: 'flex',
-        alignItems: 'center',
-        gap: '16px',
-        maxWidth: '620px',
-        padding: '14px 18px',
-        background: 'rgba(255, 255, 255, 0.97)',
-        border: '1px solid rgba(148, 163, 184, 0.45)',
-        borderRadius: '12px',
-        boxShadow: '0 12px 32px rgba(15, 23, 42, 0.16)',
-        fontSize: '14px',
-        lineHeight: 1.5,
-        color: '#334155',
-      }}
-    >
-      <span>
-        The connection was reset and this graph was reloaded from the server.
-        If you changed anything while you were disconnected, it could not be saved.
-      </span>
-      <Button type="button" variant="outline" size="sm" onClick={onDismiss}>
-        Dismiss
-      </Button>
-    </div>
-  );
-}
 
 function CollaborationStartupScreen({ startupState, error, onRetry }) {
   const isLoading = startupState === StartupState.CHECKING || startupState === StartupState.CONNECTING;
@@ -3535,8 +3438,6 @@ function YjsInitializer({
   token = null,
   userName = '',
   onAuthFailure,
-  onStaleDocument,
-  onSynced,
   children,
 }) {
   const assignedColorRef = useRef(null);
@@ -3558,10 +3459,18 @@ function YjsInitializer({
     reconnect,
     disconnect,
     serverUrl,
-  } = useYjsProvider({ teamSlug, token, onStaleDocument });
+    collaborationSession,
+    roomGeneration,
+    editingState,
+    persistenceState,
+    editBlockAt,
+  } = useYjsProvider({ teamSlug, token });
+  const userMutationGuard = useCallback(
+    (mutation, options) => runUserMutation(collaborationSession, mutation, options),
+    [collaborationSession],
+  );
 
-  // Create the binding between Y.js and Jotai atoms
-  const yjsBinding = useGraphYjsBinding(ydoc);
+  const yjsBinding = useGraphYjsBinding(ydoc, userMutationGuard);
   const wikiYjsBinding = useWikiYjsBinding(ydoc, teamSlug);
   const { entityIdsArray, entitiesMap } = yjsBinding;
   const { seedWikisIfEmpty } = wikiYjsBinding;
@@ -3635,9 +3544,6 @@ function YjsInitializer({
     setLocalUser({ name: userName, color: assignedColorRef.current });
   }, [isConnected, isSynced, provider, setLocalUser, userName]);
 
-  useEffect(() => {
-    if (isSynced) onSynced?.();
-  }, [isSynced, onSynced]);
 
   useEffect(() => {
     if (errorKind === StartupErrorKind.AUTHENTICATION_FAILED && onAuthFailure) {
@@ -3671,10 +3577,18 @@ function YjsInitializer({
     reconnect,
     disconnect,
     serverUrl,
+    collaborationSession,
+    roomGeneration,
+    editingState,
+    persistenceState,
+    editBlockAt,
+    userMutationGuard,
+    canUserMutate: editingState !== 'blocked',
   };
 
   return (
     <YjsContext.Provider value={contextValue}>
+      <CollaborationStatus session={collaborationSession} />
       {errorKind === StartupErrorKind.AUTHENTICATION_FAILED ? null : startupState === StartupState.ERROR || startupState === StartupState.CHECKING || startupState === StartupState.CONNECTING ? (
         <CollaborationStartupScreen
           startupState={startupState}

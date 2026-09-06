@@ -288,6 +288,7 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
   }, [editor, hidePopover, linkState]);
 
   const removeLink = useCallback(() => {
+    if (!editor.isEditable()) return;
     if (!linkState) {
       return;
     }
@@ -354,6 +355,7 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
   }, [editor, hidePopover, linkState, onWikiLinkClick]);
 
   const applyUrlDraft = useCallback(() => {
+    if (!editor.isEditable()) return;
     if (!linkState || linkState.kind !== 'external') {
       return;
     }
@@ -372,6 +374,7 @@ export function LinkEditPlugin({ entities = [], onWikiLinkClick }) {
   }, [editor, linkState, urlDraft]);
 
   const changeTarget = useCallback(() => {
+    if (!editor.isEditable()) return;
     if (
       linkState?.kind === 'internal'
       && !isWikiLinkElementEditable(getLinkDomElement(linkState.key, editor))
