@@ -43,8 +43,14 @@ bring it up once and let tests reuse it (`reuseExistingServer: true`):
 docker compose up --build -d typedb backend hocuspocus frontend
 ```
 
-Run focused features through the stack owner so preflight, service lifecycle,
-BDD generation, redaction, and timing stay identical to full runs:
+Agents may run small, targeted checks autonomously: one native/Vitest test file
+or one named Playwright scenario that directly covers the change. The user owns
+medium and large test runs, including a complete feature, multiple test files,
+an entire project/lane, or a full suite. For those runs, provide the exact bash
+command and ask the user to report the result instead of launching it.
+
+Run user-owned focused features through the stack owner so preflight, service
+lifecycle, BDD generation, redaction, and timing stay identical to full runs:
 
 ```bash
 cd my-react-flow-app

@@ -92,6 +92,10 @@ services:
       NODE_ENV: development
       MEMORY_LOG_INTERVAL_MS: ${MEMORY_LOG_INTERVAL_MS:-30000}
       MEMORY_LOG_DETAIL: ${MEMORY_LOG_DETAIL:-false}
+      ROOM_IDLE_TTL_MS: ${ROOM_IDLE_TTL_MS:-600000}
+      # Required in deployment after measuring Hocuspocus heap use against the
+      # actual container memory limit. No production default is safe here.
+      ROOM_IDLE_MAX_WARM_DOCUMENTS: ${ROOM_IDLE_MAX_WARM_DOCUMENTS:-}
       BACKEND_URL: http://backend:8000
       HOCUSPOCUS_SERVICE_TOKEN: ${HOCUSPOCUS_SERVICE_TOKEN:-dev-hocuspocus-service-token}
     restart: "unless-stopped"
@@ -120,6 +124,7 @@ services:
       VITE_APP_MODE: demo
       VITE_HOCUSPOCUS_URL: wss://collab.kennisbaas.demopreview.nl
       VITE_HOCUSPOCUS_STATUS_URL: https://collab-status.kennisbaas.demopreview.nl
+      VITE_OFFLINE_EDIT_GRACE_MS: ${VITE_OFFLINE_EDIT_GRACE_MS:-120000}
       VITE_BACKEND_URL: https://api.kennisbaas.demopreview.nl
     command: npm run dev -- --host 0.0.0.0 --port 5173
     restart: "unless-stopped"

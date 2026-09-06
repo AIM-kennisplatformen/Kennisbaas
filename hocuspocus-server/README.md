@@ -86,6 +86,9 @@ npm run test:e2e:headed -- --grep @collaboration
 | `DEBUG` | `false` | Enable debug logging |
 | `MEMORY_LOG_INTERVAL_MS` | `30000` | Interval for periodic `[MEMORY]` process, connection, and loaded-document metrics; set to `0` to disable periodic snapshots |
 | `MEMORY_LOG_DETAIL` | `false` | Log every graph store phase; default logging keeps periodic, lifecycle, hydration, queue-pressure, and wiki-serialization snapshots |
+| `ROOM_IDLE_TTL_MS` | `600000` | Warm-room retention after the final browser disconnect |
+| `ROOM_IDLE_MAX_WARM_DOCUMENTS` | required | Positive warm-room LRU capacity; production must set this after measuring heap use against the deployment memory limit |
+| `VITE_OFFLINE_EDIT_GRACE_MS` | `120000` | Frontend-only user editing grace after connection loss |
 
 ## Architecture
 
@@ -140,19 +143,17 @@ If the frontend cannot connect to Hocuspocus:
 2. Check for Y.js state: `window.ydoc.getMap('entities').toJSON()`
 3. Verify both clients show the same data
 
-### `Stale client state merged into knowledgebase` in the logs
+### `ROOM_GENERATION_CHANGED` during reconnect
 
-Every room load hydrates the Y.Doc from TypeDB and therefore mints new Y.js ids.
-A browser that kept its Y.Doc across a disconnect (auto-reconnect, token
-refresh, manual reconnect) and re-syncs after the room was unloaded pushes the
-previous load's items back, which doubles every entity and wiki root. The
-server detects this through a duplicate concept uuid in `entityIds`, refuses to
-persist the document, and closes all connections of the room with code `4205`
-and reason `STALE_DOCUMENT`. The frontend recognises that reason and remounts
-the room with a fresh Y.Doc, after which the room reloads cleanly from TypeDB.
-The log line is expected whenever the last client of a room reconnects after a
-disconnect (laptop sleep, proxy timeout, server restart); seeing it in a tight
-loop for the same room is worth investigating.
+Every successfully loaded room receives a process-local generation. Startup,
+WebSocket authentication, synchronous `beforeSync`, and persistence confirmation
+must all reference that generation and the exact loaded Hocuspocus `Document`.
+A browser reconnecting to the retained room reuses its `Y.Doc`; a browser whose
+generation was evicted destroys that document and loads the current TypeDB
+projection before it can sync an update.
+
+This is preventive: an update from an old generation is rejected before Y.js
+applies it. There is no stale-state merge or recovery copy.
 
 ### `Knowledgebase '<slug>' was not found` shortly after a deploy
 
@@ -163,16 +164,27 @@ deferred`, and the API serves traffic while every knowledgebase lookup returns
 works again.
 
 Two things protect the data in that window. A room that cannot read its stored
-graph is **not** treated as an empty room: it is never filled from the seed
-files (which would otherwise be written over the real graph on the next store),
-its clients are closed with `GRAPH_DATA_UNAVAILABLE`, and the frontend shows
-"your graph has not been lost, try again". A failed store rejects into
-Hocuspocus v4's store runner, which keeps the dirty document loaded. The TypeDB
-extension retries before unload and vetoes that unload until persistence
-succeeds, including while the server is shutting down.
+graph is **not** treated as an empty room: startup returns `GRAPH_LOAD_FAILED`,
+the room receives no generation, and seed data is not written over the stored
+projection. A failed normal store still rejects into Hocuspocus v4's store
+runner, which keeps the dirty document loaded for another attempt. Deliberate
+TTL, capacity, explicit, or shutdown eviction still completes after a bounded
+final persistence attempt; if that attempt fails, unconfirmed in-memory changes
+may be lost.
 
 If the message keeps appearing after TypeDB is up, the knowledgebase really is
 gone from the registry and an admin has to recreate it.
+
+### Known collaboration limitations
+
+- TypeDB stores the application projection, not complete Y.js history.
+- A generation change discards disconnected local edits.
+- Offline editing is limited to two minutes by default.
+- Closing the tab before server confirmation may lose changes.
+- Failed final persistence followed by eviction may lose in-memory changes.
+- Room generations are process-local.
+- Multi-replica operation requires startup, WebSocket, and confirmation requests
+  for a room to stay routed to the same Hocuspocus process.
 
 ### Docker Issues
 

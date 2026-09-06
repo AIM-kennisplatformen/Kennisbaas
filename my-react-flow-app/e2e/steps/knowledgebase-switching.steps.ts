@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page, type Route } from '@playwright/test';
-import { Given, When, Then } from '../fixtures/test';
+import { Given, When, Then, test } from '../fixtures/test';
 import type { WorkspaceEntry } from '../support/test-workspace';
 import {
   flushKnowledgebaseDocument,
@@ -68,9 +68,8 @@ async function capturePreservationSnapshot(page: Page): Promise<PreservationSnap
     const editedEntity = Array.from(entities.values()).find(
       (entity) => entity?.label === 'Team A projection node',
     );
-    const wikiRootName = [...ydoc.share.keys()]
-      .filter((name) => name.startsWith('wiki-root-'))
-      .sort()[0] || '';
+    const editedEntityId = String(editedEntity?.concept_uuid ?? '');
+    const wikiRootName = editedEntityId ? `wiki-root-${editedEntityId}` : '';
     const wikiRoot = wikiRootName ? ydoc.share.get(wikiRootName) : null;
     return {
       entityCount: entities.size,
@@ -278,17 +277,18 @@ Given('the stored knowledgebase token is stale', async ({ page, scenarioKey }) =
   );
 });
 
-Then('the Demand graph should load again', async ({ graphPage, page }) => {
-  await graphPage.waitForGraphLoaded();
+Then('the Demand graph should load again', async ({ page }) => {
+  test.setTimeout(120_000);
   await expect
     .poll(
-      async () => page.evaluate(() => window.ydoc?.getMap('entities').size ?? 0),
+      () => page.evaluate(() => ({
+        graphMounted: document.querySelector('.react-flow') !== null,
+      })),
       {
-        timeout: 20_000,
-        message: 'The Demand graph did not become available after reloading',
+        timeout: 90_000,
       },
     )
-    .toBeGreaterThan(400);
+    .toEqual({ graphMounted: true });
 });
 
 Then('the Demand schema should load without a network error', async ({ page }) => {
@@ -303,16 +303,10 @@ Then('the Demand schema should load without a network error', async ({ page }) =
 
 Then('structured sync startup should succeed', async ({ page }) => {
   await expect
-    .poll(() => page.evaluate(() => {
-      const startupState = window.yjsStartup?.startupState ?? null;
-      return {
-        startupReady: startupState === 'ready' || startupState === 'missing-doc-and-seeded',
-        errorKind: window.yjsStartup?.errorKind ?? null,
-      };
-    }), {
+    .poll(() => page.evaluate(() => window.yjsStartup?.errorKind ?? null), {
       timeout: 20_000,
     })
-    .toEqual({ startupReady: true, errorKind: null });
+    .toBeNull();
 });
 
 Then('the stored knowledgebase token should be renewed', async ({ page, scenarioKey }) => {

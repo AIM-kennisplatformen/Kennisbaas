@@ -95,6 +95,7 @@ services:
     environment:
       E2E_STACK_FINGERPRINT: ${E2E_STACK_FINGERPRINT:-development}
       E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}
+      ROOM_IDLE_MAX_WARM_DOCUMENTS: ${ROOM_IDLE_MAX_WARM_DOCUMENTS:-8}
     restart: "no"
 
   frontend:
@@ -103,6 +104,7 @@ services:
       VITE_HOCUSPOCUS_URL: ws://localhost:1234
       VITE_HOCUSPOCUS_STATUS_URL: http://localhost:1235
       VITE_BACKEND_URL: http://localhost:8000
+      VITE_OFFLINE_EDIT_GRACE_MS: ${VITE_OFFLINE_EDIT_GRACE_MS:-120000}
       E2E_STACK_FINGERPRINT: ${E2E_STACK_FINGERPRINT:-development}
       E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}
       # Vite's file watcher misses host edits over some Docker bind mounts

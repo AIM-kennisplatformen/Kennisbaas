@@ -615,27 +615,36 @@ export class TestWorkspaceFactory {
       return false;
     };
     const unload = async (knowledgebase: TestKnowledgebase): Promise<boolean> => {
-      const timeout = requestTimeout(`knowledgebase ${knowledgebase.kbId} unload`);
-      if (typeof timeout === 'undefined') return false;
+      while (Date.now() < deadline) {
+        const timeout = requestTimeout(`knowledgebase ${knowledgebase.kbId} unload`);
+        if (typeof timeout === 'undefined') return false;
 
-      try {
-        const response = await this.request.post(
-          `${HOCUSPOCUS_CONTROL_URL}/unload/kb-${encodeURIComponent(knowledgebase.slug)}`,
-          {
-            timeout,
-            headers: this.authHeaders(resolveHocuspocusServiceToken()),
-          },
-        );
-        if (response.status() === 200) {
-          return true;
+        try {
+          const response = await this.request.post(
+            `${HOCUSPOCUS_CONTROL_URL}/unload/kb-${encodeURIComponent(knowledgebase.slug)}`,
+            {
+              timeout,
+              headers: this.authHeaders(resolveHocuspocusServiceToken()),
+            },
+          );
+          if (response.status() === 200) return true;
+          if (response.status() !== 500) {
+            failures.push(
+              `knowledgebase ${knowledgebase.kbId} unload: HTTP ${response.status()}`,
+            );
+            return false;
+          }
+        } catch (error) {
+          const errorName = error instanceof Error ? error.constructor.name : typeof error;
+          failures.push(`knowledgebase ${knowledgebase.kbId} unload: ${errorName}`);
+          return false;
         }
-        failures.push(
-          `knowledgebase ${knowledgebase.kbId} unload: HTTP ${response.status()}`,
-        );
-      } catch (error) {
-        const errorName = error instanceof Error ? error.constructor.name : typeof error;
-        failures.push(`knowledgebase ${knowledgebase.kbId} unload: ${errorName}`);
+
+        const { promise, resolve } = Promise.withResolvers<void>();
+        setTimeout(resolve, 100);
+        await promise;
       }
+      failures.push(`knowledgebase ${knowledgebase.kbId} unload: timed out`);
       return false;
     };
 

@@ -70,7 +70,7 @@ export class GraphPage {
    * Wait for the graph to finish loading.
    * This checks for the presence of nodes in the React Flow canvas.
    */
-  async waitForGraphLoaded(): Promise<void> {
+  async waitForGraphLoaded(timeoutMs = 30_000): Promise<void> {
     try {
       await this.page.waitForFunction(() => {
         // @ts-expect-error test diagnostics are intentionally exposed by the app.
@@ -84,13 +84,9 @@ export class GraphPage {
         return startupReady
           && provider?.configuration?.websocketProvider?.status === 'connected'
           && provider?.synced === true
-          && ydoc?.getMap('entities').size > 0;
-      }, undefined, { timeout: 15_000 });
-      await this.graphCanvas.waitFor({ state: 'visible', timeout: 15000 });
-      await this.page.locator('.react-flow__node').first().waitFor({
-        state: 'visible',
-        timeout: 15000,
-      });
+          && ydoc?.getMap('entities').size > 0
+          && document.querySelector('.react-flow__node') !== null;
+      }, undefined, { timeout: timeoutMs });
     } catch (error) {
       const diagnostics = await this.entryDiagnostics();
       throw new Error(
