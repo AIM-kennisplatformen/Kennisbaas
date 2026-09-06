@@ -20,7 +20,6 @@ import {
   getYjsEntityByLabel,
   getYjsEntityPosition,
   waitForYjsConnection,
-  waitForYjsReconnect,
   waitForYjsEntities,
   waitForYjsEntityByLabel,
 } from '../support/yjs-helpers';
@@ -284,14 +283,8 @@ async function goOffline(session: UserSession): Promise<void> {
 }
 
 async function comeBackOnline(session: UserSession): Promise<void> {
-  await waitForYjsReconnect(
-    session.page,
-    async () => {
-      await session.context.setOffline(false);
-      await session.page.evaluate(() => window.yjsProvider?.configuration?.websocketProvider?.connect());
-    },
-    15_000,
-  );
+  await session.context.setOffline(false);
+  await waitForYjsConnection(session.page, 15_000);
 }
 
 When('both users wait for sync', async ({ userSessions }) => {
@@ -470,8 +463,8 @@ Then(
     const remembered = getCollaborationState(scenarioKey).rememberedDocumentSize;
     if (!remembered) throw new Error(`${userName} never remembered the document size`);
 
-    // The server may first reset the connection (STALE_DOCUMENT) and the app then
-    // re-syncs into a fresh Y.Doc, so poll the final state instead of a snapshot.
+    // Preventive room generations keep this browser document valid while the
+    // server retains the exact room document under its direct lease.
     const deadline = Date.now() + seconds * 1000;
     let latest: SharedDocumentSize | null = null;
     while (Date.now() < deadline) {
@@ -479,7 +472,7 @@ Then(
       if (connection.connected && connection.synced) {
         latest = await readSharedDocumentSize(session.page, remembered.wikiRootName);
         if (
-          latest.clientId !== remembered.clientId
+          latest.clientId === remembered.clientId
           && latest.entityIdCount === remembered.entityIdCount
           && latest.entityCount === remembered.entityCount
           && latest.wikiRootLength === remembered.wikiRootLength
@@ -491,9 +484,8 @@ Then(
     }
 
     throw new Error(
-      `${userName}'s document did not return to its remembered size within ${seconds}s. `
-      + `Remembered ${JSON.stringify(remembered)}, last seen ${JSON.stringify(latest)}. `
-      + 'A doubled entity index or wiki root means a stale document was merged into the room.',
+      `${userName}'s retained document changed size within ${seconds}s. `
+      + `Remembered ${JSON.stringify(remembered)}, last seen ${JSON.stringify(latest)}.`,
     );
   },
 );

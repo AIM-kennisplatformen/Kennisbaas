@@ -45,10 +45,9 @@ Feature: Real-time Collaboration
     Then "Alice" should see node "Luna Rivers" with title "Luna Reconnect Test" within 5 seconds
 
   @connection @multi-user
-  Scenario: The last user reconnects after the room was unloaded without duplicating the graph
-    # With nobody else connected the server unloads the room on disconnect and reloads it
-    # from TypeDB with fresh Y.js ids. The browser still holds the old document; syncing
-    # it back used to double every entity and wiki article and persist the doubled text.
+  Scenario: The last user reconnects to the retained room without duplicating the graph
+    # The server lease keeps the room warm, so the browser and server continue
+    # using the same generation and Y.js document across a brief disconnect.
     Given "Bob" closes their browser tab
     And "Alice" is connected to Y.js room "kb-music"
     And "Alice" has reconnected once so the room is fully hydrated

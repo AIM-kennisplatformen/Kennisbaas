@@ -73,7 +73,10 @@ async function openWikiForNode(session: UserSession, nodeTitle: string): Promise
   await waitForYjsEntityByLabel(session.page, nodeTitle, DEFAULT_WIKI_TIMEOUT_MS);
   const entity = await getYjsEntityByLabel(session.page, nodeTitle);
   if (!entity?.concept_uuid) throw new Error(`No exact UUID found for "${nodeTitle}"`);
-  await session.graphPage.clickNodeByLabel(nodeTitle);
+  const panel = getDetailPanel(session.page);
+  const alreadyOpen = await panel.count() > 0
+    && await panel.getAttribute('data-node-id') === entity.concept_uuid;
+  if (!alreadyOpen) await session.graphPage.clickNodeByLabel(nodeTitle);
   await session.graphPage.waitForDetailPanel();
   await expect(getDetailPanel(session.page)).toHaveAttribute('data-node-id', entity.concept_uuid);
   await assertPanelTitle(session.page, nodeTitle, DEFAULT_WIKI_TIMEOUT_MS);

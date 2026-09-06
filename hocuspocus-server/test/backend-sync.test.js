@@ -141,74 +141,9 @@ test('TypeDB extension hydrates graph and projects only changed wiki roots', asy
   document.destroy();
 });
 
-test('TypeDB extension refuses a stale client merge and resets its connections instead of persisting duplicates', async () => {
-  const graph = {
-    concepts: [
-      { concept_uuid: 'concept-1', type_name: 'person', label: 'Alice', wiki_content: '# Alice bio' },
-      { concept_uuid: 'concept-2', type_name: 'person', label: 'Bob', wiki_content: '# Bob bio' },
-    ],
-    arrows: [],
-  };
-  const persistedWikis = [];
-  const backendClient = {
-    async fetchConceptTemplates() { return { concept_types: [] }; },
-    async fetchGraph() { return graph; },
-    async persistGraph() {},
-    async persistWiki(_kbSlug, wikis) { persistedWikis.push(...wikis); },
-  };
-  const errors = [];
-  const extension = createTypeDBSyncExtension({
-    backendClient,
-    logError: (message) => errors.push(message),
-  });
-
-  // Session 1: the room is loaded, a client syncs it, then the room is unloaded.
-  const firstLoad = new Y.Doc();
-  await extension.onLoadDocument({ document: firstLoad, documentName: 'kb-music' });
-  const staleClientState = Y.encodeStateAsUpdate(firstLoad);
-  firstLoad.destroy();
-
-  // Session 2: the room is hydrated again from TypeDB (new Y.js ids) and the same
-  // client reconnects, pushing the state it still holds from session 1.
-  const closed = [];
-  const sent = [];
-  const document = new Document('kb-music');
-  const connection = new Connection(
-    { readyState: 1, send: (message) => sent.push(message), close() {} },
-    new Request('http://localhost/kb-music'),
-    document,
-    'socket-1',
-    {},
-  );
-  connection.onClose((_closedDocument, event) => closed.push(event));
-  await extension.onLoadDocument({ document, documentName: 'kb-music' });
-  assert.equal(document.getArray('entityIds').length, 2);
-
-  Y.applyUpdate(document, staleClientState, { source: 'connection', connection: {} });
-  await nextTurn();
-
-  assert.equal(document.getArray('entityIds').length, 4, 'the merge itself duplicates the index');
-  assert.equal(document.__staleMergeDetected, true);
-  assert.equal(document.__discardOnDestroy, true);
-  assert.deepEqual(closed, [{ code: 4205, reason: 'STALE_DOCUMENT' }]);
-  assert.equal(document.getConnectionsCount(), 0);
-  assert.equal(sent.some((message) => Buffer.from(message).includes(Buffer.from('STALE_DOCUMENT'))), true);
-  assert.equal(errors.length, 1);
-  assert.match(errors[0], /stale client state/i);
-  assert.match(errors[0], /kb-music|"music"/);
-
-  // Neither the dirty tracker nor a subsequent store may write the doubled wikis back.
-  assert.equal(document.__dirtyWikiRootVersions.size, 0);
-  await extension.onStoreDocument({ document, documentName: 'kb-music' });
-  assert.equal(persistedWikis.length, 0);
-
-  // The has_wiki projection must not queue a rescan of hundreds of doubled roots either.
-  assert.equal(document.__wikiProjectionManager._pendingRootNames.size, 0);
-  document.destroy();
-});
 
 test('a knowledgebase whose stored index is already duplicated loads deduplicated and keeps its clients', async () => {
-  // The graph that was persisted before the stale-merge guard existed: concept-1 twice.
+  // A stored graph may contain the same concept row twice; load it once.
   const graph = {
     concepts: [
       { concept_uuid: 'concept-1', type_name: 'person', label: 'Alice', wiki_content: '# Alice bio' },
@@ -250,8 +185,6 @@ test('a knowledgebase whose stored index is already duplicated loads deduplicate
   }, 'connection');
   await nextTurn();
 
-  assert.equal(document.__staleMergeDetected, undefined);
-  assert.equal(document.__discardOnDestroy, undefined);
   assert.deepEqual(closed, []);
   assert.equal(errors.length, 1);
   document.destroy();
@@ -320,32 +253,6 @@ test('a client that joins an unusable room after the load failed is sent away to
   document.destroy();
 });
 
-test('a client that joins a room discarded for a stale merge is asked to reset as well', async () => {
-  const backendClient = {
-    async fetchConceptTemplates() { return { concept_types: [] }; },
-    async fetchGraph() {
-      return { concepts: [{ concept_uuid: 'concept-1', label: 'Alice' }], arrows: [] };
-    },
-    async persistGraph() {},
-    async persistWiki() {},
-  };
-  const extension = createTypeDBSyncExtension({ backendClient, logError: () => {} });
-
-  const closed = [];
-  const document = new Y.Doc();
-  document.getConnections = () => [{ close: (event) => closed.push(event) }];
-  await extension.onLoadDocument({ document, documentName: 'kb-music' });
-  document.transact(() => {
-    document.getArray('entityIds').push(['concept-1']);
-  }, 'connection');
-  await nextTurn();
-  assert.equal(document.__staleMergeDetected, true);
-  closed.length = 0;
-
-  await extension.connected({ documentName: 'kb-music', document });
-  assert.deepEqual(closed, [{ code: 4205, reason: 'STALE_DOCUMENT' }]);
-  document.destroy();
-});
 
 test('a healthy room lets its clients connect', async () => {
   const backendClient = {
@@ -574,45 +481,6 @@ test('v4 server shutdown waits for a failed store retry before unloading', async
   assert.equal(document.isDestroyed, true);
 });
 
-test('a stale merge aborts wiki serialization already waiting behind graph persistence', async () => {
-  const graph = {
-    concepts: [{ concept_uuid: 'concept-1', type_name: 'person', label: 'Alice', wiki_content: '# Alice' }],
-    arrows: [],
-  };
-  let releaseGraphStore;
-  const persistedWikis = [];
-  const backendClient = {
-    async fetchConceptTemplates() { return { concept_types: [] }; },
-    async fetchGraph() { return graph; },
-    persistGraph() { return new Promise((resolve) => { releaseGraphStore = resolve; }); },
-    async persistWiki(_kbSlug, wikis) { persistedWikis.push(...wikis); },
-  };
-  const extension = createTypeDBSyncExtension({ backendClient, logError: () => {} });
-
-  const firstLoad = new Y.Doc();
-  await extension.onLoadDocument({ document: firstLoad, documentName: 'kb-music' });
-  const staleClientState = Y.encodeStateAsUpdate(firstLoad);
-  firstLoad.destroy();
-
-  const document = new Y.Doc();
-  document.getConnections = () => [];
-  await extension.onLoadDocument({ document, documentName: 'kb-music' });
-  document.transact(() => {
-    document.getMap('entities').set('concept-1', { concept_uuid: 'concept-1', label: 'Alice edited' });
-  }, { source: 'connection', connection: {} });
-  markdownToYDoc('# Edited wiki', document, 'wiki-root-concept-1');
-  const store = extension.onStoreDocument({ document, documentName: 'kb-music' });
-  await nextTurn();
-
-  Y.applyUpdate(document, staleClientState, { source: 'connection', connection: {} });
-  await nextTurn();
-  releaseGraphStore();
-  await store;
-
-  assert.equal(document.__discardOnDestroy, true);
-  assert.deepEqual(persistedWikis, []);
-  document.destroy();
-});
 
 test('graph population indexes every concept uuid exactly once and reports the repeats', () => {
   const document = new Y.Doc();

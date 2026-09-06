@@ -1,214 +1,170 @@
-/**
- * Y.js Provider Hook - Phase 1
- *
- * Manages the HocuspocusProvider connection and exposes:
- * - ydoc: The synchronized Y.Doc
- * - provider: The HocuspocusProvider instance
- * - connected: Connection status
- * - synced: Whether initial sync is complete
- * - users: Connected users (awareness state)
- *
- * Startup flow:
- * - Checks whether collaboration + persistence startup is healthy
- * - Connects to Hocuspocus only after startup checks pass
- * - Does not silently fall back to a local-only document on startup errors
- *
- * In Phase 4+:
- * - JWT token required for authentication
- * - Server validates token before allowing connection
- */
-
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import * as Y from 'yjs';
+
+import {
+  CollaborationConnection,
+  CollaborationPersistence,
+  collaborationSessionReducer,
+  createCollaborationSession,
+  isCurrentCollaborationAttempt,
+  retryDelayMs,
+  selectDocumentForGeneration,
+} from '../collaboration/collaborationSession';
 import { decodeJwtPayload } from '../utils/authSession';
 
-// Default WebSocket URL - can be overridden by environment variable
 const HOCUSPOCUS_URL = import.meta.env.VITE_HOCUSPOCUS_URL || 'ws://localhost:1234';
 const HOCUSPOCUS_STATUS_URL = import.meta.env.VITE_HOCUSPOCUS_STATUS_URL || 'http://localhost:1235';
+const STARTUP_STATUS_TIMEOUT_MS = 10_000;
+const MAX_APPLICATION_RETRIES = 8;
+const CONFIRMATION_MIN_RETRY_MS = 1_100;
+const OFFLINE_EDIT_GRACE_MS = Number(import.meta.env.VITE_OFFLINE_EDIT_GRACE_MS || 120_000);
 
-/**
- * Connection state for the Y.js provider.
- */
-export const ConnectionState = {
+export const ConnectionState = Object.freeze({
   DISCONNECTED: 'disconnected',
   CONNECTING: 'connecting',
   CONNECTED: 'connected',
   SYNCED: 'synced',
-};
+});
 
-export const StartupState = {
+export const StartupState = Object.freeze({
   CHECKING: 'checking',
   CONNECTING: 'connecting',
   READY: 'ready',
   SEEDED: 'missing-doc-and-seeded',
   ERROR: 'error',
-};
+});
 
-export const StartupErrorKind = {
+export const StartupErrorKind = Object.freeze({
   COLLABORATION_UNAVAILABLE: 'collaboration-unavailable',
   SAVED_GRAPH_UNAVAILABLE: 'saved-graph-unavailable',
   AUTHENTICATION_FAILED: 'authentication-failed',
-  DOCUMENT_RESET_LOOP: 'document-reset-loop',
-};
+});
 
 function createStartupError(kind, reason = null) {
   return { kind, reason };
 }
 
-/**
- * Cheap, network-free check that a token at least looks like a JWT we could
- * have issued. A malformed/expired token can never authenticate, so there is
- * no point paying for the (TypeDB-backed) startup-status probe and a WebSocket
- * handshake just to have the server reject it. Failing fast here re-shows the
- * auth dialog instantly instead of after two serial round-trips.
- *
- * This is intentionally permissive about claim *values* (the server remains
- * the source of truth for signature/KB/schema validity) and only rejects
- * tokens that are structurally impossible or already past their `exp`.
- *
- * @param {string|null|undefined} token
- * @returns {boolean} true when the token is worth sending to the server.
- */
 function isTokenStructurallyValid(token) {
-  if (typeof token !== 'string' || token.split('.').length !== 3) {
-    return false;
-  }
-
+  if (typeof token !== 'string' || token.split('.').length !== 3) return false;
   const payload = decodeJwtPayload(token);
-  if (!payload || typeof payload !== 'object') {
-    return false;
-  }
-
+  if (!payload || typeof payload !== 'object') return false;
   if (typeof payload.exp === 'number' && Number.isFinite(payload.exp)) {
-    const nowSeconds = Math.floor(Date.now() / 1000);
-    if (payload.exp <= nowSeconds) {
-      return false;
-    }
+    return payload.exp > Math.floor(Date.now() / 1000);
   }
-
   return true;
 }
 
 export function mapCloseReasonToStartupError(reason) {
-  if (reason === 'GRAPH_DATA_UNAVAILABLE') {
+  if (reason === 'GRAPH_DATA_UNAVAILABLE' || reason === 'GRAPH_LOAD_FAILED') {
     return createStartupError(StartupErrorKind.SAVED_GRAPH_UNAVAILABLE, reason);
   }
-
+  if (reason === 'AUTHENTICATION_FAILED') {
+    return createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, reason);
+  }
   return createStartupError(StartupErrorKind.COLLABORATION_UNAVAILABLE, reason);
 }
 
-/**
- * Close reason the Hocuspocus server sends (with code 4205, "Reset Connection")
- * when it detects that a client merged a stale Y.Doc into a freshly loaded
- * room. Mirrors STALE_DOCUMENT_CLOSE_EVENT in
- * hocuspocus-server/src/extensions/typedb-sync.js.
- *
- * The server hydrates a room from TypeDB on every load, which mints new Y.js
- * ids. A Y.Doc that survived a disconnect (auto-reconnect, token refresh,
- * manual reconnect) therefore no longer matches the room and must not be
- * reused: syncing it would double every entity and wiki root.
- */
-export const STALE_DOCUMENT_CLOSE_REASON = 'STALE_DOCUMENT';
-
-/**
- * Whether a WebSocket close event is the server asking us to drop our Y.Doc.
- * Only the reason is checked, because proxies may rewrite the close code.
- *
- * @param {{ code?: number, reason?: string } | null | undefined} event
- * @returns {boolean}
- */
-export function isStaleDocumentClose(event) {
-  return event?.reason === STALE_DOCUMENT_CLOSE_REASON;
+export function providerUrlForGeneration(baseUrl, generation) {
+  const url = new URL(baseUrl);
+  url.searchParams.set('roomGeneration', generation);
+  return url.toString();
 }
 
-// Per-attempt timeout for the startup-status probe. The server can be busy
-// seeding/persisting a freshly-created room on first connect (graph + wiki
-// projection + TypeDB persist), so this is generous and aligned with the
-// surrounding Y.js connection waits rather than the old tight 4s budget.
-const STARTUP_STATUS_TIMEOUT_MS = 10000;
-const STARTUP_STATUS_RETRIES = 1;
+function bytesToBase64(bytes) {
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return window.btoa(binary);
+}
 
-async function fetchStartupStatusOnce(roomName, token) {
-  const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), STARTUP_STATUS_TIMEOUT_MS);
+function base64ToBytes(value) {
+  const binary = window.atob(value);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
 
+function encodedStateVectorCovers(currentBase64, expectedBase64) {
+  try {
+    const current = Y.decodeStateVector(base64ToBytes(currentBase64));
+    const expected = Y.decodeStateVector(base64ToBytes(expectedBase64));
+    for (const [clientId, expectedClock] of expected) {
+      if ((current.get(clientId) ?? 0) < expectedClock) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchStartupStatus(roomName, token, signal) {
+  const timeoutController = new AbortController();
+  const relayAbort = () => timeoutController.abort();
+  signal?.addEventListener('abort', relayAbort, { once: true });
+  const timeoutId = window.setTimeout(() => timeoutController.abort(), STARTUP_STATUS_TIMEOUT_MS);
   try {
     const response = await fetch(
       `${HOCUSPOCUS_STATUS_URL}/startup-status/${encodeURIComponent(roomName)}`,
       {
-        signal: controller.signal,
+        signal: timeoutController.signal,
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       },
     );
     const payload = await response.json().catch(() => ({}));
-
     if (!response.ok) {
+      const kind = response.status === 401
+        ? StartupErrorKind.AUTHENTICATION_FAILED
+        : payload?.errorCode === 'GRAPH_LOAD_FAILED'
+          ? StartupErrorKind.SAVED_GRAPH_UNAVAILABLE
+          : StartupErrorKind.COLLABORATION_UNAVAILABLE;
+      throw createStartupError(kind, payload?.errorCode || `HTTP_${response.status}`);
+    }
+    if (typeof payload?.room_generation !== 'string' || !payload.room_generation) {
       throw createStartupError(
-        StartupErrorKind.SAVED_GRAPH_UNAVAILABLE,
-        payload?.errorCode || `HTTP_${response.status}`,
+        StartupErrorKind.COLLABORATION_UNAVAILABLE,
+        'STARTUP_STATUS_UNAVAILABLE',
       );
     }
-
     return payload;
   } catch (error) {
-    if (error?.kind) {
-      throw error;
-    }
-
+    if (error?.kind) throw error;
     if (error?.name === 'AbortError') {
       throw createStartupError(StartupErrorKind.COLLABORATION_UNAVAILABLE, 'STATUS_TIMEOUT');
     }
-
     throw createStartupError(
       StartupErrorKind.COLLABORATION_UNAVAILABLE,
-      error?.message || 'UNKNOWN_STARTUP_ERROR',
+      error?.message || 'STARTUP_STATUS_UNAVAILABLE',
     );
   } finally {
     window.clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', relayAbort);
   }
 }
 
-async function fetchStartupStatus(roomName, token) {
-  let lastError;
-  for (let attempt = 0; attempt <= STARTUP_STATUS_RETRIES; attempt += 1) {
-    try {
-      return await fetchStartupStatusOnce(roomName, token);
-    } catch (error) {
-      lastError = error;
-      // Only a transient timeout is worth retrying — the server is likely busy
-      // with first-connect seeding/persistence. Other errors are surfaced.
-      if (error?.reason !== 'STATUS_TIMEOUT' || attempt === STARTUP_STATUS_RETRIES) {
-        throw error;
-      }
-      console.warn(
-        `[YjsProvider] startup-status timed out for ${roomName}; retrying (attempt ${attempt + 1})`,
-      );
-    }
-  }
-  throw lastError;
+function exposeDebugState(provider, session, startupState, loadState, error) {
+  if (typeof window === 'undefined') return;
+  window.Y = Y;
+  window.yjsProvider = provider;
+  window.yjsStartup = {
+    startupState,
+    loadState,
+    errorKind: error?.kind ?? null,
+    roomGeneration: session.roomGeneration,
+  };
 }
 
-/**
- * Hook to manage Y.js provider connection.
- *
- * @param {Object} options
- * @param {string} options.teamSlug - Team identifier for the Y.js room (required for collaborative mode)
- * @param {string} options.token - JWT token for authentication (Phase 4+)
- * @param {boolean} options.localOnly - If true, skip server connection (for testing/offline)
- * @param {() => void} [options.onStaleDocument] - Called after the server closed the
- *   connection with STALE_DOCUMENT. The caller must discard this hook instance's Y.Doc
- *   (remount the owning component) so the room is re-synced into a fresh document.
- *   Without a handler the page reloads, which achieves the same.
- * @returns {Object} Provider state and controls
- */
 export function useYjsProvider({
   teamSlug = 'default',
   token = null,
   localOnly = false,
-  onStaleDocument = null,
 } = {}) {
-  // State
+  const [session, dispatchSession] = useReducer(
+    collaborationSessionReducer,
+    undefined,
+    createCollaborationSession,
+  );
+  const [document, setDocument] = useState(() => new Y.Doc());
+  const [provider, setProvider] = useState(null);
   const [connectionState, setConnectionState] = useState(ConnectionState.DISCONNECTED);
   const [startupState, setStartupState] = useState(StartupState.CHECKING);
   const [loadState, setLoadState] = useState(null);
@@ -216,397 +172,450 @@ export function useYjsProvider({
   const [error, setError] = useState(null);
   const [connectionAttempt, setConnectionAttempt] = useState(0);
 
-  // Refs to keep stable references
-  const ydocRef = useRef(null);
+  const documentRef = useRef(document);
+  const generationRef = useRef(null);
   const providerRef = useRef(null);
-  const providersRef = useRef(new Set());
-  const loadStateRef = useRef(null);
-  const hasCompletedStartupRef = useRef(false);
-  const onStaleDocumentRef = useRef(onStaleDocument);
-  // Once per hook instance: the Y.Doc is discarded by handling this, so a second
-  // reset would have nothing left to act on. The owner is expected to remount us
-  // (see the onStaleDocument contract), which gives the next attempt a fresh ref.
-  const staleDocumentHandledRef = useRef(false);
-  onStaleDocumentRef.current = onStaleDocument;
+  const hasEverSyncedRef = useRef(false);
+  const attemptIdentityRef = useRef(0);
+  const retryCountRef = useRef(0);
+  const retryTimerRef = useRef(null);
+  const syncedRef = useRef(false);
+  const latestSessionRef = useRef(session);
+  const confirmationRequestRef = useRef(null);
+  const confirmationContextRef = useRef(null);
+  const confirmationInFlightRef = useRef(false);
+  const confirmationPendingRef = useRef(false);
+  const confirmationTimerRef = useRef(null);
+  const confirmationAttemptRef = useRef(0);
+  const confirmationRetryCountRef = useRef(0);
+  const confirmationAbortRef = useRef(null);
+  const documentVersionRef = useRef(0);
+  latestSessionRef.current = session;
 
-  // Create or get the Y.Doc (stable across re-renders)
-  const getYdoc = useCallback(() => {
-    if (!ydocRef.current) {
-      ydocRef.current = new Y.Doc();
-
-      // Expose on window for debugging (same as ydoc.js did in Phase 0)
-      if (typeof window !== 'undefined') {
-        window.ydoc = ydocRef.current;
-        window.Y = Y;
-        window.yjsProvider = providerRef.current || null;
-      }
-    }
-    return ydocRef.current;
-  }, []);
-
-  const destroyProvider = useCallback((provider) => {
-    if (!provider) return;
-    provider.destroy();
-    providersRef.current.delete(provider);
-    if (providerRef.current === provider) {
-      providerRef.current = null;
-    }
-    if (typeof window !== 'undefined' && window.yjsProvider === provider) {
-      window.yjsProvider = null;
-    }
-  }, []);
-
-  const destroyAllProviders = useCallback((except = null) => {
-    for (const provider of [...providersRef.current]) {
-      if (provider !== except) {
-        destroyProvider(provider);
-      }
-    }
-  }, [destroyProvider]);
-
-  useEffect(() => () => {
-    destroyAllProviders();
-  }, [destroyAllProviders]);
-
-  // The server refused our Y.Doc (see isStaleDocumentClose). Every provider of
-  // this hook shares that document, so tear them all down before the provider's
-  // automatic retry can push the same stale state again, then hand over to the
-  // owner to remount with a fresh document.
-  const handleStaleDocument = useCallback((roomName, event) => {
-    if (staleDocumentHandledRef.current) return;
-    staleDocumentHandledRef.current = true;
-
-    console.warn(
-      `[YjsProvider] Server reset ${roomName}: this document no longer matches the room `
-      + `(${event?.code ?? 'no code'} ${event?.reason ?? ''}). Reloading it into a fresh Y.Doc.`,
-    );
-    destroyAllProviders();
-    setConnectionState(ConnectionState.DISCONNECTED);
-
-    if (typeof onStaleDocumentRef.current === 'function') {
-      onStaleDocumentRef.current();
-    } else if (typeof window !== 'undefined') {
-      window.location.reload();
-    }
-  }, [destroyAllProviders]);
-
-  // Connect to Hocuspocus server
   useEffect(() => {
-    let isCancelled = false;
+    if (typeof window === 'undefined') return;
+    Object.defineProperty(window, 'ydoc', {
+      configurable: true,
+      get: () => documentRef.current,
+    });
+  }, []);
 
-    // Skip if local-only mode
-    if (localOnly) {
-      getYdoc(); // Still create the Y.Doc for local use
-      setLoadState('local-only');
-      setStartupState(StartupState.READY);
-      setConnectionState(ConnectionState.SYNCED);
-      return;
+  const replaceDocument = useCallback((nextGeneration) => {
+    const selected = selectDocumentForGeneration({
+      currentDocument: documentRef.current,
+      currentGeneration: generationRef.current,
+      nextGeneration,
+      createDocument: () => new Y.Doc(),
+    });
+    generationRef.current = nextGeneration;
+    if (!selected.reused) {
+      documentVersionRef.current = 0;
+      documentRef.current = selected.document;
+      setDocument(selected.document);
     }
+    return selected;
+  }, []);
 
-    const ydoc = getYdoc();
-    const roomName = `kb-${teamSlug}`;
-    const logDocState = (label) => {
-      const { entitiesMap, entityIdsArray, edgesMap, wikisMap } = getYjsTypes(ydoc);
-      console.log(`[YjsProvider] ${label}`, {
-        roomName,
-        ydocClientId: ydoc.clientID,
-        entityIdsLength: entityIdsArray.length,
-        entitiesMapSize: entitiesMap.size,
-        edgesMapSize: edgesMap.size,
-        wikisMapSize: wikisMap.size,
-        loadState: loadStateRef.current,
+  const destroyProvider = useCallback((target) => {
+    if (!target) return;
+    target.disconnect();
+    target.destroy();
+    if (providerRef.current === target) {
+      providerRef.current = null;
+      setProvider(null);
+    }
+  }, []);
+
+  const scheduleReconnect = useCallback((attemptIdentity) => {
+    if (retryTimerRef.current !== null || retryCountRef.current >= MAX_APPLICATION_RETRIES) return;
+    const delay = retryDelayMs(retryCountRef.current);
+    retryCountRef.current += 1;
+    retryTimerRef.current = window.setTimeout(() => {
+      retryTimerRef.current = null;
+      if (attemptIdentityRef.current !== attemptIdentity) return;
+      setConnectionAttempt((value) => value + 1);
+    }, delay);
+  }, []);
+
+  const scheduleConfirmation = useCallback((delay = 0) => {
+    confirmationPendingRef.current = true;
+    if (confirmationInFlightRef.current || confirmationTimerRef.current !== null) return;
+    confirmationTimerRef.current = window.setTimeout(() => {
+      confirmationTimerRef.current = null;
+      confirmationPendingRef.current = false;
+      void confirmationRequestRef.current?.();
+    }, delay);
+  }, []);
+
+  const requestConfirmation = useCallback(async () => {
+    const context = confirmationContextRef.current;
+    if (!context || confirmationInFlightRef.current || !syncedRef.current) return;
+    if (
+      attemptIdentityRef.current !== context.attemptIdentity
+      || generationRef.current !== context.generation
+      || documentRef.current !== context.document
+    ) return;
+
+    confirmationInFlightRef.current = true;
+    const confirmationAttemptId = confirmationAttemptRef.current + 1;
+    confirmationAttemptRef.current = confirmationAttemptId;
+    const requestedDocumentVersion = documentVersionRef.current;
+    const expectedStateVector = bytesToBase64(Y.encodeStateVector(context.document));
+    const controller = new AbortController();
+    confirmationAbortRef.current = controller;
+    dispatchSession({ type: 'confirmation_started', attemptId: confirmationAttemptId });
+    const isCurrent = () => (
+      !controller.signal.aborted
+      && attemptIdentityRef.current === context.attemptIdentity
+      && generationRef.current === context.generation
+      && documentRef.current === context.document
+    );
+
+    try {
+      const response = await fetch(
+        `${HOCUSPOCUS_STATUS_URL}/confirm-persistence/${encodeURIComponent(`kb-${teamSlug}`)}`,
+        {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            expected_room_generation: context.generation,
+            expected_state_vector: expectedStateVector,
+          }),
+        },
+      );
+      const payload = await response.json().catch(() => ({}));
+      if (payload?.errorCode) {
+        const requestError = new Error(payload.errorCode);
+        requestError.code = payload.errorCode;
+        throw requestError;
+      }
+      if (!response.ok) {
+        const requestError = new Error(payload?.errorCode || `HTTP_${response.status}`);
+        requestError.code = payload?.errorCode || `HTTP_${response.status}`;
+        throw requestError;
+      }
+      if (!isCurrent() || typeof payload.confirmed_state_vector !== 'string') return;
+
+      const currentStateVector = bytesToBase64(Y.encodeStateVector(context.document));
+      const coversCurrent = encodedStateVectorCovers(
+        payload.confirmed_state_vector,
+        currentStateVector,
+      );
+      const confirmedDocumentVersion = coversCurrent
+        ? documentVersionRef.current
+        : requestedDocumentVersion;
+      dispatchSession({
+        type: 'confirmation_succeeded',
+        attemptId: confirmationAttemptId,
+        generation: context.generation,
+        confirmedDocumentVersion,
+        persistedAt: payload.persisted_at,
       });
+      confirmationRetryCountRef.current = 0;
+      if (!coversCurrent) confirmationPendingRef.current = true;
+    } catch (requestError) {
+      if (!isCurrent() || requestError?.name === 'AbortError') return;
+      dispatchSession({ type: 'confirmation_failed', attemptId: confirmationAttemptId });
+      if (confirmationRetryCountRef.current < MAX_APPLICATION_RETRIES) {
+        confirmationPendingRef.current = true;
+        confirmationRetryCountRef.current += 1;
+      }
+    } finally {
+      if (confirmationAbortRef.current === controller) confirmationAbortRef.current = null;
+      confirmationInFlightRef.current = false;
+      if (confirmationPendingRef.current && isCurrent() && syncedRef.current) {
+        scheduleConfirmation(Math.max(
+          CONFIRMATION_MIN_RETRY_MS,
+          retryDelayMs(confirmationRetryCountRef.current),
+        ));
+      }
+    }
+  }, [scheduleConfirmation, teamSlug, token]);
+  confirmationRequestRef.current = requestConfirmation;
+
+  useEffect(() => {
+    if (session.editBlockAt === null || session.editing === 'blocked') return undefined;
+    const delay = Math.max(0, session.editBlockAt - Date.now());
+    const timer = window.setTimeout(() => {
+      dispatchSession({ type: 'deadline', now: Date.now() });
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [session.editBlockAt, session.editing]);
+
+  useEffect(() => {
+    const onDocumentUpdate = () => {
+      documentVersionRef.current += 1;
+      dispatchSession({ type: 'local_mutation' });
+      if (syncedRef.current) scheduleConfirmation(CONFIRMATION_MIN_RETRY_MS);
+    };
+    document.on('update', onDocumentUpdate);
+    return () => document.off('update', onDocumentUpdate);
+  }, [document, scheduleConfirmation]);
+
+  useEffect(() => {
+    const abortController = new AbortController();
+    const attemptIdentity = attemptIdentityRef.current + 1;
+    attemptIdentityRef.current = attemptIdentity;
+    let ownedProvider = null;
+    let cancelled = false;
+    let ownedGeneration = null;
+    let lossHandled = false;
+    const roomName = `kb-${teamSlug}`;
+
+    const isCurrent = (targetProvider = ownedProvider, targetDocument = documentRef.current) => (
+      !cancelled
+      && providerRef.current === targetProvider
+      && isCurrentCollaborationAttempt(
+        {
+          attemptId: attemptIdentityRef.current,
+          knowledgebase: teamSlug,
+          generation: generationRef.current,
+          document: documentRef.current,
+        },
+        {
+          attemptId: attemptIdentity,
+          knowledgebase: teamSlug,
+          generation: ownedGeneration,
+          document: targetDocument,
+        },
+      )
+    );
+
+    const connectionLost = (event) => {
+      if (!isCurrent() || lossHandled) return;
+      lossHandled = true;
+      ownedProvider?.disconnect();
+      confirmationAbortRef.current?.abort();
+      syncedRef.current = false;
+      setConnectionState(ConnectionState.DISCONNECTED);
+      dispatchSession({
+        type: 'disconnected',
+        now: Date.now(),
+        graceMs: OFFLINE_EDIT_GRACE_MS,
+      });
+      if (!hasEverSyncedRef.current) {
+        setError(mapCloseReasonToStartupError(event?.reason));
+      }
+      scheduleReconnect(attemptIdentity);
     };
 
-    hasCompletedStartupRef.current = false;
-    loadStateRef.current = null;
-    setUsers([]);
-    setError(null);
-    setLoadState(null);
-    setStartupState(StartupState.CHECKING);
-    setConnectionState(ConnectionState.CONNECTING);
-
-    const startProvider = async () => {
-      // Fail fast on a token that can never authenticate. The startup-status
-      // probe is TypeDB-backed and the WebSocket handshake is a second
-      // round-trip, so skipping both for a known-bad token re-shows the auth
-      // dialog immediately instead of after the full reject cycle.
+    const start = async () => {
+      if (localOnly) {
+        setLoadState('local-only');
+        setStartupState(StartupState.READY);
+        setConnectionState(ConnectionState.SYNCED);
+        dispatchSession({ type: 'synced' });
+        return;
+      }
       if (token && !isTokenStructurallyValid(token)) {
-        if (isCancelled) return;
-        console.warn(`[YjsProvider] Stored token is invalid; skipping startup probe for ${roomName}`);
-        destroyAllProviders();
         setError(createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, 'INVALID_TOKEN'));
         setStartupState(StartupState.ERROR);
-        setConnectionState(ConnectionState.DISCONNECTED);
         return;
       }
 
-      console.log(`[YjsProvider] Checking startup state for ${roomName}`);
-      logDocState('before startup check');
+      syncedRef.current = false;
+      dispatchSession({ type: 'preflight_started' });
+      if (!hasEverSyncedRef.current) setStartupState(StartupState.CHECKING);
+      setConnectionState(ConnectionState.CONNECTING);
+      setError(null);
 
       let startupStatus;
       try {
-        startupStatus = await fetchStartupStatus(roomName, token);
-      } catch (startupError) {
-        if (isCancelled) return;
-
-        console.error(`[YjsProvider] Startup check failed for ${roomName}`, startupError.reason || startupError.kind);
-        destroyAllProviders();
-        setError(startupError);
-        setStartupState(StartupState.ERROR);
+        startupStatus = await fetchStartupStatus(roomName, token, abortController.signal);
+      } catch {
+        if (cancelled) return;
+        if (!hasEverSyncedRef.current) setStartupState(StartupState.ERROR);
         setConnectionState(ConnectionState.DISCONNECTED);
+        dispatchSession({
+          type: 'disconnected',
+          now: Date.now(),
+          graceMs: OFFLINE_EDIT_GRACE_MS,
+        });
+        scheduleReconnect(attemptIdentity);
         return;
       }
+      if (cancelled) return;
 
-      if (isCancelled) return;
-
-      loadStateRef.current = startupStatus.loadState || null;
-      setLoadState(startupStatus.loadState || null);
-      setStartupState(StartupState.CONNECTING);
-
-      console.log('[YjsProvider] startup status resolved', {
-        roomName,
-        ydocClientId: ydoc.clientID,
-        loadState: startupStatus.loadState || null,
-      });
-
-      console.log(`[YjsProvider] Connecting to ${HOCUSPOCUS_URL} room: ${roomName}`);
-      logDocState('before provider creation');
-
-      if (typeof window !== 'undefined' && !window.__yjsProviderLifecycleCounts) {
-        window.__yjsProviderLifecycleCounts = { connect: 0, disconnect: 0, close: 0 };
+      const previousGeneration = generationRef.current;
+      const hadUnconfirmedChanges = previousGeneration !== null
+        && latestSessionRef.current.persistence !== CollaborationPersistence.CONFIRMED;
+      const selection = replaceDocument(startupStatus.room_generation);
+      ownedGeneration = startupStatus.room_generation;
+      if (!selection.reused && previousGeneration !== null) {
+        dispatchSession({
+          type: 'generation_changed',
+          generation: startupStatus.room_generation,
+          hadUnconfirmedChanges,
+        });
+      } else {
+        dispatchSession({
+          type: 'preflight_succeeded',
+          generation: startupStatus.room_generation,
+        });
       }
 
-      const provider = new HocuspocusProvider({
-        url: HOCUSPOCUS_URL,
+      const selectedDocument = selection.document;
+      setLoadState(startupStatus.loadState || null);
+      if (!hasEverSyncedRef.current || !selection.reused) {
+        setStartupState(StartupState.CONNECTING);
+      }
+      destroyProvider(providerRef.current);
+
+      const generatedUrl = providerUrlForGeneration(
+        HOCUSPOCUS_URL,
+        startupStatus.room_generation,
+      );
+      ownedProvider = new HocuspocusProvider({
+        url: generatedUrl,
         name: roomName,
-        document: ydoc,
-        // Pass token for Phase 4+ authentication
+        document: selectedDocument,
         token: token || undefined,
-
-        // Connection callbacks
-
+        autoConnect: false,
+        sessionAwareness: false,
+        flushDelay: false,
         onConnect: () => {
-          if (typeof window !== 'undefined') {
-            window.__yjsProviderLifecycleCounts.connect += 1;
-          }
-          if (isCancelled) return;
-          console.log(`[YjsProvider] Connected to ${roomName}`);
-          logDocState('onConnect');
+          if (!isCurrent(ownedProvider, selectedDocument)) return;
           setConnectionState(ConnectionState.CONNECTED);
+          dispatchSession({ type: 'connected' });
           setError(null);
         },
-
         onSynced: ({ state }) => {
-          if (!state || isCancelled) {
-            return;
-          }
-
-          const nextStartupState =
-            loadStateRef.current === 'missing'
-              ? StartupState.SEEDED
-              : StartupState.READY;
-
-          console.log(`[YjsProvider] Synced with ${roomName}`);
-          logDocState('onSynced');
-          console.log('[YjsProvider] layout readiness boundary', {
-            roomName,
-            ydocClientId: ydoc.clientID,
-            loadState: loadStateRef.current,
-            nextStartupState,
-            shouldAutoSeedLayout: loadStateRef.current === 'missing',
-          });
-          // Keep the previous team-authenticated provider connected until the
-          // replacement has synced. This prevents the shared room from being
-          // unloaded between two tokens for the same knowledgebase.
-          destroyAllProviders(provider);
-          hasCompletedStartupRef.current = true;
+          if (!state || !isCurrent(ownedProvider, selectedDocument)) return;
+          syncedRef.current = true;
+          hasEverSyncedRef.current = true;
+          retryCountRef.current = 0;
           setConnectionState(ConnectionState.SYNCED);
-          setStartupState(nextStartupState);
+          setStartupState(
+            startupStatus.loadState === 'missing' ? StartupState.SEEDED : StartupState.READY,
+          );
+          dispatchSession({ type: 'synced' });
           setError(null);
+          confirmationContextRef.current = {
+            attemptIdentity,
+            generation: startupStatus.room_generation,
+            document: selectedDocument,
+          };
+          scheduleConfirmation(0);
         },
-
-        onDisconnect: ({ event }) => {
-          if (typeof window !== 'undefined') {
-            window.__yjsProviderLifecycleCounts.disconnect += 1;
-          }
-          if (isCancelled) return;
-          if (isStaleDocumentClose(event)) {
-            handleStaleDocument(roomName, event);
-            return;
-          }
-
-          console.log(`[YjsProvider] Disconnected from ${roomName}`, event?.reason);
-          logDocState('onDisconnect');
-          setConnectionState(ConnectionState.DISCONNECTED);
-
-          if (!hasCompletedStartupRef.current) {
-            const startupError = mapCloseReasonToStartupError(event?.reason);
-            setError(startupError);
-            setStartupState(StartupState.ERROR);
-          }
-        },
-
-        onClose: ({ event }) => {
-          if (typeof window !== 'undefined') {
-            window.__yjsProviderLifecycleCounts.close += 1;
-          }
-          // Same order as onDisconnect: a close that arrives after this effect
-          // was torn down belongs to a provider nobody owns any more, and acting
-          // on it would charge a reset to the room that replaced us.
-          if (isCancelled) return;
-          if (isStaleDocumentClose(event)) {
-            handleStaleDocument(roomName, event);
-            return;
-          }
-
-          console.log(`[YjsProvider] Connection closed:`, event?.reason);
-          logDocState('onClose');
-          setConnectionState(ConnectionState.DISCONNECTED);
-
-          if (!hasCompletedStartupRef.current) {
-            const startupError = mapCloseReasonToStartupError(event?.reason);
-            setError(startupError);
-            setStartupState(StartupState.ERROR);
-          }
-        },
-
-        onAwarenessUpdate: ({ states }) => {
-          if (isCancelled) return;
-
-          // Transform awareness states to user objects
-          const userList = Array.from(states.entries())
-            .map(([clientId, state]) => ({
-              clientId,
-              ...state.user,
-            }))
-            .filter((user) => user.name); // Only users with names set
-          setUsers(userList);
-        },
-
+        onDisconnect: ({ event }) => connectionLost(event),
+        onClose: ({ event }) => connectionLost(event),
         onAuthenticationFailed: ({ reason }) => {
-          if (isCancelled) return;
-
-          console.error(`[YjsProvider] Authentication failed:`, reason);
-          destroyAllProviders();
+          if (!isCurrent(ownedProvider, selectedDocument)) return;
+          if (reason === 'ROOM_GENERATION_CHANGED') {
+            connectionLost({ reason });
+            return;
+          }
+          lossHandled = true;
+          ownedProvider.disconnect();
+          confirmationAbortRef.current?.abort();
           setError(createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, reason));
           setStartupState(StartupState.ERROR);
           setConnectionState(ConnectionState.DISCONNECTED);
         },
-
-        // Keep v3-compatible room routing and immediate delivery during rollout.
-        sessionAwareness: false,
-        flushDelay: false,
+        onAwarenessUpdate: ({ states }) => {
+          if (!isCurrent(ownedProvider, selectedDocument)) return;
+          const entries = states instanceof Map
+            ? [...states.entries()]
+            : (states ?? []).map((state) => [state.clientId, state]);
+          setUsers(entries
+            .map(([clientId, state]) => ({ clientId, ...state.user }))
+            .filter((user) => user.name));
+        },
       });
-      providersRef.current.add(provider);
-
-      providerRef.current = provider;
-
-      if (typeof window !== 'undefined') {
-        window.yjsProvider = provider;
-      }
+      providerRef.current = ownedProvider;
+      setProvider(ownedProvider);
+      exposeDebugState(
+        ownedProvider,
+        { ...latestSessionRef.current, roomGeneration: startupStatus.room_generation },
+        StartupState.CONNECTING,
+        startupStatus.loadState || null,
+        null,
+      );
+      await ownedProvider.connect();
     };
 
-    startProvider();
-
-    // A token change keeps the old connection alive until the replacement
-    // reaches onSynced. Component unmount cleanup still destroys every provider.
+    void start();
     return () => {
-      isCancelled = true;
+      cancelled = true;
+      abortController.abort();
+      if (confirmationContextRef.current?.attemptIdentity === attemptIdentity) {
+        confirmationAbortRef.current?.abort();
+        confirmationContextRef.current = null;
+      }
+      if (ownedProvider) destroyProvider(ownedProvider);
     };
   }, [
+    connectionAttempt,
+    destroyProvider,
+    localOnly,
+    replaceDocument,
+    scheduleReconnect,
+    scheduleConfirmation,
     teamSlug,
     token,
-    localOnly,
-    getYdoc,
-    connectionAttempt,
-    destroyAllProviders,
-    handleStaleDocument,
   ]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      window.yjsStartup = {
-        startupState,
-        loadState,
-        errorKind: error?.kind ?? null,
-      };
-    }
-  }, [startupState, loadState, error]);
+    if (document !== documentRef.current) return;
+    if (provider !== null && provider !== providerRef.current) return;
+    exposeDebugState(providerRef.current, session, startupState, loadState, error);
+  }, [document, error, loadState, provider, session, startupState]);
 
-  // Set local user awareness (name, color, etc.)
-  const setLocalUser = useCallback((userData) => {
-    const provider = providerRef.current;
-    if (provider?.awareness) {
-      provider.awareness.setLocalStateField('user', userData);
-    }
+  useEffect(() => () => {
+    if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current);
+    if (confirmationTimerRef.current !== null) window.clearTimeout(confirmationTimerRef.current);
+    confirmationAbortRef.current?.abort();
   }, []);
 
-  // Force reconnection
-  const reconnect = useCallback(() => {
-    const provider = providerRef.current;
-    const ydoc = getYdoc();
-    const { entitiesMap, entityIdsArray, edgesMap, wikisMap } = getYjsTypes(ydoc);
-    console.log('[YjsProvider] reconnect() called', {
-      ydocClientId: ydoc.clientID,
-      entityIdsLength: entityIdsArray.length,
-      entitiesMapSize: entitiesMap.size,
-      edgesMapSize: edgesMap.size,
-      wikisMapSize: wikisMap.size,
-    });
-    destroyProvider(provider);
-    setError(null);
-    setUsers([]);
-    setConnectionAttempt((attempt) => attempt + 1);
-  }, [destroyProvider, getYdoc]);
+  const setLocalUser = useCallback((userData) => {
+    providerRef.current?.awareness?.setLocalStateField('user', userData);
+  }, []);
 
-  // Disconnect
-  const disconnect = useCallback(() => {
-    const provider = providerRef.current;
-    if (provider) {
-      provider.disconnect();
-      setConnectionState(ConnectionState.DISCONNECTED);
+  const reconnect = useCallback(() => {
+    retryCountRef.current = 0;
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
     }
+    setConnectionAttempt((value) => value + 1);
+  }, []);
+
+  const disconnect = useCallback(() => {
+    providerRef.current?.disconnect();
+    setConnectionState(ConnectionState.DISCONNECTED);
   }, []);
 
   return {
-    // The Y.Doc (always available, even if not connected)
-    ydoc: getYdoc(),
-
-    // The provider (may be null if local-only or not yet created)
-    provider: providerRef.current,
-
-    // Connection state
+    ydoc: document,
+    provider,
     connectionState,
-    isConnected: connectionState === ConnectionState.CONNECTED || connectionState === ConnectionState.SYNCED,
+    isConnected: connectionState === ConnectionState.CONNECTED
+      || connectionState === ConnectionState.SYNCED,
     isSynced: connectionState === ConnectionState.SYNCED,
     isConnecting: connectionState === ConnectionState.CONNECTING,
     startupState,
     loadState,
     errorKind: error?.kind ?? null,
     isReady: startupState === StartupState.READY || startupState === StartupState.SEEDED,
-
-    // Connected users
     users,
-
-    // Error state
     error,
-
-    // Controls
     setLocalUser,
     reconnect,
     disconnect,
-
-    // Expose URL for debugging
     serverUrl: HOCUSPOCUS_URL,
     statusUrl: HOCUSPOCUS_STATUS_URL,
+    collaborationSession: session,
+    roomGeneration: session.roomGeneration,
+    editingState: session.editing,
+    persistenceState: session.persistence,
+    editBlockAt: session.editBlockAt,
   };
 }
 
-/**
- * Get Y.js shared types from a Y.Doc.
- * Matches the structure from ydoc.js in Phase 0.
- */
 export function getYjsTypes(ydoc) {
   return {
     entitiesMap: ydoc.getMap('entities'),

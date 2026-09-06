@@ -1,9 +1,11 @@
 import * as Y from 'yjs';
 
+
 import {
   createDocumentSnapshotPersister,
   getKnowledgebaseSlug,
 } from './extensions/typedb-sync.js';
+import { createStableSnapshotOperation } from './stable-snapshot.js';
 
 const CONTROL_HEADERS = {
   'access-control-allow-origin': '*',
@@ -82,63 +84,59 @@ async function evictDocument(documents, documentName, document) {
   }
 }
 
-function encodeStateVector(document) {
-  return Buffer.from(Y.encodeStateVector(document)).toString('base64');
-}
 
-function stateVectorCovers(currentBase64, expectedBase64) {
-  try {
-    const current = Y.decodeStateVector(Buffer.from(currentBase64, 'base64'));
-    const expected = Y.decodeStateVector(Buffer.from(expectedBase64, 'base64'));
-    for (const [clientId, expectedClock] of expected) {
-      if ((current.get(clientId) ?? 0) < expectedClock) return false;
-    }
-    return true;
-  } catch {
-    return false;
+async function readJsonBody(request, limitBytes = 16_384) {
+  const declaredLength = Number(request.headers['content-length'] ?? request.headers.get?.('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > limitBytes) {
+    const error = new Error('Request body is too large');
+    error.code = 'INVALID_REQUEST';
+    throw error;
   }
-}
-
-function dirtyWikiVersionSignature(document) {
-  return JSON.stringify([...document.__dirtyWikiRootVersions ?? []].sort(([left], [right]) =>
-    String(left).localeCompare(String(right))));
-}
-
-function notSyncedError(message) {
-  const error = new Error(message);
-  error.code = 'DOCUMENT_NOT_SYNCED';
-  return error;
-}
-
-async function beforeDeadline(promise, deadline, timeoutError) {
-  const remainingMs = deadline - Date.now();
-  if (remainingMs <= 0) throw timeoutError;
-  let timer;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise((_, reject) => { timer = setTimeout(() => reject(timeoutError), remainingMs); }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function readJsonBody(request) {
   const chunks = [];
-  for await (const chunk of request) chunks.push(chunk);
+  let receivedBytes = 0;
+  for await (const chunk of request) {
+    receivedBytes += chunk.length;
+    if (receivedBytes > limitBytes) {
+      const error = new Error('Request body is too large');
+      error.code = 'INVALID_REQUEST';
+      throw error;
+    }
+    chunks.push(chunk);
+  }
   if (chunks.length === 0) return {};
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-async function enqueueSnapshot(documentName, document, persistDocumentSnapshot) {
-  const previousStore = document.__storePromise ?? Promise.resolve();
-  const currentStore = previousStore.catch(() => undefined).then(
-    () => persistDocumentSnapshot(documentName, document),
-  );
-  document.__storePromise = currentStore;
-  return await currentStore;
+function decodeExpectedStateVector(value, limitBytes) {
+  if (typeof value !== 'string' || value.length === 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) {
+    throw new Error('Invalid state vector');
+  }
+  const decoded = Buffer.from(value, 'base64');
+  const normalizedInput = value.replace(/=+$/, '');
+  const normalizedDecoded = decoded.toString('base64').replace(/=+$/, '');
+  if (decoded.length > limitBytes || normalizedDecoded !== normalizedInput) {
+    throw new Error('Invalid state vector');
+  }
+  Y.decodeStateVector(decoded);
+  return value;
 }
+
+function confirmationError(response, error) {
+  switch (error?.code) {
+    case 'ROOM_GENERATION_CHANGED':
+      writeJson(response, 409, { errorCode: 'ROOM_GENERATION_CHANGED' });
+      break;
+    case 'STATE_VECTOR_UNCOVERED':
+      writeJson(response, 409, { errorCode: 'STATE_VECTOR_UNCOVERED' });
+      break;
+    case 'TIMEOUT':
+      writeJson(response, 504, { errorCode: 'TIMEOUT' });
+      break;
+    default:
+      writeJson(response, 500, { errorCode: 'PERSISTENCE_FAILED' });
+  }
+}
+
 
 export function createControlRequestHandler({
   documents,
@@ -150,6 +148,13 @@ export function createControlRequestHandler({
   persistDocumentSnapshot,
   flushDeadlineMs = 30_000,
   waitForStoreQuiescence = async () => {},
+  openRoom = null,
+  evictRoom = null,
+  roomRecords = null,
+  confirmationDeadlineMs = 30_000,
+  confirmationMinIntervalMs = 1_000,
+  confirmationBodyLimitBytes = 16_384,
+  confirmationStateVectorLimitBytes = 8_192,
 }) {
   if (!documents || typeof documents.get !== 'function') {
     throw new Error('documents map is required');
@@ -165,6 +170,16 @@ export function createControlRequestHandler({
   }
   const persistSnapshot = persistDocumentSnapshot
     ?? createDocumentSnapshotPersister({ backendClient });
+  const persistFlushSnapshot = createStableSnapshotOperation({
+    persistDocumentSnapshot: persistSnapshot,
+    waitForStoreQuiescence,
+    deadlineMs: flushDeadlineMs,
+  });
+  const persistConfirmationSnapshot = createStableSnapshotOperation({
+    persistDocumentSnapshot: persistSnapshot,
+    waitForStoreQuiescence,
+    deadlineMs: confirmationDeadlineMs,
+  });
 
   return async function controlRequestHandler(request, response) {
     if (request.method === 'OPTIONS') {
@@ -205,8 +220,9 @@ export function createControlRequestHandler({
         return;
       }
 
+      let auth;
       try {
-        await verifyToken(bearerToken(request), documentName);
+        auth = await verifyToken(bearerToken(request), documentName);
       } catch {
         writeJson(response, 401, {
           status: 'error',
@@ -217,17 +233,30 @@ export function createControlRequestHandler({
       }
 
       try {
-        const backendStatus = await backendClient.inspectStartup(kbSlug);
-        writeJson(response, 200, {
-          status: 'ok',
-          documentName,
-          loadState: backendStatus?.has_graph_data ? 'loaded' : 'missing',
-        });
-      } catch {
+        if (typeof openRoom === 'function') {
+          const room = await openRoom(documentName, auth);
+          writeJson(response, 200, {
+            status: 'ok',
+            documentName,
+            loadState: room.loadState,
+            room_generation: room.generation,
+          });
+        } else {
+          const backendStatus = await backendClient.inspectStartup(kbSlug);
+          writeJson(response, 200, {
+            status: 'ok',
+            documentName,
+            loadState: backendStatus?.has_graph_data ? 'loaded' : 'missing',
+          });
+        }
+      } catch (error) {
+        const errorCode = error?.code === 'GRAPH_LOAD_FAILED'
+          ? 'GRAPH_LOAD_FAILED'
+          : 'STARTUP_STATUS_UNAVAILABLE';
         writeJson(response, 503, {
           status: 'error',
           documentName,
-          errorCode: 'STRUCTURED_SYNC_UNAVAILABLE',
+          errorCode,
         });
       }
       return;
@@ -268,46 +297,126 @@ export function createControlRequestHandler({
         return;
       }
 
-      const deadline = Date.now() + flushDeadlineMs;
-      const timeoutError = notSyncedError(`Document ${documentName} did not reach a stable durable snapshot`);
       try {
-        while (true) {
-          await beforeDeadline(waitForStoreQuiescence(documentName), deadline, timeoutError);
-          const beforeVector = encodeStateVector(document);
-          if (expectedStateVector && !stateVectorCovers(beforeVector, expectedStateVector)) {
-            await beforeDeadline(
-              new Promise((resolve) => setTimeout(resolve, 25)),
-              deadline,
-              timeoutError,
-            );
-            continue;
-          }
-          const beforeDirtyWikis = dirtyWikiVersionSignature(document);
-          const persisted = await beforeDeadline(
-            enqueueSnapshot(documentName, document, persistSnapshot),
-            deadline,
-            timeoutError,
-          );
-          await beforeDeadline(waitForStoreQuiescence(documentName), deadline, timeoutError);
-          const finalStateVector = encodeStateVector(document);
-          const finalDirtyWikis = dirtyWikiVersionSignature(document);
-          if (beforeVector === finalStateVector && beforeDirtyWikis === finalDirtyWikis) {
-            writeJson(response, 200, {
-              status: 'ok',
-              entities: persisted.entities,
-              arrows: persisted.arrows,
-              wikis: persisted.wikis,
-              state_vector: finalStateVector,
-            });
-            return;
-          }
-        }
+        const persisted = await persistFlushSnapshot({
+          documentName,
+          document,
+          expectedStateVector,
+          uncoveredCode: 'DOCUMENT_NOT_SYNCED',
+        });
+        writeJson(response, 200, {
+          status: 'ok',
+          entities: persisted.entities,
+          arrows: persisted.arrows,
+          wikis: persisted.wikis,
+          state_vector: persisted.state_vector,
+        });
       } catch (error) {
-        if (error?.code === 'DOCUMENT_NOT_SYNCED') {
-          writeJson(response, 409, { errorCode: 'DOCUMENT_NOT_SYNCED', error: error.message });
+        if (error?.code === 'DOCUMENT_NOT_SYNCED' || error?.code === 'TIMEOUT') {
+          writeJson(response, 409, {
+            errorCode: 'DOCUMENT_NOT_SYNCED',
+            error: `Document ${documentName} did not reach a stable durable snapshot`,
+          });
         } else {
           writeJson(response, 500, { error: error?.message ?? String(error) });
         }
+      }
+      return;
+    }
+
+    const confirmationMatch = flushUrl.pathname.match(/^\/confirm-persistence\/([^/]+)$/);
+    if (confirmationMatch && request.method === 'POST') {
+      const documentName = decodeURIComponent(confirmationMatch[1]);
+      let kbSlug;
+      try {
+        kbSlug = getKnowledgebaseSlug(documentName);
+      } catch {
+        writeJson(response, 404, { errorCode: 'MISSING_DOCUMENT' });
+        return;
+      }
+
+      let auth;
+      try {
+        auth = await verifyToken(bearerToken(request), documentName);
+        if (auth?.kb_slug !== kbSlug) throw new Error('Knowledgebase mismatch');
+      } catch {
+        writeJson(response, 401, { errorCode: 'AUTHENTICATION_FAILED' });
+        return;
+      }
+
+      let payload;
+      try {
+        payload = await readJsonBody(request, confirmationBodyLimitBytes);
+        if (!/^[A-Za-z0-9_-]{32}$/.test(payload.expected_room_generation ?? '')) {
+          throw new Error('Invalid room generation');
+        }
+        decodeExpectedStateVector(
+          payload.expected_state_vector,
+          confirmationStateVectorLimitBytes,
+        );
+      } catch {
+        writeJson(response, 400, { errorCode: 'INVALID_REQUEST' });
+        return;
+      }
+
+      const record = roomRecords?.get(documentName);
+      const loadedDocument = documents.get(documentName);
+      if (!record || !loadedDocument) {
+        writeJson(response, 404, { errorCode: 'MISSING_DOCUMENT' });
+        return;
+      }
+      if (
+        record.generation !== payload.expected_room_generation
+        || record.document !== loadedDocument
+        || record.state === 'evicting'
+      ) {
+        writeJson(response, 409, { errorCode: 'ROOM_GENERATION_CHANGED' });
+        return;
+      }
+
+      const startedAt = Date.now();
+      if (
+        record.confirmationInFlight
+        || (record.lastConfirmationStartedAt !== null
+          && startedAt - record.lastConfirmationStartedAt < confirmationMinIntervalMs)
+      ) {
+        writeJson(response, 200, { status: 'error', errorCode: 'RATE_LIMITED' });
+        return;
+      }
+
+      record.confirmationInFlight = true;
+      record.lastConfirmationStartedAt = startedAt;
+      record.protectedOperations = (record.protectedOperations ?? 0) + 1;
+      const assertCurrent = () => {
+        if (
+          record.generation !== payload.expected_room_generation
+          || record.document !== loadedDocument
+          || documents.get(documentName) !== loadedDocument
+          || record.state === 'evicting'
+        ) {
+          const error = new Error('Room generation changed');
+          error.code = 'ROOM_GENERATION_CHANGED';
+          throw error;
+        }
+      };
+
+      try {
+        const persisted = await persistConfirmationSnapshot({
+          documentName,
+          document: loadedDocument,
+          expectedStateVector: payload.expected_state_vector,
+          assertCurrent,
+        });
+        writeJson(response, 200, {
+          status: 'ok',
+          confirmed_state_vector: persisted.state_vector,
+          persisted_at: persisted.persisted_at,
+        });
+      } catch (error) {
+        confirmationError(response, error);
+      } finally {
+        record.confirmationInFlight = false;
+        record.protectedOperations = Math.max(0, record.protectedOperations - 1);
       }
       return;
     }
@@ -328,8 +437,12 @@ export function createControlRequestHandler({
 
       try {
         await waitForStoreQuiescence(documentName);
-        document.__discardOnDestroy = true;
-        await evictDocument(documents, documentName, document);
+        if (typeof evictRoom === 'function' && roomRecords?.has(documentName)) {
+          const unloaded = await evictRoom(documentName);
+          if (!unloaded) throw new Error('Room is active');
+        } else {
+          await evictDocument(documents, documentName, document);
+        }
         await waitForStoreQuiescence(documentName);
         writeJson(response, 200, { status: 'ok', unloaded: true, documentName });
       } catch (error) {
@@ -345,12 +458,18 @@ export function createControlRequestHandler({
 
       const loadedDocuments = [...documents.entries()];
       const failures = [];
-      for (const [, document] of loadedDocuments) {
-        document.__discardOnDestroy = true;
-      }
       for (const [documentName, document] of loadedDocuments) {
         try {
-          await evictDocument(documents, documentName, document);
+          if (typeof evictRoom === 'function' && roomRecords?.has(documentName)) {
+            const unloaded = await evictRoom(documentName, {
+              force: true,
+              reason: 'test-reset',
+              skipPersistence: true,
+            });
+            if (!unloaded) throw new Error(`Room ${documentName} is active`);
+          } else {
+            await evictDocument(documents, documentName, document);
+          }
         } catch (error) {
           failures.push(error);
         }

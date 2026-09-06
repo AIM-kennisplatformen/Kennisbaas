@@ -6,9 +6,12 @@ import {
   createTypeDBSyncExtension,
   createStoreTracker,
   fetchKnowledgebaseConceptTemplates,
+  hydrateWikiRoots,
   getKnowledgebaseSlug,
   populateYDocFromGraph,
 } from './extensions/typedb-sync.js';
+import { createRoomRegistry } from './room-registry.js';
+import { createStableSnapshotOperation } from './stable-snapshot.js';
 
 const ALLOWED_DEBUG_HEADERS = new Set([
   'host',
@@ -26,7 +29,6 @@ const DEFAULT_MEMORY_EVENTS = new Set([
   'store:wiki-root:start',
   'store:wiki-root:complete',
   'store:wiki:complete',
-  'stale-merge:detected',
   'seed-check:graph-unavailable',
 ]);
 
@@ -58,6 +60,10 @@ export function createRuntime({
   serverFactory = (options) => new Server(options),
   httpServerFactory = (handler) => http.createServer(handler),
   serviceToken = process.env.HOCUSPOCUS_SERVICE_TOKEN || '',
+  roomIdleTtlMs = process.env.ROOM_IDLE_TTL_MS || 600_000,
+  roomIdleMaxWarmDocuments = process.env.ROOM_IDLE_MAX_WARM_DOCUMENTS,
+  pendingAuthenticationTtlMs,
+  storeSettleTimeoutMs,
 } = {}) {
   if (!backendClient) {
     throw new Error('backendClient is required');
@@ -70,6 +76,7 @@ export function createRuntime({
   const storeTracker = createStoreTracker();
   const documentsNeedingWikiSeed = new Map();
   let memoryDiagnostics = null;
+  let roomRegistry = null;
   const detailedMemoryLogging = process.env.MEMORY_LOG_DETAIL === 'true';
   const logMemorySnapshot = (event, details) => {
     const pendingStores = details?.pending_stores ?? 0;
@@ -110,13 +117,34 @@ export function createRuntime({
     unloadImmediately: true,
     quiet: process.env.NODE_ENV === 'production',
 
-    async onAuthenticate({ token, documentName, connectionConfig }) {
-      const auth = await verifyToken(token, documentName);
+    async onAuthenticate({
+      token,
+      documentName,
+      connectionConfig,
+      requestParameters,
+      socketId,
+    }) {
+      let auth;
+      try {
+        auth = await verifyToken(token, documentName);
+      } catch {
+        const error = new Error('Authentication failed');
+        error.code = 'AUTHENTICATION_FAILED';
+        error.reason = 'AUTHENTICATION_FAILED';
+        throw error;
+      }
+      const generation = requestParameters?.get('roomGeneration');
+      roomRegistry.authenticate(documentName, generation, socketId);
       connectionConfig.readOnly = false;
       return {
         user: { name: auth.username, kbSlug: auth.kb_slug },
         auth,
+        roomGeneration: generation,
       };
+    },
+
+    beforeSync(payload) {
+      roomRegistry.beforeSync(payload);
     },
 
     async onConnect({ requestHeaders }) {
@@ -125,7 +153,17 @@ export function createRuntime({
       }
     },
 
-    async connected({ context, documentName, instance }) {
+    async connected({ context, documentName, instance, socketId, connection }) {
+      const registeredDocument = instance.documents.get(documentName);
+      if (context?.roomGeneration) {
+        await roomRegistry.connected({
+          context,
+          documentName,
+          document: registeredDocument,
+          socketId,
+          connection,
+        });
+      }
       const document = instance.documents.get(documentName);
       const clientsCount = document?.getConnectionsCount?.() ?? 0;
       console.log(
@@ -186,6 +224,7 @@ export function createRuntime({
       }
 
       populateYDocFromGraph(document, seed.entities, seed.edges);
+      await hydrateWikiRoots(document, kbSlug, seed.wikis);
       if (seed.wikis.length > 0) {
         documentsNeedingWikiSeed.set(documentName, schemaName);
       }
@@ -197,7 +236,8 @@ export function createRuntime({
       return document;
     },
 
-    async onDisconnect({ context, documentName, document, clientsCount }) {
+    async onDisconnect({ context, documentName, document, clientsCount, socketId }) {
+      await roomRegistry.disconnected({ documentName, socketId });
       console.log(
         `[DISCONNECT] Client disconnected from: ${documentName}`
         + ` as ${context?.user?.name || 'unknown-user'}`,
@@ -210,6 +250,7 @@ export function createRuntime({
     },
 
     async afterUnloadDocument({ documentName }) {
+      roomRegistry.afterUnload(documentName);
       console.log(`[DESTROY] Document destroyed: ${documentName}`);
       memoryDiagnostics?.snapshot('document:destroyed', { documentName });
     },
@@ -250,6 +291,23 @@ export function createRuntime({
     intervalMs: configuredMemoryInterval,
   });
 
+  const persistStableSnapshot = createStableSnapshotOperation({
+    persistDocumentSnapshot: syncExtension.persistDocumentSnapshot,
+    waitForStoreQuiescence: (documentName) => storeTracker.waitForQuiescence(documentName),
+    deadlineMs: storeSettleTimeoutMs ?? 30_000,
+  });
+  roomRegistry = createRoomRegistry({
+    hocuspocus,
+    persistDocumentSnapshot: (documentName, document) => persistStableSnapshot({
+      documentName,
+      document,
+    }),
+    waitForStoreQuiescence: (documentName) => storeTracker.waitForQuiescence(documentName),
+    idleTtlMs: roomIdleTtlMs,
+    maxWarmDocuments: roomIdleMaxWarmDocuments,
+    pendingAuthenticationTtlMs,
+    storeSettleTimeoutMs,
+  });
   const fetchTemplates = (kbSlug) => fetchKnowledgebaseConceptTemplates(backendClient, kbSlug);
   const controlHandler = createControlRequestHandler({
     documents: hocuspocus.documents,
@@ -260,6 +318,16 @@ export function createRuntime({
     verifyToken,
     fetchTemplates,
     waitForStoreQuiescence: (documentName) => storeTracker.waitForQuiescence(documentName),
+    openRoom: async (documentName, auth) => roomRegistry.openForStartup(documentName, {
+      user: { name: auth.username, kbSlug: auth.kb_slug },
+      auth,
+    }),
+    evictRoom: (documentName, options = {}) => roomRegistry.evict(documentName, {
+      reason: options.reason ?? 'explicit',
+      force: options.force === true,
+      skipPersistence: options.skipPersistence === true,
+    }),
+    roomRecords: roomRegistry.rooms,
   });
   const healthServer = httpServerFactory(controlHandler);
 
@@ -279,6 +347,7 @@ export function createRuntime({
       ready = false;
       memoryDiagnostics.stop();
       memoryDiagnostics.snapshot('runtime:shutdown:start');
+      await roomRegistry.shutdown();
       await server.destroy();
       memoryDiagnostics.snapshot('runtime:shutdown:complete');
       await closeHttpServer(healthServer);

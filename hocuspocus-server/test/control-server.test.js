@@ -28,6 +28,11 @@ async function mountControl(t, overrides = {}) {
     verifyToken,
     fetchTemplates: async () => new Map(),
     waitForStoreQuiescence: overrides.waitForStoreQuiescence,
+    roomRecords: overrides.roomRecords,
+    confirmationDeadlineMs: overrides.confirmationDeadlineMs,
+    confirmationMinIntervalMs: overrides.confirmationMinIntervalMs,
+    confirmationBodyLimitBytes: overrides.confirmationBodyLimitBytes,
+    confirmationStateVectorLimitBytes: overrides.confirmationStateVectorLimitBytes,
   });
   const server = http.createServer(handler);
   await new Promise((resolve, reject) => {
@@ -57,6 +62,17 @@ function servicePost(headers = {}, body) {
       ...headers,
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  };
+}
+
+function roomPost(body, token = 'kb-token') {
+  return {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
   };
 }
 
@@ -369,4 +385,155 @@ test('test-unload-all unloads every room and removed or unknown routes stay 404'
     const response = await control.request(path, servicePost());
     assert.equal(response.status, 404);
   }
+});
+
+test('confirmation authenticates the room and confirms one exact stable document projection', async (t) => {
+  const document = new Y.Doc();
+  document.getMap('entities').set('concept-1', { concept_uuid: 'concept-1', label: 'Alice' });
+  const generation = 'A'.repeat(32);
+  const roomRecords = new Map([['kb-music', {
+    generation,
+    document,
+    state: 'warm',
+    protectedOperations: 0,
+    confirmationInFlight: false,
+    lastConfirmationStartedAt: null,
+  }]]);
+  const expectedStateVector = Buffer.from(Y.encodeStateVector(document)).toString('base64');
+  const control = await mountControl(t, {
+    documents: new Map([['kb-music', document]]),
+    roomRecords,
+    confirmationMinIntervalMs: 0,
+    persistDocumentSnapshot: async () => ({
+      entities: 1,
+      arrows: 0,
+      wikis: 0,
+      persisted_at: '2026-09-06T12:00:00.000Z',
+    }),
+  });
+
+  const unauthenticated = await control.request(
+    '/confirm-persistence/kb-music',
+    roomPost({ expected_room_generation: generation, expected_state_vector: expectedStateVector }, 'wrong'),
+  );
+  assert.equal(unauthenticated.status, 401);
+  assert.equal((await unauthenticated.json()).errorCode, 'AUTHENTICATION_FAILED');
+
+  const response = await control.request(
+    '/confirm-persistence/kb-music',
+    roomPost({ expected_room_generation: generation, expected_state_vector: expectedStateVector }),
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    status: 'ok',
+    confirmed_state_vector: expectedStateVector,
+    persisted_at: '2026-09-06T12:00:00.000Z',
+  });
+  assert.equal(roomRecords.get('kb-music').protectedOperations, 0);
+  document.destroy();
+});
+
+test('confirmation rejects invalid vectors, exact-document changes, and concurrent requests safely', async (t) => {
+  const document = new Y.Doc();
+  const generation = 'A'.repeat(32);
+  const record = {
+    generation,
+    document,
+    state: 'warm',
+    protectedOperations: 0,
+    confirmationInFlight: false,
+    lastConfirmationStartedAt: null,
+  };
+  let releasePersistence;
+  const persistenceBlocked = new Promise((resolve) => { releasePersistence = resolve; });
+  let signalPersistenceEntered;
+  const persistenceEntered = new Promise((resolve) => { signalPersistenceEntered = resolve; });
+  const control = await mountControl(t, {
+    documents: new Map([['kb-music', document]]),
+    roomRecords: new Map([['kb-music', record]]),
+    confirmationMinIntervalMs: 0,
+    persistDocumentSnapshot: async () => {
+      signalPersistenceEntered();
+      await persistenceBlocked;
+      return { persisted_at: '2026-09-06T12:00:00.000Z' };
+    },
+  });
+
+  const invalid = await control.request(
+    '/confirm-persistence/kb-music',
+    roomPost({ expected_room_generation: generation, expected_state_vector: 'not base64!' }),
+  );
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).errorCode, 'INVALID_REQUEST');
+
+  const expectedStateVector = Buffer.from(Y.encodeStateVector(document)).toString('base64');
+  const first = control.request(
+    '/confirm-persistence/kb-music',
+    roomPost({ expected_room_generation: generation, expected_state_vector: expectedStateVector }),
+  );
+  await persistenceEntered;
+  const concurrent = await control.request(
+    '/confirm-persistence/kb-music',
+    roomPost({ expected_room_generation: generation, expected_state_vector: expectedStateVector }),
+  );
+  assert.equal(concurrent.status, 200);
+  assert.deepEqual(await concurrent.json(), { status: 'error', errorCode: 'RATE_LIMITED' });
+  releasePersistence();
+  assert.equal((await first).status, 200);
+
+  record.document = new Y.Doc();
+  const changed = await control.request(
+    '/confirm-persistence/kb-music',
+    roomPost({ expected_room_generation: generation, expected_state_vector: expectedStateVector }),
+  );
+  assert.equal(changed.status, 409);
+  assert.equal((await changed.json()).errorCode, 'ROOM_GENERATION_CHANGED');
+  record.document.destroy();
+  document.destroy();
+});
+
+test('confirmation reports uncovered state and persistence failure without claiming durability', async (t) => {
+  const document = new Y.Doc();
+  const callerDocument = new Y.Doc();
+  callerDocument.getMap('entities').set('missing', { label: 'Missing' });
+  const generation = 'A'.repeat(32);
+  const record = {
+    generation,
+    document,
+    state: 'warm',
+    protectedOperations: 0,
+    confirmationInFlight: false,
+    lastConfirmationStartedAt: null,
+  };
+  const expectedStateVector = Buffer.from(Y.encodeStateVector(callerDocument)).toString('base64');
+  const control = await mountControl(t, {
+    documents: new Map([['kb-music', document]]),
+    roomRecords: new Map([['kb-music', record]]),
+    confirmationDeadlineMs: 30,
+    confirmationMinIntervalMs: 0,
+  });
+
+  const uncovered = await control.request(
+    '/confirm-persistence/kb-music',
+    roomPost({ expected_room_generation: generation, expected_state_vector: expectedStateVector }),
+  );
+  assert.equal(uncovered.status, 409);
+  assert.equal((await uncovered.json()).errorCode, 'STATE_VECTOR_UNCOVERED');
+
+  record.lastConfirmationStartedAt = null;
+  const currentVector = Buffer.from(Y.encodeStateVector(document)).toString('base64');
+  const failingControl = await mountControl(t, {
+    documents: new Map([['kb-music', document]]),
+    roomRecords: new Map([['kb-music', record]]),
+    confirmationMinIntervalMs: 0,
+    persistDocumentSnapshot: async () => { throw new Error('secret store details'); },
+  });
+  const failed = await failingControl.request(
+    '/confirm-persistence/kb-music',
+    roomPost({ expected_room_generation: generation, expected_state_vector: currentVector }),
+  );
+  assert.equal(failed.status, 500);
+  assert.deepEqual(await failed.json(), { errorCode: 'PERSISTENCE_FAILED' });
+  callerDocument.destroy();
+  document.destroy();
 });
