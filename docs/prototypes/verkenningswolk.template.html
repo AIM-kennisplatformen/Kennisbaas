@@ -64,6 +64,13 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .roles button{background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2);backdrop-filter:blur(8px)}
 .roles button[aria-pressed="true"]{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
 .roles button:hover{border-color:var(--line-2);color:var(--text)}
+/* the three modes are one switch: a single pill with three segments */
+.roles .modes{display:inline-flex;align-items:center;gap:2px;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:3px 3px 3px 10px;backdrop-filter:blur(8px)}
+.roles .modelbl{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);margin-right:6px}
+.roles .modes button{background:transparent;border:1px solid transparent;border-radius:999px;padding:4px 11px;backdrop-filter:none;transition:background .18s,color .18s}
+.roles .modes button:hover{background:var(--ink-3);border-color:transparent;color:var(--text)}
+.roles .modes button[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--ink)}
+.roles .vsep{width:1px;height:20px;background:var(--line);margin:0 6px}
 .views{position:relative;pointer-events:auto}
 .viewsbtn{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2);backdrop-filter:blur(8px)}
 .viewsbtn svg{width:13px;height:13px}
@@ -82,7 +89,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .viewsmenu button .sub{display:block;font-size:11px;color:var(--text-3)}
 .viewsmenu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
 @media (prefers-reduced-motion:reduce){.viewsmenu,.viewsbtn .chev,.viewsmenu button,.viewsmenu button i{transition:none}}
-.roles .helpbtn{margin-left:6px;width:30px;height:30px;padding:0;border-radius:50%;border-width:2px;font-family:var(--font-display);font-weight:800;font-size:14px;display:grid;place-items:center;line-height:1}
+.roles .helpbtn{margin-left:2px;width:30px;height:30px;padding:0;border-radius:50%;border-width:2px;font-family:var(--font-display);font-weight:800;font-size:14px;display:grid;place-items:center;line-height:1}
 
 /* controls */
 .panel{position:fixed;top:18px;right:18px;width:240px;max-height:calc(100vh - 84px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;backdrop-filter:blur(10px);display:flex;flex-direction:column;gap:10px}
@@ -276,7 +283,10 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .zoombar .sep{width:1px;height:16px;background:var(--line);margin:0 3px}
 #bgBtn{display:inline-flex;align-items:center}
 .zoombar .gear{width:15px;height:15px;opacity:.85}
-.zoombar #toolSelect svg,.zoombar #toolHand svg{width:15px;height:15px}
+.zoombar #toolSelect svg,.zoombar #toolHand svg,.zoombar #fullBtn svg{width:15px;height:15px}
+#fullBtn .fs-off{display:none}
+#fullBtn[aria-pressed="true"] .fs-on{display:none}
+#fullBtn[aria-pressed="true"] .fs-off{display:inline}
 .zoombar button[aria-pressed="true"]{background:var(--ink-3);color:var(--text)}
 #stage.select{cursor:default}
 #stage.select.pointer{cursor:pointer}
@@ -300,10 +310,14 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 <div class="brand">
   <button class="brandrow" id="homeBtn" title="Back to the overview of the whole DEMAND community"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#f7c53a"/><stop offset="1" stop-color="#f08a2e"/></linearGradient></defs><g fill="none" stroke-linejoin="round"><path stroke="var(--logo-hex)" stroke-width="3" d="M27 8l16 9v18l-16 9-16-9V17zM60 30l16 9v18l-16 9-16-9V39zM27 56l16 9v18l-16 9-16-9V65z"/><path stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round" d="M27 26h20v22M60 48h32M27 74h20V48"/><circle cx="27" cy="26" r="3.6" fill="var(--ink)" stroke="#f7c53a" stroke-width="3"/><circle cx="60" cy="48" r="3.6" fill="var(--ink)" stroke="#f3a838" stroke-width="3"/><circle cx="27" cy="74" r="3.6" fill="var(--ink)" stroke="#f7c53a" stroke-width="3"/><circle cx="93" cy="48" r="4" fill="var(--ink)" stroke="#e0402a" stroke-width="3"/></g></svg><h1><b>DEMAND</b><span>Knowledge Cloud</span></h1></button>
   <small id="brandmeta"></small>
-  <div class="roles" role="group" aria-label="Working mode">
-    <button data-role="onderzoeker" aria-pressed="true" title="Search first, open one nugget at a time">Find</button>
-    <button data-role="ontdekker" aria-pressed="false" title="Everything open, problems and solutions per domain">Browse</button>
-    <button data-role="gids" aria-pressed="false" title="Follow one thread outward from the focus">Follow</button>
+  <div class="roles">
+    <div class="modes" role="group" aria-label="Mode">
+      <span class="modelbl">Mode</span>
+      <button data-role="onderzoeker" aria-pressed="true" title="Search first, open one nugget at a time">Find</button>
+      <button data-role="ontdekker" aria-pressed="false" title="Everything open, problems and solutions per domain">Browse</button>
+      <button data-role="gids" aria-pressed="false" title="Follow one thread outward from the focus">Follow</button>
+    </div>
+    <span class="vsep"></span>
     <div class="views" id="views">
       <button class="viewsbtn" id="viewsBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="viewsMenu" title="Start views: the whole community or one domain"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg>Views<i class="chev"></i></button>
       <div class="viewsmenu" id="viewsMenu" role="menu" hidden></div>
@@ -431,7 +445,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <dl>
         <dt>Open a domain</dt><dd>Click its hexagon or its row in the panel. It opens in place and the view zooms to it. Click again to collapse. <kbd>Shift</kbd> + click a row hides that domain entirely.</dd>
         <dt>Views menu</dt><dd>Next to the modes, opens on hover or click. Whole community: the overview (all domains collapsed, Cross-cutting in the middle, the other domains ordered around the ring so that domains sharing the most relations sit next to each other), everything as clusters, or everything as problems ↔ solutions. Domain home: one per domain, only that domain open in the Problems ↔ Solutions layout at its place on the ring, nothing in focus, zoomed to fit.</dd>
-        <dt>Modes</dt><dd>Three ways of working, each a preset for layout, what is expanded and where you start. <b>Find</b>: everything collapsed, search first, a result opens in its neighbourhood. <b>Browse</b>: every domain open in problems ↔ solutions, fitted on screen. <b>Follow</b>: distance rings around your focus, step along the trail. Hover a mode for the details; you can change any setting afterwards.</dd>
+        <dt>Modes</dt><dd>The Mode switch under the logo has three positions and one is always active. Each is a preset for layout, what is expanded and where you start. <b>Find</b>: everything collapsed, search first, a result opens in its neighbourhood. <b>Browse</b>: every domain open in problems ↔ solutions, fitted on screen. <b>Follow</b>: distance rings around your focus, step along the trail. Hover a mode for the details; you can change any setting afterwards.</dd>
       </dl>
     </section>
 
@@ -468,7 +482,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>6 · Move around</h3>
       <dl>
         <dt>Pan</dt><dd>Scroll, or two fingers on the trackpad; <kbd>Shift</kbd> + scroll pans sideways. Hold <kbd>Space</kbd> and drag anywhere. With the Hand tool (<kbd>H</kbd>) dragging on empty space pans as well.</dd>
-        <dt>Zoom</dt><dd>Pinch, or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll, around the cursor. The zoom bar has −, +, the percentage (click for 100%) and Fit.</dd>
+        <dt>Zoom</dt><dd>Pinch, or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll, around the cursor. The zoom bar has −, +, the percentage (click for 100%), Fit and a full-screen toggle.</dd>
         <dt>Move one nugget</dt><dd>Drag it. It stays pinned where you drop it (dashed ring); double-click to release it.</dd>
         <dt>Release several pins</dt><dd>As soon as anything is pinned, a button <b>Release n pinned nuggets</b> appears under Recenter; it frees them all without moving the view. Double-clicking a selected nugget releases every pinned nugget in the selection. Recenter also releases all pins and resets the view.</dd>
         <dt>Panels</dt><dd>Both side panels fold away with the small tab on their edge, or <kbd>[</kbd> and <kbd>]</kbd>. The cloud uses the freed space.</dd>
@@ -499,6 +513,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt><kbd>Ctrl</kbd> + / −</dt><dd>Zoom in and out</dd>
         <dt><kbd>Ctrl</kbd> 0</dt><dd>Zoom to 100%</dd>
         <dt><kbd>Shift</kbd> 1</dt><dd>Fit everything on screen</dd>
+        <dt><kbd>F</kbd></dt><dd>Full screen on / off</dd>
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Fold the detail panel / the controls</dd>
         <dt><kbd>?</kbd></dt><dd>Open this help</dd>
       </dl>
@@ -530,6 +545,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <button id="zoomIn" title="Zoom in (Ctrl +)">+</button>
   <span class="sep"></span>
   <button id="zoomFit" title="Fit everything on screen (Shift 1)">Fit</button>
+  <span class="sep"></span>
+  <button id="fullBtn" title="Full screen (F)" aria-label="Toggle full screen" aria-pressed="false"><svg class="fs-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="fs-off" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2M10 6V2h4M14 10h-4v4M2 10h4v4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
@@ -1048,6 +1065,9 @@ function togglePanel(side){PAN[side]=!PAN[side];syncPanels();}
 document.getElementById('tabLeft').onclick=()=>togglePanel('left');
 document.getElementById('tabRight').onclick=()=>togglePanel('right');
 try{const sv=JSON.parse(localStorage.getItem('kc-panels')||'null');if(sv){PAN.left=!!sv.left;PAN.right=!!sv.right;}}catch(e){}
+function toggleFullscreen(){const el=document.documentElement;if(!document.fullscreenElement){(el.requestFullscreen||el.webkitRequestFullscreen||function(){}).call(el);}else{(document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document);}}
+document.getElementById('fullBtn').onclick=toggleFullscreen;
+document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;const b=document.getElementById('fullBtn');b.setAttribute('aria-pressed',on);b.title=(on?'Exit full screen':'Full screen')+' (F)';});
 function setTool(t){S.tool=t;document.getElementById('toolSelect').setAttribute('aria-pressed',t==='select');document.getElementById('toolHand').setAttribute('aria-pressed',t==='hand');canvas.classList.toggle('select',t==='select');}
 document.getElementById('toolSelect').onclick=()=>setTool('select');document.getElementById('toolHand').onclick=()=>setTool('hand');
 function updateZoomPct(){document.getElementById('zoomPct').textContent=Math.round(transform.k*100)+'%';}
@@ -1140,6 +1160,7 @@ addEventListener('keydown',e=>{
   if(e.key==='['&&drawer.classList.contains('open')){togglePanel('left');}
   if(e.key===']'){togglePanel('right');}
   if(e.key==='v'||e.key==='V'){setTool('select');}
+  if(e.key==='f'||e.key==='F'){toggleFullscreen();}
   if(e.key==='h'||e.key==='H'){setTool('hand');}
 });
 

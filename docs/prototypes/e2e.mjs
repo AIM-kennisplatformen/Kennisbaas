@@ -200,6 +200,8 @@ check('plain wheel pans', (await page.evaluate(() => transform.y)) !== undefined
 await page.keyboard.press(']'); await wait(page, 500);
 check('] hides control panel', await page.evaluate(() => document.body.classList.contains('rightHidden')));
 await page.keyboard.press(']'); await wait(page, 500);
+check('full-screen button present', (await page.locator('#fullBtn').count()) === 1 && (await page.getAttribute('#fullBtn', 'aria-pressed')) === 'false');
+await page.click('#fullBtn'); await wait(page, 300); await page.keyboard.press('f'); await wait(page, 300);
 await page.click('#helpBtn'); await wait(page, 300);
 check('help opens', (await page.getAttribute('#help', 'hidden')) === null);
 await page.keyboard.press('Escape'); await wait(page, 200);
