@@ -485,7 +485,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Zoom</dt><dd>Pinch, or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll, around the cursor. The zoom bar has −, +, the percentage (click for 100%), Fit and a full-screen toggle.</dd>
         <dt>Move one nugget</dt><dd>Drag it. It stays pinned where you drop it (dashed ring); double-click to release it.</dd>
         <dt>Release several pins</dt><dd>As soon as anything is pinned, a button <b>Release n pinned nuggets</b> appears under Recenter; it frees them all without moving the view. Double-clicking a selected nugget releases every pinned nugget in the selection. Recenter also releases all pins and resets the view.</dd>
-        <dt>Panels</dt><dd>Both side panels fold away with the small tab on their edge, or <kbd>[</kbd> and <kbd>]</kbd>. The cloud uses the freed space. Opening a nugget or making a selection always brings the detail panel back, and a fresh load always starts with it available; only the control panel remembers being folded.</dd>
+        <dt>Panels</dt><dd>Both side panels fold away with the small tab on their edge, or <kbd>[</kbd> and <kbd>]</kbd>. The cloud refits to the freed space, and again when a panel comes back. Opening a nugget or making a selection always brings the detail panel back, and a fresh load always starts with it available; only the control panel remembers being folded.</dd>
       </dl>
     </section>
 
@@ -1072,7 +1072,7 @@ function syncPanels(){
   try{localStorage.setItem('kc-panels',JSON.stringify({right:PAN.right}));}catch(e){} // only the control panel is remembered; the detail panel always starts available
   draw();
 }
-function togglePanel(side){PAN[side]=!PAN[side];syncPanels();}
+function togglePanel(side){PAN[side]=!PAN[side];syncPanels();setTimeout(fitView,400);} // refit once the panel has slid away or back
 document.getElementById('tabLeft').onclick=()=>togglePanel('left');
 document.getElementById('tabRight').onclick=()=>togglePanel('right');
 try{const sv=JSON.parse(localStorage.getItem('kc-panels')||'null');if(sv){PAN.right=!!sv.right;}}catch(e){}

@@ -205,7 +205,10 @@ await page.evaluate(() => focusNode(adj.get(S.focus)[0].o)); await wait(page, 50
 check('detail-panel fold is not remembered', !JSON.parse(await page.evaluate(() => localStorage.getItem('kc-panels') || '{}')).left);
 check('opening a nugget unfolds the detail panel', await page.evaluate(() => !document.body.classList.contains('leftHidden') && drawer.classList.contains('open')));
 await page.keyboard.press(']'); await wait(page, 500);
+const kBefore = await page.evaluate(() => transform.k);
 check('] hides control panel', await page.evaluate(() => document.body.classList.contains('rightHidden')));
+await wait(page, 900);
+check('folding a panel refits the cloud', (await page.evaluate(() => transform.k)) !== kBefore);
 await page.keyboard.press(']'); await wait(page, 500);
 check('full-screen button present', (await page.locator('#fullBtn').count()) === 1 && (await page.getAttribute('#fullBtn', 'aria-pressed')) === 'false');
 await page.click('#fullBtn'); await wait(page, 300); await page.keyboard.press('f'); await wait(page, 300);
