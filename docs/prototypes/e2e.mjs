@@ -127,6 +127,12 @@ check('drag pins the nugget', await page.evaluate(() => S.pinned.size === 1));
 await page.mouse.dblclick(pos[0] + 120, pos[1] + 60);
 await wait(page, 600);
 check('double-click releases the pin', await page.evaluate(() => S.pinned.size === 0));
+await wait(page, 900);
+const pos2 = await page.evaluate(() => { const v = vNodes.find(x => x.id === S.focus); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
+await page.mouse.move(pos2[0], pos2[1]); await page.mouse.down(); await page.mouse.move(pos2[0] + 60, pos2[1] + 30, { steps: 4 }); await page.mouse.up(); await wait(page, 300);
+check('release button appears when something is pinned', !(await page.getAttribute('#unpinAll', 'hidden') !== null) && /Release 1 pinned/.test(await page.textContent('#unpinAll')));
+await page.click('#unpinAll'); await wait(page, 300);
+check('release button frees all pins and hides', (await page.evaluate(() => S.pinned.size)) === 0 && (await page.getAttribute('#unpinAll', 'hidden')) !== null);
 
 // 8b. multi-select (Miro-style): marquee, shift-click, group drag, Esc
 await page.click('[data-role=ontdekker]'); await wait(page, 3000);

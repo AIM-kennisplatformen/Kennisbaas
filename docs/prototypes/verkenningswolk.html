@@ -364,6 +364,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <button id="collapseAll">Collapse all</button>
   </div>
   <button class="wide" id="resetView" title="Recenter the view and release pinned nuggets">Recenter</button>
+  <button class="wide" id="unpinAll" hidden title="Let every pinned nugget move freely again, without changing the view">Release pins</button>
   <p class="hint">Click a cluster to expand it. Click a nugget to read its wiki text. <kbd>/</kbd> searches, <kbd>L</kbd> toggles the neighbourhood view, <kbd>Esc</kbd> clears the focus. Drag a nugget to pin it, double-click to release it. Drag on empty space to select several; <kbd>Shift</kbd>+click adds one. Scroll to pan, <kbd>Ctrl</kbd>+scroll or pinch to zoom, <kbd>Space</kbd>+drag to pan. Press <kbd>?</kbd> for the full help.</p>
 </div>
 
@@ -383,7 +384,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Domains</dt><dd>Eight colours, one per domain. A collapsed domain is a large open hexagon with its nugget count; Cross-cutting sits in the middle because it connects the others, the rest sit on a ring with the most related domains next to each other.</dd>
         <dt>Nuggets</dt><dd>A filled hexagon is a solution, an open ring is a problem. Size grows with the number of relations.</dd>
         <dt>Lines</dt><dd>Relations. In the neighbourhood view they carry an arrowhead at the target and, on hover, the kind of relation: <em>addresses</em>, <em>is addressed by</em>, <em>is related to</em>.</dd>
-        <dt>Rings around a nugget</dt><dd><b>Amber double ring</b> and glow: the nugget in focus, the one whose text you are reading. <b>Solid ring</b> in the text colour: part of your selection. <b>Dashed ring</b>: pinned, it stays where you dropped it after dragging; double-click releases it.</dd>
+        <dt>Rings around a nugget</dt><dd><b>Amber double ring</b> and glow: the nugget in focus, the one whose text you are reading. <b>Solid ring</b> in the text colour: part of your selection. <b>Dashed ring</b>: pinned, it stays where you dropped it after dragging; double-click releases it, the Release button under Recenter releases all.</dd>
         <dt>Amber badge on a hexagon</dt><dd>Appears on collapsed domains while a nugget is in focus, and counts the relations between that nugget and the domain. Example: you open the problem <em>AIENG P1i: Governance/compliance unclear</em> in AI Engineering. The collapsed Data Governance hexagon shows <b>2 ↔</b>: two of this problem's 15 relations go to nuggets in Data Governance, and the line to that hexagon is drawn thicker. To see which two, click the Data Governance chip in the panel, or open the domain. Hovering the hexagon says the same in words.</dd>
         <dt>Line under the logo</dt><dd>Tells you how much of the cloud you are looking at right now, so you always know whether you see everything or a part. Examples:<br><span class="ex">475 nuggets · 873 relations · 8 domains</span> the totals, nothing narrowed.<br><span class="ex">139 of 475 nuggets · 7 domains collapsed</span> one domain open, the rest collapsed.<br><span class="ex">16 of 475 nuggets · neighbourhood, 1 hop</span> the neighbourhood view of one nugget.<br><span class="ex">69 of 475 nuggets · 7 domains collapsed · showing problems · 12 matches · 17 selected</span> a domain open with the Problems filter, a search and a selection.</dd>
       </dl>
@@ -423,7 +424,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <dl>
         <dt>Select</dt><dd>With the Select tool (arrow in the zoom bar, <kbd>V</kbd>, the default) drag on empty space to draw a selection box. <kbd>Shift</kbd> + drag adds to it, <kbd>Shift</kbd> + click adds or removes one nugget. Collapsed domains are never selected.</dd>
         <dt>Selection summary</dt><dd>The panel shows how many problems and solutions you selected, how they spread over domains, how many relations they have among themselves, and to which other domains they connect, with counts. Click a domain chip to keep only that domain. Click a nugget in the list to open it.</dd>
-        <dt>Move together</dt><dd>Drag any selected nugget and the whole selection moves and stays pinned.</dd>
+        <dt>Move together</dt><dd>Drag any selected nugget and the whole selection moves and stays pinned. Double-click one of them to release the whole selection.</dd>
         <dt>Clear</dt><dd>Click or double-click on empty space, or press <kbd>Esc</kbd>, which clears the selection first and the focus next.</dd>
       </dl>
     </section>
@@ -433,7 +434,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <dl>
         <dt>Pan</dt><dd>Scroll, or two fingers on the trackpad; <kbd>Shift</kbd> + scroll pans sideways. Hold <kbd>Space</kbd> and drag anywhere. With the Hand tool (<kbd>H</kbd>) dragging on empty space pans as well.</dd>
         <dt>Zoom</dt><dd>Pinch, or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll, around the cursor. The zoom bar has −, +, the percentage (click for 100%) and Fit.</dd>
-        <dt>Move one nugget</dt><dd>Drag it. It stays pinned where you drop it (dashed ring); double-click to release it. Recenter releases all pins and resets the view.</dd>
+        <dt>Move one nugget</dt><dd>Drag it. It stays pinned where you drop it (dashed ring); double-click to release it.</dd>
+        <dt>Release several pins</dt><dd>As soon as anything is pinned, a button <b>Release n pinned nuggets</b> appears under Recenter; it frees them all without moving the view. Double-clicking a selected nugget releases every pinned nugget in the selection. Recenter also releases all pins and resets the view.</dd>
         <dt>Panels</dt><dd>Both side panels fold away with the small tab on their edge, or <kbd>[</kbd> and <kbd>]</kbd>. The cloud uses the freed space.</dd>
       </dl>
     </section>
@@ -1039,7 +1041,7 @@ d3.select(canvas).call(d3.drag().container(canvas).subject(e=>spaceDown?null:pic
     for(const v of group){v.fx=v.x;v.fy=v.y;} canvas.classList.add('grabbing');})
   .on('drag',e=>{if(!dragV)return;const [x,y]=toWorld(e.sourceEvent.clientX,e.sourceEvent.clientY);const dx=x-dragStart.x,dy=y-dragStart.y;
     dragStart.group.forEach((v,i)=>{v.fx=dragStart.pos[i][0]+dx;v.fy=dragStart.pos[i][1]+dy;});})
-  .on('end',e=>{if(!dragV)return;sim.alphaTarget(0);for(const v of dragStart.group) S.pinned.set(v.id,{x:v.fx,y:v.fy});dragV=null;dragStart=null;canvas.classList.remove('grabbing');draw();}));
+  .on('end',e=>{if(!dragV)return;sim.alphaTarget(0);for(const v of dragStart.group) S.pinned.set(v.id,{x:v.fx,y:v.fy});dragV=null;dragStart=null;canvas.classList.remove('grabbing');syncPins();draw();}));
 d3.select(canvas).call(zoom).on('dblclick.zoom',null);
 canvas.addEventListener('click',e=>{
   const v=pick(e.clientX,e.clientY); if(!v) return;
@@ -1048,7 +1050,7 @@ canvas.addEventListener('click',e=>{
   if(v.super){const a=domainAnchor.get(v.d);toggleDomain(v.d,true);d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(W/2-a.x*1.1+120,H/2-a.y*1.1).scale(1.1));return;}
   focusNode(v.id);
 });
-canvas.addEventListener('dblclick',e=>{const v=pick(e.clientX,e.clientY);if(!v){clearSelection();clearFocus();return;}if(S.pinned.has(v.id)){S.pinned.delete(v.id);if(S.layout!=='hex'){v.fx=null;v.fy=null;}sim.alpha(.15).restart();}});
+canvas.addEventListener('dblclick',e=>{const v=pick(e.clientX,e.clientY);if(!v){clearSelection();clearFocus();return;}if(S.sel.has(v.id)){unpin([...S.sel].filter(id=>S.pinned.has(id)));}else if(S.pinned.has(v.id)){unpin([v.id]);}});
 const help=document.getElementById('help'), helpBtn=document.getElementById('helpBtn');
 let helpReturn=null;
 function openHelp(){helpReturn=document.activeElement;help.hidden=false;document.getElementById('helpClose').focus();}
@@ -1191,7 +1193,10 @@ function renderLegend(){
 }
 document.getElementById('legend').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;const n=b.dataset.d;
   if(e.shiftKey){if(S.hidden.has(n))S.hidden.delete(n);else S.hidden.add(n);build();renderLegend();}else toggleDomain(n);});
-document.getElementById('resetView').onclick=()=>{S.pinned.clear();for(const v of vNodes) if(!v.super&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}sim.alpha(.2).restart();d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);};
+function unpin(ids){for(const id of ids){S.pinned.delete(id);const v=vNodes.find(x=>x.id===id);if(v&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}}sim.alpha(.2).restart();syncPins();draw();}
+function syncPins(){const b=document.getElementById('unpinAll');b.hidden=S.pinned.size===0;b.textContent=`Release ${S.pinned.size} pinned nugget${S.pinned.size===1?'':'s'}`;}
+document.getElementById('unpinAll').onclick=()=>unpin([...S.pinned.keys()]);
+document.getElementById('resetView').onclick=()=>{S.pinned.clear();syncPins();for(const v of vNodes) if(!v.super&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}sim.alpha(.2).restart();d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);};
 document.getElementById('expandAll').onclick=()=>{DOMAINS.forEach(d=>S.expanded.add(d.name));build();renderLegend();};
 document.getElementById('collapseAll').onclick=()=>{S.expanded.clear();clearFocus();build();renderLegend();};
 
