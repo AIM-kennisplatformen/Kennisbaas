@@ -119,6 +119,19 @@ await wait(page, 300);
 check('chip click again clears the filter', (await page.locator('#dRels [data-go]').count()) === allRows);
 check('relations grouped by domain', (await page.locator('#dRels .dom').count()) >= 2);
 
+// 7c. trail: one scrollable line, 25 visible, earlier steps behind a button
+await page.evaluate(() => { const ids = NODES.slice(0, 30).map(n => n.id); for (const id of ids) focusNode(id, { pan: false }); });
+await wait(page, 600);
+check('trail keeps more than 25 steps', (await page.evaluate(() => S.trail.length)) >= 30);
+check('trail row shows 25 steps', (await page.locator('#trailRow [data-i]').count()) === 25);
+check('earlier-steps button shown', /earlier/.test(await page.textContent('#trailOlder')));
+await page.click('#trailOlder'); await wait(page, 200);
+check('earlier steps list opens', (await page.getAttribute('#trailpop', 'hidden')) === null && (await page.locator('#trailpop [data-i]').count()) >= 5);
+await page.click('#trailpop [data-i]:last-child'); await wait(page, 800);
+check('jumping to an earlier step sets the focus', (await page.evaluate(() => S.focus === S.trail[0])));
+await page.evaluate(() => { S.trail = S.trail.slice(-3); S.trailIdx = S.trail.length - 1; renderTrail(); focusNode(S.trail[S.trailIdx], { fromTrail: true }); });
+await wait(page, 600);
+
 // 8. drag pins a nugget, double-click releases it
 const pos = await page.evaluate(() => { const v = vNodes.find(x => x.id === S.focus); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
 await page.mouse.move(pos[0], pos[1]); await page.mouse.down(); await page.mouse.move(pos[0] + 120, pos[1] + 60, { steps: 8 }); await page.mouse.up();
