@@ -459,7 +459,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>7 · Adjust the picture</h3>
       <dl>
-        <dt>Layouts</dt><dd><b>Clusters</b>: physics, nuggets pulled to their domain. <b>P ↔ S</b>: per domain, problems in an inner ring and the solutions that address them in an outer ring; the layout that follows what the relations mean. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain, sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
+        <dt>Layouts</dt><dd><b>Clusters</b>: physics, nuggets pulled to their domain; problems and solutions mix. <b>P ↔ S</b>: per domain, problems in an inner ring and the solutions that address them in an outer ring, with faint dashed guide rings labelled PROBLEMS and SOLUTIONS; the layout that follows what the relations mean. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain, sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
         <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected nuggets of what is on screen, about one in ten with a minimum of six and a maximum of 24, plus the two best-connected of every open domain, so the number of labels stays readable whether one domain or all eight are open. All: every visible nugget, overlapping labels are skipped, zoom in to see more.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
         <dt>Locked controls</dt><dd>A control that does nothing in the current state is not clickable and carries a short note saying why.</dd>
@@ -650,7 +650,7 @@ function applyForces(restart){
     // Per expanded domain: problems on an inner ring, solutions on an outer ring around the domain anchor.
     const expandedCount=[...S.expanded].filter(d=>!S.hidden.has(d)).length;
     const scale=expandedCount<=1?1.15:expandedCount<=3?1.0:expandedCount<=5?.8:.6;
-    const rIn=70*scale*S.springs, rOut=190*scale*S.springs;
+    const rIn=70*scale*S.springs, rOut=190*scale*S.springs; S.bipRings={rIn,rOut};
     const ringForce=alpha=>{
       for(const v of vNodes){
         if(v.super) continue;
@@ -785,6 +785,21 @@ function draw(){
   // rotate node positions (not the context) so text stays upright while rings spin
   if(S.layout==='rings'&&S.spin>0){const c=Math.cos(spinAngle),sn=Math.sin(spinAngle),cx=W/2,cy=H/2;for(const v of vNodes){const dx=v.x-cx,dy=v.y-cy;v.sx=cx+dx*c-dy*sn;v.sy=cy+dx*sn+dy*c;}}
   else for(const v of vNodes){v.sx=v.x;v.sy=v.y;}
+  // Problems <-> Solutions: faint guide rings so the structure reads at a glance
+  if(S.layout==='bipartite'&&S.scope!=='local'&&S.bipRings){
+    const {rIn,rOut}=S.bipRings, k=transform.k;
+    for(const d of DOMAINS){
+      if(!S.expanded.has(d.name)||S.hidden.has(d.name)) continue;
+      const a=domainAnchor.get(d.name), c=colorOf[d.name];
+      ctx.setLineDash([3/k,5/k]);ctx.lineWidth=1/k;ctx.strokeStyle=hexA(c,.35);
+      ctx.beginPath();ctx.arc(a.x,a.y,rIn+16,0,7);ctx.stroke();
+      ctx.beginPath();ctx.arc(a.x,a.y,rOut+16,0,7);ctx.stroke();
+      ctx.setLineDash([]);
+      const fs=Math.max(9,10/Math.sqrt(k));ctx.font=`600 ${fs}px "IBM Plex Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='bottom';
+      ctx.fillStyle=hexA(c,.7);ctx.letterSpacing='0.12em';
+      ctx.fillText('PROBLEMS',a.x,a.y-rIn-20);ctx.fillText('SOLUTIONS',a.x,a.y-rOut-20);ctx.letterSpacing='0em';
+    }
+  }
   const hasFocus=!!S.focus, hasQuery=S.matches.size>0;
   const typeOk=v=>S.typeFilter==='both'||v.super||v.ref.t===S.typeFilter||v.id===S.focus;
   const hasSel=S.sel.size>0;
