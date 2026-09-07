@@ -381,7 +381,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>Finding things</h3>
       <dl>
         <dt>Search</dt><dd>Press <kbd>/</kbd> or click the search box. Matches light up in the cloud, everything else dims. Use ↑ ↓ and <kbd>Enter</kbd> to open a result; its domain expands automatically. In the Researcher mode a result opens in the neighbourhood view.</dd>
-        <dt>Start view</dt><dd>Presets in the panel: overview (all domains collapsed, Cross-cutting in the middle), everything as clusters, everything as problems ↔ solutions, or a Home per domain: only that domain open in the Problems ↔ Solutions layout, its biggest hub in focus, zoomed to fit.</dd>
+        <dt>Start view</dt><dd>Presets in the panel: overview (all domains collapsed, Cross-cutting in the middle, the other domains ordered around the ring so that domains sharing the most relations sit next to each other), everything as clusters, everything as problems ↔ solutions, or a Home per domain: only that domain open in the Problems ↔ Solutions layout, its biggest hub in focus, zoomed to fit.</dd>
         <dt>Domains</dt><dd>Each domain is a collapsed circle with its nugget count. Click it, or its row in the panel, to expand or collapse. <kbd>Shift</kbd> + click a row hides that domain. Expanded domains show their name in the middle of the cluster.</dd>
       </dl>
     </section>
@@ -527,8 +527,8 @@ function anchors(){
   // The cross-cutting domain connects the others, so it sits in the middle; a single expanded domain takes the centre instead.
   const centre=open.length===1?open[0].name:(DOMAINS.some(d=>d.name===CROSS)?CROSS:null);
   const R=Math.min(W,H)*(open.length===1?.44:open.length>=4?.40:open.length===0?.36:.32);
-  const ring=DOMAINS.filter(d=>d.name!==centre); const m=ring.length;
-  ring.forEach((d,i)=>{const a=-Math.PI/2+i*2*Math.PI/m;domainAnchor.set(d.name,{x:W/2+R*Math.cos(a),y:H/2+R*Math.sin(a)});});
+  const ring=ringOrder(DOMAINS.filter(d=>d.name!==centre).map(d=>d.name)); const m=ring.length;
+  ring.forEach((name,i)=>{const a=-Math.PI/2+i*2*Math.PI/m;domainAnchor.set(name,{x:W/2+R*Math.cos(a),y:H/2+R*Math.sin(a)});});
   if(centre) domainAnchor.set(centre,{x:W/2,y:H/2});
 }
 function localSet(){
@@ -583,6 +583,7 @@ function applyForces(restart){
   sim.force('link',link).force('collide',d3.forceCollide().radius(v=>sizeOf(v)+4).strength(.55).iterations(2));
   sim.force('x',null).force('y',null).force('r',null).force('charge',null);
   for(const v of vNodes){const pin=S.pinned.get(v.id);if(pin){v.fx=pin.x;v.fy=pin.y;v.x=pin.x;v.y=pin.y;}else{v.fx=null;v.fy=null;}}
+  if(S.layout==='force'||S.layout==='bipartite'){for(const v of vNodes) if(v.super&&!S.pinned.has(v.id)){const a=domainAnchor.get(v.d);v.fx=a.x;v.fy=a.y;}}
   if(S.scope==='local'&&S.focus){
     const f=vNodes.find(v=>v.id===S.focus); if(f){f.fx=cx;f.fy=cy;}
     const ring1=vNodes.filter(v=>v.dist===1), n1=ring1.length;
@@ -634,6 +635,17 @@ function applyForces(restart){
   }
   if(restart){ if(vNodes.length>200){sim.alpha(.8);sim.stop();for(let i=0;i<70;i++)sim.tick();sim.alpha(.25).restart();} else sim.alpha(.8).restart(); }
   else sim.alpha(.12).restart();
+}
+// Cross-domain relation counts, computed once; used to order the ring so related domains sit side by side.
+const crossCount=new Map();
+for(const l of LINKS){const a=byId.get(l.s).d,b=byId.get(l.t).d;if(a===b)continue;const k=a<b?a+'|'+b:b+'|'+a;crossCount.set(k,(crossCount.get(k)||0)+1);}
+const between=(a,b)=>crossCount.get(a<b?a+'|'+b:b+'|'+a)||0;
+const ringCache=new Map();
+function ringOrder(names){
+  const key=names.join('|'); if(ringCache.has(key)) return ringCache.get(key);
+  const left=new Set(names); const order=[names[0]]; left.delete(names[0]); // start with the largest domain at the top
+  while(left.size){const prev=order[order.length-1];let best=null,bs=-1;for(const n of left){const sc=between(prev,n);if(sc>bs){bs=sc;best=n;}}order.push(best);left.delete(best);}
+  ringCache.set(key,order); return order;
 }
 function hash(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h;}
 function ringIndex(){
