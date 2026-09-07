@@ -40,7 +40,7 @@ await wait(page, 1500);
 check('logo returns to the overview', await page.evaluate(() => !S.focus && S.expanded.size === 0));
 
 // 2. modes
-for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'force']]) {
+for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'bipartite']]) {
   await page.click(`[data-role=${role}]`);
   await wait(page, 900);
   const layout = await page.getAttribute('#layoutSeg [aria-pressed=true]', 'data-layout');

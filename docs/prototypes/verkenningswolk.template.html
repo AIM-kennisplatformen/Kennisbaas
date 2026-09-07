@@ -352,8 +352,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <div class="ctl" id="ctlLayout">
     <span class="lbl">Layout</span>
     <div class="seg" id="layoutSeg">
-      <button data-layout="force" aria-pressed="true" title="Domains as clusters, physics decides the rest">Clusters</button>
-      <button data-layout="bipartite" aria-pressed="false" title="Per domain: problems inside, the solutions that address them outside">P ↔ S</button>
+      <button data-layout="force" aria-pressed="false" title="Domains as clusters, physics decides the rest">Clusters</button>
+      <button data-layout="bipartite" aria-pressed="true" title="Per domain: problems inside, the solutions that address them outside">P ↔ S</button>
       <button data-layout="rings" aria-pressed="false" title="Rings by distance from the focused nugget">Distance</button>
       <button data-layout="hex" aria-pressed="false" title="Tidy grid per domain, sorted by name">Grid</button>
     </div>
@@ -478,7 +478,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>7 · Adjust the picture</h3>
       <dl>
-        <dt>Layouts</dt><dd><b>Clusters</b>: physics, nuggets pulled to their domain; problems and solutions mix. <b>P ↔ S</b>: per domain, problems in an inner ring and the solutions that address them in an outer ring, with faint dashed guide rings labelled PROBLEMS and SOLUTIONS; the layout that follows what the relations mean. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain, sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
+        <dt>Layouts</dt><dd><b>Clusters</b>: physics, nuggets pulled to their domain; problems and solutions mix. <b>P ↔ S</b> (default): per domain, problems in an inner ring and the solutions that address them in an outer ring, with faint dashed guide rings labelled PROBLEMS and SOLUTIONS; the layout that follows what the relations mean. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain, sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
         <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected nuggets of what is on screen, about one in ten with a minimum of six and a maximum of 24, plus the two best-connected of every open domain, so the number of labels stays readable whether one domain or all eight are open. All: every visible nugget, overlapping labels are skipped, zoom in to see more.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
         <dt>Locked controls</dt><dd>A control that does nothing in the current state is not clickable and carries a short note saying why.</dd>
@@ -1303,7 +1303,7 @@ function setLabels(m){S.labels=m;document.querySelectorAll('#labelSeg button').f
 document.querySelector('.roles').addEventListener('click',e=>{const b=e.target.closest('[data-role]');if(b)setRole(b.dataset.role);});
 const ROLEHINT={onderzoeker:'Find: search, open a nugget, read it in its neighbourhood.',ontdekker:'Browse: every domain open, problems inside, solutions outside.',gids:'Follow: rings by distance from your focus, step along the trail.'};
 const ROLEINFO={
-  onderzoeker:{t:'Find',p:'You know roughly what you are looking for.',layout:'Clusters, all domains collapsed',labels:'Hubs',start:'Search box focused. A result opens in the neighbourhood view with only its relations.'},
+  onderzoeker:{t:'Find',p:'You know roughly what you are looking for.',layout:'Problems ↔ Solutions, all domains collapsed',labels:'Hubs',start:'Search box focused. A result opens in the neighbourhood view with only its relations.'},
   ontdekker:{t:'Browse',p:'You want to see what a domain holds.',layout:'Problems ↔ Solutions, all domains expanded',labels:'Hubs',start:'The whole cloud fitted on screen, no focus. Click a domain caption area to zoom in.'},
   gids:{t:'Follow',p:'You want to trace one thread outward.',layout:'Distance rings around the focus, slow spin',labels:'Hubs',start:'The biggest hub if nothing is in focus. Step with ← → and the trail.'}};
 const rolepop=document.getElementById('rolepop');
@@ -1313,7 +1313,7 @@ document.querySelectorAll('.roles button[data-role]').forEach(b=>{b.addEventList
 function setRole(r){
   S.role=r;document.getElementById('rolehint').textContent=ROLEHINT[r];document.querySelectorAll('.roles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===r));
     if(r==='ontdekker'){DOMAINS.forEach(d=>S.expanded.add(d.name));setLabels('hubs');S.scope='all';syncScopeUI();clearFocus();setLayout('bipartite');build();setTimeout(fitView,700);}
-  if(r==='onderzoeker'){S.expanded.clear();setLabels('hubs');clearFocus();setLayout('force');build();q.focus();}
+  if(r==='onderzoeker'){S.expanded.clear();setLabels('hubs');clearFocus();setLayout('bipartite');build();q.focus();}
   if(r==='gids'){if(S.scope==='local'){S.scope='all';syncScopeUI();}}
   if(r==='gids'){DOMAINS.forEach(d=>S.expanded.add(d.name));setLabels('hubs');
     if(!S.focus){const hub=[...degree.entries()].sort((a,b)=>b[1]-a[1])[0][0];focusNode(hub,{pan:false});}
@@ -1390,7 +1390,7 @@ function refreshViewsMenu(){viewsMenu.querySelectorAll('[data-view^="dom:"]').fo
 function topHub(domain){let best=null,bd=-1;for(const n of NODES) if(n.d===domain&&(degree.get(n.id)||0)>bd){bd=degree.get(n.id);best=n;}return best;}
 function applyView(v){
   S.scope='all';S.hidden.clear();
-  if(v==='overview'){S.expanded.clear();clearFocus();setLayout('force');build();renderLegend();d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);return;}
+  if(v==='overview'){S.expanded.clear();clearFocus();setLayout('bipartite');build();renderLegend();d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);return;}
   if(v==='everything'||v==='everything-ps'){DOMAINS.forEach(d=>S.expanded.add(d.name));clearFocus();setLayout(v==='everything'?'force':'bipartite');build();renderLegend();setTimeout(fitView,700);return;}
   if(v.startsWith('dom:')){const d=v.slice(4);S.expanded.clear();S.expanded.add(d);setLayout('bipartite');setLabels('hubs');build();renderLegend();
     clearFocus();
