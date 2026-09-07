@@ -370,7 +370,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <span class="lbl">Labels</span>
     <div class="seg" id="labelSeg">
       <button data-labels="off" aria-pressed="true" title="Only the focus, hover and search matches">Off</button>
-      <button data-labels="hubs" aria-pressed="false" title="Also nuggets with 8 or more relations">Hubs</button>
+      <button data-labels="hubs" aria-pressed="false" title="The best-connected nuggets of what is on screen: about one in ten, at least two per open domain">Hubs</button>
       <button data-labels="all" aria-pressed="false" title="Every visible nugget, overlapping labels are skipped">All</button>
     </div>
   </div>
@@ -460,7 +460,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>7 · Adjust the picture</h3>
       <dl>
         <dt>Layouts</dt><dd><b>Clusters</b>: physics, nuggets pulled to their domain. <b>P ↔ S</b>: per domain, problems in an inner ring and the solutions that address them in an outer ring; the layout that follows what the relations mean. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain, sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
-        <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs: also nuggets with 8 or more relations. All: every visible nugget, overlapping labels are skipped, zoom in to see more.</dd>
+        <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected nuggets of what is on screen, about one in ten with a minimum of six and a maximum of 24, plus the two best-connected of every open domain, so the number of labels stays readable whether one domain or all eight are open. All: every visible nugget, overlapping labels are skipped, zoom in to see more.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
         <dt>Locked controls</dt><dd>A control that does nothing in the current state is not clickable and carries a short note saying why.</dd>
         <dt>Appearance</dt><dd>The gear in the zoom bar: theme System / Light / Dark, a plain ground colour per theme or a custom one, and the hexagon grid (off by default). Remembered in this browser.</dd>
@@ -873,7 +873,7 @@ function draw(){
     const labelsMode=(S.scope==='local'&&vNodes.length<=28&&S.labels!=='off')?'all':S.labels;
     const want=(isF||isH)?3:(hasQuery&&S.matches.has(v.id))?2:
       (labelsMode==='all'||zoomed)?(nb?2:1):
-      (labelsMode==='hubs'&&deg>=8)?(nb?2:1):0;
+      (labelsMode==='hubs'&&hubs().has(v.id))?(nb?2:1):0;
     if(want) labelQueue.push({v,r,pri:want*100+deg,isF});
   }
   ctx.globalAlpha=1;
@@ -883,6 +883,17 @@ function draw(){
   ctx.restore();
 }
 let labelQueue=[];
+let hubSet=new Set(), hubKey='';
+function hubs(){
+  const vis=vNodes.filter(v=>!v.super);
+  const key=vis.length+'|'+S.expanded.size+'|'+S.scope+'|'+S.depth+'|'+(S.focus||'');
+  if(key===hubKey) return hubSet; hubKey=key;
+  const byDeg=[...vis].sort((a,b)=>(degree.get(b.id)||0)-(degree.get(a.id)||0));
+  const n=Math.max(6,Math.min(24,Math.round(vis.length*.1)));
+  hubSet=new Set(byDeg.slice(0,n).map(v=>v.id));
+  for(const [d,list] of d3.group(vis,v=>v.d)){list.sort((a,b)=>(degree.get(b.id)||0)-(degree.get(a.id)||0));for(const v of list.slice(0,2)) hubSet.add(v.id);}
+  return hubSet;
+}
 function drawLabels(captionRects){
   labelQueue.sort((a,b)=>b.pri-a.pri);
   const placed=[...(captionRects||[])]; const k=transform.k; let focusDraw=null;
