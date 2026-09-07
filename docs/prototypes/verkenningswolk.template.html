@@ -1,0 +1,962 @@
+<!--
+  DEMAND Knowledge Cloud — prototype template.
+  Regenerate verkenningswolk.html with build.py after editing this file.
+  MAINTENANCE RULE: whenever behaviour, controls or shortcuts change, update the Help dialog (id="help") in the same edit.
+-->
+<title>DEMAND Knowledge Cloud</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@500;700;800&family=Montserrat:wght@900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --ink:#070a12;--ink-2:#0d1220;--ink-3:#141b2e;--line:#1f2940;--line-2:#2c3853;
+  --text:#e8ecf5;--text-2:#9aa6c0;--text-3:#5f6b88;
+  --amber:#f2a93b;--amber-soft:rgba(242,169,59,.18);
+  --font-display:"Syne",system-ui,sans-serif;--font-body:"IBM Plex Sans",system-ui,sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--text);font-family:var(--font-body);font-size:13px;line-height:1.5;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+#stage{position:fixed;inset:0;display:block;cursor:grab}
+#stage.grabbing{cursor:grabbing}
+#stage.pointer{cursor:pointer}
+
+/* brand + roles */
+.brand{position:fixed;top:18px;left:22px;display:flex;flex-direction:column;gap:10px;pointer-events:none;z-index:8}
+.brandrow{display:flex;align-items:center;gap:10px}
+.brand .mark{width:44px;height:44px;flex:none}
+.rolepop{position:fixed;z-index:7;width:260px;max-width:calc(100vw - 44px);overflow-wrap:anywhere;background:rgba(13,18,32,.96);border:1px solid var(--line-2);border-radius:10px;padding:12px 14px;pointer-events:none;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.rolepop h4{margin:0 0 4px;font-family:var(--font-display);font-size:13px;font-weight:700}
+.rolepop p{margin:0 0 8px;font-size:12px;color:var(--text-2)}
+.rolepop dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:11.5px}
+.rolepop dt{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding-top:1px}
+.rolepop dd{margin:0;color:var(--text)}
+.brand{max-width:min(420px,calc(100vw - 300px))}
+.brand .rolehint{color:var(--text-2);font-family:var(--font-body);font-size:12px;letter-spacing:0}
+.brand h1{margin:0;display:flex;align-items:baseline;gap:12px;font-family:var(--font-display);font-weight:500;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--text-2)}
+.brand h1 b{font-family:"Montserrat",var(--font-display);font-weight:900;font-size:24px;letter-spacing:.02em;color:#fff;line-height:1}
+.brand small{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);letter-spacing:.06em}
+.roles{display:flex;gap:6px;pointer-events:auto;margin-top:4px}
+.roles button{background:rgba(13,18,32,.85);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2);backdrop-filter:blur(8px)}
+.roles button[aria-pressed="true"]{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
+.roles button:hover{border-color:var(--line-2);color:var(--text)}
+.roles .helpbtn{margin-left:6px;border-style:dashed}
+
+/* controls */
+.panel{position:fixed;top:18px;right:18px;width:240px;max-height:calc(100vh - 84px);overflow-y:auto;background:rgba(11,15,27,.985);border:1px solid var(--line);border-radius:10px;padding:14px;backdrop-filter:blur(10px);display:flex;flex-direction:column;gap:10px}
+.panel label.lbl,.panel .lbl{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);margin-bottom:6px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.seg button{background:transparent;border:1px solid var(--line);border-radius:6px;padding:5px 0;font-size:12px;color:var(--text-2)}
+.seg button[aria-pressed="true"]{background:var(--text);color:var(--ink);border-color:var(--text)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--text-2)}
+.row .val{font-family:var(--font-mono);font-size:11px;color:var(--amber);font-variant-numeric:tabular-nums}
+.select{width:100%;background:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font-size:12px;color:var(--text);appearance:auto}
+.select:hover{border-color:var(--line-2)}
+input[type=range]{width:100%;accent-color:var(--amber);margin:2px 0 0}
+.seg button:disabled,.pair button:disabled,.wide:disabled,.legend button:disabled{cursor:not-allowed;color:var(--text-3);border-color:var(--line)}
+.seg button:disabled[aria-pressed="true"]{background:var(--ink-3);color:var(--text-2);border-color:var(--line)}
+.legend button:disabled i{box-shadow:none;opacity:.6}
+.seg button:disabled:hover,.pair button:disabled:hover,.legend button:disabled:hover{border-color:var(--line);color:var(--text-2)}
+input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
+.ctl.dim{opacity:1}
+.ctl.dim .val{color:var(--text-3)}
+.why{display:block;font-size:10.5px;color:var(--text-3);margin-top:4px;font-style:italic}
+.why:empty{display:none}
+.check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2)}
+.check input{accent-color:var(--amber)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pair button{background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px 0;font-size:12px;color:var(--text-2)}
+.pair button:hover,.wide:hover{border-color:var(--line-2);color:var(--text)}
+.wide{background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px 0;font-size:12px;color:var(--text-2);width:100%}
+.hint{margin:0;font-size:10.5px;line-height:1.4;color:var(--text-3)}
+.hint kbd{font-family:var(--font-mono);font-size:10px;border:1px solid var(--line-2);border-radius:3px;padding:0 4px;color:var(--text-2)}
+.legend{display:flex;flex-direction:column;gap:3px}
+.legend button{display:flex;align-items:center;gap:8px;background:none;border:0;padding:2px 0;font-size:11.5px;color:var(--text-2);text-align:left}
+.legend button:hover{color:var(--text)}
+.legend i{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor}
+.legend .n{margin-left:auto;font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.legend button.off{opacity:.4}
+.shapes{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:11px;color:var(--text-2)}
+.shapes span{display:inline-flex;align-items:center;gap:5px}
+.shapes i{display:inline-block;width:9px;height:9px;background:var(--text-2)}
+.shapes i.hex{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.shapes i.dot{border-radius:50%}
+.shapes .muted{color:var(--text-3)}
+.legend button.on{color:var(--text)}
+
+/* search */
+.search{position:relative}
+.search input{width:100%;background:var(--ink);border:1px solid var(--line);border-radius:7px;padding:8px 10px 8px 30px;font-size:12.5px;color:var(--text)}
+.search input::placeholder{color:var(--text-3)}
+.search svg{position:absolute;left:10px;top:10px;width:13px;height:13px;color:var(--text-3)}
+.results{position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--ink-2);border:1px solid var(--line);border-radius:8px;overflow:hidden;max-height:320px;overflow-y:auto;z-index:5}
+.results button{display:flex;flex-direction:column;gap:1px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:7px 10px;text-align:left}
+.results button:last-child{border-bottom:0}
+.results button:hover,.results button.active{background:var(--ink-3)}
+.results .t{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.results button{min-width:0}
+.results .m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.results .m{font-family:var(--font-mono);font-size:10px;color:var(--text-3)}
+.results .m b{font-weight:500}
+
+/* detail drawer */
+.drawer{position:fixed;top:186px;left:22px;bottom:70px;width:380px;max-width:calc(100vw - 44px);background:rgba(11,15,27,.985);overflow:hidden;border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(12px);display:flex;flex-direction:column;transform:translateX(-110%);transition:transform .32s cubic-bezier(.2,.8,.2,1);z-index:4}
+.drawer.open{transform:none}
+.navbar{display:flex;align-items:center;gap:6px;padding:10px 44px 0 12px}
+.navbar>button{background:transparent;border:1px solid var(--line);border-radius:6px;width:28px;height:26px;color:var(--text-2);font-size:13px}
+.navbar>button:disabled{opacity:.3;cursor:default}
+.navbar>button:not(:disabled):hover{border-color:var(--line-2);color:var(--text)}
+.navbar .seg button{padding:4px 8px;font-size:11.5px}
+.navbar .scope{flex:1;margin-left:4px}
+.depthrow{display:flex;flex-direction:column;gap:4px;padding:8px 12px 0}
+.depthrow .lbl{margin:0;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
+.depthrow .seg button{font-size:11px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drawer header{padding:10px 44px 12px 18px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.drawer .kind{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
+.drawer .kind i{width:8px;height:8px;border-radius:50%;box-shadow:0 0 8px currentColor}
+.drawer .kind .type{padding:2px 7px;border-radius:4px;border:1px solid currentColor;letter-spacing:.08em}
+.drawer h2{margin:0;font-family:var(--font-display);font-weight:700;font-size:17px;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}
+.drawer .close{position:absolute;top:12px;right:12px;background:none;border:1px solid var(--line);border-radius:6px;width:26px;height:26px;color:var(--text-2);display:grid;place-items:center}
+.drawer .close:hover{color:var(--text);border-color:var(--line-2)}
+.drawer .body{overflow-y:auto;overflow-x:hidden;padding:14px 18px 18px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.drawer .body>*{min-width:0;overflow-wrap:anywhere}
+.drawer .desc{color:var(--text-2);margin:0}
+.wiki{font-size:13px;line-height:1.6;max-width:62ch;overflow-wrap:anywhere}
+.wiki pre,.wiki code{white-space:pre-wrap;overflow-wrap:anywhere}
+.wiki h2,.wiki h3{font-family:var(--font-display);font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-2);margin:14px 0 6px}
+.wiki h2:first-child,.wiki h3:first-child{margin-top:0}
+.wiki p{margin:0 0 8px}
+.wiki ul{margin:0 0 8px;padding-left:18px}
+.wiki .wl{background:none;border:0;padding:0;color:var(--amber);border-bottom:1px dotted var(--amber);font-size:inherit}
+.wiki .wl:hover{border-bottom-style:solid}
+.rels h3{margin:0 0 8px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
+.rels .grp{margin-bottom:12px}
+.rels .grp .lab{font-size:11.5px;color:var(--text-2);margin-bottom:4px;font-style:italic}
+.rels button{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-left:2px solid var(--line);padding:4px 10px;text-align:left;font-size:12.5px;color:var(--text);border-radius:0 4px 4px 0}
+.rels button:hover{background:var(--ink-3);border-left-color:var(--amber)}
+.rels button i{width:7px;height:7px;border-radius:50%;flex:none}
+.rels button i{border-radius:50%}
+.rels button.sol i{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);width:9px;height:9px}
+.rels button span{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{color:var(--text-3);font-style:italic}
+
+/* trail */
+.trail{position:fixed;left:22px;bottom:18px;right:calc(38vw + 240px);display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-3);pointer-events:none;flex-wrap:wrap;max-height:44px;overflow:hidden}
+.trail .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin-right:8px}
+.trail button{pointer-events:auto;background:none;border:0;padding:3px 8px;border-radius:5px;color:var(--text-2);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trail button:hover{background:var(--ink-3);color:var(--text)}
+.trail button.cur{color:var(--amber)}
+.trail button.cur~button{color:var(--text-3)}
+.trail .sep{opacity:.5}
+
+/* help dialog */
+.help[hidden]{display:none}
+.help{position:fixed;inset:0;z-index:20;background:rgba(4,6,12,.72);backdrop-filter:blur(6px);display:grid;place-items:center;padding:24px}
+.help-card{position:relative;width:min(720px,100%);max-height:calc(100vh - 48px);overflow-y:auto;background:var(--ink-2);border:1px solid var(--line-2);border-radius:14px;padding:28px 32px 24px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.help-card .close{position:absolute;top:14px;right:14px;background:none;border:1px solid var(--line);border-radius:6px;width:28px;height:28px;color:var(--text-2);display:grid;place-items:center}
+.help-card .close:hover{color:var(--text);border-color:var(--line-2)}
+.help-card h2{margin:0 0 10px;font-family:var(--font-display);font-weight:800;font-size:22px;letter-spacing:.01em}
+.help-card .lead{margin:0 0 18px;color:var(--text-2);font-size:13.5px;max-width:64ch}
+.help-card section{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.help-card h3{margin:0 0 10px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}
+.help-card p{margin:0 0 10px;font-size:13px;color:var(--text-2);max-width:64ch}
+.help-card dl{display:grid;grid-template-columns:150px 1fr;gap:8px 16px;margin:0;font-size:13px}
+.help-card dt{color:var(--text);font-weight:600}
+.help-card dd{margin:0;color:var(--text-2);line-height:1.5}
+.help-card dl.keys{grid-template-columns:130px 1fr}
+.help-card kbd{font-family:var(--font-mono);font-size:11px;border:1px solid var(--line-2);border-radius:4px;padding:1px 5px;color:var(--text);background:var(--ink)}
+.help-card .fine{margin:22px 0 0;font-size:11px;color:var(--text-3)}
+@media (max-width:640px){.help-card dl,.help-card dl.keys{grid-template-columns:1fr}}
+
+/* tooltip */
+.tip{position:fixed;pointer-events:none;overflow-wrap:anywhere;background:rgba(7,10,18,.92);border:1px solid var(--line-2);border-radius:6px;padding:6px 9px;font-size:12px;max-width:280px;transform:translate(14px,14px);display:none;z-index:6}
+.tip .m{font-family:var(--font-mono);font-size:10px;color:var(--text-3);letter-spacing:.06em}
+
+/* status */
+.zoombar{position:fixed;right:18px;bottom:18px;display:flex;align-items:center;gap:2px;background:rgba(11,15,27,.985);border:1px solid var(--line);border-radius:8px;padding:3px;z-index:3}
+.zoombar button{background:transparent;border:0;border-radius:5px;height:26px;min-width:26px;padding:0 8px;color:var(--text-2);font-size:13px}
+.zoombar #zoomPct{font-family:var(--font-mono);font-size:11px;min-width:52px;font-variant-numeric:tabular-nums}
+.zoombar button:hover{background:var(--ink-3);color:var(--text)}
+.zoombar .sep{width:1px;height:16px;background:var(--line);margin:0 3px}
+.status{position:fixed;right:224px;bottom:24px;max-width:38vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);letter-spacing:.06em;text-align:right;font-variant-numeric:tabular-nums}
+.status b{color:var(--text-2);font-weight:500}
+
+@media (prefers-reduced-motion:reduce){.drawer{transition:none}}
+@media (max-width:900px){.panel{width:200px}.drawer{width:min(380px,calc(100vw - 44px))}}
+</style>
+
+<canvas id="stage" aria-label="DEMAND knowledge graph"></canvas>
+
+<div class="brand">
+  <div class="brandrow"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#f7c53a"/><stop offset="1" stop-color="#f08a2e"/></linearGradient></defs><g fill="none" stroke-linejoin="round"><path stroke="#dfe5f2" stroke-width="3" d="M27 8l16 9v18l-16 9-16-9V17zM60 30l16 9v18l-16 9-16-9V39zM27 56l16 9v18l-16 9-16-9V65z"/><path stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round" d="M27 26h20v22M60 48h32M27 74h20V48"/><circle cx="27" cy="26" r="3.6" fill="#070a12" stroke="#f7c53a" stroke-width="3"/><circle cx="60" cy="48" r="3.6" fill="#070a12" stroke="#f3a838" stroke-width="3"/><circle cx="27" cy="74" r="3.6" fill="#070a12" stroke="#f7c53a" stroke-width="3"/><circle cx="93" cy="48" r="4" fill="#070a12" stroke="#e0402a" stroke-width="3"/></g></svg><h1><b>DEMAND</b><span>Knowledge Cloud</span></h1></div>
+  <small id="brandmeta"></small>
+  <div class="roles" role="group" aria-label="Working mode">
+    <button data-role="ontdekker" aria-pressed="false" title="Everything open, wander around">Explorer</button>
+    <button data-role="onderzoeker" aria-pressed="true" title="Collapsed, search first">Researcher</button>
+    <button data-role="architect" aria-pressed="false" title="Relations and labels visible">Architect</button>
+    <button data-role="gids" aria-pressed="false" title="Rings by distance from the focus">Guide</button>
+    <button class="helpbtn" id="helpBtn" title="Help (?)" aria-haspopup="dialog" aria-controls="help">? Help</button>
+  </div>
+  <small class="rolehint" id="rolehint"></small>
+  <div class="rolepop" id="rolepop" role="tooltip" hidden></div>
+</div>
+
+<aside class="drawer" id="drawer" aria-live="polite">
+  <button class="close" id="drawerClose" aria-label="Close detail">×</button>
+  <div class="navbar">
+    <button id="navBack" title="Back (Alt+←)" aria-label="Back">←</button>
+    <button id="navFwd" title="Forward (Alt+→)" aria-label="Forward">→</button>
+    <div class="seg scope" id="scopeSeg">
+      <button data-scope="all" aria-pressed="true" title="Show the whole cloud">Cloud</button>
+      <button data-scope="local" aria-pressed="false" title="Show only this nugget and its neighbours (L)">Neighbourhood</button>
+    </div>
+  </div>
+  <div class="depthrow" id="depthRow" hidden>
+    <span class="lbl">Neighbourhood depth</span>
+    <div class="seg depth" id="depthSeg">
+      <button data-depth="1" aria-pressed="true">1 hop · direct neighbours</button>
+      <button data-depth="2" aria-pressed="false">2 hops · neighbours of neighbours</button>
+    </div>
+  </div>
+  <header>
+    <div class="kind" id="dKind"></div>
+    <h2 id="dTitle"></h2>
+  </header>
+  <div class="body">
+    <p class="desc" id="dDesc"></p>
+    <div class="wiki" id="dWiki"></div>
+    <div class="rels" id="dRels"></div>
+  </div>
+</aside>
+
+<div class="panel">
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Search 475 nuggets…  ( / )" autocomplete="off" aria-label="Search nuggets">
+    <div class="results" id="results" hidden></div>
+  </div>
+  <div>
+    <label class="lbl" for="views">Start view</label>
+    <select id="views" class="select"><option value="">Choose a start view…</option><option value="overview">Overview · all domains collapsed</option><option value="everything">Everything · all domains expanded</option></select>
+  </div>
+  <div class="ctl" id="ctlLayout">
+    <span class="lbl">Layout</span>
+    <div class="seg" id="layoutSeg">
+      <button data-layout="force" aria-pressed="true">Force</button>
+      <button data-layout="circle" aria-pressed="false">Circle</button>
+      <button data-layout="hex" aria-pressed="false">Hex</button>
+      <button data-layout="rings" aria-pressed="false">Rings</button>
+    </div>
+    <span class="why" id="whyLayout"></span>
+  </div>
+  <div class="ctl" id="ctlDomains">
+    <span class="lbl">Domains</span>
+    <div class="legend" id="legend"></div>
+    <div class="shapes"><span><i class="hex"></i>solution</span><span><i class="dot"></i>problem</span><span class="muted">size = number of relations</span></div>
+    <span class="why" id="whyDomains"></span>
+  </div>
+  <div class="ctl" id="ctlSpacing">
+    <div class="row"><span>Node spacing</span><span class="val" id="springsVal">1.00</span></div>
+    <input type="range" id="springs" min="0.4" max="2" step="0.05" value="1" aria-label="Node spacing">
+    <span class="why" id="whySpacing"></span>
+  </div>
+  <div>
+    <div class="row"><span>Node size</span><span class="val" id="sizeVal">1.00</span></div>
+    <input type="range" id="size" min="0.5" max="2" step="0.05" value="1" aria-label="Node size">
+  </div>
+  <div class="ctl" id="ctlSpin">
+    <div class="row"><span>Ring spin</span><span class="val" id="spinVal">0.00</span></div>
+    <input type="range" id="spin" min="0" max="1" step="0.01" value="0" aria-label="Ring spin">
+    <span class="why" id="whySpin"></span>
+  </div>
+  <div>
+    <span class="lbl">Labels</span>
+    <div class="seg" id="labelSeg">
+      <button data-labels="off" aria-pressed="true" title="Only the focus, hover and search matches">Off</button>
+      <button data-labels="hubs" aria-pressed="false" title="Also nuggets with 8 or more relations">Hubs</button>
+      <button data-labels="all" aria-pressed="false" title="Every visible nugget, overlapping labels are skipped">All</button>
+    </div>
+  </div>
+  <div class="pair">
+    <button id="expandAll">Expand all</button>
+    <button id="collapseAll">Collapse all</button>
+  </div>
+  <button class="wide" id="resetView" title="Recenter the view and release pinned nuggets">Recenter</button>
+  <p class="hint">Click a cluster to expand it. Click a nugget to read its wiki text. <kbd>/</kbd> searches, <kbd>L</kbd> toggles the neighbourhood view, <kbd>Esc</kbd> clears the focus. Drag a nugget to pin it, double-click to release it. Scroll to pan, <kbd>Ctrl</kbd>+scroll or pinch to zoom, <kbd>Space</kbd>+drag to pan. Press <kbd>?</kbd> for the full help.</p>
+</div>
+
+<nav class="trail" id="trail" aria-label="Trail"></nav>
+
+<div class="help" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+  <div class="help-card">
+    <button class="close" id="helpClose" aria-label="Close help">×</button>
+    <h2 id="helpTitle">How the Knowledge Cloud works</h2>
+    <p class="lead">A search-first explorer for the DEMAND knowledge graph: 475 nuggets (problems and solutions) in 8 domains, connected by 873 relations. Start from a search or a domain, open a nugget, read its wiki text and follow its relations. You never have to look at the whole cloud at once.</p>
+
+    <section>
+      <h3>Getting around</h3>
+      <dl>
+        <dt>Pan</dt><dd>Scroll, or two fingers on the trackpad. <kbd>Shift</kbd> + scroll pans sideways. Drag on empty space also pans.</dd>
+        <dt>Zoom</dt><dd>Pinch on the trackpad, or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll, around the cursor. The bar bottom right has −, +, the current percentage (click for 100%) and Fit.</dd>
+        <dt>Pan over nuggets</dt><dd>Hold <kbd>Space</kbd> and drag anywhere.</dd>
+        <dt>Move a nugget</dt><dd>Drag it. It stays pinned where you drop it, shown by a dashed ring. Double-click to release it. Recenter releases all pins.</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h3>Finding things</h3>
+      <dl>
+        <dt>Search</dt><dd>Press <kbd>/</kbd> or click the search box. Matches light up in the cloud, everything else dims. Use ↑ ↓ and <kbd>Enter</kbd> to open a result; its domain expands automatically. In the Researcher mode a result opens in the neighbourhood view.</dd>
+        <dt>Start view</dt><dd>Presets in the panel: overview (all domains collapsed), everything expanded, or a Home per domain that expands only that domain, opens its biggest hub and zooms to it.</dd>
+        <dt>Domains</dt><dd>Each domain is a collapsed circle with its nugget count. Click it, or its row in the panel, to expand or collapse. <kbd>Shift</kbd> + click a row hides that domain. Expanded domains show their name in the middle of the cluster.</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h3>Reading a nugget</h3>
+      <dl>
+        <dt>Focus</dt><dd>Click a nugget. Its relations light up in amber and a panel on the left shows the type, domain, description, wiki text and all relations grouped by kind. Links in the wiki text and every relation in the list are clickable. Hover a relation to see it highlighted in the cloud.</dd>
+        <dt>Neighbourhood view</dt><dd>Switch from Cloud to Neighbourhood in the panel, or press <kbd>L</kbd>. Only the focus and its neighbours are shown, focus in the centre, neighbours grouped by domain, with arrows for the direction of each relation. Choose 1 hop (direct neighbours) or 2 hops. Layout and domain controls do not apply here and are locked with a note saying why.</dd>
+        <dt>Trail</dt><dd>The bar at the bottom lists the nuggets you visited. Click one to jump back. ← → in the panel, or <kbd>Alt</kbd> + ← →, step through it.</dd>
+        <dt>Close</dt><dd><kbd>Esc</kbd>, the × in the panel, or double-click empty space.</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h3>Modes</h3>
+      <p>The four modes are presets, not different tools. Each one sets the layout, the labels and what is expanded. Hover a mode for the details. Clicking, dragging and the keys work the same in every mode.</p>
+      <dl>
+        <dt>Explorer</dt><dd>Everything expanded, force layout, labels off. Opens a random well-connected nugget. For wandering.</dd>
+        <dt>Researcher</dt><dd>Everything collapsed, search box focused, hub labels. A result opens in the neighbourhood view. For finding something specific.</dd>
+        <dt>Architect</dt><dd>Everything expanded in the circle layout with all labels. For comparing clusters and relations.</dd>
+        <dt>Guide</dt><dd>Rings by distance from the focus with a slow spin, hub labels. For following one thread; use the trail.</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h3>Layouts, labels and sliders</h3>
+      <dl>
+        <dt>Force</dt><dd>Physics layout, clusters pulled towards their domain.</dd>
+        <dt>Circle</dt><dd>Domains on a ring, nuggets around their domain.</dd>
+        <dt>Hex</dt><dd>Fixed honeycomb grid per domain. Node spacing is locked here.</dd>
+        <dt>Rings</dt><dd>Concentric rings: distance from the focus, or one ring per domain when nothing is in focus. Ring spin only works here.</dd>
+        <dt>Labels</dt><dd>Off shows only the focus, hover and search matches. Hubs adds nuggets with 8 or more relations. All shows every visible nugget; overlapping labels are skipped, zoom in to see more.</dd>
+        <dt>Node spacing, node size</dt><dd>Adjust distances and sizes. Changes nudge the layout gently instead of restarting it.</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h3>Reading the picture</h3>
+      <dl>
+        <dt>Shapes</dt><dd>Hexagons are solutions, the building blocks from the DEMAND mark. Circles are problems. Size grows with the number of relations. Collapsed domains are large rings with a count.</dd>
+        <dt>Colours</dt><dd>One colour per domain, see the panel.</dd>
+        <dt>Status line</dt><dd>Bottom right: how many nuggets are visible, how many domains are collapsed, the number of lines, search matches and the current focus.</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h3>Keyboard</h3>
+      <dl class="keys">
+        <dt><kbd>/</kbd></dt><dd>Search</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Close search results, then close the focus</dd>
+        <dt><kbd>L</kbd></dt><dd>Toggle neighbourhood view</dd>
+        <dt><kbd>Alt</kbd> + ← →</dt><dd>Back and forward along the trail</dd>
+        <dt><kbd>Space</kbd> + drag</dt><dd>Pan</dd>
+        <dt><kbd>Ctrl</kbd> + / −</dt><dd>Zoom in and out</dd>
+        <dt><kbd>Ctrl</kbd> 0</dt><dd>Zoom to 100%</dd>
+        <dt><kbd>Shift</kbd> 1</dt><dd>Fit everything on screen</dd>
+        <dt><kbd>?</kbd></dt><dd>Open this help</dd>
+      </dl>
+    </section>
+    <p class="fine">Prototype, read-only. Data: DEMAND seed set, 7 September 2026. Built as an exploration view that can live next to the existing graph and wiki editor.</p>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+<div class="status" id="status"></div>
+<div class="zoombar" role="group" aria-label="Zoom">
+  <button id="zoomOut" title="Zoom out (Ctrl −)">−</button>
+  <button id="zoomPct" title="Reset to 100% (Ctrl 0)">100%</button>
+  <button id="zoomIn" title="Zoom in (Ctrl +)">+</button>
+  <span class="sep"></span>
+  <button id="zoomFit" title="Fit everything on screen (Shift 1)">Fit</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+const DATA = __DATA__;
+const DOMAINS = DATA.domains; // [{name,color,count}]
+const NODES = DATA.nodes;     // {id,t:'p'|'s',n,d,desc,w}
+const LINKS = DATA.links;     // {s,t,l}
+const byId = new Map(NODES.map(n=>[n.id,n]));
+const byTitle = new Map(NODES.map(n=>[n.n.toLowerCase(),n]));
+const colorOf = Object.fromEntries(DOMAINS.map(d=>[d.name,d.color]));
+const adj = new Map(NODES.map(n=>[n.id,[]]));
+for(const l of LINKS){adj.get(l.s).push({o:l.t,l:l.l,dir:'out'});adj.get(l.t).push({o:l.s,l:l.l,dir:'in'});}
+const degree = new Map(NODES.map(n=>[n.id,adj.get(n.id).length]));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- state ----------
+const S = {
+  layout:'force', expanded:new Set(), hidden:new Set(), focus:null, hover:null,
+  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
+};
+
+// ---------- canvas ----------
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+let W=0,H=0,DPR=1, transform=d3.zoomIdentity, spinAngle=0;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';draw();}
+addEventListener('resize',resize);
+
+// ---------- visible graph ----------
+let vNodes=[], vLinks=[], pos=new Map(); // pos keeps positions across rebuilds
+const sim = d3.forceSimulation().alphaDecay(.045).velocityDecay(.55).alphaMin(.004).on('tick',draw);
+const domainAnchor = new Map();
+function anchors(){
+  const R=Math.min(W,H)*.34, n=DOMAINS.length;
+  DOMAINS.forEach((d,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;domainAnchor.set(d.name,{x:W/2+R*Math.cos(a),y:H/2+R*Math.sin(a)});});
+}
+function localSet(){
+  const dist=new Map([[S.focus,0]]); const q=[S.focus];
+  while(q.length){const u=q.shift(); if(dist.get(u)>=S.depth) continue; for(const e of adj.get(u)) if(!dist.has(e.o)){dist.set(e.o,dist.get(u)+1);q.push(e.o);}}
+  return dist;
+}
+function build(){
+  anchors();
+  const prev=new Map(vNodes.map(v=>[v.id,v]));
+  vNodes=[]; vLinks=[];
+  const rep=new Map(); // real id -> visible node
+  if(S.scope==='local'&&S.focus){
+    const dist=localSet(); const cx=W/2,cy=H/2;
+    for(const [id,dd] of dist){
+      const n=byId.get(id); const p=prev.get(id)||pos.get(id);
+      const a=Math.random()*Math.PI*2, r=dd*150+40;
+      const v={id,ref:n,x:p?p.x:cx+Math.cos(a)*r,y:p?p.y:cy+Math.sin(a)*r,vx:0,vy:0,super:false,d:n.d,dist:dd}; vNodes.push(v); rep.set(id,v);
+    }
+    for(const l of LINKS){const a=rep.get(l.s),b=rep.get(l.t); if(a&&b) vLinks.push({source:a,target:b,w:1,l:l.l,dir:true});}
+    applyForces(true); updateStatus(); return;
+  }
+  for(const d of DOMAINS){
+    if(S.hidden.has(d.name)) continue;
+    const a=domainAnchor.get(d.name);
+    if(S.expanded.has(d.name)){
+      for(const n of NODES) if(n.d===d.name){
+        const p=prev.get(n.id)||pos.get(n.id)||{x:a.x+(Math.random()-.5)*160,y:a.y+(Math.random()-.5)*160};
+        const v={id:n.id,ref:n,x:p.x,y:p.y,vx:0,vy:0,super:false,d:d.name}; vNodes.push(v); rep.set(n.id,v);
+      }
+    }else{
+      const id='D:'+d.name, p=prev.get(id)||pos.get(id)||{x:a.x,y:a.y};
+      const v={id,x:p.x,y:p.y,vx:0,vy:0,super:true,d:d.name,count:d.count,n:d.name}; vNodes.push(v);
+      for(const n of NODES) if(n.d===d.name) rep.set(n.id,v);
+    }
+  }
+  const agg=new Map();
+  for(const l of LINKS){
+    const a=rep.get(l.s), b=rep.get(l.t); if(!a||!b||a===b) continue;
+    const k=a.id<b.id?a.id+'|'+b.id:b.id+'|'+a.id;
+    const e=agg.get(k); if(e) e.w++; else agg.set(k,{source:a,target:b,w:1,l:l.l});
+  }
+  vLinks=[...agg.values()];
+  applyForces(true);
+  updateStatus();
+}
+function applyForces(restart){
+  const cx=W/2, cy=H/2;
+  sim.nodes(vNodes);
+  const sizeOf=v=>radius(v);
+  const link=d3.forceLink(vLinks).id(v=>v.id).distance(l=>(l.source.super||l.target.super?130:46)*S.springs).strength(l=>Math.min(.7,.12+.04*l.w));
+  sim.force('link',link).force('collide',d3.forceCollide().radius(v=>sizeOf(v)+4).strength(.55).iterations(2));
+  sim.force('x',null).force('y',null).force('r',null).force('charge',null);
+  for(const v of vNodes){const pin=S.pinned.get(v.id);if(pin){v.fx=pin.x;v.fy=pin.y;v.x=pin.x;v.y=pin.y;}else{v.fx=null;v.fy=null;}}
+  if(S.scope==='local'&&S.focus){
+    const f=vNodes.find(v=>v.id===S.focus); if(f){f.fx=cx;f.fy=cy;}
+    const ring1=vNodes.filter(v=>v.dist===1), n1=ring1.length;
+    const order=new Map(DOMAINS.map((d,i)=>[d.name,i]));
+    ring1.sort((a,b)=>(order.get(a.d)-order.get(b.d))||(a.ref.t>b.ref.t?1:-1)||((degree.get(b.id)||0)-(degree.get(a.id)||0)));
+    ring1.forEach((v,i)=>{v.ang=-Math.PI/2+i*2*Math.PI/n1;});
+    const parentAng=new Map(ring1.map(v=>[v.id,v.ang]));
+    for(const v of vNodes) if(v.dist===2){let sum=0,c=0;for(const e of adj.get(v.id)){const pa=parentAng.get(e.o);if(pa!==undefined){sum+=pa;c++;}}v.ang=c?sum/c+(hash(v.id)%7-3)*.06:hash(v.id)%628/100;}
+    const step=Math.min(W,H)*(n1>24?.3:.24);
+    const R=v=>v.dist*step*(v.dist===2?.85:1);
+    sim.force('charge',d3.forceManyBody().strength(-90).distanceMax(400))
+       .force('r',d3.forceRadial(v=>R(v),cx,cy).strength(.9))
+       .force('x',d3.forceX(v=>v.ang===undefined?cx:cx+Math.cos(v.ang)*R(v)).strength(.35))
+       .force('y',d3.forceY(v=>v.ang===undefined?cy:cy+Math.sin(v.ang)*R(v)).strength(.35));
+    if(restart) sim.alpha(.8).restart(); else sim.alpha(.12).restart();
+    return;
+  }
+  if(S.layout==='force'){
+    sim.force('charge',d3.forceManyBody().strength(v=>v.super?-900:-42).distanceMax(420))
+       .force('x',d3.forceX(v=>domainAnchor.get(v.d).x).strength(v=>v.super?.35:.07))
+       .force('y',d3.forceY(v=>domainAnchor.get(v.d).y).strength(v=>v.super?.35:.07));
+  }else if(S.layout==='circle'){
+    sim.force('charge',d3.forceManyBody().strength(-25).distanceMax(200))
+       .force('x',d3.forceX(v=>domainAnchor.get(v.d).x).strength(v=>v.super?.6:.14))
+       .force('y',d3.forceY(v=>domainAnchor.get(v.d).y).strength(v=>v.super?.6:.14))
+       .force('r',d3.forceRadial(v=>v.super?Math.min(W,H)*.34:Math.min(W,H)*.34+(hash(v.id)%3-1)*38,cx,cy).strength(.5));
+  }else if(S.layout==='hex'){
+    hexPositions();
+  }else if(S.layout==='rings'){
+    const ring=ringIndex();
+    const step=Math.min(W,H)*.09;
+    sim.force('charge',d3.forceManyBody().strength(-18).distanceMax(160))
+       .force('r',d3.forceRadial(v=>ring.get(v.id)*step,cx,cy).strength(.9))
+       .force('x',d3.forceX(v=>domainAnchor.get(v.d).x).strength(.02))
+       .force('y',d3.forceY(v=>domainAnchor.get(v.d).y).strength(.02));
+  }
+  if(restart) sim.alpha(.8).restart(); else sim.alpha(.12).restart();
+}
+function hash(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h;}
+function ringIndex(){
+  const m=new Map();
+  if(S.focus && vNodes.some(v=>v.id===S.focus)){
+    // BFS over the real graph, mapped to visible nodes
+    const dist=new Map([[S.focus,0]]); const q=[S.focus];
+    while(q.length){const u=q.shift();for(const e of adj.get(u)) if(!dist.has(e.o)){dist.set(e.o,dist.get(u)+1);q.push(e.o);}}
+    for(const v of vNodes){
+      if(v.super){let best=Infinity;for(const n of NODES) if(n.d===v.d&&dist.has(n.id)) best=Math.min(best,dist.get(n.id));m.set(v.id,Math.min(best===Infinity?6:best+1,6));}
+      else m.set(v.id,Math.min(dist.get(v.id)??6,6));
+    }
+  }else{
+    // rings by domain order, superhubs innermost
+    const order=new Map(DOMAINS.map((d,i)=>[d.name,i+1]));
+    for(const v of vNodes) m.set(v.id,v.super?0.6:order.get(v.d));
+  }
+  return m;
+}
+function hexPositions(){
+  const r=14*S.size, w=Math.sqrt(3)*r*1.15, h=r*1.7;
+  const groups=d3.group(vNodes,v=>v.d);
+  let gi=0; const cols=Math.ceil(Math.sqrt(vNodes.length))+2;
+  const perDomain=[]; for(const [d,list] of groups) perDomain.push({d,list});
+  // pack domain blocks around the ring anchors
+  for(const {d,list} of perDomain){
+    const a=domainAnchor.get(d); const n=list.length; const c=Math.max(3,Math.ceil(Math.sqrt(n*1.6)));
+    list.sort((p,q)=>(q.super-p.super)||(degree.get(q.id)||0)-(degree.get(p.id)||0));
+    list.forEach((v,i)=>{const col=i%c,row=Math.floor(i/c);v.fx=a.x+(col-c/2)*w+(row%2)*w/2;v.fy=a.y+(row-Math.sqrt(n)/c)*h;});
+    gi++;
+  }
+  sim.force('charge',null);
+}
+
+// ---------- drawing ----------
+function radius(v){
+  if(v.super) return (16+Math.sqrt(v.count)*1.6)*S.size;
+  return (3.2+Math.sqrt(degree.get(v.id)||1)*1.15)*S.size;
+}
+function hexagon(x,y,r){ // pointy-top hexagon, the DEMAND mark
+  ctx.beginPath();
+  for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;ctx.lineTo(x+r*Math.cos(a),y+r*Math.sin(a));}
+  ctx.closePath();
+}
+function hexBg(){
+  const s=26*transform.k; if(s<8) return;
+  ctx.save();ctx.strokeStyle='rgba(120,140,190,.06)';ctx.lineWidth=1;
+  const w=Math.sqrt(3)*s, h=1.5*s;
+  const ox=transform.x%w, oy=transform.y%(2*h);
+  for(let y=-2*h+oy;y<H+2*h;y+=h){const row=Math.round((y-oy)/h);for(let x=-w+ox+(row%2?w/2:0);x<W+w;x+=w){ctx.beginPath();for(let i=0;i<6;i++){const a=Math.PI/6+i*Math.PI/3;ctx.lineTo(x+s*Math.cos(a),y+s*Math.sin(a));}ctx.closePath();ctx.stroke();}}
+  ctx.restore();
+}
+let neighborSet=new Set();
+function draw(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='#070a12';ctx.fillRect(0,0,W,H);
+  // vignette
+  const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.2,W/2,H/2,Math.max(W,H)*.75);
+  g.addColorStop(0,'rgba(20,28,52,.55)');g.addColorStop(1,'rgba(7,10,18,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  hexBg();
+  ctx.save();
+  ctx.translate(transform.x,transform.y);ctx.scale(transform.k,transform.k);
+  // rotate node positions (not the context) so text stays upright while rings spin
+  if(S.layout==='rings'&&S.spin>0){const c=Math.cos(spinAngle),sn=Math.sin(spinAngle),cx=W/2,cy=H/2;for(const v of vNodes){const dx=v.x-cx,dy=v.y-cy;v.sx=cx+dx*c-dy*sn;v.sy=cy+dx*sn+dy*c;}}
+  else for(const v of vNodes){v.sx=v.x;v.sy=v.y;}
+  const hasFocus=!!S.focus, hasQuery=S.matches.size>0;
+  const emph=v=>{
+    if(S.scope==='local') return true;
+    if(hasFocus) return v.id===S.focus||neighborSet.has(v.id)||(v.super&&superTouches(v));
+    if(hasQuery) return v.super?superMatches(v):S.matches.has(v.id);
+    return true;
+  };
+  // links
+  ctx.lineCap='round';
+  for(const l of vLinks){
+    const a=l.source,b=l.target;
+    const on=hasFocus?(a.id===S.focus||b.id===S.focus||(l.dir&&(S.hover===a.id||S.hover===b.id))):(!hasQuery||(emph(a)&&emph(b)));
+    const c=colorOf[a.d];
+    ctx.strokeStyle=on?(hasFocus?'rgba(242,169,59,.75)':hexA(c,.28)):'rgba(120,140,190,.05)';
+    ctx.lineWidth=(on?(a.super||b.super?.6+Math.log2(l.w+1)*.5:1.1):.5)/Math.sqrt(transform.k);
+    ctx.beginPath();ctx.moveTo(a.sx,a.sy);ctx.lineTo(b.sx,b.sy);ctx.stroke();
+    if(l.dir&&on){
+      // arrowhead at target, label at midpoint
+      const ang=Math.atan2(b.sy-a.sy,b.sx-a.sx), rb=radius(b)+3, ax=b.sx-Math.cos(ang)*rb, ay=b.sy-Math.sin(ang)*rb, sz=5/Math.sqrt(transform.k);
+      ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(ax-Math.cos(ang-.5)*sz*1.8,ay-Math.sin(ang-.5)*sz*1.8);ctx.lineTo(ax-Math.cos(ang+.5)*sz*1.8,ay-Math.sin(ang+.5)*sz*1.8);ctx.closePath();ctx.fill();
+      if(transform.k>.7&&((S.hover&&(S.hover===a.id||S.hover===b.id))||(neighborSet.size<=12&&(a.id===S.focus||b.id===S.focus)))){
+        const mx=(a.sx+b.sx)/2,my=(a.sy+b.sy)/2,fs=Math.max(8,9.5/Math.sqrt(transform.k));
+        ctx.save();ctx.translate(mx,my);let ra=ang;if(ra>Math.PI/2||ra<-Math.PI/2)ra+=Math.PI;ctx.rotate(ra);
+        ctx.font=`italic 400 ${fs}px "IBM Plex Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='bottom';
+        const tw=ctx.measureText(l.l).width;ctx.fillStyle='rgba(7,10,18,.85)';ctx.fillRect(-tw/2-3,-fs-2,tw+6,fs+3);
+        ctx.fillStyle='rgba(242,169,59,.9)';ctx.fillText(l.l,0,-1);ctx.restore();
+      }
+    }
+  }
+  // nodes
+  for(const v of vNodes){
+    const r=radius(v), c=colorOf[v.d], e=emph(v), isF=v.id===S.focus, isH=v.id===S.hover;
+    ctx.globalAlpha=e?1:.16;
+    if(v.super){
+      ctx.shadowColor=c;ctx.shadowBlur=(isH?34:22)/Math.sqrt(transform.k);
+      ctx.fillStyle=hexA(c,.13);ctx.beginPath();ctx.arc(v.sx,v.sy,r,0,7);ctx.fill();
+      ctx.shadowBlur=0;
+      ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(v.sx,v.sy,r,0,7);ctx.stroke();
+      ctx.strokeStyle=hexA(c,.35);ctx.lineWidth=.8;ctx.beginPath();ctx.arc(v.sx,v.sy,r*.72,0,7);ctx.stroke();
+      ctx.fillStyle=c;ctx.beginPath();ctx.arc(v.sx,v.sy,3.2,0,7);ctx.fill();
+      ctx.fillStyle='#e8ecf5';ctx.font=`500 ${11}px "IBM Plex Mono",monospace`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(v.count,v.sx,v.sy-6);
+      ctx.font=`900 ${10.5}px Montserrat,"IBM Plex Sans",sans-serif`;ctx.textBaseline='top';ctx.letterSpacing='0.08em';
+      ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle='rgba(7,10,18,.85)';ctx.strokeText(v.n.toUpperCase(),v.sx,v.sy+r+5);
+      ctx.fillStyle=c;ctx.fillText(v.n.toUpperCase(),v.sx,v.sy+r+5);ctx.letterSpacing='0em';
+      continue;
+    }
+    ctx.shadowColor=isF?'#f2a93b':c;ctx.shadowBlur=(isF?30:isH?22:e?10:0)/Math.sqrt(transform.k);
+    ctx.fillStyle=isF?'#f2a93b':c;
+    if(v.ref.t==='s'){hexagon(v.sx,v.sy,r*1.18);ctx.fill();}
+    else{ctx.beginPath();ctx.arc(v.sx,v.sy,r,0,7);ctx.fill();}
+    ctx.shadowBlur=0;
+    if(isF){ctx.strokeStyle='rgba(242,169,59,.5)';ctx.lineWidth=1.2/transform.k;ctx.beginPath();ctx.arc(v.sx,v.sy,r+7/transform.k,0,7);ctx.stroke();}
+    if(S.pinned.has(v.id)){ctx.strokeStyle='rgba(232,236,245,.85)';ctx.lineWidth=1/transform.k;ctx.setLineDash([2/transform.k,2/transform.k]);ctx.beginPath();ctx.arc(v.sx,v.sy,r+4/transform.k,0,7);ctx.stroke();ctx.setLineDash([]);}
+    if(!e) continue;
+    const deg=degree.get(v.id)||0;
+    const nb=hasFocus&&neighborSet.has(v.id), zoomed=transform.k>2.2;
+    // Off: focus, hover and search matches only. Hubs: also well-connected nodes. All: everything shown.
+    const want=(isF||isH)?3:(hasQuery&&S.matches.has(v.id))?2:
+      (S.labels==='all'||zoomed)?(nb?2:1):
+      (S.labels==='hubs'&&deg>=8)?(nb?2:1):0;
+    if(want) labelQueue.push({v,r,pri:want*100+deg,isF});
+  }
+  ctx.globalAlpha=1;
+  drawLabels();
+  drawDomainLabels();
+  ctx.restore();
+}
+let labelQueue=[];
+function drawLabels(){
+  labelQueue.sort((a,b)=>b.pri-a.pri);
+  const placed=[]; const k=transform.k;
+  // reserve the screen areas covered by the drawer and the control panel (in world coords)
+  const toW=(sx,sy)=>[(sx-transform.x)/k,(sy-transform.y)/k];
+  if(drawer.classList.contains('open')){const [x0,y0]=toW(0,0),[x1,y1]=toW(410,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
+  {const [x0,y0]=toW(W-270,0),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
+  const nodeRects=labelQueue.map(({v,r})=>({x:v.sx-r,y:v.sy-r,w:r*2,h:r*2}));
+  placed.push(...nodeRects);
+  const hits=(x,y,w,h)=>placed.some(p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y);
+  for(const {v,r,pri,isF} of labelQueue){
+    const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)), t=trunc(v.ref.n,isF?70:40);
+    ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;
+    const tw=ctx.measureText(t).width+8, th=fs*1.5;
+    // try right, then left, then below
+    const cands=[[v.sx+r+4,v.sy-th/2],[v.sx-r-4-tw,v.sy-th/2],[v.sx-tw/2,v.sy+r+3],[v.sx-tw/2,v.sy-r-3-th]];
+    let spot=null; for(const [x,y] of cands) if(!hits(x,y,tw,th)){spot=[x,y];break;}
+    if(!spot){ if(pri>=300) spot=cands[0]; else continue; }
+    const [x,y]=spot; placed.push({x,y,w:tw,h:th});
+    ctx.textAlign='left';ctx.textBaseline='middle';
+    ctx.fillStyle=isF?'rgba(7,10,18,.96)':'rgba(7,10,18,.82)';ctx.fillRect(x,y,tw,th);
+    if(isF){ctx.strokeStyle='rgba(242,169,59,.9)';ctx.lineWidth=1/k;ctx.strokeRect(x,y,tw,th);}
+    ctx.fillStyle=isF?'#ffd27a':pri>=200?'#eef2fa':'#b9c3d9';ctx.fillText(t,x+4,y+th/2);
+  }
+  labelQueue=[];
+}
+function drawDomainLabels(){
+  if(S.scope==='local') return;
+  const groups=d3.group(vNodes.filter(v=>!v.super),v=>v.d);
+  for(const [d,list] of groups){
+    if(list.length<3) continue;
+    const cx=d3.mean(list,v=>v.sx), cy=d3.mean(list,v=>v.sy);
+    const dim=S.focus&&byId.get(S.focus).d!==d;
+    const fs=Math.max(12,16/Math.sqrt(transform.k));
+    ctx.font=`900 ${fs}px Montserrat,"IBM Plex Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.letterSpacing='0.08em';
+    ctx.lineJoin='round';ctx.lineWidth=fs*.45;ctx.strokeStyle='rgba(7,10,18,.85)';
+    ctx.globalAlpha=dim?.35:.9;ctx.strokeText(d.toUpperCase(),cx,cy);
+    ctx.globalAlpha=dim?.25:.62;ctx.fillStyle=colorOf[d];ctx.fillText(d.toUpperCase(),cx,cy);
+    ctx.letterSpacing='0em';ctx.globalAlpha=1;
+  }
+}
+function superTouches(v){for(const e of adj.get(S.focus)) if(byId.get(e.o).d===v.d) return true;return false;}
+function superMatches(v){for(const id of S.matches) if(byId.get(id).d===v.d) return true;return false;}
+function hexA(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`;}
+function trunc(s,n){return s.length>n?s.slice(0,n-1)+'…':s;}
+
+// spin loop
+(function loop(){if(S.layout==='rings'&&S.spin>0&&!reduced&&S.scope!=='local'){spinAngle+=S.spin*.004;draw();}requestAnimationFrame(loop);})();
+
+// ---------- interaction ----------
+let spaceDown=false;
+const zoom=d3.zoom().scaleExtent([.2,6]).filter(e=>e.type!=='wheel'&&!e.button&&(spaceDown||!(e.type==='mousedown'&&pick(e.clientX,e.clientY)))).on('zoom',e=>{transform=e.transform;draw();updateZoomPct();});
+const sel=()=>d3.select(canvas);
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  if(e.ctrlKey||e.metaKey){ // pinch or Ctrl+wheel: zoom around the cursor
+    const f=Math.pow(2,-e.deltaY*(e.deltaMode===1?.05:.002));
+    sel().call(zoom.scaleBy,f,[e.clientX,e.clientY]);
+  }else{ // plain wheel: pan; shift: horizontal
+    const m=e.deltaMode===1?16:1; let dx=e.deltaX*m, dy=e.deltaY*m; if(e.shiftKey&&!dx){dx=dy;dy=0;}
+    sel().call(zoom.translateBy,-dx/transform.k,-dy/transform.k);
+  }
+},{passive:false});
+function updateZoomPct(){document.getElementById('zoomPct').textContent=Math.round(transform.k*100)+'%';}
+document.getElementById('zoomIn').onclick=()=>sel().transition().duration(150).call(zoom.scaleBy,1.25);
+document.getElementById('zoomOut').onclick=()=>sel().transition().duration(150).call(zoom.scaleBy,.8);
+document.getElementById('zoomPct').onclick=()=>sel().transition().duration(300).call(zoom.scaleTo,1);
+document.getElementById('zoomFit').onclick=()=>fitView();
+function toWorld(px,py){let x=(px-transform.x)/transform.k,y=(py-transform.y)/transform.k;
+  if(S.layout==='rings'&&S.spin>0){const cx=W/2,cy=H/2,c=Math.cos(-spinAngle),s=Math.sin(-spinAngle);const dx=x-cx,dy=y-cy;x=cx+dx*c-dy*s;y=cy+dx*s+dy*c;}
+  return [x,y];}
+function pick(px,py){const [x,y]=toWorld(px,py);let best=null,bd=Infinity;for(const v of vNodes){const d=Math.hypot(v.x-x,v.y-y)-radius(v)-4/transform.k;if(d<0&&d<bd){bd=d;best=v;}}return best;}
+const tip=document.getElementById('tip');
+canvas.addEventListener('mousemove',e=>{
+  const v=pick(e.clientX,e.clientY);
+  const id=v?v.id:null;
+  if(id!==S.hover){S.hover=id;draw();}
+  canvas.classList.toggle('pointer',!!v);
+  if(v){tip.style.display='block';tip.style.left=Math.min(e.clientX,W-300)+'px';tip.style.top=Math.min(e.clientY,H-70)+'px';
+    tip.innerHTML=v.super?`<div>${esc(v.n)}</div><div class="m">${v.count} nuggets · click to expand</div>`
+      :`<div>${esc(v.ref.n)}</div><div class="m">${v.ref.t==='p'?'PROBLEM':'SOLUTION'} · ${degree.get(v.id)} relations${S.pinned.has(v.id)?' · pinned, double-click to release':''}</div>`;
+  }else tip.style.display='none';
+});
+canvas.addEventListener('mouseleave',()=>{tip.style.display='none';S.hover=null;draw();});
+let dragV=null;
+d3.select(canvas).call(d3.drag().container(canvas).subject(e=>spaceDown?null:pick(e.x,e.y)).on('start',e=>{dragV=e.subject;if(!dragV)return;sim.alphaTarget(.08).restart();dragV.fx=dragV.x;dragV.fy=dragV.y;canvas.classList.add('grabbing');})
+  .on('drag',e=>{if(!dragV)return;const [x,y]=toWorld(e.sourceEvent.clientX,e.sourceEvent.clientY);dragV.fx=x;dragV.fy=y;})
+  .on('end',e=>{if(!dragV)return;sim.alphaTarget(0);S.pinned.set(dragV.id,{x:dragV.fx,y:dragV.fy});dragV=null;canvas.classList.remove('grabbing');draw();}));
+d3.select(canvas).call(zoom).on('dblclick.zoom',null);
+canvas.addEventListener('click',e=>{
+  const v=pick(e.clientX,e.clientY); if(!v) return;
+  if(v.super){const a=domainAnchor.get(v.d);toggleDomain(v.d,true);d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(W/2-a.x*1.1+120,H/2-a.y*1.1).scale(1.1));return;}
+  focusNode(v.id);
+});
+canvas.addEventListener('dblclick',e=>{const v=pick(e.clientX,e.clientY);if(!v){clearFocus();return;}if(S.pinned.has(v.id)){S.pinned.delete(v.id);if(S.layout!=='hex'){v.fx=null;v.fy=null;}sim.alpha(.15).restart();}});
+const help=document.getElementById('help'), helpBtn=document.getElementById('helpBtn');
+let helpReturn=null;
+function openHelp(){helpReturn=document.activeElement;help.hidden=false;document.getElementById('helpClose').focus();}
+function closeHelp(){help.hidden=true;if(helpReturn&&helpReturn.focus)helpReturn.focus();}
+helpBtn.onclick=openHelp;document.getElementById('helpClose').onclick=closeHelp;
+help.addEventListener('click',e=>{if(e.target===help)closeHelp();});
+addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;canvas.classList.remove('grabbing');}});
+addEventListener('keydown',e=>{
+  if(e.key==='/'&&document.activeElement!==q){e.preventDefault();q.focus();q.select();}
+  if(!help.hidden){if(e.key==='Escape')closeHelp();return;}
+  if(e.key==='?'&&document.activeElement!==q){e.preventDefault();openHelp();return;}
+  if(e.key==='Escape'){if(document.activeElement===q){q.blur();hideResults();}else clearFocus();}
+  if(document.activeElement===q) return;
+  if(e.code==='Space'&&!e.repeat){spaceDown=true;canvas.classList.add('grabbing');e.preventDefault();}
+  if((e.ctrlKey||e.metaKey)&&(e.key==='='||e.key==='+')){e.preventDefault();sel().transition().duration(150).call(zoom.scaleBy,1.25);}
+  if((e.ctrlKey||e.metaKey)&&e.key==='-'){e.preventDefault();sel().transition().duration(150).call(zoom.scaleBy,.8);}
+  if((e.ctrlKey||e.metaKey)&&e.key==='0'){e.preventDefault();sel().transition().duration(300).call(zoom.scaleTo,1);}
+  if(e.shiftKey&&(e.key==='1'||e.key==='!')){e.preventDefault();fitView();}
+  if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();navStep(-1);}
+  if(e.altKey&&e.key==='ArrowRight'){e.preventDefault();navStep(1);}
+  if((e.key==='l'||e.key==='L')&&S.focus){setScope(S.scope==='local'?'all':'local');}
+});
+
+// ---------- focus / trail ----------
+function focusNode(id,{fromTrail=false,pan=true}={}){
+  const n=byId.get(id); if(!n) return;
+  if(!S.expanded.has(n.d)){S.expanded.add(n.d);build();}
+  S.focus=id; neighborSet=new Set(adj.get(id).map(e=>e.o));
+  if(!fromTrail){S.trail.splice(S.trailIdx+1);S.trail.push(id);if(S.trail.length>20)S.trail.shift();S.trailIdx=S.trail.length-1;}
+  renderDrawer(n); renderTrail(); renderLegend();
+  if(S.scope==='local'){build();if(pan)setTimeout(fitView,650);}
+  else{
+    if(S.layout==='rings') applyForces(true); else sim.alpha(.15).restart();
+    if(pan){const v=vNodes.find(x=>x.id===id); if(v){const k=Math.max(transform.k,1.2);d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+120,H/2-v.y*k).scale(k));}}
+  }
+  updateStatus(); draw();
+}
+function fitView(){fitNodes(vNodes);}
+function clearFocus(){S.focus=null;neighborSet=new Set();drawer.classList.remove('open');if(S.scope==='local'){S.scope='all';syncScopeUI();build();}else if(S.layout==='rings')applyForces(true);updateStatus();draw();}
+function syncScopeUI(){document.getElementById('depthRow').hidden=S.scope!=='local';syncControls();document.querySelectorAll('#scopeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scope===S.scope));document.querySelectorAll('#depthSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.depth===S.depth));
+  document.getElementById('navBack').disabled=S.trailIdx<=0;document.getElementById('navFwd').disabled=S.trailIdx>=S.trail.length-1;}
+function setScope(sc){S.scope=sc;syncScopeUI();build();if(sc==='local')setTimeout(fitView,650);else{const v=vNodes.find(x=>x.id===S.focus);if(v){const k=1.1;d3.select(canvas).transition().duration(600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+120,H/2-v.y*k).scale(k));}}updateStatus();}
+document.getElementById('scopeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-scope]');if(b)setScope(b.dataset.scope);});
+document.getElementById('depthSeg').addEventListener('click',e=>{const b=e.target.closest('[data-depth]');if(!b)return;S.depth=+b.dataset.depth;syncScopeUI();if(S.scope==='local'){build();setTimeout(fitView,650);}});
+function navStep(d){const i=S.trailIdx+d;if(i<0||i>=S.trail.length)return;S.trailIdx=i;focusNode(S.trail[i],{fromTrail:true});}
+document.getElementById('navBack').onclick=()=>navStep(-1);
+document.getElementById('navFwd').onclick=()=>navStep(1);
+const drawer=document.getElementById('drawer');
+document.getElementById('drawerClose').onclick=clearFocus;
+function renderDrawer(n){
+  const c=colorOf[n.d];
+  document.getElementById('dKind').innerHTML=`<i style="color:${c};background:${c}"></i>${esc(n.d)} <span class="type" style="color:${n.t==='p'?'#f2a93b':'#9aa6c0'}">${n.t==='p'?'Problem':'Solution'}</span> <span style="margin-left:auto">${esc(n.id)}</span>`;
+  document.getElementById('dTitle').textContent=n.n;
+  const desc=document.getElementById('dDesc'); desc.textContent=n.desc||''; desc.hidden=!n.desc;
+  document.getElementById('dWiki').innerHTML=n.w?md(n.w):'<p class="empty">No wiki text for this nugget yet.</p>';
+  const groups=d3.group(adj.get(n.id),e=>e.dir==='out'?e.l:invert(e.l));
+  let html='<h3>Relations · '+adj.get(n.id).length+'</h3>';
+  if(!adj.get(n.id).length) html+='<p class="empty">No relations.</p>';
+  for(const [lab,list] of groups){
+    html+=`<div class="grp"><div class="lab">${esc(lab)}</div>`;
+    for(const e of list){const o=byId.get(e.o);html+=`<button data-go="${esc(o.id)}" class="${o.t==='s'?'sol':'prob'}"><i style="background:${colorOf[o.d]}"></i><span>${esc(o.n)}</span></button>`;}
+    html+='</div>';
+  }
+  document.getElementById('dRels').innerHTML=html;
+  drawer.classList.add('open');
+  drawer.querySelector('.body').scrollTop=0;
+  syncScopeUI();
+}
+function invert(l){return {'addresses':'is addressed by','is addressed by':'addresses','is related to':'is related to'}[l]||l;}
+drawer.addEventListener('mouseover',e=>{const b=e.target.closest('[data-go]');if(b&&S.hover!==b.dataset.go){S.hover=b.dataset.go;draw();}});
+drawer.addEventListener('mouseout',e=>{const b=e.target.closest('[data-go]');if(b){S.hover=null;draw();}});
+drawer.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)focusNode(b.dataset.go);const w=e.target.closest('.wl');if(w){const t=byTitle.get(w.dataset.t.toLowerCase())||byId.get(w.dataset.t);if(t)focusNode(t.id);}});
+function md(src){
+  const lines=src.replace(/\r/g,'').split('\n'); let out='',inList=false;
+  const inline=s=>esc(s).replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,(m,a,b)=>`<button class="wl" data-t="${b}">${a}</button>`)
+    .replace(/\[\[([^\]]+)\]\]/g,(m,a)=>`<button class="wl" data-t="${a}">${a}</button>`)
+    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_]+)_/g,'<em>$1</em>');
+  for(const l of lines){
+    const h=l.match(/^(#{1,4})\s+(.*)/), li=l.match(/^\s*[-*]\s+(.*)/);
+    if(li){if(!inList){out+='<ul>';inList=true;}out+=`<li>${inline(li[1])}</li>`;continue;}
+    if(inList){out+='</ul>';inList=false;}
+    if(h){out+=`<${h[1].length<=2?'h2':'h3'}>${inline(h[2])}</${h[1].length<=2?'h2':'h3'}>`;}
+    else if(l.trim()) out+=`<p>${inline(l)}</p>`;
+  }
+  if(inList) out+='</ul>';
+  return out;
+}
+function renderTrail(){
+  const t=document.getElementById('trail');
+  if(!S.trail.length){t.innerHTML='';return;}
+  t.innerHTML='<span class="lbl">Trail</span>'+S.trail.map((id,i)=>`${i?'<span class="sep">›</span>':''}<button data-i="${i}" class="${i===S.trailIdx?'cur':''}" title="${esc(byId.get(id).n)}">${esc(trunc(byId.get(id).n,30))}</button>`).join('');
+  syncScopeUI();
+}
+document.getElementById('trail').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){S.trailIdx=+b.dataset.i;focusNode(S.trail[S.trailIdx],{fromTrail:true});}});
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+// ---------- domains ----------
+function toggleDomain(name,expand){
+  if(expand===undefined) expand=!S.expanded.has(name);
+  if(expand) S.expanded.add(name); else {S.expanded.delete(name); if(S.focus&&byId.get(S.focus).d===name) clearFocus();}
+  build(); renderLegend();
+}
+function renderLegend(){
+  const rerun=true;
+  document.getElementById('legend').innerHTML=DOMAINS.map(d=>`<button data-d="${esc(d.name)}" class="${S.hidden.has(d.name)?'off':S.expanded.has(d.name)?'on':''}" title="Click to expand or collapse · Shift-click to hide or show"><i style="color:${d.color};background:${d.color}"></i>${esc(d.name)}<span class="n">${S.expanded.has(d.name)?'▾':'▸'} ${d.count}</span></button>`).join('');
+  syncControls();
+}
+document.getElementById('legend').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;const n=b.dataset.d;
+  if(e.shiftKey){if(S.hidden.has(n))S.hidden.delete(n);else S.hidden.add(n);build();renderLegend();}else toggleDomain(n);});
+document.getElementById('resetView').onclick=()=>{S.pinned.clear();for(const v of vNodes) if(!v.super&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}sim.alpha(.2).restart();d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);};
+document.getElementById('expandAll').onclick=()=>{DOMAINS.forEach(d=>S.expanded.add(d.name));build();renderLegend();};
+document.getElementById('collapseAll').onclick=()=>{S.expanded.clear();clearFocus();build();renderLegend();};
+
+// ---------- controls ----------
+document.getElementById('layoutSeg').addEventListener('click',e=>{const b=e.target.closest('[data-layout]');if(!b)return;setLayout(b.dataset.layout);});
+function setLayout(l){S.layout=l;document.querySelectorAll('#layoutSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.layout===l));spinAngle=0;applyForces(true);syncControls();}
+function syncControls(){
+  const local=S.scope==='local'&&!!S.focus;
+  const set=(ctlId,whyId,off,why,els)=>{document.getElementById(ctlId).classList.toggle('dim',off);document.getElementById(whyId).textContent=off?why:'';els.forEach(el=>{el.disabled=off;if(off)el.title=why;else el.removeAttribute('title');});};
+  set('ctlLayout','whyLayout',local,'The neighbourhood view has its own layout: focus in the centre, neighbours in rings.',[...document.querySelectorAll('#layoutSeg button')]);
+  set('ctlDomains','whyDomains',local,'Domains only apply to the cloud view.',[...document.querySelectorAll('#legend button'),document.getElementById('expandAll'),document.getElementById('collapseAll')]);
+  set('ctlSpacing','whySpacing',S.layout==='hex'&&!local,'The hex layout uses a fixed grid.',[document.getElementById('springs')]);
+  set('ctlSpin','whySpin',S.layout!=='rings'||local,'Only available in the Rings layout of the cloud view.',[document.getElementById('spin')]);
+  if(S.layout!=='rings'||local) spinAngle=0;
+}
+const bind=(id,key,fmt)=>{const el=document.getElementById(id),val=document.getElementById(id+'Val');el.oninput=()=>{S[key]=+el.value;val.textContent=(+el.value).toFixed(2);if(key==='springs'||key==='size')applyForces(false);draw();};};
+bind('springs','springs');bind('size','size');bind('spin','spin');
+document.getElementById('labelSeg').addEventListener('click',e=>{const b=e.target.closest('[data-labels]');if(b)setLabels(b.dataset.labels);});
+function setLabels(m){S.labels=m;document.querySelectorAll('#labelSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.labels===m));draw();}
+
+// ---------- roles ----------
+document.querySelector('.roles').addEventListener('click',e=>{const b=e.target.closest('[data-role]');if(b)setRole(b.dataset.role);});
+const ROLEHINT={ontdekker:'Everything open. Wander from node to node.',onderzoeker:'Search first. Expand only what you need.',architect:'All relations and labels visible. Compare clusters.',gids:'Rings by distance from your focus. Follow the trail.'};
+const ROLEINFO={
+  ontdekker:{t:'Explorer',p:'For when you do not know what you are looking for yet.',layout:'Force, all domains expanded',labels:'Off (hover to read)',start:'A random well-connected nugget in focus'},
+  onderzoeker:{t:'Researcher',p:'For finding something specific.',layout:'Force, all domains collapsed',labels:'Hubs only',start:'Search box focused; a result opens in the neighbourhood view'},
+  architect:{t:'Architect',p:'For understanding how things hang together.',layout:'Circle, all domains expanded',labels:'All, with collision avoidance',start:'Keeps your current focus'},
+  gids:{t:'Guide',p:'For following one thread step by step.',layout:'Rings by distance from the focus, slow spin',labels:'Hubs only',start:'The biggest hub if nothing is in focus; use the trail and ← →'}};
+const rolepop=document.getElementById('rolepop');
+function showRolePop(btn){const i=ROLEINFO[btn.dataset.role];rolepop.innerHTML=`<h4>${i.t}</h4><p>${i.p}</p><dl><dt>Layout</dt><dd>${i.layout}</dd><dt>Labels</dt><dd>${i.labels}</dd><dt>Starts</dt><dd>${i.start}</dd></dl>`;
+  const r=btn.getBoundingClientRect();rolepop.style.left=Math.min(r.left,W-280)+'px';rolepop.style.top=(r.bottom+8)+'px';rolepop.hidden=false;}
+document.querySelectorAll('.roles button[data-role]').forEach(b=>{b.addEventListener('mouseenter',()=>showRolePop(b));b.addEventListener('focus',()=>showRolePop(b));b.addEventListener('mouseleave',()=>rolepop.hidden=true);b.addEventListener('blur',()=>rolepop.hidden=true);});
+function setRole(r){
+  S.role=r;document.getElementById('rolehint').textContent=ROLEHINT[r];document.querySelectorAll('.roles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===r));
+    if(r==='ontdekker'){DOMAINS.forEach(d=>S.expanded.add(d.name));setLabels('off');setLayout('force');build();
+    const cands=NODES.filter(n=>(degree.get(n.id)||0)>=3);const n=cands[Math.floor(Math.random()*cands.length)];focusNode(n.id);}
+  if(r==='onderzoeker'){S.expanded.clear();setLabels('hubs');clearFocus();setLayout('force');build();q.focus();}
+  if(r==='ontdekker'||r==='architect'||r==='gids'){if(S.scope==='local'){S.scope='all';syncScopeUI();}}
+  if(r==='architect'){DOMAINS.forEach(d=>S.expanded.add(d.name));setLabels('all');setLayout('circle');build();}
+  if(r==='gids'){DOMAINS.forEach(d=>S.expanded.add(d.name));setLabels('hubs');
+    if(!S.focus){const hub=[...degree.entries()].sort((a,b)=>b[1]-a[1])[0][0];focusNode(hub,{pan:false});}
+    setLayout('rings');build();const sp=document.getElementById('spin');sp.value=.25;S.spin=.25;document.getElementById('spinVal').textContent='0.25';
+    d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);}
+  renderLegend();
+}
+
+// ---------- search ----------
+const q=document.getElementById('q'), results=document.getElementById('results');
+let activeIdx=0, lastHits=[];
+q.addEventListener('input',()=>{
+  const s=q.value.trim().toLowerCase(); S.query=s; S.matches=new Set();
+  if(s.length<2){hideResults();draw();return;}
+  const terms=s.split(/\s+/);
+  const scored=[];
+  for(const n of NODES){
+    const hay=(n.n+' '+n.id+' '+(n.desc||'')+' '+(n.w||'').slice(0,400)).toLowerCase();
+    if(terms.every(t=>hay.includes(t))){let sc=0;const tl=n.n.toLowerCase();if(tl.includes(s))sc+=10;if(tl.startsWith(s))sc+=5;sc+=Math.min(3,(degree.get(n.id)||0)/8);scored.push([sc,n]);}
+  }
+  scored.sort((a,b)=>b[0]-a[0]);
+  lastHits=scored.slice(0,12).map(x=>x[1]);
+  for(const [,n] of scored) S.matches.add(n.id);
+  activeIdx=0; renderResults(); updateStatus(); draw();
+});
+function renderResults(){
+  if(!lastHits.length){results.innerHTML='<button disabled><span class="t">No nuggets found</span></button>';results.hidden=false;return;}
+  results.innerHTML=lastHits.map((n,i)=>`<button data-id="${esc(n.id)}" class="${i===activeIdx?'active':''}"><span class="t">${esc(n.n)}</span><span class="m"><b style="color:${colorOf[n.d]}">●</b> ${esc(n.d)} · ${n.t==='p'?'probleem':'oplossing'} · ${degree.get(n.id)} rel.</span></button>`).join('')
+    +(S.matches.size>12?`<button disabled><span class="m">${S.matches.size-12} more, refine your search</span></button>`:'');
+  results.hidden=false;
+}
+function hideResults(){results.hidden=true;}
+results.addEventListener('mousedown',e=>{const b=e.target.closest('[data-id]');if(b){e.preventDefault();choose(b.dataset.id);}});
+q.addEventListener('keydown',e=>{
+  if(results.hidden) return;
+  if(e.key==='ArrowDown'){activeIdx=Math.min(lastHits.length-1,activeIdx+1);renderResults();e.preventDefault();}
+  if(e.key==='ArrowUp'){activeIdx=Math.max(0,activeIdx-1);renderResults();e.preventDefault();}
+  if(e.key==='Enter'&&lastHits[activeIdx]){choose(lastHits[activeIdx].id);}
+});
+q.addEventListener('focus',()=>{if(lastHits.length)results.hidden=false;});
+q.addEventListener('blur',()=>setTimeout(hideResults,120));
+function choose(id){hideResults();q.blur();q.value='';S.query='';S.matches=new Set();lastHits=[];if(S.role==='onderzoeker'){S.scope='local';syncScopeUI();}focusNode(id);}
+
+// ---------- status ----------
+function updateStatus(){
+  const shown=vNodes.filter(v=>!v.super).length, sup=vNodes.filter(v=>v.super).length;
+  document.getElementById('status').innerHTML=`<b>${shown}</b> nuggets visible · <b>${sup}</b> collapsed · <b>${vLinks.length}</b> lines`+(S.matches.size?` · <b>${S.matches.size}</b> matches`:'')+(S.focus?` · focus <b>${esc(S.focus)}</b>`:'')+(S.scope==='local'?` · <b>neighbourhood ${S.depth}</b>`:'');
+}
+const views=document.getElementById('views');
+for(const d of DOMAINS){const o=document.createElement('option');o.value='dom:'+d.name;o.textContent='Home · '+d.name;views.appendChild(o);}
+views.onchange=()=>{const v=views.value;if(!v)return;applyView(v);views.value='';};
+function topHub(domain){let best=null,bd=-1;for(const n of NODES) if(n.d===domain&&(degree.get(n.id)||0)>bd){bd=degree.get(n.id);best=n;}return best;}
+function applyView(v){
+  S.scope='all';S.hidden.clear();
+  if(v==='overview'){S.expanded.clear();clearFocus();setLayout('force');build();renderLegend();d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);return;}
+  if(v==='everything'){DOMAINS.forEach(d=>S.expanded.add(d.name));clearFocus();setLayout('force');build();renderLegend();d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);return;}
+  if(v.startsWith('dom:')){const d=v.slice(4);S.expanded.clear();S.expanded.add(d);setLayout('force');build();renderLegend();
+    const hub=topHub(d);if(hub)focusNode(hub.id,{pan:false});
+    setTimeout(()=>{const list=vNodes.filter(x=>x.d===d);fitNodes(list);},700);}
+}
+function fitNodes(list){
+  if(!list.length) return;
+  const xs=list.map(v=>v.x),ys=list.map(v=>v.y);
+  const x0=Math.min(...xs)-80,x1=Math.max(...xs)+80,y0=Math.min(...ys)-80,y1=Math.max(...ys)+80;
+  const availW=W-420-260, availH=H-120;
+  const k=Math.min(2,Math.max(.3,Math.min(availW/(x1-x0),availH/(y1-y0))));
+  const tx=420+(availW-(x1-x0)*k)/2-x0*k, ty=100+(availH-(y1-y0)*k)/2-y0*k;
+  d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(tx,ty).scale(k));
+}
+document.getElementById('brandmeta').textContent=`${NODES.length} nuggets · ${LINKS.length} relations · ${DOMAINS.length} domains`;
+
+// ---------- boot ----------
+resize(); renderLegend(); build(); updateZoomPct(); document.getElementById('rolehint').textContent=ROLEHINT.onderzoeker; setLabels('hubs');
+// open in a working state: Onderzoeker with two domains expanded and a well-connected focus
+S.expanded.add('Data Semantics Description'); build(); renderLegend();
+focusNode('DSDX_Disambig',{pan:false});
+setTimeout(()=>focusNode('DSDX_Disambig',{fromTrail:true}),1100);
+</script>
