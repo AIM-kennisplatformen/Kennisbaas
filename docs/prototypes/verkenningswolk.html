@@ -170,6 +170,10 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .wiki ul{margin:0 0 8px;padding-left:18px}
 .wiki .wl{background:none;border:0;padding:0;color:var(--amber);border-bottom:1px dotted var(--amber);font-size:inherit}
 .wiki .wl:hover{border-bottom-style:solid}
+.wiki a.ext{color:var(--text);text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px;overflow-wrap:anywhere}
+.wiki a.ext:hover{color:var(--amber);text-decoration-color:var(--amber)}
+.wiki a.ext .host{font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-left:5px;white-space:nowrap}
+.wiki a.ext .host::after{content:' ↗'}
 .rels h3{margin:0 0 8px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
 .rels .grp{margin-bottom:12px}
 .rels .grp .lab{font-size:11.5px;color:var(--text-2);margin-bottom:4px;font-style:italic}
@@ -423,7 +427,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>4 · Read a nugget and its relations</h3>
       <dl>
-        <dt>Focus</dt><dd>Click a nugget. Its relations light up in amber and the panel on the left shows its type, domain, description, wiki text and relations. Links in the wiki text and every relation are clickable; hover a relation to see it in the cloud.</dd>
+        <dt>Focus</dt><dd>Click a nugget. Its relations light up in amber and the panel on the left shows its type, domain, description, wiki text and relations. Links to other nuggets in the wiki text and every relation are clickable; hover a relation to see it in the cloud. Web references open in a new tab, marked with the site name and ↗, so you never lose your place in the cloud.</dd>
         <dt>Connected domains</dt><dd>Chips under the title show which domains the nugget is connected to and how many relations go there, own domain first, plus how many relations cross into other domains. Click a chip to show only that domain, in the list and in the cloud; click again to clear. The list itself is grouped by domain, each row shows the kind of relation.</dd>
         <dt>Neighbourhood view</dt><dd>Switch from Cloud to Neighbourhood, or press <kbd>L</kbd>: only the focus and its neighbours, focus in the centre, neighbours grouped by domain, arrows for direction, 1 or 2 hops. Relations of the focus are amber, relations between the other nuggets keep their domain colour, all with arrowheads. A small neighbourhood labels every nugget. Layout and domain controls do not apply here and say so.</dd>
         <dt>Trail</dt><dd>The bar at the bottom is one scrollable line with the last 25 nuggets you visited, the current one in amber. Click one to jump back, or use ← → in the panel or <kbd>Alt</kbd> + ← →. When there are more, a button <b>‹ n earlier</b> at the start opens the earlier steps, newest first. The trail keeps up to 100 steps.</dd>
@@ -1172,9 +1176,15 @@ drawer.addEventListener('mouseout',e=>{const b=e.target.closest('[data-go]');if(
 drawer.addEventListener('click',e=>{const cs=e.target.closest('[data-clearsel]');if(cs){clearSelection();return;}const sd=e.target.closest('[data-seldom]');if(sd){for(const id of [...S.sel]) if(byId.get(id).d!==sd.dataset.seldom) S.sel.delete(id);selectionChanged();draw();return;}const dm=e.target.closest('[data-dom]');if(dm){S.domFilter=S.domFilter===dm.dataset.dom?null:dm.dataset.dom;renderDrawer(byId.get(S.focus));draw();return;}const cl=e.target.closest('[data-cleardom]');if(cl){S.domFilter=null;renderDrawer(byId.get(S.focus));draw();return;}const b=e.target.closest('[data-go]');if(b)focusNode(b.dataset.go);const w=e.target.closest('.wl');if(w){const t=byTitle.get(w.dataset.t.toLowerCase())||byId.get(w.dataset.t);if(t)focusNode(t.id);}});
 function md(src){
   const lines=src.replace(/\r/g,'').split('\n'); let out='',inList=false;
-  const inline=s=>esc(s).replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,(m,a,b)=>`<button class="wl" data-t="${b}">${a}</button>`)
+  const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'');}catch(e){return '';}};
+  const ext=(text,url)=>`<a class="ext" href="${url}" target="_blank" rel="noopener noreferrer" title="Opens ${host(url)} in a new tab">${text}<span class="host">${host(url)}</span></a>`;
+  const inline=s=>esc(s)
+    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/(^|[\s(])_([^_\s][^_]*?)_(?=[\s.,;:)]|$)/g,'$1<em>$2</em>') // italics only on whole words, so URLs keep their underscores
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,(m,a,b)=>`<button class="wl" data-t="${b}">${a}</button>`)
     .replace(/\[\[([^\]]+)\]\]/g,(m,a)=>`<button class="wl" data-t="${a}">${a}</button>`)
-    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/_([^_]+)_/g,'<em>$1</em>');
+    .replace(/\[([^\]]+)\]\s*\((https?:[^)\s]+)\)/g,(m,t,u)=>ext(t.replace(/\s*-\s*[a-z0-9.-]+\.[a-z]{2,}\s*$/i,''),u)) // [Title -site.org] (https://…)
+    .replace(/(^|[^"'>=])(https?:\/\/[^\s<]+[^\s<.,;:)])/g,(m,pre,u)=>pre+ext(u.replace(/^https?:\/\//,''),u));
   for(const l of lines){
     const h=l.match(/^(#{1,4})\s+(.*)/), li=l.match(/^\s*[-*]\s+(.*)/);
     if(li){if(!inList){out+='<ul>';inList=true;}out+=`<li>${inline(li[1])}</li>`;continue;}

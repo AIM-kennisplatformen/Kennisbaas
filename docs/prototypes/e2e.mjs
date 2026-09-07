@@ -92,6 +92,13 @@ await page.click('[data-labels=off]'); const off = await countLabels();
 await page.click('[data-labels=all]'); const all = await countLabels();
 check('labels Off < All', off < all, `${off} < ${all}`);
 
+// 6b. web references in wiki text open in a new tab
+await page.evaluate(() => focusNode('S_DSD'));
+await wait(page, 600);
+const links = await page.evaluate(() => [...document.querySelectorAll('#dWiki a.ext')].map(a => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]));
+check('wiki references are links', links.length >= 2, `${links.length} links`);
+check('references open in a new tab safely', links.every(([h, t, r]) => /^https?:/.test(h) && t === '_blank' && /noopener/.test(r)));
+
 // 7. back / forward on the trail
 await page.click('[data-scope=all]');
 await wait(page, 600);
