@@ -226,6 +226,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .help-card dd{margin:0;color:var(--text-2);line-height:1.5}
 .help-card dl.keys{grid-template-columns:130px 1fr}
 .help-card kbd{font-family:var(--font-mono);font-size:11px;border:1px solid var(--line-2);border-radius:4px;padding:1px 5px;color:var(--text);background:var(--ink)}
+.help-card .ex{display:inline-block;font-family:var(--font-mono);font-size:11px;color:var(--text);background:var(--ink);border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin:3px 6px 3px 0}
 .help-card .fine{margin:22px 0 0;font-size:11px;color:var(--text-3)}
 @media (max-width:640px){.help-card dl,.help-card dl.keys{grid-template-columns:1fr}}
 
@@ -383,8 +384,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Nuggets</dt><dd>A filled hexagon is a solution, an open ring is a problem. Size grows with the number of relations.</dd>
         <dt>Lines</dt><dd>Relations. In the neighbourhood view they carry an arrowhead at the target and, on hover, the kind of relation: <em>addresses</em>, <em>is addressed by</em>, <em>is related to</em>.</dd>
         <dt>Rings around a nugget</dt><dd><b>Amber double ring</b> and glow: the nugget in focus, the one whose text you are reading. <b>Solid ring</b> in the text colour: part of your selection. <b>Dashed ring</b>: pinned, it stays where you dropped it after dragging; double-click releases it.</dd>
-        <dt>Amber badge on a hexagon</dt><dd>"2 ↔": the collapsed domain shares two relations with the nugget in focus.</dd>
-        <dt>Line under the logo</dt><dd>The totals at rest; once the view narrows, what you are looking at: nuggets of the total, collapsed or hidden domains, neighbourhood depth, filters, matches, selected.</dd>
+        <dt>Amber badge on a hexagon</dt><dd>Appears on collapsed domains while a nugget is in focus, and counts the relations between that nugget and the domain. Example: you open the problem <em>AIENG P1i: Governance/compliance unclear</em> in AI Engineering. The collapsed Data Governance hexagon shows <b>2 ↔</b>: two of this problem's 15 relations go to nuggets in Data Governance, and the line to that hexagon is drawn thicker. To see which two, click the Data Governance chip in the panel, or open the domain. Hovering the hexagon says the same in words.</dd>
+        <dt>Line under the logo</dt><dd>Tells you how much of the cloud you are looking at right now, so you always know whether you see everything or a part. Examples:<br><span class="ex">475 nuggets · 873 relations · 8 domains</span> the totals, nothing narrowed.<br><span class="ex">139 of 475 nuggets · 7 domains collapsed</span> one domain open, the rest collapsed.<br><span class="ex">16 of 475 nuggets · neighbourhood, 1 hop</span> the neighbourhood view of one nugget.<br><span class="ex">69 of 475 nuggets · 7 domains collapsed · showing problems · 12 matches · 17 selected</span> a domain open with the Problems filter, a search and a selection.</dd>
       </dl>
     </section>
 
@@ -1000,7 +1001,7 @@ canvas.addEventListener('mousemove',e=>{
   if(id!==S.hover){S.hover=id;draw();}
   canvas.classList.toggle('pointer',!!v);
   if(v){tip.style.display='block';tip.style.left=Math.min(e.clientX,W-300)+'px';tip.style.top=Math.min(e.clientY,H-70)+'px';
-    tip.innerHTML=v.super?`<div>${esc(v.n)}</div><div class="m">${v.count} nuggets · click to expand</div>`
+    tip.innerHTML=v.super?`<div>${esc(v.n)}</div><div class="m">${v.count} nuggets · click to expand${(()=>{if(!S.focus)return '';let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;return n?`<br>${n} relation${n===1?'':'s'} with ${esc(trunc(byId.get(S.focus).n,40))}`:'';})()}</div>`
       :`<div>${esc(v.ref.n)}</div><div class="m">${v.ref.t==='p'?'PROBLEM':'SOLUTION'} · ${degree.get(v.id)} relations${S.pinned.has(v.id)?' · pinned, double-click to release':''}</div>`;
   }else tip.style.display='none';
 });
