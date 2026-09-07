@@ -41,7 +41,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .roles button{background:rgba(13,18,32,.85);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2);backdrop-filter:blur(8px)}
 .roles button[aria-pressed="true"]{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
 .roles button:hover{border-color:var(--line-2);color:var(--text)}
-.roles .helpbtn{margin-left:6px;border-style:dashed}
+.roles .helpbtn{margin-left:6px;width:30px;height:30px;padding:0;border-radius:50%;border-width:2px;font-family:var(--font-display);font-weight:800;font-size:14px;display:grid;place-items:center;line-height:1}
 
 /* controls */
 .panel{position:fixed;top:18px;right:18px;width:240px;max-height:calc(100vh - 84px);overflow-y:auto;background:rgba(11,15,27,.985);border:1px solid var(--line);border-radius:10px;padding:14px;backdrop-filter:blur(10px);display:flex;flex-direction:column;gap:10px}
@@ -183,6 +183,15 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .zoombar #zoomPct{font-family:var(--font-mono);font-size:11px;min-width:52px;font-variant-numeric:tabular-nums}
 .zoombar button:hover{background:var(--ink-3);color:var(--text)}
 .zoombar .sep{width:1px;height:16px;background:var(--line);margin:0 3px}
+.zoombar .sw{display:inline-block;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line-2);background:var(--ink);vertical-align:-3px}
+.bgpop{position:fixed;right:18px;bottom:58px;z-index:4;width:200px;background:rgba(11,15,27,.985);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.bgpop[hidden]{display:none}
+.bgpop .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
+.swatches{display:flex;gap:6px}
+.swatches button{width:24px;height:24px;border-radius:50%;border:2px solid var(--line-2);padding:0;background:var(--c)}
+.swatches button[aria-pressed="true"]{border-color:var(--amber)}
+.bgpop .custom{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-2)}
+.bgpop input[type=color]{width:28px;height:22px;border:1px solid var(--line);border-radius:5px;background:none;padding:0}
 .status{position:fixed;right:224px;bottom:24px;max-width:38vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);letter-spacing:.06em;text-align:right;font-variant-numeric:tabular-nums}
 .status b{color:var(--text-2);font-weight:500}
 
@@ -200,7 +209,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
     <button data-role="onderzoeker" aria-pressed="true" title="Collapsed, search first">Researcher</button>
     <button data-role="architect" aria-pressed="false" title="Relations and labels visible">Architect</button>
     <button data-role="gids" aria-pressed="false" title="Rings by distance from the focus">Guide</button>
-    <button class="helpbtn" id="helpBtn" title="Help (?)" aria-haspopup="dialog" aria-controls="help">? Help</button>
+    <button class="helpbtn" id="helpBtn" title="Help (?)" aria-label="Help" aria-haspopup="dialog" aria-controls="help">?</button>
   </div>
   <small class="rolehint" id="rolehint"></small>
   <div class="rolepop" id="rolepop" role="tooltip" hidden></div>
@@ -361,6 +370,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
         <dt>Shapes</dt><dd>Filled hexagons are solutions, the building blocks from the DEMAND mark. Open rings are problems: still open questions. The difference in fill stays visible at any zoom level. Size grows with the number of relations. Collapsed domains are large open hexagons with a count.</dd>
         <dt>Problems / Solutions</dt><dd>The switch under the domains highlights one type and dims the other, in the cloud and in the neighbourhood view. Both shows everything.</dd>
         <dt>Colours</dt><dd>One colour per domain, see the panel.</dd>
+        <dt>Background</dt><dd>The round swatch in the zoom bar opens a small menu: pick a plain ground colour, set a custom one, and switch the hexagon grid on or off. The choice is remembered in this browser.</dd>
         <dt>Status line</dt><dd>Bottom right: how many nuggets are visible, how many domains are collapsed, the number of lines, search matches and the current focus.</dd>
       </dl>
     </section>
@@ -384,7 +394,15 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 </div>
 <div class="tip" id="tip"></div>
 <div class="status" id="status"></div>
+<div class="bgpop" id="bgpop" hidden>
+  <span class="lbl">Background</span>
+  <div class="swatches" id="swatches"></div>
+  <label class="check"><input type="checkbox" id="bgHex" checked> Hexagon grid</label>
+  <label class="custom"><span>Custom</span><input type="color" id="bgCustom" value="#070a12" aria-label="Custom background colour"></label>
+</div>
 <div class="zoombar" role="group" aria-label="Zoom">
+  <button id="bgBtn" title="Background" aria-haspopup="true" aria-controls="bgpop"><i class="sw" id="bgSwatch"></i></button>
+  <span class="sep"></span>
   <button id="zoomOut" title="Zoom out (Ctrl −)">−</button>
   <button id="zoomPct" title="Reset to 100% (Ctrl 0)">100%</button>
   <button id="zoomIn" title="Zoom in (Ctrl +)">+</button>
@@ -409,7 +427,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------- state ----------
 const S = {
   layout:'force', expanded:new Set(), hidden:new Set(), focus:null, hover:null,
-  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), typeFilter:'both', labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
+  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), typeFilter:'both', bg:'#070a12', hexGrid:true, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
 };
 
 // ---------- canvas ----------
@@ -561,8 +579,9 @@ function hexagon(x,y,r){ // pointy-top hexagon, the DEMAND mark
   ctx.closePath();
 }
 function hexBg(){
+  if(!S.hexGrid) return;
   const s=26*transform.k; if(s<8) return;
-  ctx.save();ctx.strokeStyle='rgba(120,140,190,.06)';ctx.lineWidth=1;
+  ctx.save();ctx.strokeStyle=isLight(S.bg)?'rgba(20,30,60,.08)':'rgba(120,140,190,.06)';ctx.lineWidth=1;
   const w=Math.sqrt(3)*s, h=1.5*s;
   const ox=transform.x%w, oy=transform.y%(2*h);
   for(let y=-2*h+oy;y<H+2*h;y+=h){const row=Math.round((y-oy)/h);for(let x=-w+ox+(row%2?w/2:0);x<W+w;x+=w){ctx.beginPath();for(let i=0;i<6;i++){const a=Math.PI/6+i*Math.PI/3;ctx.lineTo(x+s*Math.cos(a),y+s*Math.sin(a));}ctx.closePath();ctx.stroke();}}
@@ -571,10 +590,10 @@ function hexBg(){
 let neighborSet=new Set();
 function draw(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  ctx.fillStyle='#070a12';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=S.bg;ctx.fillRect(0,0,W,H);
   // vignette
   const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.2,W/2,H/2,Math.max(W,H)*.75);
-  g.addColorStop(0,'rgba(20,28,52,.55)');g.addColorStop(1,'rgba(7,10,18,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  g.addColorStop(0,'rgba(128,140,180,.10)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   hexBg();
   ctx.save();
   ctx.translate(transform.x,transform.y);ctx.scale(transform.k,transform.k);
@@ -720,6 +739,24 @@ canvas.addEventListener('wheel',e=>{
     sel().call(zoom.translateBy,-dx/transform.k,-dy/transform.k);
   }
 },{passive:false});
+const BGS=[['#070a12','Ink'],['#000000','Black'],['#0f1115','Graphite'],['#0b1a1f','Deep teal'],['#14101f','Plum']];
+function isLight(hex){const n=parseInt(hex.slice(1),16);return ((n>>16)*.299+((n>>8)&255)*.587+(n&255)*.114)>140;}
+function applyBg(color,hexGrid){
+  S.bg=color; if(hexGrid!==undefined) S.hexGrid=hexGrid;
+  document.body.style.background=S.bg; document.getElementById('bgSwatch').style.background=S.bg;
+  document.querySelectorAll('#swatches button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===S.bg));
+  document.getElementById('bgCustom').value=S.bg; document.getElementById('bgHex').checked=S.hexGrid;
+  try{localStorage.setItem('kc-bg',JSON.stringify({bg:S.bg,hex:S.hexGrid}));}catch(e){}
+  draw();
+}
+document.getElementById('swatches').innerHTML=BGS.map(([c,n])=>`<button data-c="${c}" style="--c:${c}" title="${n}" aria-label="${n}"></button>`).join('');
+document.getElementById('swatches').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)applyBg(b.dataset.c);});
+document.getElementById('bgCustom').addEventListener('input',e=>applyBg(e.target.value));
+document.getElementById('bgHex').addEventListener('change',e=>applyBg(S.bg,e.target.checked));
+const bgpop=document.getElementById('bgpop');
+document.getElementById('bgBtn').onclick=()=>{bgpop.hidden=!bgpop.hidden;};
+addEventListener('mousedown',e=>{if(!bgpop.hidden&&!e.target.closest('#bgpop,#bgBtn'))bgpop.hidden=true;});
+function initBg(){try{const saved=JSON.parse(localStorage.getItem('kc-bg')||'null');if(saved&&/^#[0-9a-f]{6}$/i.test(saved.bg))applyBg(saved.bg,!!saved.hex);else applyBg(S.bg,S.hexGrid);}catch(e){applyBg(S.bg,S.hexGrid);}}
 function updateZoomPct(){document.getElementById('zoomPct').textContent=Math.round(transform.k*100)+'%';}
 document.getElementById('zoomIn').onclick=()=>sel().transition().duration(150).call(zoom.scaleBy,1.25);
 document.getElementById('zoomOut').onclick=()=>sel().transition().duration(150).call(zoom.scaleBy,.8);
@@ -762,6 +799,7 @@ addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;canvas.classLi
 addEventListener('keydown',e=>{
   if(e.key==='/'&&document.activeElement!==q){e.preventDefault();q.focus();q.select();}
   if(!help.hidden){if(e.key==='Escape')closeHelp();return;}
+  if(!bgpop.hidden&&e.key==='Escape'){bgpop.hidden=true;return;}
   if(e.key==='?'&&document.activeElement!==q){e.preventDefault();openHelp();return;}
   if(e.key==='Escape'){if(document.activeElement===q){q.blur();hideResults();}else clearFocus();}
   if(document.activeElement===q) return;
@@ -973,7 +1011,7 @@ function fitNodes(list){
 document.getElementById('brandmeta').textContent=`${NODES.length} nuggets · ${LINKS.length} relations · ${DOMAINS.length} domains`;
 
 // ---------- boot ----------
-resize(); renderLegend(); build(); updateZoomPct(); document.getElementById('rolehint').textContent=ROLEHINT.onderzoeker; setLabels('hubs');
+resize(); renderLegend(); build(); updateZoomPct(); initBg(); document.getElementById('rolehint').textContent=ROLEHINT.onderzoeker; setLabels('hubs');
 // open in a working state: Onderzoeker with two domains expanded and a well-connected focus
 S.expanded.add('Data Semantics Description'); build(); renderLegend();
 focusNode('DSDX_Disambig',{pan:false});
