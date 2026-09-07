@@ -81,7 +81,10 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .shapes span{display:inline-flex;align-items:center;gap:5px}
 .shapes i{display:inline-block;width:9px;height:9px;background:var(--text-2)}
 .shapes i.hex{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
-.shapes i.dot{border-radius:50%}
+.shapes i.ring,#typeSeg i.ring{border-radius:50%;background:none;border:2px solid currentColor;box-sizing:border-box}
+#typeSeg i{display:inline-block;width:8px;height:8px;background:currentColor;margin-right:5px;vertical-align:-1px}
+#typeSeg i.hex{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+#typeSeg{margin-top:10px}
 .shapes .muted{color:var(--text-3)}
 .legend button.on{color:var(--text)}
 
@@ -137,6 +140,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .rels button:hover{background:var(--ink-3);border-left-color:var(--amber)}
 .rels button i{width:7px;height:7px;border-radius:50%;flex:none}
 .rels button i{border-radius:50%}
+.rels button.prob i{background:none!important;border:2px solid var(--c);box-sizing:border-box;width:9px;height:9px}
 .rels button.sol i{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);width:9px;height:9px}
 .rels button span{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .empty{color:var(--text-3);font-style:italic}
@@ -253,7 +257,12 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
   <div class="ctl" id="ctlDomains">
     <span class="lbl">Domains</span>
     <div class="legend" id="legend"></div>
-    <div class="shapes"><span><i class="hex"></i>solution</span><span><i class="dot"></i>problem</span><span class="muted">size = number of relations</span></div>
+    <div class="seg" id="typeSeg" aria-label="Show problems or solutions">
+      <button data-type="both" aria-pressed="true" title="Show problems and solutions">Both</button>
+      <button data-type="p" aria-pressed="false" title="Highlight problems, dim solutions"><i class="ring"></i>Problems</button>
+      <button data-type="s" aria-pressed="false" title="Highlight solutions, dim problems"><i class="hex"></i>Solutions</button>
+    </div>
+    <div class="shapes"><span><i class="hex"></i>solution, filled</span><span><i class="ring"></i>problem, open</span><span class="muted">size = number of relations</span></div>
     <span class="why" id="whyDomains"></span>
   </div>
   <div class="ctl" id="ctlSpacing">
@@ -349,7 +358,8 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
     <section>
       <h3>Reading the picture</h3>
       <dl>
-        <dt>Shapes</dt><dd>Hexagons are solutions, the building blocks from the DEMAND mark. Circles are problems. Size grows with the number of relations. Collapsed domains are large rings with a count.</dd>
+        <dt>Shapes</dt><dd>Filled hexagons are solutions, the building blocks from the DEMAND mark. Open rings are problems: still open questions. The difference in fill stays visible at any zoom level. Size grows with the number of relations. Collapsed domains are large open hexagons with a count.</dd>
+        <dt>Problems / Solutions</dt><dd>The switch under the domains highlights one type and dims the other, in the cloud and in the neighbourhood view. Both shows everything.</dd>
         <dt>Colours</dt><dd>One colour per domain, see the panel.</dd>
         <dt>Status line</dt><dd>Bottom right: how many nuggets are visible, how many domains are collapsed, the number of lines, search matches and the current focus.</dd>
       </dl>
@@ -399,7 +409,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------- state ----------
 const S = {
   layout:'force', expanded:new Set(), hidden:new Set(), focus:null, hover:null,
-  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
+  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), typeFilter:'both', labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
 };
 
 // ---------- canvas ----------
@@ -572,7 +582,9 @@ function draw(){
   if(S.layout==='rings'&&S.spin>0){const c=Math.cos(spinAngle),sn=Math.sin(spinAngle),cx=W/2,cy=H/2;for(const v of vNodes){const dx=v.x-cx,dy=v.y-cy;v.sx=cx+dx*c-dy*sn;v.sy=cy+dx*sn+dy*c;}}
   else for(const v of vNodes){v.sx=v.x;v.sy=v.y;}
   const hasFocus=!!S.focus, hasQuery=S.matches.size>0;
+  const typeOk=v=>S.typeFilter==='both'||v.super||v.ref.t===S.typeFilter||v.id===S.focus;
   const emph=v=>{
+    if(!typeOk(v)) return false;
     if(S.scope==='local') return true;
     if(hasFocus) return v.id===S.focus||neighborSet.has(v.id)||(v.super&&superTouches(v));
     if(hasQuery) return v.super?superMatches(v):S.matches.has(v.id);
@@ -582,7 +594,7 @@ function draw(){
   ctx.lineCap='round';
   for(const l of vLinks){
     const a=l.source,b=l.target;
-    const on=hasFocus?(a.id===S.focus||b.id===S.focus||(l.dir&&(S.hover===a.id||S.hover===b.id))):(!hasQuery||(emph(a)&&emph(b)));
+    const on=typeOk(a)&&typeOk(b)&&(hasFocus?(a.id===S.focus||b.id===S.focus||(l.dir&&(S.hover===a.id||S.hover===b.id))):(!hasQuery||(emph(a)&&emph(b))));
     const c=colorOf[a.d];
     ctx.strokeStyle=on?(hasFocus?'rgba(242,169,59,.75)':hexA(c,.28)):'rgba(120,140,190,.05)';
     ctx.lineWidth=(on?(a.super||b.super?.6+Math.log2(l.w+1)*.5:1.1):.5)/Math.sqrt(transform.k);
@@ -606,10 +618,10 @@ function draw(){
     ctx.globalAlpha=e?1:.16;
     if(v.super){
       ctx.shadowColor=c;ctx.shadowBlur=(isH?34:22)/Math.sqrt(transform.k);
-      ctx.fillStyle=hexA(c,.13);ctx.beginPath();ctx.arc(v.sx,v.sy,r,0,7);ctx.fill();
+      ctx.fillStyle=hexA(c,.13);hexagon(v.sx,v.sy,r);ctx.fill();
       ctx.shadowBlur=0;
-      ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(v.sx,v.sy,r,0,7);ctx.stroke();
-      ctx.strokeStyle=hexA(c,.35);ctx.lineWidth=.8;ctx.beginPath();ctx.arc(v.sx,v.sy,r*.72,0,7);ctx.stroke();
+      ctx.strokeStyle=c;ctx.lineWidth=1.6;ctx.lineJoin='round';hexagon(v.sx,v.sy,r);ctx.stroke();
+      ctx.strokeStyle=hexA(c,.35);ctx.lineWidth=.8;hexagon(v.sx,v.sy,r*.72);ctx.stroke();
       ctx.fillStyle=c;ctx.beginPath();ctx.arc(v.sx,v.sy,3.2,0,7);ctx.fill();
       ctx.fillStyle='#e8ecf5';ctx.font=`500 ${11}px "IBM Plex Mono",monospace`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(v.count,v.sx,v.sy-6);
       ctx.font=`900 ${10.5}px Montserrat,"IBM Plex Sans",sans-serif`;ctx.textBaseline='top';ctx.letterSpacing='0.08em';
@@ -620,7 +632,12 @@ function draw(){
     ctx.shadowColor=isF?'#f2a93b':c;ctx.shadowBlur=(isF?30:isH?22:e?10:0)/Math.sqrt(transform.k);
     ctx.fillStyle=isF?'#f2a93b':c;
     if(v.ref.t==='s'){hexagon(v.sx,v.sy,r*1.18);ctx.fill();}
-    else{ctx.beginPath();ctx.arc(v.sx,v.sy,r,0,7);ctx.fill();}
+    else{ // problem: open ring, thick stroke, slightly larger
+      const rr=r*1.25, lw=Math.max(1.6,rr*.34);
+      ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);
+      ctx.fillStyle='rgba(7,10,18,.9)';ctx.fill();
+      ctx.strokeStyle=isF?'#f2a93b':c;ctx.lineWidth=lw;ctx.stroke();
+    }
     ctx.shadowBlur=0;
     if(isF){ctx.strokeStyle='rgba(242,169,59,.5)';ctx.lineWidth=1.2/transform.k;ctx.beginPath();ctx.arc(v.sx,v.sy,r+7/transform.k,0,7);ctx.stroke();}
     if(S.pinned.has(v.id)){ctx.strokeStyle='rgba(232,236,245,.85)';ctx.lineWidth=1/transform.k;ctx.setLineDash([2/transform.k,2/transform.k]);ctx.beginPath();ctx.arc(v.sx,v.sy,r+4/transform.k,0,7);ctx.stroke();ctx.setLineDash([]);}
@@ -648,6 +665,7 @@ function drawLabels(){
   {const [x0,y0]=toW(W-270,0),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
   const nodeRects=labelQueue.map(({v,r})=>({x:v.sx-r,y:v.sy-r,w:r*2,h:r*2}));
   placed.push(...nodeRects);
+  for(const v of vNodes) if(v.super){const r=radius(v);placed.push({x:v.sx-r-40,y:v.sy-r,w:r*2+80,h:r*2+22});}
   const hits=(x,y,w,h)=>placed.some(p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y);
   for(const {v,r,pri,isF} of labelQueue){
     const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)), t=trunc(v.ref.n,isF?70:40);
@@ -794,7 +812,7 @@ function renderDrawer(n){
   if(!adj.get(n.id).length) html+='<p class="empty">No relations.</p>';
   for(const [lab,list] of groups){
     html+=`<div class="grp"><div class="lab">${esc(lab)}</div>`;
-    for(const e of list){const o=byId.get(e.o);html+=`<button data-go="${esc(o.id)}" class="${o.t==='s'?'sol':'prob'}"><i style="background:${colorOf[o.d]}"></i><span>${esc(o.n)}</span></button>`;}
+    for(const e of list){const o=byId.get(e.o);html+=`<button data-go="${esc(o.id)}" class="${o.t==='s'?'sol':'prob'}"><i style="background:${colorOf[o.d]};--c:${colorOf[o.d]}"></i><span>${esc(o.n)}</span></button>`;}
     html+='</div>';
   }
   document.getElementById('dRels').innerHTML=html;
@@ -861,6 +879,7 @@ function syncControls(){
 }
 const bind=(id,key,fmt)=>{const el=document.getElementById(id),val=document.getElementById(id+'Val');el.oninput=()=>{S[key]=+el.value;val.textContent=(+el.value).toFixed(2);if(key==='springs'||key==='size')applyForces(false);draw();};};
 bind('springs','springs');bind('size','size');bind('spin','spin');
+document.getElementById('typeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-type]');if(!b)return;S.typeFilter=b.dataset.type;document.querySelectorAll('#typeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.type===S.typeFilter));updateStatus();draw();});
 document.getElementById('labelSeg').addEventListener('click',e=>{const b=e.target.closest('[data-labels]');if(b)setLabels(b.dataset.labels);});
 function setLabels(m){S.labels=m;document.querySelectorAll('#labelSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.labels===m));draw();}
 
@@ -928,7 +947,7 @@ function choose(id){hideResults();q.blur();q.value='';S.query='';S.matches=new S
 // ---------- status ----------
 function updateStatus(){
   const shown=vNodes.filter(v=>!v.super).length, sup=vNodes.filter(v=>v.super).length;
-  document.getElementById('status').innerHTML=`<b>${shown}</b> nuggets visible · <b>${sup}</b> collapsed · <b>${vLinks.length}</b> lines`+(S.matches.size?` · <b>${S.matches.size}</b> matches`:'')+(S.focus?` · focus <b>${esc(S.focus)}</b>`:'')+(S.scope==='local'?` · <b>neighbourhood ${S.depth}</b>`:'');
+  document.getElementById('status').innerHTML=`<b>${shown}</b> nuggets visible · <b>${sup}</b> collapsed · <b>${vLinks.length}</b> lines`+(S.matches.size?` · <b>${S.matches.size}</b> matches`:'')+(S.focus?` · focus <b>${esc(S.focus)}</b>`:'')+(S.scope==='local'?` · <b>neighbourhood ${S.depth}</b>`:'')+(S.typeFilter!=='both'?` · showing <b>${S.typeFilter==='p'?'problems':'solutions'}</b>`:'');
 }
 const views=document.getElementById('views');
 for(const d of DOMAINS){const o=document.createElement('option');o.value='dom:'+d.name;o.textContent='Home · '+d.name;views.appendChild(o);}
