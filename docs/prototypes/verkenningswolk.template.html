@@ -777,14 +777,14 @@ function draw(){
     if(want) labelQueue.push({v,r,pri:want*100+deg,isF});
   }
   ctx.globalAlpha=1;
-  if(sim.alpha()<.12||dragV) drawLabels(); else labelQueue=[];
-  drawDomainLabels();
+  const captionRects=drawDomainLabels();
+  if(sim.alpha()<.12||dragV) drawLabels(captionRects); else labelQueue=[];
   ctx.restore();
 }
 let labelQueue=[];
-function drawLabels(){
+function drawLabels(captionRects){
   labelQueue.sort((a,b)=>b.pri-a.pri);
-  const placed=[]; const k=transform.k;
+  const placed=[...(captionRects||[])]; const k=transform.k; let focusDraw=null;
   // reserve the screen areas covered by the drawer and the control panel (in world coords)
   const toW=(sx,sy)=>[(sx-transform.x)/k,(sy-transform.y)/k];
   if(leftPad()>40){const [x0,y0]=toW(0,0),[x1,y1]=toW(leftPad()-10,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
@@ -802,15 +802,20 @@ function drawLabels(){
     let spot=null; for(const [x,y] of cands) if(!hits(x,y,tw,th)){spot=[x,y];break;}
     if(!spot){ if(pri>=300) spot=cands[0]; else continue; }
     const [x,y]=spot; placed.push({x,y,w:tw,h:th});
-    ctx.textAlign='left';ctx.textBaseline='middle';
-    ctx.fillStyle=isF?T.focusBg:T.labelBg;ctx.fillRect(x,y,tw,th);
-    if(isF){ctx.strokeStyle=T.accent;ctx.lineWidth=1/k;ctx.strokeRect(x,y,tw,th);}
-    ctx.fillStyle=isF?T.focusText:pri>=200?T.labelStrong:T.labelText;ctx.fillText(t,x+4,y+th/2);
+    const paint=()=>{
+      ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';
+      ctx.fillStyle=isF?T.focusBg:T.labelBg;ctx.fillRect(x,y,tw,th);
+      if(isF){ctx.strokeStyle=T.accent;ctx.lineWidth=1/k;ctx.strokeRect(x,y,tw,th);}
+      ctx.fillStyle=isF?T.focusText:pri>=200?T.labelStrong:T.labelText;ctx.fillText(t,x+4,y+th/2);
+    };
+    if(isF) focusDraw=paint; else paint();
   }
+  if(focusDraw) focusDraw(); // the focused nugget's label always sits on top
   labelQueue=[];
 }
 function drawDomainLabels(){
-  if(S.scope==='local') return;
+  const rects=[];
+  if(S.scope==='local') return rects;
   const groups=d3.group(vNodes.filter(v=>!v.super),v=>v.d);
   for(const [d,list] of groups){
     if(list.length<3) continue;
@@ -821,8 +826,10 @@ function drawDomainLabels(){
     ctx.lineJoin='round';ctx.lineWidth=fs*.45;ctx.strokeStyle=T.captionStroke;
     ctx.globalAlpha=dim?.35:.9;ctx.strokeText(d.toUpperCase(),cx,cy);
     ctx.globalAlpha=dim?.3:.72;ctx.fillStyle=colorOf[d];ctx.fillText(d.toUpperCase(),cx,cy);
+    const tw=ctx.measureText(d.toUpperCase()).width;rects.push({x:cx-tw/2-6,y:cy-fs*.8,w:tw+12,h:fs*1.6});
     ctx.letterSpacing='0em';ctx.globalAlpha=1;
   }
+  return rects;
 }
 function superTouches(v){for(const e of adj.get(S.focus)) if(byId.get(e.o).d===v.d) return true;return false;}
 function superMatches(v){for(const id of S.matches) if(byId.get(id).d===v.d) return true;return false;}
