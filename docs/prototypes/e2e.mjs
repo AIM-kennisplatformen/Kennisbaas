@@ -59,8 +59,9 @@ check('spacing locked in Grid layout', await page.isDisabled('#springs'));
 await page.click('[data-layout=force]');
 
 // 4. start views
-await page.selectOption('#views', 'dom:Data Governance');
+await page.click('#viewsBtn'); await page.click('[data-view="dom:Data Governance"]');
 await wait(page, 2500);
+check('views menu closes after choosing', (await page.getAttribute('#viewsMenu', 'hidden')) !== null);
 check('home view expands only that domain', await page.evaluate(() => S.expanded.size === 1 && S.expanded.has('Data Governance')));
 check('home view uses P<->S layout', (await page.getAttribute('#layoutSeg [aria-pressed=true]', 'data-layout')) === 'bipartite');
 check('home view has no focus', await page.evaluate(() => !S.focus));
@@ -210,7 +211,7 @@ await page.keyboard.press('Escape');
 
 // 11. nothing overflows its container
 const overflowing = await page.evaluate(() => [...document.querySelectorAll('.drawer *, .panel *, .trail *, .brand *')]
-  .filter(el => el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflowX === 'visible')
+  .filter(el => !el.querySelector('#viewsMenu') && !el.classList.contains('views') && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflowX === 'visible') // containers of the absolutely positioned views menu are exempt
   .map(el => el.tagName + '.' + el.className).slice(0, 5));
 check('no text overflows its panel', overflowing.length === 0, overflowing.join(', '));
 

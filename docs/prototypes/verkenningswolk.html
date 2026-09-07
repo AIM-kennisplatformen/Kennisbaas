@@ -53,7 +53,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .rolepop dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:11.5px}
 .rolepop dt{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding-top:1px}
 .rolepop dd{margin:0;color:var(--text)}
-.brand{max-width:min(420px,calc(100vw - 300px))}
+.brand{max-width:min(620px,calc(100vw - 300px))}
+.roles{flex-wrap:wrap}
 .brand .rolehint{color:var(--text-2);font-family:var(--font-body);font-size:12px;letter-spacing:0}
 .brand h1{margin:0;display:flex;align-items:baseline;gap:12px;font-family:var(--font-display);font-weight:600;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--text-2)}
 .brand h1 b{font-family:"Montserrat",var(--font-display);font-weight:900;font-size:24px;letter-spacing:.02em;color:var(--text);line-height:1}
@@ -63,6 +64,24 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .roles button{background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2);backdrop-filter:blur(8px)}
 .roles button[aria-pressed="true"]{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
 .roles button:hover{border-color:var(--line-2);color:var(--text)}
+.views{position:relative;pointer-events:auto}
+.viewsbtn{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2);backdrop-filter:blur(8px)}
+.viewsbtn svg{width:13px;height:13px}
+.viewsbtn .chev{width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.viewsbtn:hover,.viewsbtn[aria-expanded="true"]{border-color:var(--line-2);color:var(--text)}
+.viewsbtn[aria-expanded="true"] .chev{transform:rotate(225deg) translateY(-1px)}
+.viewsmenu{position:absolute;left:0;top:calc(100% + 8px);width:300px;background:var(--panel);border:1px solid var(--line-2);border-radius:12px;padding:8px;box-shadow:var(--shadow);z-index:9;transform-origin:top left;transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1)}
+.viewsmenu[hidden]{display:block;opacity:0;transform:translateY(-6px) scale(.98);pointer-events:none}
+.viewsmenu .lbl{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);padding:6px 10px 4px}
+.viewsmenu button{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:8px;width:100%;background:none;border:0;border-radius:8px;padding:7px 10px;text-align:left;font-size:12.5px;color:var(--text);transition:background .15s,transform .15s}
+.viewsmenu button:hover,.viewsmenu button:focus-visible{background:var(--ink-3);transform:translateX(2px)}
+.viewsmenu button i{width:10px;height:10px;border-radius:50%;background:var(--c,var(--text-3));box-shadow:0 0 6px var(--c,transparent);transition:transform .2s}
+.viewsmenu button:hover i{transform:scale(1.35)}
+.viewsmenu button i.hex{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border-radius:0}
+.viewsmenu button small{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3)}
+.viewsmenu button .sub{display:block;font-size:11px;color:var(--text-3)}
+.viewsmenu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+@media (prefers-reduced-motion:reduce){.viewsmenu,.viewsbtn .chev,.viewsmenu button,.viewsmenu button i{transition:none}}
 .roles .helpbtn{margin-left:6px;width:30px;height:30px;padding:0;border-radius:50%;border-width:2px;font-family:var(--font-display);font-weight:800;font-size:14px;display:grid;place-items:center;line-height:1}
 
 /* controls */
@@ -285,6 +304,10 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <button data-role="onderzoeker" aria-pressed="true" title="Search first, open one nugget at a time">Find</button>
     <button data-role="ontdekker" aria-pressed="false" title="Everything open, problems and solutions per domain">Browse</button>
     <button data-role="gids" aria-pressed="false" title="Follow one thread outward from the focus">Follow</button>
+    <div class="views" id="views">
+      <button class="viewsbtn" id="viewsBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="viewsMenu" title="Start views: the whole community or one domain"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg>Views<i class="chev"></i></button>
+      <div class="viewsmenu" id="viewsMenu" role="menu" hidden></div>
+    </div>
     <button class="helpbtn" id="helpBtn" title="Help (?)" aria-label="Help" aria-haspopup="dialog" aria-controls="help">?</button>
   </div>
   <small class="rolehint" id="rolehint"></small>
@@ -325,10 +348,6 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" placeholder="Search 475 nuggets…  ( / )" autocomplete="off" aria-label="Search nuggets">
     <div class="results" id="results" hidden></div>
-  </div>
-  <div>
-    <label class="lbl" for="views">Start view</label>
-    <select id="views" class="select"><option value="">Choose a start view…</option><option value="overview">Overview · all domains collapsed</option><option value="everything">Everything · all domains, clusters</option><option value="everything-ps">Everything · problems ↔ solutions</option></select>
   </div>
   <div class="ctl" id="ctlLayout">
     <span class="lbl">Layout</span>
@@ -411,7 +430,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <p>The page opens on the community overview: all domains collapsed. The DEMAND logo brings you back there at any time and clears filters and search. From here you either open a domain, search, or pick a mode.</p>
       <dl>
         <dt>Open a domain</dt><dd>Click its hexagon or its row in the panel. It opens in place and the view zooms to it. Click again to collapse. <kbd>Shift</kbd> + click a row hides that domain entirely.</dd>
-        <dt>Start view</dt><dd>Presets in the panel: the overview, everything as clusters, everything as problems ↔ solutions, or a Home per domain: only that domain open, problems inside and the solutions that address them outside, zoomed to fit.</dd>
+        <dt>Views menu</dt><dd>Next to the modes, opens on hover or click. Whole community: the overview (all domains collapsed, Cross-cutting in the middle, the other domains ordered around the ring so that domains sharing the most relations sit next to each other), everything as clusters, or everything as problems ↔ solutions. Domain home: one per domain, only that domain open in the Problems ↔ Solutions layout at its place on the ring, nothing in focus, zoomed to fit.</dd>
         <dt>Modes</dt><dd>Three ways of working, each a preset for layout, what is expanded and where you start. <b>Find</b>: everything collapsed, search first, a result opens in its neighbourhood. <b>Browse</b>: every domain open in problems ↔ solutions, fitted on screen. <b>Follow</b>: distance rings around your focus, step along the trail. Hover a mode for the details; you can change any setting afterwards.</dd>
       </dl>
     </section>
@@ -992,7 +1011,7 @@ function applyTheme(name){
   document.querySelectorAll('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===name));
   document.getElementById('swatches').innerHTML=BGS[t].map(([c,n])=>`<button data-c="${c}" style="--c:${c}" title="${n}" aria-label="${n}"></button>`).join('');
   try{localStorage.setItem('kc-theme',name);}catch(e){}
-  renderLegend(); if(S.focus) renderDrawer(byId.get(S.focus)); if(lastHits.length) renderResults();
+  renderLegend(); if(S.focus) renderDrawer(byId.get(S.focus)); if(lastHits.length) renderResults(); if(typeof refreshViewsMenu==='function') refreshViewsMenu();
   applyBg(curBg(),S.hexGrid);
 }
 sysDark.addEventListener('change',()=>{if(S.theme==='system')applyTheme('system');});
@@ -1106,6 +1125,7 @@ addEventListener('keydown',e=>{
   if(e.key==='/'&&document.activeElement!==q){e.preventDefault();q.focus();q.select();}
   if(!help.hidden){if(e.key==='Escape')closeHelp();return;}
   if(!bgpop.hidden&&e.key==='Escape'){bgpop.hidden=true;return;}
+  if(!viewsMenu.hidden&&e.key==='Escape'){closeViews();viewsBtn.focus();return;}
   if(e.key==='?'&&document.activeElement!==q){e.preventDefault();openHelp();return;}
   if(e.key==='Escape'){if(document.activeElement===q){q.blur();hideResults();}else if(S.sel.size){clearSelection();}else clearFocus();}
   if(document.activeElement===q) return;
@@ -1351,9 +1371,22 @@ function updateStatus(){
   if(S.sel.size) parts.push(`<b>${S.sel.size}</b> selected`);
   document.getElementById('brandmeta').innerHTML=parts.length?parts.join(' · '):`${NODES.length} nuggets · ${LINKS.length} relations · ${DOMAINS.length} domains`;
 }
-const views=document.getElementById('views');
-for(const d of DOMAINS){const o=document.createElement('option');o.value='dom:'+d.name;o.textContent='Home · '+d.name+' (problems ↔ solutions)';views.appendChild(o);}
-views.onchange=()=>{const v=views.value;if(!v)return;applyView(v);views.value='';};
+const viewsMenu=document.getElementById('viewsMenu'), viewsBtn=document.getElementById('viewsBtn'), viewsWrap=document.getElementById('views');
+viewsMenu.innerHTML=`<span class="lbl">Whole community</span>
+  <button role="menuitem" data-view="overview"><i class="hex"></i><span>Overview<span class="sub">all domains collapsed, Cross-cutting in the middle</span></span><small>start</small></button>
+  <button role="menuitem" data-view="everything"><i class="hex"></i><span>Everything · clusters<span class="sub">all domains open, physics layout</span></span><small>475</small></button>
+  <button role="menuitem" data-view="everything-ps"><i class="hex"></i><span>Everything · problems ↔ solutions<span class="sub">all domains open, rings per domain</span></span><small>475</small></button>
+  <hr><span class="lbl">Domain home · problems ↔ solutions</span>`+
+  DOMAINS.map(d=>`<button role="menuitem" data-view="dom:${esc(d.name)}" style="--c:${colorOf[d.name]}"><i></i><span>${esc(d.name)}</span><small>${d.count}</small></button>`).join('');
+let viewsTimer=null;
+function openViews(){clearTimeout(viewsTimer);viewsMenu.hidden=false;viewsBtn.setAttribute('aria-expanded','true');}
+function closeViews(){clearTimeout(viewsTimer);viewsMenu.hidden=true;viewsBtn.setAttribute('aria-expanded','false');}
+viewsWrap.addEventListener('mouseenter',()=>{clearTimeout(viewsTimer);viewsTimer=setTimeout(openViews,120);});
+viewsWrap.addEventListener('mouseleave',()=>{clearTimeout(viewsTimer);viewsTimer=setTimeout(closeViews,220);});
+viewsBtn.addEventListener('click',()=>{viewsMenu.hidden?openViews():closeViews();});
+viewsMenu.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b)return;closeViews();applyView(b.dataset.view);});
+viewsMenu.addEventListener('focusout',e=>{if(!viewsWrap.contains(e.relatedTarget))closeViews();});
+function refreshViewsMenu(){viewsMenu.querySelectorAll('[data-view^="dom:"]').forEach(b=>b.style.setProperty('--c',colorOf[b.dataset.view.slice(4)]));}
 function topHub(domain){let best=null,bd=-1;for(const n of NODES) if(n.d===domain&&(degree.get(n.id)||0)>bd){bd=degree.get(n.id);best=n;}return best;}
 function applyView(v){
   S.scope='all';S.hidden.clear();
