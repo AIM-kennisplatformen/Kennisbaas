@@ -149,6 +149,9 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .doms button b{font-family:var(--font-mono);font-weight:500;color:var(--text)}
 .doms button[aria-pressed="true"]{border-color:var(--c);color:var(--text);background:color-mix(in srgb,var(--c) 14%,transparent)}
 .doms button:hover{border-color:var(--line-2)}
+.doms .chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-size:11px;color:var(--text-2)}
+.doms .chip b{font-family:var(--font-mono);font-weight:500;color:var(--text);margin-left:4px}
+.wiki h3+.doms{margin-top:6px}
 .rels .dom{display:flex;align-items:center;gap:6px;margin:10px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}
 .rels .dom i{width:8px;height:8px;border-radius:50%}
 .rels .dom .n{font-family:var(--font-mono);color:var(--text-3);margin-left:auto}
@@ -236,6 +239,10 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .zoombar .sep{width:1px;height:16px;background:var(--line);margin:0 3px}
 #bgBtn{display:inline-flex;align-items:center}
 .zoombar .gear{width:15px;height:15px;opacity:.85}
+.zoombar #toolSelect svg,.zoombar #toolHand svg{width:15px;height:15px}
+.zoombar button[aria-pressed="true"]{background:var(--ink-3);color:var(--text)}
+#stage.select{cursor:default}
+#stage.select.pointer{cursor:pointer}
 .bgpop{position:fixed;right:18px;bottom:58px;z-index:4;width:200px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .bgpop[hidden]{display:none}
 .bgpop .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
@@ -354,7 +361,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <button id="collapseAll">Collapse all</button>
   </div>
   <button class="wide" id="resetView" title="Recenter the view and release pinned nuggets">Recenter</button>
-  <p class="hint">Click a cluster to expand it. Click a nugget to read its wiki text. <kbd>/</kbd> searches, <kbd>L</kbd> toggles the neighbourhood view, <kbd>Esc</kbd> clears the focus. Drag a nugget to pin it, double-click to release it. Scroll to pan, <kbd>Ctrl</kbd>+scroll or pinch to zoom, <kbd>Space</kbd>+drag to pan. Press <kbd>?</kbd> for the full help.</p>
+  <p class="hint">Click a cluster to expand it. Click a nugget to read its wiki text. <kbd>/</kbd> searches, <kbd>L</kbd> toggles the neighbourhood view, <kbd>Esc</kbd> clears the focus. Drag a nugget to pin it, double-click to release it. Drag on empty space to select several; <kbd>Shift</kbd>+click adds one. Scroll to pan, <kbd>Ctrl</kbd>+scroll or pinch to zoom, <kbd>Space</kbd>+drag to pan. Press <kbd>?</kbd> for the full help.</p>
 </div>
 
 <button class="edgetab left" id="tabLeft" title="Hide detail panel ( [ )" aria-label="Toggle detail panel" aria-expanded="true" hidden><svg viewBox="0 0 12 12"><path d="M8 2 4 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -370,10 +377,11 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>Getting around</h3>
       <dl>
-        <dt>Pan</dt><dd>Scroll, or two fingers on the trackpad. <kbd>Shift</kbd> + scroll pans sideways. Drag on empty space also pans.</dd>
+        <dt>Pan</dt><dd>Scroll, or two fingers on the trackpad. <kbd>Shift</kbd> + scroll pans sideways. With the Hand tool, or while holding <kbd>Space</kbd>, dragging on empty space pans too.</dd>
         <dt>Zoom</dt><dd>Pinch on the trackpad, or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll, around the cursor. The bar bottom right has −, +, the current percentage (click for 100%) and Fit.</dd>
         <dt>Pan over nuggets</dt><dd>Hold <kbd>Space</kbd> and drag anywhere.</dd>
-        <dt>Move a nugget</dt><dd>Drag it. It stays pinned where you drop it, shown by a dashed ring. Double-click to release it. Recenter releases all pins.</dd>
+        <dt>Move a nugget</dt><dd>Drag it. It stays pinned where you drop it, shown by a dashed ring. Double-click to release it. Recenter releases all pins. Dragging a selected nugget moves the whole selection.</dd>
+        <dt>Select several</dt><dd>With the Select tool (arrow in the zoom bar, <kbd>V</kbd>) drag on empty space to draw a selection box; <kbd>Shift</kbd> + drag adds to it, <kbd>Shift</kbd> + click adds or removes one nugget. The panel then shows the selection: how it spreads over domains, problems versus solutions, relations among the selected nuggets and relations to nuggets outside, per domain. Click a domain chip to keep only that domain. <kbd>Esc</kbd> clears the selection. The Hand tool (<kbd>H</kbd>) makes empty-space drag pan instead; <kbd>Space</kbd> + drag always pans.</dd>
       </dl>
     </section>
 
@@ -439,6 +447,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt><kbd>Esc</kbd></dt><dd>Close search results, then close the focus</dd>
         <dt><kbd>L</kbd></dt><dd>Toggle neighbourhood view</dd>
         <dt><kbd>Alt</kbd> + ← →</dt><dd>Back and forward along the trail</dd>
+        <dt><kbd>V</kbd> / <kbd>H</kbd></dt><dd>Select tool / Hand tool</dd>
         <dt><kbd>Space</kbd> + drag</dt><dd>Pan</dd>
         <dt><kbd>Ctrl</kbd> + / −</dt><dd>Zoom in and out</dd>
         <dt><kbd>Ctrl</kbd> 0</dt><dd>Zoom to 100%</dd>
@@ -464,6 +473,9 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <label class="custom"><span>Custom</span><input type="color" id="bgCustom" value="#070a12" aria-label="Custom background colour"></label>
 </div>
 <div class="zoombar" role="group" aria-label="Zoom">
+  <button id="toolSelect" aria-pressed="true" title="Select: drag on empty space draws a selection box (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 9-6 1.5L16 20l-2.5 1-3-6.5L6 18Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button>
+  <button id="toolHand" aria-pressed="false" title="Hand: drag on empty space pans (H). Space+drag always pans."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5V4a1.5 1.5 0 0 1 3 0v7m0-5.5a1.5 1.5 0 0 1 3 0V13m0-2a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-5.2-3L4.5 13a1.5 1.5 0 0 1 2.6-1.5L8 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+  <span class="sep"></span>
   <button id="bgBtn" title="Appearance: theme and background" aria-label="Appearance settings" aria-haspopup="true" aria-controls="bgpop"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
   <span class="sep"></span>
   <button id="zoomOut" title="Zoom out (Ctrl −)">−</button>
@@ -505,7 +517,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------- state ----------
 const S = {
   layout:'force', expanded:new Set(), hidden:new Set(), focus:null, hover:null,
-  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), typeFilter:'both', domFilter:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
+  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), typeFilter:'both', domFilter:null, sel:new Set(), tool:'select', marquee:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
 };
 
 // ---------- canvas ----------
@@ -747,8 +759,10 @@ function draw(){
   else for(const v of vNodes){v.sx=v.x;v.sy=v.y;}
   const hasFocus=!!S.focus, hasQuery=S.matches.size>0;
   const typeOk=v=>S.typeFilter==='both'||v.super||v.ref.t===S.typeFilter||v.id===S.focus;
+  const hasSel=S.sel.size>0;
   const emph=v=>{
     if(!typeOk(v)) return false;
+    if(hasSel&&!hasFocus) return v.super||S.sel.has(v.id)||(S.hover===v.id);
     if(S.domFilter&&hasFocus&&v.id!==S.focus&&!v.super&&v.d!==S.domFilter) return false;
     if(S.scope==='local') return true;
     if(hasFocus) return v.id===S.focus||neighborSet.has(v.id)||(v.super&&superTouches(v));
@@ -760,9 +774,9 @@ function draw(){
   const batches=new Map(); const arrows=[];
   for(const l of vLinks){
     const a=l.source,b=l.target;
-    const on=typeOk(a)&&typeOk(b)&&(!S.domFilter||!hasFocus||[a,b].every(v=>v.id===S.focus||v.super||v.d===S.domFilter))&&(hasFocus?(a.id===S.focus||b.id===S.focus||(l.dir&&(S.hover===a.id||S.hover===b.id))):(!hasQuery||(emph(a)&&emph(b))));
+    const on=typeOk(a)&&typeOk(b)&&(!S.domFilter||!hasFocus||[a,b].every(v=>v.id===S.focus||v.super||v.d===S.domFilter))&&(hasSel&&!hasFocus?(S.sel.has(a.id)&&S.sel.has(b.id)):hasFocus?(a.id===S.focus||b.id===S.focus||(l.dir&&(S.hover===a.id||S.hover===b.id))):(!hasQuery||(emph(a)&&emph(b))));
     const c=colorOf[a.d];
-    const style=on?(hasFocus?T.focusEdge:hexA(c,T.edgeAlpha)):T.dimEdge;
+    const style=on?(hasFocus?T.focusEdge:hasSel?hexA(c,.7):hexA(c,T.edgeAlpha)):T.dimEdge;
     const toFocusSuper=hasFocus&&(a.super||b.super)&&(a.id===S.focus||b.id===S.focus);
     const lw=(on?(toFocusSuper?1+Math.log2(l.w+1)*.6:a.super||b.super?.4+Math.log2(l.w+1)*.28:1.1):.5)/Math.sqrt(transform.k);
     const key=style+'|'+lw.toFixed(2);
@@ -820,6 +834,7 @@ function draw(){
       ctx.drawImage(sp,v.sx-sp.half,v.sy-sp.half,sp.half*2,sp.half*2);
     }
     if(isF){const rr=(v.ref.t==='p'?r*1.25:r*1.18)+6/Math.sqrt(transform.k);ctx.strokeStyle=T.accent;ctx.lineWidth=2/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.stroke();ctx.strokeStyle=hexA(T.accent,.35);ctx.lineWidth=1/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr+5/Math.sqrt(transform.k),0,7);ctx.stroke();}
+    if(S.sel.has(v.id)){const rr=(v.ref.t==='p'?r*1.25:r*1.18)+4/Math.sqrt(transform.k);ctx.strokeStyle=T.labelStrong;ctx.lineWidth=1.8/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.stroke();}
     if(S.pinned.has(v.id)){ctx.strokeStyle=T.labelStrong;ctx.lineWidth=1/transform.k;ctx.setLineDash([2/transform.k,2/transform.k]);ctx.beginPath();ctx.arc(v.sx,v.sy,r+4/transform.k,0,7);ctx.stroke();ctx.setLineDash([]);}
     if(!e) continue;
     const deg=degree.get(v.id)||0;
@@ -834,6 +849,7 @@ function draw(){
   ctx.globalAlpha=1;
   const captionRects=drawDomainLabels();
   if(sim.alpha()<.12||dragV) drawLabels(captionRects); else labelQueue=[];
+  if(S.marquee&&S.marquee.moved){const m=S.marquee;ctx.fillStyle=hexA(T.accent,.10);ctx.strokeStyle=T.accent;ctx.lineWidth=1/transform.k;ctx.setLineDash([4/transform.k,3/transform.k]);ctx.fillRect(Math.min(m.x0,m.x1),Math.min(m.y0,m.y1),Math.abs(m.x1-m.x0),Math.abs(m.y1-m.y0));ctx.strokeRect(Math.min(m.x0,m.x1),Math.min(m.y0,m.y1),Math.abs(m.x1-m.x0),Math.abs(m.y1-m.y0));ctx.setLineDash([]);}
   ctx.restore();
 }
 let labelQueue=[];
@@ -896,7 +912,7 @@ function trunc(s,n){return s.length>n?s.slice(0,n-1)+'…':s;}
 
 // ---------- interaction ----------
 let spaceDown=false;
-const zoom=d3.zoom().scaleExtent([.2,6]).filter(e=>e.type!=='wheel'&&!e.button&&(spaceDown||!(e.type==='mousedown'&&pick(e.clientX,e.clientY)))).on('zoom',e=>{transform=e.transform;draw();updateZoomPct();});
+const zoom=d3.zoom().scaleExtent([.2,6]).filter(e=>e.type!=='wheel'&&!e.button&&(spaceDown||(S.tool==='hand'&&!(e.type==='mousedown'&&pick(e.clientX,e.clientY))))).on('zoom',e=>{transform=e.transform;draw();updateZoomPct();});
 const sel=()=>d3.select(canvas);
 canvas.addEventListener('wheel',e=>{
   e.preventDefault();
@@ -957,6 +973,8 @@ function togglePanel(side){PAN[side]=!PAN[side];syncPanels();}
 document.getElementById('tabLeft').onclick=()=>togglePanel('left');
 document.getElementById('tabRight').onclick=()=>togglePanel('right');
 try{const sv=JSON.parse(localStorage.getItem('kc-panels')||'null');if(sv){PAN.left=!!sv.left;PAN.right=!!sv.right;}}catch(e){}
+function setTool(t){S.tool=t;document.getElementById('toolSelect').setAttribute('aria-pressed',t==='select');document.getElementById('toolHand').setAttribute('aria-pressed',t==='hand');canvas.classList.toggle('select',t==='select');}
+document.getElementById('toolSelect').onclick=()=>setTool('select');document.getElementById('toolHand').onclick=()=>setTool('hand');
 function updateZoomPct(){document.getElementById('zoomPct').textContent=Math.round(transform.k*100)+'%';}
 document.getElementById('zoomIn').onclick=()=>sel().transition().duration(150).call(zoom.scaleBy,1.25);
 document.getElementById('zoomOut').onclick=()=>sel().transition().duration(150).call(zoom.scaleBy,.8);
@@ -978,13 +996,45 @@ canvas.addEventListener('mousemove',e=>{
   }else tip.style.display='none';
 });
 canvas.addEventListener('mouseleave',()=>{tip.style.display='none';S.hover=null;draw();});
-let dragV=null;
-d3.select(canvas).call(d3.drag().container(canvas).subject(e=>spaceDown?null:pick(e.x,e.y)).on('start',e=>{dragV=e.subject;if(!dragV)return;sim.alphaTarget(.08).restart();dragV.fx=dragV.x;dragV.fy=dragV.y;canvas.classList.add('grabbing');})
-  .on('drag',e=>{if(!dragV)return;const [x,y]=toWorld(e.sourceEvent.clientX,e.sourceEvent.clientY);dragV.fx=x;dragV.fy=y;})
-  .on('end',e=>{if(!dragV)return;sim.alphaTarget(0);S.pinned.set(dragV.id,{x:dragV.fx,y:dragV.fy});dragV=null;canvas.classList.remove('grabbing');draw();}));
+let dragV=null, dragStart=null;
+// Marquee selection (select tool): drag on empty space
+let mq=null;
+canvas.addEventListener('mousedown',e=>{
+  if(e.button||spaceDown||S.tool!=='select'||pick(e.clientX,e.clientY)) return;
+  const [x,y]=toWorld(e.clientX,e.clientY); mq={x0:x,y0:y,x1:x,y1:y,add:e.shiftKey,moved:false}; S.marquee=mq;
+});
+addEventListener('mousemove',e=>{
+  if(!mq) return; const [x,y]=toWorld(e.clientX,e.clientY); mq.x1=x;mq.y1=y; if(Math.abs(mq.x1-mq.x0)>3||Math.abs(mq.y1-mq.y0)>3) mq.moved=true; draw();
+});
+addEventListener('mouseup',e=>{
+  if(!mq) return;
+  if(mq.moved){
+    const x0=Math.min(mq.x0,mq.x1),x1=Math.max(mq.x0,mq.x1),y0=Math.min(mq.y0,mq.y1),y1=Math.max(mq.y0,mq.y1);
+    if(!mq.add) S.sel.clear();
+    for(const v of vNodes) if(!v.super&&v.x>=x0&&v.x<=x1&&v.y>=y0&&v.y<=y1) S.sel.add(v.id);
+    selectionChanged();
+  }
+  mq=null; S.marquee=null; draw();
+});
+function selectionChanged(){
+  if(S.sel.size){renderSelection();drawer.classList.add('open');}
+  else if(S.focus) renderDrawer(byId.get(S.focus)); else drawer.classList.remove('open');
+  syncPanels(); updateStatus();
+}
+function clearSelection(){if(!S.sel.size)return;S.sel.clear();selectionChanged();draw();}
+d3.select(canvas).call(d3.drag().container(canvas).subject(e=>spaceDown?null:pick(e.x,e.y)).on('start',e=>{dragV=e.subject;if(!dragV)return;sim.alphaTarget(.08).restart();
+    // dragging a selected nugget moves the whole selection
+    const group=S.sel.has(dragV.id)?vNodes.filter(v=>S.sel.has(v.id)):[dragV];
+    dragStart={group,pos:group.map(v=>[v.x,v.y]),x:dragV.x,y:dragV.y};
+    for(const v of group){v.fx=v.x;v.fy=v.y;} canvas.classList.add('grabbing');})
+  .on('drag',e=>{if(!dragV)return;const [x,y]=toWorld(e.sourceEvent.clientX,e.sourceEvent.clientY);const dx=x-dragStart.x,dy=y-dragStart.y;
+    dragStart.group.forEach((v,i)=>{v.fx=dragStart.pos[i][0]+dx;v.fy=dragStart.pos[i][1]+dy;});})
+  .on('end',e=>{if(!dragV)return;sim.alphaTarget(0);for(const v of dragStart.group) S.pinned.set(v.id,{x:v.fx,y:v.fy});dragV=null;dragStart=null;canvas.classList.remove('grabbing');draw();}));
 d3.select(canvas).call(zoom).on('dblclick.zoom',null);
 canvas.addEventListener('click',e=>{
   const v=pick(e.clientX,e.clientY); if(!v) return;
+  if(e.shiftKey&&!v.super){if(S.sel.has(v.id))S.sel.delete(v.id);else S.sel.add(v.id);selectionChanged();draw();return;}
+  if(S.sel.size){S.sel.clear();selectionChanged();}
   if(v.super){const a=domainAnchor.get(v.d);toggleDomain(v.d,true);d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(W/2-a.x*1.1+120,H/2-a.y*1.1).scale(1.1));return;}
   focusNode(v.id);
 });
@@ -1001,7 +1051,7 @@ addEventListener('keydown',e=>{
   if(!help.hidden){if(e.key==='Escape')closeHelp();return;}
   if(!bgpop.hidden&&e.key==='Escape'){bgpop.hidden=true;return;}
   if(e.key==='?'&&document.activeElement!==q){e.preventDefault();openHelp();return;}
-  if(e.key==='Escape'){if(document.activeElement===q){q.blur();hideResults();}else clearFocus();}
+  if(e.key==='Escape'){if(document.activeElement===q){q.blur();hideResults();}else if(S.sel.size){clearSelection();}else clearFocus();}
   if(document.activeElement===q) return;
   if(e.code==='Space'&&!e.repeat){spaceDown=true;canvas.classList.add('grabbing');e.preventDefault();}
   if((e.ctrlKey||e.metaKey)&&(e.key==='='||e.key==='+')){e.preventDefault();sel().transition().duration(150).call(zoom.scaleBy,1.25);}
@@ -1013,6 +1063,8 @@ addEventListener('keydown',e=>{
   if((e.key==='l'||e.key==='L')&&S.focus){setScope(S.scope==='local'?'all':'local');}
   if(e.key==='['&&drawer.classList.contains('open')){togglePanel('left');}
   if(e.key===']'){togglePanel('right');}
+  if(e.key==='v'||e.key==='V'){setTool('select');}
+  if(e.key==='h'||e.key==='H'){setTool('hand');}
 });
 
 // ---------- focus / trail ----------
@@ -1020,6 +1072,7 @@ function focusNode(id,{fromTrail=false,pan=true}={}){
   const n=byId.get(id); if(!n) return;
   if(!S.expanded.has(n.d)){S.expanded.add(n.d);build();}
   if(S.focus!==id) S.domFilter=null;
+  if(S.sel.size&&!S.sel.has(id)) S.sel.clear();
   S.focus=id; neighborSet=new Set(adj.get(id).map(e=>e.o));
   if(!fromTrail&&S.trail[S.trailIdx]!==id){S.trail.splice(S.trailIdx+1);S.trail.push(id);if(S.trail.length>20)S.trail.shift();S.trailIdx=S.trail.length-1;}
   renderDrawer(n); renderTrail(); renderLegend();
@@ -1067,10 +1120,30 @@ function renderDrawer(n){
   drawer.querySelector('.body').scrollTop=0;
   syncScopeUI();syncPanels();
 }
+function renderSelection(){
+  const ids=[...S.sel], nodes=ids.map(id=>byId.get(id));
+  const byDom=[...d3.rollup(nodes,v=>v.length,n=>n.d).entries()].sort((a,b)=>b[1]-a[1]);
+  const probs=nodes.filter(n=>n.t==='p').length, sols=nodes.length-probs;
+  let inside=0; const outside=new Map();
+  for(const l of LINKS){const a=S.sel.has(l.s),b=S.sel.has(l.t);if(a&&b)inside++;else if(a||b){const o=byId.get(a?l.t:l.s);outside.set(o.d,(outside.get(o.d)||0)+1);}}
+  const outList=[...outside.entries()].sort((a,b)=>b[1]-a[1]);
+  document.getElementById('dKind').innerHTML=`<span class="type" style="color:var(--amber)">Selection</span> <span style="margin-left:auto">${probs} problem${probs===1?'':'s'} · ${sols} solution${sols===1?'':'s'}</span>`;
+  document.getElementById('dTitle').textContent=`${nodes.length} nuggets selected`;
+  document.getElementById('dDoms').innerHTML=`<span class="sum">${byDom.length} domain${byDom.length===1?'':'s'} · ${inside} relation${inside===1?'':'s'} among them</span>`+byDom.map(([d,c])=>`<button data-seldom="${esc(d)}" style="--c:${colorOf[d]}" aria-pressed="false" title="Keep only ${esc(d)} in the selection"><i></i>${esc(d)} <b>${c}</b></button>`).join('');
+  const desc=document.getElementById('dDesc'); desc.hidden=true;
+  document.getElementById('dWiki').innerHTML=outList.length?`<h3>Relations to nuggets outside the selection</h3><div class="doms">${outList.map(([d,c])=>`<span class="chip" style="--c:${colorOf[d]}"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${colorOf[d]};margin-right:5px"></i>${esc(d)} <b>${c}</b></span>`).join('')}</div>`:'<p class="empty">No relations to nuggets outside the selection.</p>';
+  let html='<h3>Selected · '+nodes.length+' · <button class="wl" data-clearsel="1">clear</button></h3>';
+  for(const [d] of byDom){
+    html+=`<div class="dom"><i style="background:${colorOf[d]}"></i>${esc(d)}</div>`;
+    for(const n of nodes.filter(n=>n.d===d)) html+=`<button data-go="${esc(n.id)}" class="${n.t==='s'?'sol':'prob'}"><i style="background:${colorOf[n.d]};--c:${colorOf[n.d]}"></i><span>${esc(n.n)}</span></button>`;
+  }
+  document.getElementById('dRels').innerHTML=html;
+  drawer.querySelector('.body').scrollTop=0;
+}
 function invert(l){return {'addresses':'is addressed by','is addressed by':'addresses','is related to':'is related to'}[l]||l;}
 drawer.addEventListener('mouseover',e=>{const b=e.target.closest('[data-go]');if(b&&S.hover!==b.dataset.go){S.hover=b.dataset.go;draw();}});
 drawer.addEventListener('mouseout',e=>{const b=e.target.closest('[data-go]');if(b){S.hover=null;draw();}});
-drawer.addEventListener('click',e=>{const dm=e.target.closest('[data-dom]');if(dm){S.domFilter=S.domFilter===dm.dataset.dom?null:dm.dataset.dom;renderDrawer(byId.get(S.focus));draw();return;}const cl=e.target.closest('[data-cleardom]');if(cl){S.domFilter=null;renderDrawer(byId.get(S.focus));draw();return;}const b=e.target.closest('[data-go]');if(b)focusNode(b.dataset.go);const w=e.target.closest('.wl');if(w){const t=byTitle.get(w.dataset.t.toLowerCase())||byId.get(w.dataset.t);if(t)focusNode(t.id);}});
+drawer.addEventListener('click',e=>{const cs=e.target.closest('[data-clearsel]');if(cs){clearSelection();return;}const sd=e.target.closest('[data-seldom]');if(sd){for(const id of [...S.sel]) if(byId.get(id).d!==sd.dataset.seldom) S.sel.delete(id);selectionChanged();draw();return;}const dm=e.target.closest('[data-dom]');if(dm){S.domFilter=S.domFilter===dm.dataset.dom?null:dm.dataset.dom;renderDrawer(byId.get(S.focus));draw();return;}const cl=e.target.closest('[data-cleardom]');if(cl){S.domFilter=null;renderDrawer(byId.get(S.focus));draw();return;}const b=e.target.closest('[data-go]');if(b)focusNode(b.dataset.go);const w=e.target.closest('.wl');if(w){const t=byTitle.get(w.dataset.t.toLowerCase())||byId.get(w.dataset.t);if(t)focusNode(t.id);}});
 function md(src){
   const lines=src.replace(/\r/g,'').split('\n'); let out='',inList=false;
   const inline=s=>esc(s).replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,(m,a,b)=>`<button class="wl" data-t="${b}">${a}</button>`)
@@ -1200,6 +1273,7 @@ function updateStatus(){
   if(S.hidden.size) parts.push(`<b>${S.hidden.size}</b> hidden`);
   if(S.typeFilter!=='both') parts.push(`showing <b>${S.typeFilter==='p'?'problems':'solutions'}</b>`);
   if(S.matches.size) parts.push(`<b>${S.matches.size}</b> matches`);
+  if(S.sel.size) parts.push(`<b>${S.sel.size}</b> selected`);
   document.getElementById('brandmeta').innerHTML=parts.length?parts.join(' · '):`${NODES.length} nuggets · ${LINKS.length} relations · ${DOMAINS.length} domains`;
 }
 const views=document.getElementById('views');
@@ -1225,7 +1299,7 @@ function fitNodes(list){
 }
 
 // ---------- boot ----------
-resize(); renderLegend(); build(); updateZoomPct(); initBg(); syncPanels(); setLabels('hubs');
+resize(); renderLegend(); build(); updateZoomPct(); initBg(); syncPanels(); setLabels('hubs'); setTool('select');
 // Open on the overview of the whole community; the logo brings you back here.
 function goHome(){S.hidden.clear();S.typeFilter='both';document.querySelectorAll('#typeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.type==='both'));q.value='';S.query='';S.matches=new Set();lastHits=[];hideResults();
   S.role='onderzoeker';document.querySelectorAll('.roles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role==='onderzoeker'));document.getElementById('rolehint').textContent=ROLEHINT.onderzoeker;

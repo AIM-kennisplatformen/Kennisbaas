@@ -128,6 +128,32 @@ await page.mouse.dblclick(pos[0] + 120, pos[1] + 60);
 await wait(page, 600);
 check('double-click releases the pin', await page.evaluate(() => S.pinned.size === 0));
 
+// 8b. multi-select (Miro-style): marquee, shift-click, group drag, Esc
+await page.click('[data-role=ontdekker]'); await wait(page, 3000);
+await page.keyboard.press('Escape'); await wait(page, 300);
+const box = await page.evaluate(() => { const l = vNodes.filter(v => !v.super && v.d === 'Data Quality'); const xs = l.map(v => v.x * transform.k + transform.x), ys = l.map(v => v.y * transform.k + transform.y); return [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) + 20, Math.max(...ys) + 20]; });
+await page.mouse.move(box[0], box[1]); await page.mouse.down(); await page.mouse.move(box[2], box[3], { steps: 8 }); await page.mouse.up();
+await wait(page, 400);
+const selN = await page.evaluate(() => S.sel.size);
+check('marquee selects the nuggets inside it', selN >= 5, `${selN} selected`);
+check('selection panel opens', /nuggets selected/.test(await page.textContent('#dTitle')));
+check('selection summary counts relations', /relation/.test(await page.textContent('#dDoms .sum')));
+const extra = await page.evaluate(() => { const v = vNodes.find(x => !x.super && !S.sel.has(x.id)); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
+await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); await page.keyboard.up('Shift'); await wait(page, 300);
+check('shift-click adds a nugget', (await page.evaluate(() => S.sel.size)) === selN + 1);
+const selFirst = await page.evaluate(() => { const v = vNodes.find(x => S.sel.has(x.id)); return { id: v.id, sx: v.x * transform.k + transform.x, sy: v.y * transform.k + transform.y, x: v.x }; });
+const before = await page.evaluate(() => [...S.sel].map(id => vNodes.find(v => v.id === id).x));
+await page.mouse.move(selFirst.sx, selFirst.sy); await page.mouse.down(); await page.mouse.move(selFirst.sx + 80, selFirst.sy, { steps: 6 }); await page.mouse.up(); await wait(page, 500);
+const after = await page.evaluate(() => [...S.sel].map(id => vNodes.find(v => v.id === id).x));
+check('dragging a selected nugget moves the whole selection', after.every((x, i) => x > before[i] + 30));
+await page.keyboard.press('Escape'); await wait(page, 300);
+check('Esc clears the selection', (await page.evaluate(() => S.sel.size)) === 0);
+await page.click('#toolHand'); const tx1 = await page.evaluate(() => transform.x);
+await page.mouse.move(200, 500); await page.mouse.down(); await page.mouse.move(300, 500, { steps: 5 }); await page.mouse.up(); await wait(page, 200);
+check('hand tool: empty-space drag pans', (await page.evaluate(() => transform.x)) > tx1);
+await page.keyboard.press('v');
+await page.evaluate(() => focusNode('DSDX_Disambig')); await wait(page, 900);
+
 // 9. Miro-style navigation
 const k0 = await page.evaluate(() => transform.k);
 await page.mouse.move(700, 450);
