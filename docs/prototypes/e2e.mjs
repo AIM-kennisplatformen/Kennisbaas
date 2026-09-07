@@ -132,6 +132,7 @@ await page.evaluate(() => { const ids = NODES.slice(0, 30).map(n => n.id); for (
 await wait(page, 600);
 check('trail keeps more than 25 steps', (await page.evaluate(() => S.trail.length)) >= 30);
 check('trail row shows 25 steps', (await page.locator('#trailRow [data-i]').count()) === 25);
+check('trail row ends before the zoom bar', await page.evaluate(() => document.getElementById('trailRow').getBoundingClientRect().right < document.querySelector('.zoombar').getBoundingClientRect().left - 8));
 check('earlier-steps button shown', /earlier/.test(await page.textContent('#trailOlder')));
 await page.click('#trailOlder'); await wait(page, 200);
 check('earlier steps list opens', (await page.getAttribute('#trailpop', 'hidden')) === null && (await page.locator('#trailpop [data-i]').count()) >= 5);

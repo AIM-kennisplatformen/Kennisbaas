@@ -590,7 +590,8 @@ const ctx = canvas.getContext('2d');
 const ground = document.getElementById('ground');
 const gctx = ground.getContext('2d');
 let W=0,H=0,DPR=1, transform=d3.zoomIdentity, spinAngle=0;
-function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;for(const c of [canvas,ground]){c.width=W*DPR;c.height=H*DPR;c.style.width=W+'px';c.style.height=H+'px';}groundDirty=true;draw();}
+function syncTrailWidth(){const z=document.querySelector('.zoombar');if(z)document.getElementById('trail').style.right=(z.getBoundingClientRect().width+18+22)+'px';}
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;syncTrailWidth();for(const c of [canvas,ground]){c.width=W*DPR;c.height=H*DPR;c.style.width=W+'px';c.style.height=H+'px';}groundDirty=true;draw();}
 addEventListener('resize',resize);
 
 // ---------- visible graph ----------
@@ -603,7 +604,7 @@ function anchors(){
   // The cross-cutting domain connects the others, so it sits in the middle. Every other domain keeps its place on the ring,
   // collapsed or expanded, so a domain opens where its hexagon was.
   const centre=DOMAINS.some(d=>d.name===CROSS)?CROSS:null;
-  const R=Math.min(W,H)*(open.length===0?.36:open.length>=4?.42:.40);
+  const R=Math.min(W,H)*(open.length===0?.36:open.length>=4?.46:.40);
   const ring=ringOrder(DOMAINS.filter(d=>d.name!==centre).map(d=>d.name)); const m=ring.length;
   ring.forEach((name,i)=>{const a=-Math.PI/2+i*2*Math.PI/m;domainAnchor.set(name,{x:W/2+R*Math.cos(a),y:H/2+R*Math.sin(a)});});
   if(centre) domainAnchor.set(centre,{x:W/2,y:H/2});
@@ -657,8 +658,8 @@ function applyForces(restart){
   sim.nodes(vNodes);
   const sizeOf=v=>radius(v);
   const link=d3.forceLink(vLinks).id(v=>v.id).distance(l=>(l.source.super||l.target.super?130:46)*S.springs).strength(l=>Math.min(.7,.12+.04*l.w));
-  sim.force('link',link).force('collide',d3.forceCollide().radius(v=>sizeOf(v)+4).strength(.55).iterations(2));
-  sim.force('x',null).force('y',null).force('r',null).force('charge',null);
+  sim.force('link',link).force('collide',d3.forceCollide().radius(v=>sizeOf(v)+(S.layout==='bipartite'?2:4)).strength(S.layout==='bipartite'?.4:.55).iterations(2));
+  sim.force('x',null).force('y',null).force('r',null).force('charge',null).force('ring',null);
   for(const v of vNodes){const pin=S.pinned.get(v.id);if(pin){v.fx=pin.x;v.fy=pin.y;v.x=pin.x;v.y=pin.y;}else{v.fx=null;v.fy=null;}}
   if(S.layout==='force'||S.layout==='bipartite'){for(const v of vNodes) if(v.super&&!S.pinned.has(v.id)){const a=domainAnchor.get(v.d);v.fx=a.x;v.fy=a.y;}}
   if(S.scope==='local'&&S.focus){
@@ -684,22 +685,31 @@ function applyForces(restart){
        .force('y',d3.forceY(v=>domainAnchor.get(v.d).y).strength(v=>v.super?.9:.07));
   }else if(S.layout==='bipartite'){
     // Per expanded domain: problems on an inner ring, solutions on an outer ring around the domain anchor.
+    // Ring radii per domain grow with the number of nuggets on each ring, so every nugget fits without pushing others off.
     const expandedCount=[...S.expanded].filter(d=>!S.hidden.has(d)).length;
-    const scale=expandedCount<=1?1.15:expandedCount<=3?1.0:expandedCount<=5?.8:.6;
-    const rIn=70*scale*S.springs, rOut=190*scale*S.springs; S.bipRings={rIn,rOut};
+    const scale=(expandedCount<=1?1.15:expandedCount<=3?1.0:expandedCount<=5?.85:.7)*S.springs;
+    const per=12*S.size; // arc length per nugget
+    const rings=new Map();
+    for(const [d,list] of d3.group(vNodes.filter(v=>!v.super),v=>v.d)){
+      const np=list.filter(v=>v.ref.t==='p').length, ns=list.length-np;
+      const rIn=Math.max(46*scale,np*per/(2*Math.PI)+10);
+      const rOut=Math.max(rIn+60*scale,ns*per/(2*Math.PI)+10);
+      rings.set(d,{rIn,rOut});
+    }
+    S.bipRings=rings;
     const ringForce=alpha=>{
       for(const v of vNodes){
         if(v.super) continue;
-        const a=domainAnchor.get(v.d), r=v.ref.t==='p'?rIn:rOut;
+        const a=domainAnchor.get(v.d), rr=rings.get(v.d), r=v.ref.t==='p'?rr.rIn:rr.rOut;
         let dx=v.x-a.x, dy=v.y-a.y, d=Math.hypot(dx,dy)||1;
-        const k=(r-d)/d*alpha*.9; v.vx+=dx*k; v.vy+=dy*k;
+        const k=(r-d)/d*alpha*1.6; v.vx+=dx*k; v.vy+=dy*k;
       }
     };
-    sim.force('charge',d3.forceManyBody().strength(v=>v.super?-600:-30).distanceMax(260))
-       .force('x',d3.forceX(v=>domainAnchor.get(v.d).x).strength(v=>v.super?.5:.02))
-       .force('y',d3.forceY(v=>domainAnchor.get(v.d).y).strength(v=>v.super?.5:.02))
+    sim.force('charge',d3.forceManyBody().strength(v=>v.super?-600:-10).distanceMax(120))
+       .force('x',d3.forceX(v=>domainAnchor.get(v.d).x).strength(v=>v.super?.5:.01))
+       .force('y',d3.forceY(v=>domainAnchor.get(v.d).y).strength(v=>v.super?.5:.01))
        .force('ring',ringForce);
-    link.strength(l=>l.source.super||l.target.super?.05:.25).distance(l=>(rOut-rIn)*.9);
+    link.strength(l=>l.source.super||l.target.super?.03:.08).distance(l=>{const rr=rings.get(l.source.d)||{rIn:50,rOut:110};return (rr.rOut-rr.rIn)*.9;});
   }else if(S.layout==='hex'){
     hexPositions();
   }else if(S.layout==='rings'){
@@ -823,9 +833,10 @@ function draw(){
   else for(const v of vNodes){v.sx=v.x;v.sy=v.y;}
   // Problems <-> Solutions: faint guide rings so the structure reads at a glance
   if(S.layout==='bipartite'&&S.scope!=='local'&&S.bipRings){
-    const {rIn,rOut}=S.bipRings, k=transform.k;
+    const k=transform.k;
     for(const d of DOMAINS){
-      if(!S.expanded.has(d.name)||S.hidden.has(d.name)) continue;
+      if(!S.expanded.has(d.name)||S.hidden.has(d.name)||!S.bipRings.get) continue;
+      const rr=S.bipRings.get(d.name); if(!rr) continue; const {rIn,rOut}=rr;
       const a=domainAnchor.get(d.name), c=colorOf[d.name];
       ctx.setLineDash([3/k,5/k]);ctx.lineWidth=1/k;ctx.strokeStyle=hexA(c,.35);
       ctx.beginPath();ctx.arc(a.x,a.y,rIn+16,0,7);ctx.stroke();
@@ -1429,7 +1440,7 @@ function fitNodes(list){
 }
 
 // ---------- boot ----------
-resize(); renderLegend(); build(); updateZoomPct(); initBg(); syncPanels(); setLabels('hubs'); setTool('select');
+resize(); renderLegend(); build(); updateZoomPct(); initBg(); syncPanels(); setLabels('hubs'); setTool('select'); syncTrailWidth();
 // Open on the overview of the whole community; the logo brings you back here.
 function goHome(){S.hidden.clear();S.typeFilter='both';document.querySelectorAll('#typeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.type==='both'));q.value='';S.query='';S.matches=new Set();lastHits=[];hideResults();
   S.role='onderzoeker';document.querySelectorAll('.roles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role==='onderzoeker'));document.getElementById('rolehint').textContent=ROLEHINT.onderzoeker;
