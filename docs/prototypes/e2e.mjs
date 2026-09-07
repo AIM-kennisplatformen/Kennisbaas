@@ -146,6 +146,10 @@ const before = await page.evaluate(() => [...S.sel].map(id => vNodes.find(v => v
 await page.mouse.move(selFirst.sx, selFirst.sy); await page.mouse.down(); await page.mouse.move(selFirst.sx + 80, selFirst.sy, { steps: 6 }); await page.mouse.up(); await wait(page, 500);
 const after = await page.evaluate(() => [...S.sel].map(id => vNodes.find(v => v.id === id).x));
 check('dragging a selected nugget moves the whole selection', after.every((x, i) => x > before[i] + 30));
+const empty = await page.evaluate(() => { for (let y = 120; y < H - 120; y += 40) for (let x = 440; x < W - 300; x += 40) if (!pick(x, y)) return [x, y]; return [700, 500]; });
+await page.mouse.click(empty[0], empty[1]); await wait(page, 300);
+check('click on empty space clears the selection', (await page.evaluate(() => S.sel.size)) === 0);
+await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); await page.keyboard.up('Shift'); await wait(page, 200);
 await page.keyboard.press('Escape'); await wait(page, 300);
 check('Esc clears the selection', (await page.evaluate(() => S.sel.size)) === 0);
 await page.click('#toolHand'); const tx1 = await page.evaluate(() => transform.x);
