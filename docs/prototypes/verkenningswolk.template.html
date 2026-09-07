@@ -145,6 +145,22 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .rels button span{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .empty{color:var(--text-3);font-style:italic}
 
+/* collapsible side panels */
+.panel,.drawer{transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .3s}
+body.rightHidden .panel{transform:translateX(calc(100% + 28px));opacity:.0;pointer-events:none}
+body.leftHidden .drawer.open{transform:translateX(calc(-100% - 32px));opacity:0;pointer-events:none}
+.edgetab{position:fixed;top:50%;z-index:6;width:22px;height:56px;margin-top:-28px;padding:0;display:grid;place-items:center;background:rgba(11,15,27,.985);border:1px solid var(--line);color:var(--text-2);transition:left .38s cubic-bezier(.2,.8,.2,1),right .38s cubic-bezier(.2,.8,.2,1),color .2s,border-color .2s}
+.edgetab svg{width:12px;height:12px;transition:transform .3s}
+.edgetab:hover{color:var(--amber);border-color:var(--line-2)}
+.edgetab.left{left:402px;border-left:0;border-radius:0 8px 8px 0}
+.edgetab.right{right:258px;border-right:0;border-radius:8px 0 0 8px}
+body.leftHidden .edgetab.left{left:0}
+body.rightHidden .edgetab.right{right:0}
+body.leftHidden .edgetab.left svg{transform:rotate(180deg)}
+body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
+.edgetab[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.panel,.drawer,.edgetab,.edgetab svg{transition:none}}
+
 /* trail */
 .trail{position:fixed;left:22px;bottom:18px;right:calc(38vw + 240px);display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-3);pointer-events:none;flex-wrap:wrap;max-height:44px;overflow:hidden}
 .trail .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin-right:8px}
@@ -304,6 +320,8 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
   <p class="hint">Click a cluster to expand it. Click a nugget to read its wiki text. <kbd>/</kbd> searches, <kbd>L</kbd> toggles the neighbourhood view, <kbd>Esc</kbd> clears the focus. Drag a nugget to pin it, double-click to release it. Scroll to pan, <kbd>Ctrl</kbd>+scroll or pinch to zoom, <kbd>Space</kbd>+drag to pan. Press <kbd>?</kbd> for the full help.</p>
 </div>
 
+<button class="edgetab left" id="tabLeft" title="Hide detail panel ( [ )" aria-label="Toggle detail panel" aria-expanded="true" hidden><svg viewBox="0 0 12 12"><path d="M8 2 4 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button class="edgetab right" id="tabRight" title="Hide controls ( ] )" aria-label="Toggle control panel" aria-expanded="true"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <nav class="trail" id="trail" aria-label="Trail"></nav>
 
 <div class="help" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
@@ -338,6 +356,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
         <dt>Neighbourhood view</dt><dd>Switch from Cloud to Neighbourhood in the panel, or press <kbd>L</kbd>. Only the focus and its neighbours are shown, focus in the centre, neighbours grouped by domain, with arrows for the direction of each relation. Choose 1 hop (direct neighbours) or 2 hops. Layout and domain controls do not apply here and are locked with a note saying why.</dd>
         <dt>Trail</dt><dd>The bar at the bottom lists the nuggets you visited. Click one to jump back. ← → in the panel, or <kbd>Alt</kbd> + ← →, step through it.</dd>
         <dt>Close</dt><dd><kbd>Esc</kbd>, the × in the panel, or double-click empty space.</dd>
+        <dt>Side panels</dt><dd>Both panels fold away: click the small tab on their edge, or press <kbd>[</kbd> for the detail panel and <kbd>]</kbd> for the controls. The cloud uses the freed space. Your choice is remembered in this browser.</dd>
       </dl>
     </section>
 
@@ -386,6 +405,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
         <dt><kbd>Ctrl</kbd> + / −</dt><dd>Zoom in and out</dd>
         <dt><kbd>Ctrl</kbd> 0</dt><dd>Zoom to 100%</dd>
         <dt><kbd>Shift</kbd> 1</dt><dd>Fit everything on screen</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Fold the detail panel / the controls away and back</dd>
         <dt><kbd>?</kbd></dt><dd>Open this help</dd>
       </dl>
     </section>
@@ -680,8 +700,8 @@ function drawLabels(){
   const placed=[]; const k=transform.k;
   // reserve the screen areas covered by the drawer and the control panel (in world coords)
   const toW=(sx,sy)=>[(sx-transform.x)/k,(sy-transform.y)/k];
-  if(drawer.classList.contains('open')){const [x0,y0]=toW(0,0),[x1,y1]=toW(410,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
-  {const [x0,y0]=toW(W-270,0),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
+  if(leftPad()>40){const [x0,y0]=toW(0,0),[x1,y1]=toW(leftPad()-10,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
+  if(rightPad()>40){const [x0,y0]=toW(W-rightPad()+6,0),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
   const nodeRects=labelQueue.map(({v,r})=>({x:v.sx-r,y:v.sy-r,w:r*2,h:r*2}));
   placed.push(...nodeRects);
   for(const v of vNodes) if(v.super){const r=radius(v);placed.push({x:v.sx-r-40,y:v.sy-r,w:r*2+80,h:r*2+22});}
@@ -732,7 +752,7 @@ const sel=()=>d3.select(canvas);
 canvas.addEventListener('wheel',e=>{
   e.preventDefault();
   if(e.ctrlKey||e.metaKey){ // pinch or Ctrl+wheel: zoom around the cursor
-    const f=Math.pow(2,-e.deltaY*(e.deltaMode===1?.05:.002));
+    const f=Math.pow(2,-e.deltaY*(e.deltaMode===1?.08:.0045));
     sel().call(zoom.scaleBy,f,[e.clientX,e.clientY]);
   }else{ // plain wheel: pan; shift: horizontal
     const m=e.deltaMode===1?16:1; let dx=e.deltaX*m, dy=e.deltaY*m; if(e.shiftKey&&!dx){dx=dy;dy=0;}
@@ -757,6 +777,23 @@ const bgpop=document.getElementById('bgpop');
 document.getElementById('bgBtn').onclick=()=>{bgpop.hidden=!bgpop.hidden;};
 addEventListener('mousedown',e=>{if(!bgpop.hidden&&!e.target.closest('#bgpop,#bgBtn'))bgpop.hidden=true;});
 function initBg(){try{const saved=JSON.parse(localStorage.getItem('kc-bg')||'null');if(saved&&/^#[0-9a-f]{6}$/i.test(saved.bg))applyBg(saved.bg,!!saved.hex);else applyBg(S.bg,S.hexGrid);}catch(e){applyBg(S.bg,S.hexGrid);}}
+// ---------- collapsible panels ----------
+const PAN={left:false,right:false};
+function leftPad(){return (drawer.classList.contains('open')&&!PAN.left)?420:20;}
+function rightPad(){return PAN.right?20:276;}
+function syncPanels(){
+  document.body.classList.toggle('leftHidden',PAN.left);document.body.classList.toggle('rightHidden',PAN.right);
+  const tl=document.getElementById('tabLeft'),tr=document.getElementById('tabRight');
+  tl.hidden=!drawer.classList.contains('open');
+  tl.setAttribute('aria-expanded',!PAN.left);tr.setAttribute('aria-expanded',!PAN.right);
+  tl.title=(PAN.left?'Show detail panel':'Hide detail panel')+' ( [ )';tr.title=(PAN.right?'Show controls':'Hide controls')+' ( ] )';
+  try{localStorage.setItem('kc-panels',JSON.stringify(PAN));}catch(e){}
+  draw();
+}
+function togglePanel(side){PAN[side]=!PAN[side];syncPanels();}
+document.getElementById('tabLeft').onclick=()=>togglePanel('left');
+document.getElementById('tabRight').onclick=()=>togglePanel('right');
+try{const sv=JSON.parse(localStorage.getItem('kc-panels')||'null');if(sv){PAN.left=!!sv.left;PAN.right=!!sv.right;}}catch(e){}
 function updateZoomPct(){document.getElementById('zoomPct').textContent=Math.round(transform.k*100)+'%';}
 document.getElementById('zoomIn').onclick=()=>sel().transition().duration(150).call(zoom.scaleBy,1.25);
 document.getElementById('zoomOut').onclick=()=>sel().transition().duration(150).call(zoom.scaleBy,.8);
@@ -811,6 +848,8 @@ addEventListener('keydown',e=>{
   if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();navStep(-1);}
   if(e.altKey&&e.key==='ArrowRight'){e.preventDefault();navStep(1);}
   if((e.key==='l'||e.key==='L')&&S.focus){setScope(S.scope==='local'?'all':'local');}
+  if(e.key==='['&&drawer.classList.contains('open')){togglePanel('left');}
+  if(e.key===']'){togglePanel('right');}
 });
 
 // ---------- focus / trail ----------
@@ -823,15 +862,15 @@ function focusNode(id,{fromTrail=false,pan=true}={}){
   if(S.scope==='local'){build();if(pan)setTimeout(fitView,650);}
   else{
     if(S.layout==='rings') applyForces(true); else sim.alpha(.15).restart();
-    if(pan){const v=vNodes.find(x=>x.id===id); if(v){const k=Math.max(transform.k,1.2);d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+120,H/2-v.y*k).scale(k));}}
+    if(pan){const v=vNodes.find(x=>x.id===id); if(v){const k=Math.max(transform.k,1.2);d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+(leftPad()-rightPad())/2,H/2-v.y*k).scale(k));}}
   }
   updateStatus(); draw();
 }
 function fitView(){fitNodes(vNodes);}
-function clearFocus(){S.focus=null;neighborSet=new Set();drawer.classList.remove('open');if(S.scope==='local'){S.scope='all';syncScopeUI();build();}else if(S.layout==='rings')applyForces(true);updateStatus();draw();}
+function clearFocus(){S.focus=null;neighborSet=new Set();drawer.classList.remove('open');syncPanels();if(S.scope==='local'){S.scope='all';syncScopeUI();build();}else if(S.layout==='rings')applyForces(true);updateStatus();draw();}
 function syncScopeUI(){document.getElementById('depthRow').hidden=S.scope!=='local';syncControls();document.querySelectorAll('#scopeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scope===S.scope));document.querySelectorAll('#depthSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.depth===S.depth));
   document.getElementById('navBack').disabled=S.trailIdx<=0;document.getElementById('navFwd').disabled=S.trailIdx>=S.trail.length-1;}
-function setScope(sc){S.scope=sc;syncScopeUI();build();if(sc==='local')setTimeout(fitView,650);else{const v=vNodes.find(x=>x.id===S.focus);if(v){const k=1.1;d3.select(canvas).transition().duration(600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+120,H/2-v.y*k).scale(k));}}updateStatus();}
+function setScope(sc){S.scope=sc;syncScopeUI();build();if(sc==='local')setTimeout(fitView,650);else{const v=vNodes.find(x=>x.id===S.focus);if(v){const k=1.1;d3.select(canvas).transition().duration(600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+(leftPad()-rightPad())/2,H/2-v.y*k).scale(k));}}updateStatus();}
 document.getElementById('scopeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-scope]');if(b)setScope(b.dataset.scope);});
 document.getElementById('depthSeg').addEventListener('click',e=>{const b=e.target.closest('[data-depth]');if(!b)return;S.depth=+b.dataset.depth;syncScopeUI();if(S.scope==='local'){build();setTimeout(fitView,650);}});
 function navStep(d){const i=S.trailIdx+d;if(i<0||i>=S.trail.length)return;S.trailIdx=i;focusNode(S.trail[i],{fromTrail:true});}
@@ -856,7 +895,7 @@ function renderDrawer(n){
   document.getElementById('dRels').innerHTML=html;
   drawer.classList.add('open');
   drawer.querySelector('.body').scrollTop=0;
-  syncScopeUI();
+  syncScopeUI();syncPanels();
 }
 function invert(l){return {'addresses':'is addressed by','is addressed by':'addresses','is related to':'is related to'}[l]||l;}
 drawer.addEventListener('mouseover',e=>{const b=e.target.closest('[data-go]');if(b&&S.hover!==b.dataset.go){S.hover=b.dataset.go;draw();}});
@@ -1003,15 +1042,15 @@ function fitNodes(list){
   if(!list.length) return;
   const xs=list.map(v=>v.x),ys=list.map(v=>v.y);
   const x0=Math.min(...xs)-80,x1=Math.max(...xs)+80,y0=Math.min(...ys)-80,y1=Math.max(...ys)+80;
-  const availW=W-420-260, availH=H-120;
+  const lp=leftPad(), availW=W-lp-rightPad(), availH=H-120;
   const k=Math.min(2,Math.max(.3,Math.min(availW/(x1-x0),availH/(y1-y0))));
-  const tx=420+(availW-(x1-x0)*k)/2-x0*k, ty=100+(availH-(y1-y0)*k)/2-y0*k;
+  const tx=lp+(availW-(x1-x0)*k)/2-x0*k, ty=100+(availH-(y1-y0)*k)/2-y0*k;
   d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(tx,ty).scale(k));
 }
 document.getElementById('brandmeta').textContent=`${NODES.length} nuggets · ${LINKS.length} relations · ${DOMAINS.length} domains`;
 
 // ---------- boot ----------
-resize(); renderLegend(); build(); updateZoomPct(); initBg(); document.getElementById('rolehint').textContent=ROLEHINT.onderzoeker; setLabels('hubs');
+resize(); renderLegend(); build(); updateZoomPct(); initBg(); syncPanels(); document.getElementById('rolehint').textContent=ROLEHINT.onderzoeker; setLabels('hubs');
 // open in a working state: Onderzoeker with two domains expanded and a well-connected focus
 S.expanded.add('Data Semantics Description'); build(); renderLegend();
 focusNode('DSDX_Disambig',{pan:false});
