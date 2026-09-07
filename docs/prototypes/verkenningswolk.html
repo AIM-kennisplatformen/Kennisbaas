@@ -485,7 +485,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Zoom</dt><dd>Pinch, or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll, around the cursor. The zoom bar has −, +, the percentage (click for 100%), Fit and a full-screen toggle.</dd>
         <dt>Move one nugget</dt><dd>Drag it. It stays pinned where you drop it (dashed ring); double-click to release it.</dd>
         <dt>Release several pins</dt><dd>As soon as anything is pinned, a button <b>Release n pinned nuggets</b> appears under Recenter; it frees them all without moving the view. Double-clicking a selected nugget releases every pinned nugget in the selection. Recenter also releases all pins and resets the view.</dd>
-        <dt>Panels</dt><dd>Both side panels fold away with the small tab on their edge, or <kbd>[</kbd> and <kbd>]</kbd>. The cloud uses the freed space. Opening a nugget or making a selection brings the detail panel back.</dd>
+        <dt>Panels</dt><dd>Both side panels fold away with the small tab on their edge, or <kbd>[</kbd> and <kbd>]</kbd>. The cloud uses the freed space. Opening a nugget or making a selection always brings the detail panel back, and a fresh load always starts with it available; only the control panel remembers being folded.</dd>
       </dl>
     </section>
 
@@ -1058,13 +1058,13 @@ function syncPanels(){
   tl.hidden=!drawer.classList.contains('open');
   tl.setAttribute('aria-expanded',!PAN.left);tr.setAttribute('aria-expanded',!PAN.right);
   tl.title=(PAN.left?'Show detail panel':'Hide detail panel')+' ( [ )';tr.title=(PAN.right?'Show controls':'Hide controls')+' ( ] )';
-  try{localStorage.setItem('kc-panels',JSON.stringify(PAN));}catch(e){}
+  try{localStorage.setItem('kc-panels',JSON.stringify({right:PAN.right}));}catch(e){} // only the control panel is remembered; the detail panel always starts available
   draw();
 }
 function togglePanel(side){PAN[side]=!PAN[side];syncPanels();}
 document.getElementById('tabLeft').onclick=()=>togglePanel('left');
 document.getElementById('tabRight').onclick=()=>togglePanel('right');
-try{const sv=JSON.parse(localStorage.getItem('kc-panels')||'null');if(sv){PAN.left=!!sv.left;PAN.right=!!sv.right;}}catch(e){}
+try{const sv=JSON.parse(localStorage.getItem('kc-panels')||'null');if(sv){PAN.right=!!sv.right;}}catch(e){}
 function toggleFullscreen(){const el=document.documentElement;if(!document.fullscreenElement){(el.requestFullscreen||el.webkitRequestFullscreen||function(){}).call(el);}else{(document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document);}}
 document.getElementById('fullBtn').onclick=toggleFullscreen;
 document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;const b=document.getElementById('fullBtn');b.setAttribute('aria-pressed',on);b.title=(on?'Exit full screen':'Full screen')+' (F)';});

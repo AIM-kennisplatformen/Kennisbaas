@@ -201,6 +201,7 @@ await page.evaluate(() => focusNode('DSDX_Disambig')); await wait(page, 500);
 await page.keyboard.press('['); await wait(page, 400);
 check('[ folds the detail panel', await page.evaluate(() => document.body.classList.contains('leftHidden')));
 await page.evaluate(() => focusNode(adj.get(S.focus)[0].o)); await wait(page, 500);
+check('detail-panel fold is not remembered', !JSON.parse(await page.evaluate(() => localStorage.getItem('kc-panels') || '{}')).left);
 check('opening a nugget unfolds the detail panel', await page.evaluate(() => !document.body.classList.contains('leftHidden') && drawer.classList.contains('open')));
 await page.keyboard.press(']'); await wait(page, 500);
 check('] hides control panel', await page.evaluate(() => document.body.classList.contains('rightHidden')));
