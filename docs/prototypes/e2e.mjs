@@ -29,8 +29,14 @@ await page.goto(url);
 await wait(page, 1800);
 
 // 1. boots in a working state
-check('boots with focus and open drawer', await page.evaluate(() => !!S.focus && drawer.classList.contains('open')));
-check('status shows narrowed view', /of 475 nuggets/.test(await page.textContent('#brandmeta')));
+await wait(page, 1500);
+check('boots on the community overview', await page.evaluate(() => !S.focus && S.expanded.size === 8 && S.role === 'ontdekker'));
+check('overview shows the totals', /475 nuggets · 873 relations/.test(await page.textContent('#brandmeta')));
+await page.evaluate(() => focusNode('DSDX_Disambig'));
+await wait(page, 800);
+await page.click('#homeBtn');
+await wait(page, 1500);
+check('logo returns to the overview', await page.evaluate(() => !S.focus && S.expanded.size === 8));
 
 // 2. modes
 for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'force']]) {
@@ -95,6 +101,22 @@ await wait(page, 800);
 await page.click('#navBack');
 await wait(page, 800);
 check('trail back returns to previous nugget', (await page.evaluate(() => S.focus)) === first);
+
+// 7b. connected domains (user story 033)
+await page.evaluate(() => focusNode('AI_P1i'));
+await wait(page, 900);
+const chips = await page.locator('#dDoms [data-dom]').count();
+check('connected-domain chips shown', chips >= 2, `${chips} chips`);
+check('cross-domain summary shown', /of \d+ relations cross/.test(await page.textContent('#dDoms .sum')));
+const allRows = await page.locator('#dRels [data-go]').count();
+await page.click('#dDoms [data-dom]:nth-child(3)');
+await wait(page, 300);
+const someRows = await page.locator('#dRels [data-go]').count();
+check('chip filters the relations list', someRows > 0 && someRows < allRows, `${someRows} of ${allRows}`);
+await page.click('#dDoms [data-dom]:nth-child(3)');
+await wait(page, 300);
+check('chip click again clears the filter', (await page.locator('#dRels [data-go]').count()) === allRows);
+check('relations grouped by domain', (await page.locator('#dRels .dom').count()) >= 2);
 
 // 8. drag pins a nugget, double-click releases it
 const pos = await page.evaluate(() => { const v = vNodes.find(x => x.id === S.focus); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });

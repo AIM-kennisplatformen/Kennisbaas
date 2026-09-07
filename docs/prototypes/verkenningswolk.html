@@ -44,7 +44,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 
 /* brand + roles */
 .brand{position:fixed;top:18px;left:22px;display:flex;flex-direction:column;gap:10px;pointer-events:none;z-index:8}
-.brandrow{display:flex;align-items:center;gap:10px}
+.brandrow{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;pointer-events:auto;cursor:pointer;color:inherit;text-align:left;border-radius:8px}
+.brandrow:hover .mark{filter:drop-shadow(0 0 6px rgba(242,169,59,.6))}
 .brand .mark{width:44px;height:44px;flex:none}
 .rolepop{position:fixed;z-index:7;width:260px;max-width:calc(100vw - 44px);overflow-wrap:anywhere;background:var(--panel-2);border:1px solid var(--line-2);border-radius:10px;padding:12px 14px;pointer-events:none;box-shadow:var(--shadow)}
 .rolepop h4{margin:0 0 4px;font-family:var(--font-display);font-size:13px;font-weight:800}
@@ -141,6 +142,17 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .drawer .kind{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
 .drawer .kind i{width:8px;height:8px;border-radius:50%;box-shadow:0 0 8px currentColor}
 .drawer .kind .type{padding:2px 7px;border-radius:4px;border:1px solid currentColor;letter-spacing:.08em}
+.doms{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+.doms .sum{width:100%;font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);margin-bottom:2px}
+.doms button{display:inline-flex;align-items:center;gap:5px;background:var(--ink);border:1px solid var(--line);border-radius:999px;padding:2px 8px 2px 6px;font-size:11px;color:var(--text-2)}
+.doms button i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.doms button b{font-family:var(--font-mono);font-weight:500;color:var(--text)}
+.doms button[aria-pressed="true"]{border-color:var(--c);color:var(--text);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.doms button:hover{border-color:var(--line-2)}
+.rels .dom{display:flex;align-items:center;gap:6px;margin:10px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}
+.rels .dom i{width:8px;height:8px;border-radius:50%}
+.rels .dom .n{font-family:var(--font-mono);color:var(--text-3);margin-left:auto}
+.rels .k{font-size:10.5px;color:var(--text-3);font-style:italic;flex:none}
 .drawer h2{margin:0;font-family:var(--font-display);font-weight:700;font-size:16.5px;letter-spacing:-.005em;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}
 .drawer .close{position:absolute;top:12px;right:12px;background:none;border:1px solid var(--line);border-radius:6px;width:26px;height:26px;color:var(--text-2);display:grid;place-items:center}
 .drawer .close:hover{color:var(--text);border-color:var(--line-2)}
@@ -242,11 +254,11 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 <canvas id="stage" aria-label="DEMAND knowledge graph"></canvas>
 
 <div class="brand">
-  <div class="brandrow"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#f7c53a"/><stop offset="1" stop-color="#f08a2e"/></linearGradient></defs><g fill="none" stroke-linejoin="round"><path stroke="var(--logo-hex)" stroke-width="3" d="M27 8l16 9v18l-16 9-16-9V17zM60 30l16 9v18l-16 9-16-9V39zM27 56l16 9v18l-16 9-16-9V65z"/><path stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round" d="M27 26h20v22M60 48h32M27 74h20V48"/><circle cx="27" cy="26" r="3.6" fill="var(--ink)" stroke="#f7c53a" stroke-width="3"/><circle cx="60" cy="48" r="3.6" fill="var(--ink)" stroke="#f3a838" stroke-width="3"/><circle cx="27" cy="74" r="3.6" fill="var(--ink)" stroke="#f7c53a" stroke-width="3"/><circle cx="93" cy="48" r="4" fill="var(--ink)" stroke="#e0402a" stroke-width="3"/></g></svg><h1><b>DEMAND</b><span>Knowledge Cloud</span></h1></div>
+  <button class="brandrow" id="homeBtn" title="Back to the overview of the whole DEMAND community"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#f7c53a"/><stop offset="1" stop-color="#f08a2e"/></linearGradient></defs><g fill="none" stroke-linejoin="round"><path stroke="var(--logo-hex)" stroke-width="3" d="M27 8l16 9v18l-16 9-16-9V17zM60 30l16 9v18l-16 9-16-9V39zM27 56l16 9v18l-16 9-16-9V65z"/><path stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round" d="M27 26h20v22M60 48h32M27 74h20V48"/><circle cx="27" cy="26" r="3.6" fill="var(--ink)" stroke="#f7c53a" stroke-width="3"/><circle cx="60" cy="48" r="3.6" fill="var(--ink)" stroke="#f3a838" stroke-width="3"/><circle cx="27" cy="74" r="3.6" fill="var(--ink)" stroke="#f7c53a" stroke-width="3"/><circle cx="93" cy="48" r="4" fill="var(--ink)" stroke="#e0402a" stroke-width="3"/></g></svg><h1><b>DEMAND</b><span>Knowledge Cloud</span></h1></button>
   <small id="brandmeta"></small>
   <div class="roles" role="group" aria-label="Working mode">
-    <button data-role="onderzoeker" aria-pressed="true" title="Search first, open one nugget at a time">Find</button>
-    <button data-role="ontdekker" aria-pressed="false" title="Everything open, problems and solutions per domain">Browse</button>
+    <button data-role="onderzoeker" aria-pressed="false" title="Search first, open one nugget at a time">Find</button>
+    <button data-role="ontdekker" aria-pressed="true" title="Everything open, problems and solutions per domain">Browse</button>
     <button data-role="gids" aria-pressed="false" title="Follow one thread outward from the focus">Follow</button>
     <button class="helpbtn" id="helpBtn" title="Help (?)" aria-label="Help" aria-haspopup="dialog" aria-controls="help">?</button>
   </div>
@@ -274,6 +286,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <header>
     <div class="kind" id="dKind"></div>
     <h2 id="dTitle"></h2>
+    <div class="doms" id="dDoms" aria-label="Connected domains"></div>
   </header>
   <div class="body">
     <p class="desc" id="dDesc"></p>
@@ -376,10 +389,12 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>Reading a nugget</h3>
       <dl>
-        <dt>Focus</dt><dd>Click a nugget. It keeps its domain colour and gets an amber ring; its relations light up in amber and a panel on the left shows the type, domain, description, wiki text and all relations grouped by kind. Links in the wiki text and every relation in the list are clickable. Hover a relation to see it highlighted in the cloud.</dd>
+        <dt>Focus</dt><dd>Click a nugget. It keeps its domain colour and gets an amber ring; its relations light up in amber and a panel on the left shows the type, domain, description, wiki text and all relations. Links in the wiki text and every relation in the list are clickable. Hover a relation to see it highlighted in the cloud.</dd>
+        <dt>Connected domains</dt><dd>Under the title, chips show which domains the nugget is connected to and how many relations go there, own domain first, plus how many relations cross into other domains. Click a chip to show only that domain's relations, in the list and in the cloud; click again to clear. The relations list is grouped by domain, each row shows the kind of relation. Collapsed domains carry an amber badge with the number of relations they share with the focus.</dd>
         <dt>Neighbourhood view</dt><dd>Switch from Cloud to Neighbourhood in the panel, or press <kbd>L</kbd>. Only the focus and its neighbours are shown, focus in the centre, neighbours grouped by domain, with arrows for the direction of each relation. Choose 1 hop (direct neighbours) or 2 hops. Layout and domain controls do not apply here and are locked with a note saying why.</dd>
         <dt>Trail</dt><dd>The bar at the bottom lists the nuggets you visited. Click one to jump back. ← → in the panel, or <kbd>Alt</kbd> + ← →, step through it.</dd>
         <dt>Close</dt><dd><kbd>Esc</kbd>, the × in the panel, or double-click empty space.</dd>
+        <dt>Home</dt><dd>The DEMAND logo brings you back to the overview of the whole community: every domain open in the Problems ↔ Solutions layout, fitted on screen, filters cleared. The page opens in this state.</dd>
         <dt>Side panels</dt><dd>Both panels fold away: click the small tab on their edge, or press <kbd>[</kbd> for the detail panel and <kbd>]</kbd> for the controls. The cloud uses the freed space. Your choice is remembered in this browser.</dd>
       </dl>
     </section>
@@ -401,7 +416,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>P ↔ S</dt><dd>Problems ↔ Solutions. Per domain the problems sit in an inner ring and the solutions that address them in an outer ring. The layout that follows what the relations mean.</dd>
         <dt>Distance</dt><dd>Concentric rings by distance from the focus, or one ring per domain when nothing is in focus. Ring spin only works here.</dd>
         <dt>Grid</dt><dd>Fixed honeycomb grid per domain, sorted by name. Node spacing is locked here.</dd>
-        <dt>Labels</dt><dd>Off shows only the focus, hover and search matches. Hubs adds nuggets with 8 or more relations. All shows every visible nugget; overlapping labels are skipped, zoom in to see more.</dd>
+        <dt>Labels</dt><dd>Off shows only the focus, hover and search matches. Hubs adds nuggets with 8 or more relations. All shows every visible nugget; overlapping labels are skipped, zoom in to see more. A small neighbourhood (up to 28 nuggets) labels everything unless labels are Off.</dd>
         <dt>Node spacing, node size</dt><dd>Adjust distances and sizes. Changes nudge the layout gently instead of restarting it.</dd>
       </dl>
     </section>
@@ -490,7 +505,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------- state ----------
 const S = {
   layout:'force', expanded:new Set(), hidden:new Set(), focus:null, hover:null,
-  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), typeFilter:'both', theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
+  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), typeFilter:'both', domFilter:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
 };
 
 // ---------- canvas ----------
@@ -719,6 +734,7 @@ function draw(){
   const typeOk=v=>S.typeFilter==='both'||v.super||v.ref.t===S.typeFilter||v.id===S.focus;
   const emph=v=>{
     if(!typeOk(v)) return false;
+    if(S.domFilter&&hasFocus&&v.id!==S.focus&&!v.super&&v.d!==S.domFilter) return false;
     if(S.scope==='local') return true;
     if(hasFocus) return v.id===S.focus||neighborSet.has(v.id)||(v.super&&superTouches(v));
     if(hasQuery) return v.super?superMatches(v):S.matches.has(v.id);
@@ -729,10 +745,11 @@ function draw(){
   const batches=new Map(); const arrows=[];
   for(const l of vLinks){
     const a=l.source,b=l.target;
-    const on=typeOk(a)&&typeOk(b)&&(hasFocus?(a.id===S.focus||b.id===S.focus||(l.dir&&(S.hover===a.id||S.hover===b.id))):(!hasQuery||(emph(a)&&emph(b))));
+    const on=typeOk(a)&&typeOk(b)&&(!S.domFilter||!hasFocus||[a,b].every(v=>v.id===S.focus||v.super||v.d===S.domFilter))&&(hasFocus?(a.id===S.focus||b.id===S.focus||(l.dir&&(S.hover===a.id||S.hover===b.id))):(!hasQuery||(emph(a)&&emph(b))));
     const c=colorOf[a.d];
     const style=on?(hasFocus?T.focusEdge:hexA(c,T.edgeAlpha)):T.dimEdge;
-    const lw=(on?(a.super||b.super?.4+Math.log2(l.w+1)*.28:1.1):.5)/Math.sqrt(transform.k);
+    const toFocusSuper=hasFocus&&(a.super||b.super)&&(a.id===S.focus||b.id===S.focus);
+    const lw=(on?(toFocusSuper?1+Math.log2(l.w+1)*.6:a.super||b.super?.4+Math.log2(l.w+1)*.28:1.1):.5)/Math.sqrt(transform.k);
     const key=style+'|'+lw.toFixed(2);
     let bt=batches.get(key); if(!bt){bt={style,lw,path:new Path2D()};batches.set(key,bt);}
     bt.path.moveTo(a.sx,a.sy);bt.path.lineTo(b.sx,b.sy);
@@ -766,6 +783,11 @@ function draw(){
       ctx.strokeStyle=hexA(c,.35);ctx.lineWidth=.8;hexagon(v.sx,v.sy,r*.72);ctx.stroke();
       ctx.fillStyle=c;ctx.beginPath();ctx.arc(v.sx,v.sy,3.2,0,7);ctx.fill();
       ctx.fillStyle=T.labelStrong;ctx.font=`500 ${11}px "IBM Plex Mono",monospace`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(v.count,v.sx,v.sy-6);
+      if(hasFocus){ // badge: relations between the focus and this collapsed domain
+        let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;
+        if(n){const t=n+' ↔';ctx.font=`600 ${10.5}px "IBM Plex Sans",sans-serif`;const tw=ctx.measureText(t).width+10;const bx=v.sx+r*.55,by=v.sy-r-4;
+          ctx.fillStyle=T.accent;ctx.beginPath();ctx.roundRect(bx,by-14,tw,15,7);ctx.fill();ctx.fillStyle=themeName()==='light'?'#fff':'#1a1206';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(t,bx+5,by-6.5);}
+      }
       ctx.font=`900 ${10.5}px Montserrat,"IBM Plex Sans",sans-serif`;ctx.textBaseline='top';ctx.letterSpacing='0.08em';
       ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle=T.captionStroke;ctx.strokeText(v.n.toUpperCase(),v.sx,v.sy+r+5);
       ctx.fillStyle=c;ctx.fillText(v.n.toUpperCase(),v.sx,v.sy+r+5);ctx.letterSpacing='0em';
@@ -788,9 +810,10 @@ function draw(){
     const deg=degree.get(v.id)||0;
     const nb=hasFocus&&neighborSet.has(v.id), zoomed=transform.k>2.2;
     // Off: focus, hover and search matches only. Hubs: also well-connected nodes. All: everything shown.
+    const labelsMode=(S.scope==='local'&&vNodes.length<=28&&S.labels!=='off')?'all':S.labels;
     const want=(isF||isH)?3:(hasQuery&&S.matches.has(v.id))?2:
-      (S.labels==='all'||zoomed)?(nb?2:1):
-      (S.labels==='hubs'&&deg>=8)?(nb?2:1):0;
+      (labelsMode==='all'||zoomed)?(nb?2:1):
+      (labelsMode==='hubs'&&deg>=8)?(nb?2:1):0;
     if(want) labelQueue.push({v,r,pri:want*100+deg,isF});
   }
   ctx.globalAlpha=1;
@@ -981,6 +1004,7 @@ addEventListener('keydown',e=>{
 function focusNode(id,{fromTrail=false,pan=true}={}){
   const n=byId.get(id); if(!n) return;
   if(!S.expanded.has(n.d)){S.expanded.add(n.d);build();}
+  if(S.focus!==id) S.domFilter=null;
   S.focus=id; neighborSet=new Set(adj.get(id).map(e=>e.o));
   if(!fromTrail&&S.trail[S.trailIdx]!==id){S.trail.splice(S.trailIdx+1);S.trail.push(id);if(S.trail.length>20)S.trail.shift();S.trailIdx=S.trail.length-1;}
   renderDrawer(n); renderTrail(); renderLegend();
@@ -992,7 +1016,7 @@ function focusNode(id,{fromTrail=false,pan=true}={}){
   updateStatus(); draw();
 }
 function fitView(){fitNodes(vNodes);}
-function clearFocus(){S.focus=null;neighborSet=new Set();drawer.classList.remove('open');syncPanels();if(S.scope==='local'){S.scope='all';syncScopeUI();build();}else if(S.layout==='rings')applyForces(true);updateStatus();draw();}
+function clearFocus(){S.focus=null;S.domFilter=null;neighborSet=new Set();drawer.classList.remove('open');syncPanels();if(S.scope==='local'){S.scope='all';syncScopeUI();build();}else if(S.layout==='rings')applyForces(true);updateStatus();draw();}
 function syncScopeUI(){document.getElementById('depthRow').hidden=S.scope!=='local';syncControls();document.querySelectorAll('#scopeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scope===S.scope));document.querySelectorAll('#depthSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.depth===S.depth));
   document.getElementById('navBack').disabled=S.trailIdx<=0;document.getElementById('navFwd').disabled=S.trailIdx>=S.trail.length-1;}
 function setScope(sc){S.scope=sc;syncScopeUI();build();if(sc==='local')setTimeout(fitView,650);else{const v=vNodes.find(x=>x.id===S.focus);if(v){const k=1.1;d3.select(canvas).transition().duration(600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+(leftPad()-rightPad())/2,H/2-v.y*k).scale(k));}}updateStatus();}
@@ -1009,13 +1033,19 @@ function renderDrawer(n){
   document.getElementById('dTitle').textContent=n.n;
   const desc=document.getElementById('dDesc'); desc.textContent=n.desc||''; desc.hidden=!n.desc;
   document.getElementById('dWiki').innerHTML=n.w?md(n.w):'<p class="empty">No wiki text for this nugget yet.</p>';
-  const groups=d3.group(adj.get(n.id),e=>e.dir==='out'?e.l:invert(e.l));
-  let html='<h3>Relations · '+adj.get(n.id).length+'</h3>';
-  if(!adj.get(n.id).length) html+='<p class="empty">No relations.</p>';
-  for(const [lab,list] of groups){
-    html+=`<div class="grp"><div class="lab">${esc(lab)}</div>`;
-    for(const e of list){const o=byId.get(e.o);html+=`<button data-go="${esc(o.id)}" class="${o.t==='s'?'sol':'prob'}"><i style="background:${colorOf[o.d]};--c:${colorOf[o.d]}"></i><span>${esc(o.n)}</span></button>`;}
-    html+='</div>';
+  // connected domains: own domain first, then by number of relations
+  const rels=adj.get(n.id);
+  const byDom=d3.rollup(rels,v=>v.length,e=>byId.get(e.o).d);
+  const order=[...byDom.entries()].sort((a,b)=>(b[0]===n.d)-(a[0]===n.d)||b[1]-a[1]);
+  const cross=rels.filter(e=>byId.get(e.o).d!==n.d).length;
+  document.getElementById('dDoms').innerHTML=order.length?`<span class="sum">${cross} of ${rels.length} relations cross into other domains</span>`+order.map(([d,c])=>`<button data-dom="${esc(d)}" style="--c:${colorOf[d]}" aria-pressed="${S.domFilter===d}" title="Only show relations with ${esc(d)}"><i></i>${esc(d)} <b>${c}</b></button>`).join(''):'';
+  let html='<h3>Relations · '+rels.length+(S.domFilter?` · <button class="wl" data-cleardom="1">${esc(S.domFilter)} only, clear</button>`:'')+'</h3>';
+  if(!rels.length) html+='<p class="empty">No relations.</p>';
+  for(const [d,c] of order){
+    if(S.domFilter&&S.domFilter!==d) continue;
+    html+=`<div class="dom"><i style="background:${colorOf[d]}"></i>${esc(d)}${d===n.d?' · own domain':''}<span class="n">${c}</span></div>`;
+    const list=rels.filter(e=>byId.get(e.o).d===d).sort((a,b)=>(a.dir==='out'?a.l:invert(a.l)).localeCompare(b.dir==='out'?b.l:invert(b.l)));
+    for(const e of list){const o=byId.get(e.o);const kind=e.dir==='out'?e.l:invert(e.l);html+=`<button data-go="${esc(o.id)}" class="${o.t==='s'?'sol':'prob'}"><i style="background:${colorOf[o.d]};--c:${colorOf[o.d]}"></i><span class="k">${esc(kind)}</span><span>${esc(o.n)}</span></button>`;}
   }
   document.getElementById('dRels').innerHTML=html;
   drawer.classList.add('open');
@@ -1025,7 +1055,7 @@ function renderDrawer(n){
 function invert(l){return {'addresses':'is addressed by','is addressed by':'addresses','is related to':'is related to'}[l]||l;}
 drawer.addEventListener('mouseover',e=>{const b=e.target.closest('[data-go]');if(b&&S.hover!==b.dataset.go){S.hover=b.dataset.go;draw();}});
 drawer.addEventListener('mouseout',e=>{const b=e.target.closest('[data-go]');if(b){S.hover=null;draw();}});
-drawer.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)focusNode(b.dataset.go);const w=e.target.closest('.wl');if(w){const t=byTitle.get(w.dataset.t.toLowerCase())||byId.get(w.dataset.t);if(t)focusNode(t.id);}});
+drawer.addEventListener('click',e=>{const dm=e.target.closest('[data-dom]');if(dm){S.domFilter=S.domFilter===dm.dataset.dom?null:dm.dataset.dom;renderDrawer(byId.get(S.focus));draw();return;}const cl=e.target.closest('[data-cleardom]');if(cl){S.domFilter=null;renderDrawer(byId.get(S.focus));draw();return;}const b=e.target.closest('[data-go]');if(b)focusNode(b.dataset.go);const w=e.target.closest('.wl');if(w){const t=byTitle.get(w.dataset.t.toLowerCase())||byId.get(w.dataset.t);if(t)focusNode(t.id);}});
 function md(src){
   const lines=src.replace(/\r/g,'').split('\n'); let out='',inList=false;
   const inline=s=>esc(s).replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,(m,a,b)=>`<button class="wl" data-t="${b}">${a}</button>`)
@@ -1180,9 +1210,9 @@ function fitNodes(list){
 }
 
 // ---------- boot ----------
-resize(); renderLegend(); build(); updateZoomPct(); initBg(); syncPanels(); document.getElementById('rolehint').textContent=ROLEHINT.onderzoeker; document.getElementById('layoutHint').textContent=LAYOUTHINT.force; setLabels('hubs');
-// open in a working state: Onderzoeker with two domains expanded and a well-connected focus
-S.expanded.add('Data Semantics Description'); build(); renderLegend();
-focusNode('DSDX_Disambig',{pan:false});
-setTimeout(()=>focusNode('DSDX_Disambig',{fromTrail:true}),1100);
+resize(); renderLegend(); build(); updateZoomPct(); initBg(); syncPanels(); setLabels('hubs');
+// Open on the overview of the whole community; the logo brings you back here.
+function goHome(){S.hidden.clear();S.typeFilter='both';document.querySelectorAll('#typeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.type==='both'));q.value='';S.query='';S.matches=new Set();lastHits=[];hideResults();setRole('ontdekker');}
+document.getElementById('homeBtn').onclick=goHome;
+goHome();
 </script>
