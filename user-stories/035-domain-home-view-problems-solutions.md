@@ -17,7 +17,7 @@ The **Start view** list in the control panel offers:
 - Everything · problems ↔ solutions
 - Home · `<domain>` (problems ↔ solutions), one per domain
 
-A Home view expands only that domain, places it in the centre with the other domains collapsed on a ring around it, uses the Problems ↔ Solutions layout, sets no focus (so nothing is dimmed) and fits the domain on screen. Clicking a collapsed domain expands it and zooms to it.
+A Home view expands only that domain at its own place on the ring (Cross-cutting stays in the middle, the other domains stay collapsed where they are), uses the Problems ↔ Solutions layout, sets no focus (so nothing is dimmed) and fits the domain on screen. Domains always open in place, so the picture does not jump. Clicking a collapsed domain expands it and zooms to it.
 
 The **Browse** mode uses the same layout with every domain expanded and the whole cloud fitted on screen.
 
@@ -33,7 +33,7 @@ When I choose "Home · Data Governance" from the start view list
 Then only Data Governance is expanded and the other seven domains are collapsed
 And the layout is Problems ↔ Solutions
 And no nugget is in focus
-And Data Governance sits in the centre of the canvas with the collapsed domains around it
+And Data Governance opens at its own place on the ring, the other domains stay collapsed where they were
 And the view is zoomed so the whole domain fits
 ```
 

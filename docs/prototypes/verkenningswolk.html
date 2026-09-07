@@ -381,8 +381,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>Finding things</h3>
       <dl>
         <dt>Search</dt><dd>Press <kbd>/</kbd> or click the search box. Matches light up in the cloud, everything else dims. Use ↑ ↓ and <kbd>Enter</kbd> to open a result; its domain expands automatically. In the Researcher mode a result opens in the neighbourhood view.</dd>
-        <dt>Start view</dt><dd>Presets in the panel: overview (all domains collapsed, Cross-cutting in the middle, the other domains ordered around the ring so that domains sharing the most relations sit next to each other), everything as clusters, everything as problems ↔ solutions, or a Home per domain: only that domain open in the Problems ↔ Solutions layout, its biggest hub in focus, zoomed to fit.</dd>
-        <dt>Domains</dt><dd>Each domain is a collapsed circle with its nugget count. Click it, or its row in the panel, to expand or collapse. <kbd>Shift</kbd> + click a row hides that domain. Expanded domains show their name in the middle of the cluster.</dd>
+        <dt>Start view</dt><dd>Presets in the panel: overview (all domains collapsed, Cross-cutting in the middle, the other domains ordered around the ring so that domains sharing the most relations sit next to each other), everything as clusters, everything as problems ↔ solutions, or a Home per domain: only that domain open in the Problems ↔ Solutions layout at its place on the ring, nothing in focus, zoomed to fit.</dd>
+        <dt>Domains</dt><dd>Each domain is a collapsed hexagon with its nugget count. Click it, or its row in the panel, to expand or collapse; it opens in place. <kbd>Shift</kbd> + click a row hides that domain. Expanded domains show their name in the middle of the cluster.</dd>
       </dl>
     </section>
 
@@ -524,9 +524,10 @@ const domainAnchor = new Map();
 function anchors(){
   const open=DOMAINS.filter(d=>S.expanded.has(d.name)&&!S.hidden.has(d.name));
   const CROSS='Cross-cutting';
-  // The cross-cutting domain connects the others, so it sits in the middle; a single expanded domain takes the centre instead.
-  const centre=open.length===1?open[0].name:(DOMAINS.some(d=>d.name===CROSS)?CROSS:null);
-  const R=Math.min(W,H)*(open.length===1?.44:open.length>=4?.40:open.length===0?.36:.32);
+  // The cross-cutting domain connects the others, so it sits in the middle. Every other domain keeps its place on the ring,
+  // collapsed or expanded, so a domain opens where its hexagon was.
+  const centre=DOMAINS.some(d=>d.name===CROSS)?CROSS:null;
+  const R=Math.min(W,H)*(open.length===0?.36:open.length>=4?.42:.40);
   const ring=ringOrder(DOMAINS.filter(d=>d.name!==centre).map(d=>d.name)); const m=ring.length;
   ring.forEach((name,i)=>{const a=-Math.PI/2+i*2*Math.PI/m;domainAnchor.set(name,{x:W/2+R*Math.cos(a),y:H/2+R*Math.sin(a)});});
   if(centre) domainAnchor.set(centre,{x:W/2,y:H/2});
