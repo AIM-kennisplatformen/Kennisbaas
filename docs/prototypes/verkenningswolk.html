@@ -374,7 +374,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>Reading a nugget</h3>
       <dl>
-        <dt>Focus</dt><dd>Click a nugget. Its relations light up in amber and a panel on the left shows the type, domain, description, wiki text and all relations grouped by kind. Links in the wiki text and every relation in the list are clickable. Hover a relation to see it highlighted in the cloud.</dd>
+        <dt>Focus</dt><dd>Click a nugget. It keeps its domain colour and gets an amber ring; its relations light up in amber and a panel on the left shows the type, domain, description, wiki text and all relations grouped by kind. Links in the wiki text and every relation in the list are clickable. Hover a relation to see it highlighted in the cloud.</dd>
         <dt>Neighbourhood view</dt><dd>Switch from Cloud to Neighbourhood in the panel, or press <kbd>L</kbd>. Only the focus and its neighbours are shown, focus in the centre, neighbours grouped by domain, with arrows for the direction of each relation. Choose 1 hop (direct neighbours) or 2 hops. Layout and domain controls do not apply here and are locked with a note saying why.</dd>
         <dt>Trail</dt><dd>The bar at the bottom lists the nuggets you visited. Click one to jump back. ← → in the panel, or <kbd>Alt</kbd> + ← →, step through it.</dd>
         <dt>Close</dt><dd><kbd>Esc</kbd>, the × in the panel, or double-click empty space.</dd>
@@ -755,16 +755,17 @@ function draw(){
       continue;
     }
     if(isF||isH){ // only the two special nodes use a live shadow
+      // node keeps its domain colour and shape; the focus is shown by an amber glow and ring around it
       ctx.shadowColor=isF?T.accent:c;ctx.shadowBlur=(isF?30:22)/Math.sqrt(transform.k);
-      ctx.fillStyle=isF?T.accent:c;
+      ctx.fillStyle=c;
       if(v.ref.t==='s'){hexagon(v.sx,v.sy,r*1.18);ctx.fill();}
-      else{const rr=r*1.25, lw=Math.max(1.6,rr*.34);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.fillStyle=T.ringFill;ctx.fill();ctx.strokeStyle=isF?T.accent:c;ctx.lineWidth=lw;ctx.stroke();}
+      else{const rr=r*1.25, lw=Math.max(1.6,rr*.34);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.fillStyle=T.ringFill;ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.stroke();}
       ctx.shadowBlur=0;
     }else{
       const sp=sprite(v.ref.t==='s'?'hex':'ring',c,r,e?8:0);
       ctx.drawImage(sp,v.sx-sp.half,v.sy-sp.half,sp.half*2,sp.half*2);
     }
-    if(isF){ctx.strokeStyle=hexA(T.accent,.5);ctx.lineWidth=1.2/transform.k;ctx.beginPath();ctx.arc(v.sx,v.sy,r+7/transform.k,0,7);ctx.stroke();}
+    if(isF){const rr=(v.ref.t==='p'?r*1.25:r*1.18)+6/Math.sqrt(transform.k);ctx.strokeStyle=T.accent;ctx.lineWidth=2/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.stroke();ctx.strokeStyle=hexA(T.accent,.35);ctx.lineWidth=1/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr+5/Math.sqrt(transform.k),0,7);ctx.stroke();}
     if(S.pinned.has(v.id)){ctx.strokeStyle=T.labelStrong;ctx.lineWidth=1/transform.k;ctx.setLineDash([2/transform.k,2/transform.k]);ctx.beginPath();ctx.arc(v.sx,v.sy,r+4/transform.k,0,7);ctx.stroke();ctx.setLineDash([]);}
     if(!e) continue;
     const deg=degree.get(v.id)||0;
