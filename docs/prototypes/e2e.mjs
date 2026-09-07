@@ -30,13 +30,14 @@ await wait(page, 1800);
 
 // 1. boots in a working state
 await wait(page, 1500);
-check('boots on the community overview', await page.evaluate(() => !S.focus && S.expanded.size === 8 && S.role === 'ontdekker'));
+check('boots on the collapsed community overview', await page.evaluate(() => !S.focus && S.expanded.size === 0 && S.role === 'onderzoeker'));
+check('cross-cutting sits in the centre', await page.evaluate(() => { const a = domainAnchor.get('Cross-cutting'); return Math.abs(a.x - W / 2) < 1 && Math.abs(a.y - H / 2) < 1; }));
 check('overview shows the totals', /475 nuggets · 873 relations/.test(await page.textContent('#brandmeta')));
 await page.evaluate(() => focusNode('DSDX_Disambig'));
 await wait(page, 800);
 await page.click('#homeBtn');
 await wait(page, 1500);
-check('logo returns to the overview', await page.evaluate(() => !S.focus && S.expanded.size === 8));
+check('logo returns to the overview', await page.evaluate(() => !S.focus && S.expanded.size === 0));
 
 // 2. modes
 for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'force']]) {

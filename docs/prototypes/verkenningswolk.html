@@ -257,8 +257,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <button class="brandrow" id="homeBtn" title="Back to the overview of the whole DEMAND community"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#f7c53a"/><stop offset="1" stop-color="#f08a2e"/></linearGradient></defs><g fill="none" stroke-linejoin="round"><path stroke="var(--logo-hex)" stroke-width="3" d="M27 8l16 9v18l-16 9-16-9V17zM60 30l16 9v18l-16 9-16-9V39zM27 56l16 9v18l-16 9-16-9V65z"/><path stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round" d="M27 26h20v22M60 48h32M27 74h20V48"/><circle cx="27" cy="26" r="3.6" fill="var(--ink)" stroke="#f7c53a" stroke-width="3"/><circle cx="60" cy="48" r="3.6" fill="var(--ink)" stroke="#f3a838" stroke-width="3"/><circle cx="27" cy="74" r="3.6" fill="var(--ink)" stroke="#f7c53a" stroke-width="3"/><circle cx="93" cy="48" r="4" fill="var(--ink)" stroke="#e0402a" stroke-width="3"/></g></svg><h1><b>DEMAND</b><span>Knowledge Cloud</span></h1></button>
   <small id="brandmeta"></small>
   <div class="roles" role="group" aria-label="Working mode">
-    <button data-role="onderzoeker" aria-pressed="false" title="Search first, open one nugget at a time">Find</button>
-    <button data-role="ontdekker" aria-pressed="true" title="Everything open, problems and solutions per domain">Browse</button>
+    <button data-role="onderzoeker" aria-pressed="true" title="Search first, open one nugget at a time">Find</button>
+    <button data-role="ontdekker" aria-pressed="false" title="Everything open, problems and solutions per domain">Browse</button>
     <button data-role="gids" aria-pressed="false" title="Follow one thread outward from the focus">Follow</button>
     <button class="helpbtn" id="helpBtn" title="Help (?)" aria-label="Help" aria-haspopup="dialog" aria-controls="help">?</button>
   </div>
@@ -381,7 +381,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>Finding things</h3>
       <dl>
         <dt>Search</dt><dd>Press <kbd>/</kbd> or click the search box. Matches light up in the cloud, everything else dims. Use ↑ ↓ and <kbd>Enter</kbd> to open a result; its domain expands automatically. In the Researcher mode a result opens in the neighbourhood view.</dd>
-        <dt>Start view</dt><dd>Presets in the panel: overview (all domains collapsed), everything as clusters, everything as problems ↔ solutions, or a Home per domain: only that domain open in the Problems ↔ Solutions layout, its biggest hub in focus, zoomed to fit.</dd>
+        <dt>Start view</dt><dd>Presets in the panel: overview (all domains collapsed, Cross-cutting in the middle), everything as clusters, everything as problems ↔ solutions, or a Home per domain: only that domain open in the Problems ↔ Solutions layout, its biggest hub in focus, zoomed to fit.</dd>
         <dt>Domains</dt><dd>Each domain is a collapsed circle with its nugget count. Click it, or its row in the panel, to expand or collapse. <kbd>Shift</kbd> + click a row hides that domain. Expanded domains show their name in the middle of the cluster.</dd>
       </dl>
     </section>
@@ -394,7 +394,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Neighbourhood view</dt><dd>Switch from Cloud to Neighbourhood in the panel, or press <kbd>L</kbd>. Only the focus and its neighbours are shown, focus in the centre, neighbours grouped by domain, with arrows for the direction of each relation. Choose 1 hop (direct neighbours) or 2 hops. Layout and domain controls do not apply here and are locked with a note saying why.</dd>
         <dt>Trail</dt><dd>The bar at the bottom lists the nuggets you visited. Click one to jump back. ← → in the panel, or <kbd>Alt</kbd> + ← →, step through it.</dd>
         <dt>Close</dt><dd><kbd>Esc</kbd>, the × in the panel, or double-click empty space.</dd>
-        <dt>Home</dt><dd>The DEMAND logo brings you back to the overview of the whole community: every domain open in the Problems ↔ Solutions layout, fitted on screen, filters cleared. The page opens in this state.</dd>
+        <dt>Home</dt><dd>The DEMAND logo brings you back to the overview of the whole community: all eight domains collapsed, Cross-cutting in the middle because it connects the others, filters and search cleared. The page opens in this state; click a domain to open it, or search.</dd>
         <dt>Side panels</dt><dd>Both panels fold away: click the small tab on their edge, or press <kbd>[</kbd> for the detail panel and <kbd>]</kbd> for the controls. The cloud uses the freed space. Your choice is remembered in this browser.</dd>
       </dl>
     </section>
@@ -523,8 +523,10 @@ const sim = d3.forceSimulation().alphaDecay(.045).velocityDecay(.55).alphaMin(.0
 const domainAnchor = new Map();
 function anchors(){
   const open=DOMAINS.filter(d=>S.expanded.has(d.name)&&!S.hidden.has(d.name));
-  const centre=open.length===1?open[0].name:null;
-  const R=Math.min(W,H)*(centre?.44:open.length>=4?.40:.34);
+  const CROSS='Cross-cutting';
+  // The cross-cutting domain connects the others, so it sits in the middle; a single expanded domain takes the centre instead.
+  const centre=open.length===1?open[0].name:(DOMAINS.some(d=>d.name===CROSS)?CROSS:null);
+  const R=Math.min(W,H)*(open.length===1?.44:open.length>=4?.40:open.length===0?.36:.32);
   const ring=DOMAINS.filter(d=>d.name!==centre); const m=ring.length;
   ring.forEach((d,i)=>{const a=-Math.PI/2+i*2*Math.PI/m;domainAnchor.set(d.name,{x:W/2+R*Math.cos(a),y:H/2+R*Math.sin(a)});});
   if(centre) domainAnchor.set(centre,{x:W/2,y:H/2});
@@ -600,8 +602,8 @@ function applyForces(restart){
   }
   if(S.layout==='force'){
     sim.force('charge',d3.forceManyBody().strength(v=>v.super?-900:-42).distanceMax(420))
-       .force('x',d3.forceX(v=>domainAnchor.get(v.d).x).strength(v=>v.super?.35:.07))
-       .force('y',d3.forceY(v=>domainAnchor.get(v.d).y).strength(v=>v.super?.35:.07));
+       .force('x',d3.forceX(v=>domainAnchor.get(v.d).x).strength(v=>v.super?.9:.07))
+       .force('y',d3.forceY(v=>domainAnchor.get(v.d).y).strength(v=>v.super?.9:.07));
   }else if(S.layout==='bipartite'){
     // Per expanded domain: problems on an inner ring, solutions on an outer ring around the domain anchor.
     const expandedCount=[...S.expanded].filter(d=>!S.hidden.has(d)).length;
@@ -1181,7 +1183,7 @@ function updateStatus(){
   const local=S.scope==='local'&&S.focus;
   const parts=[];
   if(local) parts.push(`<b>${shown}</b> of ${NODES.length} nuggets · neighbourhood, ${S.depth} hop${S.depth>1?'s':''}`);
-  else if(shown<NODES.length) parts.push(`<b>${shown}</b> of ${NODES.length} nuggets · <b>${sup}</b> domain${sup===1?'':'s'} collapsed`);
+  else if(shown>0&&shown<NODES.length) parts.push(`<b>${shown}</b> of ${NODES.length} nuggets · <b>${sup}</b> domain${sup===1?'':'s'} collapsed`);
   if(S.hidden.size) parts.push(`<b>${S.hidden.size}</b> hidden`);
   if(S.typeFilter!=='both') parts.push(`showing <b>${S.typeFilter==='p'?'problems':'solutions'}</b>`);
   if(S.matches.size) parts.push(`<b>${S.matches.size}</b> matches`);
@@ -1212,7 +1214,9 @@ function fitNodes(list){
 // ---------- boot ----------
 resize(); renderLegend(); build(); updateZoomPct(); initBg(); syncPanels(); setLabels('hubs');
 // Open on the overview of the whole community; the logo brings you back here.
-function goHome(){S.hidden.clear();S.typeFilter='both';document.querySelectorAll('#typeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.type==='both'));q.value='';S.query='';S.matches=new Set();lastHits=[];hideResults();setRole('ontdekker');}
+function goHome(){S.hidden.clear();S.typeFilter='both';document.querySelectorAll('#typeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.type==='both'));q.value='';S.query='';S.matches=new Set();lastHits=[];hideResults();
+  S.role='onderzoeker';document.querySelectorAll('.roles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role==='onderzoeker'));document.getElementById('rolehint').textContent=ROLEHINT.onderzoeker;
+  S.scope='all';syncScopeUI();setLabels('hubs');applyView('overview');}
 document.getElementById('homeBtn').onclick=goHome;
 goHome();
 </script>
