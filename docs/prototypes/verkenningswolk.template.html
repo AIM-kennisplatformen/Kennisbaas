@@ -391,7 +391,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Shapes</dt><dd>Filled hexagons are solutions, the building blocks from the DEMAND mark. Open rings are problems: still open questions. The difference in fill stays visible at any zoom level. Size grows with the number of relations. Collapsed domains are large open hexagons with a count.</dd>
         <dt>Problems / Solutions</dt><dd>The switch under the domains highlights one type and dims the other, in the cloud and in the neighbourhood view. Both shows everything.</dd>
         <dt>Colours</dt><dd>One colour per domain, see the panel.</dd>
-        <dt>Background</dt><dd>The round swatch in the zoom bar opens a small menu: pick a plain ground colour, set a custom one, and switch the hexagon grid on or off. The choice is remembered in this browser.</dd>
+        <dt>Background</dt><dd>The round swatch in the zoom bar opens a small menu: pick a plain ground colour, set a custom one, and switch the hexagon grid on (off by default). The choice is remembered in this browser.</dd>
         <dt>Status line</dt><dd>Bottom right: how many nuggets are visible, how many domains are collapsed, the number of lines, search matches and the current focus.</dd>
       </dl>
     </section>
@@ -419,7 +419,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 <div class="bgpop" id="bgpop" hidden>
   <span class="lbl">Background</span>
   <div class="swatches" id="swatches"></div>
-  <label class="check"><input type="checkbox" id="bgHex" checked> Hexagon grid</label>
+  <label class="check"><input type="checkbox" id="bgHex"> Hexagon grid</label>
   <label class="custom"><span>Custom</span><input type="color" id="bgCustom" value="#070a12" aria-label="Custom background colour"></label>
 </div>
 <div class="zoombar" role="group" aria-label="Zoom">
@@ -449,7 +449,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------- state ----------
 const S = {
   layout:'force', expanded:new Set(), hidden:new Set(), focus:null, hover:null,
-  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), typeFilter:'both', bg:'#070a12', hexGrid:true, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
+  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), typeFilter:'both', bg:'#070a12', hexGrid:false, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
 };
 
 // ---------- canvas ----------
