@@ -18,7 +18,8 @@ body{margin:0;background:var(--ink);color:var(--text);font-family:var(--font-bod
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-#stage{position:fixed;inset:0;display:block;cursor:grab}
+#ground{position:fixed;inset:0;display:block;pointer-events:none}
+#stage{position:fixed;inset:0;display:block;cursor:grab;background:transparent}
 #stage.grabbing{cursor:grabbing}
 #stage.pointer{cursor:pointer}
 
@@ -215,6 +216,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 @media (max-width:900px){.panel{width:200px}.drawer{width:min(380px,calc(100vw - 44px))}}
 </style>
 
+<canvas id="ground" aria-hidden="true"></canvas>
 <canvas id="stage" aria-label="DEMAND knowledge graph"></canvas>
 
 <div class="brand">
@@ -453,8 +455,10 @@ const S = {
 // ---------- canvas ----------
 const canvas = document.getElementById('stage');
 const ctx = canvas.getContext('2d');
+const ground = document.getElementById('ground');
+const gctx = ground.getContext('2d');
 let W=0,H=0,DPR=1, transform=d3.zoomIdentity, spinAngle=0;
-function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';draw();}
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;for(const c of [canvas,ground]){c.width=W*DPR;c.height=H*DPR;c.style.width=W+'px';c.style.height=H+'px';}groundDirty=true;draw();}
 addEventListener('resize',resize);
 
 // ---------- visible graph ----------
@@ -553,7 +557,8 @@ function applyForces(restart){
        .force('x',d3.forceX(v=>domainAnchor.get(v.d).x).strength(.02))
        .force('y',d3.forceY(v=>domainAnchor.get(v.d).y).strength(.02));
   }
-  if(restart) sim.alpha(.8).restart(); else sim.alpha(.12).restart();
+  if(restart){ if(vNodes.length>200){sim.alpha(.8);sim.stop();for(let i=0;i<70;i++)sim.tick();sim.alpha(.25).restart();} else sim.alpha(.8).restart(); }
+  else sim.alpha(.12).restart();
 }
 function hash(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h;}
 function ringIndex(){
@@ -598,23 +603,55 @@ function hexagon(x,y,r){ // pointy-top hexagon, the DEMAND mark
   for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;ctx.lineTo(x+r*Math.cos(a),y+r*Math.sin(a));}
   ctx.closePath();
 }
+let hexPat=null, hexPatKey='', groundDirty=true, groundKey='';
+function paintGround(){
+  const key=[transform.x,transform.y,transform.k,S.bg,S.hexGrid,W,H].join('|');
+  if(!groundDirty&&key===groundKey) return; groundKey=key; groundDirty=false;
+  gctx.setTransform(DPR,0,0,DPR,0,0);
+  gctx.fillStyle=S.bg;gctx.fillRect(0,0,W,H);
+  const g=gctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.2,W/2,H/2,Math.max(W,H)*.75);
+  g.addColorStop(0,'rgba(128,140,180,.10)');g.addColorStop(1,'rgba(0,0,0,0)');gctx.fillStyle=g;gctx.fillRect(0,0,W,H);
+  hexBg();
+}
 function hexBg(){
   if(!S.hexGrid) return;
   const s=26*transform.k; if(s<8) return;
-  ctx.save();ctx.strokeStyle=isLight(S.bg)?'rgba(20,30,60,.08)':'rgba(120,140,190,.06)';ctx.lineWidth=1;
-  const w=Math.sqrt(3)*s, h=1.5*s;
-  const ox=transform.x%w, oy=transform.y%(2*h);
-  for(let y=-2*h+oy;y<H+2*h;y+=h){const row=Math.round((y-oy)/h);for(let x=-w+ox+(row%2?w/2:0);x<W+w;x+=w){ctx.beginPath();for(let i=0;i<6;i++){const a=Math.PI/6+i*Math.PI/3;ctx.lineTo(x+s*Math.cos(a),y+s*Math.sin(a));}ctx.closePath();ctx.stroke();}}
-  ctx.restore();
+  const key=s.toFixed(2)+'|'+S.bg+'|'+DPR;
+  if(key!==hexPatKey){ // render one tile (two rows) once per zoom level
+    const w=Math.sqrt(3)*s, h=1.5*s, tile=document.createElement('canvas');
+    tile.width=Math.round(w*DPR); tile.height=Math.round(2*h*DPR);
+    const t=tile.getContext('2d'); t.scale(DPR,DPR);
+    t.strokeStyle=isLight(S.bg)?'rgba(20,30,60,.08)':'rgba(120,140,190,.06)'; t.lineWidth=1;
+    const hex=(x,y)=>{t.beginPath();for(let i=0;i<6;i++){const a=Math.PI/6+i*Math.PI/3;t.lineTo(x+s*Math.cos(a),y+s*Math.sin(a));}t.closePath();t.stroke();};
+    for(const [x,y] of [[0,0],[w,0],[w/2,h],[0,2*h],[w,2*h],[-w/2,h],[1.5*w,h]]) hex(x,y);
+    hexPat=gctx.createPattern(tile,'repeat'); hexPatKey=key;
+    const m=new DOMMatrix().scale(1/DPR); hexPat.setTransform(m);
+  }
+  gctx.save();gctx.translate(transform.x,transform.y);gctx.fillStyle=hexPat;gctx.fillRect(-transform.x,-transform.y,W,H);gctx.restore();
 }
 let neighborSet=new Set();
+// Pre-rendered node sprites (shape + colour + size + glow) so the hot loop is drawImage, not shadowBlur.
+const spriteCache=new Map();
+function sprite(kind,color,r,glow){
+  const rb=Math.round(r*2)/2, key=kind+'|'+color+'|'+rb+'|'+glow;
+  let c=spriteCache.get(key); if(c) return c;
+  const pad=glow+4, size=Math.ceil((rb*1.3+pad)*2), scale=2; // 2x for crispness when zoomed
+  c=document.createElement('canvas'); c.width=c.height=size*scale; c.half=size/2;
+  const g=c.getContext('2d'); g.scale(scale,scale); g.translate(size/2,size/2);
+  if(glow){g.shadowColor=color;g.shadowBlur=glow;}
+  g.fillStyle=color; g.strokeStyle=color;
+  if(kind==='hex'){g.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;g.lineTo(rb*1.18*Math.cos(a),rb*1.18*Math.sin(a));}g.closePath();g.fill();}
+  else{ // ring (problem)
+    const rr=rb*1.25, lw=Math.max(1.6,rr*.34);
+    g.beginPath();g.arc(0,0,rr,0,7);g.lineWidth=lw;g.stroke();
+    g.shadowBlur=0;g.fillStyle='rgba(7,10,18,.9)';g.beginPath();g.arc(0,0,rr-lw/2,0,7);g.fill();
+  }
+  spriteCache.set(key,c); return c;
+}
 function draw(){
+  paintGround();
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  ctx.fillStyle=S.bg;ctx.fillRect(0,0,W,H);
-  // vignette
-  const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.2,W/2,H/2,Math.max(W,H)*.75);
-  g.addColorStop(0,'rgba(128,140,180,.10)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-  hexBg();
+  ctx.clearRect(0,0,W,H);
   ctx.save();
   ctx.translate(transform.x,transform.y);ctx.scale(transform.k,transform.k);
   // rotate node positions (not the context) so text stays upright while rings spin
@@ -631,14 +668,22 @@ function draw(){
   };
   // links
   ctx.lineCap='round';
+  const batches=new Map(); const arrows=[];
   for(const l of vLinks){
     const a=l.source,b=l.target;
     const on=typeOk(a)&&typeOk(b)&&(hasFocus?(a.id===S.focus||b.id===S.focus||(l.dir&&(S.hover===a.id||S.hover===b.id))):(!hasQuery||(emph(a)&&emph(b))));
     const c=colorOf[a.d];
-    ctx.strokeStyle=on?(hasFocus?'rgba(242,169,59,.75)':hexA(c,.28)):'rgba(120,140,190,.05)';
-    ctx.lineWidth=(on?(a.super||b.super?.6+Math.log2(l.w+1)*.5:1.1):.5)/Math.sqrt(transform.k);
-    ctx.beginPath();ctx.moveTo(a.sx,a.sy);ctx.lineTo(b.sx,b.sy);ctx.stroke();
-    if(l.dir&&on){
+    const style=on?(hasFocus?'rgba(242,169,59,.75)':hexA(c,.28)):'rgba(120,140,190,.05)';
+    const lw=(on?(a.super||b.super?.6+Math.log2(l.w+1)*.5:1.1):.5)/Math.sqrt(transform.k);
+    const key=style+'|'+lw.toFixed(2);
+    let bt=batches.get(key); if(!bt){bt={style,lw,path:new Path2D()};batches.set(key,bt);}
+    bt.path.moveTo(a.sx,a.sy);bt.path.lineTo(b.sx,b.sy);
+    if(l.dir&&on) arrows.push([l,a,b,style]);
+  }
+  for(const bt of batches.values()){ctx.strokeStyle=bt.style;ctx.lineWidth=bt.lw;ctx.stroke(bt.path);}
+  for(const [l,a,b,style] of arrows){
+    ctx.strokeStyle=style;
+    {
       // arrowhead at target, label at midpoint
       const ang=Math.atan2(b.sy-a.sy,b.sx-a.sx), rb=radius(b)+3, ax=b.sx-Math.cos(ang)*rb, ay=b.sy-Math.sin(ang)*rb, sz=5/Math.sqrt(transform.k);
       ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(ax-Math.cos(ang-.5)*sz*1.8,ay-Math.sin(ang-.5)*sz*1.8);ctx.lineTo(ax-Math.cos(ang+.5)*sz*1.8,ay-Math.sin(ang+.5)*sz*1.8);ctx.closePath();ctx.fill();
@@ -668,16 +713,16 @@ function draw(){
       ctx.fillStyle=c;ctx.fillText(v.n.toUpperCase(),v.sx,v.sy+r+5);ctx.letterSpacing='0em';
       continue;
     }
-    ctx.shadowColor=isF?'#f2a93b':c;ctx.shadowBlur=(isF?30:isH?22:e?10:0)/Math.sqrt(transform.k);
-    ctx.fillStyle=isF?'#f2a93b':c;
-    if(v.ref.t==='s'){hexagon(v.sx,v.sy,r*1.18);ctx.fill();}
-    else{ // problem: open ring, thick stroke, slightly larger
-      const rr=r*1.25, lw=Math.max(1.6,rr*.34);
-      ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);
-      ctx.fillStyle='rgba(7,10,18,.9)';ctx.fill();
-      ctx.strokeStyle=isF?'#f2a93b':c;ctx.lineWidth=lw;ctx.stroke();
+    if(isF||isH){ // only the two special nodes use a live shadow
+      ctx.shadowColor=isF?'#f2a93b':c;ctx.shadowBlur=(isF?30:22)/Math.sqrt(transform.k);
+      ctx.fillStyle=isF?'#f2a93b':c;
+      if(v.ref.t==='s'){hexagon(v.sx,v.sy,r*1.18);ctx.fill();}
+      else{const rr=r*1.25, lw=Math.max(1.6,rr*.34);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.fillStyle='rgba(7,10,18,.9)';ctx.fill();ctx.strokeStyle=isF?'#f2a93b':c;ctx.lineWidth=lw;ctx.stroke();}
+      ctx.shadowBlur=0;
+    }else{
+      const sp=sprite(v.ref.t==='s'?'hex':'ring',c,r,e?8:0);
+      ctx.drawImage(sp,v.sx-sp.half,v.sy-sp.half,sp.half*2,sp.half*2);
     }
-    ctx.shadowBlur=0;
     if(isF){ctx.strokeStyle='rgba(242,169,59,.5)';ctx.lineWidth=1.2/transform.k;ctx.beginPath();ctx.arc(v.sx,v.sy,r+7/transform.k,0,7);ctx.stroke();}
     if(S.pinned.has(v.id)){ctx.strokeStyle='rgba(232,236,245,.85)';ctx.lineWidth=1/transform.k;ctx.setLineDash([2/transform.k,2/transform.k]);ctx.beginPath();ctx.arc(v.sx,v.sy,r+4/transform.k,0,7);ctx.stroke();ctx.setLineDash([]);}
     if(!e) continue;
@@ -690,7 +735,7 @@ function draw(){
     if(want) labelQueue.push({v,r,pri:want*100+deg,isF});
   }
   ctx.globalAlpha=1;
-  drawLabels();
+  if(sim.alpha()<.12||dragV) drawLabels(); else labelQueue=[];
   drawDomainLabels();
   ctx.restore();
 }
@@ -763,7 +808,7 @@ const BGS=[['#070a12','Ink'],['#000000','Black'],['#0f1115','Graphite'],['#0b1a1
 function isLight(hex){const n=parseInt(hex.slice(1),16);return ((n>>16)*.299+((n>>8)&255)*.587+(n&255)*.114)>140;}
 function applyBg(color,hexGrid){
   S.bg=color; if(hexGrid!==undefined) S.hexGrid=hexGrid;
-  document.body.style.background=S.bg; document.getElementById('bgSwatch').style.background=S.bg;
+  document.body.style.background=S.bg; document.getElementById('bgSwatch').style.background=S.bg; groundDirty=true;
   document.querySelectorAll('#swatches button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===S.bg));
   document.getElementById('bgCustom').value=S.bg; document.getElementById('bgHex').checked=S.hexGrid;
   try{localStorage.setItem('kc-bg',JSON.stringify({bg:S.bg,hex:S.hexGrid}));}catch(e){}
