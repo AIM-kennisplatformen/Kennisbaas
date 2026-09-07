@@ -4,13 +4,13 @@
   MAINTENANCE RULE: whenever behaviour, controls or shortcuts change, update the Help dialog (id="help") in the same edit.
 -->
 <title>DEMAND Knowledge Cloud</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@500;700;800&family=Montserrat:wght@900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 :root{
   --ink:#070a12;--ink-2:#0d1220;--ink-3:#141b2e;--line:#1f2940;--line-2:#2c3853;
   --text:#e8ecf5;--text-2:#9aa6c0;--text-3:#5f6b88;
   --amber:#f2a93b;--amber-soft:rgba(242,169,59,.18);
-  --font-display:"Syne",system-ui,sans-serif;--font-body:"IBM Plex Sans",system-ui,sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --font-display:"Montserrat",system-ui,sans-serif;--font-body:"IBM Plex Sans",system-ui,sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -27,14 +27,14 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .brandrow{display:flex;align-items:center;gap:10px}
 .brand .mark{width:44px;height:44px;flex:none}
 .rolepop{position:fixed;z-index:7;width:260px;max-width:calc(100vw - 44px);overflow-wrap:anywhere;background:rgba(13,18,32,.96);border:1px solid var(--line-2);border-radius:10px;padding:12px 14px;pointer-events:none;box-shadow:0 12px 32px rgba(0,0,0,.45)}
-.rolepop h4{margin:0 0 4px;font-family:var(--font-display);font-size:13px;font-weight:700}
+.rolepop h4{margin:0 0 4px;font-family:var(--font-display);font-size:13px;font-weight:800}
 .rolepop p{margin:0 0 8px;font-size:12px;color:var(--text-2)}
 .rolepop dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:11.5px}
 .rolepop dt{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding-top:1px}
 .rolepop dd{margin:0;color:var(--text)}
 .brand{max-width:min(420px,calc(100vw - 300px))}
 .brand .rolehint{color:var(--text-2);font-family:var(--font-body);font-size:12px;letter-spacing:0}
-.brand h1{margin:0;display:flex;align-items:baseline;gap:12px;font-family:var(--font-display);font-weight:500;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--text-2)}
+.brand h1{margin:0;display:flex;align-items:baseline;gap:12px;font-family:var(--font-display);font-weight:600;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--text-2)}
 .brand h1 b{font-family:"Montserrat",var(--font-display);font-weight:900;font-size:24px;letter-spacing:.02em;color:#fff;line-height:1}
 .brand small{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);letter-spacing:.06em}
 .roles{display:flex;gap:6px;pointer-events:auto;margin-top:4px}
@@ -119,7 +119,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .drawer .kind{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
 .drawer .kind i{width:8px;height:8px;border-radius:50%;box-shadow:0 0 8px currentColor}
 .drawer .kind .type{padding:2px 7px;border-radius:4px;border:1px solid currentColor;letter-spacing:.08em}
-.drawer h2{margin:0;font-family:var(--font-display);font-weight:700;font-size:17px;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}
+.drawer h2{margin:0;font-family:var(--font-display);font-weight:700;font-size:16.5px;letter-spacing:-.005em;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}
 .drawer .close{position:absolute;top:12px;right:12px;background:none;border:1px solid var(--line);border-radius:6px;width:26px;height:26px;color:var(--text-2);display:grid;place-items:center}
 .drawer .close:hover{color:var(--text);border-color:var(--line-2)}
 .drawer .body{overflow-y:auto;overflow-x:hidden;padding:14px 18px 18px;display:flex;flex-direction:column;gap:18px;min-width:0}
@@ -127,7 +127,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .drawer .desc{color:var(--text-2);margin:0}
 .wiki{font-size:13px;line-height:1.6;max-width:62ch;overflow-wrap:anywhere}
 .wiki pre,.wiki code{white-space:pre-wrap;overflow-wrap:anywhere}
-.wiki h2,.wiki h3{font-family:var(--font-display);font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-2);margin:14px 0 6px}
+.wiki h2,.wiki h3{font-family:var(--font-display);font-weight:700;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-2);margin:14px 0 6px}
 .wiki h2:first-child,.wiki h3:first-child{margin-top:0}
 .wiki p{margin:0 0 8px}
 .wiki ul{margin:0 0 8px;padding-left:18px}
@@ -160,7 +160,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .help-card{position:relative;width:min(720px,100%);max-height:calc(100vh - 48px);overflow-y:auto;background:var(--ink-2);border:1px solid var(--line-2);border-radius:14px;padding:28px 32px 24px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
 .help-card .close{position:absolute;top:14px;right:14px;background:none;border:1px solid var(--line);border-radius:6px;width:28px;height:28px;color:var(--text-2);display:grid;place-items:center}
 .help-card .close:hover{color:var(--text);border-color:var(--line-2)}
-.help-card h2{margin:0 0 10px;font-family:var(--font-display);font-weight:800;font-size:22px;letter-spacing:.01em}
+.help-card h2{margin:0 0 10px;font-family:var(--font-display);font-weight:800;font-size:22px;letter-spacing:-.01em}
 .help-card .lead{margin:0 0 18px;color:var(--text-2);font-size:13.5px;max-width:64ch}
 .help-card section{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .help-card h3{margin:0 0 10px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}
