@@ -485,7 +485,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Zoom</dt><dd>Pinch, or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll, around the cursor. The zoom bar has −, +, the percentage (click for 100%), Fit and a full-screen toggle.</dd>
         <dt>Move one nugget</dt><dd>Drag it. It stays pinned where you drop it (dashed ring); double-click to release it.</dd>
         <dt>Release several pins</dt><dd>As soon as anything is pinned, a button <b>Release n pinned nuggets</b> appears under Recenter; it frees them all without moving the view. Double-clicking a selected nugget releases every pinned nugget in the selection. Recenter also releases all pins and resets the view.</dd>
-        <dt>Panels</dt><dd>Both side panels fold away with the small tab on their edge, or <kbd>[</kbd> and <kbd>]</kbd>. The cloud uses the freed space.</dd>
+        <dt>Panels</dt><dd>Both side panels fold away with the small tab on their edge, or <kbd>[</kbd> and <kbd>]</kbd>. The cloud uses the freed space. Opening a nugget or making a selection brings the detail panel back.</dd>
       </dl>
     </section>
 
@@ -1112,7 +1112,7 @@ addEventListener('mouseup',e=>{
   mq=null; S.marquee=null; draw();
 });
 function selectionChanged(){
-  if(S.sel.size){renderSelection();drawer.classList.add('open');}
+  if(S.sel.size){renderSelection();drawer.classList.add('open');PAN.left=false;}
   else if(S.focus) renderDrawer(byId.get(S.focus)); else drawer.classList.remove('open');
   syncPanels(); updateStatus();
 }
@@ -1215,6 +1215,7 @@ function renderDrawer(n){
   document.getElementById('dRels').innerHTML=html;
   drawer.classList.add('open');
   drawer.querySelector('.body').scrollTop=0;
+  PAN.left=false; // opening a nugget always brings the panel back
   syncScopeUI();syncPanels();
 }
 function renderSelection(){

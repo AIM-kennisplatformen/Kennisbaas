@@ -197,6 +197,11 @@ await wait(page, 200);
 check('plain wheel pans', (await page.evaluate(() => transform.y)) !== undefined && (await page.evaluate(() => transform.x)) === tx0);
 
 // 10. panels, help, theme
+await page.evaluate(() => focusNode('DSDX_Disambig')); await wait(page, 500);
+await page.keyboard.press('['); await wait(page, 400);
+check('[ folds the detail panel', await page.evaluate(() => document.body.classList.contains('leftHidden')));
+await page.evaluate(() => focusNode(adj.get(S.focus)[0].o)); await wait(page, 500);
+check('opening a nugget unfolds the detail panel', await page.evaluate(() => !document.body.classList.contains('leftHidden') && drawer.classList.contains('open')));
 await page.keyboard.press(']'); await wait(page, 500);
 check('] hides control panel', await page.evaluate(() => document.body.classList.contains('rightHidden')));
 await page.keyboard.press(']'); await wait(page, 500);
