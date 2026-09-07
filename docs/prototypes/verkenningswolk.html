@@ -219,7 +219,9 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .zoombar #zoomPct{font-family:var(--font-mono);font-size:11px;min-width:52px;font-variant-numeric:tabular-nums}
 .zoombar button:hover{background:var(--ink-3);color:var(--text)}
 .zoombar .sep{width:1px;height:16px;background:var(--line);margin:0 3px}
-.zoombar .sw{display:inline-block;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line-2);background:var(--ink);vertical-align:-3px}
+#bgBtn{display:inline-flex;align-items:center;gap:5px}
+.zoombar .gear{width:15px;height:15px;opacity:.85}
+.zoombar .sw{display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--line-2);background:var(--ink)}
 .bgpop{position:fixed;right:18px;bottom:58px;z-index:4;width:200px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .bgpop[hidden]{display:none}
 .bgpop .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
@@ -410,7 +412,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Shapes</dt><dd>Filled hexagons are solutions, the building blocks from the DEMAND mark. Open rings are problems: still open questions. The difference in fill stays visible at any zoom level. Size grows with the number of relations. Collapsed domains are large open hexagons with a count.</dd>
         <dt>Problems / Solutions</dt><dd>The switch under the domains highlights one type and dims the other, in the cloud and in the neighbourhood view. Both shows everything.</dd>
         <dt>Colours</dt><dd>One colour per domain, see the panel.</dd>
-        <dt>Theme and background</dt><dd>The round swatch in the zoom bar opens a small menu. Theme: System follows your operating system, Light and Dark force one. Below it, pick a plain ground colour for the current theme, set a custom one, or switch the hexagon grid on (off by default). Everything is remembered in this browser.</dd>
+        <dt>Theme and background</dt><dd>The gear with the small colour dot in the zoom bar opens the appearance menu. Theme: System follows your operating system, Light and Dark force one. Below it, pick a plain ground colour for the current theme, set a custom one, or switch the hexagon grid on (off by default). Everything is remembered in this browser.</dd>
         <dt>Status line</dt><dd>Bottom right: how many nuggets are visible, how many domains are collapsed, the number of lines, search matches and the current focus.</dd>
       </dl>
     </section>
@@ -436,7 +438,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 <div class="tip" id="tip"></div>
 <div class="status" id="status"></div>
 <div class="bgpop" id="bgpop" hidden>
-  <span class="lbl">Theme</span>
+  <span class="lbl">Appearance</span>
   <div class="seg" id="themeSeg">
     <button data-theme="system" aria-pressed="true" title="Follow the system setting">System</button>
     <button data-theme="light" aria-pressed="false">Light</button>
@@ -448,7 +450,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <label class="custom"><span>Custom</span><input type="color" id="bgCustom" value="#070a12" aria-label="Custom background colour"></label>
 </div>
 <div class="zoombar" role="group" aria-label="Zoom">
-  <button id="bgBtn" title="Background" aria-haspopup="true" aria-controls="bgpop"><i class="sw" id="bgSwatch"></i></button>
+  <button id="bgBtn" title="Appearance: theme and background" aria-label="Appearance settings" aria-haspopup="true" aria-controls="bgpop"><svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><i class="sw" id="bgSwatch"></i></button>
   <span class="sep"></span>
   <button id="zoomOut" title="Zoom out (Ctrl −)">−</button>
   <button id="zoomPct" title="Reset to 100% (Ctrl 0)">100%</button>
