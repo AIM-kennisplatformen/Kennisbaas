@@ -425,7 +425,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <dl>
         <dt>Focus</dt><dd>Click a nugget. Its relations light up in amber and the panel on the left shows its type, domain, description, wiki text and relations. Links in the wiki text and every relation are clickable; hover a relation to see it in the cloud.</dd>
         <dt>Connected domains</dt><dd>Chips under the title show which domains the nugget is connected to and how many relations go there, own domain first, plus how many relations cross into other domains. Click a chip to show only that domain, in the list and in the cloud; click again to clear. The list itself is grouped by domain, each row shows the kind of relation.</dd>
-        <dt>Neighbourhood view</dt><dd>Switch from Cloud to Neighbourhood, or press <kbd>L</kbd>: only the focus and its neighbours, focus in the centre, neighbours grouped by domain, arrows for direction, 1 or 2 hops. A small neighbourhood labels every nugget. Layout and domain controls do not apply here and say so.</dd>
+        <dt>Neighbourhood view</dt><dd>Switch from Cloud to Neighbourhood, or press <kbd>L</kbd>: only the focus and its neighbours, focus in the centre, neighbours grouped by domain, arrows for direction, 1 or 2 hops. Relations of the focus are amber, relations between the other nuggets keep their domain colour, all with arrowheads. A small neighbourhood labels every nugget. Layout and domain controls do not apply here and say so.</dd>
         <dt>Trail</dt><dd>The bar at the bottom is one scrollable line with the last 25 nuggets you visited, the current one in amber. Click one to jump back, or use ← → in the panel or <kbd>Alt</kbd> + ← →. When there are more, a button <b>‹ n earlier</b> at the start opens the earlier steps, newest first. The trail keeps up to 100 steps.</dd>
         <dt>Close</dt><dd><kbd>Esc</kbd>, the × in the panel, or double-click empty space.</dd>
       </dl>
@@ -798,9 +798,11 @@ function draw(){
   const batches=new Map(); const arrows=[];
   for(const l of vLinks){
     const a=l.source,b=l.target;
-    const on=typeOk(a)&&typeOk(b)&&(!S.domFilter||!hasFocus||[a,b].every(v=>v.id===S.focus||v.super||v.d===S.domFilter))&&(hasSel&&!hasFocus?(S.sel.has(a.id)&&S.sel.has(b.id)):hasFocus?(a.id===S.focus||b.id===S.focus||(l.dir&&(S.hover===a.id||S.hover===b.id))):(!hasQuery||(emph(a)&&emph(b))));
+    const local=S.scope==='local'&&hasFocus;
+    const isFocusEdge=hasFocus&&(a.id===S.focus||b.id===S.focus);
+    const on=typeOk(a)&&typeOk(b)&&(!S.domFilter||!hasFocus||[a,b].every(v=>v.id===S.focus||v.super||v.d===S.domFilter))&&(hasSel&&!hasFocus?(S.sel.has(a.id)&&S.sel.has(b.id)):local?true:hasFocus?(isFocusEdge||(l.dir&&(S.hover===a.id||S.hover===b.id))):(!hasQuery||(emph(a)&&emph(b))));
     const c=colorOf[a.d];
-    const style=on?(hasFocus?T.focusEdge:hasSel?hexA(c,.7):hexA(c,T.edgeAlpha)):T.dimEdge;
+    const style=on?(local?(isFocusEdge?T.focusEdge:hexA(c,.6)):hasFocus?T.focusEdge:hasSel?hexA(c,.7):hexA(c,T.edgeAlpha)):T.dimEdge;
     const toFocusSuper=hasFocus&&(a.super||b.super)&&(a.id===S.focus||b.id===S.focus);
     const lw=(on?(toFocusSuper?1+Math.log2(l.w+1)*.6:a.super||b.super?.4+Math.log2(l.w+1)*.28:1.1):.5)/Math.sqrt(transform.k);
     const key=style+'|'+lw.toFixed(2);
