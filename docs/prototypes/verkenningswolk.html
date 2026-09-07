@@ -212,7 +212,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .trailpop button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trailpop button .n{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);flex:none}
 .trail .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin-right:8px}
-.trail .row button{flex:none;pointer-events:auto;background:none;border:0;padding:3px 8px;border-radius:5px;color:var(--text-2);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trail .row button{flex:none;pointer-events:auto;background:none;border:0;padding:3px 7px;border-radius:5px;color:var(--text-2);max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trail button:hover{background:var(--ink-3);color:var(--text)}
 .trail button.cur{color:var(--amber)}
 .trail button.cur~button{color:var(--text-3)}
@@ -1188,7 +1188,7 @@ function renderTrail(){
   if(!S.trail.length){t.innerHTML='';return;}
   const SHOW=25, start=Math.max(0,S.trail.length-SHOW), older=start;
   t.innerHTML='<span class="lbl">Trail</span>'+(older?`<button class="older" id="trailOlder" title="Show the ${older} earlier steps">‹ ${older} earlier</button>`:'')+'<div class="row" id="trailRow">'+
-    S.trail.slice(start).map((id,k)=>{const i=start+k;return `${k?'<span class="sep">›</span>':''}<button data-i="${i}" class="${i===S.trailIdx?'cur':''}" title="${esc(byId.get(id).n)}">${esc(trunc(byId.get(id).n,30))}</button>`;}).join('')+'</div>';
+    S.trail.slice(start).map((id,k)=>{const i=start+k;return `${k?'<span class="sep">›</span>':''}<button data-i="${i}" class="${i===S.trailIdx?'cur':''}" title="${esc(byId.get(id).n)}">${esc(trunc(byId.get(id).n,26))}</button>`;}).join('')+'</div>';
   // builds left to right; only scroll when the current step is out of view
   const row=document.getElementById('trailRow'), cur=t.querySelector('.cur');
   if(row&&cur){const cl=cur.offsetLeft, cr=cl+cur.offsetWidth;if(cr>row.scrollLeft+row.clientWidth) row.scrollLeft=cr-row.clientWidth+8; else if(cl<row.scrollLeft) row.scrollLeft=cl-8;}
