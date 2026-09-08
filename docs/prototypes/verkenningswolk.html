@@ -549,7 +549,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>8 · Appearance</h3>
       <dl>
         <dt>Theme and background</dt><dd>The gear in the zoom bar: System / Light / Dark, a plain ground colour per theme or a custom one, and the hexagon grid (off by default). Remembered in this browser, as is the folded state of the control panel.</dd>
-        <dt>Full screen</dt><dd>The last button in the zoom bar, or <kbd>F</kbd>.</dd>
+        <dt>Full screen</dt><dd>The last button in the zoom bar, or <kbd>F</kbd>. The cloud refits itself when you enter or leave full screen.</dd>
       </dl>
     </section>
     <section>
@@ -1133,7 +1133,7 @@ document.getElementById('tabRight').onclick=()=>togglePanel('right');
 try{const sv=JSON.parse(localStorage.getItem('kc-panels')||'null');if(sv){PAN.right=!!sv.right;}}catch(e){}
 function toggleFullscreen(){const el=document.documentElement;if(!document.fullscreenElement){(el.requestFullscreen||el.webkitRequestFullscreen||function(){}).call(el);}else{(document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document);}}
 document.getElementById('fullBtn').onclick=toggleFullscreen;
-document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;const b=document.getElementById('fullBtn');b.setAttribute('aria-pressed',on);b.title=(on?'Exit full screen':'Full screen')+' (F)';});
+document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;const b=document.getElementById('fullBtn');b.setAttribute('aria-pressed',on);b.title=(on?'Exit full screen':'Full screen')+' (F)';setTimeout(fitView,350);}); // refit once the window has resized
 function setTool(t){S.tool=t;document.getElementById('toolSelect').setAttribute('aria-pressed',t==='select');document.getElementById('toolHand').setAttribute('aria-pressed',t==='hand');canvas.classList.toggle('select',t==='select');}
 document.getElementById('toolSelect').onclick=()=>setTool('select');document.getElementById('toolHand').onclick=()=>setTool('hand');
 function updateZoomPct(){document.getElementById('zoomPct').textContent=Math.round(transform.k*100)+'%';}
