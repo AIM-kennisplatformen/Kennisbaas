@@ -128,6 +128,8 @@ check('trail back returns to previous nugget', (await page.evaluate(() => S.focu
 await page.evaluate(() => focusNode('AI_P1i'));
 await wait(page, 900);
 const chips = await page.locator('#dDoms [data-dom]').count();
+const dgRow = await page.textContent('.legend .row[data-d="Data Governance"] .n');
+check('domain row shows relations of the focus over the total', /^2\/69$/.test(dgRow.trim()), dgRow.trim());
 check('connected-domain chips shown', chips >= 2, `${chips} chips`);
 check('cross-domain summary shown', /of \d+ relations cross/.test(await page.textContent('#dDoms .sum')));
 const allRows = await page.locator('#dRels [data-go]').count();
