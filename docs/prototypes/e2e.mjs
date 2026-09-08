@@ -66,6 +66,19 @@ check('home view expands only that domain', await page.evaluate(() => S.expanded
 check('home view uses P<->S layout', (await page.getAttribute('#layoutSeg [aria-pressed=true]', 'data-layout')) === 'bipartite');
 check('home view has no focus', await page.evaluate(() => !S.focus));
 
+// 4b. domain rows: chevron/name expand, eye hides (user request)
+await page.click('#viewsBtn'); await page.click('[data-view="overview"]'); await wait(page, 800);
+await page.click('.legend .row[data-d="DataOps"] .name'); await wait(page, 800);
+check('clicking a domain name expands it', await page.evaluate(() => S.expanded.has('DataOps')));
+check('open row shows turned chevron', (await page.getAttribute('.legend .row[data-d="DataOps"] .chev', 'aria-expanded')) === 'true');
+await page.hover('.legend .row[data-d="Data Spaces"]'); await page.click('.legend .row[data-d="Data Spaces"] .eye'); await wait(page, 600);
+check('eye hides a domain', await page.evaluate(() => S.hidden.has('Data Spaces') && !vNodes.some(v => v.d === 'Data Spaces')));
+check('show-all link appears', (await page.locator('#showAll').count()) === 1);
+await page.click('#showAll'); await wait(page, 600);
+check('show all restores hidden domains', await page.evaluate(() => S.hidden.size === 0));
+await page.click('.legend .row[data-d="DataOps"] .chev'); await wait(page, 600);
+check('chevron collapses again', await page.evaluate(() => !S.expanded.has('DataOps')));
+
 // 5. search -> result -> neighbourhood
 await page.click('[data-role=onderzoeker]');
 await wait(page, 500);
