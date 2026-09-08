@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // End-to-end smoke test for the DEMAND Knowledge Cloud prototype.
-// Run from the repo root:  node docs/prototypes/e2e.mjs
+// Run from the repo root:  node knowledge-cloud/e2e.mjs
 // Uses the Playwright install of my-react-flow-app; no server needed (file:// URL).
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '..', '..');
+const root = path.resolve(here, '..');
 const require = createRequire(path.join(root, 'my-react-flow-app', 'package.json'));
 const { chromium } = require('playwright');
-const url = 'file://' + path.join(here, 'verkenningswolk.html');
+const url = 'file://' + path.join(root, 'my-react-flow-app', 'public', 'cloud.html');
 
 let failures = 0;
 const check = (name, ok, detail = '') => {

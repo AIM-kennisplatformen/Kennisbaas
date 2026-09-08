@@ -2,7 +2,7 @@
 
 Verkenningsview voor de DEMAND-kennisgraaf, naast de graph+wiki-editor van Robert.
 Doel: domeinen laten zien hoe ze samenhangen, zodat ze federatief kunnen samenwerken.
-Bron: `docs/prototypes/verkenningswolk.template.html` · bouwen: `python3 docs/prototypes/build.py` · testen: `node docs/prototypes/e2e.mjs`
+Bron: `knowledge-cloud/cloud.template.html` · bouwen: `python3 knowledge-cloud/build.py` (schrijft `my-react-flow-app/public/cloud.html`, live op `/cloud.html`) · testen: `node knowledge-cloud/e2e.mjs`
 Live: https://claude.ai/code/artifact/148770d6-f86b-4419-bfac-59ebf51480c0 · Branch: `feature/knowledge-cloud-prototype`
 Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 

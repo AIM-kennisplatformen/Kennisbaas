@@ -8,7 +8,7 @@
 
 ## Description
 
-The exploration view (`docs/prototypes/verkenningswolk.html`) is a read-only visualisation next to the graph and wiki editor. Its purpose is federated collaboration between domains: the graph is only useful for that if cross-domain relations are visible without reading every relation one by one.
+The exploration view (`knowledge-cloud/`, served as `/cloud.html`) is a read-only visualisation next to the graph and wiki editor. Its purpose is federated collaboration between domains: the graph is only useful for that if cross-domain relations are visible without reading every relation one by one.
 
 When a nugget is in focus, the detail panel shows a **connected domains** strip under the title:
 
