@@ -482,6 +482,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Open a domain</dt><dd>Click its hexagon, or its name or chevron in the panel. It opens in place and the view zooms to it; open domains are shown bold with the chevron turned down. Click again to collapse.</dd>
         <dt>Numbers on the domain rows</dt><dd>At rest: the number of nuggets in the domain. While something narrows the view the amber number tells you what matters now, with the total muted behind it: relations of the focused nugget per domain, selected nuggets per domain, search matches per domain, or problems / solutions per domain. Hover the number for the meaning.</dd>
         <dt>Hide a domain</dt><dd>Hover a row in the panel and click the eye at its end. The domain leaves the cloud, its row dims and the eye gets a slash; click the eye again to show it. A "Show all" link appears under the list while anything is hidden. <kbd>Shift</kbd> + click a name does the same.</dd>
+        <dt>Only one domain</dt><dd><kbd>Alt</kbd> + click the eye (Option on a Mac) shows only that domain and hides the other seven; <kbd>Alt</kbd> + click the same eye again, or "Show all", brings everything back. The same convention as layer panels in design tools.</dd>
         <dt>Views menu</dt><dd>Next to the modes, opens on hover or click. Whole community: the overview (all domains collapsed, Cross-cutting in the middle, the other domains ordered around the ring so that domains sharing the most relations sit next to each other), everything as clusters, or everything as problems ↔ solutions. Domain home: one per domain, only that domain open in the Problems ↔ Solutions layout at its place on the ring, nothing in focus, zoomed to fit.</dd>
         <dt>Modes</dt><dd>The Mode switch under the logo has three positions and one is always active. Each is a preset for layout, what is expanded and where you start. <b>Find</b>: everything collapsed, search first, a result opens in its neighbourhood. <b>Browse</b>: every domain open in problems ↔ solutions, fitted on screen. <b>Follow</b>: distance rings around your focus, step along the trail. Hover a mode for the details; you can change any setting afterwards.</dd>
       </dl>
@@ -1377,13 +1378,23 @@ function renderLegend(){
       <button class="chev" data-toggle="${esc(d.name)}" title="${open?'Collapse':'Expand'} ${esc(d.name)}" aria-expanded="${open}" ${hid?'disabled':''}><svg viewBox="0 0 10 10"><path d="M3 1.5 6.5 5 3 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="name" data-toggle="${esc(d.name)}" title="${hid?'Hidden':open?'Click to collapse':'Click to expand'}" ${hid?'disabled':''}><i style="color:${colorOf[d.name]};background:${colorOf[d.name]}"></i><span>${esc(d.name)}</span></button>
       <span class="n" title="${numTitle}">${num}</span>
-      <button class="eye" data-eye="${esc(d.name)}" title="${hid?'Show':'Hide'} ${esc(d.name)}" aria-pressed="${hid}"><svg viewBox="0 0 16 16"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path class="slash" d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+      <button class="eye" data-eye="${esc(d.name)}" title="${hid?'Show':'Hide'} ${esc(d.name)} · Alt+click: only this domain" aria-pressed="${hid}"><svg viewBox="0 0 16 16"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path class="slash" d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
     </div>`;}).join('')+(S.hidden.size?`<button class="showall" id="showAll">Show all ${S.hidden.size} hidden</button>`:'');
   syncControls();
 }
 function toggleHidden(n){if(S.hidden.has(n))S.hidden.delete(n);else{S.hidden.add(n);if(S.focus&&byId.get(S.focus).d===n)clearFocus();}build();renderLegend();updateStatus();}
 document.getElementById('legend').addEventListener('click',e=>{
-  const eye=e.target.closest('[data-eye]'); if(eye){toggleHidden(eye.dataset.eye);return;}
+  const eye=e.target.closest('[data-eye]');
+  if(eye){
+    if(e.altKey){ // solo: only this domain, or back to all when it is already the only one
+      const d=eye.dataset.eye, others=DOMAINS.map(x=>x.name).filter(x=>x!==d);
+      const soloed=!S.hidden.has(d)&&others.every(x=>S.hidden.has(x));
+      S.hidden.clear(); if(!soloed) for(const x of others) S.hidden.add(x);
+      if(S.focus&&S.hidden.has(byId.get(S.focus).d)) clearFocus();
+      build();renderLegend();updateStatus();return;
+    }
+    toggleHidden(eye.dataset.eye);return;
+  }
   const all=e.target.closest('#showAll'); if(all){S.hidden.clear();build();renderLegend();updateStatus();return;}
   const t=e.target.closest('[data-toggle]'); if(!t||t.disabled)return;
   if(e.shiftKey){toggleHidden(t.dataset.toggle);return;}

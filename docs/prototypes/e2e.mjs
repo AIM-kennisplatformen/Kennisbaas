@@ -73,6 +73,11 @@ check('clicking a domain name expands it', await page.evaluate(() => S.expanded.
 check('open row shows turned chevron', (await page.getAttribute('.legend .row[data-d="DataOps"] .chev', 'aria-expanded')) === 'true');
 await page.hover('.legend .row[data-d="Data Spaces"]'); await page.click('.legend .row[data-d="Data Spaces"] .eye'); await wait(page, 600);
 check('eye hides a domain', await page.evaluate(() => S.hidden.has('Data Spaces') && !vNodes.some(v => v.d === 'Data Spaces')));
+await page.hover('.legend .row[data-d="DataOps"]'); await page.keyboard.down('Alt'); await page.click('.legend .row[data-d="DataOps"] .eye'); await page.keyboard.up('Alt'); await wait(page, 600);
+check('alt-click on the eye shows only that domain', await page.evaluate(() => S.hidden.size === 7 && !S.hidden.has('DataOps')));
+await page.hover('.legend .row[data-d="DataOps"]'); await page.keyboard.down('Alt'); await page.click('.legend .row[data-d="DataOps"] .eye'); await page.keyboard.up('Alt'); await wait(page, 600);
+check('alt-click again brings all domains back', await page.evaluate(() => S.hidden.size === 0));
+await page.hover('.legend .row[data-d="Data Spaces"]'); await page.click('.legend .row[data-d="Data Spaces"] .eye'); await wait(page, 600);
 check('show-all link appears', (await page.locator('#showAll').count()) === 1);
 await page.click('#showAll'); await wait(page, 600);
 check('show all restores hidden domains', await page.evaluate(() => S.hidden.size === 0));
