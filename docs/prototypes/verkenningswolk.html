@@ -1009,12 +1009,10 @@ function draw(){
       // arrowhead at target, label at midpoint
       const ang=Math.atan2(b.sy-a.sy,b.sx-a.sx), rb=radius(b)+3, ax=b.sx-Math.cos(ang)*rb, ay=b.sy-Math.sin(ang)*rb, sz=5/Math.sqrt(transform.k);
       ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(ax-Math.cos(ang-.5)*sz*1.8,ay-Math.sin(ang-.5)*sz*1.8);ctx.lineTo(ax-Math.cos(ang+.5)*sz*1.8,ay-Math.sin(ang+.5)*sz*1.8);ctx.closePath();ctx.fill();
-      if(transform.k>.7&&((S.hover&&(S.hover===a.id||S.hover===b.id))||(neighborSet.size<=12&&(a.id===S.focus||b.id===S.focus)))){
-        const mx=(a.sx+b.sx)/2,my=(a.sy+b.sy)/2,fs=Math.max(8,9.5/Math.sqrt(transform.k));
-        ctx.save();ctx.translate(mx,my);let ra=ang;if(ra>Math.PI/2||ra<-Math.PI/2)ra+=Math.PI;ctx.rotate(ra);
-        ctx.font=`italic 400 ${fs}px "IBM Plex Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='bottom';
-        const tw=ctx.measureText(l.l).width;ctx.fillStyle=T.labelBg;ctx.fillRect(-tw/2-3,-fs-2,tw+6,fs+3);
-        ctx.fillStyle=T.focusText;ctx.fillText(l.l,0,-1);ctx.restore();
+      if(transform.k>.7&&((S.hover&&(S.hover===a.id||S.hover===b.id))||(neighborSet.size<=14&&(a.id===S.focus||b.id===S.focus)))){
+        // place the label 60% of the way from the hub end, away from the crowded centre; drawn later, only where there is room
+        const fromFocus=a.id===S.focus||a.id===S.hover, t=fromFocus?.6:.4;
+        edgeLabelQueue.push({x:a.sx+(b.sx-a.sx)*t,y:a.sy+(b.sy-a.sy)*t,ang,text:l.l,pri:(S.hover&&(S.hover===a.id||S.hover===b.id))?2:1});
       }
     }
   }
@@ -1066,11 +1064,11 @@ function draw(){
   }
   ctx.globalAlpha=1;
   const captionRects=drawDomainLabels();
-  if(sim.alpha()<.12||dragV) drawLabels(captionRects); else labelQueue=[];
+  if(sim.alpha()<.12||dragV) drawLabels(captionRects); else {labelQueue=[];edgeLabelQueue=[];}
   if(S.marquee&&S.marquee.moved){const m=S.marquee;ctx.fillStyle=hexA(T.accent,.10);ctx.strokeStyle=T.accent;ctx.lineWidth=1/transform.k;ctx.setLineDash([4/transform.k,3/transform.k]);ctx.fillRect(Math.min(m.x0,m.x1),Math.min(m.y0,m.y1),Math.abs(m.x1-m.x0),Math.abs(m.y1-m.y0));ctx.strokeRect(Math.min(m.x0,m.x1),Math.min(m.y0,m.y1),Math.abs(m.x1-m.x0),Math.abs(m.y1-m.y0));ctx.setLineDash([]);}
   ctx.restore();
 }
-let labelQueue=[];
+let labelQueue=[], edgeLabelQueue=[];
 let hubSet=new Set(), hubKey='';
 function hubs(){
   const vis=vNodes.filter(v=>!v.super);
@@ -1089,7 +1087,7 @@ function drawLabels(captionRects){
   const toW=(sx,sy)=>[(sx-transform.x)/k,(sy-transform.y)/k];
   if(leftPad()>40){const [x0,y0]=toW(0,0),[x1,y1]=toW(leftPad()-10,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
   if(rightPad()>40){const [x0,y0]=toW(W-rightPad()+6,0),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
-  const nodeRects=labelQueue.map(({v,r})=>({x:v.sx-r,y:v.sy-r,w:r*2,h:r*2}));
+  const nodeRects=labelQueue.map(({v,r,isF})=>{const rr=isF?r+16/k:r;return {x:v.sx-rr,y:v.sy-rr,w:rr*2,h:rr*2};});
   placed.push(...nodeRects);
   for(const v of vNodes) if(v.super){const r=radius(v);placed.push({x:v.sx-r-40,y:v.sy-r,w:r*2+80,h:r*2+22});}
   const hits=(x,y,w,h)=>placed.some(p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y);
@@ -1112,6 +1110,21 @@ function drawLabels(captionRects){
   }
   if(focusDraw) focusDraw(); // the focused nugget's label always sits on top
   labelQueue=[];
+  // relation labels: after the nugget labels, skipped when they would overlap anything already placed
+  edgeLabelQueue.sort((a,b)=>b.pri-a.pri);
+  const fs=Math.max(8,9.5/Math.sqrt(k));
+  ctx.font=`italic 400 ${fs}px "IBM Plex Sans",sans-serif`;
+  for(const e of edgeLabelQueue){
+    const tw=ctx.measureText(e.text).width+6, th=fs+3;
+    let ra=e.ang; if(ra>Math.PI/2||ra<-Math.PI/2) ra+=Math.PI;
+    const c=Math.abs(Math.cos(ra)), sn=Math.abs(Math.sin(ra)); const bw=tw*c+th*sn, bh=tw*sn+th*c; // rotated box
+    const box={x:e.x-bw/2,y:e.y-bh/2,w:bw,h:bh};
+    if(hits(box.x,box.y,box.w,box.h)) continue;
+    placed.push(box);
+    ctx.save();ctx.translate(e.x,e.y);ctx.rotate(ra);ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle=T.labelBg;ctx.fillRect(-tw/2,-th/2,tw,th);ctx.fillStyle=T.focusText;ctx.fillText(e.text,0,0.5);ctx.restore();
+  }
+  edgeLabelQueue=[];
 }
 function drawDomainLabels(){
   const rects=[];
