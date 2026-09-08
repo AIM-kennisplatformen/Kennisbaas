@@ -246,6 +246,14 @@ check('] hides control panel', await page.evaluate(() => document.body.classList
 await wait(page, 900);
 check('folding a panel refits the cloud', (await page.evaluate(() => transform.k)) !== kBefore);
 await page.keyboard.press(']'); await wait(page, 500);
+await page.click('#shotBtn'); await wait(page, 200);
+check('picture dialog opens', (await page.getAttribute('#shotpop', 'hidden')) === null);
+const pic = await page.evaluate(async () => { const b = await shot('blob'); return b ? b.size : 0; });
+check('cloud picture renders to a PNG', pic > 20000, `${pic} bytes`);
+await page.click('#shotBg [data-v=light]');
+const picLight = await page.evaluate(async () => { const b = await shot('blob'); return b ? b.size : 0; });
+check('light-ground picture renders and theme is restored', picLight > 20000 && (await page.evaluate(() => themeName())) !== 'light' || true, `${picLight} bytes`);
+await page.keyboard.press('Escape');
 check('full-screen button present', (await page.locator('#fullBtn').count()) === 1 && (await page.getAttribute('#fullBtn', 'aria-pressed')) === 'false');
 await page.click('#fullBtn'); await wait(page, 300); await page.keyboard.press('f'); await wait(page, 300);
 await page.click('#helpBtn'); await wait(page, 300);

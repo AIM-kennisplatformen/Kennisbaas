@@ -322,6 +322,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .zoombar #toolSelect svg,.zoombar #toolHand svg,.zoombar #fullBtn svg{width:15px;height:15px;transition:transform .2s}
 #toolHand:hover svg{transform:translateY(-1px) rotate(-8deg)}
 #toolSelect:hover svg{transform:translate(-1px,-1px)}
+#shotBtn svg{width:15px;height:15px}
 #fullBtn .c{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
 #fullBtn:hover .fs-on .tl{transform:translate(-1.2px,-1.2px)}#fullBtn:hover .fs-on .tr{transform:translate(1.2px,-1.2px)}#fullBtn:hover .fs-on .br{transform:translate(1.2px,1.2px)}#fullBtn:hover .fs-on .bl{transform:translate(-1.2px,1.2px)}
 #fullBtn:hover .fs-off .tl{transform:translate(1.2px,1.2px)}#fullBtn:hover .fs-off .tr{transform:translate(-1.2px,1.2px)}#fullBtn:hover .fs-off .br{transform:translate(-1.2px,-1.2px)}#fullBtn:hover .fs-off .bl{transform:translate(1.2px,-1.2px)}
@@ -333,6 +334,21 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 #stage.select.pointer{cursor:pointer}
 .bgpop{position:fixed;right:18px;bottom:58px;z-index:4;width:200px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .bgpop[hidden]{display:none}
+.shotpop{position:fixed;right:18px;bottom:58px;z-index:4;width:290px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+.shotpop[hidden]{display:none}
+.shotpop .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
+.shotpop .opt{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:8px}
+.shotpop .k{font-size:11px;color:var(--text-2)}
+.shotpop .seg button{font-size:11px;padding:4px 0}
+.shotpop .actions{display:flex;gap:6px;margin-top:2px}
+.shotpop .actions button{flex:1;background:transparent;border:1px solid var(--line);border-radius:6px;padding:7px 0;font-size:12px;color:var(--text-2)}
+.shotpop .actions button:hover{border-color:var(--line-2);color:var(--text)}
+.shotpop .actions .primary{background:var(--amber);border-color:var(--amber);color:var(--ink);font-weight:600}
+.shotpop .actions button:disabled{opacity:.5;cursor:wait}
+.shotpop .note{font-size:10.5px;color:var(--text-3);line-height:1.4}
+.shotpop .note.err{color:#e0402a}
+#shotBtn .lens{transition:transform .2s;transform-origin:12px 13px}
+#shotBtn:hover .lens{transform:scale(1.2)}
 .bgpop .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
 .swatches{display:flex;gap:6px}
 .swatches button{width:24px;height:24px;border-radius:50%;border:2px solid var(--line-2);padding:0;background:var(--c)}
@@ -549,6 +565,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>8 · Appearance</h3>
       <dl>
         <dt>Theme and background</dt><dd>The gear in the zoom bar: System / Light / Dark, a plain ground colour per theme or a custom one, and the hexagon grid (off by default). Remembered in this browser, as is the folded state of the control panel.</dd>
+        <dt>Picture of this view</dt><dd>The camera in the zoom bar. Choose what: the cloud alone (with the DEMAND mark, the status line, a legend of the visible domains and the date), the cloud with the open detail panel, or the whole screen. Choose the ground: as shown, light, or none. Then Download PNG or Copy to paste it straight into Slack, Miro or a slide. Always 2× resolution. Copying works in Chrome, Edge and recent Safari; in a sandboxed embed downloads may be blocked.</dd>
         <dt>Full screen</dt><dd>The last button in the zoom bar, or <kbd>F</kbd>. The cloud refits itself when you enter or leave full screen.</dd>
       </dl>
     </section>
@@ -576,6 +593,26 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   </div>
 </div>
 <div class="tip" id="tip"></div>
+<div class="shotpop" id="shotpop" role="dialog" aria-label="Picture of this view" hidden>
+  <span class="lbl">Picture of this view</span>
+  <div class="opt"><span class="k">What</span>
+    <div class="seg" id="shotWhat">
+      <button data-v="cloud" aria-pressed="true" title="The cloud as you see it, with title, legend and date">Cloud</button>
+      <button data-v="detail" aria-pressed="false" title="Cloud plus the open detail panel">+ Panel</button>
+      <button data-v="screen" aria-pressed="false" title="Everything on screen">Screen</button>
+    </div></div>
+  <div class="opt"><span class="k">Ground</span>
+    <div class="seg" id="shotBg">
+      <button data-v="screen" aria-pressed="true" title="Current theme and background">As shown</button>
+      <button data-v="light" aria-pressed="false" title="White ground, light palette">Light</button>
+      <button data-v="transparent" aria-pressed="false" title="No background">None</button>
+    </div></div>
+  <div class="actions">
+    <button class="primary" id="shotDownload">Download PNG</button>
+    <button id="shotCopy">Copy</button>
+  </div>
+  <span class="note" id="shotNote">2× resolution · DEMAND mark, legend and date included on the Cloud picture</span>
+</div>
 <div class="bgpop" id="bgpop" hidden>
   <span class="lbl">Appearance</span>
   <div class="seg" id="themeSeg">
@@ -599,6 +636,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <button id="zoomIn" title="Zoom in (Ctrl +)">+</button>
   <span class="sep"></span>
   <button id="zoomFit" title="Fit everything on screen (Shift 1)">Fit</button>
+  <button id="shotBtn" title="Picture of this view (download or copy)" aria-label="Picture of this view" aria-haspopup="dialog" aria-controls="shotpop"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle class="lens" cx="12" cy="13" r="3.5"/></svg></button>
   <span class="sep"></span>
   <button id="fullBtn" title="Full screen (F)" aria-label="Toggle full screen" aria-pressed="false"><svg class="fs-on" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path class="c tl" d="M2 6V2h4"/><path class="c tr" d="M10 2h4v4"/><path class="c br" d="M14 10v4h-4"/><path class="c bl" d="M6 14H2v-4"/></svg><svg class="fs-off" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path class="c tl" d="M6 2v3a1 1 0 0 1-1 1H2"/><path class="c tr" d="M10 2v3a1 1 0 0 0 1 1h3"/><path class="c bl" d="M2 10h3a1 1 0 0 1 1 1v3"/><path class="c br" d="M14 10h-3a1 1 0 0 0-1 1v3"/></svg></button>
 </div>
@@ -640,7 +678,7 @@ const S = {
 
 // ---------- canvas ----------
 const canvas = document.getElementById('stage');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d');
 const ground = document.getElementById('ground');
 const gctx = ground.getContext('2d');
 let W=0,H=0,DPR=1, transform=d3.zoomIdentity, spinAngle=0;
@@ -1131,6 +1169,84 @@ function togglePanel(side){PAN[side]=!PAN[side];syncPanels();setTimeout(fitView,
 document.getElementById('tabLeft').onclick=()=>togglePanel('left');
 document.getElementById('tabRight').onclick=()=>togglePanel('right');
 try{const sv=JSON.parse(localStorage.getItem('kc-panels')||'null');if(sv){PAN.right=!!sv.right;}}catch(e){}
+// ---------- picture of this view ----------
+const SHOT={what:'cloud',bg:'screen'};
+const shotpop=document.getElementById('shotpop');
+document.getElementById('shotBtn').onclick=()=>{shotpop.hidden=!shotpop.hidden;if(!shotpop.hidden){bgpop.hidden=true;setNote();}};
+document.getElementById('shotWhat').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;SHOT.what=b.dataset.v;document.querySelectorAll('#shotWhat button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===SHOT.what));setNote();});
+document.getElementById('shotBg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;SHOT.bg=b.dataset.v;document.querySelectorAll('#shotBg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===SHOT.bg));setNote();});
+addEventListener('mousedown',e=>{if(!shotpop.hidden&&!e.target.closest('#shotpop,#shotBtn'))shotpop.hidden=true;});
+function setNote(msg,err){const n=document.getElementById('shotNote');n.classList.toggle('err',!!err);n.textContent=msg||(SHOT.what==='cloud'?'2× resolution · DEMAND mark, legend and date included':'2× resolution · captured as shown on screen');}
+function drawMark(c,x,y,size){ // the DEMAND mark, in canvas paths (three hexagons, amber links, red end)
+  const u=size/100; c.save();c.translate(x,y);c.scale(u,u);c.lineJoin='round';c.lineCap='round';
+  const hex=(cx,cy)=>{c.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;c.lineTo(cx+18*Math.cos(a),cy+18*Math.sin(a));}c.closePath();};
+  c.strokeStyle=T===THEMES.light?'#1f2937':'#dfe5f2';c.lineWidth=3;for(const [cx,cy] of [[27,26],[60,48],[27,74]]){hex(cx,cy);c.stroke();}
+  const g=c.createLinearGradient(0,0,100,0);g.addColorStop(0,'#f7c53a');g.addColorStop(1,'#f08a2e');c.strokeStyle=g;c.lineWidth=3.2;
+  c.beginPath();c.moveTo(27,26);c.lineTo(47,26);c.lineTo(47,48);c.moveTo(60,48);c.lineTo(92,48);c.moveTo(27,74);c.lineTo(47,74);c.lineTo(47,48);c.stroke();
+  for(const [cx,cy,col] of [[27,26,'#f7c53a'],[60,48,'#f3a838'],[27,74,'#f7c53a'],[93,48,'#e0402a']]){c.beginPath();c.arc(cx,cy,3.6,0,7);c.fillStyle=curBg();c.fill();c.strokeStyle=col;c.lineWidth=3;c.stroke();}
+  c.restore();
+}
+async function renderCloudPicture(bg){
+  const scale=2, out=document.createElement('canvas'); out.width=W*scale; out.height=H*scale; const o=out.getContext('2d');
+  const prevTheme=S.theme, forceLight=bg==='light'&&themeName()!=='light';
+  if(forceLight){T=THEMES.light;Object.assign(colorOf,PALETTE_LIGHT);spriteCache.clear();}
+  try{
+    if(bg==='screen'){o.drawImage(ground,0,0,out.width,out.height);}
+    else if(bg==='light'){o.fillStyle='#f3f4f8';o.fillRect(0,0,out.width,out.height);}
+    // the graph on its own transparent layer, then composited
+    const layer=document.createElement('canvas'); layer.width=out.width; layer.height=out.height;
+    const saveCtx=ctx, saveDPR=DPR; ctx=layer.getContext('2d'); DPR=scale; draw(); ctx=saveCtx; DPR=saveDPR;
+    o.drawImage(layer,0,0);
+    // title, status, legend, date
+    o.save(); o.scale(scale,scale);
+    const ink=T.labelStrong, muted=T.labelText;
+    drawMark(o,22,18,44);
+    o.fillStyle=ink;o.font='900 24px Montserrat,sans-serif';o.textBaseline='alphabetic';o.fillText('DEMAND',76,50);
+    const wm=o.measureText('DEMAND').width;
+    o.fillStyle=muted;o.font='600 11px Montserrat,sans-serif';o.letterSpacing='0.22em';o.fillText('KNOWLEDGE CLOUD',76+wm+14,50);o.letterSpacing='0em';
+    o.font='500 11px "IBM Plex Mono",monospace';o.fillStyle=muted;o.fillText(document.getElementById('brandmeta').textContent,22,76);
+    // legend bottom-left: visible domains, then the shape key
+    const vis=DOMAINS.filter(d=>!S.hidden.has(d.name)); let y=H-22-vis.length*17-24;
+    o.font='500 11.5px "IBM Plex Sans",sans-serif';o.textBaseline='middle';
+    for(const d of vis){o.fillStyle=colorOf[d.name];o.beginPath();o.arc(30,y,4.5,0,7);o.fill();o.fillStyle=ink;o.fillText(d.name,42,y);y+=17;}
+    y+=6;o.fillStyle=ink;hexagon.call(null,0,0,0); // no-op guard
+    o.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;o.lineTo(30+5*Math.cos(a),y+5*Math.sin(a));}o.closePath();o.fill();o.fillStyle=muted;o.fillText('solution',42,y);
+    o.beginPath();o.arc(110,y,4,0,7);o.strokeStyle=ink;o.lineWidth=1.8;o.stroke();o.fillText('problem',122,y);
+    const date=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+    o.font='500 10.5px "IBM Plex Mono",monospace';o.textAlign='right';o.fillStyle=muted;o.fillText('DEMAND Knowledge Cloud · '+date,W-22,H-22);
+    o.restore();
+  } finally {
+    if(forceLight){T=THEMES[themeName()];Object.assign(colorOf,themeName()==='light'?PALETTE_LIGHT:PALETTE_DARK);spriteCache.clear();draw();}
+  }
+  return out;
+}
+let h2cLoading=null;
+function loadHtml2canvas(){if(window.html2canvas)return Promise.resolve();if(!h2cLoading){h2cLoading=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';sc.onload=res;sc.onerror=()=>rej(new Error('capture library did not load'));document.head.appendChild(sc);});}return h2cLoading;}
+async function renderDomPicture(what,bg){
+  await loadHtml2canvas();
+  const prevTheme=S.theme; if(bg==='light'&&themeName()!=='light') applyTheme('light');
+  const hideAlways=['#shotpop','.tip','.rolepop','.bgpop','.viewsmenu','#help','#trailpop'];
+  const hideForDetail=['.panel','.zoombar','.edgetab','.roles','.trail'];
+  const sel=hideAlways.concat(what==='detail'?hideForDetail:[]);
+  try{
+    return await html2canvas(document.body,{scale:2,useCORS:true,backgroundColor:bg==='transparent'?null:curBg(),ignoreElements:el=>sel.some(q=>el.matches&&el.matches(q))});
+  } finally { if(S.theme!==prevTheme) applyTheme(prevTheme); }
+}
+async function makePicture(){return SHOT.what==='cloud'?renderCloudPicture(SHOT.bg):renderDomPicture(SHOT.what,SHOT.bg);}
+const toBlob=c=>new Promise(res=>c.toBlob(res,'image/png'));
+async function shot(action){
+  const btns=[...document.querySelectorAll('#shotpop .actions button')]; btns.forEach(b=>b.disabled=true); setNote('Rendering…');
+  try{
+    const c=await makePicture(); const blob=await toBlob(c);
+    if(action==='blob') return blob;
+    const stamp=new Date().toISOString().slice(0,16).replace(/[-:T]/g,'').replace(/(\d{8})(\d{4})/,'$1-$2');
+    if(action==='download'){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`demand-knowledge-cloud-${stamp}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);setNote('Downloaded as '+a.download);}
+    else{ if(!navigator.clipboard||!window.ClipboardItem) throw new Error('Copying images needs Chrome, Edge or Safari 13.1+'); await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]); setNote('Copied. Paste it in Slack, Miro or a slide.'); }
+  }catch(e){setNote((e&&e.message)||'Could not make the picture',true);}
+  finally{btns.forEach(b=>b.disabled=false);}
+}
+document.getElementById('shotDownload').onclick=()=>shot('download');
+document.getElementById('shotCopy').onclick=()=>shot('copy');
 function toggleFullscreen(){const el=document.documentElement;if(!document.fullscreenElement){(el.requestFullscreen||el.webkitRequestFullscreen||function(){}).call(el);}else{(document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document);}}
 document.getElementById('fullBtn').onclick=toggleFullscreen;
 document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;const b=document.getElementById('fullBtn');b.setAttribute('aria-pressed',on);b.title=(on?'Exit full screen':'Full screen')+' (F)';setTimeout(fitView,350);}); // refit once the window has resized
@@ -1224,6 +1340,7 @@ addEventListener('keydown',e=>{
   if(e.key==='/'&&document.activeElement!==q){e.preventDefault();q.focus();q.select();}
   if(!help.hidden){if(e.key==='Escape')closeHelp();return;}
   if(!bgpop.hidden&&e.key==='Escape'){bgpop.hidden=true;return;}
+  if(!shotpop.hidden&&e.key==='Escape'){shotpop.hidden=true;return;}
   if(!viewsMenu.hidden&&e.key==='Escape'){closeViews();viewsBtn.focus();return;}
   if(e.key==='?'&&document.activeElement!==q){e.preventDefault();openHelp();return;}
   if(e.key==='Escape'){if(document.activeElement===q){q.blur();hideResults();}else if(S.sel.size){clearSelection();}else clearFocus();}
