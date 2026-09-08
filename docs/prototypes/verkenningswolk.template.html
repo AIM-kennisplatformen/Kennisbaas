@@ -334,6 +334,12 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 #stage.select.pointer{cursor:pointer}
 .bgpop{position:fixed;right:18px;bottom:58px;z-index:4;width:200px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .bgpop[hidden]{display:none}
+.preview{position:fixed;inset:0;z-index:21;background:rgba(4,6,12,.72);backdrop-filter:blur(6px);display:grid;place-items:center;padding:24px}
+.preview[hidden]{display:none}
+.preview-card{position:relative;max-width:min(1400px,100%);max-height:100%;background:var(--panel);border:1px solid var(--line-2);border-radius:12px;padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+.preview-card img{max-width:100%;max-height:calc(100vh - 140px);border-radius:6px;border:1px solid var(--line)}
+.preview-card p{margin:0;font-size:12px;color:var(--text-2);text-align:center}
+.preview-card .close{position:absolute;top:10px;right:10px;background:var(--panel);border:1px solid var(--line);border-radius:6px;width:28px;height:28px;color:var(--text-2);display:grid;place-items:center;z-index:1}
 .shotpop{position:fixed;right:18px;bottom:58px;z-index:4;width:290px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
 .shotpop[hidden]{display:none}
 .shotpop .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
@@ -565,7 +571,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>8 · Appearance</h3>
       <dl>
         <dt>Theme and background</dt><dd>The gear in the zoom bar: System / Light / Dark, a plain ground colour per theme or a custom one, and the hexagon grid (off by default). Remembered in this browser, as is the folded state of the control panel.</dd>
-        <dt>Picture of this view</dt><dd>The camera in the zoom bar. Choose what: the cloud alone (with the DEMAND mark, the status line, a legend of the visible domains and the date), the cloud with the open detail panel, or the whole screen. Choose the ground: as shown, light, or none. Then Download PNG or Copy to paste it straight into Slack, Miro or a slide. Always 2× resolution. Copying works in Chrome, Edge and recent Safari; in a sandboxed embed downloads may be blocked.</dd>
+        <dt>Picture of this view</dt><dd>The camera in the zoom bar. Choose what: the cloud alone (with the DEMAND mark, the status line, a legend of the visible domains and the date), the cloud with the open detail panel, or the whole screen. Choose the ground: as shown, light, or none. Then Download PNG, Copy to paste it straight into Slack, Miro or a slide, or Show to see it large and save it with a right-click or by dragging it out. Always 2× resolution. Copying works in Chrome, Edge and recent Safari; in a sandboxed embed Download opens the Show view instead.</dd>
         <dt>Full screen</dt><dd>The last button in the zoom bar, or <kbd>F</kbd>. The cloud refits itself when you enter or leave full screen.</dd>
       </dl>
     </section>
@@ -610,8 +616,16 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <div class="actions">
     <button class="primary" id="shotDownload">Download PNG</button>
     <button id="shotCopy">Copy</button>
+    <button id="shotShow" title="Show the picture large; right-click to save or drag it out">Show</button>
   </div>
   <span class="note" id="shotNote">2× resolution · DEMAND mark, legend and date included on the Cloud picture</span>
+</div>
+<div class="preview" id="preview" role="dialog" aria-label="Picture" hidden>
+  <div class="preview-card">
+    <button class="close" id="previewClose" aria-label="Close">×</button>
+    <img id="previewImg" alt="Picture of the knowledge cloud">
+    <p id="previewNote">Right-click the picture to save it, or drag it to your desktop, Slack or a slide.</p>
+  </div>
 </div>
 <div class="bgpop" id="bgpop" hidden>
   <span class="lbl">Appearance</span>
@@ -1240,11 +1254,17 @@ async function shot(action){
     const c=await makePicture(); const blob=await toBlob(c);
     if(action==='blob') return blob;
     const stamp=new Date().toISOString().slice(0,16).replace(/[-:T]/g,'').replace(/(\d{8})(\d{4})/,'$1-$2');
-    if(action==='download'){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`demand-knowledge-cloud-${stamp}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);setNote('Downloaded as '+a.download);}
+    const embedded=window.self!==window.top;
+    if(action==='show'||(action==='download'&&embedded)){showPreview(blob,`demand-knowledge-cloud-${stamp}.png`);setNote(embedded&&action==='download'?'Downloads are blocked in this embed: right-click the picture to save it.':'Right-click the picture to save it, or drag it out.');}
+    else if(action==='download'){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`demand-knowledge-cloud-${stamp}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);setNote('Downloaded as '+a.download);}
     else{ if(!navigator.clipboard||!window.ClipboardItem) throw new Error('Copying images needs Chrome, Edge or Safari 13.1+'); await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]); setNote('Copied. Paste it in Slack, Miro or a slide.'); }
   }catch(e){setNote((e&&e.message)||'Could not make the picture',true);}
   finally{btns.forEach(b=>b.disabled=false);}
 }
+function showPreview(blob,name){const img=document.getElementById('previewImg');if(img.src)URL.revokeObjectURL(img.src);img.src=URL.createObjectURL(blob);img.title=name;document.getElementById('preview').hidden=false;shotpop.hidden=true;}
+document.getElementById('previewClose').onclick=()=>{document.getElementById('preview').hidden=true;};
+document.getElementById('preview').addEventListener('click',e=>{if(e.target.id==='preview')document.getElementById('preview').hidden=true;});
+document.getElementById('shotShow').onclick=()=>shot('show');
 document.getElementById('shotDownload').onclick=()=>shot('download');
 document.getElementById('shotCopy').onclick=()=>shot('copy');
 function toggleFullscreen(){const el=document.documentElement;if(!document.fullscreenElement){(el.requestFullscreen||el.webkitRequestFullscreen||function(){}).call(el);}else{(document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document);}}
@@ -1341,6 +1361,7 @@ addEventListener('keydown',e=>{
   if(!help.hidden){if(e.key==='Escape')closeHelp();return;}
   if(!bgpop.hidden&&e.key==='Escape'){bgpop.hidden=true;return;}
   if(!shotpop.hidden&&e.key==='Escape'){shotpop.hidden=true;return;}
+  if(!document.getElementById('preview').hidden&&e.key==='Escape'){document.getElementById('preview').hidden=true;return;}
   if(!viewsMenu.hidden&&e.key==='Escape'){closeViews();viewsBtn.focus();return;}
   if(e.key==='?'&&document.activeElement!==q){e.preventDefault();openHelp();return;}
   if(e.key==='Escape'){if(document.activeElement===q){q.blur();hideResults();}else if(S.sel.size){clearSelection();}else clearFocus();}
