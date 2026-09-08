@@ -248,8 +248,12 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 @media (prefers-reduced-motion:reduce){.panel,.drawer,.edgetab,.edgetab svg{transition:none}}
 
 /* trail */
-.trail{position:fixed;left:22px;bottom:18px;right:310px;display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-3);pointer-events:none;height:28px}
+.trail{position:fixed;left:22px;bottom:16px;width:min(50vw,calc(100vw - 380px));display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-3);pointer-events:none;height:30px}
 .trail .row{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;white-space:nowrap;pointer-events:auto;scrollbar-width:thin;padding:0 6px 2px 0}
+.trail .scrollbtn{pointer-events:auto;flex:none;width:22px;height:22px;display:grid;place-items:center;background:var(--panel-2);border:1px solid var(--line);border-radius:50%;color:var(--text-2);padding:0}
+.trail .scrollbtn:hover{border-color:var(--line-2);color:var(--text)}
+.trail .scrollbtn[hidden]{display:none}
+.trail .scrollbtn svg{width:11px;height:11px}
 .trail .older{pointer-events:auto;flex:none;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:3px 8px;font-size:11px;color:var(--text-2)}
 .trail .older:hover{border-color:var(--line-2);color:var(--text)}
 .trailpop{position:fixed;left:22px;bottom:52px;z-index:5;width:340px;max-height:50vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px}
@@ -261,10 +265,13 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .trailpop button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trailpop button .n{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);flex:none}
 .trail .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin-right:8px}
-.trail .row button{flex:none;pointer-events:auto;background:none;border:0;padding:3px 7px;border-radius:5px;color:var(--text-2);max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trail .row button{flex:none;pointer-events:auto;background:var(--panel-2);border:1px solid var(--line);padding:3px 9px;border-radius:999px;color:var(--text-2);max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:border-color .15s,color .15s}
+.trail .row button:hover{border-color:var(--line-2);color:var(--text)}
+.trail .row .sep{display:inline-flex;align-items:center;color:var(--text-3);flex:none}
+.trail .row .sep svg{width:12px;height:12px}
+.trail .row button.cur{background:var(--amber);border-color:var(--amber);color:var(--ink);font-weight:600}
+.trail .row button.cur~button{color:var(--text-3);border-style:dashed}
 .trail button:hover{background:var(--ink-3);color:var(--text)}
-.trail button.cur{color:var(--amber)}
-.trail button.cur~button{color:var(--text-3)}
 .trail .sep{opacity:.5}
 
 /* help dialog */
@@ -484,7 +491,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Focus</dt><dd>Click a nugget. Its relations light up in amber and the panel on the left shows its type, domain, description, wiki text and relations. Links to other nuggets in the wiki text and every relation are clickable; hover a relation to see it in the cloud. Web references open in a new tab, marked with the site name and ↗, so you never lose your place in the cloud.</dd>
         <dt>Connected domains</dt><dd>Chips under the title show which domains the nugget is connected to and how many relations go there, own domain first, plus how many relations cross into other domains. Click a chip to show only that domain, in the list and in the cloud; click again to clear. The list itself is grouped by domain, each row shows the kind of relation.</dd>
         <dt>Neighbourhood view</dt><dd>Switch from Cloud to Neighbourhood, or press <kbd>L</kbd>: only the focus and its neighbours, focus in the centre, neighbours grouped by domain, arrows for direction, 1 or 2 hops. Relations of the focus are amber, relations between the other nuggets keep their domain colour, all with arrowheads. A small neighbourhood labels every nugget. Layout and domain controls do not apply here and say so.</dd>
-        <dt>Trail</dt><dd>The bar at the bottom is one scrollable line with the last 25 nuggets you visited, the current one in amber. Click one to jump back, or use ← → in the panel or <kbd>Alt</kbd> + ← →. When there are more, a button <b>‹ n earlier</b> at the start opens the earlier steps, newest first. The trail keeps up to 100 steps.</dd>
+        <dt>Trail</dt><dd>The bar at the bottom left is one scrollable line of chips with the last 25 nuggets you visited, arrows between them, the current one filled amber and steps after it dashed (you stepped back). Click one to jump back, or use ← → in the panel or <kbd>Alt</kbd> + ← →. Round arrows at either end scroll the line when it is longer than the space, next to normal horizontal scrolling. When there are more than 25, a button <b>‹ n earlier</b> at the start opens the earlier steps, newest first. The trail keeps up to 100 steps.</dd>
         <dt>Close</dt><dd><kbd>Esc</kbd>, the × in the panel, or double-click empty space.</dd>
       </dl>
     </section>
@@ -611,7 +618,7 @@ const ctx = canvas.getContext('2d');
 const ground = document.getElementById('ground');
 const gctx = ground.getContext('2d');
 let W=0,H=0,DPR=1, transform=d3.zoomIdentity, spinAngle=0;
-function syncTrailWidth(){const z=document.querySelector('.zoombar');if(z)document.getElementById('trail').style.right=(z.getBoundingClientRect().width+18+22)+'px';}
+function syncTrailWidth(){}
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;syncTrailWidth();for(const c of [canvas,ground]){c.width=W*DPR;c.height=H*DPR;c.style.width=W+'px';c.style.height=H+'px';}groundDirty=true;draw();}
 addEventListener('resize',resize);
 
@@ -1300,11 +1307,16 @@ function renderTrail(){
   const t=document.getElementById('trail');
   if(!S.trail.length){t.innerHTML='';return;}
   const SHOW=25, start=Math.max(0,S.trail.length-SHOW), older=start;
-  t.innerHTML='<span class="lbl">Trail</span>'+(older?`<button class="older" id="trailOlder" title="Show the ${older} earlier steps">‹ ${older} earlier</button>`:'')+'<div class="row" id="trailRow">'+
-    S.trail.slice(start).map((id,k)=>{const i=start+k;return `${k?'<span class="sep">›</span>':''}<button data-i="${i}" class="${i===S.trailIdx?'cur':''}" title="${esc(byId.get(id).n)}">${esc(trunc(byId.get(id).n,26))}</button>`;}).join('')+'</div>';
+  t.innerHTML='<span class="lbl">Trail</span>'+(older?`<button class="older" id="trailOlder" title="Show the ${older} earlier steps">‹ ${older} earlier</button>`:'')+'<button class="scrollbtn" id="trailLeft" title="Scroll back" aria-label="Scroll the trail back" hidden><svg viewBox="0 0 12 12"><path d="M7.5 2 4 6l3.5 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="row" id="trailRow">'+
+    S.trail.slice(start).map((id,k)=>{const i=start+k;return `${k?'<span class="sep" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2 6h7M6.5 3 9.5 6l-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>':''}<button data-i="${i}" class="${i===S.trailIdx?'cur':''}" title="${esc(byId.get(id).n)}">${esc(trunc(byId.get(id).n,24))}</button>`;}).join('')+'</div><button class="scrollbtn" id="trailRight" title="Scroll forward" aria-label="Scroll the trail forward" hidden><svg viewBox="0 0 12 12"><path d="M4.5 2 8 6l-3.5 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
   // builds left to right; only scroll when the current step is out of view
   const row=document.getElementById('trailRow'), cur=t.querySelector('.cur');
   if(row&&cur){const cl=cur.offsetLeft, cr=cl+cur.offsetWidth;if(cr>row.scrollLeft+row.clientWidth) row.scrollLeft=cr-row.clientWidth+8; else if(cl<row.scrollLeft) row.scrollLeft=cl-8;}
+  if(row){const L=document.getElementById('trailLeft'),R=document.getElementById('trailRight');
+    const sync=()=>{L.hidden=row.scrollLeft<=2;R.hidden=row.scrollLeft+row.clientWidth>=row.scrollWidth-2;};
+    row.addEventListener('scroll',sync,{passive:true}); sync();
+    L.onclick=()=>row.scrollBy({left:-row.clientWidth*.6,behavior:reduced?'auto':'smooth'});
+    R.onclick=()=>row.scrollBy({left:row.clientWidth*.6,behavior:reduced?'auto':'smooth'});}
   const ob=document.getElementById('trailOlder'); if(ob) ob.onclick=()=>{const pop=document.getElementById('trailpop');if(!pop.hidden){pop.hidden=true;return;}
     pop.innerHTML=`<span class="lbl">Earlier steps · oldest last</span>`+S.trail.slice(0,older).map((id,i)=>({id,i})).reverse().map(({id,i})=>`<button data-i="${i}"><i style="background:${colorOf[byId.get(id).d]}"></i><span>${esc(byId.get(id).n)}</span><span class="n">${i+1}</span></button>`).join('');
     pop.hidden=false;};
