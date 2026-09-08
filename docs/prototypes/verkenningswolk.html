@@ -345,7 +345,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .shotpop{position:fixed;right:18px;bottom:58px;z-index:4;width:290px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
 .shotpop[hidden]{display:none}
 .shotpop .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
-.shotpop .opt{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:8px}
+.shotpop .opt{display:grid;grid-template-columns:48px 1fr;align-items:center;gap:8px}
 .shotpop .k{font-size:11px;color:var(--text-2)}
 .shotpop .seg button{font-size:11px;padding:4px 0}
 .shotpop .actions{display:flex;gap:6px;margin-top:2px}
@@ -575,7 +575,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>8 · Appearance</h3>
       <dl>
         <dt>Theme and background</dt><dd>The gear in the zoom bar: System / Light / Dark, a plain ground colour per theme or a custom one, and the hexagon grid (off by default). Remembered in this browser, as is the folded state of the control panel.</dd>
-        <dt>Picture of this view</dt><dd>The camera in the zoom bar. Choose what: the cloud alone (with the DEMAND mark, the status line, a legend of the visible domains and the date), the cloud with the open detail panel, or the whole screen. Choose the ground: as shown, light, or none. Then Download PNG, Copy to paste it straight into Slack, Miro or a slide, or Show to see it large and save it with a right-click or by dragging it out. Always 2× resolution. Copying works in Chrome, Edge and recent Safari; in a sandboxed embed Download opens the Show view instead.</dd>
+        <dt>Picture of this view</dt><dd>The camera in the zoom bar. Choose what: the cloud alone (with the DEMAND mark, the status line, a legend of the visible domains and the date), the cloud with the open detail panel, or the whole screen. Choose the ground: as shown, light, or transparent (only nuggets, lines and labels, for your own slide background). Then Download PNG, Copy to paste it straight into Slack, Miro or a slide, or Show to see it large and save it with a right-click or by dragging it out. Always 2× resolution. Copying works in Chrome, Edge and recent Safari; in a sandboxed embed Download opens the Show view instead.</dd>
         <dt>Full screen</dt><dd>The last button in the zoom bar, or <kbd>F</kbd>. The cloud refits itself when you enter or leave full screen.</dd>
       </dl>
     </section>
@@ -615,7 +615,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <div class="seg" id="shotBg">
       <button data-v="screen" aria-pressed="true" title="Current theme and background">As shown</button>
       <button data-v="light" aria-pressed="false" title="White ground, light palette">Light</button>
-      <button data-v="transparent" aria-pressed="false" title="No background">None</button>
+      <button data-v="transparent" aria-pressed="false" title="Transparent background: only nuggets, lines and labels">Transparent</button>
     </div></div>
   <div class="actions">
     <button class="primary" id="shotDownload">Download PNG</button>
