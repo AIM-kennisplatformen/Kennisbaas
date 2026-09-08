@@ -605,7 +605,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     </div>
     <section class="about">
       <h3>About</h3>
-      <p>Made by <span class="who" data-person="wouter">Wouter Nordsiek</span> and <span class="who" data-person="robert">Robert Holwerda</span>, HAN Knowledge Platform Team, for the DEMAND community. <!-- profile links: replace the spans with <a class="who" href="…" target="_blank" rel="noopener noreferrer"> once the URLs are known --></p>
+      <p>Made by <a class="who" href="https://github.com/WouterNordsiek" target="_blank" rel="noopener noreferrer">Wouter Nordsiek</a> and <span class="who" data-person="robert">Robert Holwerda</span>, HAN Knowledge Platform Team, for the DEMAND community. Research, design and code were built together with AI (Claude), reviewed and directed by the makers. <!-- Robert: replace the span with <a class="who" href="…" target="_blank" rel="noopener noreferrer"> once his profile URL is known --></p>
       <p class="fine">Prototype, read-only. Data: DEMAND seed set, 7 September 2026. Built as an exploration view that can live next to the existing graph and wiki editor.</p>
     </section>
   </div>
@@ -1243,7 +1243,7 @@ async function renderCloudPicture(bg){
     const date=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
     o.font='500 10.5px "IBM Plex Mono",monospace';o.textAlign='right';o.fillStyle=muted;
     o.fillText('DEMAND Knowledge Cloud · '+date,W-22,H-36);
-    o.fillText('Made by Wouter Nordsiek and Robert Holwerda · HAN',W-22,H-22);
+    o.fillText('Made by Wouter Nordsiek and Robert Holwerda · HAN · built with AI',W-22,H-22);
     o.restore();
   } finally {
     if(forceLight){T=THEMES[themeName()];Object.assign(colorOf,themeName()==='light'?PALETTE_LIGHT:PALETTE_DARK);spriteCache.clear();draw();}
