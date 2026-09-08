@@ -42,6 +42,11 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 #stage.grabbing{cursor:grabbing}
 #stage.pointer{cursor:pointer}
 
+/* frosted glass behind the brand block: blur and a light veil that fade out to the right and downward */
+.brandglass{position:fixed;top:0;left:0;width:620px;height:230px;z-index:7;pointer-events:none;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--panel) 78%,transparent) 0%,color-mix(in srgb,var(--panel) 45%,transparent) 45%,transparent 80%);
+  backdrop-filter:blur(14px) saturate(1.15);-webkit-backdrop-filter:blur(14px) saturate(1.15);
+  mask-image:radial-gradient(ellipse 100% 100% at 0 0,#000 40%,rgba(0,0,0,.55) 62%,transparent 84%);-webkit-mask-image:radial-gradient(ellipse 100% 100% at 0 0,#000 40%,rgba(0,0,0,.55) 62%,transparent 84%)}
 /* brand + roles */
 .brand{position:fixed;top:18px;left:22px;display:flex;flex-direction:column;gap:10px;pointer-events:none;z-index:8}
 .brandrow{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;pointer-events:auto;cursor:pointer;color:inherit;text-align:left;border-radius:8px}
@@ -378,6 +383,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 <canvas id="ground" aria-hidden="true"></canvas>
 <canvas id="stage" aria-label="DEMAND knowledge graph"></canvas>
 
+<div class="brandglass" aria-hidden="true"></div>
 <div class="brand">
   <button class="brandrow" id="homeBtn" title="Back to the overview of the whole DEMAND community"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#f7c53a"/><stop offset="1" stop-color="#f08a2e"/></linearGradient></defs><g fill="none" stroke-linejoin="round"><path stroke="var(--logo-hex)" stroke-width="3" d="M27 8l16 9v18l-16 9-16-9V17zM60 30l16 9v18l-16 9-16-9V39zM27 56l16 9v18l-16 9-16-9V65z"/><path stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round" d="M27 26h20v22M60 48h32M27 74h20V48"/><circle cx="27" cy="26" r="3.6" fill="var(--ink)" stroke="#f7c53a" stroke-width="3"/><circle cx="60" cy="48" r="3.6" fill="var(--ink)" stroke="#f3a838" stroke-width="3"/><circle cx="27" cy="74" r="3.6" fill="var(--ink)" stroke="#f7c53a" stroke-width="3"/><circle cx="93" cy="48" r="4" fill="var(--ink)" stroke="#e0402a" stroke-width="3"/></g></svg><h1><b>DEMAND</b><span>Knowledge Cloud</span></h1></button>
   <small id="brandmeta"></small>
