@@ -1290,7 +1290,7 @@ function loadHtml2canvas(){if(window.html2canvas)return Promise.resolve();if(!h2
 async function renderDomPicture(what,bg){
   await loadHtml2canvas();
   const prevTheme=S.theme; if((bg==='light'||bg==='dark')&&themeName()!==bg) applyTheme(bg);
-  const hideAlways=['#shotpop','.tip','.rolepop','.bgpop','.viewsmenu','#help','#trailpop'];
+  const hideAlways=['#shotpop','.tip','.rolepop','.bgpop','.viewsmenu','#help','#trailpop','.brandglass']; // the glass uses a mask and backdrop blur the capture library cannot render
   const hideForDetail=['.panel','.zoombar','.edgetab','.roles','.trail'];
   const sel=hideAlways.concat(what==='detail'?hideForDetail:[]);
   try{
