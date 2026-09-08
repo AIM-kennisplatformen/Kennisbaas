@@ -289,6 +289,33 @@ check('no text overflows its panel', overflowing.length === 0, overflowing.join(
 // 12. no page errors anywhere along the way
 check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 
+// ---------- phone: bottom sheets, touch, no overflow ----------
+{
+  const { devices } = require('playwright');
+  const mctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'en-GB' });
+  const m = await mctx.newPage();
+  const merrs = [];
+  m.on('pageerror', e => merrs.push(e.message));
+  await m.goto(url); await wait(m, 2000);
+  check('phone: viewport meta makes the page phone-wide', (await m.evaluate(() => innerWidth)) < 500);
+  check('phone: no horizontal overflow', await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  check('phone: control sheet starts closed', await m.evaluate(() => !document.body.classList.contains('sheetOpen')));
+  const hx = await m.evaluate(() => { const v = vNodes.find(x => x.super && x.d === 'Data Governance'); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
+  await m.touchscreen.tap(hx[0], hx[1]); await wait(m, 1800);
+  check('phone: tap on a domain expands it', await m.evaluate(() => S.expanded.has('Data Governance')));
+  const nx = await m.evaluate(() => { const v = vNodes.find(x => !x.super && x.d === 'Data Governance' && (degree.get(x.id) || 0) > 10); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
+  await m.touchscreen.tap(nx[0], nx[1]); await wait(m, 1200);
+  check('phone: tap on a nugget opens the detail sheet', await m.evaluate(() => !!S.focus && drawer.classList.contains('open')));
+  check('phone: detail sheet takes at most 60% of the height', await m.evaluate(() => drawer.getBoundingClientRect().height <= innerHeight * 0.6 + 2));
+  check('phone: zoom bar sits above the sheet', await m.evaluate(() => document.querySelector('.zoombar').getBoundingClientRect().bottom <= drawer.getBoundingClientRect().top + 2));
+  await m.tap('#tabRight'); await wait(m, 600);
+  check('phone: opening the controls folds the detail sheet', await m.evaluate(() => document.body.classList.contains('sheetOpen') && document.body.classList.contains('leftHidden')));
+  await m.tap('#tabRight'); await wait(m, 400);
+  check('phone: touch gestures reach the zoom behaviour in the select tool', await m.evaluate(() => zoom.filter()({ type: 'touchstart', button: 0 })));
+  check('phone: no page errors', merrs.length === 0, merrs.slice(0, 2).join(' | '));
+  await mctx.close();
+}
+
 await browser.close();
 console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
 process.exit(failures ? 1 : 0);

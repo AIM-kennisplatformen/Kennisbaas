@@ -4,6 +4,8 @@
   MAINTENANCE RULE: whenever behaviour, controls or shortcuts change, update the Help dialog (id="help") in the same edit.
   TEST: node knowledge-cloud/e2e.mjs (from the repo root) runs a browser smoke test of modes, layouts, search, neighbourhood, pinning, navigation, panels, help and theme.
 -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DEMAND Knowledge Cloud</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -379,7 +381,71 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 
 
 @media (prefers-reduced-motion:reduce){.drawer{transition:none}}
-@media (max-width:900px){.panel{width:200px}.drawer{width:min(380px,calc(100vw - 44px))}}
+@media (max-width:900px) and (min-width:761px){.panel{width:200px}.drawer{width:min(380px,calc(100vw - 44px))}}
+
+/* ---------- phones: panels become bottom sheets, everything else compacts ---------- */
+@media (max-width:760px){
+  .brandglass{width:100vw;height:150px}
+  .brand{top:10px;left:12px;max-width:calc(100vw - 24px);gap:6px}
+  .brand .mark{width:32px;height:32px}
+  .brand h1 b{font-size:19px}
+  .brand h1{gap:8px}
+  .brand small#brandmeta{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 24px)}
+  .brand .rolehint{display:none}
+  .roles{gap:4px}
+  .roles .modes{padding:2px 2px 2px 8px}
+  .roles .modelbl{display:none}
+  .roles .modes button{padding:4px 9px;font-size:11.5px}
+  .viewsbtn{padding:4px 9px;font-size:11.5px}
+  .viewsmenu{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:60vh;overflow-y:auto}
+  .views{position:static}
+  .roles .helpbtn{width:28px;height:28px}
+  .roles .vsep{margin:0 3px}
+  .rolepop{display:none!important}
+
+  /* control panel: bottom sheet, closed by default, opened with the floating button */
+  .panel{top:auto;right:0;left:0;bottom:0;width:100vw;max-height:62vh;border-radius:14px 14px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+  body.sheetOpen .panel{transform:none}
+  body.rightHidden .panel{transform:translateY(105%);opacity:1}
+  .panel::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line-2);margin:-4px auto 8px}
+
+  /* detail drawer: bottom sheet */
+  .drawer{top:auto;left:0;right:0;bottom:0;width:100vw;max-width:100vw;max-height:58vh;border-radius:14px 14px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+  .drawer.open{transform:none}
+  body.leftHidden .drawer.open{transform:translateY(calc(100% - 44px));opacity:1;pointer-events:auto}
+  .drawer .navbar{padding:10px 44px 0 12px}
+  .drawer header{padding:8px 44px 10px 14px}
+  .drawer .body{padding:12px 14px 16px}
+  .drawer h2{font-size:15px}
+  .navbar .scope button{font-size:11px}
+
+  /* edge tabs become floating round buttons */
+  body{--sheet:0px}
+  .edgetab{top:auto;bottom:calc(var(--sheet) + 64px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1),left .38s,right .38s;width:40px;height:40px;margin:0;border-radius:50%!important;border:1px solid var(--line)!important;box-shadow:var(--shadow)}
+  .edgetab.left{left:12px}
+  .edgetab.right{right:12px}
+  body.leftHidden .edgetab.left{left:12px}
+  body.rightHidden .edgetab.right{right:12px}
+  .edgetab.left svg,.edgetab.right svg{transform:rotate(90deg)}
+  body.leftHidden .edgetab.left svg{transform:rotate(-90deg)}
+  body.rightHidden .edgetab.right svg{transform:rotate(-90deg)}
+  body.rightHidden .edgetab.right svg{transform:rotate(-90deg)}
+
+  /* bottom bar: trail above the zoom bar, both full width */
+  .zoombar{right:12px;left:auto;bottom:calc(var(--sheet) + 12px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
+  #toolSelect,#toolHand,#toolSelect + #toolHand + .sep{display:none}
+  .trail{left:60px;right:60px;width:auto;bottom:calc(var(--sheet) + 66px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
+  .trail .lbl{display:none}
+  .trailpop{left:12px;right:12px;width:auto;bottom:calc(var(--sheet) + 96px + env(safe-area-inset-bottom))}
+  .bgpop,.shotpop{right:12px;left:12px;width:auto;bottom:calc(var(--sheet) + 58px + env(safe-area-inset-bottom))}
+  .help{padding:0}
+  .help-card{max-width:100%;max-height:100vh;border-radius:0;padding:20px 16px 24px}
+  .help-card dl{grid-template-columns:1fr;gap:2px 0}
+  .help-card dt{margin-top:8px}
+  .preview{padding:8px}
+  .preview-card{padding:10px}
+  .tip{display:none!important}
+}
 </style>
 
 <canvas id="ground" aria-hidden="true"></canvas>
@@ -547,6 +613,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Pan</dt><dd>Scroll, or two fingers on the trackpad; <kbd>Shift</kbd> + scroll sideways; <kbd>Space</kbd> + drag anywhere.</dd>
         <dt>Zoom</dt><dd>Pinch, or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll. The bar bottom right has −, +, the percentage (click for 100%), Fit and full screen.</dd>
         <dt>Panels</dt><dd>Fold either side panel with the tab on its edge or <kbd>[</kbd> and <kbd>]</kbd>; the cloud refits to the space. Opening a nugget always brings the detail panel back.</dd>
+        <dt>On a phone</dt><dd>The panels become sheets at the bottom: the round button bottom right opens the controls, the one bottom left folds the detail sheet. Tap a domain or a nugget to open it, drag with one finger to pan, pinch to zoom. Selection boxes and hover are desktop only.</dd>
         <dt>Help</dt><dd>The <b>?</b> next to the modes, or press <kbd>?</kbd>.</dd>
       </dl>
     </section>
@@ -719,7 +786,7 @@ const gctx = ground.getContext('2d');
 let W=0,H=0,DPR=1, transform=d3.zoomIdentity, spinAngle=0;
 function syncTrailWidth(){}
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;syncTrailWidth();for(const c of [canvas,ground]){c.width=W*DPR;c.height=H*DPR;c.style.width=W+'px';c.style.height=H+'px';}groundDirty=true;draw();}
-addEventListener('resize',resize);
+addEventListener('resize',()=>{resize();if(typeof syncPanels==='function')syncPanels();});
 
 // ---------- visible graph ----------
 let vNodes=[], vLinks=[], pos=new Map(); // pos keeps positions across rebuilds
@@ -1089,6 +1156,7 @@ function drawLabels(captionRects){
   const toW=(sx,sy)=>[(sx-transform.x)/k,(sy-transform.y)/k];
   if(leftPad()>40){const [x0,y0]=toW(0,0),[x1,y1]=toW(leftPad()-10,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
   if(rightPad()>40){const [x0,y0]=toW(W-rightPad()+6,0),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
+  if(isPhone()){const [x0,y0]=toW(0,H-bottomPad()),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
   const nodeRects=labelQueue.map(({v,r,isF})=>{const rr=isF?r+16/k:r;return {x:v.sx-rr,y:v.sy-rr,w:rr*2,h:rr*2};});
   placed.push(...nodeRects);
   for(const v of vNodes) if(v.super){const r=radius(v);placed.push({x:v.sx-r-40,y:v.sy-r,w:r*2+80,h:r*2+22});}
@@ -1170,7 +1238,7 @@ function trunc(s,n){return s.length>n?s.slice(0,n-1)+'…':s;}
 
 // ---------- interaction ----------
 let spaceDown=false;
-const zoom=d3.zoom().scaleExtent([.2,6]).filter(e=>e.type!=='wheel'&&!e.button&&(spaceDown||(S.tool==='hand'&&!(e.type==='mousedown'&&pick(e.clientX,e.clientY))))).on('zoom',e=>{transform=e.transform;draw();updateZoomPct();});
+const zoom=d3.zoom().scaleExtent([.2,6]).filter(e=>e.type!=='wheel'&&!e.button&&(e.type.startsWith('touch')||spaceDown||(S.tool==='hand'&&!(e.type==='mousedown'&&pick(e.clientX,e.clientY))))).on('zoom',e=>{transform=e.transform;draw();updateZoomPct();});
 const sel=()=>d3.select(canvas);
 canvas.addEventListener('wheel',e=>{
   e.preventDefault();
@@ -1216,9 +1284,17 @@ addEventListener('mousedown',e=>{if(!bgpop.hidden&&!e.target.closest('#bgpop,#bg
 function initBg(){let theme='system';try{const th=localStorage.getItem('kc-theme');if(['system','light','dark'].includes(th))theme=th;const saved=JSON.parse(localStorage.getItem('kc-bg')||'null');if(saved&&saved.bgs){for(const k of ['dark','light']) if(/^#[0-9a-f]{6}$/i.test(saved.bgs[k]||''))S.bgs[k]=saved.bgs[k];S.hexGrid=!!saved.hex;}}catch(e){}applyTheme(theme);}
 // ---------- collapsible panels ----------
 const PAN={left:false,right:false};
-function leftPad(){return (drawer.classList.contains('open')&&!PAN.left)?420:20;}
-function rightPad(){return PAN.right?20:276;}
+const isPhone=()=>matchMedia('(max-width: 760px)').matches;
+function leftPad(){if(isPhone())return 16;return (drawer.classList.contains('open')&&!PAN.left)?420:20;}
+function rightPad(){if(isPhone())return 16;return PAN.right?20:276;}
+function topPad(){return isPhone()?150:100;}
+function bottomPad(){if(!isPhone())return 20;const open=drawer.classList.contains('open')&&!PAN.left;return open?Math.round(H*.58)+8:(document.body.classList.contains('sheetOpen')?Math.round(H*.62)+8:110);}
 function syncPanels(){
+  if(isPhone()){document.body.classList.toggle('sheetOpen',!PAN.right);
+    const drawerOpen=drawer.classList.contains('open');
+    const sheet=!PAN.right?Math.round(H*.62):drawerOpen?(PAN.left?44:Math.round(H*.58)):0;
+    document.body.style.setProperty('--sheet',sheet+'px');}
+  else document.body.style.removeProperty('--sheet');
   document.body.classList.toggle('leftHidden',PAN.left);document.body.classList.toggle('rightHidden',PAN.right);
   const tl=document.getElementById('tabLeft'),tr=document.getElementById('tabRight');
   tl.hidden=!drawer.classList.contains('open');
@@ -1227,10 +1303,13 @@ function syncPanels(){
   try{localStorage.setItem('kc-panels',JSON.stringify({right:PAN.right}));}catch(e){} // only the control panel is remembered; the detail panel always starts available
   draw();
 }
-function togglePanel(side){PAN[side]=!PAN[side];syncPanels();setTimeout(fitView,400);} // refit once the panel has slid away or back
+function togglePanel(side){PAN[side]=!PAN[side];
+  if(isPhone()&&!PAN[side]){ if(side==='right') PAN.left=true; else PAN.right=true; } // phones: one sheet at a time
+  syncPanels();setTimeout(fitView,400);} // refit once the panel has slid away or back
 document.getElementById('tabLeft').onclick=()=>togglePanel('left');
 document.getElementById('tabRight').onclick=()=>togglePanel('right');
 try{const sv=JSON.parse(localStorage.getItem('kc-panels')||'null');if(sv){PAN.right=!!sv.right;}}catch(e){}
+if(isPhone()) PAN.right=true; // phones start with the control sheet closed
 // ---------- picture of this view ----------
 const SHOT={what:'cloud',bg:'screen'};
 const shotpop=document.getElementById('shotpop');
@@ -1391,6 +1470,17 @@ d3.select(canvas).call(d3.drag().container(canvas).subject(e=>spaceDown?null:pic
     if(moved.size){anchors();applyForces(false);}
     dragV=null;dragStart=null;canvas.classList.remove('grabbing');syncPins();draw();}));
 d3.select(canvas).call(zoom).on('dblclick.zoom',null);
+let tapStart=null;
+canvas.addEventListener('touchstart',e=>{if(e.touches.length===1){const t=e.touches[0];tapStart={x:t.clientX,y:t.clientY,t:Date.now()};}else tapStart=null;},{passive:true});
+canvas.addEventListener('touchend',e=>{
+  if(!tapStart||e.changedTouches.length!==1) return; const t=e.changedTouches[0];
+  const moved=Math.hypot(t.clientX-tapStart.x,t.clientY-tapStart.y), dt=Date.now()-tapStart.t; tapStart=null;
+  if(moved>10||dt>500) return;
+  const v=pick(t.clientX,t.clientY); if(!v) return;
+  e.preventDefault(); if(S.sel.size){S.sel.clear();selectionChanged();}
+  if(v.super){toggleDomain(v.d,true);const a=domainAnchor.get(v.d);sel().transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(W/2-a.x*1.1,H/2-a.y*1.1).scale(1.1));return;}
+  focusNode(v.id);
+},{passive:false});
 canvas.addEventListener('click',e=>{
   const v=pick(e.clientX,e.clientY); if(!v) return;
   if(e.shiftKey&&!v.super){if(S.sel.has(v.id))S.sel.delete(v.id);else S.sel.add(v.id);selectionChanged();draw();return;}
@@ -1444,7 +1534,7 @@ function focusNode(id,{fromTrail=false,pan=true}={}){
   if(S.scope==='local'){build();if(pan)setTimeout(fitView,650);}
   else{
     if(S.layout==='rings') applyForces(true); else sim.alpha(.15).restart();
-    if(pan){const v=vNodes.find(x=>x.id===id); if(v){const k=Math.max(transform.k,1.2);d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+(leftPad()-rightPad())/2,H/2-v.y*k).scale(k));}}
+    if(pan){const v=vNodes.find(x=>x.id===id); if(v){const k=Math.max(transform.k,1.2);d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+(leftPad()-rightPad())/2,(isPhone()?(topPad()+(H-bottomPad()))/2:H/2)-v.y*k).scale(k));}}
   }
   updateStatus(); draw();
 }
@@ -1452,7 +1542,7 @@ function fitView(){fitNodes(vNodes);}
 function clearFocus(){S.focus=null;S.domFilter=null;neighborSet=new Set();drawer.classList.remove('open');syncPanels();renderLegend();if(S.scope==='local'){S.scope='all';syncScopeUI();build();}else if(S.layout==='rings')applyForces(true);updateStatus();draw();}
 function syncScopeUI(){document.getElementById('depthRow').hidden=S.scope!=='local';syncControls();document.querySelectorAll('#scopeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scope===S.scope));document.querySelectorAll('#depthSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.depth===S.depth));
   document.getElementById('navBack').disabled=S.trailIdx<=0;document.getElementById('navFwd').disabled=S.trailIdx>=S.trail.length-1;}
-function setScope(sc){S.scope=sc;syncScopeUI();build();if(sc==='local')setTimeout(fitView,650);else{const v=vNodes.find(x=>x.id===S.focus);if(v){const k=1.1;d3.select(canvas).transition().duration(600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+(leftPad()-rightPad())/2,H/2-v.y*k).scale(k));}}updateStatus();}
+function setScope(sc){S.scope=sc;syncScopeUI();build();if(sc==='local')setTimeout(fitView,650);else{const v=vNodes.find(x=>x.id===S.focus);if(v){const k=1.1;d3.select(canvas).transition().duration(600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+(leftPad()-rightPad())/2,(isPhone()?(topPad()+(H-bottomPad()))/2:H/2)-v.y*k).scale(k));}}updateStatus();}
 document.getElementById('scopeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-scope]');if(b)setScope(b.dataset.scope);});
 document.getElementById('depthSeg').addEventListener('click',e=>{const b=e.target.closest('[data-depth]');if(!b)return;S.depth=+b.dataset.depth;syncScopeUI();if(S.scope==='local'){build();setTimeout(fitView,650);}});
 function navStep(d){const i=S.trailIdx+d;if(i<0||i>=S.trail.length)return;S.trailIdx=i;focusNode(S.trail[i],{fromTrail:true});}
@@ -1484,6 +1574,7 @@ function renderDrawer(n){
   drawer.classList.add('open');
   drawer.querySelector('.body').scrollTop=0;
   PAN.left=false; // opening a nugget always brings the panel back
+  if(isPhone()) PAN.right=true;
   syncScopeUI();syncPanels();
 }
 function renderSelection(){
@@ -1731,9 +1822,9 @@ function fitNodes(list){
   if(!list.length) return;
   const xs=list.map(v=>v.x),ys=list.map(v=>v.y);
   const x0=Math.min(...xs)-80,x1=Math.max(...xs)+80,y0=Math.min(...ys)-80,y1=Math.max(...ys)+80;
-  const lp=leftPad(), availW=W-lp-rightPad(), availH=H-120;
+  const lp=leftPad(), tp=topPad(), availW=W-lp-rightPad(), availH=H-tp-bottomPad();
   const k=Math.min(2,Math.max(.3,Math.min(availW/(x1-x0),availH/(y1-y0))));
-  const tx=lp+(availW-(x1-x0)*k)/2-x0*k, ty=100+(availH-(y1-y0)*k)/2-y0*k;
+  const tx=lp+(availW-(x1-x0)*k)/2-x0*k, ty=tp+(availH-(y1-y0)*k)/2-y0*k;
   d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(tx,ty).scale(k));
 }
 
