@@ -65,12 +65,16 @@ Doel: een gevonden beeld terugvinden en delen, zonder account.
 - [ ] Openen van zo'n link herstelt de toestand
 Klaar als: een link uit Slack het exacte beeld opent.
 
-### 5. Data uit TypeDB in plaats van seed-JSON  `[ ]`
-Doel: dezelfde bron als Robert's editor, alleen lezen.
-- [ ] Endpoint in `backend/` dat nuggets en relaties in het huidige compacte formaat teruggeeft
-- [ ] Template laadt van het endpoint met de seed als fallback
-- [ ] Geen schrijfacties, geen Yjs-koppeling
-Klaar als: een wijziging in de editor na verversen zichtbaar is in de cloud.
+### 5. Data uit de backend, per knowledge base  `[ ]`
+Doel: dezelfde bron als Robert's editor, alleen lezen, per gepubliceerde knowledge base. Nu toont de cloud altijd de ingebakken seed van 7 september.
+De publieke endpoints bestaan al (`backend/app/routers/public.py`): lijst van gepubliceerde bases, domein-as per base, graph per gekozen domein(en), wikitekst per concept binnen die projectie.
+- [ ] Adres `/cloud.html?kb=<slug>`; zonder slug een keuzescherm met de gepubliceerde bases; seed als fallback zonder backend
+- [ ] Bij openen domeinen en graph ophalen en omzetten naar de compacte structuur; wikitekst pas bij het openen van een nugget
+- [ ] Per base bepalen: welk veld clustert (domeinveld uit de backend, anders type) en welke twee typen binnen/buiten de ring horen; past dat niet, dan P ↔ S terugvallen op Clusters en één vorm
+- [ ] Met Robert: de publieke graph geeft zonder gekozen domein bewust een lege graph; de cloud heeft "alle domeinen" nodig (uitbreiding endpoint of per domein ophalen en samenvoegen)
+- [ ] Optioneel, in overleg: knop "Open in Knowledge Cloud" in de editor met de slug
+- [ ] Geen schrijfacties; live meebewegen via Yjs bewust later
+Klaar als: een wijziging in de editor van base X na verversen zichtbaar is in `/cloud.html?kb=X`.
 
 ### 6. Adaptieve suggestie (Waarnemer)  `[ ]`
 Doel: de HAN-Waarnemer, maar alleen als voorstel (mixed-initiative, zie rapport §5).
