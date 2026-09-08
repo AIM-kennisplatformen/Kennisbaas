@@ -303,6 +303,10 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .helptabs button[aria-selected="true"]{color:var(--amber);border-bottom-color:var(--amber)}
 .helptabs button:hover{color:var(--text)}
 .helppane[hidden]{display:none}
+.help-card .about .who{color:var(--text);font-weight:600}
+.help-card .about a.who{text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
+.help-card .about a.who:hover{color:var(--amber)}
+.help-card .about p{max-width:none}
 .help-card .fine{margin:22px 0 0;font-size:11px;color:var(--text-3)}
 @media (max-width:640px){.help-card dl,.help-card dl.keys{grid-template-columns:1fr}}
 
@@ -599,7 +603,11 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       </dl>
     </section>
     </div>
-    <p class="fine">Prototype, read-only. Data: DEMAND seed set, 7 September 2026. Built as an exploration view that can live next to the existing graph and wiki editor.</p>
+    <section class="about">
+      <h3>About</h3>
+      <p>Made by <span class="who" data-person="wouter">Wouter Nordsiek</span> and <span class="who" data-person="robert">Robert Holwerda</span>, HAN Knowledge Platform Team, for the DEMAND community. <!-- profile links: replace the spans with <a class="who" href="…" target="_blank" rel="noopener noreferrer"> once the URLs are known --></p>
+      <p class="fine">Prototype, read-only. Data: DEMAND seed set, 7 September 2026. Built as an exploration view that can live next to the existing graph and wiki editor.</p>
+    </section>
   </div>
 </div>
 <div class="tip" id="tip"></div>
@@ -1233,7 +1241,9 @@ async function renderCloudPicture(bg){
     o.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;o.lineTo(30+5*Math.cos(a),y+5*Math.sin(a));}o.closePath();o.fill();o.fillStyle=muted;o.fillText('solution',42,y);
     o.beginPath();o.arc(110,y,4,0,7);o.strokeStyle=ink;o.lineWidth=1.8;o.stroke();o.fillText('problem',122,y);
     const date=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
-    o.font='500 10.5px "IBM Plex Mono",monospace';o.textAlign='right';o.fillStyle=muted;o.fillText('DEMAND Knowledge Cloud · '+date,W-22,H-22);
+    o.font='500 10.5px "IBM Plex Mono",monospace';o.textAlign='right';o.fillStyle=muted;
+    o.fillText('DEMAND Knowledge Cloud · '+date,W-22,H-36);
+    o.fillText('Made by Wouter Nordsiek and Robert Holwerda · HAN',W-22,H-22);
     o.restore();
   } finally {
     if(forceLight){T=THEMES[themeName()];Object.assign(colorOf,themeName()==='light'?PALETTE_LIGHT:PALETTE_DARK);spriteCache.clear();draw();}
