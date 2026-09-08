@@ -1564,7 +1564,7 @@ const ROLEHINT={onderzoeker:'Find: search, open a nugget, read it in its neighbo
 const ROLEINFO={
   onderzoeker:{t:'Find',p:'You know roughly what you are looking for.',layout:'Problems ↔ Solutions, all domains collapsed',labels:'Hubs',start:'Search box focused. A result opens in the neighbourhood view with only its relations.'},
   ontdekker:{t:'Browse',p:'You want to see what a domain holds.',layout:'Problems ↔ Solutions, all domains expanded',labels:'Hubs',start:'The whole cloud fitted on screen, no focus. Click a domain caption area to zoom in.'},
-  gids:{t:'Follow',p:'You want to trace one thread outward.',layout:'Distance rings around the focus, slow spin',labels:'Hubs',start:'The biggest hub if nothing is in focus. Step with ← → and the trail.'}};
+  gids:{t:'Follow',p:'You want to trace one thread outward.',layout:'Distance rings around the focus, very slow spin',labels:'Hubs',start:'The biggest hub if nothing is in focus. Step with ← → and the trail.'}};
 const rolepop=document.getElementById('rolepop');
 function showRolePop(btn){const i=ROLEINFO[btn.dataset.role];rolepop.innerHTML=`<h4>${i.t}</h4><p>${i.p}</p><dl><dt>Layout</dt><dd>${i.layout}</dd><dt>Labels</dt><dd>${i.labels}</dd><dt>Starts</dt><dd>${i.start}</dd></dl>`;
   const r=btn.getBoundingClientRect();rolepop.style.left=Math.min(r.left,W-280)+'px';rolepop.style.top=(r.bottom+8)+'px';rolepop.hidden=false;}
@@ -1576,7 +1576,7 @@ function setRole(r){
   if(r==='gids'){if(S.scope==='local'){S.scope='all';syncScopeUI();}}
   if(r==='gids'){DOMAINS.forEach(d=>S.expanded.add(d.name));setLabels('hubs');
     if(!S.focus){const hub=[...degree.entries()].sort((a,b)=>b[1]-a[1])[0][0];focusNode(hub,{pan:false});}
-    setLayout('rings');build();const sp=document.getElementById('spin');sp.value=.25;S.spin=.25;document.getElementById('spinVal').textContent='0.25';
+    setLayout('rings');build();const sp=document.getElementById('spin');sp.value=.05;S.spin=.05;document.getElementById('spinVal').textContent='0.05';
     d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);}
   renderLegend();
 }
