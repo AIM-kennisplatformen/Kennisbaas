@@ -44,6 +44,10 @@ This directory contains the collaborative-editing stories plus platform follow-u
 | 030 | [030-ccn-click-logic-refinement.md](030-ccn-click-logic-refinement.md) | CCN Click Logic Refinement | Only plain single-click sets CCN; double-click and Shift-click do not | None |
 | 031 | [031-email-transport-for-deployment.md](031-email-transport-for-deployment.md) | Production Email Transport | Configure reliable production delivery for invites and password resets | Auth and email module |
 | 032 | [032-http-only-cookie-auth-migration.md](032-http-only-cookie-auth-migration.md) | HttpOnly Cookie Authentication | Replace browser-readable account JWT storage with revocable secure cookie sessions | KB-native authorization |
+| 033 | [033-cross-domain-relations-at-a-glance.md](033-cross-domain-relations-at-a-glance.md) | Cross-Domain Relations at a Glance | Exploration view: connected-domain chips with counts, domain filter, relations grouped by domain, badges on collapsed domains | None (prototype) |
+| 034 | [034-search-first-neighbourhood-reading.md](034-search-first-neighbourhood-reading.md) | Search-First Neighbourhood Reading | Exploration view: search, open a nugget in its neighbourhood with directed relations, depth 1 or 2 | None (prototype) |
+| 035 | [035-domain-home-view-problems-solutions.md](035-domain-home-view-problems-solutions.md) | Domain Home View: Problems ↔ Solutions | Exploration view: per-domain start view with problems inside and addressing solutions outside; Browse mode | None (prototype) |
+| 036 | [036-multi-select-with-selection-summary.md](036-multi-select-with-selection-summary.md) | Multi-Select with Selection Summary | Exploration view: Miro-style selection box and Shift-click, selection summary by domain, group move, Select / Hand tools | None (prototype) |
 
 ## Dependency Graph
 

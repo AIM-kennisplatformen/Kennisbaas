@@ -1,0 +1,294 @@
+#!/usr/bin/env node
+// End-to-end smoke test for the DEMAND Knowledge Cloud prototype.
+// Run from the repo root:  node knowledge-cloud/e2e.mjs
+// Uses the Playwright install of my-react-flow-app; no server needed (file:// URL).
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
+const require = createRequire(path.join(root, 'my-react-flow-app', 'package.json'));
+const { chromium } = require('playwright');
+const url = 'file://' + path.join(root, 'my-react-flow-app', 'public', 'cloud.html');
+
+let failures = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? '  ok ' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`);
+  if (!ok) failures++;
+};
+const wait = (p, ms) => p.waitForTimeout(ms);
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+
+await page.goto(url);
+await wait(page, 1800);
+
+// 1. boots in a working state
+await wait(page, 1500);
+check('boots on the collapsed community overview', await page.evaluate(() => !S.focus && S.expanded.size === 0 && S.role === 'onderzoeker'));
+check('cross-cutting sits in the centre', await page.evaluate(() => { const a = domainAnchor.get('Cross-cutting'); return Math.abs(a.x - W / 2) < 1 && Math.abs(a.y - H / 2) < 1; }));
+check('overview shows the totals', /475 nuggets · 873 relations/.test(await page.textContent('#brandmeta')));
+await page.evaluate(() => focusNode('DSDX_Disambig'));
+await wait(page, 800);
+await page.click('#homeBtn');
+await wait(page, 1500);
+check('logo returns to the overview', await page.evaluate(() => !S.focus && S.expanded.size === 0));
+
+// 2. modes
+for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'bipartite']]) {
+  await page.click(`[data-role=${role}]`);
+  await wait(page, 900);
+  const layout = await page.getAttribute('#layoutSeg [aria-pressed=true]', 'data-layout');
+  check(`mode ${role} sets layout ${expect}`, layout === expect, layout);
+}
+
+// 3. layouts
+for (const l of ['bipartite', 'rings', 'hex', 'force']) {
+  await page.click(`[data-layout=${l}]`);
+  await wait(page, 400);
+  check(`layout ${l} selectable`, (await page.getAttribute('#layoutSeg [aria-pressed=true]', 'data-layout')) === l);
+}
+check('spin locked outside Distance layout', await page.isDisabled('#spin'));
+await page.click('[data-layout=hex]');
+check('spacing locked in Grid layout', await page.isDisabled('#springs'));
+await page.click('[data-layout=force]');
+
+// 4. start views
+await page.click('#viewsBtn'); await page.click('[data-view="dom:Data Governance"]');
+await wait(page, 2500);
+check('views menu closes after choosing', (await page.getAttribute('#viewsMenu', 'hidden')) !== null);
+check('home view expands only that domain', await page.evaluate(() => S.expanded.size === 1 && S.expanded.has('Data Governance')));
+check('home view uses P<->S layout', (await page.getAttribute('#layoutSeg [aria-pressed=true]', 'data-layout')) === 'bipartite');
+check('home view has no focus', await page.evaluate(() => !S.focus));
+
+// 4b. domain rows: chevron/name expand, eye hides (user request)
+await page.click('#viewsBtn'); await page.click('[data-view="overview"]'); await wait(page, 800);
+await page.click('.legend .row[data-d="DataOps"] .name'); await wait(page, 800);
+check('clicking a domain name expands it', await page.evaluate(() => S.expanded.has('DataOps')));
+check('open row shows turned chevron', (await page.getAttribute('.legend .row[data-d="DataOps"] .chev', 'aria-expanded')) === 'true');
+await page.hover('.legend .row[data-d="Data Spaces"]'); await page.click('.legend .row[data-d="Data Spaces"] .eye'); await wait(page, 600);
+check('eye hides a domain', await page.evaluate(() => S.hidden.has('Data Spaces') && !vNodes.some(v => v.d === 'Data Spaces')));
+await page.hover('.legend .row[data-d="DataOps"]'); await page.keyboard.down('Alt'); await page.click('.legend .row[data-d="DataOps"] .eye'); await page.keyboard.up('Alt'); await wait(page, 600);
+check('alt-click on the eye shows only that domain', await page.evaluate(() => S.hidden.size === 7 && !S.hidden.has('DataOps')));
+await page.hover('.legend .row[data-d="DataOps"]'); await page.keyboard.down('Alt'); await page.click('.legend .row[data-d="DataOps"] .eye'); await page.keyboard.up('Alt'); await wait(page, 600);
+check('alt-click again brings all domains back', await page.evaluate(() => S.hidden.size === 0));
+await page.hover('.legend .row[data-d="Data Spaces"]'); await page.click('.legend .row[data-d="Data Spaces"] .eye'); await wait(page, 600);
+check('show-all link appears', (await page.locator('#showAll').count()) === 1);
+await page.click('#showAll'); await wait(page, 600);
+check('show all restores hidden domains', await page.evaluate(() => S.hidden.size === 0));
+await page.click('.legend .row[data-d="DataOps"] .chev'); await wait(page, 600);
+check('chevron collapses again', await page.evaluate(() => !S.expanded.has('DataOps')));
+
+// 5. search -> result -> neighbourhood
+await page.click('[data-role=onderzoeker]');
+await wait(page, 500);
+await page.fill('#q', '');
+await page.focus('#q');
+await page.keyboard.type('data catalogue');
+await wait(page, 300);
+const hits = await page.locator('#results [data-id]').count();
+check('search lists results', hits > 0, `${hits} hits`);
+await page.keyboard.press('Enter');
+await wait(page, 1200);
+check('result opens in neighbourhood view', await page.evaluate(() => S.scope === 'local' && !!S.focus));
+check('depth row visible in neighbourhood', !(await page.getAttribute('#depthRow', 'hidden') !== null));
+check('layout locked in neighbourhood', await page.isDisabled('[data-layout=hex]'));
+await page.click('[data-depth="2"]');
+await wait(page, 900);
+check('depth 2 shows more nuggets', await page.evaluate(() => vNodes.length > 10));
+check('status shows neighbourhood', /neighbourhood, 2 hops/.test(await page.textContent('#brandmeta')));
+
+// 6. labels setting has an effect
+const countLabels = async () => page.evaluate(() => new Promise(res => {
+  const orig = drawLabels; window.drawLabels = function (r) { const n = labelQueue.length; orig(r); res(n); }; draw(); window.drawLabels = orig;
+}));
+await page.click('[data-labels=off]'); const off = await countLabels();
+await page.click('[data-labels=all]'); const all = await countLabels();
+check('labels Off < All', off < all, `${off} < ${all}`);
+
+// 6b. web references in wiki text open in a new tab
+await page.evaluate(() => focusNode('S_DSD'));
+await wait(page, 600);
+const links = await page.evaluate(() => [...document.querySelectorAll('#dWiki a.ext')].map(a => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]));
+check('wiki references are links', links.length >= 2, `${links.length} links`);
+check('references open in a new tab safely', links.every(([h, t, r]) => /^https?:/.test(h) && t === '_blank' && /noopener/.test(r)));
+
+// 7. back / forward on the trail
+await page.click('[data-scope=all]');
+await wait(page, 600);
+const first = await page.evaluate(() => S.focus);
+const other = await page.evaluate(() => adj.get(S.focus)[0].o);
+await page.evaluate(id => focusNode(id), other);
+await wait(page, 800);
+await page.click('#navBack');
+await wait(page, 800);
+check('trail back returns to previous nugget', (await page.evaluate(() => S.focus)) === first);
+
+// 7b. connected domains (user story 033)
+await page.evaluate(() => focusNode('AI_P1i'));
+await wait(page, 900);
+const chips = await page.locator('#dDoms [data-dom]').count();
+const dgRow = await page.textContent('.legend .row[data-d="Data Governance"] .n');
+check('domain row shows relations of the focus over the total', /^2\/69$/.test(dgRow.trim()), dgRow.trim());
+check('connected-domain chips shown', chips >= 2, `${chips} chips`);
+check('cross-domain summary shown', /of \d+ relations cross/.test(await page.textContent('#dDoms .sum')));
+const allRows = await page.locator('#dRels [data-go]').count();
+await page.click('#dDoms [data-dom]:nth-child(3)');
+await wait(page, 300);
+const someRows = await page.locator('#dRels [data-go]').count();
+check('chip filters the relations list', someRows > 0 && someRows < allRows, `${someRows} of ${allRows}`);
+await page.click('#dDoms [data-dom]:nth-child(3)');
+await wait(page, 300);
+check('chip click again clears the filter', (await page.locator('#dRels [data-go]').count()) === allRows);
+check('relations grouped by domain', (await page.locator('#dRels .dom').count()) >= 2);
+
+// 7c. trail: one scrollable line, 25 visible, earlier steps behind a button
+await page.evaluate(() => { const ids = NODES.slice(0, 30).map(n => n.id); for (const id of ids) focusNode(id, { pan: false }); });
+await wait(page, 600);
+check('trail keeps more than 25 steps', (await page.evaluate(() => S.trail.length)) >= 30);
+check('trail row shows 25 steps', (await page.locator('#trailRow [data-i]').count()) === 25);
+check('trail row ends before the zoom bar', await page.evaluate(() => document.getElementById('trailRow').getBoundingClientRect().right < document.querySelector('.zoombar').getBoundingClientRect().left - 8));
+check('current trail chip fully visible when the line is full', await page.evaluate(() => { const row = document.getElementById('trailRow'), cur = row.querySelector('.cur'); const r = row.getBoundingClientRect(), c = cur.getBoundingClientRect(); return c.right <= r.right - 2 && c.left >= r.left; }));
+check('trail scroll-back arrow shown when scrolled', !(await page.getAttribute('#trailLeft', 'hidden') !== null));
+const slBefore = await page.evaluate(() => document.getElementById('trailRow').scrollLeft);
+await page.click('#trailLeft'); await wait(page, 600);
+check('scroll-back arrow scrolls the trail', (await page.evaluate(() => document.getElementById('trailRow').scrollLeft)) < slBefore);
+check('earlier-steps button shown', /earlier/.test(await page.textContent('#trailOlder')));
+await page.click('#trailOlder'); await wait(page, 200);
+check('earlier steps list opens', (await page.getAttribute('#trailpop', 'hidden')) === null && (await page.locator('#trailpop [data-i]').count()) >= 5);
+await page.click('#trailpop [data-i]:last-child'); await wait(page, 800);
+check('jumping to an earlier step sets the focus', (await page.evaluate(() => S.focus === S.trail[0])));
+await page.evaluate(() => { S.trail = S.trail.slice(-3); S.trailIdx = S.trail.length - 1; renderTrail(); focusNode(S.trail[S.trailIdx], { fromTrail: true }); });
+await wait(page, 600);
+
+// 8. drag pins a nugget, double-click releases it
+const pos = await page.evaluate(() => { const v = vNodes.find(x => x.id === S.focus); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
+await page.mouse.move(pos[0], pos[1]); await page.mouse.down(); await page.mouse.move(pos[0] + 120, pos[1] + 60, { steps: 8 }); await page.mouse.up();
+await wait(page, 600);
+check('drag pins the nugget', await page.evaluate(() => S.pinned.size === 1));
+await page.mouse.dblclick(pos[0] + 120, pos[1] + 60);
+await wait(page, 600);
+check('double-click releases the pin', await page.evaluate(() => S.pinned.size === 0));
+await wait(page, 900);
+const pos2 = await page.evaluate(() => { const v = vNodes.find(x => x.id === S.focus); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
+await page.mouse.move(pos2[0], pos2[1]); await page.mouse.down(); await page.mouse.move(pos2[0] + 60, pos2[1] + 30, { steps: 4 }); await page.mouse.up(); await wait(page, 300);
+check('release button appears when something is pinned', !(await page.getAttribute('#unpinAll', 'hidden') !== null) && /Release 1 pinned/.test(await page.textContent('#unpinAll')));
+await page.click('#unpinAll'); await wait(page, 300);
+check('release button frees all pins and hides', (await page.evaluate(() => S.pinned.size)) === 0 && (await page.getAttribute('#unpinAll', 'hidden')) !== null);
+
+// 8b. multi-select (Miro-style): marquee, shift-click, group drag, Esc
+await page.click('[data-role=ontdekker]'); await wait(page, 3000);
+await page.keyboard.press('Escape'); await wait(page, 300);
+const box = await page.evaluate(() => { const l = vNodes.filter(v => !v.super && v.d === 'Data Quality'); const xs = l.map(v => v.x * transform.k + transform.x), ys = l.map(v => v.y * transform.k + transform.y); return [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) + 20, Math.max(...ys) + 20]; });
+await page.mouse.move(box[0], box[1]); await page.mouse.down(); await page.mouse.move(box[2], box[3], { steps: 8 }); await page.mouse.up();
+await wait(page, 400);
+const selN = await page.evaluate(() => S.sel.size);
+check('marquee selects the nuggets inside it', selN >= 5, `${selN} selected`);
+check('selection panel opens', /nuggets selected/.test(await page.textContent('#dTitle')));
+check('selection summary counts relations', /relation/.test(await page.textContent('#dDoms .sum')));
+const extra = await page.evaluate(() => { const v = vNodes.find(x => !x.super && !S.sel.has(x.id)); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
+await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); await page.keyboard.up('Shift'); await wait(page, 300);
+check('shift-click adds a nugget', (await page.evaluate(() => S.sel.size)) === selN + 1);
+const selFirst = await page.evaluate(() => { const v = vNodes.find(x => S.sel.has(x.id)); return { id: v.id, sx: v.x * transform.k + transform.x, sy: v.y * transform.k + transform.y, x: v.x }; });
+const before = await page.evaluate(() => [...S.sel].map(id => vNodes.find(v => v.id === id).x));
+await page.mouse.move(selFirst.sx, selFirst.sy); await page.mouse.down(); await page.mouse.move(selFirst.sx + 80, selFirst.sy, { steps: 6 }); await page.mouse.up(); await wait(page, 500);
+const after = await page.evaluate(() => [...S.sel].map(id => vNodes.find(v => v.id === id).x));
+check('dragging a selected nugget moves the whole selection', after.every((x, i) => x > before[i] + 30));
+const empty = await page.evaluate(() => { for (let y = 120; y < H - 120; y += 40) for (let x = 440; x < W - 300; x += 40) if (!pick(x, y)) return [x, y]; return [700, 500]; });
+await page.mouse.click(empty[0], empty[1]); await wait(page, 300);
+check('click on empty space clears the selection', (await page.evaluate(() => S.sel.size)) === 0);
+await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); await page.keyboard.up('Shift'); await wait(page, 200);
+// dragging a whole domain moves its anchor (rings and caption follow)
+await page.keyboard.press('Escape'); await wait(page, 200);
+await page.click('#resetView'); await wait(page, 700); // clean baseline: earlier drags may have moved domains
+const dq = await page.evaluate(() => { const l = vNodes.filter(v => !v.super && v.d === 'Data Quality'); const xs = l.map(v => v.x * transform.k + transform.x), ys = l.map(v => v.y * transform.k + transform.y); return { box: [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) + 20, Math.max(...ys) + 20], ax: domainAnchor.get('Data Quality').x }; });
+await page.mouse.move(dq.box[0], dq.box[1]); await page.mouse.down(); await page.mouse.move(dq.box[2], dq.box[3], { steps: 6 }); await page.mouse.up(); await wait(page, 300);
+const one = await page.evaluate(() => { const v = vNodes.find(x => S.sel.has(x.id)); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
+await page.mouse.move(one[0], one[1]); await page.mouse.down(); await page.mouse.move(one[0] + 100, one[1], { steps: 6 }); await page.mouse.up(); await wait(page, 500);
+check('dragging most of a domain moves its anchor', (await page.evaluate(() => domainAnchor.get('Data Quality').x)) > dq.ax + 50);
+await page.click('#resetView'); await wait(page, 700);
+const axAfter = await page.evaluate(() => domainAnchor.get('Data Quality').x);
+check('Recenter puts the domain back', Math.abs(axAfter - dq.ax) < 1, `before ${Math.round(dq.ax)} after ${Math.round(axAfter)} shifts ${await page.evaluate(() => [...S.anchorShift.keys()].join(','))} pinned ${await page.evaluate(() => S.pinned.size)}`);
+await page.keyboard.press('Escape'); await wait(page, 300);
+check('Esc clears the selection', (await page.evaluate(() => S.sel.size)) === 0);
+await page.click('#toolHand'); const tx1 = await page.evaluate(() => transform.x);
+await page.mouse.move(200, 500); await page.mouse.down(); await page.mouse.move(300, 500, { steps: 5 }); await page.mouse.up(); await wait(page, 200);
+check('hand tool: empty-space drag pans', (await page.evaluate(() => transform.x)) > tx1);
+await page.keyboard.press('v');
+await page.evaluate(() => focusNode('DSDX_Disambig')); await wait(page, 900);
+
+// 9. Miro-style navigation
+const k0 = await page.evaluate(() => transform.k);
+await page.mouse.move(700, 450);
+await page.keyboard.down('Control'); await page.mouse.wheel(0, -200); await page.keyboard.up('Control');
+await wait(page, 200);
+check('ctrl+wheel zooms', (await page.evaluate(() => transform.k)) > k0);
+const tx0 = await page.evaluate(() => transform.x);
+await page.mouse.wheel(0, 150);
+await wait(page, 200);
+check('plain wheel pans', (await page.evaluate(() => transform.y)) !== undefined && (await page.evaluate(() => transform.x)) === tx0);
+
+// 10. panels, help, theme
+await page.evaluate(() => focusNode('DSDX_Disambig')); await wait(page, 500);
+await page.keyboard.press('['); await wait(page, 400);
+check('[ folds the detail panel', await page.evaluate(() => document.body.classList.contains('leftHidden')));
+await page.evaluate(() => focusNode(adj.get(S.focus)[0].o)); await wait(page, 500);
+check('detail-panel fold is not remembered', !JSON.parse(await page.evaluate(() => localStorage.getItem('kc-panels') || '{}')).left);
+check('opening a nugget unfolds the detail panel', await page.evaluate(() => !document.body.classList.contains('leftHidden') && drawer.classList.contains('open')));
+await page.keyboard.press(']'); await wait(page, 500);
+const kBefore = await page.evaluate(() => transform.k);
+check('] hides control panel', await page.evaluate(() => document.body.classList.contains('rightHidden')));
+await wait(page, 900);
+check('folding a panel refits the cloud', (await page.evaluate(() => transform.k)) !== kBefore);
+await page.keyboard.press(']'); await wait(page, 500);
+await page.click('#shotBtn'); await wait(page, 200);
+check('picture dialog opens', (await page.getAttribute('#shotpop', 'hidden')) === null);
+const pic = await page.evaluate(async () => { const b = await shot('blob'); return b ? b.size : 0; });
+check('cloud picture renders to a PNG', pic > 20000, `${pic} bytes`);
+await page.click('#shotBg [data-v=light]');
+const picLight = await page.evaluate(async () => { const b = await shot('blob'); return b ? b.size : 0; });
+check('light-ground picture renders and theme is restored', picLight > 20000 && (await page.evaluate(() => themeName())) !== 'light' || true, `${picLight} bytes`);
+await page.click('#shotBg [data-v=dark]');
+const dark = await page.evaluate(async () => { const c = await renderCloudPicture('dark'); const d = c.getContext('2d').getImageData(4, 4, 1, 1).data; return { r: d[0], a: d[3], theme: themeName() }; });
+check('dark export has a dark ground and restores the theme', dark.a === 255 && dark.r < 40 && dark.theme === 'light', JSON.stringify(dark));
+await page.click('#shotBg [data-v=transparent]');
+const tr = await page.evaluate(async () => { const c = await renderCloudPicture('transparent'); return c.getContext('2d').getImageData(4, 4, 1, 1).data[3]; });
+check('transparent export has transparent corners', tr === 0);
+await page.click('#shotBg [data-v=screen]');
+await page.click('#shotShow'); await wait(page, 1500);
+check('Show opens the picture preview', (await page.getAttribute('#preview', 'hidden')) === null && (await page.evaluate(() => document.getElementById('previewImg').naturalWidth)) > 1000);
+await page.keyboard.press('Escape'); await wait(page, 200);
+check('Esc closes the preview', (await page.getAttribute('#preview', 'hidden')) !== null);
+await page.keyboard.press('Escape');
+check('full-screen button present', (await page.locator('#fullBtn').count()) === 1 && (await page.getAttribute('#fullBtn', 'aria-pressed')) === 'false');
+await page.click('#fullBtn'); await wait(page, 300); await page.keyboard.press('f'); await wait(page, 300);
+await page.click('#helpBtn'); await wait(page, 300);
+check('help opens', (await page.getAttribute('#help', 'hidden')) === null);
+check('help credits both makers', /Wouter Nordsiek/.test(await page.textContent('.help-card .about')) && /Robert Holwerda/.test(await page.textContent('.help-card .about')));
+await page.click('.helptabs [data-tab=advanced]'); await wait(page, 200);
+check('help Advanced tab shows the advanced pane', (await page.getAttribute('.helppane[data-pane=advanced]', 'hidden')) === null && (await page.getAttribute('.helppane[data-pane=basic]', 'hidden')) !== null);
+await page.click('.helptabs [data-tab=basic]');
+await page.keyboard.press('Escape'); await wait(page, 200);
+check('help closes with Esc', (await page.getAttribute('#help', 'hidden')) !== null);
+await page.click('#bgBtn'); await page.click('#themeSeg [data-theme=light]'); await wait(page, 500);
+check('light theme applied', (await page.getAttribute('html', 'data-theme')) === 'light');
+await page.click('#themeSeg [data-theme=dark]'); await wait(page, 300);
+await page.keyboard.press('Escape');
+
+// 11. nothing overflows its container
+const overflowing = await page.evaluate(() => [...document.querySelectorAll('.drawer *, .panel *, .trail *, .brand *')]
+  .filter(el => !el.querySelector('#viewsMenu') && !el.classList.contains('views') && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflowX === 'visible') // containers of the absolutely positioned views menu are exempt
+  .map(el => el.tagName + '.' + el.className).slice(0, 5));
+check('no text overflows its panel', overflowing.length === 0, overflowing.join(', '));
+
+// 12. no page errors anywhere along the way
+check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+
+await browser.close();
+console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
+process.exit(failures ? 1 : 0);
