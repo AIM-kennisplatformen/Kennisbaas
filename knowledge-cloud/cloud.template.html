@@ -410,7 +410,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   .panel::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line-2);margin:-4px auto 8px}
 
   /* detail drawer: bottom sheet */
-  .drawer{top:auto;left:0;right:0;bottom:0;width:100vw;max-width:100vw;max-height:58vh;border-radius:14px 14px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+  .drawer{top:auto;left:0;right:0;bottom:0;width:100vw;max-width:100vw;max-height:48vh;border-radius:14px 14px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
   .drawer.open{transform:none}
   body.leftHidden .drawer.open{transform:translateY(calc(100% - 44px));opacity:1;pointer-events:auto}
   .drawer .navbar{padding:10px 44px 0 12px}
@@ -421,7 +421,9 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 
   /* edge tabs become floating round buttons */
   body{--sheet:0px}
-  .edgetab{top:auto;bottom:calc(var(--sheet) + 64px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1),left .38s,right .38s;width:40px;height:40px;margin:0;border-radius:50%!important;border:1px solid var(--line)!important;box-shadow:var(--shadow)}
+  body.anySheet .trail,body.anySheet .trailpop{display:none}
+  body:not(.anySheet) .edgetab{bottom:calc(64px + env(safe-area-inset-bottom))}
+  .edgetab{top:auto;bottom:calc(var(--sheet) - 20px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1),left .38s,right .38s;width:40px;height:40px;margin:0;border-radius:50%!important;border:1px solid var(--line)!important;box-shadow:var(--shadow)}
   .edgetab.left{left:12px}
   .edgetab.right{right:12px}
   body.leftHidden .edgetab.left{left:12px}
@@ -432,7 +434,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   body.rightHidden .edgetab.right svg{transform:rotate(-90deg)}
 
   /* bottom bar: trail above the zoom bar, both full width */
-  .zoombar{right:12px;left:auto;bottom:calc(var(--sheet) + 12px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
+  .zoombar{right:12px;left:auto;bottom:calc(var(--sheet) + 30px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
   #toolSelect,#toolHand,#toolSelect + #toolHand + .sep{display:none}
   .trail{left:60px;right:60px;width:auto;bottom:calc(var(--sheet) + 66px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
   .trail .lbl{display:none}
@@ -1162,7 +1164,7 @@ function drawLabels(captionRects){
   for(const v of vNodes) if(v.super){const r=radius(v);placed.push({x:v.sx-r-40,y:v.sy-r,w:r*2+80,h:r*2+22});}
   const hits=(x,y,w,h)=>placed.some(p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y);
   for(const {v,r,pri,isF} of labelQueue){
-    const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)), t=trunc(v.ref.n,isF?70:40);
+    const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)), t=trunc(v.ref.n,isPhone()?(isF?34:26):(isF?70:40)); // shorter labels on phones
     ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;
     const tw=ctx.measureText(t).width+8, th=fs*1.5;
     // right, left, below, above first; in the All setting keep looking in rings further out (with a leader line)
@@ -1288,12 +1290,12 @@ const isPhone=()=>matchMedia('(max-width: 760px)').matches;
 function leftPad(){if(isPhone())return 16;return (drawer.classList.contains('open')&&!PAN.left)?420:20;}
 function rightPad(){if(isPhone())return 16;return PAN.right?20:276;}
 function topPad(){return isPhone()?150:100;}
-function bottomPad(){if(!isPhone())return 20;const open=drawer.classList.contains('open')&&!PAN.left;return open?Math.round(H*.58)+8:(document.body.classList.contains('sheetOpen')?Math.round(H*.62)+8:110);}
+function bottomPad(){if(!isPhone())return 20;const open=drawer.classList.contains('open')&&!PAN.left;const sheet=open?Math.round(H*.48):(document.body.classList.contains('sheetOpen')?Math.round(H*.62):(drawer.classList.contains('open')?44:0));return sheet+(sheet>44?80:120);} // sheet plus the zoom bar above it
 function syncPanels(){
   if(isPhone()){document.body.classList.toggle('sheetOpen',!PAN.right);
     const drawerOpen=drawer.classList.contains('open');
-    const sheet=!PAN.right?Math.round(H*.62):drawerOpen?(PAN.left?44:Math.round(H*.58)):0;
-    document.body.style.setProperty('--sheet',sheet+'px');}
+    const sheet=!PAN.right?Math.round(H*.62):drawerOpen?(PAN.left?44:Math.round(H*.48)):0;
+    document.body.style.setProperty('--sheet',sheet+'px');document.body.classList.toggle('anySheet',sheet>44);}
   else document.body.style.removeProperty('--sheet');
   document.body.classList.toggle('leftHidden',PAN.left);document.body.classList.toggle('rightHidden',PAN.right);
   const tl=document.getElementById('tabLeft'),tr=document.getElementById('tabRight');
