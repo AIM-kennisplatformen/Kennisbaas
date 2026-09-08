@@ -198,6 +198,17 @@ const empty = await page.evaluate(() => { for (let y = 120; y < H - 120; y += 40
 await page.mouse.click(empty[0], empty[1]); await wait(page, 300);
 check('click on empty space clears the selection', (await page.evaluate(() => S.sel.size)) === 0);
 await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); await page.keyboard.up('Shift'); await wait(page, 200);
+// dragging a whole domain moves its anchor (rings and caption follow)
+await page.keyboard.press('Escape'); await wait(page, 200);
+await page.click('#resetView'); await wait(page, 700); // clean baseline: earlier drags may have moved domains
+const dq = await page.evaluate(() => { const l = vNodes.filter(v => !v.super && v.d === 'Data Quality'); const xs = l.map(v => v.x * transform.k + transform.x), ys = l.map(v => v.y * transform.k + transform.y); return { box: [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) + 20, Math.max(...ys) + 20], ax: domainAnchor.get('Data Quality').x }; });
+await page.mouse.move(dq.box[0], dq.box[1]); await page.mouse.down(); await page.mouse.move(dq.box[2], dq.box[3], { steps: 6 }); await page.mouse.up(); await wait(page, 300);
+const one = await page.evaluate(() => { const v = vNodes.find(x => S.sel.has(x.id)); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
+await page.mouse.move(one[0], one[1]); await page.mouse.down(); await page.mouse.move(one[0] + 100, one[1], { steps: 6 }); await page.mouse.up(); await wait(page, 500);
+check('dragging most of a domain moves its anchor', (await page.evaluate(() => domainAnchor.get('Data Quality').x)) > dq.ax + 50);
+await page.click('#resetView'); await wait(page, 700);
+const axAfter = await page.evaluate(() => domainAnchor.get('Data Quality').x);
+check('Recenter puts the domain back', Math.abs(axAfter - dq.ax) < 1, `before ${Math.round(dq.ax)} after ${Math.round(axAfter)} shifts ${await page.evaluate(() => [...S.anchorShift.keys()].join(','))} pinned ${await page.evaluate(() => S.pinned.size)}`);
 await page.keyboard.press('Escape'); await wait(page, 300);
 check('Esc clears the selection', (await page.evaluate(() => S.sel.size)) === 0);
 await page.click('#toolHand'); const tx1 = await page.evaluate(() => transform.x);

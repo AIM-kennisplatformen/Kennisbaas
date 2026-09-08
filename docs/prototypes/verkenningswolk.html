@@ -447,7 +447,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <button id="expandAll">Expand all</button>
     <button id="collapseAll">Collapse all</button>
   </div>
-  <button class="wide" id="resetView" title="Recenter the view and release pinned nuggets">Recenter</button>
+  <button class="wide" id="resetView" title="Recenter the view, release pinned nuggets and put moved domains back">Recenter</button>
   <button class="wide" id="unpinAll" hidden title="Let every pinned nugget move freely again, without changing the view">Release pins</button>
   <p class="hint">Click a cluster to expand it. Click a nugget to read its wiki text. <kbd>/</kbd> searches, <kbd>L</kbd> toggles the neighbourhood view, <kbd>Esc</kbd> clears the focus. Drag a nugget to pin it, double-click to release it. Drag on empty space to select several; <kbd>Shift</kbd>+click adds one. Scroll to pan, <kbd>Ctrl</kbd>+scroll or pinch to zoom, <kbd>Space</kbd>+drag to pan. Press <kbd>?</kbd> for the full help.</p>
 </div>
@@ -512,6 +512,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Select</dt><dd>With the Select tool (arrow in the zoom bar, <kbd>V</kbd>, the default) drag on empty space to draw a selection box. <kbd>Shift</kbd> + drag adds to it, <kbd>Shift</kbd> + click adds or removes one nugget. Collapsed domains are never selected.</dd>
         <dt>Selection summary</dt><dd>The panel shows how many problems and solutions you selected, how they spread over domains, how many relations they have among themselves, and to which other domains they connect, with counts. Click a domain chip to keep only that domain. Click a nugget in the list to open it.</dd>
         <dt>Move together</dt><dd>Drag any selected nugget and the whole selection moves and stays pinned. Double-click one of them to release the whole selection.</dd>
+        <dt>Move a domain</dt><dd>Drag a collapsed hexagon, or select most of an open domain and drag it: the domain moves as a whole, its rings, caption and the unselected nuggets follow. Recenter puts every domain back in its place on the ring.</dd>
         <dt>Clear</dt><dd>Click or double-click on empty space, or press <kbd>Esc</kbd>, which clears the selection first and the focus next.</dd>
       </dl>
     </section>
@@ -619,7 +620,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------- state ----------
 const S = {
   layout:'force', expanded:new Set(), hidden:new Set(), focus:null, hover:null,
-  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), typeFilter:'both', domFilter:null, sel:new Set(), tool:'select', marquee:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
+  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), anchorShift:new Map(), typeFilter:'both', domFilter:null, sel:new Set(), tool:'select', marquee:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
 };
 
 // ---------- canvas ----------
@@ -646,6 +647,7 @@ function anchors(){
   const ring=ringOrder(DOMAINS.filter(d=>d.name!==centre).map(d=>d.name)); const m=ring.length;
   ring.forEach((name,i)=>{const a=-Math.PI/2+i*2*Math.PI/m;domainAnchor.set(name,{x:W/2+R*Math.cos(a),y:H/2+R*Math.sin(a)});});
   if(centre) domainAnchor.set(centre,{x:W/2,y:H/2});
+  for(const [d,sh] of S.anchorShift){const a=domainAnchor.get(d);if(a)domainAnchor.set(d,{x:a.x+sh.dx,y:a.y+sh.dy});} // domains the user dragged elsewhere
 }
 function localSet(){
   const dist=new Map([[S.focus,0]]); const q=[S.focus];
@@ -1174,7 +1176,18 @@ d3.select(canvas).call(d3.drag().container(canvas).subject(e=>spaceDown?null:pic
     for(const v of group){v.fx=v.x;v.fy=v.y;} canvas.classList.add('grabbing');})
   .on('drag',e=>{if(!dragV)return;const [x,y]=toWorld(e.sourceEvent.clientX,e.sourceEvent.clientY);const dx=x-dragStart.x,dy=y-dragStart.y;
     dragStart.group.forEach((v,i)=>{v.fx=dragStart.pos[i][0]+dx;v.fy=dragStart.pos[i][1]+dy;});})
-  .on('end',e=>{if(!dragV)return;sim.alphaTarget(0);for(const v of dragStart.group) S.pinned.set(v.id,{x:v.fx,y:v.fy});dragV=null;dragStart=null;canvas.classList.remove('grabbing');syncPins();draw();}));
+  .on('end',e=>{if(!dragV)return;sim.alphaTarget(0);
+    const dx=dragV.fx-dragStart.x, dy=dragV.fy-dragStart.y, moved=new Set();
+    // Dragging a collapsed hexagon, or most of an open domain's nuggets, moves the domain itself: anchor, rings and caption follow.
+    const perDom=d3.rollup(dragStart.group,g=>g.length,v=>v.d);
+    for(const [d,n] of perDom){
+      const total=vNodes.filter(v=>v.d===d&&!v.super).length;
+      const isSuper=dragStart.group.some(v=>v.super&&v.d===d);
+      if(isSuper||(total>0&&n>=total/2)){const sh=S.anchorShift.get(d)||{dx:0,dy:0};S.anchorShift.set(d,{dx:sh.dx+dx,dy:sh.dy+dy});moved.add(d);}
+    }
+    for(const v of dragStart.group){ if(v.super&&moved.has(v.d)){S.pinned.delete(v.id);} else S.pinned.set(v.id,{x:v.fx,y:v.fy}); }
+    if(moved.size){anchors();applyForces(false);}
+    dragV=null;dragStart=null;canvas.classList.remove('grabbing');syncPins();draw();}));
 d3.select(canvas).call(zoom).on('dblclick.zoom',null);
 canvas.addEventListener('click',e=>{
   const v=pick(e.clientX,e.clientY); if(!v) return;
@@ -1379,7 +1392,7 @@ document.getElementById('legend').addEventListener('click',e=>{
 function unpin(ids){for(const id of ids){S.pinned.delete(id);const v=vNodes.find(x=>x.id===id);if(v&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}}sim.alpha(.2).restart();syncPins();draw();}
 function syncPins(){const b=document.getElementById('unpinAll');b.hidden=S.pinned.size===0;b.textContent=`Release ${S.pinned.size} pinned nugget${S.pinned.size===1?'':'s'}`;}
 document.getElementById('unpinAll').onclick=()=>unpin([...S.pinned.keys()]);
-document.getElementById('resetView').onclick=()=>{S.pinned.clear();syncPins();for(const v of vNodes) if(!v.super&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}sim.alpha(.2).restart();d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);};
+document.getElementById('resetView').onclick=()=>{S.pinned.clear();S.anchorShift.clear();anchors();syncPins();for(const v of vNodes) if(!v.super&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}sim.alpha(.2).restart();d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);};
 document.getElementById('expandAll').onclick=()=>{DOMAINS.forEach(d=>S.expanded.add(d.name));build();renderLegend();};
 document.getElementById('collapseAll').onclick=()=>{S.expanded.clear();clearFocus();build();renderLegend();};
 
