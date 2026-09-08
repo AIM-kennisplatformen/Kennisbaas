@@ -312,7 +312,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 
 /* status */
 .zoombar{position:fixed;right:18px;bottom:18px;display:flex;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px;z-index:3}
-.zoombar button{background:transparent;border:0;border-radius:5px;height:26px;min-width:26px;padding:0 8px;color:var(--text-2);font-size:13px}
+.zoombar button{background:transparent;border:0;border-radius:5px;height:26px;min-width:26px;padding:0 8px;color:var(--text-2);font-size:13px;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+.zoombar button svg{display:block}
 .zoombar #zoomPct{font-family:var(--font-mono);font-size:11px;min-width:52px;font-variant-numeric:tabular-nums}
 .zoombar button:hover{background:var(--ink-3);color:var(--text)}
 .zoombar .sep{width:1px;height:16px;background:var(--line);margin:0 3px}
@@ -322,7 +323,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .zoombar #toolSelect svg,.zoombar #toolHand svg,.zoombar #fullBtn svg{width:15px;height:15px;transition:transform .2s}
 #toolHand:hover svg{transform:translateY(-1px) rotate(-8deg)}
 #toolSelect:hover svg{transform:translate(-1px,-1px)}
-#shotBtn svg{width:16px;height:16px}
+#shotBtn{display:inline-flex;align-items:center;justify-content:center}
+#shotBtn svg{width:16px;height:16px;display:block}
 #fullBtn .c{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
 #fullBtn:hover .fs-on .tl{transform:translate(-1.2px,-1.2px)}#fullBtn:hover .fs-on .tr{transform:translate(1.2px,-1.2px)}#fullBtn:hover .fs-on .br{transform:translate(1.2px,1.2px)}#fullBtn:hover .fs-on .bl{transform:translate(-1.2px,1.2px)}
 #fullBtn:hover .fs-off .tl{transform:translate(1.2px,1.2px)}#fullBtn:hover .fs-off .tr{transform:translate(-1.2px,1.2px)}#fullBtn:hover .fs-off .br{transform:translate(-1.2px,-1.2px)}#fullBtn:hover .fs-off .bl{transform:translate(1.2px,-1.2px)}
