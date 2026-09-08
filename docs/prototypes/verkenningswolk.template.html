@@ -347,7 +347,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .shotpop .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
 .shotpop .opt{display:grid;grid-template-columns:48px 1fr;align-items:center;gap:8px}
 .shotpop .k{font-size:11px;color:var(--text-2)}
-.shotpop .seg button{font-size:11px;padding:4px 0}
+.shotpop .seg button{font-size:10.5px;padding:4px 0}
 .shotpop .actions{display:flex;gap:6px;margin-top:2px}
 .shotpop .actions button{flex:1;background:transparent;border:1px solid var(--line);border-radius:6px;padding:7px 0;font-size:12px;color:var(--text-2)}
 .shotpop .actions button:hover{border-color:var(--line-2);color:var(--text)}
@@ -575,7 +575,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>8 · Appearance</h3>
       <dl>
         <dt>Theme and background</dt><dd>The gear in the zoom bar: System / Light / Dark, a plain ground colour per theme or a custom one, and the hexagon grid (off by default). Remembered in this browser, as is the folded state of the control panel.</dd>
-        <dt>Picture of this view</dt><dd>The camera in the zoom bar. Choose what: the cloud alone (with the DEMAND mark, the status line, a legend of the visible domains and the date), the cloud with the open detail panel, or the whole screen. Choose the ground: as shown, light, or transparent (only nuggets, lines and labels, for your own slide background). Then Download PNG, Copy to paste it straight into Slack, Miro or a slide, or Show to see it large and save it with a right-click or by dragging it out. Always 2× resolution. Copying works in Chrome, Edge and recent Safari; in a sandboxed embed Download opens the Show view instead.</dd>
+        <dt>Picture of this view</dt><dd>The camera in the zoom bar. Choose what: the cloud alone (with the DEMAND mark, the status line, a legend of the visible domains and the date), the cloud with the open detail panel, or the whole screen. Choose the ground: as shown, light, dark, or transparent (only nuggets, lines and labels, for your own slide background). Light and dark work whatever theme you are in. Then Download PNG, Copy to paste it straight into Slack, Miro or a slide, or Show to see it large and save it with a right-click or by dragging it out. Always 2× resolution. Copying works in Chrome, Edge and recent Safari; in a sandboxed embed Download opens the Show view instead.</dd>
         <dt>Full screen</dt><dd>The last button in the zoom bar, or <kbd>F</kbd>. The cloud refits itself when you enter or leave full screen.</dd>
       </dl>
     </section>
@@ -614,7 +614,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <div class="opt"><span class="k">Ground</span>
     <div class="seg" id="shotBg">
       <button data-v="screen" aria-pressed="true" title="Current theme and background">As shown</button>
-      <button data-v="light" aria-pressed="false" title="White ground, light palette">Light</button>
+      <button data-v="light" aria-pressed="false" title="Light ground and palette, whatever your theme">Light</button>
+      <button data-v="dark" aria-pressed="false" title="Dark ground and palette, whatever your theme">Dark</button>
       <button data-v="transparent" aria-pressed="false" title="Transparent background: only nuggets, lines and labels">Transparent</button>
     </div></div>
   <div class="actions">
@@ -1201,16 +1202,17 @@ function drawMark(c,x,y,size){ // the DEMAND mark, in canvas paths (three hexago
   c.strokeStyle=T===THEMES.light?'#1f2937':'#dfe5f2';c.lineWidth=3;for(const [cx,cy] of [[27,26],[60,48],[27,74]]){hex(cx,cy);c.stroke();}
   const g=c.createLinearGradient(0,0,100,0);g.addColorStop(0,'#f7c53a');g.addColorStop(1,'#f08a2e');c.strokeStyle=g;c.lineWidth=3.2;
   c.beginPath();c.moveTo(27,26);c.lineTo(47,26);c.lineTo(47,48);c.moveTo(60,48);c.lineTo(92,48);c.moveTo(27,74);c.lineTo(47,74);c.lineTo(47,48);c.stroke();
-  for(const [cx,cy,col] of [[27,26,'#f7c53a'],[60,48,'#f3a838'],[27,74,'#f7c53a'],[93,48,'#e0402a']]){c.beginPath();c.arc(cx,cy,3.6,0,7);c.fillStyle=curBg();c.fill();c.strokeStyle=col;c.lineWidth=3;c.stroke();}
+  for(const [cx,cy,col] of [[27,26,'#f7c53a'],[60,48,'#f3a838'],[27,74,'#f7c53a'],[93,48,'#e0402a']]){c.beginPath();c.arc(cx,cy,3.6,0,7);c.fillStyle=T===THEMES.light?'#f3f4f8':'#070a12';c.fill();c.strokeStyle=col;c.lineWidth=3;c.stroke();}
   c.restore();
 }
 async function renderCloudPicture(bg){
   const scale=2, out=document.createElement('canvas'); out.width=W*scale; out.height=H*scale; const o=out.getContext('2d');
-  const prevTheme=S.theme, forceLight=bg==='light'&&themeName()!=='light';
-  if(forceLight){T=THEMES.light;Object.assign(colorOf,PALETTE_LIGHT);spriteCache.clear();}
+  const want=bg==='light'?'light':bg==='dark'?'dark':null, forceLight=!!want&&themeName()!==want; // reuse the flag name: any forced theme
+  if(forceLight){T=THEMES[want];Object.assign(colorOf,want==='light'?PALETTE_LIGHT:PALETTE_DARK);spriteCache.clear();}
   try{
     if(bg==='screen'){o.drawImage(ground,0,0,out.width,out.height);}
     else if(bg==='light'){o.fillStyle='#f3f4f8';o.fillRect(0,0,out.width,out.height);}
+    else if(bg==='dark'){o.fillStyle='#070a12';o.fillRect(0,0,out.width,out.height);const g=o.createRadialGradient(out.width/2,out.height/2,Math.min(out.width,out.height)*.2,out.width/2,out.height/2,Math.max(out.width,out.height)*.75);g.addColorStop(0,'rgba(128,140,180,.10)');g.addColorStop(1,'rgba(0,0,0,0)');o.fillStyle=g;o.fillRect(0,0,out.width,out.height);}
     // the graph on its own transparent layer, then composited
     const layer=document.createElement('canvas'); layer.width=out.width; layer.height=out.height;
     const saveCtx=ctx, saveDPR=DPR; ctx=layer.getContext('2d'); DPR=scale; draw(); ctx=saveCtx; DPR=saveDPR;
@@ -1242,12 +1244,12 @@ let h2cLoading=null;
 function loadHtml2canvas(){if(window.html2canvas)return Promise.resolve();if(!h2cLoading){h2cLoading=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';sc.onload=res;sc.onerror=()=>rej(new Error('capture library did not load'));document.head.appendChild(sc);});}return h2cLoading;}
 async function renderDomPicture(what,bg){
   await loadHtml2canvas();
-  const prevTheme=S.theme; if(bg==='light'&&themeName()!=='light') applyTheme('light');
+  const prevTheme=S.theme; if((bg==='light'||bg==='dark')&&themeName()!==bg) applyTheme(bg);
   const hideAlways=['#shotpop','.tip','.rolepop','.bgpop','.viewsmenu','#help','#trailpop'];
   const hideForDetail=['.panel','.zoombar','.edgetab','.roles','.trail'];
   const sel=hideAlways.concat(what==='detail'?hideForDetail:[]);
   try{
-    return await html2canvas(document.body,{scale:2,useCORS:true,backgroundColor:bg==='transparent'?null:curBg(),ignoreElements:el=>sel.some(q=>el.matches&&el.matches(q))});
+    return await html2canvas(document.body,{scale:2,useCORS:true,backgroundColor:bg==='transparent'?null:bg==='light'?'#f3f4f8':bg==='dark'?'#070a12':curBg(),ignoreElements:el=>sel.some(q=>el.matches&&el.matches(q))});
   } finally { if(S.theme!==prevTheme) applyTheme(prevTheme); }
 }
 async function makePicture(){return SHOT.what==='cloud'?renderCloudPicture(SHOT.bg):renderDomPicture(SHOT.what,SHOT.bg);}
