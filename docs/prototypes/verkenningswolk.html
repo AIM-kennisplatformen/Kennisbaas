@@ -575,7 +575,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>7 · Layouts, labels and sliders</h3>
       <dl>
         <dt>Layouts</dt><dd><b>P ↔ S</b> (default): per domain, problems on an inner ring and the solutions that address them on an outer ring, with dashed guide rings; ring sizes grow with the number of nuggets. <b>Clusters</b>: physics, problems and solutions mix. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
-        <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable. All: every visible nugget, overlapping labels are skipped, zoom in for more. A small neighbourhood labels everything.</dd>
+        <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
         <dt>Locked controls</dt><dd>A control that does nothing in the current state is not clickable and carries a short note saying why.</dd>
         <dt>Numbers on the domain rows</dt><dd>At rest the totals. With a focus, the relations of that nugget per domain; with a selection, the selected per domain; with a search, the matches; with the type filter, problems or solutions. Amber number over the muted total; hover it for the meaning.</dd>
@@ -1095,11 +1095,25 @@ function drawLabels(captionRects){
     const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)), t=trunc(v.ref.n,isF?70:40);
     ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;
     const tw=ctx.measureText(t).width+8, th=fs*1.5;
-    // try right, then left, then below
+    // right, left, below, above first; in the All setting keep looking in rings further out (with a leader line)
     const cands=[[v.sx+r+4,v.sy-th/2],[v.sx-r-4-tw,v.sy-th/2],[v.sx-tw/2,v.sy+r+3],[v.sx-tw/2,v.sy-r-3-th]];
     let spot=null; for(const [x,y] of cands) if(!hits(x,y,tw,th)){spot=[x,y];break;}
+    let far=false;
+    if(!spot&&S.labels==='all'&&!isF){
+      outer: for(const dist of [22,40,60,84,110]){
+        for(let i=0;i<12;i++){const a=i*Math.PI/6+(dist/40)*.3;const cx=v.sx+Math.cos(a)*(r+dist), cy=v.sy+Math.sin(a)*(r+dist);
+          const x=Math.cos(a)>.3?cx:Math.cos(a)<-.3?cx-tw:cx-tw/2, y=cy-th/2;
+          if(!hits(x,y,tw,th)){spot=[x,y];far=true;break outer;}}
+      }
+    }
     if(!spot){ if(pri>=300) spot=cands[0]; else continue; }
     const [x,y]=spot; placed.push({x,y,w:tw,h:th});
+    if(far){ // leader from the node edge to the nearest point of the label box
+      const lx=Math.max(x,Math.min(v.sx,x+tw)), ly=Math.max(y,Math.min(v.sy,y+th));
+      const dx=lx-v.sx, dy=ly-v.sy, d=Math.hypot(dx,dy)||1;
+      ctx.strokeStyle=hexA(T.labelText,.55);ctx.lineWidth=.8/k;ctx.setLineDash([2/k,2/k]);
+      ctx.beginPath();ctx.moveTo(v.sx+dx/d*(r+2),v.sy+dy/d*(r+2));ctx.lineTo(lx,ly);ctx.stroke();ctx.setLineDash([]);
+    }
     const paint=()=>{
       ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';
       ctx.fillStyle=isF?T.focusBg:T.labelBg;ctx.fillRect(x,y,tw,th);
