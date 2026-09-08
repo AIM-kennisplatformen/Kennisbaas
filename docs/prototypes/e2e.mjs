@@ -250,6 +250,9 @@ check('full-screen button present', (await page.locator('#fullBtn').count()) ===
 await page.click('#fullBtn'); await wait(page, 300); await page.keyboard.press('f'); await wait(page, 300);
 await page.click('#helpBtn'); await wait(page, 300);
 check('help opens', (await page.getAttribute('#help', 'hidden')) === null);
+await page.click('.helptabs [data-tab=advanced]'); await wait(page, 200);
+check('help Advanced tab shows the advanced pane', (await page.getAttribute('.helppane[data-pane=advanced]', 'hidden')) === null && (await page.getAttribute('.helppane[data-pane=basic]', 'hidden')) !== null);
+await page.click('.helptabs [data-tab=basic]');
 await page.keyboard.press('Escape'); await wait(page, 200);
 check('help closes with Esc', (await page.getAttribute('#help', 'hidden')) !== null);
 await page.click('#bgBtn'); await page.click('#themeSeg [data-theme=light]'); await wait(page, 500);

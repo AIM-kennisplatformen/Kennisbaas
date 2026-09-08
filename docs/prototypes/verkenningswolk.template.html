@@ -298,6 +298,11 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .help-card dl.keys{grid-template-columns:130px 1fr}
 .help-card kbd{font-family:var(--font-mono);font-size:11px;border:1px solid var(--line-2);border-radius:4px;padding:1px 5px;color:var(--text);background:var(--ink)}
 .help-card .ex{display:inline-block;font-family:var(--font-mono);font-size:11px;color:var(--text);background:var(--ink);border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin:3px 6px 3px 0}
+.helptabs{display:flex;gap:4px;margin:14px 0 4px;border-bottom:1px solid var(--line)}
+.helptabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px;font-family:var(--font-display);font-weight:700;font-size:13px;color:var(--text-2);margin-bottom:-1px}
+.helptabs button[aria-selected="true"]{color:var(--amber);border-bottom-color:var(--amber)}
+.helptabs button:hover{color:var(--text)}
+.helppane[hidden]{display:none}
 .help-card .fine{margin:22px 0 0;font-size:11px;color:var(--text-3)}
 @media (max-width:640px){.help-card dl,.help-card dl.keys{grid-template-columns:1fr}}
 
@@ -461,87 +466,94 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <div class="help-card">
     <button class="close" id="helpClose" aria-label="Close help">×</button>
     <h2 id="helpTitle">How the Knowledge Cloud works</h2>
-    <p class="lead">A read-only explorer for the DEMAND knowledge graph: 475 nuggets (problems and solutions) in 8 domains, connected by 873 relations. It is built for one question: how do the domains relate, and where should they work together? You never have to look at the whole cloud at once.</p>
+    <p class="lead">A read-only explorer for the DEMAND knowledge graph: 475 nuggets (problems and solutions) in 8 domains, connected by 873 relations. Built for one question: how do the domains relate, and where should they work together?</p>
+    <div class="helptabs" role="tablist">
+      <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
+      <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
+    </div>
 
+    <div class="helppane" data-pane="basic">
     <section>
       <h3>1 · What you see</h3>
       <dl>
-        <dt>Domains</dt><dd>Eight colours, one per domain. A collapsed domain is a large open hexagon with its nugget count; Cross-cutting sits in the middle because it connects the others, the rest sit on a ring with the most related domains next to each other.</dd>
+        <dt>Domains</dt><dd>Eight colours, one per domain. A collapsed domain is a large open hexagon with its nugget count. Cross-cutting sits in the middle because it connects the others; the rest sit on a ring, ordered so that domains sharing the most relations are neighbours.</dd>
         <dt>Nuggets</dt><dd>A filled hexagon is a solution, an open ring is a problem. Size grows with the number of relations.</dd>
-        <dt>Lines</dt><dd>Relations. In the neighbourhood view they carry an arrowhead at the target and, on hover, the kind of relation: <em>addresses</em>, <em>is addressed by</em>, <em>is related to</em>.</dd>
-        <dt>Rings around a nugget</dt><dd><b>Amber double ring</b> and glow: the nugget in focus, the one whose text you are reading. <b>Solid ring</b> in the text colour: part of your selection. <b>Dashed ring</b>: pinned, it stays where you dropped it after dragging; double-click releases it, the Release button under Recenter releases all.</dd>
-        <dt>Amber badge on a hexagon</dt><dd>Appears on collapsed domains while a nugget is in focus, and counts the relations between that nugget and the domain. Example: you open the problem <em>AIENG P1i: Governance/compliance unclear</em> in AI Engineering. The collapsed Data Governance hexagon shows <b>2 ↔</b>: two of this problem's 15 relations go to nuggets in Data Governance, and the line to that hexagon is drawn thicker. To see which two, click the Data Governance chip in the panel, or open the domain. Hovering the hexagon says the same in words.</dd>
-        <dt>Line under the logo</dt><dd>Tells you how much of the cloud you are looking at right now, so you always know whether you see everything or a part. Examples:<br><span class="ex">475 nuggets · 873 relations · 8 domains</span> the totals, nothing narrowed.<br><span class="ex">139 of 475 nuggets · 7 domains collapsed</span> one domain open, the rest collapsed.<br><span class="ex">16 of 475 nuggets · neighbourhood, 1 hop</span> the neighbourhood view of one nugget.<br><span class="ex">69 of 475 nuggets · 7 domains collapsed · showing problems · 12 matches · 17 selected</span> a domain open with the Problems filter, a search and a selection.</dd>
+        <dt>Lines</dt><dd>Relations. In the neighbourhood view they carry an arrowhead at the target and, on hover, the kind: <em>addresses</em>, <em>is addressed by</em>, <em>is related to</em>.</dd>
+        <dt>Rings around a nugget</dt><dd><b>Amber double ring</b> and glow: the nugget in focus. <b>Solid ring</b> in the text colour: part of your selection. <b>Dashed ring</b>: pinned after dragging.</dd>
+        <dt>Line under the logo</dt><dd>How much of the cloud you see. Examples: <span class="ex">475 nuggets · 873 relations · 8 domains</span> nothing narrowed; <span class="ex">69 of 475 nuggets · 7 domains collapsed</span> one domain open; <span class="ex">16 of 475 nuggets · neighbourhood, 1 hop</span> one nugget with its relations.</dd>
       </dl>
     </section>
-
     <section>
       <h3>2 · Start</h3>
-      <p>The page opens on the community overview: all domains collapsed. The DEMAND logo brings you back there at any time and clears filters and search. From here you either open a domain, search, or pick a mode.</p>
+      <p>The page opens on the community overview with every domain collapsed. The DEMAND logo brings you back there and clears filters and search.</p>
       <dl>
-        <dt>Open a domain</dt><dd>Click its hexagon, or its name or chevron in the panel. It opens in place and the view zooms to it; open domains are shown bold with the chevron turned down. Click again to collapse.</dd>
-        <dt>Numbers on the domain rows</dt><dd>At rest: the number of nuggets in the domain. While something narrows the view the amber number tells you what matters now, with the total muted behind it: relations of the focused nugget per domain, selected nuggets per domain, search matches per domain, or problems / solutions per domain. Hover the number for the meaning.</dd>
-        <dt>Hide a domain</dt><dd>Hover a row in the panel and click the eye at its end. The domain leaves the cloud, its row dims and the eye gets a slash; click the eye again to show it. A "Show all" link appears under the list while anything is hidden. <kbd>Shift</kbd> + click a name does the same.</dd>
-        <dt>Only one domain</dt><dd><kbd>Alt</kbd> + click the eye (Option on a Mac) shows only that domain and hides the other seven; <kbd>Alt</kbd> + click the same eye again, or "Show all", brings everything back. The same convention as layer panels in design tools.</dd>
-        <dt>Views menu</dt><dd>Next to the modes, opens on hover or click. Whole community: the overview (all domains collapsed, Cross-cutting in the middle, the other domains ordered around the ring so that domains sharing the most relations sit next to each other), everything as clusters, or everything as problems ↔ solutions. Domain home: one per domain, only that domain open in the Problems ↔ Solutions layout at its place on the ring, nothing in focus, zoomed to fit.</dd>
-        <dt>Modes</dt><dd>The Mode switch under the logo has three positions and one is always active. Each is a preset for layout, what is expanded and where you start. <b>Find</b>: everything collapsed, search first, a result opens in its neighbourhood. <b>Browse</b>: every domain open in problems ↔ solutions, fitted on screen. <b>Follow</b>: distance rings around your focus, step along the trail. Hover a mode for the details; you can change any setting afterwards.</dd>
+        <dt>Mode switch</dt><dd>Three positions, one always active. <b>Find</b>: everything collapsed, search first, a result opens with only its relations. <b>Browse</b>: every domain open, problems inside and solutions outside, fitted on screen. <b>Follow</b>: distance rings around the focus to trace one thread. Hover a mode for details.</dd>
+        <dt>Views menu</dt><dd>Next to the modes. Whole community: overview, everything as clusters, everything as problems ↔ solutions. Domain home: one per domain, only that domain open, zoomed to fit.</dd>
+        <dt>Open a domain</dt><dd>Click its hexagon, or its name or chevron in the panel. It opens in place with two dashed guide rings, PROBLEMS inside and SOLUTIONS outside, and the view zooms to it. Open domains are bold in the panel. Click again to collapse.</dd>
       </dl>
     </section>
-
     <section>
-      <h3>3 · Find a nugget</h3>
+      <h3>3 · Find and read</h3>
       <dl>
-        <dt>Search</dt><dd>Press <kbd>/</kbd> or click the search box. Matches light up in the cloud, the rest dims. ↑ ↓ and <kbd>Enter</kbd> open a result; its domain expands automatically. In Find mode a result opens in the neighbourhood view.</dd>
-        <dt>Problems / Solutions</dt><dd>The switch under the domains highlights one type and dims the other, also inside the neighbourhood view.</dd>
-      </dl>
-    </section>
-
-    <section>
-      <h3>4 · Read a nugget and its relations</h3>
-      <dl>
-        <dt>Focus</dt><dd>Click a nugget. Its relations light up in amber and the panel on the left shows its type, domain, description, wiki text and relations. Links to other nuggets in the wiki text and every relation are clickable; hover a relation to see it in the cloud. Web references open in a new tab, marked with the site name and ↗, so you never lose your place in the cloud.</dd>
-        <dt>Connected domains</dt><dd>Chips under the title show which domains the nugget is connected to and how many relations go there, own domain first, plus how many relations cross into other domains. Click a chip to show only that domain, in the list and in the cloud; click again to clear. The list itself is grouped by domain, each row shows the kind of relation.</dd>
-        <dt>Neighbourhood view</dt><dd>Switch from Cloud to Neighbourhood, or press <kbd>L</kbd>: only the focus and its neighbours, focus in the centre, neighbours grouped by domain, arrows for direction, 1 or 2 hops. Relations of the focus are amber, relations between the other nuggets keep their domain colour, all with arrowheads. A small neighbourhood labels every nugget. Layout and domain controls do not apply here and say so.</dd>
-        <dt>Trail</dt><dd>The bar at the bottom left is one scrollable line of chips with the last 25 nuggets you visited, arrows between them, the current one filled amber and steps after it dashed (you stepped back). Click one to jump back, or use ← → in the panel or <kbd>Alt</kbd> + ← →. Round arrows at either end scroll the line when it is longer than the space, next to normal horizontal scrolling. When there are more than 25, a button <b>‹ n earlier</b> at the start opens the earlier steps, newest first. The trail keeps up to 100 steps.</dd>
+        <dt>Search</dt><dd>Press <kbd>/</kbd> or click the search box. Matches light up, the rest dims. ↑ ↓ and <kbd>Enter</kbd> open a result; its domain expands automatically.</dd>
+        <dt>Focus</dt><dd>Click a nugget. The panel on the left opens with its type, domain, description, wiki text and relations. Relations and nugget links are clickable; web references open in a new tab.</dd>
+        <dt>Connected domains</dt><dd>Chips under the title show which domains the nugget is connected to and how many relations go there, plus how many cross into other domains. Collapsed domains in the cloud carry a badge <b>2 ↔</b> with the same count, and the domain rows in the panel show it as amber number over the total.</dd>
+        <dt>Neighbourhood</dt><dd>Switch from Cloud to Neighbourhood, or press <kbd>L</kbd>: only the focus and its relations, arrows for direction, 1 or 2 hops.</dd>
+        <dt>Trail</dt><dd>The chips at the bottom left are the nuggets you visited, the current one amber. Click one to jump back, use ← → in the panel, or the round arrows and "earlier" button when the line is full.</dd>
         <dt>Close</dt><dd><kbd>Esc</kbd>, the × in the panel, or double-click empty space.</dd>
       </dl>
     </section>
-
     <section>
-      <h3>5 · Work with a group of nuggets</h3>
+      <h3>4 · Move around</h3>
       <dl>
-        <dt>Select</dt><dd>With the Select tool (arrow in the zoom bar, <kbd>V</kbd>, the default) drag on empty space to draw a selection box. <kbd>Shift</kbd> + drag adds to it, <kbd>Shift</kbd> + click adds or removes one nugget. Collapsed domains are never selected.</dd>
-        <dt>Selection summary</dt><dd>The panel shows how many problems and solutions you selected, how they spread over domains, how many relations they have among themselves, and to which other domains they connect, with counts. Click a domain chip to keep only that domain. Click a nugget in the list to open it.</dd>
-        <dt>Move together</dt><dd>Drag any selected nugget and the whole selection moves and stays pinned. Double-click one of them to release the whole selection.</dd>
-        <dt>Move a domain</dt><dd>Drag a collapsed hexagon, or select most of an open domain and drag it: the domain moves as a whole, its rings, caption and the unselected nuggets follow. Recenter puts every domain back in its place on the ring.</dd>
-        <dt>Clear</dt><dd>Click or double-click on empty space, or press <kbd>Esc</kbd>, which clears the selection first and the focus next.</dd>
+        <dt>Pan</dt><dd>Scroll, or two fingers on the trackpad; <kbd>Shift</kbd> + scroll sideways; <kbd>Space</kbd> + drag anywhere.</dd>
+        <dt>Zoom</dt><dd>Pinch, or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll. The bar bottom right has −, +, the percentage (click for 100%), Fit and full screen.</dd>
+        <dt>Panels</dt><dd>Fold either side panel with the tab on its edge or <kbd>[</kbd> and <kbd>]</kbd>; the cloud refits to the space. Opening a nugget always brings the detail panel back.</dd>
+        <dt>Help</dt><dd>The <b>?</b> next to the modes, or press <kbd>?</kbd>.</dd>
       </dl>
     </section>
+    </div>
 
+    <div class="helppane" data-pane="advanced" hidden>
     <section>
-      <h3>6 · Move around</h3>
+      <h3>5 · Work with a group</h3>
       <dl>
-        <dt>Pan</dt><dd>Scroll, or two fingers on the trackpad; <kbd>Shift</kbd> + scroll pans sideways. Hold <kbd>Space</kbd> and drag anywhere. With the Hand tool (<kbd>H</kbd>) dragging on empty space pans as well.</dd>
-        <dt>Zoom</dt><dd>Pinch, or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll, around the cursor. The zoom bar has −, +, the percentage (click for 100%), Fit and a full-screen toggle.</dd>
-        <dt>Move one nugget</dt><dd>Drag it. It stays pinned where you drop it (dashed ring); double-click to release it.</dd>
-        <dt>Release several pins</dt><dd>As soon as anything is pinned, a button <b>Release n pinned nuggets</b> appears under Recenter; it frees them all without moving the view. Double-clicking a selected nugget releases every pinned nugget in the selection. Recenter also releases all pins and resets the view.</dd>
-        <dt>Panels</dt><dd>Both side panels fold away with the small tab on their edge, or <kbd>[</kbd> and <kbd>]</kbd>. The cloud refits to the freed space, and again when a panel comes back. Opening a nugget or making a selection always brings the detail panel back, and a fresh load always starts with it available; only the control panel remembers being folded.</dd>
+        <dt>Select</dt><dd>With the Select tool (arrow in the zoom bar, <kbd>V</kbd>, the default) drag on empty space to draw a selection box; <kbd>Shift</kbd> + drag adds, <kbd>Shift</kbd> + click adds or removes one nugget. Collapsed domains are never selected.</dd>
+        <dt>Selection summary</dt><dd>The panel shows problems and solutions selected, the spread over domains, relations among the selection and relations to nuggets outside it per domain. Click a domain chip to keep only that domain; click a nugget in the list to open it.</dd>
+        <dt>Move together</dt><dd>Drag any selected nugget and the whole selection moves and stays pinned. Double-click one of them to release all of them.</dd>
+        <dt>Clear</dt><dd>Click or double-click empty space, or <kbd>Esc</kbd>, which clears the selection first and the focus next.</dd>
       </dl>
     </section>
-
     <section>
-      <h3>7 · Adjust the picture</h3>
+      <h3>6 · Arrange the picture</h3>
       <dl>
-        <dt>Layouts</dt><dd><b>Clusters</b>: physics, nuggets pulled to their domain; problems and solutions mix. <b>P ↔ S</b> (default): per domain, problems in an inner ring and the solutions that address them in an outer ring, with faint dashed guide rings labelled PROBLEMS and SOLUTIONS; the layout that follows what the relations mean. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain, sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
-        <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected nuggets of what is on screen, about one in ten with a minimum of six and a maximum of 24, plus the two best-connected of every open domain, so the number of labels stays readable whether one domain or all eight are open. All: every visible nugget, overlapping labels are skipped, zoom in to see more.</dd>
+        <dt>Pin and release</dt><dd>Drag a nugget and it stays where you drop it (dashed ring). Double-click releases it; <b>Release n pinned nuggets</b> under Recenter releases all without moving the view.</dd>
+        <dt>Move a domain</dt><dd>Drag a collapsed hexagon, or select most of an open domain and drag: the domain moves as a whole, rings, caption and remaining nuggets follow. Recenter puts every domain back on the ring, releases pins and resets the view.</dd>
+        <dt>Hide a domain</dt><dd>Hover a row in the panel and click the eye at its end. The domain leaves the cloud, its row dims. Click again to show it; "Show all" restores everything. <kbd>Shift</kbd> + click a name does the same.</dd>
+        <dt>Only one domain</dt><dd><kbd>Alt</kbd> + click the eye (Option on a Mac) shows only that domain; <kbd>Alt</kbd> + click again or "Show all" brings the rest back.</dd>
+        <dt>Problems / Solutions</dt><dd>The switch under the domains highlights one type and dims the other, also inside the neighbourhood view.</dd>
+        <dt>Hand tool</dt><dd><kbd>H</kbd> makes dragging on empty space pan instead of select; <kbd>V</kbd> switches back.</dd>
+      </dl>
+    </section>
+    <section>
+      <h3>7 · Layouts, labels and sliders</h3>
+      <dl>
+        <dt>Layouts</dt><dd><b>P ↔ S</b> (default): per domain, problems on an inner ring and the solutions that address them on an outer ring, with dashed guide rings; ring sizes grow with the number of nuggets. <b>Clusters</b>: physics, problems and solutions mix. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
+        <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable. All: every visible nugget, overlapping labels are skipped, zoom in for more. A small neighbourhood labels everything.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
         <dt>Locked controls</dt><dd>A control that does nothing in the current state is not clickable and carries a short note saying why.</dd>
-        <dt>Appearance</dt><dd>The gear in the zoom bar: theme System / Light / Dark, a plain ground colour per theme or a custom one, and the hexagon grid (off by default). Remembered in this browser.</dd>
+        <dt>Numbers on the domain rows</dt><dd>At rest the totals. With a focus, the relations of that nugget per domain; with a selection, the selected per domain; with a search, the matches; with the type filter, problems or solutions. Amber number over the muted total; hover it for the meaning.</dd>
       </dl>
     </section>
-
     <section>
-      <h3>8 · Keyboard</h3>
+      <h3>8 · Appearance</h3>
+      <dl>
+        <dt>Theme and background</dt><dd>The gear in the zoom bar: System / Light / Dark, a plain ground colour per theme or a custom one, and the hexagon grid (off by default). Remembered in this browser, as is the folded state of the control panel.</dd>
+        <dt>Full screen</dt><dd>The last button in the zoom bar, or <kbd>F</kbd>.</dd>
+      </dl>
+    </section>
+    <section>
+      <h3>9 · Keyboard</h3>
       <dl class="keys">
         <dt><kbd>/</kbd></dt><dd>Search</dd>
         <dt><kbd>Esc</kbd></dt><dd>Close results, clear selection, then close the focus</dd>
@@ -549,6 +561,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt><kbd>Alt</kbd> + ← →</dt><dd>Back and forward along the trail</dd>
         <dt><kbd>V</kbd> / <kbd>H</kbd></dt><dd>Select tool / Hand tool</dd>
         <dt><kbd>Shift</kbd> + drag or click</dt><dd>Add to the selection</dd>
+        <dt><kbd>Alt</kbd> + click eye</dt><dd>Only this domain</dd>
         <dt><kbd>Space</kbd> + drag</dt><dd>Pan</dd>
         <dt><kbd>Ctrl</kbd> + / −</dt><dd>Zoom in and out</dd>
         <dt><kbd>Ctrl</kbd> 0</dt><dd>Zoom to 100%</dd>
@@ -558,6 +571,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt><kbd>?</kbd></dt><dd>Open this help</dd>
       </dl>
     </section>
+    </div>
     <p class="fine">Prototype, read-only. Data: DEMAND seed set, 7 September 2026. Built as an exploration view that can live next to the existing graph and wiki editor.</p>
   </div>
 </div>
@@ -1203,6 +1217,7 @@ let helpReturn=null;
 function openHelp(){helpReturn=document.activeElement;help.hidden=false;document.getElementById('helpClose').focus();}
 function closeHelp(){help.hidden=true;if(helpReturn&&helpReturn.focus)helpReturn.focus();}
 helpBtn.onclick=openHelp;document.getElementById('helpClose').onclick=closeHelp;
+document.querySelector('.helptabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;document.querySelectorAll('.helptabs button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('.helppane').forEach(p=>p.hidden=p.dataset.pane!==b.dataset.tab);document.querySelector('.help-card').scrollTop=0;});
 help.addEventListener('click',e=>{if(e.target===help)closeHelp();});
 addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;canvas.classList.remove('grabbing');}});
 addEventListener('keydown',e=>{
