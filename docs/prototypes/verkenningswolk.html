@@ -44,7 +44,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 
 /* frosted glass behind the brand block: blur and a light veil that fade out to the right and downward */
 .brandglass{position:fixed;top:0;left:0;width:620px;height:230px;z-index:7;pointer-events:none;
-  background:linear-gradient(135deg,color-mix(in srgb,var(--panel) 78%,transparent) 0%,color-mix(in srgb,var(--panel) 45%,transparent) 45%,transparent 80%);
+  background:linear-gradient(135deg,var(--panel) 0%,var(--panel) 30%,transparent 80%);opacity:.85;
   backdrop-filter:blur(14px) saturate(1.15);-webkit-backdrop-filter:blur(14px) saturate(1.15);
   mask-image:radial-gradient(ellipse 100% 100% at 0 0,#000 40%,rgba(0,0,0,.55) 62%,transparent 84%);-webkit-mask-image:radial-gradient(ellipse 100% 100% at 0 0,#000 40%,rgba(0,0,0,.55) 62%,transparent 84%)}
 /* brand + roles */
@@ -199,7 +199,9 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .doms button{display:inline-flex;align-items:center;gap:5px;background:var(--ink);border:1px solid var(--line);border-radius:999px;padding:2px 8px 2px 6px;font-size:11px;color:var(--text-2)}
 .doms button i{width:7px;height:7px;border-radius:50%;background:var(--c)}
 .doms button b{font-family:var(--font-mono);font-weight:500;color:var(--text)}
-.doms button[aria-pressed="true"]{border-color:var(--c);color:var(--text);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.doms button{position:relative;overflow:hidden}
+.doms button[aria-pressed="true"]{border-color:var(--c);color:var(--text)}
+.doms button[aria-pressed="true"]::before{content:"";position:absolute;inset:0;background:var(--c);opacity:.14;pointer-events:none}
 .doms button:hover{border-color:var(--line-2)}
 .doms .chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-size:11px;color:var(--text-2)}
 .doms .chip b{font-family:var(--font-mono);font-weight:500;color:var(--text);margin-left:4px}
@@ -351,14 +353,14 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .preview-card img{max-width:100%;max-height:calc(100vh - 140px);border-radius:6px;border:1px solid var(--line)}
 .preview-card p{margin:0;font-size:12px;color:var(--text-2);text-align:center}
 .preview-card .close{position:absolute;top:10px;right:10px;background:var(--panel);border:1px solid var(--line);border-radius:6px;width:28px;height:28px;color:var(--text-2);display:grid;place-items:center;z-index:1}
-.shotpop{position:fixed;right:18px;bottom:58px;z-index:4;width:290px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+.shotpop{position:fixed;right:18px;bottom:58px;z-index:4;width:340px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
 .shotpop[hidden]{display:none}
 .shotpop .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
-.shotpop .opt{display:grid;grid-template-columns:48px 1fr;align-items:center;gap:8px}
+.shotpop .opt{display:grid;grid-template-columns:54px 1fr;align-items:center;gap:8px}
 .shotpop .k{font-size:11px;color:var(--text-2)}
-.shotpop .seg button{font-size:10.5px;padding:4px 0}
+.shotpop .seg button{font-size:11px;padding:5px 2px;white-space:nowrap}
 .shotpop .actions{display:flex;gap:6px;margin-top:2px}
-.shotpop .actions button{flex:1;background:transparent;border:1px solid var(--line);border-radius:6px;padding:7px 0;font-size:12px;color:var(--text-2)}
+.shotpop .actions button{flex:1;background:transparent;border:1px solid var(--line);border-radius:6px;padding:7px 0;font-size:12px;color:var(--text-2);white-space:nowrap}
 .shotpop .actions button:hover{border-color:var(--line-2);color:var(--text)}
 .shotpop .actions .primary{background:var(--amber);border-color:var(--amber);color:var(--ink);font-weight:600}
 .shotpop .actions button:disabled{opacity:.5;cursor:wait}
@@ -633,7 +635,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <button data-v="transparent" aria-pressed="false" title="Transparent background: only nuggets, lines and labels">Transparent</button>
     </div></div>
   <div class="actions">
-    <button class="primary" id="shotDownload">Download PNG</button>
+    <button class="primary" id="shotDownload">Download</button>
     <button id="shotCopy">Copy</button>
     <button id="shotShow" title="Show the picture large; right-click to save or drag it out">Show</button>
   </div>
