@@ -322,7 +322,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .zoombar #toolSelect svg,.zoombar #toolHand svg,.zoombar #fullBtn svg{width:15px;height:15px;transition:transform .2s}
 #toolHand:hover svg{transform:translateY(-1px) rotate(-8deg)}
 #toolSelect:hover svg{transform:translate(-1px,-1px)}
-#shotBtn svg{width:15px;height:15px}
+#shotBtn svg{width:16px;height:16px}
 #fullBtn .c{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
 #fullBtn:hover .fs-on .tl{transform:translate(-1.2px,-1.2px)}#fullBtn:hover .fs-on .tr{transform:translate(1.2px,-1.2px)}#fullBtn:hover .fs-on .br{transform:translate(1.2px,1.2px)}#fullBtn:hover .fs-on .bl{transform:translate(-1.2px,1.2px)}
 #fullBtn:hover .fs-off .tl{transform:translate(1.2px,1.2px)}#fullBtn:hover .fs-off .tr{transform:translate(-1.2px,1.2px)}#fullBtn:hover .fs-off .br{transform:translate(-1.2px,-1.2px)}#fullBtn:hover .fs-off .bl{transform:translate(1.2px,-1.2px)}
@@ -353,8 +353,10 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .shotpop .actions button:disabled{opacity:.5;cursor:wait}
 .shotpop .note{font-size:10.5px;color:var(--text-3);line-height:1.4}
 .shotpop .note.err{color:#e0402a}
-#shotBtn .lens{transition:transform .2s;transform-origin:12px 13px}
-#shotBtn:hover .lens{transform:scale(1.2)}
+#shotBtn .lens{transform-origin:12px 13px}
+#shotBtn:hover .lens{animation:shutter .55s cubic-bezier(.2,.8,.2,1)}
+@keyframes shutter{0%{transform:scale(1)}35%{transform:scale(.55)}70%{transform:scale(1.18)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){#shotBtn:hover .lens{animation:none}}
 .bgpop .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
 .swatches{display:flex;gap:6px}
 .swatches button{width:24px;height:24px;border-radius:50%;border:2px solid var(--line-2);padding:0;background:var(--c)}
@@ -650,7 +652,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <button id="zoomIn" title="Zoom in (Ctrl +)">+</button>
   <span class="sep"></span>
   <button id="zoomFit" title="Fit everything on screen (Shift 1)">Fit</button>
-  <button id="shotBtn" title="Picture of this view (download or copy)" aria-label="Picture of this view" aria-haspopup="dialog" aria-controls="shotpop"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle class="lens" cx="12" cy="13" r="3.5"/></svg></button>
+  <button id="shotBtn" title="Picture of this view (download or copy)" aria-label="Picture of this view" aria-haspopup="dialog" aria-controls="shotpop"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle class="lens" cx="12" cy="13" r="3"/></svg></button>
   <span class="sep"></span>
   <button id="fullBtn" title="Full screen (F)" aria-label="Toggle full screen" aria-pressed="false"><svg class="fs-on" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path class="c tl" d="M2 6V2h4"/><path class="c tr" d="M10 2h4v4"/><path class="c br" d="M14 10v4h-4"/><path class="c bl" d="M6 14H2v-4"/></svg><svg class="fs-off" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path class="c tl" d="M6 2v3a1 1 0 0 1-1 1H2"/><path class="c tr" d="M10 2v3a1 1 0 0 0 1 1h3"/><path class="c bl" d="M2 10h3a1 1 0 0 1 1 1v3"/><path class="c br" d="M14 10h-3a1 1 0 0 0-1 1v3"/></svg></button>
 </div>
