@@ -148,6 +148,7 @@ await wait(page, 600);
 check('trail keeps more than 25 steps', (await page.evaluate(() => S.trail.length)) >= 30);
 check('trail row shows 25 steps', (await page.locator('#trailRow [data-i]').count()) === 25);
 check('trail row ends before the zoom bar', await page.evaluate(() => document.getElementById('trailRow').getBoundingClientRect().right < document.querySelector('.zoombar').getBoundingClientRect().left - 8));
+check('current trail chip fully visible when the line is full', await page.evaluate(() => { const row = document.getElementById('trailRow'), cur = row.querySelector('.cur'); const r = row.getBoundingClientRect(), c = cur.getBoundingClientRect(); return c.right <= r.right - 2 && c.left >= r.left; }));
 check('trail scroll-back arrow shown when scrolled', !(await page.getAttribute('#trailLeft', 'hidden') !== null));
 const slBefore = await page.evaluate(() => document.getElementById('trailRow').scrollLeft);
 await page.click('#trailLeft'); await wait(page, 600);

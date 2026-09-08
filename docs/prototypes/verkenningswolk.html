@@ -88,7 +88,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .viewsmenu button small{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3)}
 .viewsmenu button .sub{display:block;font-size:11px;color:var(--text-3)}
 .viewsmenu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
-@media (prefers-reduced-motion:reduce){.viewsmenu,.viewsbtn .chev,.viewsmenu button,.viewsmenu button i{transition:none}}
+@media (prefers-reduced-motion:reduce){.viewsmenu,.viewsbtn .chev,.viewsmenu button,.viewsmenu button i,#fullBtn .c,.zoombar .gear,.legend .eye .slash,.trail .scrollbtn svg,.zoombar #toolSelect svg,.zoombar #toolHand svg{transition:none}}
 .roles .helpbtn{margin-left:2px;width:30px;height:30px;padding:0;border-radius:50%;border-width:2px;font-family:var(--font-display);font-weight:800;font-size:14px;display:grid;place-items:center;line-height:1}
 
 /* controls */
@@ -139,10 +139,12 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .legend .n .tot{opacity:.7}
 .legend .eye{width:22px;height:20px;justify-content:center;color:var(--text-3);opacity:0;border-radius:4px;transition:opacity .15s}
 .legend .eye svg{width:14px;height:14px}
-.legend .eye .slash{display:none}
+.legend .eye .slash{stroke-dasharray:16;stroke-dashoffset:16;transition:stroke-dashoffset .3s ease}
+.legend .eye:hover .slash{stroke-dashoffset:8}
 .legend .row:hover .eye,.legend .eye[aria-pressed="true"],.legend .eye:focus-visible{opacity:1}
 .legend .eye:hover{color:var(--text);background:var(--ink-2)}
-.legend .eye[aria-pressed="true"] .slash{display:inline}
+.legend .eye[aria-pressed="true"] .slash{stroke-dashoffset:0}
+.legend .eye[aria-pressed="true"]:hover .slash{stroke-dashoffset:8}
 .legend .row.off{opacity:.45}
 .legend .showall{align-self:flex-start;background:none;border:0;padding:4px 0 0 22px;font-size:11px;color:var(--amber);text-decoration:underline dotted;cursor:pointer}
 .legend button:disabled{cursor:default}
@@ -249,11 +251,13 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 
 /* trail */
 .trail{position:fixed;left:22px;bottom:16px;width:min(50vw,calc(100vw - 380px));display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-3);pointer-events:none;height:30px}
-.trail .row{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;white-space:nowrap;pointer-events:auto;scrollbar-width:thin;padding:0 6px 2px 2px;scroll-padding-left:6px}
+.trail .row{position:relative;display:flex;justify-content:flex-start;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;white-space:nowrap;pointer-events:auto;scrollbar-width:thin;padding:0 10px 2px 2px;scroll-padding-left:6px}
 .trail .scrollbtn{pointer-events:auto;flex:none;width:22px;height:22px;display:grid;place-items:center;background:var(--panel-2);border:1px solid var(--line);border-radius:50%;color:var(--text-2);padding:0}
 .trail .scrollbtn:hover{border-color:var(--line-2);color:var(--text)}
 .trail .scrollbtn[hidden]{display:none}
-.trail .scrollbtn svg{width:11px;height:11px}
+.trail .scrollbtn svg{width:11px;height:11px;transition:transform .2s}
+#trailLeft:hover svg{transform:translateX(-1.5px)}
+#trailRight:hover svg{transform:translateX(1.5px)}
 .trail .older{pointer-events:auto;flex:none;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:3px 8px;font-size:11px;color:var(--text-2)}
 .trail .older:hover{border-color:var(--line-2);color:var(--text)}
 .trailpop{position:fixed;left:22px;bottom:52px;z-index:5;width:340px;max-height:50vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px}
@@ -308,8 +312,14 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .zoombar button:hover{background:var(--ink-3);color:var(--text)}
 .zoombar .sep{width:1px;height:16px;background:var(--line);margin:0 3px}
 #bgBtn{display:inline-flex;align-items:center}
-.zoombar .gear{width:15px;height:15px;opacity:.85}
-.zoombar #toolSelect svg,.zoombar #toolHand svg,.zoombar #fullBtn svg{width:15px;height:15px}
+.zoombar .gear{width:15px;height:15px;opacity:.85;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+#bgBtn:hover .gear{transform:rotate(60deg)}
+.zoombar #toolSelect svg,.zoombar #toolHand svg,.zoombar #fullBtn svg{width:15px;height:15px;transition:transform .2s}
+#toolHand:hover svg{transform:translateY(-1px) rotate(-8deg)}
+#toolSelect:hover svg{transform:translate(-1px,-1px)}
+#fullBtn .c{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+#fullBtn:hover .fs-on .tl{transform:translate(-1.2px,-1.2px)}#fullBtn:hover .fs-on .tr{transform:translate(1.2px,-1.2px)}#fullBtn:hover .fs-on .br{transform:translate(1.2px,1.2px)}#fullBtn:hover .fs-on .bl{transform:translate(-1.2px,1.2px)}
+#fullBtn:hover .fs-off .tl{transform:translate(1.2px,1.2px)}#fullBtn:hover .fs-off .tr{transform:translate(-1.2px,1.2px)}#fullBtn:hover .fs-off .br{transform:translate(-1.2px,-1.2px)}#fullBtn:hover .fs-off .bl{transform:translate(1.2px,-1.2px)}
 #fullBtn .fs-off{display:none}
 #fullBtn[aria-pressed="true"] .fs-on{display:none}
 #fullBtn[aria-pressed="true"] .fs-off{display:inline}
@@ -574,7 +584,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <span class="sep"></span>
   <button id="zoomFit" title="Fit everything on screen (Shift 1)">Fit</button>
   <span class="sep"></span>
-  <button id="fullBtn" title="Full screen (F)" aria-label="Toggle full screen" aria-pressed="false"><svg class="fs-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="fs-off" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v3a1 1 0 0 1-1 1H2M10 2v3a1 1 0 0 0 1 1h3M2 10h3a1 1 0 0 1 1 1v3M14 10h-3a1 1 0 0 0-1 1v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button id="fullBtn" title="Full screen (F)" aria-label="Toggle full screen" aria-pressed="false"><svg class="fs-on" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path class="c tl" d="M2 6V2h4"/><path class="c tr" d="M10 2h4v4"/><path class="c br" d="M14 10v4h-4"/><path class="c bl" d="M6 14H2v-4"/></svg><svg class="fs-off" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path class="c tl" d="M6 2v3a1 1 0 0 1-1 1H2"/><path class="c tr" d="M10 2v3a1 1 0 0 0 1 1h3"/><path class="c bl" d="M2 10h3a1 1 0 0 1 1 1v3"/><path class="c br" d="M14 10h-3a1 1 0 0 0-1 1v3"/></svg></button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
@@ -1311,10 +1321,13 @@ function renderTrail(){
     S.trail.slice(start).map((id,k)=>{const i=start+k;return `${k?'<span class="sep" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2 6h7M6.5 3 9.5 6l-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>':''}<button data-i="${i}" class="${i===S.trailIdx?'cur':''}" title="${esc(byId.get(id).n)}">${esc(trunc(byId.get(id).n,24))}</button>`;}).join('')+'</div><button class="scrollbtn" id="trailRight" title="Scroll forward" aria-label="Scroll the trail forward" hidden><svg viewBox="0 0 12 12"><path d="M4.5 2 8 6l-3.5 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
   // builds left to right; only scroll when the current step is out of view
   const row=document.getElementById('trailRow'), cur=t.querySelector('.cur');
-  if(row&&cur){const cl=cur.offsetLeft, cr=cl+cur.offsetWidth;if(cr>row.scrollLeft+row.clientWidth) row.scrollLeft=cr-row.clientWidth+8; else if(cl<row.scrollLeft) row.scrollLeft=cl-8;}
   if(row){const L=document.getElementById('trailLeft'),R=document.getElementById('trailRight');
     const sync=()=>{L.hidden=row.scrollLeft<=2;R.hidden=row.scrollLeft+row.clientWidth>=row.scrollWidth-2;};
-    row.addEventListener('scroll',sync,{passive:true}); sync();
+    row.addEventListener('scroll',sync,{passive:true});
+    // show the scroll buttons first (they narrow the row), then bring the current step fully into view
+    L.hidden=R.hidden=row.scrollWidth<=row.clientWidth+2;
+    const reveal=()=>{if(!cur)return;const cl=cur.offsetLeft, cr=cl+cur.offsetWidth;if(cr>row.scrollLeft+row.clientWidth-4) row.scrollLeft=cr-row.clientWidth+12; else if(cl<row.scrollLeft) row.scrollLeft=cl-8;sync();};
+    reveal(); requestAnimationFrame(reveal);
     L.onclick=()=>row.scrollBy({left:-row.clientWidth*.6,behavior:reduced?'auto':'smooth'});
     R.onclick=()=>row.scrollBy({left:row.clientWidth*.6,behavior:reduced?'auto':'smooth'});}
   const ob=document.getElementById('trailOlder'); if(ob) ob.onclick=()=>{const pop=document.getElementById('trailpop');if(!pop.hidden){pop.hidden=true;return;}
