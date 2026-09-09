@@ -180,3 +180,6 @@ __pycache__/
 # direnv
 .direnv/
 .envrc
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
