@@ -1791,7 +1791,9 @@ document.getElementById('legend').addEventListener('click',e=>{
   const all=e.target.closest('#showAll'); if(all){S.hidden.clear();build();renderLegend();updateStatus();return;}
   const t=e.target.closest('[data-toggle]'); if(!t||t.disabled)return;
   if(e.shiftKey){toggleHidden(t.dataset.toggle);return;}
-  toggleDomain(t.dataset.toggle);
+  const nm=t.dataset.toggle;
+  // on a phone, opening a domain from the list behaves like tapping its hexagon: fit it and show its nuggets
+  if(isPhone()&&!S.expanded.has(nm)) openDomain(nm); else toggleDomain(nm);
 });
 function unpin(ids){for(const id of ids){S.pinned.delete(id);const v=vNodes.find(x=>x.id===id);if(v&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}}sim.alpha(.2).restart();syncPins();draw();}
 function syncPins(){const b=document.getElementById('unpinAll');b.hidden=S.pinned.size===0;b.textContent=`Release ${S.pinned.size} pinned nugget${S.pinned.size===1?'':'s'}`;}
