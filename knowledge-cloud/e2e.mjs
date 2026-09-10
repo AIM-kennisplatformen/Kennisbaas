@@ -289,6 +289,38 @@ check('no text overflows its panel', overflowing.length === 0, overflowing.join(
 // 12. no page errors anywhere along the way
 check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 
+// ---------- first visit: three quiet hints, once ----------
+{
+  const fctx = await browser.newContext({ viewport: { width: 1400, height: 880 }, locale: 'en-GB' });
+  const f = await fctx.newPage();
+  const ferrs = [];
+  f.on('pageerror', e => ferrs.push(e.message));
+  await f.goto(url); await wait(f, 2400);
+  check('first visit: hint 1 points at a domain', await f.evaluate(() => !coach.hidden && /Click a domain/.test(coachText.textContent)));
+  check('first visit: the hint never blocks a click', await f.evaluate(() => getComputedStyle(coach).pointerEvents === 'none'));
+  const hex = await f.evaluate(() => { const v = COACH.anchor.node; return toScreen(v.x, v.y); });
+  await f.mouse.click(hex[0], hex[1]); await wait(f, 2000);
+  check('first visit: hint 2 points at a nugget', await f.evaluate(() => !coach.hidden && /Click a nugget/.test(coachText.textContent)));
+  await f.evaluate(() => focusNode(vNodes.find(v => !v.super && v.d === COACH.anchor.node.d).id));
+  await wait(f, 1200);
+  check('first visit: hint 3 sits at the Neighbourhood switch', await f.evaluate(() => {
+    if (coach.hidden || !/Neighbourhood/.test(coachText.textContent)) return false;
+    const c = coach.getBoundingClientRect(), b = document.querySelector('#scopeSeg [data-scope=local]').getBoundingClientRect();
+    const stacked = (c.bottom <= b.top + 6 || c.top >= b.bottom - 6) && Math.abs((c.left + c.width / 2) - (b.left + b.width / 2)) < 130;
+    const beside = c.left >= b.right - 6 && c.top < b.bottom + 40 && c.bottom > b.top - 40; // placed next to the switch
+    return stacked || beside;
+  }));
+  await f.goto(url); await wait(f, 2400);
+  check('second visit: no hints at all', await f.evaluate(() => coach.hidden && COACH.off));
+  await f.click('#helpBtn'); await wait(f, 300);
+  await f.click('#tourBtn'); await wait(f, 2200);
+  check('the 1-minute tour plays the hints again', await f.evaluate(() => !coach.hidden && /Click a domain/.test(coachText.textContent) && help.hidden));
+  await f.click('#coachX'); await wait(f, 200);
+  check('the close button switches the hints off for good', await f.evaluate(() => coach.hidden && COACH.off && localStorage.getItem('kc-hints') === 'seen'));
+  check('first visit: no page errors', ferrs.length === 0, ferrs.slice(0, 2).join(' | '));
+  await fctx.close();
+}
+
 // ---------- phone: bottom sheets, touch, no overflow ----------
 {
   const { devices } = require('playwright');

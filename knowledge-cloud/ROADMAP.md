@@ -38,6 +38,17 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 
 ## Volgende stappen, op volgorde
 
+### 0. Leren door te doen: drie stille hints  `[ ]`
+Doel: een nieuwe gebruiker leert de drie kernhandelingen binnen een minuut, zonder tutorial, en een terugkerende gebruiker ziet er niets van.
+- [ ] Hint 1 verschijnt bij de eerste lading als kleine ballon bij een domein-zeshoek: "Tap a domain to open it." Verdwijnt zodra iemand er één opent.
+- [ ] Hint 2 verschijnt zodra een domein open is, bij een nugget: "Tap a nugget to read it and see its relations."
+- [ ] Hint 3 verschijnt zodra het detailpaneel open is, bij het Neighbourhood-knopje: "Neighbourhood shows only this nugget and its relations."
+- [ ] Elke hint is één zin, B1-niveau, met een pijltje naar het element, en gaat weg bij de handeling of bij een tik erbuiten. Nooit modaal, nooit meer dan één tegelijk.
+- [ ] Onthouden in de browser dat de hints gezien zijn. In het Help-menu een regel "Show the hints again" en een "Take the 1-minute tour" die dezelfde drie hints achter elkaar afspeelt.
+- [ ] Start extra rustig: bij de eerste lading is het bedieningspaneel dicht (ook op desktop) tot de eerste nugget open is, zodat er in het begin maar drie dingen te zien zijn: het overzicht, de modi, de zoekbalk.
+- [ ] e2e: eerste lading toont hint 1; na een domein tap hint 2; tweede lading toont niets.
+Klaar als: een nieuwe gebruiker zonder uitleg binnen een minuut een nugget met zijn relaties open heeft.
+
 ### 1. Gebruikerstest op de vier stories  `[ ]`
 Doel: ons oordeel vervangen door bewijs. Het rapport is duidelijk dat leesbaarheid boven 100 nodes nauwelijks onderzocht is.
 - [ ] Twee sessies van 30 minuten: Robert en één domeinvertegenwoordiger
@@ -91,9 +102,73 @@ Klaar als: de suggestie er is, gemeten wordt, en nooit zelf schakelt.
 - [ ] Contrast in light mode van de acht domeinkleuren op wit gecontroleerd
 - [ ] Reduced motion: geen ringrotatie, geen schuifanimaties (grotendeels gedaan)
 
+### 8. Ask-modus: vraag stellen, de graph als onderbouwing  `[ ]`
+Doel: een vierde werkwoord naast Find, Browse en Follow. Je stelt een vraag in gewone taal, het antwoord komt streamend in het detailpaneel, en de cloud toont precies de nuggets waar het antwoord op steunt. Aanleiding: de studio-app van AIM (zie hieronder) en het KG/LLM-rapport.
+
+Wat we uit `AIM-kennisplatformen/studio` hernemen: het streaming-eventprotocol over een socket, het idee van perspectieven op één antwoord, Langfuse voor tracing, en de citation- en suggestion-componenten. Wat we niet hernemen: de vaste hub van root plus drie subnodes, en de aanname dat de getoonde graph het antwoord verklaart (daar draait de RAG over literatuur, niet over de graaf).
+
+**Fase A — antwoord uit onze eigen graaf** `[ ]`
+- [ ] Publiek streaming endpoint in onze backend, naast `public.py`, per knowledge base: vraag erin, tekst plus geciteerde nugget-id's eruit
+- [ ] Retrieval graph-first: zoeken op titel, beschrijving en wikitekst, daarna de buurt van de treffers als context meesturen. Geen vector-database bij 475 nuggets; pas toevoegen als blijkt dat zoeken tekortschiet
+- [ ] Antwoord citeert nugget-id's; de cloud opent een buurtweergave van precies die nuggets met de relaties ertussen; klik op een citaat zet die nugget in focus met wikitekst
+- [ ] Geen dekking in de graaf: één wedervraag of "dit staat niet in deze kennisbasis", nooit een gok
+- [ ] Vier voorgestelde vragen bij een open nugget: welke oplossingen adresseren dit, waar snijdt dit domeinen, wat is de sterkste onderbouwing, verwante open problemen
+- [ ] Domein-zeshoek als perspectief: met een antwoord open een domein tikken stelt dezelfde vraag vanuit dat domein en licht die nuggets op
+- [ ] Help bijgewerkt, user story met Gherkin, e2e: vraag stellen, citaat aanklikken, buurt klopt
+Klaar als: een vraag een antwoord geeft waarvan elke bewering naar een aanklikbare nugget wijst.
+
+**Fase B — literatuur als tweede laag** `[ ]`
+- [ ] De MCP-server van studio (`paper_search` / `get_literature_supported_knowledge`, Qdrant + Zotero) vanuit hetzelfde endpoint aanroepen
+- [ ] Literatuurbronnen apart tonen van nugget-bronnen, duidelijk gescheiden
+- [ ] Vereist dat HAN die server beschikbaar stelt met sleutels; anders slaat fase B over
+
+**Fase C — samenkomen met studio** `[ ]`
+- [ ] Beslissing van Wouter en Robert: wordt de cloud de graph-component binnen studio's chat-shell en login, of blijft het een eigen view naast de editor
+- [ ] Niet bouwen voordat fase A staat en de gebruikerstest uit stap 1 gedaan is
+Niet doen: studio in een iframe naast de cloud zetten. Andere login, vaste hub, en de graph verklaart daar niets.
+
+### 9. Pad tussen twee nuggets  `[ ]`
+Doel: de vraag "hoe hangen deze twee met elkaar samen" beantwoorden. Dat is precies de federatieve vraag: een probleem in domein A en een oplossing in domein D.
+- [ ] Twee nuggets selecteren, knop "Show path"; kortste pad (BFS) met alle tussenstappen en relatiesoorten
+- [ ] Het pad blijft opgelicht terwijl de rest dimt; de stappen staan als leesbare zin in het paneel ("A addresses B, B is related to C")
+- [ ] Geen pad: dat zeggen, plus het dichtstbijzijnde paar tonen
+- [ ] Optioneel: tweede en derde pad achter een knop
+Klaar als: twee willekeurige nuggets uit verschillende domeinen hun verbinding tonen in een klik.
+
+### 10. Gaten en losse einden  `[ ]`
+Doel: laten zien waar de kennisbasis nog werk vraagt. Dit maakt de cloud ook nuttig voor de redactie, niet alleen voor lezers.
+- [ ] Filter "Problems without a solution": problemen zonder enkele adresseer-relatie
+- [ ] Filter "Solutions that address nothing" en "Nuggets without any relation"
+- [ ] Per domein een klein cijfer: hoeveel problemen nog open zijn
+- [ ] Filters zijn gewone selecties, dus exporteerbaar en deelbaar via stap 4
+Klaar als: een domeinvertegenwoordiger in een klik ziet welke problemen nog geen oplossing hebben.
+
+### 11. Terug naar de wiki  `[ ]`
+Doel: de cloud is alleen-lezen; wie iets wil wijzigen moet in een klik in Robert's editor staan.
+- [ ] Knop "Open in wiki" in het detailpaneel, met de juiste URL per concept en knowledge base
+- [ ] Met Robert afstemmen welk adres stabiel is; opent in een nieuw tabblad
+- [ ] Andersom optioneel: "Open in Knowledge Cloud" in de editor (staat al bij stap 5)
+Vereist stap 5. Klaar als: van nugget naar wikitekst bewerken een klik is.
+
+### 12. Shortlist en data eruit  `[ ]`
+Doel: een verkenning meenemen naar een vergadering of een document, niet alleen als plaatje.
+- [ ] Shortlist: nuggets verzamelen tijdens het verkennen (ster of "Add to list"), blijft bewaard in de browser
+- [ ] Export van een selectie of shortlist als CSV en JSON: id, titel, type, domein, relaties
+- [ ] Printbare samenvatting per domein: aantallen, best verbonden nuggets, kruisverbanden, op een pagina
+Klaar als: een selectie in Excel of in een verslag te plakken is.
+
+## Kleine dingen (los oppakken)
+
+- [ ] Minimap rechtsonder, zoals in Miro; nu alleen Fit en Recenter voor orientatie
+- [ ] Opdrachtbalk met Cmd+K: naar een nugget, domein, modus of layout springen zonder muis (hoort ook bij stap 7)
+- [ ] Zoeken binnen een selectie, en filteren op relatiesoort
+- [ ] Insluitbare weergave voor de DEMAND-site: `/cloud.html?embed=1` zonder panelen
+- [ ] Privacyvriendelijke telling van gebruik (welke modus, hoeveel zoekopdrachten, geen persoonsgegevens), als onderbouwing voor stap 1 en stap 6
+- [ ] Meten hoe de cloud zich houdt bij een kennisbasis van 2.000 nuggets, voordat stap 5 live gaat
+
 ## Parkeerplaats (niet nu)
 
-- Chat naar TypeQL. Rapport: overtrust-risico, tabel boven graph. Pas na 5 en met zichtbare query.
+- Chat naar TypeQL als losse functie. Vervangen door stap 8; het overtrust-risico uit het rapport blijft gelden, dus altijd zichtbare bronnen.
 - Edge bundling als esthetiek in het overzicht. Pas als er om gevraagd wordt.
 - 3D of WebGL-wolk als landingsbeeld. Kost meer dan het oplevert; het ingeklapte overzicht doet dit werk al.
 
@@ -102,18 +177,7 @@ Klaar als: de suggestie er is, gemeten wordt, en nooit zelf schakelt.
 Eerste feedback, 10 september 2026, positief. Twee punten:
 
 - [x] **Explosief openen van een domein.** Opgelost: de nuggets ontvouwen zich nu vanuit de zeshoek in ± 450 ms met een uitlopende curve, daarna beweegt de simulatie alleen nog zacht na. Binnen het venster van 200–500 ms dat als optimaal geldt voor ruimtelijke transities.
-- [ ] **Leercurve: één uur om het systeem te leren.** Zie stap 0 hieronder. Uitgangspunt: niet één onboarding-blok, maar hulp op het moment dat je hem nodig hebt, één keer, en daarna stil.
-
-### 0. Leren door te doen: drie stille hints  `[ ]`
-Doel: een nieuwe gebruiker leert de drie kernhandelingen binnen een minuut, zonder tutorial, en een terugkerende gebruiker ziet er niets van.
-- [ ] Hint 1 verschijnt bij de eerste lading als kleine ballon bij een domein-zeshoek: "Tap a domain to open it." Verdwijnt zodra iemand er één opent.
-- [ ] Hint 2 verschijnt zodra een domein open is, bij een nugget: "Tap a nugget to read it and see its relations."
-- [ ] Hint 3 verschijnt zodra het detailpaneel open is, bij het Neighbourhood-knopje: "Neighbourhood shows only this nugget and its relations."
-- [ ] Elke hint is één zin, B1-niveau, met een pijltje naar het element, en gaat weg bij de handeling of bij een tik erbuiten. Nooit modaal, nooit meer dan één tegelijk.
-- [ ] Onthouden in de browser dat de hints gezien zijn. In het Help-menu een regel "Show the hints again" en een "Take the 1-minute tour" die dezelfde drie hints achter elkaar afspeelt.
-- [ ] Start extra rustig: bij de eerste lading is het bedieningspaneel dicht (ook op desktop) tot de eerste nugget open is, zodat er in het begin maar drie dingen te zien zijn: het overzicht, de modi, de zoekbalk.
-- [ ] e2e: eerste lading toont hint 1; na een domein tap hint 2; tweede lading toont niets.
-Klaar als: een nieuwe gebruiker zonder uitleg binnen een minuut een nugget met zijn relaties open heeft.
+- [ ] **Leercurve: één uur om het systeem te leren.** Zie stap 0 bovenaan de volgende stappen. Uitgangspunt: niet één onboarding-blok, maar hulp op het moment dat je hem nodig hebt, één keer, en daarna stil.
 
 ## Ontwerpprincipes die we volgen
 
@@ -140,5 +204,6 @@ Bronnen: Laws of UX (lawsofux.com), de Gestalt-principes (Label Vier), de tien h
 | Toetsenbordnavigatie en ARIA (rapport) | Panelen en menu's zijn bereikbaar; het canvas zelf niet | Open, stap 7 |
 | Objectieve toon (rapport) | Geen "ik zie dat je…"; teksten beschrijven de data | Gedaan; geldt ook voor toekomstige chat |
 | Hulp op het moment zelf (Peak-end, Zeigarnik) | Stille hints in plaats van een tutorial vooraf | Open, stap 0 |
+| Overtrust bij taalmodellen tegengaan (rapport) | Elke bewering wijst naar een aanklikbare nugget; geen dekking betekent een wedervraag | Open, stap 8 |
 
-Wat het rapport verder beschrijft, chat naast de graph, ghost nodes, spraak, hoort bij de editor of bij een latere fase; de cloud blijft alleen-lezen. Twee dingen nemen we er wel uit mee zodra chat aan de orde is: vier voorgestelde vragen bij een klik op een nugget, en een wedervraag in plaats van een gok als de graph geen antwoord heeft.
+Wat het rapport verder beschrijft over ghost nodes en spraak hoort bij de editor of bij een latere fase; de cloud blijft alleen-lezen. Chat naast de graph is geen parkeerplaats meer maar stap 8.
