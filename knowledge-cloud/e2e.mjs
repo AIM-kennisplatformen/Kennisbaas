@@ -335,6 +335,16 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   const hx = await m.evaluate(() => { const v = vNodes.find(x => x.super && x.d === 'Data Governance'); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
   await m.touchscreen.tap(hx[0], hx[1]); await wait(m, 1800);
   check('phone: tap on a domain expands it', await m.evaluate(() => S.expanded.has('Data Governance')));
+  check('phone: the domain list names its nuggets', await m.evaluate(() => S.domSheet === 'Data Governance' && document.querySelectorAll('#dRels [data-go]').length === 69));
+  check('phone: the neighbourhood switch is out of the way in a domain list', await m.evaluate(() => drawer.classList.contains('domview') && document.getElementById('scopeSeg').offsetWidth === 0));
+  {
+    const row = await m.evaluate(() => { const b = document.querySelector('#dRels [data-go]'); b.scrollIntoView({ block: 'center' }); return b.dataset.go; });
+    await m.tap('#dRels [data-go]'); await wait(m, 1200);
+    check('phone: a row in the list opens that nugget', await m.evaluate(id => S.focus === id && !S.domSheet, row));
+  }
+  await m.tap('#findBtn'); await wait(m, 900);
+  check('phone: the magnifier opens the controls with the search ready', await m.evaluate(() => document.body.classList.contains('sheetOpen') && document.activeElement === document.getElementById('q')));
+  await m.tap('#tabRight'); await wait(m, 500);
   await m.waitForFunction(() => sim.alpha() < 0.03, null, { timeout: 8000 }).catch(() => {});
   // pick a nugget that is really tappable: on the canvas, inside the free band, and hit-testable at its screen position
   const nx = await m.evaluate(() => { for (const v of vNodes) { if (v.super || v.d !== 'Data Governance') continue; const sx = v.x * transform.k + transform.x, sy = v.y * transform.k + transform.y; if (sy < 170 || sy > innerHeight * 0.5 || sx < 30 || sx > innerWidth - 30) continue; if (document.elementFromPoint(sx, sy) !== canvas) continue; if (pick(sx, sy) === v) return [sx, sy]; } return null; });

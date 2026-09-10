@@ -54,8 +54,13 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .brandrow{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;pointer-events:auto;cursor:pointer;color:inherit;text-align:left;border-radius:8px}
 .brandrow:hover .mark{filter:drop-shadow(0 0 6px rgba(242,169,59,.6))}
 .brand .mark{width:44px;height:44px;flex:none}
-.findbtn{display:none}
-.findbtn svg{width:15px;height:15px}
+.tune{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:14px}
+.tune summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
+.tune summary::-webkit-details-marker{display:none}
+.tune summary::before{content:"";width:6px;height:6px;border-right:1.4px solid currentColor;border-bottom:1.4px solid currentColor;transform:rotate(-45deg);transition:transform .2s;flex:none;margin-right:2px}
+.tune[open] summary::before{transform:rotate(45deg)}
+.tune summary:hover{color:var(--text-2)}
+
 .rolepop{position:fixed;z-index:7;width:260px;max-width:calc(100vw - 44px);overflow-wrap:anywhere;background:var(--panel-2);border:1px solid var(--line-2);border-radius:10px;padding:12px 14px;pointer-events:none;box-shadow:var(--shadow)}
 .rolepop h4{margin:0 0 4px;font-family:var(--font-display);font-size:13px;font-weight:800}
 .rolepop p{margin:0 0 8px;font-size:12px;color:var(--text-2)}
@@ -99,6 +104,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .viewsmenu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
 @media (prefers-reduced-motion:reduce){.viewsmenu,.viewsbtn .chev,.viewsmenu button,.viewsmenu button i,#fullBtn .c,.zoombar .gear,.legend .eye .slash,.trail .scrollbtn svg,.zoombar #toolSelect svg,.zoombar #toolHand svg{transition:none}}
 .roles .helpbtn{margin-left:2px;width:30px;height:30px;padding:0;border-radius:50%;border-width:2px;font-family:var(--font-display);font-weight:800;font-size:14px;display:grid;place-items:center;line-height:1}
+.roles button.findbtn{display:none}
+.findbtn svg{width:15px;height:15px}
 
 /* controls */
 .panel{position:fixed;top:18px;right:18px;width:240px;max-height:calc(100vh - 84px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;backdrop-filter:blur(10px);display:flex;flex-direction:column;gap:10px}
@@ -420,7 +427,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   .viewsmenu{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:60vh;overflow-y:auto}
   .views{position:static}
   .roles .helpbtn{width:30px;height:30px}
-  .findbtn{display:inline-flex;align-items:center;justify-content:center}
+  .roles button.findbtn{display:inline-flex;align-items:center;justify-content:center}
   .roles .vsep{margin:0 3px}
   .rolepop{display:none!important}
 
@@ -556,20 +563,23 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <div class="shapes"><span><i class="hex"></i>solution, filled</span><span><i class="ring"></i>problem, open</span><span class="muted">size = number of relations</span></div>
     <span class="why" id="whyDomains"></span>
   </div>
-  <div class="ctl" id="ctlSpacing">
-    <div class="row"><span>Node spacing</span><span class="val" id="springsVal">1.00</span></div>
-    <input type="range" id="springs" min="0.4" max="2" step="0.05" value="1" aria-label="Node spacing">
-    <span class="why" id="whySpacing"></span>
-  </div>
-  <div>
-    <div class="row"><span>Node size</span><span class="val" id="sizeVal">1.00</span></div>
-    <input type="range" id="size" min="0.5" max="2" step="0.05" value="1" aria-label="Node size">
-  </div>
-  <div class="ctl" id="ctlSpin">
-    <div class="row"><span>Ring spin</span><span class="val" id="spinVal">0.00</span></div>
-    <input type="range" id="spin" min="0" max="1" step="0.01" value="0" aria-label="Ring spin">
-    <span class="why" id="whySpin"></span>
-  </div>
+  <details class="tune" id="tuneBox">
+    <summary title="Node spacing, node size and ring spin">Fine-tuning</summary>
+    <div class="ctl" id="ctlSpacing">
+      <div class="row"><span>Node spacing</span><span class="val" id="springsVal">1.00</span></div>
+      <input type="range" id="springs" min="0.4" max="2" step="0.05" value="1" aria-label="Node spacing">
+      <span class="why" id="whySpacing"></span>
+    </div>
+    <div>
+      <div class="row"><span>Node size</span><span class="val" id="sizeVal">1.00</span></div>
+      <input type="range" id="size" min="0.5" max="2" step="0.05" value="1" aria-label="Node size">
+    </div>
+    <div class="ctl" id="ctlSpin">
+      <div class="row"><span>Ring spin</span><span class="val" id="spinVal">0.00</span></div>
+      <input type="range" id="spin" min="0" max="1" step="0.01" value="0" aria-label="Ring spin">
+      <span class="why" id="whySpin"></span>
+    </div>
+  </details>
   <div>
     <span class="lbl">Labels</span>
     <div class="seg" id="labelSeg">
@@ -671,6 +681,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>7 · Layouts, labels and sliders</h3>
       <dl>
         <dt>Layouts</dt><dd><b>P ↔ S</b> (default): per domain, problems on an inner ring and the solutions that address them on an outer ring, with dashed guide rings; ring sizes grow with the number of nuggets. <b>Clusters</b>: physics, problems and solutions mix. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
+        <dt>Fine-tuning</dt><dd>Node spacing, node size and ring spin sit under this heading in the control panel, closed until you need them. Node spacing pulls nuggets apart, ring spin only works in the Distance layout.</dd>
         <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
         <dt>Locked controls</dt><dd>A control that does nothing in the current state is not clickable and carries a short note saying why.</dd>
@@ -1082,9 +1093,11 @@ function draw(){
       ctx.beginPath();ctx.arc(a.x,a.y,rIn+16,0,7);ctx.stroke();
       ctx.beginPath();ctx.arc(a.x,a.y,rOut+16,0,7);ctx.stroke();
       ctx.setLineDash([]);
-      const fs=Math.max(9,10/Math.sqrt(k));ctx.font=`600 ${fs}px "IBM Plex Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='bottom';
-      ctx.fillStyle=hexA(c,.7);ctx.letterSpacing='0.12em';
-      ctx.fillText('PROBLEMS',a.x,a.y-rIn-20);ctx.fillText('SOLUTIONS',a.x,a.y-rOut-20);ctx.letterSpacing='0em';
+      if(!isPhone()||S.expanded.size<=1||k>.8){
+        const fs=Math.max(9,10/Math.sqrt(k));ctx.font=`600 ${fs}px "IBM Plex Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='bottom';
+        ctx.fillStyle=hexA(c,.7);ctx.letterSpacing='0.12em';
+        ctx.fillText('PROBLEMS',a.x,a.y-rIn-20);ctx.fillText('SOLUTIONS',a.x,a.y-rOut-20);ctx.letterSpacing='0em';
+      }
     }
   }
   const hasFocus=!!S.focus, hasQuery=S.matches.size>0;
@@ -1175,7 +1188,7 @@ function draw(){
     const labelsMode=(S.scope==='local'&&vNodes.length<=28&&S.labels!=='off')?'all':S.labels;
     const want=(isF||isH)?3:(hasQuery&&S.matches.has(v.id))?2:
       (labelsMode==='all'||zoomed)?(nb?2:1):
-      (labelsMode==='hubs'&&hubs().has(v.id))?(nb?2:1):0;
+      (labelsMode==='hubs'&&hubs().has(v.id)&&(!isPhone()||transform.k>.7))?(nb?2:1):0;
     if(want) labelQueue.push({v,r,pri:want*100+deg,isF});
   }
   ctx.globalAlpha=1;
@@ -1354,6 +1367,9 @@ function syncPanels(){
 function togglePanel(side){PAN[side]=!PAN[side];
   if(isPhone()&&!PAN[side]){ if(side==='right') PAN.left=true; else PAN.right=true; } // phones: one sheet at a time
   syncPanels();setTimeout(fitView,400);} // refit once the panel has slid away or back
+const tuneBox=document.getElementById('tuneBox');
+try{if(localStorage.getItem('kc-tune')==='open')tuneBox.open=true;}catch(e){}
+tuneBox.addEventListener('toggle',()=>{try{localStorage.setItem('kc-tune',tuneBox.open?'open':'shut');}catch(e){}});
 document.getElementById('findBtn').onclick=()=>{ // phones: the search box lives in the control sheet
   if(PAN.right) togglePanel('right');
   const box=document.getElementById('q');
@@ -1898,7 +1914,8 @@ function applyView(v){
   if(v==='everything'||v==='everything-ps'){DOMAINS.forEach(d=>S.expanded.add(d.name));clearFocus();setLayout(v==='everything'?'force':'bipartite');build();renderLegend();setTimeout(fitView,700);return;}
   if(v.startsWith('dom:')){const d=v.slice(4);S.expanded.clear();S.expanded.add(d);setLayout('bipartite');setLabels('hubs');build();renderLegend();
     clearFocus();
-    setTimeout(()=>{const list=vNodes.filter(x=>x.d===d);fitNodes(list);},700);}
+    if(isPhone()) renderDomainSheet(d); // a phone gets the nuggets as a list as well
+    setTimeout(()=>{const list=vNodes.filter(x=>x.d===d&&!x.super);fitNodes(list);},760);}
 }
 // Opening a domain: desktop keeps its steady 110% on the domain anchor, a phone fits the whole
 // domain in the narrow band that is left, otherwise half of it falls off the screen.

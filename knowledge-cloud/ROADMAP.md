@@ -35,18 +35,22 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [x] Telefoonlayout met vellen onderaan, aanraakbediening
 - [x] Export als afbeelding, light/dark/system, credits
 - [x] Live op de demo als /cloud.html
+- [x] Stille hints bij een eerste bezoek, met tour-knop in de Help (10 september)
+- [x] Telefoon bruikbaar gemaakt: zoekknop, domein als lijst, staande ring, rustiger labels (10 september)
+- [x] Fine-tuning-schuiven achter een dichte uitklap in het bedieningspaneel
 
 ## Volgende stappen, op volgorde
 
-### 0. Leren door te doen: drie stille hints  `[ ]`
-Doel: een nieuwe gebruiker leert de drie kernhandelingen binnen een minuut, zonder tutorial, en een terugkerende gebruiker ziet er niets van.
-- [ ] Hint 1 verschijnt bij de eerste lading als kleine ballon bij een domein-zeshoek: "Tap a domain to open it." Verdwijnt zodra iemand er één opent.
-- [ ] Hint 2 verschijnt zodra een domein open is, bij een nugget: "Tap a nugget to read it and see its relations."
-- [ ] Hint 3 verschijnt zodra het detailpaneel open is, bij het Neighbourhood-knopje: "Neighbourhood shows only this nugget and its relations."
-- [ ] Elke hint is één zin, B1-niveau, met een pijltje naar het element, en gaat weg bij de handeling of bij een tik erbuiten. Nooit modaal, nooit meer dan één tegelijk.
-- [ ] Onthouden in de browser dat de hints gezien zijn. In het Help-menu een regel "Show the hints again" en een "Take the 1-minute tour" die dezelfde drie hints achter elkaar afspeelt.
-- [ ] Start extra rustig: bij de eerste lading is het bedieningspaneel dicht (ook op desktop) tot de eerste nugget open is, zodat er in het begin maar drie dingen te zien zijn: het overzicht, de modi, de zoekbalk.
-- [ ] e2e: eerste lading toont hint 1; na een domein tap hint 2; tweede lading toont niets.
+### 0. Leren door te doen: drie stille hints  `[x]`
+Doel: een nieuwe gebruiker leert de drie kernhandelingen binnen een minuut, zonder tutorial, en een terugkerende gebruiker ziet er niets van. Gedaan op 10 september 2026.
+- [x] Hint 1 bij de eerste lading naast de grootste domein-zeshoek: "Click a domain to open it."
+- [x] Hint 2 zodra een domein open is, naast een vrijstaande nugget; op de telefoon naast de lijst in het onderste vel
+- [x] Hint 3 zodra het detailpaneel open is, naast de Neighbourhood-knop
+- [x] Eén zin per hint, een pijltje naar het element, en een stippellijn in amber om het ding zelf, zodat het nooit gokken is welk element bedoeld wordt
+- [x] Weg bij de handeling, bij een tik erbuiten, of voorgoed met het kruisje. Onthouden in de browser; na drie bezoeken zonder afronden houdt het vanzelf op
+- [x] Help heeft een knop "Take the 1-minute tour" die ze opnieuw afspeelt
+- [x] e2e: eerste lading toont hint 1, na een domein hint 2, na een nugget hint 3, tweede lading niets, de tourknop speelt ze opnieuw af
+- [~] Bedieningspaneel dicht bij de eerste lading: niet gedaan, want de zoekbalk staat in dat paneel en zoeken is juist de eerste stap. In plaats daarvan staan Node spacing, Node size en Ring spin nu onder een dichte "Fine-tuning", waardoor het paneel bij binnenkomst nog vier dingen toont in plaats van zeven.
 Klaar als: een nieuwe gebruiker zonder uitleg binnen een minuut een nugget met zijn relaties open heeft.
 
 ### 1. Gebruikerstest op de vier stories  `[ ]`
@@ -177,7 +181,8 @@ Klaar als: een selectie in Excel of in een verslag te plakken is.
 Eerste feedback, 10 september 2026, positief. Twee punten:
 
 - [x] **Explosief openen van een domein.** Opgelost: de nuggets ontvouwen zich nu vanuit de zeshoek in ± 450 ms met een uitlopende curve, daarna beweegt de simulatie alleen nog zacht na. Binnen het venster van 200–500 ms dat als optimaal geldt voor ruimtelijke transities.
-- [ ] **Leercurve: één uur om het systeem te leren.** Zie stap 0 bovenaan de volgende stappen. Uitgangspunt: niet één onboarding-blok, maar hulp op het moment dat je hem nodig hebt, één keer, en daarna stil.
+- [x] **Leercurve: één uur om het systeem te leren.** Opgelost met stap 0: drie stille hints in plaats van een onboarding-blok, plus een tour-knop in de Help en een rustiger bedieningspaneel.
+- [x] **De telefoonversie was niet bruikbaar** (10 september). Vijf dingen waren mis en zijn verholpen: zoeken zat verstopt in een gesloten vel (nu een vergrootglas in de bovenbalk dat het vel opent met de cursor in het zoekveld); een geopend domein viel half buiten beeld (past nu in de vrije strook); 139 nuggets van 5 px zijn niet aan te tikken (een geopend domein komt er nu ook als lijst bij, gesorteerd op aantal relaties); domeinnamen liepen van het scherm (de ring is op telefoons een staande ellips binnen de vrije strook); en labels stapelden op elkaar (minder hublabels, kleinere teksten, ringlabels pas bij inzoomen).
 
 ## Ontwerpprincipes die we volgen
 
@@ -203,7 +208,9 @@ Bronnen: Laws of UX (lawsofux.com), de Gestalt-principes (Label Vier), de tien h
 | Kleur nooit als enige drager (WCAG, rapport) | Vorm + vulling voor probleem/oplossing, ring + gloed voor focus; domeinen alleen kleur | Deels open: domeinen krijgen nog geen icoon of arcering |
 | Toetsenbordnavigatie en ARIA (rapport) | Panelen en menu's zijn bereikbaar; het canvas zelf niet | Open, stap 7 |
 | Objectieve toon (rapport) | Geen "ik zie dat je…"; teksten beschrijven de data | Gedaan; geldt ook voor toekomstige chat |
-| Hulp op het moment zelf (Peak-end, Zeigarnik) | Stille hints in plaats van een tutorial vooraf | Open, stap 0 |
+| Hulp op het moment zelf (Peak-end, Zeigarnik) | Stille hints in plaats van een tutorial vooraf, één keer, met een tour-knop in de Help | Gedaan |
+| Fitts op een telefoon | Grotere nuggets, ronde knoppen op de velrand, en een lijst naast de tekening zodat een duim een naam raakt in plaats van een hexagon van 5 px | Gedaan |
+| Semantisch zoomen op een telefoon | Ringlabels en hublabels verschijnen pas bij inzoomen | Gedaan |
 | Overtrust bij taalmodellen tegengaan (rapport) | Elke bewering wijst naar een aanklikbare nugget; geen dekking betekent een wedervraag | Open, stap 8 |
 
 Wat het rapport verder beschrijft over ghost nodes en spraak hoort bij de editor of bij een latere fase; de cloud blijft alleen-lezen. Chat naast de graph is geen parkeerplaats meer maar stap 8.
