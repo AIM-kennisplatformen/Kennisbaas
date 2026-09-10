@@ -626,7 +626,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>2 · Start</h3>
       <p>The page opens on the community overview with every domain collapsed. The DEMAND logo brings you back there and clears filters and search.</p>
-      <p class="tourline"><button class="tourbtn" id="tourBtn" type="button">Take the 1-minute tour</button> <span>Three short hints, each next to the thing it talks about. They appear once on a first visit; this button plays them again.</span></p>
+      <p class="tourline"><button class="tourbtn" id="tourBtn" type="button">Take the 1-minute tour</button> <span>Three short hints, each next to the thing it talks about, marked with a dotted amber ring. They appear once on a first visit. This button returns to the overview and plays them again.</span></p>
       <dl>
         <dt>Mode switch</dt><dd>Three positions, one always active. <b>Find</b>: everything collapsed, search first, a result opens with only its relations. <b>Browse</b>: every domain open, problems inside and solutions outside, fitted on screen. <b>Follow</b>: distance rings around the focus to trace one thread. Hover a mode for details.</dd>
         <dt>Views menu</dt><dd>Next to the modes. Whole community: overview, everything as clusters, everything as problems ↔ solutions. Domain home: one per domain, only that domain open, zoomed to fit.</dd>
@@ -2009,6 +2009,7 @@ function startTour(){try{localStorage.setItem('kc-hints','1');}catch(e){}COACH.o
 document.getElementById('tourBtn').onclick=startTour;
 document.getElementById('coachX').onclick=coachOff;
 addEventListener('pointerdown',e=>{if(!coachEl.hidden&&!e.target.closest('#coach'))hideCoach();},true);
+document.getElementById('q').addEventListener('input',()=>{if(COACH.step===0)hideCoach();});
 addEventListener('resize',()=>placeCoach());
 
 // ---------- boot ----------
