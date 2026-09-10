@@ -14,7 +14,7 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [ ] Een node behoudt altijd domeinkleur en vorm; amber is alleen "focus", een dichte ring is "geselecteerd", een stippelring is "vastgezet".
 - [ ] Nooit de hele wolk als werkinstrument: alles begint bij zoeken, een domein of een selectie.
 
-## Gedaan (7 september 2026)
+## Gedaan (7–10 september 2026)
 
 - [x] Onderzoeksrapport met 22 geverifieerde claims
 - [x] Search-first prototype op de 475 nuggets, één HTML-bestand
@@ -30,8 +30,11 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [x] Inklapbare zijpanelen, light/dark/system, achtergrondmenu
 - [x] Performance: sprites, gebundelde lijnen, aparte grondlaag (≈45 ms → ≈2 ms per frame)
 - [x] Help als één verhaal met voorbeelden
-- [x] e2e-test met 57 checks
+- [x] e2e-test, inmiddels 100 checks inclusief telefoonrun
 - [x] User stories 033–036
+- [x] Telefoonlayout met vellen onderaan, aanraakbediening
+- [x] Export als afbeelding, light/dark/system, credits
+- [x] Live op de demo als /cloud.html
 
 ## Volgende stappen, op volgorde
 
@@ -96,4 +99,46 @@ Klaar als: de suggestie er is, gemeten wordt, en nooit zelf schakelt.
 
 ## Frictiepunten uit de gebruikerstest
 
-_Leeg tot stap 1 gedaan is._
+Eerste feedback, 10 september 2026, positief. Twee punten:
+
+- [x] **Explosief openen van een domein.** Opgelost: de nuggets ontvouwen zich nu vanuit de zeshoek in ± 450 ms met een uitlopende curve, daarna beweegt de simulatie alleen nog zacht na. Binnen het venster van 200–500 ms dat als optimaal geldt voor ruimtelijke transities.
+- [ ] **Leercurve: één uur om het systeem te leren.** Zie stap 0 hieronder. Uitgangspunt: niet één onboarding-blok, maar hulp op het moment dat je hem nodig hebt, één keer, en daarna stil.
+
+### 0. Leren door te doen: drie stille hints  `[ ]`
+Doel: een nieuwe gebruiker leert de drie kernhandelingen binnen een minuut, zonder tutorial, en een terugkerende gebruiker ziet er niets van.
+- [ ] Hint 1 verschijnt bij de eerste lading als kleine ballon bij een domein-zeshoek: "Tap a domain to open it." Verdwijnt zodra iemand er één opent.
+- [ ] Hint 2 verschijnt zodra een domein open is, bij een nugget: "Tap a nugget to read it and see its relations."
+- [ ] Hint 3 verschijnt zodra het detailpaneel open is, bij het Neighbourhood-knopje: "Neighbourhood shows only this nugget and its relations."
+- [ ] Elke hint is één zin, B1-niveau, met een pijltje naar het element, en gaat weg bij de handeling of bij een tik erbuiten. Nooit modaal, nooit meer dan één tegelijk.
+- [ ] Onthouden in de browser dat de hints gezien zijn. In het Help-menu een regel "Show the hints again" en een "Take the 1-minute tour" die dezelfde drie hints achter elkaar afspeelt.
+- [ ] Start extra rustig: bij de eerste lading is het bedieningspaneel dicht (ook op desktop) tot de eerste nugget open is, zodat er in het begin maar drie dingen te zien zijn: het overzicht, de modi, de zoekbalk.
+- [ ] e2e: eerste lading toont hint 1; na een domein tap hint 2; tweede lading toont niets.
+Klaar als: een nieuwe gebruiker zonder uitleg binnen een minuut een nugget met zijn relaties open heeft.
+
+## Ontwerpprincipes die we volgen
+
+Bronnen: Laws of UX (lawsofux.com), de Gestalt-principes (Label Vier), de tien heuristieken van Nielsen Norman Group, en het rapport over UI/UX-paradigma's voor de interactie tussen kennisgrafen en taalmodellen (10 september 2026). Per principe wat het hier betekent; nieuwe functies toetsen we hieraan.
+
+| Principe | Wat het voor de cloud betekent | Stand |
+|---|---|---|
+| Progressieve onthulling (NN/g, rapport) | Nooit de hele wolk als werkinstrument; beginnen bij het ingeklapte overzicht, één domein, één nugget | Gedaan |
+| Herkenning boven herinnering (NN/g 6, Jakob) | Iconen en labels op knoppen, tooltips overal, chips in plaats van codes, Miro-bediening die mensen al kennen | Gedaan |
+| Zichtbaarheid van systeemstatus (NN/g 1) | Regel onder het logo zegt wat je ziet; vergrendelde knoppen zeggen waarom; statusregel bij export | Gedaan |
+| Gebruikerscontrole en vrijheid (NN/g 3) | Esc, spoor met terug/vooruit, Recenter, Show all, loslaten van pins, geen automatische moduswissel | Gedaan |
+| Consistentie (NN/g 4) | Eén betekenis per kleur: domein = kleur, amber = focus, dichte ring = selectie, stippelring = vastgezet | Gedaan |
+| Hick's law | Drie modi in plaats van vier; vier layouts; Views-menu in twee groepen | Gedaan |
+| Fitts's law | Grote tik-doelen op telefoons, ronde knoppen op de velrand, zoombalk onderaan | Gedaan |
+| Miller's law / cognitieve belasting | Hubs-labels: ongeveer één op de tien, minimaal 6, maximaal 24; buurtweergave 1 of 2 hops | Gedaan |
+| Gestalt: nabijheid, gelijkenis, omsluiting | Clusters per domein, hulpringen Problems/Solutions, chips en panelen als omsloten groepen | Gedaan |
+| Gestalt: continuïteit, verbondenheid | Pijlen op relaties, aanwijslijntjes bij verplaatste labels, spoor als doorlopende regel | Gedaan |
+| Doherty-drempel (< 400 ms) | Rendering onder 2 ms per frame; ontvouwen in 450 ms; sluiten van vellen in 320 ms | Gedaan |
+| Change blindness vermijden (rapport) | Geen nodes die zonder overgang verschijnen; ontvouwen vanuit de zeshoek; zachte nabeweging | Gedaan |
+| Historische breadcrumbs (rapport) | Het spoor toont de chronologische stappen, niet een hiërarchie; klik herstelt de eerdere staat | Gedaan |
+| Semantisch zoomen (rapport) | Meer labels bij inzoomen; ingeklapt domein → cluster → nugget → wikitekst | Gedeeltelijk: nog geen tussenniveau met samenvatting per cluster |
+| Starburst beheersen (rapport) | Hubs met 40 relaties tonen nu alles; top-N met "meer" ontbreekt | Open, stap 2 |
+| Kleur nooit als enige drager (WCAG, rapport) | Vorm + vulling voor probleem/oplossing, ring + gloed voor focus; domeinen alleen kleur | Deels open: domeinen krijgen nog geen icoon of arcering |
+| Toetsenbordnavigatie en ARIA (rapport) | Panelen en menu's zijn bereikbaar; het canvas zelf niet | Open, stap 7 |
+| Objectieve toon (rapport) | Geen "ik zie dat je…"; teksten beschrijven de data | Gedaan; geldt ook voor toekomstige chat |
+| Hulp op het moment zelf (Peak-end, Zeigarnik) | Stille hints in plaats van een tutorial vooraf | Open, stap 0 |
+
+Wat het rapport verder beschrijft, chat naast de graph, ghost nodes, spraak, hoort bij de editor of bij een latere fase; de cloud blijft alleen-lezen. Twee dingen nemen we er wel uit mee zodra chat aan de orde is: vier voorgestelde vragen bij een klik op een nugget, en een wedervraag in plaats van een gok als de graph geen antwoord heeft.

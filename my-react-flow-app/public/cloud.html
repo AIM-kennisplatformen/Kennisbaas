@@ -777,7 +777,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------- state ----------
 const S = {
   layout:'force', expanded:new Set(), hidden:new Set(), focus:null, hover:null,
-  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), anchorShift:new Map(), typeFilter:'both', domFilter:null, sel:new Set(), tool:'select', marquee:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
+  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), anchorShift:new Map(), expandFrom:null, typeFilter:'both', domFilter:null, sel:new Set(), tool:'select', marquee:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
 };
 
 // ---------- canvas ----------
@@ -831,7 +831,7 @@ function build(){
     const a=domainAnchor.get(d.name);
     if(S.expanded.has(d.name)){
       for(const n of NODES) if(n.d===d.name){
-        const p=prev.get(n.id)||pos.get(n.id)||{x:a.x+(Math.random()-.5)*160,y:a.y+(Math.random()-.5)*160};
+        const p=prev.get(n.id)||pos.get(n.id)||(S.expandFrom&&S.expandFrom.d===d.name?{x:S.expandFrom.x+(Math.random()-.5)*6,y:S.expandFrom.y+(Math.random()-.5)*6}:{x:a.x+(Math.random()-.5)*160,y:a.y+(Math.random()-.5)*160});
         const v={id:n.id,ref:n,x:p.x,y:p.y,vx:0,vy:0,super:false,d:d.name}; vNodes.push(v); rep.set(n.id,v);
       }
     }else{
@@ -917,7 +917,21 @@ function applyForces(restart){
        .force('x',d3.forceX(v=>domainAnchor.get(v.d).x).strength(.02))
        .force('y',d3.forceY(v=>domainAnchor.get(v.d).y).strength(.02));
   }
-  if(restart){ if(vNodes.length>200){sim.alpha(.8);sim.stop();for(let i=0;i<70;i++)sim.tick();sim.alpha(.25).restart();} else sim.alpha(.8).restart(); }
+  if(restart){
+    if(S.expandFrom){ // a domain just opened: settle off-screen, then unfold from the hexagon in ~450 ms
+      const from=S.expandFrom; S.expandFrom=null;
+      sim.alpha(.8);sim.stop();for(let i=0;i<90;i++)sim.tick();
+      const targets=vNodes.filter(v=>v.d===from.d&&!v.super).map(v=>({v,tx:v.x,ty:v.y}));
+      for(const t of targets){t.v.x=from.x;t.v.y=from.y;t.v.fx=from.x;t.v.fy=from.y;}
+      const t0=performance.now(), dur=reduced?0:450, ease=x=>1-Math.pow(1-x,3);
+      const step=()=>{const k=dur?Math.min(1,(performance.now()-t0)/dur):1, e=ease(k);
+        for(const t of targets){t.v.x=t.v.fx=from.x+(t.tx-from.x)*e;t.v.y=t.v.fy=from.y+(t.ty-from.y)*e;}
+        draw(); if(k<1) requestAnimationFrame(step); else {for(const t of targets){if(!S.pinned.has(t.v.id)){t.v.fx=null;t.v.fy=null;}} sim.alpha(.08).restart();}};
+      step();
+    }
+    else if(vNodes.length>200){sim.alpha(.8);sim.stop();for(let i=0;i<70;i++)sim.tick();sim.alpha(.25).restart();}
+    else sim.alpha(.8).restart();
+  }
   else sim.alpha(.12).restart();
 }
 // Cross-domain relation counts, computed once; used to order the ring so related domains sit side by side.
@@ -1487,7 +1501,7 @@ canvas.addEventListener('click',e=>{
   const v=pick(e.clientX,e.clientY); if(!v) return;
   if(e.shiftKey&&!v.super){if(S.sel.has(v.id))S.sel.delete(v.id);else S.sel.add(v.id);selectionChanged();draw();return;}
   if(S.sel.size){S.sel.clear();selectionChanged();}
-  if(v.super){const a=domainAnchor.get(v.d);toggleDomain(v.d,true);d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(W/2-a.x*1.1+120,H/2-a.y*1.1).scale(1.1));return;}
+  if(v.super){const a=domainAnchor.get(v.d);toggleDomain(v.d,true);d3.select(canvas).transition().duration(reduced?0:500).ease(d3.easeCubicOut).call(zoom.transform,d3.zoomIdentity.translate(W/2-a.x*1.1+120,H/2-a.y*1.1).scale(1.1));return;}
   focusNode(v.id);
 });
 canvas.addEventListener('dblclick',e=>{const v=pick(e.clientX,e.clientY);if(!v){clearSelection();clearFocus();return;}if(S.sel.has(v.id)){unpin([...S.sel].filter(id=>S.pinned.has(id)));}else if(S.pinned.has(v.id)){unpin([v.id]);}});
@@ -1654,7 +1668,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 // ---------- domains ----------
 function toggleDomain(name,expand){
   if(expand===undefined) expand=!S.expanded.has(name);
-  if(expand) S.expanded.add(name); else {S.expanded.delete(name); if(S.focus&&byId.get(S.focus).d===name) clearFocus();}
+  if(expand){const h=vNodes.find(v=>v.super&&v.d===name);if(h)S.expandFrom={d:name,x:h.x,y:h.y};S.expanded.add(name);} else {S.expanded.delete(name); if(S.focus&&byId.get(S.focus).d===name) clearFocus();}
   build(); renderLegend();
 }
 // What the number on a domain row means depends on what you are doing: selection, focus, search, type filter, or nothing.
