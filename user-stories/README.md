@@ -48,6 +48,8 @@ This directory contains the collaborative-editing stories plus platform follow-u
 | 034 | [034-search-first-neighbourhood-reading.md](034-search-first-neighbourhood-reading.md) | Search-First Neighbourhood Reading | Exploration view: search, open a nugget in its neighbourhood with directed relations, depth 1 or 2 | None (prototype) |
 | 035 | [035-domain-home-view-problems-solutions.md](035-domain-home-view-problems-solutions.md) | Domain Home View: Problems ↔ Solutions | Exploration view: per-domain start view with problems inside and addressing solutions outside; Browse mode | None (prototype) |
 | 036 | [036-multi-select-with-selection-summary.md](036-multi-select-with-selection-summary.md) | Multi-Select with Selection Summary | Exploration view: Miro-style selection box and Shift-click, selection summary by domain, group move, Select / Hand tools | None (prototype) |
+| 037 | [037-data-professional-finding-knowledge.md](037-data-professional-finding-knowledge.md) | A Data Professional Finds Knowledge on the Platform | The reader persona the other stories miss: search across wiki text, combinable filters, reading with context, no dead ends | None (prototype) |
+| 038 | [038-remembered-personal-arrangement.md](038-remembered-personal-arrangement.md) | My Own Arrangement, Remembered for the Next Visit | Moving nuggets and domains sticks and comes back on the next visit, per knowledge base, separate from a shared link | 037 |
 
 ## Dependency Graph
 
@@ -173,3 +175,4 @@ These concerns are embedded into individual stories rather than separate stories
 - **"????" placeholder rules** (UX spec §13) — baked into stories 006, 007, 009, 010, 023, and 029
 - **BDD end-to-end tests** — every story requires tests to be written before implementation
 - **Real-time collaboration** — every story includes collaborative sync acceptance criteria
+- **Personas** — stories 001 to 032 are written for the people who *build* a knowledge base (graph editor, wiki editor, platform operator). Stories 033 to 038 cover the people who *read* one: a domain representative and a data professional. The product requirements document in `AIM-kennisplatformen/Kennisbaas` (`docs/prd/`) still describes only the maker's side, so the reader persona belongs there too.

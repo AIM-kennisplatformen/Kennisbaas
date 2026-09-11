@@ -104,9 +104,10 @@ check('depth 2 shows more nuggets', await page.evaluate(() => vNodes.length > 10
 check('status shows neighbourhood', /neighbourhood, 2 hops/.test(await page.textContent('#brandmeta')));
 
 // 6. labels setting has an effect
-const countLabels = async () => page.evaluate(() => new Promise(res => {
-  const orig = drawLabels; window.drawLabels = function (r) { const n = labelQueue.length; orig(r); res(n); }; draw(); window.drawLabels = orig;
-}));
+const countLabels = async () => { // the queue is filled during the draw and emptied again at the end of it
+  await page.waitForFunction(() => sim.alpha() < 0.1, null, { timeout: 8000 }).catch(() => {});
+  return page.evaluate(() => { let n = -1; const orig = drawLabels; window.drawLabels = function (r) { n = labelQueue.length; orig(r); }; draw(); window.drawLabels = orig; return n; });
+};
 await page.click('[data-labels=off]'); const off = await countLabels();
 await page.click('[data-labels=all]'); const all = await countLabels();
 check('labels Off < All', off < all, `${off} < ${all}`);
@@ -344,7 +345,8 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   }
   await m.tap('#findBtn'); await wait(m, 900);
   check('phone: the magnifier opens the controls with the search ready', await m.evaluate(() => document.body.classList.contains('sheetOpen') && document.activeElement === document.getElementById('q')));
-  await m.tap('#tabRight'); await wait(m, 500);
+  await m.tap('#menuBtn'); await wait(m, 500);
+  check('phone: the hamburger closes the controls again', await m.evaluate(() => !document.body.classList.contains('sheetOpen') && document.getElementById('menuBtn').getAttribute('aria-expanded') === 'false'));
   await m.waitForFunction(() => sim.alpha() < 0.03, null, { timeout: 8000 }).catch(() => {});
   // pick a nugget that is really tappable: on the canvas, inside the free band, and hit-testable at its screen position
   const nx = await m.evaluate(() => { for (const v of vNodes) { if (v.super || v.d !== 'Data Governance') continue; const sx = v.x * transform.k + transform.x, sy = v.y * transform.k + transform.y; if (sy < 170 || sy > innerHeight * 0.5 || sx < 30 || sx > innerWidth - 30) continue; if (document.elementFromPoint(sx, sy) !== canvas) continue; if (pick(sx, sy) === v) return [sx, sy]; } return null; });
@@ -353,9 +355,32 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   check('phone: tap on a nugget opens the detail sheet', await m.evaluate(() => !!S.focus && drawer.classList.contains('open')));
   check('phone: detail sheet takes at most 60% of the height', await m.evaluate(() => drawer.getBoundingClientRect().height <= innerHeight * 0.6 + 2));
   check('phone: zoom bar sits above the sheet', await m.evaluate(() => document.querySelector('.zoombar').getBoundingClientRect().bottom <= drawer.getBoundingClientRect().top + 2));
-  await m.tap('#tabRight'); await wait(m, 600);
+  await m.tap('#menuBtn'); await wait(m, 600);
   check('phone: opening the controls folds the detail sheet', await m.evaluate(() => document.body.classList.contains('sheetOpen') && document.body.classList.contains('leftHidden')));
-  await m.tap('#tabRight'); await wait(m, 400);
+  await m.tap('#menuBtn'); await wait(m, 400);
+  await m.evaluate(() => { if (PAN.left) togglePanel('left'); }); await wait(m, 500); // start from an open panel
+  check('phone: the peek bar names what you are reading', await m.evaluate(() => document.getElementById('peekTitle').textContent === byId.get(S.focus).n));
+  await m.tap('#peekBar'); await wait(m, 600);
+  check('phone: the peek bar folds the panel away', await m.evaluate(() => document.body.classList.contains('leftHidden') && document.getElementById('peekBar').getAttribute('aria-expanded') === 'false'));
+  check('phone: folding gives the canvas the screen back', await m.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight * 0.55) === canvas));
+  check('phone: the cloud / nearby rail is there with a nugget open', await m.evaluate(() => !document.getElementById('scopeRail').hidden));
+  await m.tap('#scopeRail [data-scope="local"]'); await wait(m, 1400);
+  check('phone: the rail switches to the neighbourhood', await m.evaluate(() => S.scope === 'local' && document.querySelector('#scopeRail [data-scope=local]').getAttribute('aria-pressed') === 'true'));
+  check('phone: the trail band is out of the way', await m.evaluate(() => document.querySelector('.trail').offsetHeight === 0));
+  check('phone: every label stays on screen', await m.evaluate(() => {
+    const bad = []; // the label placer reserves everything past the screen edges
+    for (const v of vNodes) if (v.sx * transform.k + transform.x < -200) bad.push(v.id);
+    return bad.length === 0;
+  }));
+  await m.tap('#scopeRail [data-scope="all"]'); await wait(m, 900);
+  check('phone: the rail switches back to the whole cloud', await m.evaluate(() => S.scope === 'all'));
+  await m.tap('#viewsBtn'); await wait(m, 400);
+  check('phone: the views menu opens', await m.evaluate(() => !document.getElementById('viewsMenu').hidden));
+  { // a tap on the canvas below the menu must close it; on a phone the menu covers the graph
+    const spot = await m.evaluate(() => { const r = document.getElementById('viewsMenu').getBoundingClientRect(); return [Math.round(r.left + 20), Math.round(Math.min(r.bottom + 40, innerHeight - 120))]; });
+    await m.touchscreen.tap(spot[0], spot[1]); await wait(m, 400);
+  }
+  check('phone: a tap outside closes the views menu', await m.evaluate(() => document.getElementById('viewsMenu').hidden));
   check('phone: touch gestures reach the zoom behaviour in the select tool', await m.evaluate(() => zoom.filter()({ type: 'touchstart', button: 0 })));
   check('phone: no page errors', merrs.length === 0, merrs.slice(0, 2).join(' | '));
   await mctx.close();

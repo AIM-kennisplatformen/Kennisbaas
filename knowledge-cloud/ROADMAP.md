@@ -14,7 +14,7 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [ ] Een node behoudt altijd domeinkleur en vorm; amber is alleen "focus", een dichte ring is "geselecteerd", een stippelring is "vastgezet".
 - [ ] Nooit de hele wolk als werkinstrument: alles begint bij zoeken, een domein of een selectie.
 
-## Gedaan (7–10 september 2026)
+## Gedaan (7–11 september 2026)
 
 - [x] Onderzoeksrapport met 22 geverifieerde claims
 - [x] Search-first prototype op de 475 nuggets, één HTML-bestand
@@ -38,6 +38,8 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [x] Stille hints bij een eerste bezoek, met tour-knop in de Help (10 september)
 - [x] Telefoon bruikbaar gemaakt: zoekknop, domein als lijst, staande ring, rustiger labels (10 september)
 - [x] Fine-tuning-schuiven achter een dichte uitklap in het bedieningspaneel
+- [x] Telefoonbediening herzien: hamburger rechtsboven, vel met greep en titel, Cloud/Nearby op de rand, kop krimpt, trail weg (11 september)
+- [x] Drie aanraakbugs: pop-overs en het Views-menu sloten niet bij een tik ernaast, labels liepen van het scherm
 
 ## Volgende stappen, op volgorde
 
@@ -76,12 +78,14 @@ Doel: in het startoverzicht direct zien welke domeinen het meest met elkaar te m
 - [ ] Optioneel: matrixweergave domein × domein als knop in het paneel
 Klaar als: "welke twee domeinen moeten samen aan tafel" in één klik te beantwoorden is.
 
-### 4. Opgeslagen views  `[ ]`
-Doel: een gevonden beeld terugvinden en delen, zonder account.
+### 4. Opgeslagen views: delen en onthouden  `[ ]`
+Doel: een gevonden beeld terugvinden en delen, zonder account. Twee helften, user stories 038 en dit plan.
 - [ ] Toestand (open domeinen, layout, focus, selectie, filters, zoom) in de URL-hash
 - [ ] Knop "Copy link" in de zoombalk
 - [ ] Openen van zo'n link herstelt de toestand
-Klaar als: een link uit Slack het exacte beeld opent.
+- [ ] **Eigen indeling onthouden** per kennisbasis in de browser: vastgezette nuggets, verplaatste domeinen, open domeinen, layout, labels, thema. Bij terugkomst hersteld, met een regel "view restored" en één knop terug naar het standaardbeeld
+- [ ] Een gedeelde link overschrijft de eigen indeling niet; nuggets die niet meer bestaan worden stil overgeslagen
+Klaar als: een link uit Slack het exacte beeld opent, en wie terugkomt zijn eigen indeling terugziet.
 
 ### 5. Data uit de backend, per knowledge base  `[ ]`
 Doel: dezelfde bron als Robert's editor, alleen lezen, per gepubliceerde knowledge base. Nu toont de cloud altijd de ingebakken seed van 7 september.
@@ -175,6 +179,15 @@ Klaar als: een selectie in Excel of in een verslag te plakken is.
 - Chat naar TypeQL als losse functie. Vervangen door stap 8; het overtrust-risico uit het rapport blijft gelden, dus altijd zichtbare bronnen.
 - Edge bundling als esthetiek in het overzicht. Pas als er om gevraagd wordt.
 - 3D of WebGL-wolk als landingsbeeld. Kost meer dan het oplevert; het ingeklapte overzicht doet dit werk al.
+
+## Persona's
+
+Stories 001 tot 032 zijn geschreven vanuit de makers van een kennisbasis. De lezer ontbrak, en dat geldt ook voor het PRD in `AIM-kennisplatformen/Kennisbaas` (`docs/prd/`): daar staat geen zoekeis, alleen filteren van de takenlijst. Sinds 11 september 2026 staan er twee stories bij voor de lezer:
+
+- **037** de data professional die kennis komt zoeken: zoeken door wikitekst, combineerbare filters, lezen met context, geen doodlopende wegen.
+- **038** de eigen indeling die bewaard blijft tot het volgende bezoek.
+
+Wat daarvan nog open is in de cloud: een filter op relatiesoort, een filter "kruist naar een ander domein", één knop die alle filters wist, suggesties bij nul resultaten, en het onthouden van de indeling (stap 4).
 
 ## Frictiepunten uit de gebruikerstest
 
