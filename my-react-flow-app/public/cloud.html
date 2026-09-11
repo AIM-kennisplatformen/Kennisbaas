@@ -269,6 +269,22 @@ body.rightHidden .edgetab.right{right:0}
 body.leftHidden .edgetab.left svg{transform:rotate(180deg)}
 body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .edgetab[hidden]{display:none}
+.fab{position:fixed;z-index:9;width:40px;height:40px;display:none;place-items:center;background:var(--panel);border:1px solid var(--line);border-radius:50%;color:var(--text-2);box-shadow:var(--shadow);padding:0}
+.fab svg{width:18px;height:18px}
+.fab:hover,.fab[aria-expanded="true"]{color:var(--text);border-color:var(--line-2)}
+.fab.menu{top:10px;right:12px}
+.fab.menu[aria-expanded="true"]{background:var(--amber);border-color:var(--amber);color:var(--ink)}
+.scoperail{display:none;position:fixed;right:10px;bottom:96px;z-index:6;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px;box-shadow:var(--shadow)}
+.scoperail[hidden]{display:none!important}
+.scoperail button{display:grid;place-items:center;gap:1px;width:46px;height:46px;background:transparent;border:0;border-radius:9px;color:var(--text-2);padding:0}
+.scoperail button svg{width:19px;height:19px}
+.scoperail button span{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.04em;text-transform:uppercase}
+.scoperail button[aria-pressed="true"]{background:var(--text);color:var(--ink)}
+.peek{display:none;align-items:center;gap:8px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 44px 9px 14px;color:var(--text-2);text-align:left}
+.peek .grab{width:26px;height:3px;border-radius:2px;background:var(--line-2);flex:none}
+.peek .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--text)}
+.peek .chev{width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .25s;flex:none}
+.peek[aria-expanded="false"] .chev{transform:rotate(-135deg) translate(-1px,-1px)}
 @media (prefers-reduced-motion:reduce){.panel,.drawer,.edgetab,.edgetab svg{transition:none}}
 
 /* trail */
@@ -412,7 +428,28 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 
 /* ---------- phones: panels become bottom sheets, everything else compacts ---------- */
 @media (max-width:760px){
+  .fab{display:grid}
+  .peek{display:flex}
+  .scoperail:not([hidden]){display:flex}
+  .edgetab{display:none}
+  .trail,.trailpop{display:none!important}   /* the trail band swallowed drags meant for the graph; back and forward live in the sheet */
+  .drawer #scopeSeg{display:none}            /* the cloud / nearby switch sits on the right edge instead */
+  .zoombar{z-index:6}
+  .scoperail{bottom:calc(var(--sheet) + 96px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
   .brandglass{width:100vw;height:150px}
+  /* once the graph is showing something, the header steps back so the canvas gets the screen */
+  body.compact .brandglass{height:104px}
+  body.compact .brand .mark{width:24px;height:24px}
+  body.compact .brand h1 b{font-size:15px}
+  body.compact .brand h1 span{display:none}
+  body.compact .brand small#brandmeta{font-size:9px}
+  body.compact .brand{gap:4px}
+  body.compact .roles .modes button{padding:3px 8px;font-size:11px}
+  body.compact .viewsbtn{padding:5px 9px}
+  body.compact .viewsbtn .txt{display:none}
+  body.compact .roles{flex-wrap:nowrap}
+  .drawer .navbar{padding:6px 44px 0 12px}
+  body.compact .fab.menu{top:8px;width:36px;height:36px}
   .brand{top:10px;left:12px;max-width:calc(100vw - 24px);gap:6px}
   .brand .mark{width:32px;height:32px}
   .brand h1 b{font-size:19px}
@@ -427,6 +464,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   .viewsmenu{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:60vh;overflow-y:auto}
   .views{position:static}
   .roles .helpbtn{width:30px;height:30px}
+  .brand{max-width:calc(100vw - 68px)}
   .roles button.findbtn{display:inline-flex;align-items:center;justify-content:center}
   .roles .vsep{margin:0 3px}
   .rolepop{display:none!important}
@@ -469,7 +507,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   .trail{left:60px;right:60px;width:auto;bottom:calc(var(--sheet) + 66px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
   .trail .lbl{display:none}
   .trailpop{left:12px;right:12px;width:auto;bottom:calc(var(--sheet) + 96px + env(safe-area-inset-bottom))}
-  .bgpop,.shotpop{right:12px;left:12px;width:auto;bottom:calc(var(--sheet) + 58px + env(safe-area-inset-bottom))}
+  .bgpop,.shotpop{right:12px;left:12px;width:auto;z-index:7;bottom:calc(var(--sheet) + 58px + env(safe-area-inset-bottom))}
   .help{padding:0}
   .help-card{max-width:100%;max-height:100vh;border-radius:0;padding:20px 16px 24px}
   .help-card dl{grid-template-columns:1fr;gap:2px 0}
@@ -496,7 +534,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     </div>
     <span class="vsep"></span>
     <div class="views" id="views">
-      <button class="viewsbtn" id="viewsBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="viewsMenu" title="Start views: the whole community or one domain"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg>Views<i class="chev"></i></button>
+      <button class="viewsbtn" id="viewsBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="viewsMenu" title="Start views: the whole community or one domain"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg><span class="txt">Views</span><i class="chev"></i></button>
       <div class="viewsmenu" id="viewsMenu" role="menu" hidden></div>
     </div>
     <button class="helpbtn findbtn" id="findBtn" title="Search nuggets" aria-label="Search nuggets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg></button>
@@ -507,6 +545,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 </div>
 
 <aside class="drawer" id="drawer" aria-live="polite">
+  <button class="peek" id="peekBar" aria-expanded="true" aria-controls="drawer"><span class="grab" aria-hidden="true"></span><span class="t" id="peekTitle">Details</span><i class="chev" aria-hidden="true"></i></button>
   <button class="close" id="drawerClose" aria-label="Close detail">×</button>
   <div class="navbar">
     <button id="navBack" title="Back (Alt+←)" aria-label="Back">←</button>
@@ -597,6 +636,11 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <p class="hint">Click a cluster to expand it. Click a nugget to read its wiki text. <kbd>/</kbd> searches, <kbd>L</kbd> toggles the neighbourhood view, <kbd>Esc</kbd> clears the focus. Drag a nugget to pin it, double-click to release it. Drag on empty space to select several; <kbd>Shift</kbd>+click adds one. Scroll to pan, <kbd>Ctrl</kbd>+scroll or pinch to zoom, <kbd>Space</kbd>+drag to pan. Press <kbd>?</kbd> for the full help.</p>
 </div>
 
+<button class="fab menu" id="menuBtn" aria-label="Open the controls" aria-expanded="false" title="Search, layout, domains and labels"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+<div class="scoperail" id="scopeRail" role="group" aria-label="Show the whole cloud or only this nugget" hidden>
+  <button data-scope="all" aria-pressed="true" aria-label="Show the whole cloud"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6l3.4 2v4l-3.4 2-3.4-2v-4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.6 11.4l2.6 1.5v3l-2.6 1.5L2 15.9v-3zM15.4 11.4l2.6 1.5v3l-2.6 1.5-2.6-1.5v-3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Cloud</span></button>
+  <button data-scope="local" aria-pressed="false" aria-label="Show only this nugget and what it links to"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 7.4V3M10 12.6V17M7.4 10H3M12.6 10H17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="2.4" r="1.3" fill="currentColor"/><circle cx="10" cy="17.6" r="1.3" fill="currentColor"/><circle cx="2.4" cy="10" r="1.3" fill="currentColor"/><circle cx="17.6" cy="10" r="1.3" fill="currentColor"/></svg><span>Nearby</span></button>
+</div>
 <button class="edgetab left" id="tabLeft" title="Hide detail panel ( [ )" aria-label="Toggle detail panel" aria-expanded="true" hidden><svg viewBox="0 0 12 12"><path d="M8 2 4 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <button class="edgetab right" id="tabRight" title="Hide controls ( ] )" aria-label="Toggle control panel" aria-expanded="true"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <nav class="trail" id="trail" aria-label="Trail"></nav>
@@ -650,7 +694,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Pan</dt><dd>Scroll, or two fingers on the trackpad; <kbd>Shift</kbd> + scroll sideways; <kbd>Space</kbd> + drag anywhere.</dd>
         <dt>Zoom</dt><dd>Pinch, or <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + scroll. The bar bottom right has −, +, the percentage (click for 100%), Fit and full screen.</dd>
         <dt>Panels</dt><dd>Fold either side panel with the tab on its edge or <kbd>[</kbd> and <kbd>]</kbd>; the cloud refits to the space. Opening a nugget always brings the detail panel back.</dd>
-        <dt>On a phone</dt><dd>The panels become sheets at the bottom: the round button bottom right opens the controls, the one bottom left folds the detail sheet. The magnifier next to Views opens the controls with the search box ready. Tap a domain and it opens as a picture <em>and</em> as a list of its nuggets in the bottom sheet, sorted by number of relations, so you can tap a name instead of a small hexagon. Tap a nugget to read it. Drag with one finger to pan, pinch to zoom. Selection boxes and hover are desktop only.</dd>
+        <dt>On a phone</dt><dd>The <b>hamburger</b> top right opens the controls: search, layout, domains, labels. The magnifier next to Views does the same with the search box ready. Tap a domain and it opens as a picture <em>and</em> as a list of its nuggets, sorted by number of relations, so a thumb can hit a name instead of a small hexagon. Tap a nugget to read it. The <b>bar at the bottom</b> names what you are reading; tap or swipe it down to fold the panel away and give the graph the whole screen, tap or swipe up to read again. The <b>Cloud / Nearby</b> switch on the right edge is the same switch as Cloud / Neighbourhood on a desktop. Drag with one finger to pan, pinch to zoom. The trail, selection boxes and hover are desktop only; back and forward sit in the panel.</dd>
         <dt>Help</dt><dd>The <b>?</b> next to the modes, or press <kbd>?</kbd>.</dd>
       </dl>
     </section>
@@ -1218,12 +1262,16 @@ function drawLabels(captionRects){
   if(leftPad()>40){const [x0,y0]=toW(0,0),[x1,y1]=toW(leftPad()-10,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
   if(rightPad()>40){const [x0,y0]=toW(W-rightPad()+6,0),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
   if(isPhone()){const [x0,y0]=toW(0,H-bottomPad()),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
+  // everything beyond the screen edges counts as taken, so a label flips to the other side instead of running off
+  const [wl,wt]=toW(0,0), [wr,wb]=toW(W,H), tall=(wb-wt)+8000/k;
+  placed.push({x:wr,y:wt-4000/k,w:6000/k,h:tall},{x:wl-6000/k,y:wt-4000/k,w:6000/k,h:tall},
+              {x:wl-6000/k,y:wt-4000/k,w:12000/k,h:4000/k+ (toW(0,topPad())[1]-wt)});
   const nodeRects=labelQueue.map(({v,r,isF})=>{const rr=isF?r+16/k:r;return {x:v.sx-rr,y:v.sy-rr,w:rr*2,h:rr*2};});
   placed.push(...nodeRects);
   for(const v of vNodes) if(v.super){const r=radius(v);placed.push({x:v.sx-r-40,y:v.sy-r,w:r*2+80,h:r*2+22});}
   const hits=(x,y,w,h)=>placed.some(p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y);
   for(const {v,r,pri,isF} of labelQueue){
-    const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)), t=trunc(v.ref.n,isPhone()?(isF?34:26):(isF?70:40)); // shorter labels on phones
+    const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)), t=trunc(v.ref.n,isPhone()?(isF?24:22):(isF?70:40)); // shorter labels on phones
     ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;
     const tw=ctx.measureText(t).width+8, th=fs*1.5;
     // right, left, below, above first; in the All setting keep looking in rings further out (with a leader line)
@@ -1237,7 +1285,11 @@ function drawLabels(captionRects){
           if(!hits(x,y,tw,th)){spot=[x,y];far=true;break outer;}}
       }
     }
-    if(!spot){ if(pri>=300) spot=cands[0]; else continue; }
+    if(!spot&&pri>=300){ // the focus always keeps its label: pick the side with room and keep it on screen
+      spot=(v.sx+r+4+tw>wr&&v.sx-r-4-tw>wl)?cands[1]:cands[0];
+      spot=[Math.max(wl+6/k,Math.min(spot[0],wr-tw-6/k)),spot[1]];
+    }
+    if(!spot) continue;
     const [x,y]=spot; placed.push({x,y,w:tw,h:th});
     if(far){ // leader from the node edge to the nearest point of the label box
       const lx=Math.max(x,Math.min(v.sx,x+tw)), ly=Math.max(y,Math.min(v.sy,y+th));
@@ -1341,15 +1393,30 @@ document.getElementById('bgCustom').addEventListener('input',e=>applyBg(e.target
 document.getElementById('bgHex').addEventListener('change',e=>applyBg(S.bg,e.target.checked));
 const bgpop=document.getElementById('bgpop');
 document.getElementById('bgBtn').onclick=()=>{bgpop.hidden=!bgpop.hidden;};
-addEventListener('mousedown',e=>{if(!bgpop.hidden&&!e.target.closest('#bgpop,#bgBtn'))bgpop.hidden=true;});
+addEventListener('pointerdown',e=>{if(!bgpop.hidden&&!e.target.closest('#bgpop,#bgBtn'))bgpop.hidden=true;});
 function initBg(){let theme='system';try{const th=localStorage.getItem('kc-theme');if(['system','light','dark'].includes(th))theme=th;const saved=JSON.parse(localStorage.getItem('kc-bg')||'null');if(saved&&saved.bgs){for(const k of ['dark','light']) if(/^#[0-9a-f]{6}$/i.test(saved.bgs[k]||''))S.bgs[k]=saved.bgs[k];S.hexGrid=!!saved.hex;}}catch(e){}applyTheme(theme);}
 // ---------- collapsible panels ----------
 const PAN={left:false,right:false};
 const isPhone=()=>matchMedia('(max-width: 760px)').matches;
 function leftPad(){if(isPhone())return 16;return (drawer.classList.contains('open')&&!PAN.left)?420:20;}
 function rightPad(){if(isPhone())return 16;return PAN.right?20:276;}
-function topPad(){return isPhone()?150:100;}
+function topPad(){return isPhone()?(document.body.classList.contains('compact')?112:150):100;}
 function bottomPad(){if(!isPhone())return 20;const open=drawer.classList.contains('open')&&!PAN.left;const sheet=open?Math.round(H*.48):(document.body.classList.contains('sheetOpen')?Math.round(H*.62):(drawer.classList.contains('open')?44:0));return sheet+(sheet>44?80:120);} // sheet plus the zoom bar above it
+function syncChrome(){
+  const phone=isPhone();
+  document.body.classList.toggle('compact',phone&&(S.expanded.size>0||!!S.focus||S.matches.size>0));
+  const menu=document.getElementById('menuBtn');
+  menu.setAttribute('aria-expanded',String(!PAN.right));
+  menu.title=PAN.right?'Search, layout, domains and labels':'Close the controls';
+  menu.setAttribute('aria-label',PAN.right?'Open the controls':'Close the controls');
+  const peek=document.getElementById('peekBar'), open=!PAN.left;
+  peek.setAttribute('aria-expanded',String(open));
+  peek.title=open?'Fold this panel away':'Open this panel';
+  document.getElementById('peekTitle').textContent=S.focus?(byId.get(S.focus)||{}).n||'Details':S.domSheet?S.domSheet:S.sel.size?`${S.sel.size} selected`:'Details';
+  const rail=document.getElementById('scopeRail');
+  rail.hidden=!(phone&&S.focus);
+  rail.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scope===S.scope)));
+}
 function syncPanels(){
   if(isPhone()){document.body.classList.toggle('sheetOpen',!PAN.right);
     const drawerOpen=drawer.classList.contains('open');
@@ -1357,6 +1424,7 @@ function syncPanels(){
     document.body.style.setProperty('--sheet',sheet+'px');document.body.classList.toggle('anySheet',sheet>44);}
   else document.body.style.removeProperty('--sheet');
   document.body.classList.toggle('leftHidden',PAN.left);document.body.classList.toggle('rightHidden',PAN.right);
+  syncChrome();
   const tl=document.getElementById('tabLeft'),tr=document.getElementById('tabRight');
   tl.hidden=!drawer.classList.contains('open');
   tl.setAttribute('aria-expanded',!PAN.left);tr.setAttribute('aria-expanded',!PAN.right);
@@ -1374,6 +1442,17 @@ document.getElementById('findBtn').onclick=()=>{ // phones: the search box lives
   if(PAN.right) togglePanel('right');
   const box=document.getElementById('q');
   setTimeout(()=>{box.scrollIntoView({block:'nearest'});box.focus();},isPhone()?360:0);};
+document.getElementById('menuBtn').onclick=()=>togglePanel('right');
+const peekBar=document.getElementById('peekBar');
+peekBar.onclick=()=>togglePanel('left');
+{ // a swipe on the handle folds or opens the sheet, which is what a thumb expects
+  let y0=null;
+  peekBar.addEventListener('touchstart',e=>{y0=e.touches.length===1?e.touches[0].clientY:null;},{passive:true});
+  peekBar.addEventListener('touchend',e=>{if(y0===null)return;const dy=e.changedTouches[0].clientY-y0;y0=null;
+    if(Math.abs(dy)<26)return; e.preventDefault();
+    const fold=dy>0; if(fold!==PAN.left) togglePanel('left');},{passive:false});
+}
+document.getElementById('scopeRail').addEventListener('click',e=>{const b=e.target.closest('[data-scope]');if(b)setScope(b.dataset.scope);});
 document.getElementById('tabLeft').onclick=()=>togglePanel('left');
 document.getElementById('tabRight').onclick=()=>togglePanel('right');
 try{const sv=JSON.parse(localStorage.getItem('kc-panels')||'null');if(sv){PAN.right=!!sv.right;}}catch(e){}
@@ -1384,7 +1463,7 @@ const shotpop=document.getElementById('shotpop');
 document.getElementById('shotBtn').onclick=()=>{shotpop.hidden=!shotpop.hidden;if(!shotpop.hidden){bgpop.hidden=true;setNote();}};
 document.getElementById('shotWhat').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;SHOT.what=b.dataset.v;document.querySelectorAll('#shotWhat button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===SHOT.what));setNote();});
 document.getElementById('shotBg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;SHOT.bg=b.dataset.v;document.querySelectorAll('#shotBg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===SHOT.bg));setNote();});
-addEventListener('mousedown',e=>{if(!shotpop.hidden&&!e.target.closest('#shotpop,#shotBtn'))shotpop.hidden=true;});
+addEventListener('pointerdown',e=>{if(!shotpop.hidden&&!e.target.closest('#shotpop,#shotBtn'))shotpop.hidden=true;});
 function setNote(msg,err){const n=document.getElementById('shotNote');n.classList.toggle('err',!!err);n.textContent=msg||(SHOT.what==='cloud'?'2× resolution · DEMAND mark, legend and date included':'2× resolution · captured as shown on screen');}
 function drawMark(c,x,y,size){ // the DEMAND mark, in canvas paths (three hexagons, amber links, red end)
   const u=size/100; c.save();c.translate(x,y);c.scale(u,u);c.lineJoin='round';c.lineCap='round';
@@ -1610,7 +1689,7 @@ function focusNode(id,{fromTrail=false,pan=true}={}){
 }
 function fitView(){fitNodes(vNodes);}
 function clearFocus(){S.focus=null;S.domSheet=null;S.domFilter=null;neighborSet=new Set();drawer.classList.remove('open');syncPanels();renderLegend();if(S.scope==='local'){S.scope='all';syncScopeUI();build();}else if(S.layout==='rings')applyForces(true);updateStatus();draw();}
-function syncScopeUI(){const dom=!!S.domSheet&&!S.focus;
+function syncScopeUI(){const dom=!!S.domSheet&&!S.focus;syncChrome();
   document.getElementById('depthRow').hidden=S.scope!=='local'||dom;
   document.querySelectorAll('#scopeSeg button').forEach(b=>{b.disabled=dom;b.title=dom?'Open a nugget first: this switch shows one nugget with its relations':(b.dataset.scope==='all'?'Show the whole cloud':'Show only this nugget and its neighbours (L)');});
   document.getElementById('depthRow').hidden=S.scope!=='local'||dom;syncControls();document.querySelectorAll('#scopeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scope===S.scope));document.querySelectorAll('#depthSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.depth===S.depth));
@@ -1743,7 +1822,7 @@ function renderTrail(){
 }
 document.getElementById('trail').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){S.trailIdx=+b.dataset.i;focusNode(S.trail[S.trailIdx],{fromTrail:true});}});
 document.getElementById('trailpop').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){document.getElementById('trailpop').hidden=true;S.trailIdx=+b.dataset.i;focusNode(S.trail[S.trailIdx],{fromTrail:true});}});
-addEventListener('mousedown',e=>{const pop=document.getElementById('trailpop');if(!pop.hidden&&!e.target.closest('#trailpop,#trailOlder'))pop.hidden=true;});
+addEventListener('pointerdown',e=>{const pop=document.getElementById('trailpop');if(!pop.hidden&&!e.target.closest('#trailpop,#trailOlder'))pop.hidden=true;});
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
 // ---------- domains ----------
@@ -1908,6 +1987,7 @@ viewsWrap.addEventListener('mouseleave',()=>{clearTimeout(viewsTimer);viewsTimer
 viewsBtn.addEventListener('click',()=>{viewsMenu.hidden?openViews():closeViews();});
 viewsMenu.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b)return;closeViews();applyView(b.dataset.view);});
 viewsMenu.addEventListener('focusout',e=>{if(!viewsWrap.contains(e.relatedTarget))closeViews();});
+addEventListener('pointerdown',e=>{if(!viewsMenu.hidden&&!e.target.closest('#viewsMenu,#viewsBtn'))closeViews();},true); // a tap outside closes it; on a phone the menu covers the canvas
 function refreshViewsMenu(){viewsMenu.querySelectorAll('[data-view^="dom:"]').forEach(b=>b.style.setProperty('--c',colorOf[b.dataset.view.slice(4)]));}
 function topHub(domain){let best=null,bd=-1;for(const n of NODES) if(n.d===domain&&(degree.get(n.id)||0)>bd){bd=degree.get(n.id);best=n;}return best;}
 function applyView(v){
