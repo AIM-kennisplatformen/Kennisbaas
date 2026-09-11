@@ -27,6 +27,8 @@ The Knowledge Graph Wiki Tool should provide a clean, intuitive, and visually ap
 
 7. V0.7 **Contextual Document Upload**: Document uploading should be available as a contextual feature of entities and relationships, allowing users to attach and extract knowledge from documents directly in the context of the relevant graph elements.
 
+8. V1 **Explore and Read**: for a reader who did not build the knowledge base, the entry point is a search box and a narrowed view, never the whole graph at once. An entry opens with its wiki text beside its relations and its immediate neighbourhood, and the reader steps from relation to relation. What the reader moves stays moved, and their arrangement returns on a next visit.
+
 ## Core Screens/Views
 
 1. V0.7 **Main Editor View**: The primary interface with split wiki/graph visualization, toolbars, and property panels.
@@ -40,6 +42,8 @@ The Knowledge Graph Wiki Tool should provide a clean, intuitive, and visually ap
 5. V2 **Settings & Configuration**: Interface for adjusting user preferences and system settings.
 
 6. V0.7 **Publishing View**: Interface for configuring and generating published versions of the knowledge base.
+
+7. V1 **Exploration View**: The read-only view of a published knowledge base for the reader persona: search, filters, an entry with its relations and neighbourhood, and a trail. Runs beside the editor, not inside it.
 
 ## Accessibility Aspirations
 
