@@ -165,6 +165,25 @@ Doel: een verkenning meenemen naar een vergadering of een document, niet alleen 
 - [ ] Printbare samenvatting per domein: aantallen, best verbonden nuggets, kruisverbanden, op een pagina
 Klaar als: een selectie in Excel of in een verslag te plakken is.
 
+### 13. Wat is er bij gekomen, en wanneer  `[ ]`
+Doel: zien wat er sinds de import met de hand is toegevoegd, en hoe de kennisbasis in de tijd is gegroeid. Nuttig voor de redactie (wie vult aan, waar gebeurt niets) en voor een terugkerende lezer (wat is nieuw sinds mijn vorige bezoek).
+
+Wat er al is en wat niet:
+- De backend zet op elk concept en elke relatie een `created_at` en een `updated_at` (`backend/app/models/graph_base.py`), en de ids zijn UUIDv7, waar de aanmaaktijd in de eerste 48 bits zit. De volgorde van ontstaan is dus ook zonder extra veld af te leiden.
+- **Herkomst ontbreekt**: nergens staat *hoe* iets erin is gekomen, met de hand, via een import of straks via een suggestie. Dat vraagt een extra veld, bijvoorbeeld `origin` met de waarden `import`, `manual` en `suggested`. Dat is een wijziging in Roberts schema, dus eerst overleggen.
+- De ingebakken seed van 7 september heeft geen van beide: alleen id, type, titel, beschrijving, domein, positie en wikitekst. Deze stap kan dus pas echt na stap 5.
+
+Stappen:
+- [ ] Met Robert: een veld voor herkomst op concepten en relaties, en dat meesturen in de publieke endpoints samen met `created_at`
+- [ ] Zolang dat veld er niet is: de import herkennen aan de grote bult gelijke tijdstempels, en alles daarna tonen als "later toegevoegd". Duidelijk benoemen dat het een schatting is
+- [ ] Filter "Added by hand" en filter "Added since …" met een datumkeuze; werkt samen met de bestaande filters en telt mee in de regel onder het logo
+- [ ] Nieuwe nuggets krijgen een subtiele markering, bijvoorbeeld een dunne buitenring, geen nieuwe kleur; oudere vervagen niet
+- [ ] Tijdbalk onder de wolk: sleep een handvat en zie de wolk groeien vanaf de import tot vandaag. Afspelen mag, maar standaard uit
+- [ ] "Sinds mijn vorige bezoek": het moment van het vorige bezoek staat al in de browser (zie stap 4), dus dit kan zonder account
+- [ ] Detailpaneel toont per nugget wanneer het is toegevoegd en wanneer het voor het laatst is gewijzigd
+- [ ] Help bijgewerkt, user story met Gherkin, e2e: filter toont alleen wat na de import kwam; de tijdbalk op de eerste dag toont alleen de import
+Klaar als: een redacteur in één klik ziet wat er na de import met de hand bij is gekomen, en wanneer.
+
 ## Kleine dingen (los oppakken)
 
 - [ ] Minimap rechtsonder, zoals in Miro; nu alleen Fit en Recenter voor orientatie
