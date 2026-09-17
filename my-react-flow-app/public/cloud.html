@@ -2,6 +2,7 @@
   DEMAND Knowledge Cloud — source template.
   Build with `python3 knowledge-cloud/build.py` (from the repo root); the result is my-react-flow-app/public/cloud.html, served at /cloud.html next to the editor.
   MAINTENANCE RULE: whenever behaviour, controls or shortcuts change, update the Help dialog (id="help") in the same edit.
+  RELEASES: anything a person can see or feel (a new control, a changed behaviour, a fixed annoyance) gets a line in the Releases tab of the Help, newest release on top. Internals and test work stay out.
   TEST: node knowledge-cloud/e2e.mjs (from the repo root) runs a browser smoke test of modes, layouts, search, neighbourhood, pinning, navigation, panels, help and theme.
 -->
 <meta charset="utf-8">
@@ -345,6 +346,10 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .helptabs button[aria-selected="true"]{color:var(--amber);border-bottom-color:var(--amber)}
 .helptabs button:hover{color:var(--text)}
 .helppane[hidden]{display:none}
+.releases>p{max-width:64ch}
+.releases ul{margin:0;padding-left:18px;font-size:13px;color:var(--text-2);line-height:1.55}
+.releases li{margin:0 0 5px}
+.releases li::marker{color:var(--amber)}
 .help-card .about .who{color:var(--text);font-weight:600}
 .help-card .about a.who{text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
 .help-card .about a.who:hover{color:var(--amber)}
@@ -654,6 +659,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <div class="helptabs" role="tablist">
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
+      <button role="tab" data-tab="releases" aria-selected="false">Releases</button>
     </div>
 
     <div class="helppane" data-pane="basic">
@@ -758,6 +764,61 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Fold the detail panel / the controls</dd>
         <dt><kbd>?</kbd></dt><dd>Open this help</dd>
       </dl>
+    </section>
+    </div>
+
+    <div class="helppane releases" data-pane="releases" hidden>
+    <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. Newest on top.</p>
+    <section>
+      <h3>0.5 · 11 September 2026 · a phone you can hold</h3>
+      <ul>
+        <li>Hamburger top right opens the controls; the round arrow buttons are gone.</li>
+        <li>The bar at the bottom names what you are reading. Tap or swipe it to fold the panel away and give the graph the whole screen.</li>
+        <li>Cloud / Nearby switch on the right edge, so the reading panel keeps its room.</li>
+        <li>The header shrinks once something is open.</li>
+        <li>Menus and pop-overs close on a tap outside them; before, they stayed and swallowed your taps.</li>
+        <li>Labels never run off the edge of the screen any more.</li>
+        <li>The trail is desktop only; back and forward sit in the panel.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>0.4 · 10 September 2026 · learn by doing</h3>
+      <ul>
+        <li>Three quiet hints on a first visit, each next to the thing it talks about, marked with a dotted amber ring. Never again after that; the tour button here plays them once more.</li>
+        <li>A domain unfolds from its hexagon instead of exploding.</li>
+        <li>Node spacing, size and spin moved under a closed Fine-tuning heading.</li>
+        <li>On a phone: a magnifier in the top bar, a domain that opens as a list as well as a picture, an upright ring that keeps the names on screen, bigger nuggets, fewer labels.</li>
+        <li>Fixed: the neighbourhood depth row showed in the cloud view; search results mixed in two Dutch words.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>0.3 · 8 September 2026 · pictures, panels, phones</h3>
+      <ul>
+        <li>Picture of this view: cloud, cloud with panel, or the whole screen; as shown, light, dark or transparent; download, copy or show large. With a credit line.</li>
+        <li>Side panels fold away and come back; the cloud refits itself.</li>
+        <li>Light, dark and system theme; hex grid and ground colour to taste.</li>
+        <li>Domain rows with a chevron, a hide eye, and Alt+click to see only that domain. Dragging a domain moves its rings along.</li>
+        <li>Trail as chips with arrows and scroll buttons; earlier steps on demand.</li>
+        <li>In the All setting every label finds a place, with a leader line when it has to move.</li>
+        <li>First phone layout: bottom sheets and touch navigation.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>0.2 · 7 September 2026 · finding your way</h3>
+      <ul>
+        <li>Opens on the community overview: every domain collapsed, Cross-cutting in the middle, the ring ordered by shared relations. Domains open in place.</li>
+        <li>Problems ↔ Solutions layout with guide rings, now the default; Clusters, Distance and Grid alongside.</li>
+        <li>Three modes as one switch: Find, Browse, Follow. Views menu with whole-community views and a home per domain.</li>
+        <li>Neighbourhood view with arrowheads on every relation; web references open in a new tab.</li>
+        <li>Miro-style multi-select with a summary of the selection; release all pins at once.</li>
+        <li>Full-screen button; status line under the logo says how much you see.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>0.1 · 7 September 2026 · first cloud</h3>
+      <ul>
+        <li>475 nuggets in 8 domains on one canvas, with search, a reading panel and a help page.</li>
+      </ul>
     </section>
     </div>
     <section class="about">

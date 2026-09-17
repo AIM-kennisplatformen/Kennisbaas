@@ -9,6 +9,7 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 ## Spelregels (per wijziging, laagdrempelig)
 
 - [ ] Wijziging → `build.py` → `e2e.mjs` groen → Help bijgewerkt → commit → publiceren.
+- [ ] Alles wat een gebruiker ziet of merkt krijgt een regel op het tabblad Releases in de Help (nieuwste boven, versie + datum + een naam). Interne zaken en testwerk niet.
 - [ ] Nieuwe functie krijgt een user story met Gherkin-criteria in `user-stories/` en een regel in de README-index.
 - [ ] Iets dat in een modus niets doet is niet klikbaar en zegt waarom.
 - [ ] Een node behoudt altijd domeinkleur en vorm; amber is alleen "focus", een dichte ring is "geselecteerd", een stippelring is "vastgezet".
@@ -183,6 +184,34 @@ Stappen:
 - [ ] Detailpaneel toont per nugget wanneer het is toegevoegd en wanneer het voor het laatst is gewijzigd
 - [ ] Help bijgewerkt, user story met Gherkin, e2e: filter toont alleen wat na de import kwam; de tijdbalk op de eerste dag toont alleen de import
 Klaar als: een redacteur in één klik ziet wat er na de import met de hand bij is gekomen, en wanneer.
+
+### 14. Reageren op een nugget, met een seintje naar de eigenaar  `[ ]`
+Doel: een lezer kan bij een nugget een reactie of vraag achterlaten, en degene die de nugget beheert krijgt daar een melding van. De cloud blijft verder alleen-lezen: reageren is de enige schrijfhandeling, en het raakt de kennisinhoud zelf niet.
+
+Wat het vraagt:
+- [ ] **Wie is de eigenaar?** Nergens staat nu wie een nugget beheert. Nodig: een eigenaar of team per nugget, of anders per domein als terugval. Afstemmen met Robert; hangt samen met het herkomstveld uit stap 13
+- [ ] **Wie reageert?** De cloud kent geen login. Opties: naam en e-mail bij de reactie (laagdrempelig, maar open voor misbruik), of inloggen via de bestaande auth van de editor. Beslissing nodig voordat er gebouwd wordt
+- [ ] Reactievak onder de wikitekst in het detailpaneel: één tekstveld, verzenden, klaar. Reacties staan in een aparte lijst onder de relaties, nieuwste boven, met naam en datum
+- [ ] Melding aan de eigenaar per e-mail, via de mailtransport die er al is (story 031); per dag gebundeld, niet per reactie
+- [ ] Nuggets met een onbeantwoorde reactie krijgen een klein teken in de cloud en een filter "Has comments"
+- [ ] Opslag in de backend, niet in de browser: een reactie is van iedereen
+- [ ] Help en Releases bijgewerkt, user story met Gherkin, e2e: reactie plaatsen, reactie zichtbaar, teken op de nugget
+Klaar als: een lezer een vraag stelt bij een nugget en de beheerder die de volgende ochtend in de mail heeft.
+
+### 15. Bewerken vanuit de cloud?  `[ ]` vraag, geen plan
+Wouter vraagt op 17 september of de bewerkfunctie van de editor in deze interface kan worden overgenomen, waarbij de interface zich aanpast aan die modus. Dit is een richtingsvraag, geen bouwstap. Wat er meespeelt:
+- De cloud is met opzet alleen-lezen en draait naast Roberts editor. Bewerken erin betekent twee plekken waar dezelfde wikitekst en relaties veranderen, dus ook conflicten en dubbele logica. De editor heeft daar Yjs en Lexical voor; de cloud heeft niets van dat alles
+- Wat wél goed past: een kleine bewerkmodus voor lichte handelingen die de cloud beter kan dan een formulier, zoals een relatie leggen door twee nuggets te verbinden, of een nugget naar een ander domein slepen. Zware handelingen, zoals wikitekst schrijven, blijven in de editor via "Open in wiki" (stap 11)
+- Eerst nodig: stap 5 (echte data), stap 11 (de link terug), en een gesprek met Robert over wie wat bezit
+Voorstel: pas beslissen na de gebruikerstest (stap 1). Tot die tijd: Ask-modus (stap 8) en reageren (stap 14) zijn de eerste twee schrijf-achtige stappen, en die laten zien hoe de interface zich gedraagt in een andere modus.
+
+### 16. Mobiel, tweede ronde: lezen staat voorop  `[ ]`
+De telefoonversie is bruikbaar sinds 11 september, maar nog niet af. De richting die Wouter aangeeft: de tekening stapt terug en lang lezen van de wikitekst wordt de hoofdzaak.
+- [ ] Alles wat niet leest staat standaard ingeklapt: labels, domeinen, filters. Domeinen ingeklapt als één rij gekleurde stippen (of streepjes), tik om uit te klappen
+- [ ] Het leespaneel opent hoger en de wikitekst krijgt leesbreedte en regelafstand voor lange stukken; relaties onder de tekst, ingeklapt met een teller
+- [ ] De tekening is op een telefoon vooral kaart en bevestiging: klein bovenin, tik om hem groot te maken
+- [ ] Testen met echte wikiteksten van meer dan een scherm lang
+Vragen die eerst beantwoord moeten worden staan in het gesprek van 17 september.
 
 ## Kleine dingen (los oppakken)
 
