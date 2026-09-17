@@ -128,6 +128,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .ctl.dim .val{color:var(--text-3)}
 .why{display:block;font-size:10.5px;color:var(--text-3);margin-top:4px;font-style:italic}
 .why:empty{display:none}
+.panel .sub{margin:-2px 0 6px;font-size:11px;line-height:1.4;color:var(--text-3)}
 #layoutHint{font-style:normal;color:var(--text-2)}
 .check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2)}
 .check input{accent-color:var(--amber)}
@@ -608,8 +609,9 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <span class="why" id="whyLayout"></span>
   </div>
   <div class="ctl" id="ctlDomains">
-    <span class="lbl">Domains</span>
-    <div class="legend" id="legend"></div>
+    <span class="lbl" id="domainsLbl">Domains</span>
+    <p class="sub" id="domainsHow">Click a domain to open it, click it again to close it. The eye hides a domain.</p>
+    <div class="legend" id="legend" aria-labelledby="domainsLbl" aria-describedby="domainsHow"></div>
     <div class="seg" id="typeSeg" aria-label="Show problems or solutions">
       <button data-type="both" aria-pressed="true" title="Show problems and solutions">Both</button>
       <button data-type="p" aria-pressed="false" title="Highlight problems, dim solutions"><i class="ring"></i>Problems</button>
@@ -783,7 +785,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>0.5 · 11 September 2026 · a phone you can hold</h3>
       <ul>
-        <li>Click the big caption of an open domain to collapse it again. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
+        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
         <li>Hamburger top right opens the controls; the round arrow buttons are gone.</li>
         <li>The bar at the bottom names what you are reading. Tap or swipe it to fold the panel away and give the graph the whole screen.</li>
         <li>Cloud / Nearby switch on the right edge, so the reading panel keeps its room.</li>
