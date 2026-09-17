@@ -90,8 +90,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .roles .actions{display:inline-flex;align-items:center;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:3px;margin-left:4px} /* no backdrop-filter here: it would make the bar the containing block of the fixed Views menu on phones */
 .roles .actions>*{position:relative;display:inline-flex}
 .roles .actions>*+*::before{content:"";position:absolute;left:-1px;top:6px;bottom:6px;width:1px;background:var(--line)}
-.roles .actions button,.roles .actions .viewsbtn{background:transparent;border:0;border-radius:999px;height:28px;padding:0 10px;backdrop-filter:none;color:var(--text-2)}
-.roles .actions button:hover,.roles .actions .viewsbtn:hover,.roles .actions .viewsbtn[aria-expanded="true"]{background:var(--ink-3);color:var(--text)}
+.roles .actions>button,.roles .actions>.views>.viewsbtn{background:transparent;border:0;border-radius:999px;height:28px;padding:0 10px;backdrop-filter:none;color:var(--text-2)} /* only the bar's own buttons: the Views menu lives inside the bar too */
+.roles .actions>button:hover,.roles .actions>.views>.viewsbtn:hover,.roles .actions>.views>.viewsbtn[aria-expanded="true"]{background:var(--ink-3);color:var(--text)}
 .roles .actions .helpbtn{width:32px;height:28px;margin:0;border-radius:999px;border-width:0}
 .views{position:relative;pointer-events:auto;display:flex;align-items:center}
 .viewsbtn{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2);backdrop-filter:blur(8px)}
@@ -112,7 +112,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .viewsmenu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
 @media (prefers-reduced-motion:reduce){.viewsmenu,.viewsbtn .chev,.viewsmenu button,.viewsmenu button i,#fullBtn .c,.zoombar .gear,.legend .eye .slash,.trail .scrollbtn svg,.zoombar #toolSelect svg,.zoombar #toolHand svg{transition:none}}
 .roles .helpbtn{margin-left:2px;width:30px;height:30px;padding:0;border-radius:50%;border-width:2px;font-family:var(--font-display);font-weight:800;font-size:14px;display:grid;place-items:center;line-height:1}
-.roles button.findbtn{display:none}
+.roles button.findbtn{display:inline-flex;align-items:center;justify-content:center} /* the magnifier sits in the bar on every screen; on the desktop it puts the cursor in the search box */
 .roles .homebtn{display:inline-flex;align-items:center;justify-content:center;margin-left:0}
 .roles .homebtn svg{width:15px;height:15px}
 .findbtn svg{width:15px;height:15px}
@@ -189,7 +189,8 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .search{position:relative}
 .search input{width:100%;background:var(--ink);border:1px solid var(--line);border-radius:7px;padding:8px 10px 8px 30px;font-size:12.5px;color:var(--text)}
 .search input::placeholder{color:var(--text-3)}
-.search svg{position:absolute;left:10px;top:10px;width:13px;height:13px;color:var(--text-3)}
+.search .field{position:relative}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:13px;height:13px;color:var(--text-3)} /* centred on the box, whatever height the box has on a phone */
 .results{position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--ink-2);border:1px solid var(--line);border-radius:8px;overflow:hidden;max-height:320px;overflow-y:auto;z-index:9;box-shadow:var(--shadow)}
 .results button{display:flex;flex-direction:column;gap:1px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:7px 10px;text-align:left}
 .results button:last-child{border-bottom:0}
@@ -666,8 +667,10 @@ body.rightHidden .edgetab.right{right:0}
 
 <div class="panel">
   <div class="search">
+    <div class="field">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" placeholder="Search 475 nuggets…  ( / )" autocomplete="off" aria-label="Search nuggets">
+    </div>
     <div class="results" id="results" hidden></div>
   </div>
   <div class="ctl" id="ctlLayout">
@@ -865,7 +868,7 @@ body.rightHidden .edgetab.right{right:0}
       <ul>
         <li>The label of the open nugget is the same box as every other label, filled, with a lighter shadow, instead of a big pill; it fades under the pointer like the rest.</li>
         <li>Every label opens with a small mark in the domain colour that says what it is: an open ring for a problem, a filled hexagon for a solution.</li>
-        <li>Home, Views, search and help sit in one bar next to the mode switch, instead of four loose circles.</li>
+        <li>Home, Views, search and help sit in one bar next to the mode switch, instead of four loose circles; the magnifier is there on the desktop too and puts the cursor in the search box. The magnifier inside the search box sits on its middle line on phones as well.</li>
       </ul>
     </section>
     <section>
