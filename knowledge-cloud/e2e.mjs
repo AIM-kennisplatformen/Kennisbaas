@@ -32,6 +32,7 @@ await wait(page, 1800);
 await wait(page, 1500);
 check('boots on the collapsed community overview', await page.evaluate(() => !S.focus && S.expanded.size === 0 && S.role === 'onderzoeker'));
 check('cross-cutting sits in the centre', await page.evaluate(() => { const a = domainAnchor.get('Cross-cutting'); return Math.abs(a.x - W / 2) < 1 && Math.abs(a.y - H / 2) < 1; }));
+check('Views, the mode switch and the help button share one centre line', await page.evaluate(() => { const mid = el => { const r = document.querySelector(el).getBoundingClientRect(); return r.top + r.height / 2; }; const a = mid('.roles .modes'), b = mid('#viewsBtn'), c = mid('#helpBtn'); return Math.abs(a - b) <= 1.5 && Math.abs(a - c) <= 1.5; }));
 check('overview shows the totals', /475 nuggets · 873 relations/.test(await page.textContent('#brandmeta')));
 await page.evaluate(() => focusNode('DSDX_Disambig'));
 await wait(page, 800);

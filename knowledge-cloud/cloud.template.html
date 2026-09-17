@@ -75,7 +75,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .brand h1 b{font-family:"Montserrat",var(--font-display);font-weight:900;font-size:24px;letter-spacing:.02em;color:var(--text);line-height:1}
 .brand small{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);letter-spacing:.06em;font-variant-numeric:tabular-nums}
 .brand small b{color:var(--text-2);font-weight:500}
-.roles{display:flex;gap:6px;pointer-events:auto;margin-top:4px}
+.roles{display:flex;align-items:center;gap:6px;pointer-events:auto;margin-top:4px}
 .roles button{background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2);backdrop-filter:blur(8px)}
 .roles button[aria-pressed="true"]{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
 .roles button:hover{border-color:var(--line-2);color:var(--text)}
@@ -86,7 +86,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .roles .modes button:hover{background:var(--ink-3);border-color:transparent;color:var(--text)}
 .roles .modes button[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--ink)}
 .roles .vsep{width:1px;height:20px;background:var(--line);margin:0 6px}
-.views{position:relative;pointer-events:auto}
+.views{position:relative;pointer-events:auto;display:flex;align-items:center}
 .viewsbtn{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2);backdrop-filter:blur(8px)}
 .viewsbtn svg{width:13px;height:13px}
 .viewsbtn .chev{width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
@@ -791,7 +791,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>0.5 · 11 September 2026 · a phone you can hold</h3>
       <ul>
-        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain name shows a small "click to open" or "click to close"; the click answers with what happened. Closing folds the nuggets back into the hexagon. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
+        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain name shows a small "click to open" or "click to close"; the click answers with what happened. Closing folds the nuggets back into the hexagon. The Views button sits level with the mode switch. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
         <li>Hamburger top right opens the controls; the round arrow buttons are gone.</li>
         <li>The bar at the bottom names what you are reading. Tap or swipe it to fold the panel away and give the graph the whole screen.</li>
         <li>Cloud / Nearby switch on the right edge, so the reading panel keeps its room.</li>
