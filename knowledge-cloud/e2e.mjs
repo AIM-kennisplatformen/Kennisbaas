@@ -85,6 +85,17 @@ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
   await wait(page, 300);
   check('the pointing label is gone once you have clicked', await page.evaluate(() => document.getElementById('flash').hidden)); }
 
+// 1a. opening a nugget brings its relations into view
+{ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1500);
+  const few = await page.evaluate(() => { const n = NODES.find(n => n.d === 'DataOps' && adj.get(n.id).length >= 1 && adj.get(n.id).every(e => byId.get(e.o).d === 'DataOps')); return n ? n.id : null; });
+  if (few) { await page.evaluate((id) => focusNode(id), few); await wait(page, 1600); }
+  check('with Labels on Hubs the relations of the open nugget are named', await page.evaluate(() => { const nb = [...neighborSet].filter(id => vNodes.some(v => v.id === id)); draw(); const named = nb.filter(id => labelsDrawn.has(id)).length; return S.labels === 'hubs' && nb.length > 0 && named >= Math.ceil(nb.length * .5); }));
+  check('a nugget with a few nearby relations is shown close up', !!few && await page.evaluate(() => transform.k > 1.2), 'k ' + await page.evaluate(() => transform.k.toFixed(2)));
+  const many = await page.evaluate(() => { const n = NODES.filter(n => n.d === 'DataOps').sort((a, b) => adj.get(b.id).length - adj.get(a.id).length)[0]; return n.id; });
+  await page.evaluate((id) => focusNode(id), many); await wait(page, 1600);
+  check('a nugget with many relations shows every one of them, or sits at the widest zoom', await page.evaluate(() => { const rep = new Map(vNodes.map(v => [v.id, v])), byDom = new Map(vNodes.filter(v => v.super).map(v => [v.d, v])); const list = [rep.get(S.focus)]; for (const o of neighborSet) { const v = rep.get(o) || byDom.get(byId.get(o).d); if (v && !list.includes(v)) list.push(v); } const inView = list.every(v => { const [x, y] = toScreen(v.x, v.y); return x >= leftPad() - 2 && x <= W - rightPad() + 2 && y >= topPad() - 2 && y <= H - bottomPad() + 2; }); return inView || Math.abs(transform.k - FIT_MIN) < .01; }));
+  await page.evaluate(() => clearFocus()); await page.evaluate(() => toggleDomain('DataOps', false)); await wait(page, 1800); }
+
 // 1b. lines into a closed domain are clickable bundles
 { await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
   const pt = await page.evaluate(() => { for (const l of bundleSegs) { const a = l.source, b = l.target, s = a.super ? a : b; for (const t of [.5, .6, .4, .7, .3]) { const [x, y] = toScreen(a.sx + (b.sx - a.sx) * t, a.sy + (b.sy - a.sy) * t); if (x < leftPad() + 10 || x > W - rightPad() - 10 || y < 80 || y > H - 80) continue; if (pick(x, y) || captionAt(x, y) || document.elementFromPoint(x, y) !== canvas) continue; if (linkAt(x, y) === l) return [x, y, s.d]; } } return null; });
@@ -230,7 +241,7 @@ check('earlier steps list opens', (await page.getAttribute('#trailpop', 'hidden'
 await page.click('#trailpop [data-i]:last-child'); await wait(page, 800);
 check('jumping to an earlier step sets the focus', (await page.evaluate(() => S.focus === S.trail[0])));
 await page.evaluate(() => { S.trail = S.trail.slice(-3); S.trailIdx = S.trail.length - 1; renderTrail(); focusNode(S.trail[S.trailIdx], { fromTrail: true }); });
-await wait(page, 600);
+await wait(page, 1500);
 
 // 8. drag pins a nugget, double-click releases it
 const pos = await page.evaluate(() => { const v = vNodes.find(x => x.id === S.focus); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
@@ -265,7 +276,7 @@ const before = await page.evaluate(() => [...S.sel].map(id => vNodes.find(v => v
 await page.mouse.move(selFirst.sx, selFirst.sy); await page.mouse.down(); await page.mouse.move(selFirst.sx + 80, selFirst.sy, { steps: 6 }); await page.mouse.up(); await wait(page, 500);
 const after = await page.evaluate(() => [...S.sel].map(id => vNodes.find(v => v.id === id).x));
 check('dragging a selected nugget moves the whole selection', after.every((x, i) => x > before[i] + 30));
-const empty = await page.evaluate(() => { for (let y = 120; y < H - 120; y += 40) for (let x = 440; x < W - 300; x += 40) if (!pick(x, y)) return [x, y]; return [700, 500]; });
+const empty = await page.evaluate(() => { for (let y = 120; y < H - 120; y += 40) for (let x = 440; x < W - 300; x += 40) if (!pick(x, y) && !linkAt(x, y)) return [x, y]; return [700, 500]; });
 await page.mouse.click(empty[0], empty[1]); await wait(page, 300);
 check('click on empty space clears the selection', (await page.evaluate(() => S.sel.size)) === 0);
 await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); await page.keyboard.up('Shift'); await wait(page, 200);
@@ -378,6 +389,9 @@ check('help credits both makers', /Wouter Nordsiek/.test(await page.textContent(
 await page.click('.helptabs [data-tab=advanced]'); await wait(page, 200);
 check('help Advanced tab shows the advanced pane', (await page.getAttribute('.helppane[data-pane=advanced]', 'hidden')) === null && (await page.getAttribute('.helppane[data-pane=basic]', 'hidden')) !== null);
 await page.click('.helptabs [data-tab=releases]'); await wait(page, 200);
+await page.evaluate(() => { bgpop.hidden = false; }); await wait(page, 100);
+check('the gear pop-over has a solid ground', await page.evaluate(() => { const c = getComputedStyle(bgpop).backgroundColor; const m = c.match(/rgba?\(([^)]+)\)/); return !!m && (m[1].split(',').length < 4 || parseFloat(m[1].split(',')[3]) >= .99); }));
+await page.evaluate(() => { bgpop.hidden = true; });
 check('help Releases tab lists the newest release first', await page.evaluate(() => { const p = document.querySelector('.helppane[data-pane=releases]'); const h = [...p.querySelectorAll('h3')].map(x => x.textContent); const open = [...p.querySelectorAll(':scope > section h3')].length, pill = document.querySelector('.helptabs .pill b').textContent; return p.hidden === false && h.length >= 4 && /^0\.\d/.test(h[0]) && parseFloat(h[0]) > parseFloat(h[1]) && open <= 3 && h.some(x => x.startsWith(pill)); }));
 await page.click('.helptabs [data-tab=basic]');
 await page.keyboard.press('Escape'); await wait(page, 200);
@@ -499,6 +513,10 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
     await m.touchscreen.tap(spot[0], spot[1]); await wait(m, 400);
   }
   check('phone: a tap outside closes the views menu', await m.evaluate(() => document.getElementById('viewsMenu').hidden));
+  check('phone: the mode row, home, views, search and help sit on one line', await m.evaluate(() => { const a = document.querySelector('.roles .modes').getBoundingClientRect(), b = document.getElementById('helpBtn').getBoundingClientRect(); return Math.abs(a.top - b.top) < 6 && b.right <= innerWidth; }));
+  await m.tap('#viewsBtn'); await wait(m, 400);
+  check('phone: the views menu ends above the zoom bar', await m.evaluate(() => document.getElementById('viewsMenu').getBoundingClientRect().bottom <= document.querySelector('.zoombar').getBoundingClientRect().top + 1));
+  await m.evaluate(() => closeViews());
   { // the gear pop-over with the controls sheet open: the sheet folds and the pop-over stays inside the screen
     await m.tap('#menuBtn'); await wait(m, 500);
     await m.tap('#bgBtn'); await wait(m, 500);

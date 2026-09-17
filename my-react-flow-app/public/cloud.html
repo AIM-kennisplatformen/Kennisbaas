@@ -437,7 +437,7 @@ body.rightHidden .edgetab.right{right:0}
 .zoombar button[aria-pressed="true"]{background:var(--ink-3);color:var(--text)}
 #stage.select{cursor:default}
 #stage.select.pointer{cursor:pointer}
-.bgpop{position:fixed;right:18px;bottom:58px;z-index:4;width:200px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.bgpop{position:fixed;right:18px;bottom:58px;z-index:4;width:200px;background:var(--ink-2);box-shadow:var(--shadow);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .bgpop[hidden]{display:none}
 .preview{position:fixed;inset:0;z-index:21;background:rgba(4,6,12,.72);backdrop-filter:blur(6px);display:grid;place-items:center;padding:24px}
 .preview[hidden]{display:none}
@@ -445,7 +445,7 @@ body.rightHidden .edgetab.right{right:0}
 .preview-card img{max-width:100%;max-height:calc(100vh - 140px);border-radius:6px;border:1px solid var(--line)}
 .preview-card p{margin:0;font-size:12px;color:var(--text-2);text-align:center}
 .preview-card .close{position:absolute;top:10px;right:10px;background:var(--panel);border:1px solid var(--line);border-radius:6px;width:28px;height:28px;color:var(--text-2);display:grid;place-items:center;z-index:1}
-.shotpop{position:fixed;right:18px;bottom:58px;z-index:4;width:340px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+.shotpop{position:fixed;right:18px;bottom:58px;z-index:4;width:340px;background:var(--ink-2);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
 .shotpop[hidden]{display:none}
 .shotpop .lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
 .shotpop .opt{display:grid;grid-template-columns:54px 1fr;align-items:center;gap:8px}
@@ -503,11 +503,11 @@ body.rightHidden .edgetab.right{right:0}
   .brand h1{gap:8px}
   .brand small#brandmeta{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 24px)}
   .brand .rolehint{display:none}
-  .roles{gap:4px}
+  .roles{gap:4px;flex-wrap:nowrap}
   .roles .modes{padding:2px 2px 2px 8px}
   .roles .modelbl{display:none}
-  .roles .modes button{padding:4px 9px;font-size:11.5px}
-  .viewsbtn{padding:5px 9px;font-size:11.5px}
+  .roles .modes button{padding:3px 8px;font-size:11px}
+  .viewsbtn{padding:5px 8px;font-size:11.5px}
   .viewsbtn .txt{display:none}   /* on a phone Views is its icon; the home button takes the room */
   .viewsmenu{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:60vh;overflow-y:auto;z-index:12}
   .views{position:static}
@@ -522,7 +522,8 @@ body.rightHidden .edgetab.right{right:0}
   body.sheetOpen .panel{transform:none}
   body.rightHidden .panel{transform:translateY(105%);opacity:1}
   .panel::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line-2);margin:-4px auto 8px}
-  .panel .search{position:sticky;top:0;z-index:9;background:var(--panel);padding-bottom:6px}
+  .panel .search{position:sticky;top:0;z-index:9;background:var(--panel);padding-bottom:6px;margin-top:-14px;padding-top:14px}
+  .panel .hint{display:none}
   .results{max-height:46vh}
 
   /* detail drawer: bottom sheet */
@@ -682,7 +683,7 @@ body.rightHidden .edgetab.right{right:0}
     <span class="lbl">Labels</span>
     <div class="seg" id="labelSeg">
       <button data-labels="off" aria-pressed="true" title="Only the focus, hover and search matches">Off</button>
-      <button data-labels="hubs" aria-pressed="false" title="The best-connected nuggets of what is on screen: about one in ten, at least two per open domain">Hubs</button>
+      <button data-labels="hubs" aria-pressed="false" title="The best-connected nuggets of what is on screen, about one in ten and at least two per open domain; with a nugget open, everything it relates to">Hubs</button>
       <button data-labels="all" aria-pressed="false" title="Every visible nugget, overlapping labels are skipped">All</button>
     </div>
   </div>
@@ -790,7 +791,7 @@ body.rightHidden .edgetab.right{right:0}
         <dt>Reading panel width</dt><dd>Drag the grip on the right edge of the panel to make it wider or narrower; double-click the grip to go back to the standard width. Desktop only; the width is remembered in this browser.</dd>
         <dt>Ping</dt><dd>On the overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, like a dot on a radar, all domains together. It stops as soon as a domain opens. Switch it off under the gear in the zoom bar; it never runs when your system asks for reduced motion.</dd>
         <dt>Fine-tuning</dt><dd>Node spacing, node size and ring spin sit under this heading in the control panel, closed until you need them. Node spacing pulls nuggets apart, ring spin only works in the Distance layout.</dd>
-        <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
+        <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable; with a nugget open, everything it relates to is named first. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
         <dt>Locked controls</dt><dd>A control that does nothing in the current state is not clickable and carries a short note saying why.</dd>
         <dt>Numbers on the domain rows</dt><dd>At rest the totals. With a focus, the relations of that nugget per domain; with a selection, the selected per domain; with a search, the matches; with the type filter, problems or solutions. Amber number over the muted total; hover it for the meaning.</dd>
@@ -831,6 +832,9 @@ body.rightHidden .edgetab.right{right:0}
       <h3>0.8 · in progress</h3>
       <ul>
         <li>On a phone the gear and camera pop-overs no longer run off the top of the screen over the header: the controls sheet folds away first, and a pop-over that is still too tall scrolls. The close cross of the Help stays reachable on a phone, however far you scrolled.</li>
+        <li>With Labels on Hubs, opening a nugget names everything it relates to first, before the hubs; the highlighted lines on hover are a touch thinner.</li>
+        <li>Opening a nugget now brings the nugget and everything it relates to into view: the camera moves in when they are few and out when they spread, and a related closed domain counts as its hexagon. It settles once more after the layout has come to rest.</li>
+        <li>The gear and camera pop-overs have a solid ground and a shadow on the desktop too. On a phone the mode row stays on one line, the search box covers the rows scrolling under it, the keyboard hint is gone from the sheet, and the Views menu ends above the zoom bar.</li>
         <li>A line into a closed domain is drawn in that domain's colour and is clickable: point at it to read how many relations it bundles, click it to open the domain behind it. On the overview, pointing at a line between two closed domains tells you how many relations they share.</li>
       </ul>
     </section>
@@ -1350,9 +1354,9 @@ function draw(){
     // a bundle is a line with a closed domain at one or both ends; it wears the closed domain's colour and can be clicked open
     const bundle=a.super!==b.super?(a.super?a:b):null, isHL=on&&l===S.hoverLink;
     const c=colorOf[(bundle||a).d];
-    const style=isHL?hexA(c,.95):on?(local?(isFocusEdge?T.focusEdge:hexA(c,.6)):hasFocus?T.focusEdge:hasSel?hexA(c,.7):hexA(c,T.edgeAlpha)):T.dimEdge;
+    const style=isHL?hexA(c,.8):on?(local?(isFocusEdge?T.focusEdge:hexA(c,.6)):hasFocus?T.focusEdge:hasSel?hexA(c,.7):hexA(c,T.edgeAlpha)):T.dimEdge;
     const toFocusSuper=hasFocus&&(a.super||b.super)&&(a.id===S.focus||b.id===S.focus);
-    const lw=(isHL?2+Math.log2(l.w+1)*.5:on?(toFocusSuper?1+Math.log2(l.w+1)*.6:a.super||b.super?.4+Math.log2(l.w+1)*.28:1.1):.5)/Math.sqrt(transform.k);
+    const lw=(isHL?1.2+Math.log2(l.w+1)*.35:on?(toFocusSuper?1+Math.log2(l.w+1)*.6:a.super||b.super?.4+Math.log2(l.w+1)*.28:1.1):.5)/Math.sqrt(transform.k);
     if(on&&(a.super||b.super)) bundleSegs.push(l);
     const key=style+'|'+lw.toFixed(2);
     let bt=batches.get(key); if(!bt){bt={style,lw,path:new Path2D()};batches.set(key,bt);}
@@ -1428,7 +1432,7 @@ function draw(){
     const labelsMode=(S.scope==='local'&&vNodes.length<=28&&S.labels!=='off')?'all':S.labels;
     const want=(isF||isH)?3:(hasQuery&&S.matches.has(v.id))?2:
       (labelsMode==='all'||zoomed)?(nb?2:1):
-      (labelsMode==='hubs'&&hubs().has(v.id)&&(!isPhone()||transform.k>.7))?(nb?2:1):0;
+      labelsMode==='hubs'?(nb?2:(hubs().has(v.id)&&(!isPhone()||transform.k>.7))?1:0):0; // with a focus, its direct relations come first
     if(want) labelQueue.push({v,r,pri:want*100+deg,isF});
   }
   ctx.globalAlpha=1;
@@ -1450,8 +1454,9 @@ function hubs(){
   for(const [d,list] of d3.group(vis,v=>v.d)){list.sort((a,b)=>(degree.get(b.id)||0)-(degree.get(a.id)||0));for(const v of list.slice(0,phone?1:2)) hubSet.add(v.id);}
   return hubSet;
 }
+let labelsDrawn=new Set(); // ids whose label found a spot in the last draw
 function drawLabels(captionRects){
-  labelQueue.sort((a,b)=>b.pri-a.pri);
+  labelQueue.sort((a,b)=>b.pri-a.pri); labelsDrawn=new Set();
   const placed=[...(captionRects||[])]; const k=transform.k; let focusDraw=null;
   // reserve the screen areas covered by the drawer and the control panel (in world coords)
   const toW=(sx,sy)=>[(sx-transform.x)/k,(sy-transform.y)/k];
@@ -1486,7 +1491,7 @@ function drawLabels(captionRects){
       spot=[Math.max(wl+6/k,Math.min(spot[0],wr-tw-6/k)),spot[1]];
     }
     if(!spot) continue;
-    const [x,y]=spot; placed.push({x,y,w:tw,h:th});
+    const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id);
     if(far){ // leader from the node edge to the nearest point of the label box
       const lx=Math.max(x,Math.min(v.sx,x+tw)), ly=Math.max(y,Math.min(v.sy,y+th));
       const dx=lx-v.sx, dy=ly-v.sy, d=Math.hypot(dx,dy)||1;
@@ -1568,7 +1573,6 @@ function bundleText(l){
 }
 function openBundle(l){ // a click on the line opens the closed domain behind it, so the relations it stands for come into view
   S.hoverLink=null; flashOff();
-  if(S.sel.size){S.sel.clear();selectionChanged();}
   const closed=[l.source,l.target].filter(v=>v.super).map(v=>v.d);
   if(closed.length===1) openDomain(closed[0],120);
 }
@@ -1922,7 +1926,7 @@ let swallowClick=false;
 canvas.addEventListener('click',e=>{
   if(swallowClick){swallowClick=false;return;}
   const v=pick(e.clientX,e.clientY);
-  if(!v){const cap=captionAt(e.clientX,e.clientY);if(cap){toggleDomain(cap,false);flashOff();return;}const lk=linkAt(e.clientX,e.clientY);if(bundleOpens(lk))openBundle(lk);return;}
+  if(!v){const cap=captionAt(e.clientX,e.clientY);if(cap){toggleDomain(cap,false);flashOff();return;}const lk=linkAt(e.clientX,e.clientY);if(bundleOpens(lk)&&!S.sel.size)openBundle(lk);return;} // with a selection standing, that click only clears it
   if(e.shiftKey&&!v.super){if(S.sel.has(v.id))S.sel.delete(v.id);else S.sel.add(v.id);selectionChanged();draw();return;}
   if(S.sel.size){S.sel.clear();selectionChanged();}
   if(v.super){openDomain(v.d,120);return;}
@@ -1974,18 +1978,39 @@ function focusNode(id,{fromTrail=false,pan=true}={}){
   if(S.scope==='local'){build();if(pan)setTimeout(fitView,650);}
   else{
     if(S.layout==='rings') applyForces(true); else sim.alpha(.15).restart();
-    if(pan){const v=vNodes.find(x=>x.id===id); if(v){const k=Math.max(transform.k,1.2);d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+(leftPad()-rightPad())/2,(isPhone()?(topPad()+(H-bottomPad()))/2:H/2)-v.y*k).scale(k));}}
+    if(pan){fitFocus();clearTimeout(focusFitTimer);focusFitTimer=setTimeout(()=>{if(S.focus===id&&S.scope!=='local')fitFocus(true);},700);} // once now, once more when the layout has settled, unless you have taken the camera yourself by then
   }
   updateStatus(); draw(); coachAfterFocus();
 }
 function fitView(){fitNodes(vNodes);}
+// The focus and everything it relates to end up in view: closer when they are few, wider when they spread; a closed domain counts as its hexagon.
+function fitFocus(settle){
+  if(!S.focus||S.scope==='local') return;
+  const rep=new Map(vNodes.map(v=>[v.id,v])), byDom=new Map(vNodes.filter(v=>v.super).map(v=>[v.d,v]));
+  const f=rep.get(S.focus); if(!f) return;
+  const list=[f]; for(const o of neighborSet){const v=rep.get(o)||byDom.get(byId.get(o).d); if(v&&!list.includes(v)) list.push(v);}
+  const pad=70, xs=list.map(v=>v.x), ys=list.map(v=>v.y);
+  const x0=Math.min(...xs)-pad, x1=Math.max(...xs)+pad, y0=Math.min(...ys)-pad, y1=Math.max(...ys)+pad;
+  const lp=leftPad(), tp=topPad(), availW=W-lp-rightPad(), availH=H-tp-bottomPad();
+  const k=Math.max(FIT_MIN,Math.min(FIT_MAX,Math.min(availW/(x1-x0),availH/(y1-y0))));
+  if(settle){ // the second pass only moves the camera when the settled layout left something out of view or the group shrank a lot
+    const inView=list.every(v=>{const [x,y]=toScreen(v.x,v.y);return x>=lp&&x<=W-rightPad()&&y>=tp&&y<=H-bottomPad();});
+    if(inView&&k<transform.k*1.25) return;
+  }
+  // centre on the group; when it cannot all fit at the minimum zoom the focus itself stays well inside the view
+  let cx=(x0+x1)/2, cy=(y0+y1)/2; const hw=availW/2/k*.8, hh=availH/2/k*.8;
+  cx=Math.max(f.x-hw,Math.min(f.x+hw,cx)); cy=Math.max(f.y-hh,Math.min(f.y+hh,cy));
+  d3.select(canvas).transition().duration(reduced?0:550).ease(d3.easeCubicOut).call(zoom.transform,d3.zoomIdentity.translate(lp+availW/2-cx*k,tp+availH/2-cy*k).scale(k));
+}
+const FIT_MIN=.5, FIT_MAX=2; let focusFitTimer=0;
+for(const ev of ['mousedown','touchstart','wheel']) canvas.addEventListener(ev,()=>clearTimeout(focusFitTimer),{passive:true});
 function clearFocus(){S.focus=null;S.domSheet=null;S.domFilter=null;neighborSet=new Set();drawer.classList.remove('open');syncPanels();renderLegend();if(S.scope==='local'){S.scope='all';syncScopeUI();build();}else if(S.layout==='rings')applyForces(true);updateStatus();draw();}
 function syncScopeUI(){const dom=!!S.domSheet&&!S.focus;syncChrome();
   document.getElementById('depthRow').hidden=S.scope!=='local'||dom;
   document.querySelectorAll('#scopeSeg button').forEach(b=>{b.disabled=dom;b.title=dom?'Open a nugget first: this switch shows one nugget with its relations':(b.dataset.scope==='all'?'Show the whole cloud':'Show only this nugget and its neighbours (L)');});
   document.getElementById('depthRow').hidden=S.scope!=='local'||dom;syncControls();document.querySelectorAll('#scopeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scope===S.scope));document.querySelectorAll('#depthSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.depth===S.depth));
   document.getElementById('navBack').disabled=S.trailIdx<=0;document.getElementById('navFwd').disabled=S.trailIdx>=S.trail.length-1;}
-function setScope(sc){S.scope=sc;syncScopeUI();build();if(sc==='local')setTimeout(fitView,650);else{const v=vNodes.find(x=>x.id===S.focus);if(v){const k=1.1;d3.select(canvas).transition().duration(600).call(zoom.transform,d3.zoomIdentity.translate(W/2-v.x*k+(leftPad()-rightPad())/2,(isPhone()?(topPad()+(H-bottomPad()))/2:H/2)-v.y*k).scale(k));}}updateStatus();}
+function setScope(sc){S.scope=sc;syncScopeUI();build();if(sc==='local')setTimeout(fitView,650);else{fitFocus();clearTimeout(focusFitTimer);focusFitTimer=setTimeout(()=>fitFocus(true),700);}updateStatus();}
 document.getElementById('scopeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-scope]');if(b){if(COACH.step===2)coachOff();setScope(b.dataset.scope);}});
 document.getElementById('depthSeg').addEventListener('click',e=>{const b=e.target.closest('[data-depth]');if(!b)return;S.depth=+b.dataset.depth;syncScopeUI();if(S.scope==='local'){build();setTimeout(fitView,650);}});
 function navStep(d){const i=S.trailIdx+d;if(i<0||i>=S.trail.length)return;S.trailIdx=i;focusNode(S.trail[i],{fromTrail:true});}
@@ -2297,7 +2322,7 @@ let viewsTimer=null;
 function openViews(){clearTimeout(viewsTimer);viewsMenu.hidden=false;viewsBtn.setAttribute('aria-expanded','true');
   if(isPhone()){ // pin the menu under the button row and keep every line reachable on screen
     const r=document.querySelector('.roles').getBoundingClientRect();
-    viewsMenu.style.top=(r.bottom+8)+'px';viewsMenu.style.maxHeight=(H-r.bottom-8-16)+'px';}
+    viewsMenu.style.top=(r.bottom+8)+'px';const zb=document.querySelector('.zoombar').getBoundingClientRect();viewsMenu.style.maxHeight=(zb.top-r.bottom-16)+'px';} // ends above the zoom bar
   else{viewsMenu.style.top='';viewsMenu.style.maxHeight='';}}
 function closeViews(){clearTimeout(viewsTimer);viewsMenu.hidden=true;viewsBtn.setAttribute('aria-expanded','false');}
 viewsWrap.addEventListener('mouseenter',()=>{clearTimeout(viewsTimer);viewsTimer=setTimeout(openViews,120);});
