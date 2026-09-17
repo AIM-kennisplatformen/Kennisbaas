@@ -735,7 +735,7 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helptabs" role="tablist">
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
-      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.12</b></button>
+      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.13</b></button>
     </div>
 
     <div class="helppane" data-pane="basic">
@@ -850,20 +850,26 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
+      <h3>0.13 · 17 September 2026 · turn and refit</h3>
+      <ul>
+        <li>Turning the phone refits what you are looking at: the open nugget with its relations, the selection, or the whole cloud. A window that changes width a lot does the same; the address bar sliding in and out does not.</li>
+      </ul>
+    </section>
+    <section>
       <h3>0.12 · 17 September 2026 · a tab you can drag</h3>
       <ul>
         <li>In a narrow middle strip, such as a phone on its side with both panels open, the label of the open nugget shortens itself and sits below the nugget instead of on top of it. Touch screens no longer get the hover tip after a tap.</li>
         <li>The Details tab can be dragged to resize the reading panel, which a finger can do on a tablet or a phone on its side; a tap on it still folds the panel. Letting go of the grip or the tab refits what you are looking at.</li>
       </ul>
     </section>
+    <details>
+      <summary>Earlier releases · 0.1 to 0.11</summary>
     <section>
       <h3>0.11 · 17 September 2026 · glued tabs</h3>
       <ul>
         <li>In the landscape layout the side tabs stay glued to their panels, also while you drag the reading panel wider.</li>
       </ul>
     </section>
-    <details>
-      <summary>Earlier releases · 0.1 to 0.10</summary>
     <section>
       <h3>0.10 · 17 September 2026 · on its side</h3>
       <ul>
@@ -1101,7 +1107,13 @@ const gctx = ground.getContext('2d');
 let W=0,H=0,DPR=1, transform=d3.zoomIdentity, spinAngle=0;
 function syncTrailWidth(){}
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;syncTrailWidth();for(const c of [canvas,ground]){c.width=W*DPR;c.height=H*DPR;c.style.width=W+'px';c.style.height=H+'px';}groundDirty=true;draw();}
-addEventListener('resize',()=>{resize();if(typeof syncPanels==='function')syncPanels();});
+addEventListener('resize',()=>{resize();if(typeof syncPanels==='function')syncPanels();scheduleTurnRefit();});
+// Turning a phone (or resizing a window a lot) refits what you are looking at; the address bar coming and going does not
+let turnW=innerWidth, turnH=innerHeight, turnTimer=0;
+function scheduleTurnRefit(){clearTimeout(turnTimer);turnTimer=setTimeout(()=>{
+  const turned=(innerWidth>innerHeight)!==(turnW>turnH), big=Math.abs(innerWidth-turnW)>120;
+  turnW=innerWidth;turnH=innerHeight;
+  if((turned||big)&&typeof refit==='function') refit();},350);}
 
 // ---------- visible graph ----------
 let vNodes=[], vLinks=[], pos=new Map(); // pos keeps positions across rebuilds

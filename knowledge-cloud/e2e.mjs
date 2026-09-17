@@ -514,10 +514,11 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   await m.tap('#scopeRail [data-scope="all"]'); await wait(m, 900);
   check('phone: the rail switches back to the whole cloud', await m.evaluate(() => S.scope === 'all'));
   { // a finger drag must not lose the nugget: touch events carry no clientX of their own
+    await m.evaluate(() => fitNodes(vNodes.filter(v => !v.super))); await wait(m, 900); // a fresh fit so a free nugget is on screen whatever the layout did
     const t0 = await m.evaluate(() => { for (const v of vNodes) { if (v.super) continue; const [x, y] = toScreen(v.x, v.y); if (y < 150 || y > innerHeight * .5 || x < 40 || x > innerWidth - 40) continue; if (document.elementFromPoint(x, y) !== canvas || pick(x, y) !== v) continue; return { id: v.id, x, y }; } return null; });
     if (t0) await m.evaluate(({ x, y }) => { const mk = (type, cx, cy) => { const t = new Touch({ identifier: 1, target: canvas, clientX: cx, clientY: cy, pageX: cx, pageY: cy }); const live = type === 'touchend' ? [] : [t]; canvas.dispatchEvent(new TouchEvent(type, { touches: live, changedTouches: [t], targetTouches: live, bubbles: true, cancelable: true })); }; mk('touchstart', x, y); for (let i = 1; i <= 6; i++) mk('touchmove', x + i * 10, y + i * 5); mk('touchend', x + 60, y + 30); }, t0);
     await wait(m, 400);
-    check('phone: a finger drag moves the nugget and keeps it', !!t0 && await m.evaluate((id) => { const v = vNodes.find(v => v.id === id); return !!v && Number.isFinite(v.x) && Number.isFinite(v.y) && S.pinned.has(id); }, t0 ? t0.id : ''));
+    check('phone: a finger drag moves the nugget and keeps it', !!t0 && await m.evaluate((id) => { const v = vNodes.find(v => v.id === id); return !!v && Number.isFinite(v.x) && Number.isFinite(v.y) && S.pinned.has(id); }, t0 ? t0.id : ''), JSON.stringify(t0) + ' ' + await m.evaluate((id) => { const v = vNodes.find(v => v.id === id); return JSON.stringify({ v: v && [v.x, v.y], pinned: [...S.pinned.keys()], k: transform.k }); }, t0 ? t0.id : ''));
     if (t0) await m.evaluate(() => unpin([...S.pinned.keys()]));
   }
   await m.tap('#viewsBtn'); await wait(m, 400);
@@ -575,6 +576,10 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   await l.touchscreen.tap(...(await l.evaluate(() => { const f = vNodes.find(v => v.id === S.focus); return toScreen(f.x, f.y); }))); await wait(l, 400);
   check('landscape: a tap leaves no hover tip standing', await l.evaluate(() => getComputedStyle(tip).display === 'none'));
   check('landscape: the open nugget sits in the free middle', await l.evaluate(() => { const f = vNodes.find(v => v.id === S.focus); const [x, y] = toScreen(f.x, f.y); return x > leftPad() && x < W - rightPad() && y > topPad() && y < H - 20; }));
+  await l.setViewportSize({ width: 412, height: 882 }); await wait(l, 1500);
+  check('turning the phone to portrait refits the open nugget into the free band', await l.evaluate(() => { const f = vNodes.find(v => v.id === S.focus); const [x, y] = toScreen(f.x, f.y); return isPhone() && x > leftPad() && x < W - rightPad() && y > topPad() && y < H - bottomPad(); }));
+  await l.setViewportSize({ width: 882, height: 412 }); await wait(l, 1500);
+  check('turning it back to landscape refits again', await l.evaluate(() => { const f = vNodes.find(v => v.id === S.focus); const [x, y] = toScreen(f.x, f.y); return isLandscape() && x > leftPad() && x < W - rightPad() && y > topPad() && y < H - 20; }));
   check('landscape: no page errors', lerrs.length === 0, lerrs.slice(0, 2).join(' | '));
   await l.screenshot({ path: '/private/tmp/claude-501/-Users-wouter-POC-Robert-react-flow/938d65c8-a7b5-41bb-86e9-69f9549fdb1a/scratchpad/shots/52-land-after.png' });
   await lctx.close();
