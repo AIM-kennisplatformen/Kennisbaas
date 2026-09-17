@@ -312,7 +312,8 @@ body.rightHidden .edgetab.right{right:0}
 
 /* trail */
 .trail{position:fixed;left:22px;bottom:16px;width:min(50vw,calc(100vw - var(--drawer-w)));display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-3);pointer-events:none;height:30px}
-.trail .row{position:relative;display:flex;justify-content:flex-start;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;white-space:nowrap;pointer-events:auto;scrollbar-width:thin;padding:0 10px 2px 2px;scroll-padding-left:6px}
+.trail .row{position:relative;display:flex;justify-content:flex-start;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;white-space:nowrap;pointer-events:auto;scrollbar-width:none;padding:0 10px 2px 2px;scroll-padding-left:6px} /* the round arrow buttons do the scrolling; no bar */
+.trail .row::-webkit-scrollbar{display:none}
 .trail .scrollbtn{pointer-events:auto;flex:none;width:22px;height:22px;display:grid;place-items:center;background:var(--panel-2);border:1px solid var(--line);border-radius:50%;color:var(--text-2);padding:0}
 .trail .scrollbtn:hover{border-color:var(--line-2);color:var(--text)}
 .trail .scrollbtn[hidden]{display:none}
@@ -816,6 +817,12 @@ body.rightHidden .edgetab.right{right:0}
 
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
+    <section>
+      <h3>0.7 · in progress</h3>
+      <ul>
+        <li>The trail no longer shows a scrollbar under its chips; the round arrow buttons do the scrolling.</li>
+      </ul>
+    </section>
     <section>
       <h3>0.6 · 17 September 2026 · pointing and reading</h3>
       <ul>
