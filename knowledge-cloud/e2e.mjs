@@ -110,6 +110,13 @@ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
   const many = await page.evaluate(() => { const n = NODES.filter(n => n.d === 'DataOps').sort((a, b) => adj.get(b.id).length - adj.get(a.id).length)[0]; return n.id; });
   await page.evaluate((id) => focusNode(id), many); await wait(page, 1600);
   check('a nugget with many relations shows every one of them, or sits at the widest zoom', await page.evaluate(() => { const rep = new Map(vNodes.map(v => [v.id, v])), byDom = new Map(vNodes.filter(v => v.super).map(v => [v.d, v])); const list = [rep.get(S.focus)]; for (const o of neighborSet) { const v = rep.get(o) || byDom.get(byId.get(o).d); if (v && !list.includes(v)) list.push(v); } const inView = list.every(v => { const [x, y] = toScreen(v.x, v.y); return x >= leftPad() - 2 && x <= W - rightPad() + 2 && y >= topPad() - 2 && y <= H - bottomPad() + 2; }); return inView || Math.abs(transform.k - FIT_MIN) < .01; }));
+  { const bd = await page.evaluate(() => { draw(); for (const b of badgeRects) { const [x, y] = toScreen(b.x + b.w / 2, b.y + b.h / 2); if (x > leftPad() && x < W - rightPad() && y > 180 && y < H - 60 && document.elementFromPoint(x, y) === canvas && !pick(x, y)) return { d: b.d, n: b.n, x, y }; } return null; });
+    check('a closed domain carries a relation badge for the open nugget', !!bd, JSON.stringify(bd));
+    if (bd) { await page.mouse.move(bd.x, bd.y); await wait(page, 200); }
+    check('pointing at the badge says what it is and that a click opens the domain', !!bd && await page.evaluate((d) => !document.getElementById('flash').hidden && new RegExp('relations? with the open nugget.*click to open ' + d).test(document.getElementById('flash').textContent) && canvas.classList.contains('pointer'), bd ? bd.d : ''));
+    if (bd) { await page.mouse.click(bd.x, bd.y); await wait(page, 1500); }
+    check('clicking the badge opens that domain', !!bd && await page.evaluate((d) => S.expanded.has(d), bd ? bd.d : ''));
+    if (bd) { await page.evaluate((d) => toggleDomain(d, false), bd.d); await wait(page, 1800); } }
   await page.evaluate(() => clearFocus()); await page.evaluate(() => toggleDomain('DataOps', false)); await wait(page, 1800); }
 
 // 1b. lines into a closed domain are clickable bundles
@@ -529,6 +536,7 @@ check('phone: the magnifier opens the controls with the search ready', await m.e
   await m.tap('#scopeRail [data-scope="local"]'); await wait(m, 1400);
   check('phone: the rail switches to the neighbourhood', await m.evaluate(() => S.scope === 'local' && document.querySelector('#scopeRail [data-scope=local]').getAttribute('aria-pressed') === 'true'));
   check('phone: the trail band is out of the way', await m.evaluate(() => document.querySelector('.trail').offsetHeight === 0));
+  check('phone: labels keep off the rail and the zoom bar', await m.evaluate(() => { draw(); const boxes = [document.getElementById('scopeRail'), document.querySelector('.zoombar')].filter(el => el && !el.hidden && el.offsetParent).map(el => el.getBoundingClientRect()); return labelRectsDrawn.every(r => { const [x0, y0] = toScreen(r.x, r.y), [x1, y1] = toScreen(r.x + r.w, r.y + r.h); return boxes.every(b => !(x0 < b.right && x1 > b.left && y0 < b.bottom && y1 > b.top)); }); }));
   check('phone: every label stays on screen', await m.evaluate(() => {
     const bad = []; // the label placer reserves everything past the screen edges
     for (const v of vNodes) if (v.sx * transform.k + transform.x < -200) bad.push(v.id);

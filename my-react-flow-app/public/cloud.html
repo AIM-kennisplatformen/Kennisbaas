@@ -750,7 +750,7 @@ body.rightHidden .edgetab.right{right:0}
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
       <button role="tab" data-tab="about" aria-selected="false">About</button>
-      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.15</b></button>
+      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.16</b></button>
     </div>
 
     <div class="helppane" data-pane="basic">
@@ -780,7 +780,7 @@ body.rightHidden .edgetab.right{right:0}
       <dl>
         <dt>Search</dt><dd>Press <kbd>/</kbd> or click the search box. Matches light up, the rest dims. ↑ ↓ and <kbd>Enter</kbd> open a result; its domain expands automatically.</dd>
         <dt>Focus</dt><dd>Click a nugget. The panel on the left opens with its type, domain, description, wiki text and relations. Relations and nugget links are clickable; web references open in a new tab.</dd>
-        <dt>Connected domains</dt><dd>Chips under the title show which domains the nugget is connected to and how many relations go there, plus how many cross into other domains. Collapsed domains in the cloud carry a badge <b>2 ↔</b> with the same count, and the domain rows in the panel show it as amber number over the total.</dd>
+        <dt>Connected domains</dt><dd>Chips under the title show which domains the nugget is connected to and how many relations go there, plus how many cross into other domains. Collapsed domains in the cloud carry a badge <b>2 ↔</b> in the domain colour with the same count (point at it to read it, click it to open that domain), and the domain rows in the panel show it as amber number over the total.</dd>
         <dt>Neighbourhood</dt><dd>Switch from Cloud to Neighbourhood, or press <kbd>L</kbd>: only the focus and its relations, arrows for direction, 1 or 2 hops.</dd>
         <dt>Trail</dt><dd>The chips at the bottom left are the nuggets you visited, the current one amber. Click one to jump back, use ← → in the panel, or the round arrows and "earlier" button when the line is full.</dd>
         <dt>Close</dt><dd><kbd>Esc</kbd>, the × in the panel, or double-click empty space.</dd>
@@ -865,6 +865,13 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
+      <h3>0.16 · 17 September 2026 · a badge you can click</h3>
+      <ul>
+        <li>The badge on a closed domain that counts its relations with the open nugget is now a small box in the domain colour, like a label. Point at it to read what it is, click or tap it to open that domain.</li>
+        <li>Labels keep off the Cloud/Nearby rail and the zoom bar on a phone.</li>
+      </ul>
+    </section>
+    <section>
       <h3>0.15 · 17 September 2026 · one bar, one family</h3>
       <ul>
         <li>The label of the open nugget is the same box as every other label, filled, with a lighter shadow, instead of a big pill; it fades under the pointer like the rest.</li>
@@ -872,14 +879,14 @@ body.rightHidden .edgetab.right{right:0}
         <li>Home, Views, search and help sit in one bar next to the mode switch, instead of four loose circles; the magnifier is there on the desktop too and puts the cursor in the search box. The magnifier inside the search box sits on its middle line on phones as well.</li>
       </ul>
     </section>
+    <details>
+      <summary>Earlier releases · 0.1 to 0.14</summary>
     <section>
       <h3>0.14 · 17 September 2026 · labels that step aside</h3>
       <ul>
         <li>Labels prefer a spot that covers no nugget at all, and only fall back to grazing one when there is no such spot. Point at a label and it turns see-through for a moment, so the nugget behind it shows and can be clicked; nothing moves.</li>
       </ul>
     </section>
-    <details>
-      <summary>Earlier releases · 0.1 to 0.13</summary>
     <section>
       <h3>0.13 · 17 September 2026 · turn and refit</h3>
       <ul>
@@ -1475,6 +1482,7 @@ function draw(){
     }
   }
   // nodes
+  badgeRects=[];
   for(const v of vNodes){
     const r=radius(v), c=colorOf[v.d], e=emph(v), isF=v.id===S.focus, isH=v.id===S.hover;
     ctx.globalAlpha=e?1:.16;
@@ -1495,8 +1503,12 @@ function draw(){
       ctx.fillStyle=T.labelStrong;ctx.font=`800 ${Math.max(11,r*.42)}px Montserrat,"IBM Plex Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v.count,v.sx,v.sy+1);
       if(hasFocus){ // badge: relations between the focus and this collapsed domain
         let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;
-        if(n){const t=n+' ↔';ctx.font=`600 ${10.5}px "IBM Plex Sans",sans-serif`;const tw=ctx.measureText(t).width+10;const bx=v.sx+r*.55,by=v.sy-r-4;
-          ctx.fillStyle=T.accent;ctx.beginPath();ctx.roundRect(bx,by-14,tw,15,7);ctx.fill();ctx.fillStyle=themeName()==='light'?'#fff':'#1a1206';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(t,bx+5,by-6.5);}
+        if(n){ // the same box as a label, in the domain colour: the count of relations between the open nugget and this domain; a click opens the domain
+          const hot=S.hoverCap===v.d, t=n+' ↔';ctx.font=`${hot?700:600} ${10.5}px "IBM Plex Sans",sans-serif`;const tw=ctx.measureText(t).width+12;const bx=v.sx+r*.55,by=v.sy-r-4;
+          ctx.fillStyle=T.labelBg;ctx.beginPath();ctx.roundRect(bx,by-15,tw,16,4);ctx.fill();
+          ctx.strokeStyle=hexA(c,hot?1:.7);ctx.lineWidth=hot?1.4:1;ctx.beginPath();ctx.roundRect(bx,by-15,tw,16,4);ctx.stroke();
+          ctx.fillStyle=c;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(t,bx+6,by-7);
+          badgeRects.push({d:v.d,n,x:bx,y:by-15,w:tw,h:16});}
       }
       ctx.font=`900 ${isPhone()?9:10.5}px Montserrat,"IBM Plex Sans",sans-serif`;ctx.textBaseline='top';ctx.letterSpacing='0.08em';
       ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle=T.captionStroke;ctx.strokeText(v.n.toUpperCase(),v.sx,v.sy+r+5);
@@ -1570,6 +1582,8 @@ function drawLabels(captionRects){
   if(leftPad()>40){const [x0,y0]=toW(0,0),[x1,y1]=toW(leftPad()-10,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
   if(rightPad()>40){const [x0,y0]=toW(W-rightPad()+6,0),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
   if(isPhone()){const [x0,y0]=toW(0,H-bottomPad()),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
+  for(const el of [document.getElementById('scopeRail'),document.querySelector('.zoombar')]){ // the rail and the zoom bar are taken ground too
+    if(!el||el.hidden||!el.offsetParent) continue; const rr=el.getBoundingClientRect(); const [x0,y0]=toW(rr.left-4,rr.top-4),[x1,y1]=toW(rr.right+4,rr.bottom+4); placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0}); }
   // everything beyond the screen edges counts as taken, so a label flips to the other side instead of running off
   const [wl,wt]=toW(0,0), [wr,wb]=toW(W,H), tall=(wb-wt)+8000/k;
   placed.push({x:wr,y:wt-4000/k,w:6000/k,h:tall},{x:wl-6000/k,y:wt-4000/k,w:6000/k,h:tall},
@@ -1659,6 +1673,8 @@ function drawLabels(captionRects){
   edgeLabelQueue=[];
 }
 let captionRectsDrawn=[]; // world-space boxes of the open-domain captions from the last draw
+let badgeRects=[]; // world-space boxes of the relation badges on closed domains from the last draw
+function badgeAt(px,py){const [x,y]=toWorld(px,py);for(const b of badgeRects) if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h) return b;return null;}
 function drawDomainLabels(){
   const rects=[];
   captionRectsDrawn=rects;
@@ -1977,7 +1993,8 @@ canvas.addEventListener('mousemove',e=>{
   setHover(id);
   setLabelFade(matchMedia('(hover: none)').matches?null:labelAt(e.clientX,e.clientY));
   // a domain, open or closed, answers with the one small label; nuggets keep the fuller tip
-  const cap=v?(v.super?v.d:null):captionAt(e.clientX,e.clientY);
+  const bd=v?null:badgeAt(e.clientX,e.clientY);
+  const cap=v?(v.super?v.d:null):(bd?bd.d:captionAt(e.clientX,e.clientY));
   const lk=(!v&&!cap)?linkAt(e.clientX,e.clientY):null; // a line into a closed domain answers like a caption
   if(lk!==S.hoverLink){S.hoverLink=lk;if(lk){tip.style.display='none';S.hoverCap=null;flashHold(e.clientX,e.clientY-14,bundleText(lk));}else flashOff();draw();}
   canvas.classList.toggle('pointer',!!v||!!cap||bundleOpens(lk));
@@ -1985,7 +2002,7 @@ canvas.addEventListener('mousemove',e=>{
   if(cap){tip.style.display='none';
     if(S.hoverCap!==cap){S.hoverCap=cap;
       let extra='';if(v&&v.super){extra=` · ${v.count} nuggets`;if(S.focus){let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;if(n)extra+=` · ${n} with focus`;}}
-      flashHold(e.clientX,e.clientY-14,(S.expanded.has(cap)?'click to <b>close</b>':'click to <b>open</b>')+extra);}
+      flashHold(e.clientX,e.clientY-14,bd?`${bd.n} relation${bd.n===1?'':'s'} with the open nugget · click to <b>open</b> ${esc(bd.d)}`:(S.expanded.has(cap)?'click to <b>close</b>':'click to <b>open</b>')+extra);}
     return;}
   if(S.hoverCap){S.hoverCap=null;flashOff();}
   if(v&&!matchMedia('(hover: none)').matches){tip.style.display='block';tip.style.left=Math.min(e.clientX,W-300)+'px';tip.style.top=Math.min(e.clientY,H-70)+'px';
@@ -2058,7 +2075,7 @@ canvas.addEventListener('touchend',e=>{
   const moved=Math.hypot(t.clientX-tapStart.x,t.clientY-tapStart.y), dt=Date.now()-tapStart.t; tapStart=null;
   if(moved>10||dt>500) return;
   const v=pick(t.clientX,t.clientY);
-  if(!v){const cap=captionAt(t.clientX,t.clientY);if(cap){e.preventDefault();toggleDomain(cap,false);}return;}
+  if(!v){const bd=badgeAt(t.clientX,t.clientY);if(bd){e.preventDefault();openDomain(bd.d,120);return;}const cap=captionAt(t.clientX,t.clientY);if(cap){e.preventDefault();toggleDomain(cap,false);}return;}
   e.preventDefault(); if(S.sel.size){S.sel.clear();selectionChanged();}
   if(v.super){openDomain(v.d);return;}
   focusNode(v.id);
@@ -2068,7 +2085,7 @@ canvas.addEventListener('click',e=>{
   if(swallowClick){swallowClick=false;return;}
   if(S.hoverCap){S.hoverCap=null;flashOff();} // a tap leaves no pointer behind, so the pointing label goes with the click
   const v=pick(e.clientX,e.clientY);
-  if(!v){const cap=captionAt(e.clientX,e.clientY);if(cap){toggleDomain(cap,false);flashOff();return;}const lk=linkAt(e.clientX,e.clientY);if(bundleOpens(lk)&&!S.sel.size)openBundle(lk);return;} // with a selection standing, that click only clears it
+  if(!v){const bd=badgeAt(e.clientX,e.clientY);if(bd){openDomain(bd.d,120);flashOff();return;}const cap=captionAt(e.clientX,e.clientY);if(cap){toggleDomain(cap,false);flashOff();return;}const lk=linkAt(e.clientX,e.clientY);if(bundleOpens(lk)&&!S.sel.size)openBundle(lk);return;} // with a selection standing, that click only clears it
   if(e.shiftKey&&!v.super){if(S.sel.has(v.id))S.sel.delete(v.id);else S.sel.add(v.id);selectionChanged();draw();return;}
   if(S.sel.size){S.sel.clear();selectionChanged();}
   if(v.super){openDomain(v.d,120);return;}
