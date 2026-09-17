@@ -482,7 +482,7 @@ body.rightHidden .edgetab.right{right:0}
   .trail,.trailpop{display:none!important}   /* the trail band swallowed drags meant for the graph; back and forward live in the sheet */
   .drawer #scopeSeg{display:none}            /* the cloud / nearby switch sits on the right edge instead */
   .zoombar{z-index:6}
-  .scoperail{bottom:calc(var(--sheet) + 96px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
+  .scoperail{bottom:calc(var(--sheet) + 60px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
   .brandglass{width:100vw;height:150px}
   /* once the graph is showing something, the header steps back so the canvas gets the screen */
   body.compact .brandglass{height:104px}
@@ -555,12 +555,12 @@ body.rightHidden .edgetab.right{right:0}
   body.rightHidden .edgetab.right svg{transform:rotate(-90deg)}
 
   /* bottom bar: trail above the zoom bar, both full width */
-  .zoombar{right:12px;left:auto;bottom:calc(var(--sheet) + 30px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
+  .zoombar{right:12px;left:auto;bottom:calc(var(--sheet) + 10px + env(safe-area-inset-bottom));   /* hugs the sheet below it */transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
   #toolSelect,#toolHand,#toolSelect + #toolHand + .sep{display:none}
   .trail{left:60px;right:60px;width:auto;bottom:calc(var(--sheet) + 66px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
   .trail .lbl{display:none}
   .trailpop{left:12px;right:12px;width:auto;bottom:calc(var(--sheet) + 96px + env(safe-area-inset-bottom))}
-  .bgpop,.shotpop{right:12px;left:12px;width:auto;z-index:7;bottom:calc(var(--sheet) + 58px + env(safe-area-inset-bottom))}
+  .bgpop,.shotpop{right:12px;left:12px;width:auto;z-index:7;bottom:calc(var(--sheet) + 52px + env(safe-area-inset-bottom))}
   .help{padding:0}
   .help-card{max-width:100%;max-height:100vh;border-radius:0;padding:20px 16px 24px}
   .help-card dl{grid-template-columns:1fr;gap:2px 0}
@@ -852,6 +852,7 @@ body.rightHidden .edgetab.right{right:0}
         <li>The mode switch fills in the text colour like every other setting, so amber on the screen now means one thing: where you are (focus, trail, matches, hint).</li>
         <li>On the collapsed overview the closed domains breathe softly: each glow swells and settles over five seconds with a soft halo, out of step with the others. Off under the gear, and always off with reduced motion.</li>
         <li>Help: the section about selecting several nuggets is named for what it is.</li>
+        <li>On a phone the zoom bar hugs the sheet below it instead of floating above a strip of air.</li>
         <li>Help gets this Releases tab.</li>
       </ul>
     </section>

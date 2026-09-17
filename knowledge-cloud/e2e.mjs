@@ -442,7 +442,7 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   }
   check('phone: tap on a nugget opens the detail sheet', await m.evaluate(() => !!S.focus && drawer.classList.contains('open')));
   check('phone: detail sheet takes at most 60% of the height', await m.evaluate(() => drawer.getBoundingClientRect().height <= innerHeight * 0.6 + 2));
-  check('phone: zoom bar sits above the sheet', await m.evaluate(() => document.querySelector('.zoombar').getBoundingClientRect().bottom <= drawer.getBoundingClientRect().top + 2));
+  check('phone: zoom bar hugs the sheet below it', await m.evaluate(() => { const gap = drawer.getBoundingClientRect().top - document.querySelector('.zoombar').getBoundingClientRect().bottom; return gap >= 4 && gap <= 16; }));
   await m.tap('#menuBtn'); await wait(m, 600);
   check('phone: opening the controls folds the detail sheet', await m.evaluate(() => document.body.classList.contains('sheetOpen') && document.body.classList.contains('leftHidden')));
   await m.tap('#menuBtn'); await wait(m, 400);
