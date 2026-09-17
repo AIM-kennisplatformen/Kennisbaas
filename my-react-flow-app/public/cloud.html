@@ -815,7 +815,7 @@ body.rightHidden .edgetab.right{right:0}
         <dt>Reading panel width</dt><dd>Drag the grip on the right edge of the panel, or the Details tab itself, to make it wider or narrower; double-click the grip to go back to the standard width. A tap on the tab still folds the panel. Not in the portrait phone layout; the width is remembered in this browser.</dd>
         <dt>Ping</dt><dd>On the overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, like a dot on a radar, all domains together. It stops as soon as a domain opens. Switch it off under the gear in the zoom bar; it never runs when your system asks for reduced motion.</dd>
         <dt>Fine-tuning</dt><dd>Node spacing, node size and ring spin sit under this heading in the control panel, closed until you need them. Node spacing pulls nuggets apart, ring spin only works in the Distance layout.</dd>
-        <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable; with a nugget open, everything it relates to is named first. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
+        <dt>Labels</dt><dd>A label prefers a spot that covers no nugget; only where there is none does it settle over one. Point at a label and it turns see-through for a moment, so you can see and click what is behind it. Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable; with a nugget open, everything it relates to is named first. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
         <dt>Locked controls</dt><dd>A control that does nothing in the current state is not clickable and carries a short note saying why.</dd>
         <dt>Numbers on the domain rows</dt><dd>At rest the totals. With a focus, the relations of that nugget per domain; with a selection, the selected per domain; with a search, the matches; with the type filter, problems or solutions. Amber number over the muted total; hover it for the meaning.</dd>
@@ -852,6 +852,12 @@ body.rightHidden .edgetab.right{right:0}
 
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
+    <section>
+      <h3>0.14 · in progress</h3>
+      <ul>
+        <li>Labels prefer a spot that covers no nugget at all, and only fall back to grazing one when there is no such spot. Point at a label and it turns see-through for a moment, so the nugget behind it shows and can be clicked; nothing moves.</li>
+      </ul>
+    </section>
     <section>
       <h3>0.13 · 17 September 2026 · turn and refit</h3>
       <ul>
@@ -1522,9 +1528,19 @@ function hubs(){
   for(const [d,list] of d3.group(vis,v=>v.d)){list.sort((a,b)=>(degree.get(b.id)||0)-(degree.get(a.id)||0));for(const v of list.slice(0,phone?1:2)) hubSet.add(v.id);}
   return hubSet;
 }
-let labelsDrawn=new Set(), focusLabelRect=null; // ids whose label found a spot in the last draw, and where the focus label went (world coords)
+let labelsDrawn=new Set(), focusLabelRect=null, labelRectsDrawn=[]; // ids whose label found a spot in the last draw, where the focus label went, and every label box (world coords)
+// A label under the pointer turns see-through in about 140 ms, so the nugget behind it shows and can be clicked; nothing moves.
+const LFADE={id:null,a:0,target:0,raf:0,t:0};
+const NODE_CORE=.8; // the part of a nugget a label prefers to keep off; where no clean spot exists the label still goes up, and the fade takes care of the rest
+function labelAt(px,py){const [x,y]=toWorld(px,py),m=3/transform.k;for(const r of labelRectsDrawn) if(x>=r.x-m&&x<=r.x+r.w+m&&y>=r.y-m&&y<=r.y+r.h+m) return r.id;return null;}
+function setLabelFade(id){if(id===LFADE.id&&(id?LFADE.target===1:LFADE.target===0))return;if(id){LFADE.id=id;LFADE.target=1;}else LFADE.target=0;
+  if(reduced){LFADE.a=LFADE.target;if(!LFADE.a)LFADE.id=null;draw();return;}
+  if(!LFADE.raf){LFADE.t=performance.now();LFADE.raf=requestAnimationFrame(labelFadeStep);}}
+function labelFadeStep(now){const dt=Math.min(40,now-LFADE.t);LFADE.t=now;const step=dt/140;
+  LFADE.a=LFADE.target>LFADE.a?Math.min(1,LFADE.a+step):Math.max(0,LFADE.a-step);draw();
+  if(LFADE.a===LFADE.target){LFADE.raf=0;if(!LFADE.a)LFADE.id=null;}else LFADE.raf=requestAnimationFrame(labelFadeStep);}
 function drawLabels(captionRects){
-  labelQueue.sort((a,b)=>b.pri-a.pri); labelsDrawn=new Set();
+  labelQueue.sort((a,b)=>b.pri-a.pri); labelsDrawn=new Set(); labelRectsDrawn=[];
   const placed=[...(captionRects||[])]; const k=transform.k; let focusDraw=null;
   // reserve the screen areas covered by the drawer and the control panel (in world coords)
   const toW=(sx,sy)=>[(sx-transform.x)/k,(sy-transform.y)/k];
@@ -1535,10 +1551,12 @@ function drawLabels(captionRects){
   const [wl,wt]=toW(0,0), [wr,wb]=toW(W,H), tall=(wb-wt)+8000/k;
   placed.push({x:wr,y:wt-4000/k,w:6000/k,h:tall},{x:wl-6000/k,y:wt-4000/k,w:6000/k,h:tall},
               {x:wl-6000/k,y:wt-4000/k,w:12000/k,h:4000/k+ (toW(0,topPad())[1]-wt)});
-  const nodeRects=labelQueue.map(({v,r,isF})=>{const rr=isF?r+16/k:r;return {x:v.sx-rr,y:v.sy-rr,w:rr*2,h:rr*2};});
-  placed.push(...nodeRects);
+  const focusId=S.focus; // every visible nugget is taken ground: a label goes beside a node, never over one (the focus gets extra room for its ring)
+  const cores=[]; // first choice: a spot that covers no nugget at all; second choice: the old rule, only labelled nuggets and other labels count
+  for(const v of vNodes){if(v.super)continue;const rr=v.id===focusId?radius(v)+16/k:radius(v)*NODE_CORE;(labelQueue.some(q=>q.v===v)?placed:cores).push({x:v.sx-rr,y:v.sy-rr,w:rr*2,h:rr*2});}
   for(const v of vNodes) if(v.super){const r=radius(v);placed.push({x:v.sx-r-40,y:v.sy-r,w:r*2+80,h:r*2+22});}
-  const hits=(x,y,w,h)=>placed.some(p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y);
+  const over=(list,x,y,w,h)=>list.some(p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y);
+  const hits=(x,y,w,h)=>over(placed,x,y,w,h), hitsStrict=(x,y,w,h)=>hits(x,y,w,h)||over(cores,x,y,w,h);
   for(const {v,r,pri,isF} of labelQueue){
     const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)); let t=trunc(v.ref.n,isPhone()?(isF?24:22):(isF?70:40)); // shorter labels on phones
     ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;
@@ -1551,7 +1569,8 @@ function drawLabels(captionRects){
     const tw=ctx.measureText(t).width+extra, th=isF?fs*1.9:fs*1.5;
     // right, left, below, above first; in the All setting keep looking in rings further out (with a leader line)
     const cands=[[v.sx+r+4,v.sy-th/2],[v.sx-r-4-tw,v.sy-th/2],[v.sx-tw/2,v.sy+r+3],[v.sx-tw/2,v.sy-r-3-th]];
-    let spot=null; for(const [x,y] of cands) if(!hits(x,y,tw,th)){spot=[x,y];break;}
+    let spot=null; for(const [x,y] of cands) if(!hitsStrict(x,y,tw,th)){spot=[x,y];break;}
+    if(!spot) for(const [x,y] of cands) if(!hits(x,y,tw,th)){spot=[x,y];break;} // no clean spot: take one that grazes a nugget rather than drop the name
     let far=false;
     if(!spot&&S.labels==='all'&&!isF){
       outer: for(const dist of [22,40,60,84,110]){
@@ -1568,7 +1587,7 @@ function drawLabels(captionRects){
       else spot=[clampX(cands[2][0]),cands[2][1]]; // no room beside it: below the node, never on top of it
     }
     if(!spot) continue;
-    const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id); if(isF) focusLabelRect={x,y,w:tw,h:th};
+    const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id); if(isF) focusLabelRect={x,y,w:tw,h:th}; else labelRectsDrawn.push({id:v.id,x,y,w:tw,h:th});
     if(far){ // leader from the node edge to the nearest point of the label box
       const lx=Math.max(x,Math.min(v.sx,x+tw)), ly=Math.max(y,Math.min(v.sy,y+th));
       const dx=lx-v.sx, dy=ly-v.sy, d=Math.hypot(dx,dy)||1;
@@ -1577,6 +1596,7 @@ function drawLabels(captionRects){
     }
     const paint=()=>{
       const c=colorOf[v.d], rad=3/k;
+      const fade=(!isF&&v.id===LFADE.id)?LFADE.a:0; ctx.globalAlpha=1-fade*.82;
       if(!far){ // the stem: a short line in the domain colour from the node edge to the box, so node and label read as one
         const lx=Math.max(x,Math.min(v.sx,x+tw)), ly=Math.max(y,Math.min(v.sy,y+th));
         const dx=lx-v.sx, dy=ly-v.sy, d=Math.hypot(dx,dy)||1;
@@ -1594,7 +1614,7 @@ function drawLabels(captionRects){
         ctx.fillStyle=pri>=200?T.labelStrong:T.labelText;ctx.fillText(t,x+5,y+th/2);
       }
     };
-    if(isF) focusDraw=paint; else paint();
+    if(isF) focusDraw=paint; else {paint();ctx.globalAlpha=1;}
   }
   if(focusDraw) focusDraw(); // the focused nugget's label always sits on top
   labelQueue=[];
@@ -1931,6 +1951,7 @@ canvas.addEventListener('mousemove',e=>{
   const v=pick(e.clientX,e.clientY);
   const id=v?v.id:null;
   setHover(id);
+  setLabelFade(matchMedia('(hover: none)').matches?null:labelAt(e.clientX,e.clientY));
   // a domain, open or closed, answers with the one small label; nuggets keep the fuller tip
   const cap=v?(v.super?v.d:null):captionAt(e.clientX,e.clientY);
   const lk=(!v&&!cap)?linkAt(e.clientX,e.clientY):null; // a line into a closed domain answers like a caption
@@ -1947,7 +1968,7 @@ canvas.addEventListener('mousemove',e=>{
     tip.innerHTML=`<div>${esc(v.ref.n)}</div><div class="m">${v.ref.t==='p'?'PROBLEM':'SOLUTION'} · ${degree.get(v.id)} relations${S.pinned.has(v.id)?' · pinned, double-click to release':''}</div>`;
   }else tip.style.display='none';
 });
-canvas.addEventListener('mouseleave',()=>{tip.style.display='none';setHover(null);if(S.hoverLink){S.hoverLink=null;flashOff();draw();}});
+canvas.addEventListener('mouseleave',()=>{tip.style.display='none';setHover(null);setLabelFade(null);if(S.hoverLink){S.hoverLink=null;flashOff();draw();}});
 let dragV=null, dragStart=null;
 // Marquee selection (select tool): drag on empty space
 let mq=null;
