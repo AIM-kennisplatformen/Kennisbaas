@@ -44,6 +44,7 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [x] Release 0.8 (17 september): nugget openen brengt al zijn relaties in beeld (dichterbij bij weinig, verder weg bij veel), Hubs benoemt eerst de relaties van de focus, lijnen naar een dicht domein in domeinkleur en klikbaar, pop-overs op telefoon en desktop netjes, Help-kruisje bereikbaar op telefoon
 - [x] Release 0.9 (17 september): focuslabel als dekkende pil met domeinstip, telefoonvellen op dvh zodat de zoombalk niet op het vel valt bij zichtbare browserbalken
 - [x] Release 0.10 (17 september): schone landscape-laag op de telefoon, vingersleep verloor de node (NaN-bug), getekende pijlen, refit op wat je bekijkt bij wegklikken van panelen, aanwijslabel weg na tik
+- [x] Release 0.11 (17 september): zijtabjes blijven in landscape aan hun paneel, ook bij slepen van de greep
 - [x] Telefoonbediening herzien: hamburger rechtsboven, vel met greep en titel, Cloud/Nearby op de rand, kop krimpt, trail weg (11 september)
 - [x] Drie aanraakbugs: pop-overs en het Views-menu sloten niet bij een tik ernaast, labels liepen van het scherm
 
