@@ -197,16 +197,9 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 :root{--drawer-w:420px}
 .drawer{position:fixed;top:186px;left:22px;bottom:70px;width:var(--drawer-w);max-width:calc(100vw - 44px);background:var(--panel);overflow:hidden;border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(12px);display:flex;flex-direction:column;transform:translateX(-110%);transition:transform .32s cubic-bezier(.2,.8,.2,1);z-index:4}
 .drawer.open{transform:none}
-.navbar{display:flex;align-items:center;gap:6px;padding:8px 44px 8px 12px;box-shadow:0 1px 0 transparent;transition:box-shadow .2s;position:sticky;top:0;z-index:1;background:var(--panel)} /* sticks under the heading once you scroll */
+.navbar{display:flex;align-items:center;gap:6px;padding:6px 12px 8px;box-shadow:0 1px 0 transparent;transition:box-shadow .2s;position:relative;z-index:1;flex:none} /* fixed under the heading; a hairline appears once the text scrolls under it */
 .drawer.scrolled .navbar{box-shadow:0 1px 0 var(--line)}   /* hairline once the text has started to scroll under the row */
-.navtitle{flex:1;min-width:0;display:flex;align-items:center;gap:7px;margin-left:4px;font-size:12px;color:var(--text);opacity:0;transition:opacity .2s;pointer-events:none}
-.navtitle i{width:7px;height:7px;border-radius:50%;flex:none;background:var(--c,var(--text-3))}
-.navtitle .d{flex:none;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.navtitle .d:empty,.navtitle.narrow .d{display:none}
-.navtitle .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
-.drawer.titled .navtitle{opacity:1}
-.drawer.titled .navbar .scope{flex:0 0 auto}
-.drawer.titled .navbar .scope button{padding:4px 7px}
+
 .navbar>button{background:transparent;border:1px solid var(--line);border-radius:6px;width:28px;height:26px;color:var(--text-2);font-size:13px}
 .navbar>button:disabled{opacity:.3;cursor:default}
 .navbar>button:not(:disabled):hover{border-color:var(--line-2);color:var(--text)}
@@ -218,11 +211,12 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .drawer.domview #scopeSeg{display:none}
 .depthrow .lbl{margin:0;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
 .depthrow .seg button{font-size:11px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.drawer header{padding:12px 44px 10px 18px;display:flex;flex-direction:column;gap:8px}
+.drawer header{padding:12px 44px 4px 18px;display:flex;flex-direction:column;gap:6px;flex:none}
 .drawer .kind{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
 .drawer .kind i{width:8px;height:8px;border-radius:50%;box-shadow:0 0 8px currentColor}
 .drawer .kind .type{padding:2px 7px;border-radius:4px;border:1px solid currentColor;letter-spacing:.08em}
-.doms{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+.doms{display:flex;flex-wrap:wrap;gap:5px;padding:12px 18px 0}
+.doms:empty{display:none}
 .doms .sum{width:100%;font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);margin-bottom:2px}
 .doms button{display:inline-flex;align-items:center;gap:5px;background:var(--ink);border:1px solid var(--line);border-radius:999px;padding:2px 8px 2px 6px;font-size:11px;color:var(--text-2)}
 .doms button i{width:7px;height:7px;border-radius:50%;background:var(--c)}
@@ -239,7 +233,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .rels .dom .n{font-family:var(--font-mono);color:var(--text-3);margin-left:auto}
 .rels .k{font-size:10.5px;color:var(--text-3);font-style:italic;flex:none}
 .rels button>span:last-child.k{margin-left:auto;font-style:normal;font-family:var(--font-mono)}
-.drawer h2{margin:0;font-family:var(--font-display);font-weight:700;font-size:16.5px;letter-spacing:-.005em;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}
+.drawer h2{margin:0;font-family:var(--font-display);font-weight:700;font-size:16.5px;letter-spacing:-.005em;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden} /* two lines at most; the full title is the tooltip */
 .drawer .close{position:absolute;top:12px;right:12px;z-index:3;background:var(--panel);border:1px solid var(--line);border-radius:6px;width:26px;height:26px;color:var(--text-2);display:grid;place-items:center}
 .drawer .close:hover{color:var(--text);border-color:var(--line-2)}
 .drawer .scroll{overflow-y:auto;overflow-x:hidden;min-height:0;display:flex;flex-direction:column;flex:1}
@@ -501,7 +495,7 @@ body.rightHidden .edgetab.right{right:0}
   body.compact .viewsbtn{padding:5px 9px}
   body.compact .viewsbtn .txt{display:none}
   body.compact .roles{flex-wrap:nowrap}
-  .drawer .navbar{padding:6px 12px}
+  .drawer .navbar{padding:4px 12px 6px}
   body.compact .fab.menu{top:8px;width:36px;height:36px}
   .brand{top:10px;left:12px;max-width:calc(100vw - 24px);gap:6px}
   .brand .mark{width:32px;height:32px}
@@ -536,10 +530,11 @@ body.rightHidden .edgetab.right{right:0}
   .drawer.open{transform:none}
   body.leftHidden .drawer.open{transform:translateY(calc(100% - 52px));opacity:1;pointer-events:auto}
   .peek{min-height:52px}
-  .drawer header .kind,.drawer header h2,.navtitle{display:none}   /* the peek bar already says domain and title */
+  .drawer header{display:none}   /* the peek bar is the heading on a phone */
+  .doms{padding:10px 14px 0}
   .drawer .grip{display:none}
   .drawer .close{top:13px;right:12px}   /* centred on the peek bar, which is the top row on a phone */
-  .drawer .navbar{padding:6px 12px}
+  .drawer .navbar{padding:4px 12px 6px}
   .drawer header{padding:8px 44px 10px 14px}
   .drawer .body{padding:12px 14px 16px}
   .drawer h2{font-size:15px}
@@ -607,11 +602,9 @@ body.rightHidden .edgetab.right{right:0}
   <button class="peek" id="peekBar" aria-expanded="true" aria-controls="drawer"><span class="grab" aria-hidden="true"></span><span class="txt"><span class="pd" id="peekDomain"></span><span class="t" id="peekTitle">Details</span></span><i class="chev" aria-hidden="true"></i></button>
   <button class="close" id="drawerClose" aria-label="Close detail">×</button>
   <div class="grip" id="drawerGrip" role="separator" aria-orientation="vertical" aria-label="Resize the reading panel" title="Drag to resize · double-click to reset"></div>
-  <div class="scroll" id="drawerScroll">
   <header>
     <div class="kind" id="dKind"></div>
     <h2 id="dTitle"></h2>
-    <div class="doms" id="dDoms" aria-label="Connected domains"></div>
   </header>
   <div class="navbar">
     <button id="navBack" title="Back (Alt+←)" aria-label="Back">←</button>
@@ -620,8 +613,9 @@ body.rightHidden .edgetab.right{right:0}
       <button data-scope="all" aria-pressed="true" title="Show the whole cloud">Cloud</button>
       <button data-scope="local" aria-pressed="false" title="Show only this nugget and its neighbours (L)">Neighbourhood</button>
     </div>
-    <span class="navtitle" id="navTitle" aria-hidden="true"><i></i><span class="d"></span><span class="t"></span></span>
   </div>
+  <div class="scroll" id="drawerScroll">
+    <div class="doms" id="dDoms" aria-label="Connected domains"></div>
   <div class="depthrow" id="depthRow" hidden>
     <span class="lbl">Neighbourhood depth</span>
     <div class="seg depth" id="depthSeg">
@@ -728,6 +722,7 @@ body.rightHidden .edgetab.right{right:0}
         <dt>Domains</dt><dd>Eight colours, one per domain. A collapsed domain is a large open hexagon with its nugget count. Cross-cutting sits in the middle because it connects the others; the rest sit on a ring, ordered so that domains sharing the most relations are neighbours.</dd>
         <dt>Nuggets</dt><dd>A filled hexagon is a solution, an open ring is a problem. Size grows with the number of relations.</dd>
         <dt>Lines</dt><dd>Relations. In the neighbourhood view they carry an arrowhead at the target and, on hover, the kind: <em>addresses</em>, <em>is addressed by</em>, <em>is related to</em>.</dd>
+        <dt>Reading panel</dt><dd>Top: the domain and the title, always in view. Under it the row with back, forward and the Cloud / Neighbourhood switch. Everything below that scrolls: connected-domain chips, the description, the wiki text and the relations.</dd>
         <dt>Rings around a nugget</dt><dd><b>Thin amber ring</b> that eases in: the nugget under your pointer. <b>Amber double ring</b> and glow: the nugget in focus. <b>Solid ring</b> in the text colour: part of your selection. <b>Dashed ring</b>: pinned after dragging. <b>Dotted amber ring</b>: the thing a hint is talking about.</dd>
         <dt>Line under the logo</dt><dd>How much of the cloud you see. Examples: <span class="ex">475 nuggets · 873 relations · 8 domains</span> nothing narrowed; <span class="ex">69 of 475 nuggets · 7 domains collapsed</span> one domain open; <span class="ex">16 of 475 nuggets · neighbourhood, 1 hop</span> one nugget with its relations.</dd>
       </dl>
@@ -834,11 +829,10 @@ body.rightHidden .edgetab.right{right:0}
       <h3>0.7 · in progress</h3>
       <ul>
         <li>The trail no longer shows a scrollbar under its chips; the round arrow buttons do the scrolling.</li>
-        <li>The compact line in the reading panel's button row now names the domain as well as the title once the heading has scrolled away.</li>
         <li>While you drag the grip, the Details tab stays glued to the panel edge instead of catching up afterwards.</li>
         <li>On a phone the bar at the bottom is the heading: the domain on top, the title underneath, or "Domain" and its name when only a domain is open; nothing is repeated below it. The close cross always sits on top.</li>
         <li>A house next to Views takes you back to the overview, the same as the DEMAND logo, for everyone who did not know the logo is a button.</li>
-        <li>The reading panel now opens with what it is, domain, type, title and chips, and puts the button row underneath; that row sticks to the top while you read, and carries the title once the heading has scrolled away.</li>
+        <li>The reading panel has one fixed order: who (domain and title, always in view), then what you can do (back, forward, Cloud/Neighbourhood), then the reading itself, which scrolls. On a phone the bar at the bottom is the who-block.</li>
       </ul>
     </section>
     <section>
@@ -855,7 +849,7 @@ body.rightHidden .edgetab.right{right:0}
         <li>Once you scroll in the reading panel a hairline appears under the button row, and the title, with its domain dot, moves into the empty middle of that row.</li>
         <li>Fixed: clicking a nugget no longer leaves it pinned; only a real drag pins.</li>
         <li>The mode switch fills in the text colour like every other setting, so amber on the screen now means one thing: where you are (focus, trail, matches, hint).</li>
-        <li>On the collapsed overview the closed domains breathe softly: each glow swells and settles over five seconds, out of step with the others. Off under the gear, and always off with reduced motion.</li>
+        <li>On the collapsed overview the closed domains breathe softly: each glow swells and settles over five seconds with a soft halo, out of step with the others. Off under the gear, and always off with reduced motion.</li>
         <li>Help gets this Releases tab.</li>
       </ul>
     </section>
@@ -1367,8 +1361,9 @@ function draw(){
     const r=radius(v), c=colorOf[v.d], e=emph(v), isF=v.id===S.focus, isH=v.id===S.hover;
     ctx.globalAlpha=e?1:.16;
     if(v.super){
-      const br=breathing?1+.16*Math.sin(breathPhase+(v.d.length%7)*.9):1;
-      ctx.shadowColor=c;ctx.shadowBlur=(isH?34:22)*br/Math.sqrt(transform.k);
+      const bw=breathing?(Math.sin(breathPhase+(v.d.length%7)*.9)+1)/2:0; // 0..1, staggered per domain
+      ctx.shadowColor=c;ctx.shadowBlur=((isH?34:22)+(breathing?18*bw:0))/Math.sqrt(transform.k);
+      if(breathing&&bw>.02){ctx.strokeStyle=hexA(c,.28*bw);ctx.lineWidth=(6+6*bw)/Math.sqrt(transform.k);ctx.lineJoin='round';hexagon(v.sx,v.sy,r+(3+5*bw)/Math.sqrt(transform.k));ctx.stroke();}
       ctx.fillStyle=hexA(c,T.superFill);hexagon(v.sx,v.sy,r);ctx.fill();
       ctx.shadowBlur=0;
       const sg=ctx.createRadialGradient(v.sx-r*.35,v.sy-r*.45,0,v.sx,v.sy,r*1.1);sg.addColorStop(0,'rgba(255,255,255,.30)');sg.addColorStop(.6,'rgba(255,255,255,.04)');sg.addColorStop(1,hexA(c,.10));
@@ -1635,15 +1630,7 @@ function syncChrome(){
   rail.hidden=!(phone&&S.focus);
   rail.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scope===S.scope)));
 }
-// the compact line in the button row: a domain dot and the title, shown only once the real title has scrolled away
-function setNavTitle(text,color,domain){const nt=document.getElementById('navTitle');nt.querySelector('.t').textContent=text||'';nt.querySelector('.d').textContent=domain||'';nt.style.setProperty('--c',color||'var(--text-3)');nt.title=domain?domain+' · '+text:text||'';}
-function updateNavScroll(){
-  const sc=document.getElementById('drawerScroll'), nav=drawer.querySelector('.navbar'), t=document.getElementById('dTitle');
-  drawer.classList.toggle('scrolled',sc.scrollTop>2);
-  const gone=drawer.classList.contains('open')&&sc.scrollTop>2&&t.getBoundingClientRect().bottom<nav.getBoundingClientRect().bottom+4;
-  drawer.classList.toggle('titled',gone);
-  const nt=document.getElementById('navTitle'); nt.classList.toggle('narrow',nt.offsetWidth<190);
-}
+function updateNavScroll(){drawer.classList.toggle('scrolled',document.getElementById('drawerScroll').scrollTop>2);}
 document.getElementById('drawerScroll').addEventListener('scroll',updateNavScroll,{passive:true});
 function syncPanels(){
   updateNavScroll();
@@ -1957,7 +1944,7 @@ function renderDomainSheet(name){
   let cross=0,total=0;const other=new Map();
   for(const n of nodes) for(const e of adj.get(n.id)){total++;const od=byId.get(e.o).d;if(od!==name){cross++;other.set(od,(other.get(od)||0)+1);}}
   document.getElementById('dKind').innerHTML=`<i style="color:${c};background:${c}"></i>Domain <span style="margin-left:auto">${nodes.length} nuggets</span>`;
-  document.getElementById('dTitle').textContent=name;setNavTitle(name,c,'');
+  document.getElementById('dTitle').textContent=name;
   const desc=document.getElementById('dDesc');desc.textContent=`${probs} problems and ${sols} solutions. Tap one to read it.`;desc.hidden=false;
   document.getElementById('dWiki').innerHTML='';
   document.getElementById('dDoms').innerHTML=`<span class="sum">${Math.round(cross/2)} relations reach other domains</span>`+
@@ -1977,7 +1964,7 @@ function renderDomainSheet(name){
 function renderDrawer(n){
   const c=colorOf[n.d];
   document.getElementById('dKind').innerHTML=`<i style="color:${c};background:${c}"></i>${esc(n.d)} <span class="type" style="color:${n.t==='p'?'var(--amber)':'var(--text-2)'}">${n.t==='p'?'Problem':'Solution'}</span>`;
-  const title=document.getElementById('dTitle');title.textContent=n.n;title.title='Id in the data set: '+n.id;setNavTitle(n.n,c,n.d);
+  const title=document.getElementById('dTitle');title.textContent=n.n;title.title='Id in the data set: '+n.id;
   const desc=document.getElementById('dDesc'); desc.textContent=n.desc||''; desc.hidden=!n.desc;
   document.getElementById('dWiki').innerHTML=n.w?md(n.w):'<p class="empty">No wiki text for this nugget yet.</p>';
   // connected domains: own domain first, then by number of relations
@@ -2009,7 +1996,7 @@ function renderSelection(){
   for(const l of LINKS){const a=S.sel.has(l.s),b=S.sel.has(l.t);if(a&&b)inside++;else if(a||b){const o=byId.get(a?l.t:l.s);outside.set(o.d,(outside.get(o.d)||0)+1);}}
   const outList=[...outside.entries()].sort((a,b)=>b[1]-a[1]);
   document.getElementById('dKind').innerHTML=`<span class="type" style="color:var(--amber)">Selection</span> <span style="margin-left:auto">${probs} problem${probs===1?'':'s'} · ${sols} solution${sols===1?'':'s'}</span>`;
-  document.getElementById('dTitle').textContent=`${nodes.length} nuggets selected`;setNavTitle(`${nodes.length} nuggets selected`,null,'');
+  document.getElementById('dTitle').textContent=`${nodes.length} nuggets selected`;
   document.getElementById('dDoms').innerHTML=`<span class="sum">${byDom.length} domain${byDom.length===1?'':'s'} · ${inside} relation${inside===1?'':'s'} among them</span>`+byDom.map(([d,c])=>`<button data-seldom="${esc(d)}" style="--c:${colorOf[d]}" aria-pressed="false" title="Keep only ${esc(d)} in the selection"><i></i>${esc(d)} <b>${c}</b></button>`).join('');
   const desc=document.getElementById('dDesc'); desc.hidden=true;
   document.getElementById('dWiki').innerHTML=outList.length?`<h3>Relations to nuggets outside the selection</h3><div class="doms">${outList.map(([d,c])=>`<span class="chip" style="--c:${colorOf[d]}"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${colorOf[d]};margin-right:5px"></i>${esc(d)} <b>${c}</b></span>`).join('')}</div>`:'<p class="empty">No relations to nuggets outside the selection.</p>';
