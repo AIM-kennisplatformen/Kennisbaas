@@ -598,6 +598,7 @@ body.rightHidden .edgetab.right{right:0}
   .drawer{top:50px;bottom:8px;left:12px;width:min(var(--drawer-w),46vw)}
   .panel{top:50px;right:12px;width:220px;max-height:calc(100dvh - 116px);padding:10px}
   .edgetab.left{left:calc(min(var(--drawer-w),46vw) + 12px)} /* the tabs follow the panels' real edges, also while the grip is dragged past the cap */
+  .viewsmenu{max-height:calc(100dvh - 140px);overflow-y:auto} /* ends above the zoom bar; the list scrolls */
   .edgetab.right{right:232px}
   .trail,.trailpop{display:none!important}
   .zoombar{bottom:10px;right:12px}
@@ -749,7 +750,7 @@ body.rightHidden .edgetab.right{right:0}
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
       <button role="tab" data-tab="about" aria-selected="false">About</button>
-      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.14</b></button>
+      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.15</b></button>
     </div>
 
     <div class="helppane" data-pane="basic">
@@ -864,7 +865,7 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
-      <h3>0.15 · in progress</h3>
+      <h3>0.15 · 17 September 2026 · one bar, one family</h3>
       <ul>
         <li>The label of the open nugget is the same box as every other label, filled, with a lighter shadow, instead of a big pill; it fades under the pointer like the rest.</li>
         <li>Every label opens with a small mark in the domain colour that says what it is: an open ring for a problem, a filled hexagon for a solution.</li>
@@ -877,14 +878,14 @@ body.rightHidden .edgetab.right{right:0}
         <li>Labels prefer a spot that covers no nugget at all, and only fall back to grazing one when there is no such spot. Point at a label and it turns see-through for a moment, so the nugget behind it shows and can be clicked; nothing moves.</li>
       </ul>
     </section>
+    <details>
+      <summary>Earlier releases · 0.1 to 0.13</summary>
     <section>
       <h3>0.13 · 17 September 2026 · turn and refit</h3>
       <ul>
         <li>Turning the phone refits what you are looking at: the open nugget with its relations, the selection, or the whole cloud. A window that changes width a lot does the same; the address bar sliding in and out does not.</li>
       </ul>
     </section>
-    <details>
-      <summary>Earlier releases · 0.1 to 0.12</summary>
     <section>
       <h3>0.12 · 17 September 2026 · a tab you can drag</h3>
       <ul>
