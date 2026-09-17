@@ -192,7 +192,8 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .results .m b{font-weight:500}
 
 /* detail drawer */
-.drawer{position:fixed;top:186px;left:22px;bottom:70px;width:380px;max-width:calc(100vw - 44px);background:var(--panel);overflow:hidden;border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(12px);display:flex;flex-direction:column;transform:translateX(-110%);transition:transform .32s cubic-bezier(.2,.8,.2,1);z-index:4}
+:root{--drawer-w:420px}
+.drawer{position:fixed;top:186px;left:22px;bottom:70px;width:var(--drawer-w);max-width:calc(100vw - 44px);background:var(--panel);overflow:hidden;border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(12px);display:flex;flex-direction:column;transform:translateX(-110%);transition:transform .32s cubic-bezier(.2,.8,.2,1);z-index:4}
 .drawer.open{transform:none}
 .navbar{display:flex;align-items:center;gap:6px;padding:10px 44px 0 12px}
 .navbar>button{background:transparent;border:1px solid var(--line);border-radius:6px;width:28px;height:26px;color:var(--text-2);font-size:13px}
@@ -234,7 +235,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .drawer .body{overflow:visible;padding:14px 18px 18px;display:flex;flex-direction:column;gap:18px;min-width:0}
 .drawer .body>*{min-width:0;overflow-wrap:anywhere}
 .drawer .desc{color:var(--text-2);margin:0}
-.wiki{font-size:13px;line-height:1.6;max-width:62ch;overflow-wrap:anywhere}
+.wiki{font-size:13px;line-height:1.65;max-width:70ch;overflow-wrap:anywhere}
 .wiki pre,.wiki code{white-space:pre-wrap;overflow-wrap:anywhere}
 .wiki h2,.wiki h3{font-family:var(--font-display);font-weight:700;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-2);margin:14px 0 6px}
 .wiki h2:first-child,.wiki h3:first-child{margin-top:0}
@@ -265,7 +266,14 @@ body.leftHidden .drawer.open{transform:translateX(calc(-100% - 32px));opacity:0;
 .edgetab{position:fixed;top:50%;z-index:6;width:22px;height:56px;margin-top:-28px;padding:0;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);color:var(--text-2);transition:left .38s cubic-bezier(.2,.8,.2,1),right .38s cubic-bezier(.2,.8,.2,1),color .2s,border-color .2s}
 .edgetab svg{width:12px;height:12px;transition:transform .3s}
 .edgetab:hover{color:var(--amber);border-color:var(--line-2)}
-.edgetab.left{left:402px;border-left:0;border-radius:0 8px 8px 0}
+.edgetab.left{left:calc(var(--drawer-w) + 22px);border-left:0;border-radius:0 8px 8px 0}
+/* resize handle on the right edge of the reading panel, desktop only */
+.drawer .grip{position:absolute;top:0;right:0;width:10px;height:100%;cursor:col-resize;z-index:2;touch-action:none}
+.drawer .grip::after{content:"";position:absolute;top:50%;right:3px;width:3px;height:36px;margin-top:-18px;border-radius:2px;background:var(--line-2);opacity:0;transition:opacity .15s}
+.drawer:hover .grip::after,.drawer .grip.active::after{opacity:1}
+.drawer .grip.active::after{background:var(--amber)}
+body.resizing{cursor:col-resize;user-select:none}
+body.resizing .drawer{transition:none}
 .edgetab.right{right:258px;border-right:0;border-radius:8px 0 0 8px}
 body.leftHidden .edgetab.left{left:0}
 body.rightHidden .edgetab.right{right:0}
@@ -291,7 +299,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 @media (prefers-reduced-motion:reduce){.panel,.drawer,.edgetab,.edgetab svg{transition:none}}
 
 /* trail */
-.trail{position:fixed;left:22px;bottom:16px;width:min(50vw,calc(100vw - 380px));display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-3);pointer-events:none;height:30px}
+.trail{position:fixed;left:22px;bottom:16px;width:min(50vw,calc(100vw - var(--drawer-w)));display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-3);pointer-events:none;height:30px}
 .trail .row{position:relative;display:flex;justify-content:flex-start;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;white-space:nowrap;pointer-events:auto;scrollbar-width:thin;padding:0 10px 2px 2px;scroll-padding-left:6px}
 .trail .scrollbtn{pointer-events:auto;flex:none;width:22px;height:22px;display:grid;place-items:center;background:var(--panel-2);border:1px solid var(--line);border-radius:50%;color:var(--text-2);padding:0}
 .trail .scrollbtn:hover{border-color:var(--line-2);color:var(--text)}
@@ -447,7 +455,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 
 
 @media (prefers-reduced-motion:reduce){.drawer{transition:none}}
-@media (max-width:900px) and (min-width:761px){.panel{width:200px}.drawer{width:min(380px,calc(100vw - 44px))}}
+@media (max-width:900px) and (min-width:761px){.panel{width:200px}.drawer{width:min(var(--drawer-w),calc(100vw - 44px))}}
 
 /* ---------- phones: panels become bottom sheets, everything else compacts ---------- */
 @media (max-width:760px){
@@ -484,7 +492,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   .roles .modelbl{display:none}
   .roles .modes button{padding:4px 9px;font-size:11.5px}
   .viewsbtn{padding:4px 9px;font-size:11.5px}
-  .viewsmenu{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:60vh;overflow-y:auto}
+  .viewsmenu{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:60vh;overflow-y:auto;z-index:12}
   .views{position:static}
   .roles .helpbtn{width:30px;height:30px}
   .brand{max-width:calc(100vw - 68px)}
@@ -504,6 +512,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   .drawer{top:auto;left:0;right:0;bottom:0;width:100vw;max-width:100vw;max-height:48vh;border-radius:14px 14px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
   .drawer.open{transform:none}
   body.leftHidden .drawer.open{transform:translateY(calc(100% - 44px));opacity:1;pointer-events:auto}
+  .drawer .grip{display:none}
   .drawer .close{top:7px;right:12px}   /* centred on the peek bar, which is the top row on a phone */
   .drawer .navbar{padding:10px 44px 0 12px}
   .drawer header{padding:8px 44px 10px 14px}
@@ -571,6 +580,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 <aside class="drawer" id="drawer" aria-live="polite">
   <button class="peek" id="peekBar" aria-expanded="true" aria-controls="drawer"><span class="grab" aria-hidden="true"></span><span class="t" id="peekTitle">Details</span><i class="chev" aria-hidden="true"></i></button>
   <button class="close" id="drawerClose" aria-label="Close detail">×</button>
+  <div class="grip" id="drawerGrip" role="separator" aria-orientation="vertical" aria-label="Resize the reading panel" title="Drag to resize · double-click to reset"></div>
   <div class="navbar">
     <button id="navBack" title="Back (Alt+←)" aria-label="Back">←</button>
     <button id="navFwd" title="Forward (Alt+→)" aria-label="Forward">→</button>
@@ -753,6 +763,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>7 · Layouts, labels and sliders</h3>
       <dl>
         <dt>Layouts</dt><dd><b>P ↔ S</b> (default): per domain, problems on an inner ring and the solutions that address them on an outer ring, with dashed guide rings; ring sizes grow with the number of nuggets. <b>Clusters</b>: physics, problems and solutions mix. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
+        <dt>Reading panel width</dt><dd>Drag the grip on the right edge of the panel to make it wider or narrower; double-click the grip to go back to the standard width. Desktop only; the width is remembered in this browser.</dd>
         <dt>Fine-tuning</dt><dd>Node spacing, node size and ring spin sit under this heading in the control panel, closed until you need them. Node spacing pulls nuggets apart, ring spin only works in the Distance layout.</dd>
         <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
@@ -794,7 +805,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>0.5 · 11 September 2026 · a phone you can hold</h3>
       <ul>
-        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain, its hexagon or its name, shows a small "click to open" or "click to close". Closing folds the nuggets back into the hexagon, the mirror of opening. The Views button sits level with the mode switch. In the reading panel only the button row stays put; title, chips and text scroll together, which gives a phone a good deal more room to read. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
+        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain, its hexagon or its name, shows a small "click to open" or "click to close". Closing folds the nuggets back into the hexagon, the mirror of opening. The Views button sits level with the mode switch. In the reading panel only the button row stays put; title, chips and text scroll together, which gives a phone a good deal more room to read. Nuggets and closed domains catch a little light from the top left and carry a fine rim; the count sits in the middle of the hexagon. On a phone the Views menu stays on screen. The reading panel is a little wider and has a grip on its right edge: drag to resize, double-click to reset; the width is remembered. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
         <li>Hamburger top right opens the controls; the round arrow buttons are gone.</li>
         <li>The bar at the bottom names what you are reading. Tap or swipe it to fold the panel away and give the graph the whole screen.</li>
         <li>Cloud / Nearby switch on the right edge, so the reading panel keeps its room.</li>
@@ -1197,11 +1208,18 @@ function sprite(kind,color,r,glow){
   const g=c.getContext('2d'); g.scale(scale,scale); g.translate(size/2,size/2);
   if(glow){g.shadowColor=color;g.shadowBlur=glow;}
   g.fillStyle=color; g.strokeStyle=color;
-  if(kind==='hex'){g.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;g.lineTo(rb*1.18*Math.cos(a),rb*1.18*Math.sin(a));}g.closePath();g.fill();}
-  else{ // ring (problem)
-    const rr=rb*1.25, lw=Math.max(1.6,rr*.34);
+  const sheen=(rad)=>{const gr=g.createRadialGradient(-rad*.35,-rad*.4,0,0,0,rad*1.15);gr.addColorStop(0,'rgba(255,255,255,.34)');gr.addColorStop(.55,'rgba(255,255,255,.06)');gr.addColorStop(1,'rgba(0,0,0,.10)');return gr;};
+  if(kind==='hex'){
+    const hr=rb*1.18, path=()=>{g.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;g.lineTo(hr*Math.cos(a),hr*Math.sin(a));}g.closePath();};
+    path();g.fill();g.shadowBlur=0;
+    path();g.fillStyle=sheen(hr);g.fill();                       // soft light from the top left
+    path();g.strokeStyle='rgba(0,0,0,.18)';g.lineWidth=Math.max(.6,hr*.07);g.lineJoin='round';g.stroke(); // fine rim
+  }
+  else{ // ring (problem): a touch thinner, with the same light on the band
+    const rr=rb*1.25, lw=Math.max(1.5,rr*.3);
     g.beginPath();g.arc(0,0,rr,0,7);g.lineWidth=lw;g.stroke();
     g.shadowBlur=0;g.fillStyle=T.ringFill;g.beginPath();g.arc(0,0,rr-lw/2,0,7);g.fill();
+    g.beginPath();g.arc(0,0,rr,0,7);g.strokeStyle=sheen(rr);g.lineWidth=lw;g.stroke();
   }
   spriteCache.set(key,c); return c;
 }
@@ -1283,10 +1301,11 @@ function draw(){
       ctx.shadowColor=c;ctx.shadowBlur=(isH?34:22)/Math.sqrt(transform.k);
       ctx.fillStyle=hexA(c,T.superFill);hexagon(v.sx,v.sy,r);ctx.fill();
       ctx.shadowBlur=0;
-      ctx.strokeStyle=c;ctx.lineWidth=1.6;ctx.lineJoin='round';hexagon(v.sx,v.sy,r);ctx.stroke();
-      ctx.strokeStyle=hexA(c,.35);ctx.lineWidth=.8;hexagon(v.sx,v.sy,r*.72);ctx.stroke();
-      ctx.fillStyle=c;ctx.beginPath();ctx.arc(v.sx,v.sy,3.2,0,7);ctx.fill();
-      ctx.fillStyle=T.labelStrong;ctx.font=`500 ${11}px "IBM Plex Mono",monospace`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(v.count,v.sx,v.sy-6);
+      const sg=ctx.createRadialGradient(v.sx-r*.35,v.sy-r*.45,0,v.sx,v.sy,r*1.1);sg.addColorStop(0,'rgba(255,255,255,.30)');sg.addColorStop(.6,'rgba(255,255,255,.04)');sg.addColorStop(1,hexA(c,.10));
+      ctx.fillStyle=sg;hexagon(v.sx,v.sy,r);ctx.fill();
+      ctx.strokeStyle=c;ctx.lineWidth=isH?1.8:1.4;ctx.lineJoin='round';hexagon(v.sx,v.sy,r);ctx.stroke();
+      ctx.strokeStyle=hexA(c,.22);ctx.lineWidth=.8;hexagon(v.sx,v.sy,r*.74);ctx.stroke();
+      ctx.fillStyle=T.labelStrong;ctx.font=`800 ${Math.max(11,r*.42)}px Montserrat,"IBM Plex Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v.count,v.sx,v.sy+1);
       if(hasFocus){ // badge: relations between the focus and this collapsed domain
         let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;
         if(n){const t=n+' ↔';ctx.font=`600 ${10.5}px "IBM Plex Sans",sans-serif`;const tw=ctx.measureText(t).width+10;const bx=v.sx+r*.55,by=v.sy-r-4;
@@ -1497,7 +1516,23 @@ function initBg(){let theme='system';try{const th=localStorage.getItem('kc-theme
 // ---------- collapsible panels ----------
 const PAN={left:false,right:false};
 const isPhone=()=>matchMedia('(max-width: 760px)').matches;
-function leftPad(){if(isPhone())return 16;return (drawer.classList.contains('open')&&!PAN.left)?420:20;}
+// ---------- reading panel width: one value, remembered, dragged from the grip ----------
+const DRAWER={w:420,min:320,def:420};
+function maxDrawerWidth(){const room=(typeof W==='number'&&W>0)?W-rightPad()-160:760;return Math.max(DRAWER.min,Math.min(760,room));}
+function setDrawerWidth(w,persist){
+  DRAWER.w=Math.round(Math.max(DRAWER.min,Math.min(maxDrawerWidth(),w)));
+  document.documentElement.style.setProperty('--drawer-w',DRAWER.w+'px');
+  if(persist){try{localStorage.setItem('kc-drawer-w',String(DRAWER.w));}catch(e){}}
+}
+try{const sv=+localStorage.getItem('kc-drawer-w');if(sv>=DRAWER.min)setDrawerWidth(sv,false);}catch(e){}
+{ const grip=document.getElementById('drawerGrip'); let x0=0,w0=0;
+  grip.addEventListener('pointerdown',e=>{if(isPhone())return;x0=e.clientX;w0=DRAWER.w;grip.setPointerCapture(e.pointerId);grip.classList.add('active');document.body.classList.add('resizing');e.preventDefault();});
+  grip.addEventListener('pointermove',e=>{if(!grip.classList.contains('active'))return;setDrawerWidth(w0+(e.clientX-x0),false);draw();});
+  const end=e=>{if(!grip.classList.contains('active'))return;grip.classList.remove('active');document.body.classList.remove('resizing');setDrawerWidth(DRAWER.w,true);syncTrailWidth();fitView();};
+  grip.addEventListener('pointerup',end);grip.addEventListener('pointercancel',end);
+  grip.addEventListener('dblclick',()=>{setDrawerWidth(DRAWER.def,true);syncTrailWidth();fitView();});
+}
+function leftPad(){if(isPhone())return 16;return (drawer.classList.contains('open')&&!PAN.left)?DRAWER.w+40:20;}
 function rightPad(){if(isPhone())return 16;return PAN.right?20:276;}
 function topPad(){return isPhone()?(document.body.classList.contains('compact')?112:150):100;}
 function bottomPad(){if(!isPhone())return 20;const open=drawer.classList.contains('open')&&!PAN.left;const sheet=open?Math.round(H*.48):(document.body.classList.contains('sheetOpen')?Math.round(H*.62):(drawer.classList.contains('open')?44:0));return sheet+(sheet>44?80:120);} // sheet plus the zoom bar above it
@@ -2106,7 +2141,11 @@ viewsMenu.innerHTML=`<span class="lbl">Whole community</span>
   <hr><span class="lbl">Domain home · problems ↔ solutions</span>`+
   DOMAINS.map(d=>`<button role="menuitem" data-view="dom:${esc(d.name)}" style="--c:${colorOf[d.name]}"><i></i><span>${esc(d.name)}</span><small>${d.count}</small></button>`).join('');
 let viewsTimer=null;
-function openViews(){clearTimeout(viewsTimer);viewsMenu.hidden=false;viewsBtn.setAttribute('aria-expanded','true');}
+function openViews(){clearTimeout(viewsTimer);viewsMenu.hidden=false;viewsBtn.setAttribute('aria-expanded','true');
+  if(isPhone()){ // pin the menu under the button row and keep every line reachable on screen
+    const r=document.querySelector('.roles').getBoundingClientRect();
+    viewsMenu.style.top=(r.bottom+8)+'px';viewsMenu.style.maxHeight=(H-r.bottom-8-16)+'px';}
+  else{viewsMenu.style.top='';viewsMenu.style.maxHeight='';}}
 function closeViews(){clearTimeout(viewsTimer);viewsMenu.hidden=true;viewsBtn.setAttribute('aria-expanded','false');}
 viewsWrap.addEventListener('mouseenter',()=>{clearTimeout(viewsTimer);viewsTimer=setTimeout(openViews,120);});
 viewsWrap.addEventListener('mouseleave',()=>{clearTimeout(viewsTimer);viewsTimer=setTimeout(closeViews,220);});

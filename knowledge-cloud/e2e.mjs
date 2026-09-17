@@ -252,6 +252,14 @@ await wait(page, 200);
 check('plain wheel pans', (await page.evaluate(() => transform.y)) !== undefined && (await page.evaluate(() => transform.x)) === tx0);
 
 // 10. panels, help, theme
+{ await page.evaluate(() => focusNode('DSDX_Disambig')); await wait(page, 700);
+  const g = await page.locator('#drawerGrip').boundingBox();
+  check('the reading panel opens at its new standard width', await page.evaluate(() => Math.round(drawer.getBoundingClientRect().width) === 420));
+  await page.mouse.move(g.x + 5, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(g.x + 125, g.y + g.height / 2, { steps: 6 }); await page.mouse.up(); await wait(page, 700);
+  check('dragging the grip widens the panel and the cloud keeps clear of it', await page.evaluate(() => Math.round(drawer.getBoundingClientRect().width) === 540 && leftPad() === 580 && localStorage.getItem('kc-drawer-w') === '540'));
+  await page.dblclick('#drawerGrip'); await wait(page, 700);
+  check('double-click on the grip resets the width', await page.evaluate(() => Math.round(drawer.getBoundingClientRect().width) === 420));
+}
 await page.evaluate(() => focusNode('DSDX_Disambig')); await wait(page, 500);
 await page.keyboard.press('['); await wait(page, 400);
 check('[ folds the detail panel', await page.evaluate(() => document.body.classList.contains('leftHidden')));
