@@ -277,7 +277,7 @@ body.leftHidden .drawer.open{transform:translateX(calc(-100% - 32px));opacity:0;
 .edgetab .lbl kbd{font-family:inherit;font-size:9px;border:1px solid var(--line-2);border-radius:3px;padding:0 3px;margin-left:3px;color:var(--text-3)}
 .edgetab.right .lbl{right:calc(100% + 8px);translate:6px 0}
 .edgetab.left .lbl{left:calc(100% + 8px);translate:-6px 0}
-.edgetab:hover .lbl,.edgetab:focus-visible .lbl,body.rightHidden .edgetab.right .lbl,body.leftHidden .edgetab.left .lbl{opacity:1;translate:0 0}
+.edgetab:hover .lbl,.edgetab:focus-visible .lbl,body.tabWords.rightHidden .edgetab.right .lbl,body.tabWords.leftHidden .edgetab.left .lbl{opacity:1;translate:0 0}
 .edgetab:hover{color:var(--amber);border-color:var(--line-2)}
 .edgetab.left{left:calc(var(--drawer-w) + 22px);border-left:0;border-radius:0 8px 8px 0}
 /* resize handle on the right edge of the reading panel, desktop only */
@@ -787,7 +787,7 @@ body.rightHidden .edgetab.right{right:0}
       <dl>
         <dt>Layouts</dt><dd><b>P ↔ S</b> (default): per domain, problems on an inner ring and the solutions that address them on an outer ring, with dashed guide rings; ring sizes grow with the number of nuggets. <b>Clusters</b>: physics, problems and solutions mix. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
         <dt>Reading panel width</dt><dd>Drag the grip on the right edge of the panel to make it wider or narrower; double-click the grip to go back to the standard width. Desktop only; the width is remembered in this browser.</dd>
-        <dt>Ping</dt><dd>On the overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, like a dot on a radar, staggered per domain. It stops as soon as a domain opens. Switch it off under the gear in the zoom bar; it never runs when your system asks for reduced motion.</dd>
+        <dt>Ping</dt><dd>On the overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, like a dot on a radar, all domains together. It stops as soon as a domain opens. Switch it off under the gear in the zoom bar; it never runs when your system asks for reduced motion.</dd>
         <dt>Fine-tuning</dt><dd>Node spacing, node size and ring spin sit under this heading in the control panel, closed until you need them. Node spacing pulls nuggets apart, ring spin only works in the Distance layout.</dd>
         <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
@@ -846,13 +846,15 @@ body.rightHidden .edgetab.right{right:0}
         <li>Closed domains catch a little light from the top left, nuggets keep a solid body with a fine rim, and the count sits in the middle of the hexagon.</li>
         <li>The Domains list says what a click does. The internal id left the top line of the reading panel; hover the title for it.</li>
         <li>Views sits level with the mode switch. On a phone the Views menu stays on screen and the close cross sits level with the bar.</li>
-        <li>The side tabs carry the sidebar symbol instead of a chevron, and a word slides out when you point at them; when a panel is folded away the word stays, so the edge says what is behind it.</li>
+        <li>The side tabs carry the sidebar symbol instead of a chevron, and a word slides out when you point at them; on the overview the word shows by itself while a panel is folded, until you have used a tab once.</li>
         <li>Once you scroll in the reading panel a hairline appears under the button row, and the title, with its domain dot, moves into the empty middle of that row.</li>
-        <li>Fixed: clicking a nugget no longer leaves it pinned; only a real drag pins.</li>
+        <li>Fixed: clicking a nugget no longer leaves it pinned; only a real drag pins. Ending a selection box on a domain caption no longer closes that domain.</li>
         <li>The mode switch fills in the text colour like every other setting, so amber on the screen now means one thing: where you are (focus, trail, matches, hint).</li>
-        <li>On the collapsed overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, one way, staggered per domain. Off under the gear, and always off with reduced motion.</li>
+        <li>On the collapsed overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, one way, all domains together. Off under the gear, and always off with reduced motion.</li>
         <li>Help: the section about selecting several nuggets is named for what it is.</li>
         <li>On a phone the zoom bar hugs the sheet below it instead of floating above a strip of air.</li>
+        <li>Nugget labels are rounded boxes with a fine border and a short stem in the domain colour, so node and name read as one; the text keeps its contrast.</li>
+        <li>The side-tab words no longer cover a nugget: they show by themselves only on the overview, and the fit leaves room for them.</li>
         <li>Help gets this Releases tab.</li>
       </ul>
     </section>
@@ -1366,10 +1368,10 @@ function draw(){
     if(v.super){
       ctx.shadowColor=c;ctx.shadowBlur=(isH?34:22)/Math.sqrt(transform.k);
       if(breathing){ // radar ping: a thin ring grows out of the hexagon and fades, one way, then rests until the next cycle
-        const ph=((breathPhase/(2*Math.PI))+(v.d.length%7)*.137)%1;
-        if(ph<.6){const q=ph/.6, out=1-Math.pow(1-q,2);
-          ctx.shadowBlur=0;ctx.strokeStyle=hexA(c,.34*(1-q));ctx.lineWidth=1.1/Math.sqrt(transform.k);ctx.lineJoin='round';
-          hexagon(v.sx,v.sy,r+2/Math.sqrt(transform.k)+r*.95*out);ctx.stroke();
+        const ph=(breathPhase/(2*Math.PI))%1; // all domains ping together
+        if(ph<.36){const q=ph/.36, out=1-Math.pow(1-q,2);
+          ctx.shadowBlur=0;ctx.strokeStyle=hexA(c,.26*Math.pow(1-q,2));ctx.lineWidth=1/Math.sqrt(transform.k);ctx.lineJoin='round';
+          hexagon(v.sx,v.sy,r+2/Math.sqrt(transform.k)+r*.7*out);ctx.stroke();
           ctx.shadowColor=c;ctx.shadowBlur=(isH?34:22)/Math.sqrt(transform.k);}}
       ctx.fillStyle=hexA(c,T.superFill);hexagon(v.sx,v.sy,r);ctx.fill();
       ctx.shadowBlur=0;
@@ -1455,7 +1457,7 @@ function drawLabels(captionRects){
   for(const {v,r,pri,isF} of labelQueue){
     const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)), t=trunc(v.ref.n,isPhone()?(isF?24:22):(isF?70:40)); // shorter labels on phones
     ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;
-    const tw=ctx.measureText(t).width+8, th=fs*1.5;
+    const tw=ctx.measureText(t).width+10, th=fs*1.5;
     // right, left, below, above first; in the All setting keep looking in rings further out (with a leader line)
     const cands=[[v.sx+r+4,v.sy-th/2],[v.sx-r-4-tw,v.sy-th/2],[v.sx-tw/2,v.sy+r+3],[v.sx-tw/2,v.sy-r-3-th]];
     let spot=null; for(const [x,y] of cands) if(!hits(x,y,tw,th)){spot=[x,y];break;}
@@ -1480,10 +1482,16 @@ function drawLabels(captionRects){
       ctx.beginPath();ctx.moveTo(v.sx+dx/d*(r+2),v.sy+dy/d*(r+2));ctx.lineTo(lx,ly);ctx.stroke();ctx.setLineDash([]);
     }
     const paint=()=>{
+      const c=colorOf[v.d], rad=3/k;
+      if(!far){ // the stem: a short line in the domain colour from the node edge to the box, so node and label read as one
+        const lx=Math.max(x,Math.min(v.sx,x+tw)), ly=Math.max(y,Math.min(v.sy,y+th));
+        const dx=lx-v.sx, dy=ly-v.sy, d=Math.hypot(dx,dy)||1;
+        if(d>r+1){ctx.strokeStyle=isF?T.accent:hexA(c,.75);ctx.lineWidth=1.4/k;ctx.beginPath();ctx.moveTo(v.sx+dx/d*r,v.sy+dy/d*r);ctx.lineTo(lx,ly);ctx.stroke();}
+      }
       ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';
-      ctx.fillStyle=isF?T.focusBg:T.labelBg;ctx.fillRect(x,y,tw,th);
-      if(isF){ctx.strokeStyle=T.accent;ctx.lineWidth=1/k;ctx.strokeRect(x,y,tw,th);}
-      ctx.fillStyle=isF?T.focusText:pri>=200?T.labelStrong:T.labelText;ctx.fillText(t,x+4,y+th/2);
+      ctx.fillStyle=isF?T.focusBg:T.labelBg;ctx.beginPath();ctx.roundRect(x,y,tw,th,rad);ctx.fill();
+      ctx.strokeStyle=isF?T.accent:hexA(c,.6);ctx.lineWidth=(isF?1.2:.9)/k;ctx.beginPath();ctx.roundRect(x,y,tw,th,rad);ctx.stroke();
+      ctx.fillStyle=isF?T.focusText:pri>=200?T.labelStrong:T.labelText;ctx.fillText(t,x+5,y+th/2);
     };
     if(isF) focusDraw=paint; else paint();
   }
@@ -1615,11 +1623,14 @@ try{const sv=+localStorage.getItem('kc-drawer-w');if(sv>=DRAWER.min)setDrawerWid
   grip.addEventListener('dblclick',()=>{setDrawerWidth(DRAWER.def,true);syncTrailWidth();fitView();});
 }
 function leftPad(){if(isPhone())return 16;return (drawer.classList.contains('open')&&!PAN.left)?DRAWER.w+40:20;}
-function rightPad(){if(isPhone())return 16;return PAN.right?20:276;}
+function rightPad(){if(isPhone())return 16;if(!PAN.right)return 276;return document.body.classList.contains('tabWords')?118:20;} // the Controls word sticks out over the canvas while it shows by itself
 function topPad(){return isPhone()?(document.body.classList.contains('compact')?112:150):100;}
 function bottomPad(){if(!isPhone())return 20;const open=drawer.classList.contains('open')&&!PAN.left;const sheet=open?Math.round(H*.48):(document.body.classList.contains('sheetOpen')?Math.round(H*.62):(drawer.classList.contains('open')?52:0));return sheet+(sheet>52?80:120);} // sheet plus the zoom bar above it
+let tabsSeen=false;try{tabsSeen=localStorage.getItem('kc-tabs')==='seen';}catch(e){}
 function syncChrome(){
   const phone=isPhone();
+  // the words on the side tabs stand out by themselves only on the overview, and only until someone has used a tab once
+  document.body.classList.toggle('tabWords',!phone&&!tabsSeen&&S.expanded.size===0&&!S.focus&&!S.sel.size);
   document.body.classList.toggle('compact',phone&&(S.expanded.size>0||!!S.focus||S.matches.size>0));
   const menu=document.getElementById('menuBtn');
   menu.setAttribute('aria-expanded',String(!PAN.right));
@@ -1655,6 +1666,7 @@ function syncPanels(){
   try{localStorage.setItem('kc-panels',JSON.stringify({right:PAN.right}));}catch(e){} // only the control panel is remembered; the detail panel always starts available
   draw();
 }
+function markTabsSeen(){if(tabsSeen)return;tabsSeen=true;try{localStorage.setItem('kc-tabs','seen');}catch(e){}}
 function togglePanel(side){PAN[side]=!PAN[side];
   if(isPhone()&&!PAN[side]){ if(side==='right') PAN.left=true; else PAN.right=true; } // phones: one sheet at a time
   syncPanels();setTimeout(fitView,400);} // refit once the panel has slid away or back
@@ -1676,8 +1688,8 @@ peekBar.onclick=()=>togglePanel('left');
     const fold=dy>0; if(fold!==PAN.left) togglePanel('left');},{passive:false});
 }
 document.getElementById('scopeRail').addEventListener('click',e=>{const b=e.target.closest('[data-scope]');if(b)setScope(b.dataset.scope);});
-document.getElementById('tabLeft').onclick=()=>togglePanel('left');
-document.getElementById('tabRight').onclick=()=>togglePanel('right');
+document.getElementById('tabLeft').onclick=()=>{if(PAN.left)markTabsSeen();togglePanel('left');};
+document.getElementById('tabRight').onclick=()=>{if(PAN.right)markTabsSeen();togglePanel('right');};
 try{const sv=JSON.parse(localStorage.getItem('kc-panels')||'null');if(sv){PAN.right=!!sv.right;}}catch(e){}
 if(isPhone()) PAN.right=true; // phones start with the control sheet closed
 // ---------- picture of this view ----------
@@ -1818,7 +1830,7 @@ addEventListener('mouseup',e=>{
     const x0=Math.min(mq.x0,mq.x1),x1=Math.max(mq.x0,mq.x1),y0=Math.min(mq.y0,mq.y1),y1=Math.max(mq.y0,mq.y1);
     if(!mq.add) S.sel.clear();
     for(const v of vNodes) if(!v.super&&v.x>=x0&&v.x<=x1&&v.y>=y0&&v.y<=y1) S.sel.add(v.id);
-    selectionChanged();
+    selectionChanged(); swallowClick=true; // the click that ends the box must not hit a caption or a hexagon
   }else if(!mq.add){ clearSelection(); } // a plain click on empty space deselects
   mq=null; S.marquee=null; draw();
 });
@@ -1871,7 +1883,9 @@ canvas.addEventListener('touchend',e=>{
   if(v.super){openDomain(v.d);return;}
   focusNode(v.id);
 },{passive:false});
+let swallowClick=false;
 canvas.addEventListener('click',e=>{
+  if(swallowClick){swallowClick=false;return;}
   const v=pick(e.clientX,e.clientY);
   if(!v){const cap=captionAt(e.clientX,e.clientY);if(cap){toggleDomain(cap,false);flashOff();}return;}
   if(e.shiftKey&&!v.super){if(S.sel.has(v.id))S.sel.delete(v.id);else S.sel.add(v.id);selectionChanged();draw();return;}

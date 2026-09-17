@@ -325,7 +325,10 @@ check('opening a nugget unfolds the detail panel', await page.evaluate(() => !do
 await page.keyboard.press(']'); await wait(page, 500);
 const kBefore = await page.evaluate(() => transform.k);
 check('] hides control panel', await page.evaluate(() => document.body.classList.contains('rightHidden')));
-check('with the controls away the tab keeps its word out', await page.evaluate(() => getComputedStyle(document.querySelector('#tabRight .lbl')).opacity === '1' && getComputedStyle(document.querySelector('#tabRight .pane')).opacity === '0'));
+check('with a nugget open the folded tab keeps its word in until you point at it', await page.evaluate(() => getComputedStyle(document.querySelector('#tabRight .lbl')).opacity === '0' && getComputedStyle(document.querySelector('#tabRight .pane')).opacity === '0'));
+await page.click('#tabRight'); await wait(page, 500);
+check('clicking a tab to bring a panel back counts as having used it', await page.evaluate(() => !document.body.classList.contains('rightHidden') && localStorage.getItem('kc-tabs') === 'seen'));
+await page.keyboard.press(']'); await wait(page, 500);
 await wait(page, 900);
 check('folding a panel refits the cloud', (await page.evaluate(() => transform.k)) !== kBefore);
 await page.keyboard.press(']'); await wait(page, 500);
@@ -397,6 +400,9 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   }));
   await f.goto(url); await wait(f, 2400);
   check('second visit: no hints at all', await f.evaluate(() => coach.hidden && COACH.off));
+  await f.keyboard.press(']'); await wait(f, 600);
+  check('fresh visitor: on the overview the Controls word shows by itself and the fit leaves room for it', await f.evaluate(() => getComputedStyle(document.querySelector('#tabRight .lbl')).opacity === '1' && rightPad() > 100));
+  await f.keyboard.press(']'); await wait(f, 600);
   await f.click('#helpBtn'); await wait(f, 300);
   await f.click('#tourBtn'); await wait(f, 2200);
   check('the 1-minute tour plays the hints again', await f.evaluate(() => !coach.hidden && /Click a domain/.test(coachText.textContent) && help.hidden));
