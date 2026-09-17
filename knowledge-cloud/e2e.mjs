@@ -390,6 +390,7 @@ check('full-screen button present', (await page.locator('#fullBtn').count()) ===
 await page.click('#fullBtn'); await wait(page, 300); await page.keyboard.press('f'); await wait(page, 300);
 await page.click('#helpBtn'); await wait(page, 300);
 check('help opens', (await page.getAttribute('#help', 'hidden')) === null);
+check('help credits carry GitHub and LinkedIn icons that open safely', await page.evaluate(() => { const a = [...document.querySelectorAll('.help-card .about a.ico')]; return a.length === 3 && a.every(x => x.querySelector('svg') && x.getAttribute('aria-label') && x.rel.includes('noopener') && x.target === '_blank') && a.some(x => /linkedin\.com/.test(x.href)) && a.filter(x => /github\.com/.test(x.href)).length === 2; }));
 check('help credits both makers', /Wouter Nordsiek/.test(await page.textContent('.help-card .about')) && /Robert Holwerda/.test(await page.textContent('.help-card .about')));
 await page.click('.helptabs [data-tab=advanced]'); await wait(page, 200);
 check('help Advanced tab shows the advanced pane', (await page.getAttribute('.helppane[data-pane=advanced]', 'hidden')) === null && (await page.getAttribute('.helppane[data-pane=basic]', 'hidden')) !== null);
