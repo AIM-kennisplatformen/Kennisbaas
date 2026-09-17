@@ -557,6 +557,11 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   await l.evaluate(() => openDomain('DataOps', 120)); await wait(l, 1500);
   await l.evaluate(() => { const n = NODES.filter(n => n.d === 'DataOps')[2]; focusNode(n.id); }); await wait(l, 1800);
   check('landscape: the reading panel takes at most half the width and clears the controls', await l.evaluate(() => { const d = drawer.getBoundingClientRect(), p = document.querySelector('.panel').getBoundingClientRect(); return d.width <= innerWidth * .46 + 2 && d.right < p.left && d.top >= 48 && d.bottom <= innerHeight; }));
+  const glued = () => l.evaluate(() => { const d = drawer.getBoundingClientRect(), p = document.querySelector('.panel').getBoundingClientRect(), tl = document.getElementById('tabLeft').getBoundingClientRect(), tr = document.getElementById('tabRight').getBoundingClientRect(); return Math.abs(tl.left - d.right) < 2 && Math.abs(tr.right - p.left) < 2; });
+  check('landscape: the side tabs sit on the edges of their panels', await glued());
+  await l.evaluate(() => setDrawerWidth(700, false)); await wait(l, 500);
+  check('landscape: the tabs stay glued when the reading panel is dragged past its cap', await glued());
+  await l.evaluate(() => setDrawerWidth(420, false)); await wait(l, 500);
   check('landscape: the open nugget sits in the free middle', await l.evaluate(() => { const f = vNodes.find(v => v.id === S.focus); const [x, y] = toScreen(f.x, f.y); return x > leftPad() && x < W - rightPad() && y > topPad() && y < H - 20; }));
   check('landscape: no page errors', lerrs.length === 0, lerrs.slice(0, 2).join(' | '));
   await l.screenshot({ path: '/private/tmp/claude-501/-Users-wouter-POC-Robert-react-flow/938d65c8-a7b5-41bb-86e9-69f9549fdb1a/scratchpad/shots/52-land-after.png' });

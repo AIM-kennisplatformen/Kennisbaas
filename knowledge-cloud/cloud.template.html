@@ -586,6 +586,8 @@ body.rightHidden .edgetab.right{right:0}
   .viewsbtn .txt{display:none}
   .drawer{top:50px;bottom:8px;left:12px;width:min(var(--drawer-w),46vw)}
   .panel{top:50px;right:12px;width:220px;max-height:calc(100dvh - 116px);padding:10px}
+  .edgetab.left{left:calc(min(var(--drawer-w),46vw) + 12px)} /* the tabs follow the panels' real edges, also while the grip is dragged past the cap */
+  .edgetab.right{right:232px}
   .trail,.trailpop{display:none!important}
   .zoombar{bottom:10px;right:12px}
 }
@@ -846,6 +848,12 @@ body.rightHidden .edgetab.right{right:0}
 
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
+    <section>
+      <h3>0.11 · in progress</h3>
+      <ul>
+        <li>In the landscape layout the side tabs stay glued to their panels, also while you drag the reading panel wider.</li>
+      </ul>
+    </section>
     <section>
       <h3>0.10 · 17 September 2026 · on its side</h3>
       <ul>
