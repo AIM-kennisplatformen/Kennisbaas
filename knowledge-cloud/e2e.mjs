@@ -41,8 +41,15 @@ check('logo returns to the overview', await page.evaluate(() => !S.focus && S.ex
 await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
 { const cap = await page.evaluate(() => { const r = captionRectsDrawn.find(r => r.d === 'DataOps'); const k = transform.k; return r ? [(r.x + r.w / 2) * k + transform.x, (r.y + r.h / 2) * k + transform.y] : null; });
   check('an open domain draws a clickable caption', !!cap);
-  if (cap) { await page.mouse.click(cap[0], cap[1]); await wait(page, 900); }
-  check('clicking the caption collapses the domain', await page.evaluate(() => !S.expanded.has('DataOps'))); }
+  if (cap) { await page.mouse.move(cap[0], cap[1]); await wait(page, 150); }
+  check('pointing at the caption says what a click does', await page.evaluate(() => !document.getElementById('flash').hidden && /click to/.test(document.getElementById('flash').textContent)));
+  if (cap) { await page.mouse.click(cap[0], cap[1]); await wait(page, 120); }
+  check('closing folds the nuggets towards the hexagon first', await page.evaluate(() => S.folding === 'DataOps' && S.expanded.has('DataOps')));
+  await wait(page, 900);
+  check('clicking the caption collapses the domain', await page.evaluate(() => !S.expanded.has('DataOps')));
+  check('the click answers with a small closed label', await page.evaluate(() => !document.getElementById('flash').hidden && /closed/.test(document.getElementById('flash').textContent)));
+  await wait(page, 1800);
+  check('the label is gone again after a moment', await page.evaluate(() => document.getElementById('flash').hidden)); }
 
 // 2. modes
 for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'bipartite']]) {

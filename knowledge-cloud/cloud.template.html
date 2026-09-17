@@ -372,6 +372,12 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .tip{position:fixed;pointer-events:none;overflow-wrap:anywhere;background:var(--panel);border:1px solid var(--line-2);border-radius:6px;padding:6px 9px;font-size:12px;max-width:280px;transform:translate(14px,14px);display:none;z-index:6}
 .tip .m{font-family:var(--font-mono);font-size:10px;color:var(--text-3);letter-spacing:.06em}
 
+/* one small word after a click on a domain name, gone again in a moment */
+.flash{position:fixed;z-index:8;pointer-events:none;transform:translate(-50%,-100%);background:var(--panel-2);border:1px solid var(--line-2);border-radius:6px;padding:3px 8px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.04em;color:var(--text);white-space:nowrap;box-shadow:var(--shadow);opacity:0;transition:opacity .18s}
+.flash.on{opacity:1}
+.flash[hidden]{display:none}
+.flash b{color:var(--amber);font-weight:500}
+@media (prefers-reduced-motion:reduce){.flash{transition:none}}
 /* quiet hints on a first visit: one sentence, next to the thing it talks about */
 .coach{position:fixed;z-index:8;width:max-content;max-width:250px;background:var(--panel-2);border:1px solid var(--amber);border-radius:10px;padding:9px 30px 10px 12px;font-size:12.5px;line-height:1.45;color:var(--text);box-shadow:var(--shadow);pointer-events:none;opacity:0;transition:opacity .3s}
 .coach.on{opacity:1}
@@ -785,7 +791,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>0.5 · 11 September 2026 · a phone you can hold</h3>
       <ul>
-        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
+        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain name shows a small "click to open" or "click to close"; the click answers with what happened. Closing folds the nuggets back into the hexagon. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
         <li>Hamburger top right opens the controls; the round arrow buttons are gone.</li>
         <li>The bar at the bottom names what you are reading. Tap or swipe it to fold the panel away and give the graph the whole screen.</li>
         <li>Cloud / Nearby switch on the right edge, so the reading panel keeps its room.</li>
@@ -846,6 +852,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   </div>
 </div>
 <div class="tip" id="tip"></div>
+<div class="flash" id="flash" role="status" aria-live="polite" hidden></div>
 <div class="coach" id="coach" role="status" aria-live="polite" hidden><i class="arrow"></i><span class="step" id="coachStep"></span><span id="coachText"></span><button class="x" id="coachX" title="Hide these hints" aria-label="Hide these hints">&times;</button></div>
 <div class="shotpop" id="shotpop" role="dialog" aria-label="Picture of this view" hidden>
   <span class="lbl">Picture of this view</span>
@@ -936,7 +943,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------- state ----------
 const S = {
   layout:'force', expanded:new Set(), hidden:new Set(), focus:null, hover:null,
-  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), anchorShift:new Map(), expandFrom:null, hintOn:null, domSheet:null, typeFilter:'both', domFilter:null, sel:new Set(), tool:'select', marquee:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
+  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), anchorShift:new Map(), expandFrom:null, hintOn:null, domSheet:null, folding:null, hoverCap:null, typeFilter:'both', domFilter:null, sel:new Set(), tool:'select', marquee:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
 };
 
 // ---------- canvas ----------
@@ -1421,6 +1428,14 @@ function drawDomainLabels(){
   }
   return rects;
 }
+let flashTimer=0;
+function flash(x,y,html){const f=document.getElementById('flash');f.innerHTML=html;f.hidden=false;
+  f.style.left=Math.max(60,Math.min(x,W-60))+'px';f.style.top=Math.max(30,y-10)+'px';
+  requestAnimationFrame(()=>f.classList.add('on'));clearTimeout(flashTimer);
+  flashTimer=setTimeout(()=>{f.classList.remove('on');setTimeout(()=>{f.hidden=true;},200);},1400);}
+function flashDomain(name,x,y,opened){const d=DOMAINS.find(d=>d.name===name);flash(x,y,opened?`<b>open</b> · ${d?d.count:''} nuggets`:'<b>closed</b>');}
+function flashHold(x,y,html){const f=document.getElementById('flash');clearTimeout(flashTimer);f.innerHTML=html;f.hidden=false;f.style.left=Math.max(60,Math.min(x,W-60))+'px';f.style.top=Math.max(30,y-10)+'px';f.classList.add('on');}
+function flashOff(){const f=document.getElementById('flash');clearTimeout(flashTimer);f.classList.remove('on');flashTimer=setTimeout(()=>{f.hidden=true;},180);}
 // the big caption of an open domain is a control: clicking it collapses that domain again
 function captionAt(px,py){const [x,y]=toWorld(px,py);for(const r of captionRectsDrawn) if(r.d&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h) return r.d;return null;}
 function superTouches(v){for(const e of adj.get(S.focus)) if(byId.get(e.o).d===v.d) return true;return false;}
@@ -1649,7 +1664,9 @@ canvas.addEventListener('mousemove',e=>{
   if(id!==S.hover){S.hover=id;draw();}
   const cap=v?null:captionAt(e.clientX,e.clientY);
   canvas.classList.toggle('pointer',!!v||!!cap);
-  if(!v&&cap){tip.style.display='block';tip.style.left=Math.min(e.clientX,W-300)+'px';tip.style.top=Math.min(e.clientY,H-70)+'px';tip.innerHTML=`<div>${esc(cap)}</div><div class="m">click to collapse</div>`;}
+  if(!v&&cap){tip.style.display='none';if(S.hoverCap!==cap){S.hoverCap=cap;flashHold(e.clientX,e.clientY-14,'click to <b>close</b>');}}
+  else if(S.hoverCap){S.hoverCap=null;flashOff();}
+  if(false){}
   else if(v){tip.style.display='block';tip.style.left=Math.min(e.clientX,W-300)+'px';tip.style.top=Math.min(e.clientY,H-70)+'px';
     tip.innerHTML=v.super?`<div>${esc(v.n)}</div><div class="m">${v.count} nuggets · click to expand${(()=>{if(!S.focus)return '';let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;return n?`<br>${n} relation${n===1?'':'s'} with ${esc(trunc(byId.get(S.focus).n,40))}`:'';})()}</div>`
       :`<div>${esc(v.ref.n)}</div><div class="m">${v.ref.t==='p'?'PROBLEM':'SOLUTION'} · ${degree.get(v.id)} relations${S.pinned.has(v.id)?' · pinned, double-click to release':''}</div>`;
@@ -1710,14 +1727,14 @@ canvas.addEventListener('touchend',e=>{
   const moved=Math.hypot(t.clientX-tapStart.x,t.clientY-tapStart.y), dt=Date.now()-tapStart.t; tapStart=null;
   if(moved>10||dt>500) return;
   const v=pick(t.clientX,t.clientY);
-  if(!v){const cap=captionAt(t.clientX,t.clientY);if(cap){e.preventDefault();toggleDomain(cap,false);}return;}
+  if(!v){const cap=captionAt(t.clientX,t.clientY);if(cap){e.preventDefault();toggleDomain(cap,false);flashDomain(cap,t.clientX,t.clientY,false);}return;}
   e.preventDefault(); if(S.sel.size){S.sel.clear();selectionChanged();}
   if(v.super){openDomain(v.d);return;}
   focusNode(v.id);
 },{passive:false});
 canvas.addEventListener('click',e=>{
   const v=pick(e.clientX,e.clientY);
-  if(!v){const cap=captionAt(e.clientX,e.clientY);if(cap)toggleDomain(cap,false);return;}
+  if(!v){const cap=captionAt(e.clientX,e.clientY);if(cap){toggleDomain(cap,false);flashDomain(cap,e.clientX,e.clientY,false);}return;}
   if(e.shiftKey&&!v.super){if(S.sel.has(v.id))S.sel.delete(v.id);else S.sel.add(v.id);selectionChanged();draw();return;}
   if(S.sel.size){S.sel.clear();selectionChanged();}
   if(v.super){openDomain(v.d,120);return;}
@@ -1914,10 +1931,24 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 // ---------- domains ----------
 function toggleDomain(name,expand){
   if(expand===undefined) expand=!S.expanded.has(name);
-  if(expand){const h=vNodes.find(v=>v.super&&v.d===name);if(h)S.expandFrom={d:name,x:h.x,y:h.y};S.expanded.add(name);} else {S.expanded.delete(name); if(S.focus&&byId.get(S.focus).d===name) clearFocus();}
+  if(expand){const h=vNodes.find(v=>v.super&&v.d===name);if(h)S.expandFrom={d:name,x:h.x,y:h.y};S.expanded.add(name);}
+  else {
+    // fold the nuggets back into the spot where the hexagon will stand, then rebuild
+    const list=vNodes.filter(v=>v.d===name&&!v.super), a=domainAnchor.get(name);
+    if(list.length&&a&&!reduced&&S.scope!=='local'){
+      S.folding=name; sim.stop();
+      const from=list.map(v=>({v,x:v.x,y:v.y})), t0=performance.now(), dur=320, ease=x=>x*x*(3-2*x);
+      const step=()=>{const k=Math.min(1,(performance.now()-t0)/dur), e=ease(k);
+        for(const f of from){f.v.x=f.v.fx=f.x+(a.x-f.x)*e;f.v.y=f.v.fy=f.y+(a.y-f.y)*e;}
+        draw(); if(k<1) requestAnimationFrame(step); else finishCollapse(name);};
+      step(); return;
+    }
+    finishCollapse(name); return;
+  }
   build(); renderLegend();
   if(expand) coachAfterDomain(name);
 }
+function finishCollapse(name){S.folding=null;S.expanded.delete(name);if(S.focus&&byId.get(S.focus).d===name)clearFocus();build();renderLegend();}
 // What the number on a domain row means depends on what you are doing: selection, focus, search, type filter, or nothing.
 function domainContext(){
   if(S.sel.size){const m=new Map();for(const id of S.sel){const d=byId.get(id).d;m.set(d,(m.get(d)||0)+1);}return {m,what:'selected'};}
@@ -1934,13 +1965,15 @@ function renderLegend(){
     const numTitle=cx?`${c} ${cx.what} · ${d.count} nuggets in total`:`${d.count} nuggets`;
     return `<div class="row ${hid?'off':open?'on':''}" data-d="${esc(d.name)}">
       <button class="chev" data-toggle="${esc(d.name)}" title="${open?'Collapse':'Expand'} ${esc(d.name)}" aria-expanded="${open}" ${hid?'disabled':''}><svg viewBox="0 0 10 10"><path d="M3 1.5 6.5 5 3 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button class="name" data-toggle="${esc(d.name)}" title="${hid?'Hidden':open?'Click to collapse':'Click to expand'}" ${hid?'disabled':''}><i style="color:${colorOf[d.name]};background:${colorOf[d.name]}"></i><span>${esc(d.name)}</span></button>
+      <button class="name" data-toggle="${esc(d.name)}" data-hint="${hid?'hidden':open?'click to <b>close</b>':'click to <b>open</b>'}" ${hid?'disabled':''}><i style="color:${colorOf[d.name]};background:${colorOf[d.name]}"></i><span>${esc(d.name)}</span></button>
       <span class="n" title="${numTitle}">${num}</span>
       <button class="eye" data-eye="${esc(d.name)}" title="${hid?'Show':'Hide'} ${esc(d.name)} · Alt+click: only this domain" aria-pressed="${hid}"><svg viewBox="0 0 16 16"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path class="slash" d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
     </div>`;}).join('')+(S.hidden.size?`<button class="showall" id="showAll">Show all ${S.hidden.size} hidden</button>`:'');
   syncControls();
 }
 function toggleHidden(n){if(S.hidden.has(n))S.hidden.delete(n);else{S.hidden.add(n);if(S.focus&&byId.get(S.focus).d===n)clearFocus();}build();renderLegend();updateStatus();}
+document.getElementById('legend').addEventListener('mouseover',e=>{const b=e.target.closest('[data-hint]');if(!b||b.disabled||isPhone())return;const r=b.getBoundingClientRect();flashHold(r.left+r.width/2,r.top-2,b.dataset.hint);});
+document.getElementById('legend').addEventListener('mouseout',e=>{if(e.target.closest('[data-hint]'))flashOff();});
 document.getElementById('legend').addEventListener('click',e=>{
   const eye=e.target.closest('[data-eye]');
   if(eye){
@@ -1958,7 +1991,9 @@ document.getElementById('legend').addEventListener('click',e=>{
   if(e.shiftKey){toggleHidden(t.dataset.toggle);return;}
   const nm=t.dataset.toggle;
   // on a phone, opening a domain from the list behaves like tapping its hexagon: fit it and show its nuggets
-  if(isPhone()&&!S.expanded.has(nm)) openDomain(nm); else toggleDomain(nm);
+  const opening=!S.expanded.has(nm);
+  if(isPhone()&&opening) openDomain(nm); else toggleDomain(nm);
+  const rr=t.getBoundingClientRect();flashDomain(nm,rr.left+rr.width/2,rr.top,opening);
 });
 function unpin(ids){for(const id of ids){S.pinned.delete(id);const v=vNodes.find(x=>x.id===id);if(v&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}}sim.alpha(.2).restart();syncPins();draw();}
 function syncPins(){const b=document.getElementById('unpinAll');b.hidden=S.pinned.size===0;b.textContent=`Release ${S.pinned.size} pinned nugget${S.pinned.size===1?'':'s'}`;}
