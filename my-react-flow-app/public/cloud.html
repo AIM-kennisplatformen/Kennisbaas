@@ -388,8 +388,10 @@ body.rightHidden .edgetab.right{right:0}
 .releases li{margin:0 0 5px}
 .releases li::marker{color:var(--amber)}
 .help-card .about .who{color:var(--text);font-weight:600}
-.help-card .about a.who{text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
-.help-card .about a.who:hover{color:var(--amber)}
+.help-card .about .ico{display:inline-grid;place-items:center;width:20px;height:20px;margin:0 0 0 2px;border-radius:6px;color:var(--text-2);vertical-align:middle;position:relative;top:-1px;border:1px solid transparent}
+.helppane[data-pane=about] section.about{border-top:0;margin-top:4px;padding-top:0}
+.help-card .about .ico svg{width:14px;height:14px}
+.help-card .about .ico:hover,.help-card .about .ico:focus-visible{color:var(--amber);border-color:var(--line)}
 .help-card .about p{max-width:none}
 .help-card .fine{margin:22px 0 0;font-size:11px;color:var(--text-3)}
 @media (max-width:640px){.help-card dl,.help-card dl.keys{grid-template-columns:1fr}}
@@ -735,7 +737,8 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helptabs" role="tablist">
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
-      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.13</b></button>
+      <button role="tab" data-tab="about" aria-selected="false">About</button>
+      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.14</b></button>
     </div>
 
     <div class="helppane" data-pane="basic">
@@ -812,7 +815,7 @@ body.rightHidden .edgetab.right{right:0}
         <dt>Reading panel width</dt><dd>Drag the grip on the right edge of the panel, or the Details tab itself, to make it wider or narrower; double-click the grip to go back to the standard width. A tap on the tab still folds the panel. Not in the portrait phone layout; the width is remembered in this browser.</dd>
         <dt>Ping</dt><dd>On the overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, like a dot on a radar, all domains together. It stops as soon as a domain opens. Switch it off under the gear in the zoom bar; it never runs when your system asks for reduced motion.</dd>
         <dt>Fine-tuning</dt><dd>Node spacing, node size and ring spin sit under this heading in the control panel, closed until you need them. Node spacing pulls nuggets apart, ring spin only works in the Distance layout.</dd>
-        <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable; with a nugget open, everything it relates to is named first. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
+        <dt>Labels</dt><dd>A label prefers a spot that covers no nugget; only where there is none does it settle over one. Point at a label and it turns see-through for a moment, so you can see and click what is behind it. Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable; with a nugget open, everything it relates to is named first. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
         <dt>Locked controls</dt><dd>A control that does nothing in the current state is not clickable and carries a short note saying why.</dd>
         <dt>Numbers on the domain rows</dt><dd>At rest the totals. With a focus, the relations of that nugget per domain; with a selection, the selected per domain; with a search, the matches; with the type filter, problems or solutions. Amber number over the muted total; hover it for the meaning.</dd>
@@ -850,11 +853,19 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
+      <h3>0.14 · 17 September 2026 · labels that step aside</h3>
+      <ul>
+        <li>Labels prefer a spot that covers no nugget at all, and only fall back to grazing one when there is no such spot. Point at a label and it turns see-through for a moment, so the nugget behind it shows and can be clicked; nothing moves.</li>
+      </ul>
+    </section>
+    <section>
       <h3>0.13 · 17 September 2026 · turn and refit</h3>
       <ul>
         <li>Turning the phone refits what you are looking at: the open nugget with its relations, the selection, or the whole cloud. A window that changes width a lot does the same; the address bar sliding in and out does not.</li>
       </ul>
     </section>
+    <details>
+      <summary>Earlier releases · 0.1 to 0.12</summary>
     <section>
       <h3>0.12 · 17 September 2026 · a tab you can drag</h3>
       <ul>
@@ -862,8 +873,6 @@ body.rightHidden .edgetab.right{right:0}
         <li>The Details tab can be dragged to resize the reading panel, which a finger can do on a tablet or a phone on its side; a tap on it still folds the panel. Letting go of the grip or the tab refits what you are looking at.</li>
       </ul>
     </section>
-    <details>
-      <summary>Earlier releases · 0.1 to 0.11</summary>
     <section>
       <h3>0.11 · 17 September 2026 · glued tabs</h3>
       <ul>
@@ -982,11 +991,14 @@ body.rightHidden .edgetab.right{right:0}
     </section>
     </details>
     </div>
+    <div class="helppane" data-pane="about" hidden>
     <section class="about">
       <h3>About</h3>
-      <p>Made by <a class="who" href="https://github.com/WouterNordsiek" target="_blank" rel="noopener noreferrer">Wouter Nordsiek</a> and <a class="who" href="https://github.com/rbrtrbrt" target="_blank" rel="noopener noreferrer">Robert Holwerda</a>, HAN Knowledge Platform Team, for the DEMAND community. Research, design and code were built together with AI (Claude), reviewed and directed by the makers.</p>
+      <p>Made by <span class="who">Wouter Nordsiek</span> <a class="ico" href="https://github.com/WouterNordsiek" target="_blank" rel="noopener noreferrer" aria-label="Wouter Nordsiek on GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><a class="ico" href="https://www.linkedin.com/in/wouter-nordsiek" target="_blank" rel="noopener noreferrer" aria-label="Wouter Nordsiek on LinkedIn" title="LinkedIn"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M13.6 1H2.4C1.6 1 1 1.6 1 2.4v11.2c0 .8.6 1.4 1.4 1.4h11.2c.8 0 1.4-.6 1.4-1.4V2.4c0-.8-.6-1.4-1.4-1.4zM5.2 12.8H3.1V6.2h2.1v6.6zM4.1 5.3a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4zm8.7 7.5h-2.1V9.6c0-.8 0-1.8-1.1-1.8s-1.2.8-1.2 1.7v3.3H6.3V6.2h2v.9c.3-.5 1-1.1 2-1.1 2.1 0 2.5 1.4 2.5 3.2v3.6z"/></svg></a> and <span class="who">Robert Holwerda</span> <a class="ico" href="https://github.com/rbrtrbrt" target="_blank" rel="noopener noreferrer" aria-label="Robert Holwerda on GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>, HAN Knowledge Platform Team, for the DEMAND community. Research, design and code were built together with AI.</p>
+      <p>DEMAND is the community for handling data safely, responsibly and efficiently: <a class="who" href="https://demand.nl" target="_blank" rel="noopener noreferrer">demand.nl</a>. This cloud shows the problems and solutions its members have gathered.</p>
       <p class="fine">Prototype, read-only. Data: DEMAND seed set, 7 September 2026. Built as an exploration view that can live next to the existing graph and wiki editor.</p>
     </section>
+    </div>
   </div>
 </div>
 <div class="tip" id="tip"></div>
@@ -1516,9 +1528,19 @@ function hubs(){
   for(const [d,list] of d3.group(vis,v=>v.d)){list.sort((a,b)=>(degree.get(b.id)||0)-(degree.get(a.id)||0));for(const v of list.slice(0,phone?1:2)) hubSet.add(v.id);}
   return hubSet;
 }
-let labelsDrawn=new Set(), focusLabelRect=null; // ids whose label found a spot in the last draw, and where the focus label went (world coords)
+let labelsDrawn=new Set(), focusLabelRect=null, labelRectsDrawn=[]; // ids whose label found a spot in the last draw, where the focus label went, and every label box (world coords)
+// A label under the pointer turns see-through in about 140 ms, so the nugget behind it shows and can be clicked; nothing moves.
+const LFADE={id:null,a:0,target:0,raf:0,t:0};
+const NODE_CORE=.8; // the part of a nugget a label prefers to keep off; where no clean spot exists the label still goes up, and the fade takes care of the rest
+function labelAt(px,py){const [x,y]=toWorld(px,py),m=3/transform.k;for(const r of labelRectsDrawn) if(x>=r.x-m&&x<=r.x+r.w+m&&y>=r.y-m&&y<=r.y+r.h+m) return r.id;return null;}
+function setLabelFade(id){if(id===LFADE.id&&(id?LFADE.target===1:LFADE.target===0))return;if(id){LFADE.id=id;LFADE.target=1;}else LFADE.target=0;
+  if(reduced){LFADE.a=LFADE.target;if(!LFADE.a)LFADE.id=null;draw();return;}
+  if(!LFADE.raf){LFADE.t=performance.now();LFADE.raf=requestAnimationFrame(labelFadeStep);}}
+function labelFadeStep(now){const dt=Math.min(40,now-LFADE.t);LFADE.t=now;const step=dt/140;
+  LFADE.a=LFADE.target>LFADE.a?Math.min(1,LFADE.a+step):Math.max(0,LFADE.a-step);draw();
+  if(LFADE.a===LFADE.target){LFADE.raf=0;if(!LFADE.a)LFADE.id=null;}else LFADE.raf=requestAnimationFrame(labelFadeStep);}
 function drawLabels(captionRects){
-  labelQueue.sort((a,b)=>b.pri-a.pri); labelsDrawn=new Set();
+  labelQueue.sort((a,b)=>b.pri-a.pri); labelsDrawn=new Set(); labelRectsDrawn=[];
   const placed=[...(captionRects||[])]; const k=transform.k; let focusDraw=null;
   // reserve the screen areas covered by the drawer and the control panel (in world coords)
   const toW=(sx,sy)=>[(sx-transform.x)/k,(sy-transform.y)/k];
@@ -1529,10 +1551,12 @@ function drawLabels(captionRects){
   const [wl,wt]=toW(0,0), [wr,wb]=toW(W,H), tall=(wb-wt)+8000/k;
   placed.push({x:wr,y:wt-4000/k,w:6000/k,h:tall},{x:wl-6000/k,y:wt-4000/k,w:6000/k,h:tall},
               {x:wl-6000/k,y:wt-4000/k,w:12000/k,h:4000/k+ (toW(0,topPad())[1]-wt)});
-  const nodeRects=labelQueue.map(({v,r,isF})=>{const rr=isF?r+16/k:r;return {x:v.sx-rr,y:v.sy-rr,w:rr*2,h:rr*2};});
-  placed.push(...nodeRects);
+  const focusId=S.focus; // every visible nugget is taken ground: a label goes beside a node, never over one (the focus gets extra room for its ring)
+  const cores=[]; // first choice: a spot that covers no nugget at all; second choice: the old rule, only labelled nuggets and other labels count
+  for(const v of vNodes){if(v.super)continue;const rr=v.id===focusId?radius(v)+16/k:radius(v)*NODE_CORE;(labelQueue.some(q=>q.v===v)?placed:cores).push({x:v.sx-rr,y:v.sy-rr,w:rr*2,h:rr*2});}
   for(const v of vNodes) if(v.super){const r=radius(v);placed.push({x:v.sx-r-40,y:v.sy-r,w:r*2+80,h:r*2+22});}
-  const hits=(x,y,w,h)=>placed.some(p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y);
+  const over=(list,x,y,w,h)=>list.some(p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y);
+  const hits=(x,y,w,h)=>over(placed,x,y,w,h), hitsStrict=(x,y,w,h)=>hits(x,y,w,h)||over(cores,x,y,w,h);
   for(const {v,r,pri,isF} of labelQueue){
     const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)); let t=trunc(v.ref.n,isPhone()?(isF?24:22):(isF?70:40)); // shorter labels on phones
     ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;
@@ -1545,7 +1569,8 @@ function drawLabels(captionRects){
     const tw=ctx.measureText(t).width+extra, th=isF?fs*1.9:fs*1.5;
     // right, left, below, above first; in the All setting keep looking in rings further out (with a leader line)
     const cands=[[v.sx+r+4,v.sy-th/2],[v.sx-r-4-tw,v.sy-th/2],[v.sx-tw/2,v.sy+r+3],[v.sx-tw/2,v.sy-r-3-th]];
-    let spot=null; for(const [x,y] of cands) if(!hits(x,y,tw,th)){spot=[x,y];break;}
+    let spot=null; for(const [x,y] of cands) if(!hitsStrict(x,y,tw,th)){spot=[x,y];break;}
+    if(!spot) for(const [x,y] of cands) if(!hits(x,y,tw,th)){spot=[x,y];break;} // no clean spot: take one that grazes a nugget rather than drop the name
     let far=false;
     if(!spot&&S.labels==='all'&&!isF){
       outer: for(const dist of [22,40,60,84,110]){
@@ -1562,7 +1587,7 @@ function drawLabels(captionRects){
       else spot=[clampX(cands[2][0]),cands[2][1]]; // no room beside it: below the node, never on top of it
     }
     if(!spot) continue;
-    const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id); if(isF) focusLabelRect={x,y,w:tw,h:th};
+    const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id); if(isF) focusLabelRect={x,y,w:tw,h:th}; else labelRectsDrawn.push({id:v.id,x,y,w:tw,h:th});
     if(far){ // leader from the node edge to the nearest point of the label box
       const lx=Math.max(x,Math.min(v.sx,x+tw)), ly=Math.max(y,Math.min(v.sy,y+th));
       const dx=lx-v.sx, dy=ly-v.sy, d=Math.hypot(dx,dy)||1;
@@ -1571,6 +1596,7 @@ function drawLabels(captionRects){
     }
     const paint=()=>{
       const c=colorOf[v.d], rad=3/k;
+      const fade=(!isF&&v.id===LFADE.id)?LFADE.a:0; ctx.globalAlpha=1-fade*.82;
       if(!far){ // the stem: a short line in the domain colour from the node edge to the box, so node and label read as one
         const lx=Math.max(x,Math.min(v.sx,x+tw)), ly=Math.max(y,Math.min(v.sy,y+th));
         const dx=lx-v.sx, dy=ly-v.sy, d=Math.hypot(dx,dy)||1;
@@ -1588,7 +1614,7 @@ function drawLabels(captionRects){
         ctx.fillStyle=pri>=200?T.labelStrong:T.labelText;ctx.fillText(t,x+5,y+th/2);
       }
     };
-    if(isF) focusDraw=paint; else paint();
+    if(isF) focusDraw=paint; else {paint();ctx.globalAlpha=1;}
   }
   if(focusDraw) focusDraw(); // the focused nugget's label always sits on top
   labelQueue=[];
@@ -1925,6 +1951,7 @@ canvas.addEventListener('mousemove',e=>{
   const v=pick(e.clientX,e.clientY);
   const id=v?v.id:null;
   setHover(id);
+  setLabelFade(matchMedia('(hover: none)').matches?null:labelAt(e.clientX,e.clientY));
   // a domain, open or closed, answers with the one small label; nuggets keep the fuller tip
   const cap=v?(v.super?v.d:null):captionAt(e.clientX,e.clientY);
   const lk=(!v&&!cap)?linkAt(e.clientX,e.clientY):null; // a line into a closed domain answers like a caption
@@ -1941,7 +1968,7 @@ canvas.addEventListener('mousemove',e=>{
     tip.innerHTML=`<div>${esc(v.ref.n)}</div><div class="m">${v.ref.t==='p'?'PROBLEM':'SOLUTION'} · ${degree.get(v.id)} relations${S.pinned.has(v.id)?' · pinned, double-click to release':''}</div>`;
   }else tip.style.display='none';
 });
-canvas.addEventListener('mouseleave',()=>{tip.style.display='none';setHover(null);if(S.hoverLink){S.hoverLink=null;flashOff();draw();}});
+canvas.addEventListener('mouseleave',()=>{tip.style.display='none';setHover(null);setLabelFade(null);if(S.hoverLink){S.hoverLink=null;flashOff();draw();}});
 let dragV=null, dragStart=null;
 // Marquee selection (select tool): drag on empty space
 let mq=null;
