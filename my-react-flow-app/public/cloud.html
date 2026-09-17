@@ -200,7 +200,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .navbar{display:flex;align-items:center;gap:6px;padding:6px 12px 8px;box-shadow:0 1px 0 transparent;transition:box-shadow .2s;position:relative;z-index:1;flex:none} /* fixed under the heading; a hairline appears once the text scrolls under it */
 .drawer.scrolled .navbar{box-shadow:0 1px 0 var(--line)}   /* hairline once the text has started to scroll under the row */
 
-.navbar>button{background:transparent;border:1px solid var(--line);border-radius:6px;width:28px;height:26px;color:var(--text-2);font-size:13px}
+.navbar>button{background:transparent;border:1px solid var(--line);border-radius:6px;width:28px;height:26px;color:var(--text-2);display:inline-grid;place-items:center;padding:0} /* the arrows are drawn, so both look the same on every phone font */
 .navbar>button:disabled{opacity:.3;cursor:default}
 .navbar>button:not(:disabled):hover{border-color:var(--line-2);color:var(--text)}
 .navbar .seg button{padding:4px 8px;font-size:11.5px}
@@ -540,6 +540,7 @@ body.rightHidden .edgetab.right{right:0}
   .drawer header{padding:8px 44px 10px 14px}
   .drawer .body{padding:12px 14px 16px}
   .drawer h2{font-size:15px}
+  .navbar>button{width:36px;height:32px}
   .navbar .scope button{font-size:11px}
 
   /* edge tabs become floating round buttons */
@@ -571,6 +572,22 @@ body.rightHidden .edgetab.right{right:0}
   .preview{padding:8px}
   .preview-card{padding:10px}
   .tip{display:none!important}
+}
+/* Landscape on a phone, or any short window: the header goes, one compact row of controls stays, the panels take the height there is */
+@media (max-height:520px) and (min-width:761px){
+  .brandglass{display:none}
+  .brand{top:6px;left:12px;gap:0}
+  .brand .brandrow,.brand small#brandmeta,.brand .rolehint{display:none}
+  .roles{margin-top:0;gap:4px;flex-wrap:nowrap}
+  .roles .modelbl{display:none}
+  .roles .modes{padding:2px 2px 2px 6px}
+  .roles .modes button{padding:3px 9px;font-size:11.5px}
+  .viewsbtn{padding:4px 9px;font-size:11.5px}
+  .viewsbtn .txt{display:none}
+  .drawer{top:50px;bottom:8px;left:12px;width:min(var(--drawer-w),46vw)}
+  .panel{top:50px;right:12px;width:220px;max-height:calc(100dvh - 116px);padding:10px}
+  .trail,.trailpop{display:none!important}
+  .zoombar{bottom:10px;right:12px}
 }
 </style>
 
@@ -610,8 +627,8 @@ body.rightHidden .edgetab.right{right:0}
     <h2 id="dTitle"></h2>
   </header>
   <div class="navbar">
-    <button id="navBack" title="Back (Alt+←)" aria-label="Back">←</button>
-    <button id="navFwd" title="Forward (Alt+→)" aria-label="Forward">→</button>
+    <button id="navBack" title="Back (Alt+←)" aria-label="Back"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13 8H3.5M7.5 4 3.5 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="navFwd" title="Forward (Alt+→)" aria-label="Forward"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h9.5M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="seg scope" id="scopeSeg">
       <button data-scope="all" aria-pressed="true" title="Show the whole cloud">Cloud</button>
       <button data-scope="local" aria-pressed="false" title="Show only this nugget and its neighbours (L)">Neighbourhood</button>
@@ -829,6 +846,15 @@ body.rightHidden .edgetab.right{right:0}
 
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
+    <section>
+      <h3>0.10 · in progress</h3>
+      <ul>
+        <li>On a phone the "click to open" label no longer stays behind after you tap a domain. The back and forward arrows are drawn instead of typed, so they are the same size on every phone, and a little bigger to tap.</li>
+        <li>A phone on its side gets a clean layout: no logo or header, one compact row with the mode switch, home, Views and help, the reading panel on the left at most half the width, the controls on the right, and no trail. The same layout serves any short window.</li>
+        <li>Fixed: dragging a nugget with a finger made it vanish until the next reload; it now moves and pins like a mouse drag.</li>
+        <li>Folding a panel away or back now refits what you are looking at: the open nugget with its relations, or the selection, instead of always the whole cloud.</li>
+      </ul>
+    </section>
     <section>
       <h3>0.9 · 17 September 2026 · a clearer focus</h3>
       <ul>
@@ -1659,6 +1685,7 @@ function initBg(){let theme='system';try{const th=localStorage.getItem('kc-theme
 // ---------- collapsible panels ----------
 const PAN={left:false,right:false};
 const isPhone=()=>matchMedia('(max-width: 760px)').matches;
+const isLandscape=()=>matchMedia('(max-height: 520px) and (min-width: 761px)').matches; // a phone on its side: the clean layout
 // ---------- reading panel width: one value, remembered, dragged from the grip ----------
 const DRAWER={w:420,min:320,def:420};
 function maxDrawerWidth(){const room=(typeof W==='number'&&W>0)?W-rightPad()-160:760;return Math.max(DRAWER.min,Math.min(760,room));}
@@ -1675,9 +1702,9 @@ try{const sv=+localStorage.getItem('kc-drawer-w');if(sv>=DRAWER.min)setDrawerWid
   grip.addEventListener('pointerup',end);grip.addEventListener('pointercancel',end);
   grip.addEventListener('dblclick',()=>{setDrawerWidth(DRAWER.def,true);syncTrailWidth();fitView();});
 }
-function leftPad(){if(isPhone())return 16;return (drawer.classList.contains('open')&&!PAN.left)?DRAWER.w+40:20;}
-function rightPad(){if(isPhone())return 16;if(!PAN.right)return 276;return document.body.classList.contains('tabWords')?118:20;} // the Controls word sticks out over the canvas while it shows by itself
-function topPad(){return isPhone()?(document.body.classList.contains('compact')?112:150):100;}
+function leftPad(){if(isPhone())return 16;return (drawer.classList.contains('open')&&!PAN.left)?(isLandscape()?Math.min(DRAWER.w,W*.46)+24:DRAWER.w+40):20;}
+function rightPad(){if(isPhone())return 16;if(!PAN.right)return isLandscape()?248:276;return document.body.classList.contains('tabWords')?118:20;} // the Controls word sticks out over the canvas while it shows by itself
+function topPad(){if(isLandscape())return 56;return isPhone()?(document.body.classList.contains('compact')?112:150):100;}
 function bottomPad(){if(!isPhone())return 20;const open=drawer.classList.contains('open')&&!PAN.left;const sheet=open?Math.round(H*.48):(document.body.classList.contains('sheetOpen')?Math.round(H*.62):(drawer.classList.contains('open')?52:0));return sheet+(sheet>52?80:120);} // sheet plus the zoom bar above it
 let tabsSeen=false;try{tabsSeen=localStorage.getItem('kc-tabs')==='seen';}catch(e){}
 function syncChrome(){
@@ -1722,7 +1749,11 @@ function syncPanels(){
 function markTabsSeen(){if(tabsSeen)return;tabsSeen=true;try{localStorage.setItem('kc-tabs','seen');}catch(e){}}
 function togglePanel(side){PAN[side]=!PAN[side];
   if(isPhone()&&!PAN[side]){ if(side==='right') PAN.left=true; else PAN.right=true; } // phones: one sheet at a time
-  syncPanels();setTimeout(fitView,400);} // refit once the panel has slid away or back
+  syncPanels();setTimeout(refit,400);} // refit once the panel has slid away or back
+function refit(){ // what you are looking at: the focus with its relations, else the selection, else the whole cloud
+  if(S.scope!=='local'&&S.focus) return fitFocus();
+  if(S.sel.size){const l=vNodes.filter(v=>S.sel.has(v.id));if(l.length) return fitNodes(l);}
+  fitView();}
 const tuneBox=document.getElementById('tuneBox');
 try{if(localStorage.getItem('kc-tune')==='open')tuneBox.open=true;}catch(e){}
 tuneBox.addEventListener('toggle',()=>{try{localStorage.setItem('kc-tune',tuneBox.open?'open':'shut');}catch(e){}});
@@ -1909,7 +1940,8 @@ d3.select(canvas).call(d3.drag().container(canvas).subject(e=>spaceDown?null:pic
     const group=S.sel.has(dragV.id)?vNodes.filter(v=>S.sel.has(v.id)):[dragV];
     dragStart={group,pos:group.map(v=>[v.x,v.y]),x:dragV.x,y:dragV.y,wasPinned:group.map(v=>S.pinned.has(v.id))};
     for(const v of group){v.fx=v.x;v.fy=v.y;} canvas.classList.add('grabbing');})
-  .on('drag',e=>{if(!dragV)return;const [x,y]=toWorld(e.sourceEvent.clientX,e.sourceEvent.clientY);const dx=x-dragStart.x,dy=y-dragStart.y;
+    // d3.pointer reads a touch as well as a mouse; a TouchEvent has no clientX of its own, and undefined made the nugget vanish
+  .on('drag',e=>{if(!dragV)return;const src=e.sourceEvent,pt=(src.touches&&src.touches[0])||(src.changedTouches&&src.changedTouches[0])||src;const [px,py]=d3.pointer(pt,canvas),[x,y]=toWorld(px,py);const dx=x-dragStart.x,dy=y-dragStart.y;
     dragStart.group.forEach((v,i)=>{v.fx=dragStart.pos[i][0]+dx;v.fy=dragStart.pos[i][1]+dy;});})
   .on('end',e=>{if(!dragV)return;sim.alphaTarget(0);
     const dx=dragV.fx-dragStart.x, dy=dragV.fy-dragStart.y, moved=new Set();
@@ -1942,6 +1974,7 @@ canvas.addEventListener('touchend',e=>{
 let swallowClick=false;
 canvas.addEventListener('click',e=>{
   if(swallowClick){swallowClick=false;return;}
+  if(S.hoverCap){S.hoverCap=null;flashOff();} // a tap leaves no pointer behind, so the pointing label goes with the click
   const v=pick(e.clientX,e.clientY);
   if(!v){const cap=captionAt(e.clientX,e.clientY);if(cap){toggleDomain(cap,false);flashOff();return;}const lk=linkAt(e.clientX,e.clientY);if(bundleOpens(lk)&&!S.sel.size)openBundle(lk);return;} // with a selection standing, that click only clears it
   if(e.shiftKey&&!v.super){if(S.sel.has(v.id))S.sel.delete(v.id);else S.sel.add(v.id);selectionChanged();draw();return;}

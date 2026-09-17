@@ -363,6 +363,10 @@ await page.keyboard.press(']'); await wait(page, 500);
 await wait(page, 900);
 check('folding a panel refits the cloud', (await page.evaluate(() => transform.k)) !== kBefore);
 await page.keyboard.press(']'); await wait(page, 500);
+await page.evaluate(() => { const v = vNodes.find(v => !v.super); focusNode(v.id); }); await wait(page, 1500);
+await page.keyboard.press(']'); await wait(page, 1300);
+check('folding a panel with a nugget open refits the nugget and its relations', await page.evaluate(() => { const f = vNodes.find(v => v.id === S.focus); const [x, y] = toScreen(f.x, f.y); return !!f && x > leftPad() && x < W - rightPad() && y > topPad() && y < H - bottomPad() && transform.k >= FIT_MIN; }));
+await page.keyboard.press(']'); await wait(page, 500); await page.evaluate(() => clearFocus()); await wait(page, 300);
 await page.click('#shotBtn'); await wait(page, 200);
 check('picture dialog opens', (await page.getAttribute('#shotpop', 'hidden')) === null);
 const pic = await page.evaluate(async () => { const b = await shot('blob'); return b ? b.size : 0; });
@@ -393,7 +397,7 @@ await page.click('.helptabs [data-tab=releases]'); await wait(page, 200);
 await page.evaluate(() => { bgpop.hidden = false; }); await wait(page, 100);
 check('the gear pop-over has a solid ground', await page.evaluate(() => { const c = getComputedStyle(bgpop).backgroundColor; const m = c.match(/rgba?\(([^)]+)\)/); return !!m && (m[1].split(',').length < 4 || parseFloat(m[1].split(',')[3]) >= .99); }));
 await page.evaluate(() => { bgpop.hidden = true; });
-check('help Releases tab lists the newest release first', await page.evaluate(() => { const p = document.querySelector('.helppane[data-pane=releases]'); const h = [...p.querySelectorAll('h3')].map(x => x.textContent); const open = [...p.querySelectorAll(':scope > section h3')].length, pill = document.querySelector('.helptabs .pill b').textContent; return p.hidden === false && h.length >= 4 && /^0\.\d/.test(h[0]) && parseFloat(h[0]) > parseFloat(h[1]) && open <= 3 && h.some(x => x.startsWith(pill)); }));
+check('help Releases tab lists the newest release first', await page.evaluate(() => { const p = document.querySelector('.helppane[data-pane=releases]'); const h = [...p.querySelectorAll('h3')].map(x => x.textContent); const open = [...p.querySelectorAll(':scope > section h3')].length, pill = document.querySelector('.helptabs .pill b').textContent; return p.hidden === false && h.length >= 4 && /^0\.\d/.test(h[0]) && ((a, b) => { const A = a.split(' ')[0].split('.').map(Number), B = b.split(' ')[0].split('.').map(Number); return A[0] > B[0] || (A[0] === B[0] && A[1] > B[1]); })(h[0], h[1]) && open <= 3 && h.some(x => x.startsWith(pill)); }));
 await page.click('.helptabs [data-tab=basic]');
 await page.keyboard.press('Escape'); await wait(page, 200);
 check('help closes with Esc', (await page.getAttribute('#help', 'hidden')) !== null);
@@ -460,6 +464,8 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   const hx = await m.evaluate(() => { const v = vNodes.find(x => x.super && x.d === 'Data Governance'); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
   await m.touchscreen.tap(hx[0], hx[1]); await wait(m, 1800);
   check('phone: tap on a domain expands it', await m.evaluate(() => S.expanded.has('Data Governance')));
+  check('phone: the pointing label does not stay behind after the tap', await m.evaluate(() => document.getElementById('flash').hidden || !document.getElementById('flash').classList.contains('on')));
+  check('phone: back and forward arrows are the same size', await m.evaluate(() => { const a = document.getElementById('navBack').getBoundingClientRect(), b = document.getElementById('navFwd').getBoundingClientRect(); const sa = document.querySelector('#navBack svg').getBoundingClientRect(), sb = document.querySelector('#navFwd svg').getBoundingClientRect(); return Math.abs(a.width - b.width) < 1 && Math.abs(sa.width - sb.width) < 1 && a.width >= 36; }));
   check('phone: with only a domain open the bar says Domain and its name', await m.evaluate(() => document.getElementById('peekDomain').textContent.trim() === 'Domain' && document.getElementById('peekTitle').textContent === 'Data Governance'));
   check('phone: the domain list names its nuggets', await m.evaluate(() => S.domSheet === 'Data Governance' && document.querySelectorAll('#dRels [data-go]').length === 69));
   check('phone: the neighbourhood switch is out of the way in a domain list', await m.evaluate(() => drawer.classList.contains('domview') && document.getElementById('scopeSeg').offsetWidth === 0));
@@ -507,6 +513,13 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   }));
   await m.tap('#scopeRail [data-scope="all"]'); await wait(m, 900);
   check('phone: the rail switches back to the whole cloud', await m.evaluate(() => S.scope === 'all'));
+  { // a finger drag must not lose the nugget: touch events carry no clientX of their own
+    const t0 = await m.evaluate(() => { for (const v of vNodes) { if (v.super) continue; const [x, y] = toScreen(v.x, v.y); if (y < 150 || y > innerHeight * .5 || x < 40 || x > innerWidth - 40) continue; if (document.elementFromPoint(x, y) !== canvas || pick(x, y) !== v) continue; return { id: v.id, x, y }; } return null; });
+    if (t0) await m.evaluate(({ x, y }) => { const mk = (type, cx, cy) => { const t = new Touch({ identifier: 1, target: canvas, clientX: cx, clientY: cy, pageX: cx, pageY: cy }); const live = type === 'touchend' ? [] : [t]; canvas.dispatchEvent(new TouchEvent(type, { touches: live, changedTouches: [t], targetTouches: live, bubbles: true, cancelable: true })); }; mk('touchstart', x, y); for (let i = 1; i <= 6; i++) mk('touchmove', x + i * 10, y + i * 5); mk('touchend', x + 60, y + 30); }, t0);
+    await wait(m, 400);
+    check('phone: a finger drag moves the nugget and keeps it', !!t0 && await m.evaluate((id) => { const v = vNodes.find(v => v.id === id); return !!v && Number.isFinite(v.x) && Number.isFinite(v.y) && S.pinned.has(id); }, t0 ? t0.id : ''));
+    if (t0) await m.evaluate(() => unpin([...S.pinned.keys()]));
+  }
   await m.tap('#viewsBtn'); await wait(m, 400);
   check('phone: the views menu opens', await m.evaluate(() => !document.getElementById('viewsMenu').hidden));
   { // a tap on the canvas below the menu must close it; on a phone the menu covers the graph
@@ -532,6 +545,22 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   check('phone: touch gestures reach the zoom behaviour in the select tool', await m.evaluate(() => zoom.filter()({ type: 'touchstart', button: 0 })));
   check('phone: no page errors', merrs.length === 0, merrs.slice(0, 2).join(' | '));
   await mctx.close();
+}
+
+// 12. a phone on its side: the clean landscape layout
+{
+  const lctx = await browser.newContext({ viewport: { width: 882, height: 412 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'en-GB' });
+  const l = await lctx.newPage(); const lerrs = []; l.on('pageerror', e => lerrs.push(e.message));
+  await l.goto(url); await wait(l, 2000); await l.evaluate(() => { localStorage.setItem('kc-hints', 'off'); hideCoach && hideCoach(); });
+  check('landscape: the logo and header are gone, the mode row stays at the top', await l.evaluate(() => { const h1 = document.querySelector('.brand .brandrow'), r = document.querySelector('.roles').getBoundingClientRect(); return getComputedStyle(h1).display === 'none' && r.top < 12 && r.bottom < 50 && !!document.getElementById('helpBtn').offsetParent; }));
+  check('landscape: the controls end above the zoom bar', await l.evaluate(() => document.querySelector('.panel').getBoundingClientRect().bottom <= document.querySelector('.zoombar').getBoundingClientRect().top + 1));
+  await l.evaluate(() => openDomain('DataOps', 120)); await wait(l, 1500);
+  await l.evaluate(() => { const n = NODES.filter(n => n.d === 'DataOps')[2]; focusNode(n.id); }); await wait(l, 1800);
+  check('landscape: the reading panel takes at most half the width and clears the controls', await l.evaluate(() => { const d = drawer.getBoundingClientRect(), p = document.querySelector('.panel').getBoundingClientRect(); return d.width <= innerWidth * .46 + 2 && d.right < p.left && d.top >= 48 && d.bottom <= innerHeight; }));
+  check('landscape: the open nugget sits in the free middle', await l.evaluate(() => { const f = vNodes.find(v => v.id === S.focus); const [x, y] = toScreen(f.x, f.y); return x > leftPad() && x < W - rightPad() && y > topPad() && y < H - 20; }));
+  check('landscape: no page errors', lerrs.length === 0, lerrs.slice(0, 2).join(' | '));
+  await l.screenshot({ path: '/private/tmp/claude-501/-Users-wouter-POC-Robert-react-flow/938d65c8-a7b5-41bb-86e9-69f9549fdb1a/scratchpad/shots/52-land-after.png' });
+  await lctx.close();
 }
 
 await browser.close();
