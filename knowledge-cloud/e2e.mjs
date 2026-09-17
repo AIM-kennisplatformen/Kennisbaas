@@ -253,8 +253,10 @@ await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); a
 // dragging a whole domain moves its anchor (rings and caption follow)
 await page.keyboard.press('Escape'); await wait(page, 200);
 await page.click('#resetView'); await wait(page, 700); // clean baseline: earlier drags may have moved domains
-const dq = await page.evaluate(() => { const l = vNodes.filter(v => !v.super && v.d === 'Data Quality'); const xs = l.map(v => v.x * transform.k + transform.x), ys = l.map(v => v.y * transform.k + transform.y); return { box: [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) + 20, Math.max(...ys) + 20], ax: domainAnchor.get('Data Quality').x }; });
+let dq; for (let attempt = 0; attempt < 3; attempt++) { // the force layout can leave the domain partly under a panel; try a fresh box up to three times
+  dq = await page.evaluate(() => { const l = vNodes.filter(v => !v.super && v.d === 'Data Quality'); const xs = l.map(v => v.x * transform.k + transform.x), ys = l.map(v => v.y * transform.k + transform.y); return { box: [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) + 20, Math.max(...ys) + 20], ax: domainAnchor.get('Data Quality').x }; });
 await page.mouse.move(dq.box[0], dq.box[1]); await page.mouse.down(); await page.mouse.move(dq.box[2], dq.box[3], { steps: 6 }); await page.mouse.up(); await wait(page, 700);
+  if (await page.evaluate(() => S.sel.size) > 0) break; await page.keyboard.press('Escape'); await page.click('#resetView'); await wait(page, 700); }
 check('the selection panel never covers the selection', await page.evaluate(() => [...S.sel].every(id => { const v = vNodes.find(x => x.id === id); return toScreen(v.x, v.y)[0] - radius(v) * transform.k >= leftPad(); })));
 const one = await page.evaluate(() => { const v = vNodes.find(x => S.sel.has(x.id)); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
 await page.mouse.move(one[0], one[1]); await page.mouse.down(); await page.mouse.move(one[0] + 100, one[1], { steps: 6 }); await page.mouse.up(); await wait(page, 500);

@@ -787,7 +787,7 @@ body.rightHidden .edgetab.right{right:0}
       <dl>
         <dt>Layouts</dt><dd><b>P ↔ S</b> (default): per domain, problems on an inner ring and the solutions that address them on an outer ring, with dashed guide rings; ring sizes grow with the number of nuggets. <b>Clusters</b>: physics, problems and solutions mix. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
         <dt>Reading panel width</dt><dd>Drag the grip on the right edge of the panel to make it wider or narrower; double-click the grip to go back to the standard width. Desktop only; the width is remembered in this browser.</dd>
-        <dt>Breathing</dt><dd>On the overview the closed domains breathe: a slow swell of the glow, staggered per domain. It stops as soon as a domain opens. Switch it off under the gear in the zoom bar; it never runs when your system asks for reduced motion.</dd>
+        <dt>Ping</dt><dd>On the overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, like a dot on a radar, staggered per domain. It stops as soon as a domain opens. Switch it off under the gear in the zoom bar; it never runs when your system asks for reduced motion.</dd>
         <dt>Fine-tuning</dt><dd>Node spacing, node size and ring spin sit under this heading in the control panel, closed until you need them. Node spacing pulls nuggets apart, ring spin only works in the Distance layout.</dd>
         <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
@@ -850,7 +850,7 @@ body.rightHidden .edgetab.right{right:0}
         <li>Once you scroll in the reading panel a hairline appears under the button row, and the title, with its domain dot, moves into the empty middle of that row.</li>
         <li>Fixed: clicking a nugget no longer leaves it pinned; only a real drag pins.</li>
         <li>The mode switch fills in the text colour like every other setting, so amber on the screen now means one thing: where you are (focus, trail, matches, hint).</li>
-        <li>On the collapsed overview the closed domains breathe softly: each glow swells and settles over five seconds with a soft halo, out of step with the others. Off under the gear, and always off with reduced motion.</li>
+        <li>On the collapsed overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, one way, staggered per domain. Off under the gear, and always off with reduced motion.</li>
         <li>Help: the section about selecting several nuggets is named for what it is.</li>
         <li>On a phone the zoom bar hugs the sheet below it instead of floating above a strip of air.</li>
         <li>Help gets this Releases tab.</li>
@@ -960,7 +960,7 @@ body.rightHidden .edgetab.right{right:0}
   <span class="lbl">Background</span>
   <div class="swatches" id="swatches"></div>
   <label class="check"><input type="checkbox" id="bgHex"> Hexagon grid</label>
-  <label class="check"><input type="checkbox" id="bgBreathe" checked> Closed domains breathe softly</label>
+  <label class="check"><input type="checkbox" id="bgBreathe" checked> Closed domains send a soft ping</label>
   <label class="custom"><span>Custom</span><input type="color" id="bgCustom" value="#070a12" aria-label="Custom background colour"></label>
 </div>
 <div class="zoombar" role="group" aria-label="Zoom">
@@ -1364,9 +1364,13 @@ function draw(){
     const r=radius(v), c=colorOf[v.d], e=emph(v), isF=v.id===S.focus, isH=v.id===S.hover;
     ctx.globalAlpha=e?1:.16;
     if(v.super){
-      const bw=breathing?(Math.sin(breathPhase+(v.d.length%7)*.9)+1)/2:0; // 0..1, staggered per domain
-      ctx.shadowColor=c;ctx.shadowBlur=((isH?34:22)+(breathing?18*bw:0))/Math.sqrt(transform.k);
-      if(breathing&&bw>.02){ctx.strokeStyle=hexA(c,.28*bw);ctx.lineWidth=(6+6*bw)/Math.sqrt(transform.k);ctx.lineJoin='round';hexagon(v.sx,v.sy,r+(3+5*bw)/Math.sqrt(transform.k));ctx.stroke();}
+      ctx.shadowColor=c;ctx.shadowBlur=(isH?34:22)/Math.sqrt(transform.k);
+      if(breathing){ // radar ping: a thin ring grows out of the hexagon and fades, one way, then rests until the next cycle
+        const ph=((breathPhase/(2*Math.PI))+(v.d.length%7)*.137)%1;
+        if(ph<.6){const q=ph/.6, out=1-Math.pow(1-q,2);
+          ctx.shadowBlur=0;ctx.strokeStyle=hexA(c,.34*(1-q));ctx.lineWidth=1.1/Math.sqrt(transform.k);ctx.lineJoin='round';
+          hexagon(v.sx,v.sy,r+2/Math.sqrt(transform.k)+r*.95*out);ctx.stroke();
+          ctx.shadowColor=c;ctx.shadowBlur=(isH?34:22)/Math.sqrt(transform.k);}}
       ctx.fillStyle=hexA(c,T.superFill);hexagon(v.sx,v.sy,r);ctx.fill();
       ctx.shadowBlur=0;
       const sg=ctx.createRadialGradient(v.sx-r*.35,v.sy-r*.45,0,v.sx,v.sy,r*1.1);sg.addColorStop(0,'rgba(255,255,255,.30)');sg.addColorStop(.6,'rgba(255,255,255,.04)');sg.addColorStop(1,hexA(c,.10));
