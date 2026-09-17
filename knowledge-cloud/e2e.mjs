@@ -38,6 +38,11 @@ await wait(page, 800);
 await page.click('#homeBtn');
 await wait(page, 1500);
 check('logo returns to the overview', await page.evaluate(() => !S.focus && S.expanded.size === 0));
+await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
+{ const cap = await page.evaluate(() => { const r = captionRectsDrawn.find(r => r.d === 'DataOps'); const k = transform.k; return r ? [(r.x + r.w / 2) * k + transform.x, (r.y + r.h / 2) * k + transform.y] : null; });
+  check('an open domain draws a clickable caption', !!cap);
+  if (cap) { await page.mouse.click(cap[0], cap[1]); await wait(page, 900); }
+  check('clicking the caption collapses the domain', await page.evaluate(() => !S.expanded.has('DataOps'))); }
 
 // 2. modes
 for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'bipartite']]) {
@@ -361,6 +366,7 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   check('phone: opening the controls folds the detail sheet', await m.evaluate(() => document.body.classList.contains('sheetOpen') && document.body.classList.contains('leftHidden')));
   await m.tap('#menuBtn'); await wait(m, 400);
   await m.evaluate(() => { if (PAN.left) togglePanel('left'); }); await wait(m, 500); // start from an open panel
+  check('phone: the close cross sits level with the peek bar', await m.evaluate(() => { const c = document.getElementById('drawerClose').getBoundingClientRect(), b = document.getElementById('peekBar').getBoundingClientRect(); return Math.abs((c.top + c.height / 2) - (b.top + b.height / 2)) <= 3; }));
   check('phone: the peek bar names what you are reading', await m.evaluate(() => document.getElementById('peekTitle').textContent === byId.get(S.focus).n));
   await m.tap('#peekBar'); await wait(m, 600);
   check('phone: the peek bar folds the panel away', await m.evaluate(() => document.body.classList.contains('leftHidden') && document.getElementById('peekBar').getAttribute('aria-expanded') === 'false'));
