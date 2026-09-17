@@ -805,7 +805,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>0.5 · 11 September 2026 · a phone you can hold</h3>
       <ul>
-        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain, its hexagon or its name, shows a small "click to open" or "click to close". Closing folds the nuggets back into the hexagon, the mirror of opening. The Views button sits level with the mode switch. In the reading panel only the button row stays put; title, chips and text scroll together, which gives a phone a good deal more room to read. Nuggets and closed domains catch a little light from the top left and carry a fine rim; the count sits in the middle of the hexagon. On a phone the Views menu stays on screen. The reading panel is a little wider and has a grip on its right edge: drag to resize, double-click to reset; the width is remembered. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
+        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain, its hexagon or its name, shows a small "click to open" or "click to close". Closing folds the nuggets back into the hexagon, the mirror of opening. The Views button sits level with the mode switch. In the reading panel only the button row stays put; title, chips and text scroll together, which gives a phone a good deal more room to read. Closed domains catch a little light from the top left; nuggets keep a solid body with a fine rim; the count sits in the middle of the hexagon. On a phone the Views menu stays on screen. The reading panel is a little wider and has a grip on its right edge: drag to resize, double-click to reset; the width is remembered. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
         <li>Hamburger top right opens the controls; the round arrow buttons are gone.</li>
         <li>The bar at the bottom names what you are reading. Tap or swipe it to fold the panel away and give the graph the whole screen.</li>
         <li>Cloud / Nearby switch on the right edge, so the reading panel keeps its room.</li>
@@ -1208,18 +1208,15 @@ function sprite(kind,color,r,glow){
   const g=c.getContext('2d'); g.scale(scale,scale); g.translate(size/2,size/2);
   if(glow){g.shadowColor=color;g.shadowBlur=glow;}
   g.fillStyle=color; g.strokeStyle=color;
-  const sheen=(rad)=>{const gr=g.createRadialGradient(-rad*.35,-rad*.4,0,0,0,rad*1.15);gr.addColorStop(0,'rgba(255,255,255,.34)');gr.addColorStop(.55,'rgba(255,255,255,.06)');gr.addColorStop(1,'rgba(0,0,0,.10)');return gr;};
   if(kind==='hex'){
     const hr=rb*1.18, path=()=>{g.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;g.lineTo(hr*Math.cos(a),hr*Math.sin(a));}g.closePath();};
     path();g.fill();g.shadowBlur=0;
-    path();g.fillStyle=sheen(hr);g.fill();                       // soft light from the top left
-    path();g.strokeStyle='rgba(0,0,0,.18)';g.lineWidth=Math.max(.6,hr*.07);g.lineJoin='round';g.stroke(); // fine rim
+    path();g.strokeStyle='rgba(0,0,0,.16)';g.lineWidth=Math.max(.6,hr*.07);g.lineJoin='round';g.stroke(); // fine rim, solid body
   }
   else{ // ring (problem): a touch thinner, with the same light on the band
     const rr=rb*1.25, lw=Math.max(1.5,rr*.3);
     g.beginPath();g.arc(0,0,rr,0,7);g.lineWidth=lw;g.stroke();
     g.shadowBlur=0;g.fillStyle=T.ringFill;g.beginPath();g.arc(0,0,rr-lw/2,0,7);g.fill();
-    g.beginPath();g.arc(0,0,rr,0,7);g.strokeStyle=sheen(rr);g.lineWidth=lw;g.stroke();
   }
   spriteCache.set(key,c); return c;
 }
