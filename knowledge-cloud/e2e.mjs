@@ -300,7 +300,9 @@ check('plain wheel pans', (await page.evaluate(() => transform.y)) !== undefined
 { await page.evaluate(() => focusNode('DSDX_Disambig')); await wait(page, 700);
   const g = await page.locator('#drawerGrip').boundingBox();
   check('the reading panel opens at its new standard width', await page.evaluate(() => Math.round(drawer.getBoundingClientRect().width) === 420));
-  await page.mouse.move(g.x + 5, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(g.x + 125, g.y + g.height / 2, { steps: 6 }); await page.mouse.up(); await wait(page, 700);
+  await page.mouse.move(g.x + 5, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(g.x + 125, g.y + g.height / 2, { steps: 6 }); await wait(page, 60);
+  check('while dragging, the Details tab stays glued to the panel edge', await page.evaluate(() => { const d = drawer.getBoundingClientRect(), t = document.getElementById('tabLeft').getBoundingClientRect(); return document.body.classList.contains('resizing') && Math.abs(t.left - d.right) < 2; }));
+  await page.mouse.up(); await wait(page, 700);
   check('dragging the grip widens the panel and the cloud keeps clear of it', await page.evaluate(() => Math.round(drawer.getBoundingClientRect().width) === 540 && leftPad() === 580 && localStorage.getItem('kc-drawer-w') === '540'));
   await page.dblclick('#drawerGrip'); await wait(page, 700);
   check('double-click on the grip resets the width', await page.evaluate(() => Math.round(drawer.getBoundingClientRect().width) === 420));

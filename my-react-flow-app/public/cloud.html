@@ -289,7 +289,7 @@ body.leftHidden .drawer.open{transform:translateX(calc(-100% - 32px));opacity:0;
 .drawer:hover .grip::after,.drawer .grip.active::after{opacity:1}
 .drawer .grip.active::after{background:var(--amber)}
 body.resizing{cursor:col-resize;user-select:none}
-body.resizing .drawer{transition:none}
+body.resizing .drawer,body.resizing .edgetab,body.resizing .edgetab .lbl{transition:none} /* while dragging the grip, the tab stays glued to the edge */
 .edgetab.right{right:258px;border-right:0;border-radius:8px 0 0 8px}
 body.leftHidden .edgetab.left{left:0}
 body.rightHidden .edgetab.right{right:0}
@@ -824,6 +824,7 @@ body.rightHidden .edgetab.right{right:0}
       <ul>
         <li>The trail no longer shows a scrollbar under its chips; the round arrow buttons do the scrolling.</li>
         <li>The compact line in the reading panel's button row now names the domain as well as the title once the heading has scrolled away.</li>
+        <li>While you drag the grip, the Details tab stays glued to the panel edge instead of catching up afterwards.</li>
       </ul>
     </section>
     <section>
