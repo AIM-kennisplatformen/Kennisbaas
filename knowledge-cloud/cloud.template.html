@@ -230,7 +230,8 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .drawer h2{margin:0;font-family:var(--font-display);font-weight:700;font-size:16.5px;letter-spacing:-.005em;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}
 .drawer .close{position:absolute;top:12px;right:12px;background:none;border:1px solid var(--line);border-radius:6px;width:26px;height:26px;color:var(--text-2);display:grid;place-items:center}
 .drawer .close:hover{color:var(--text);border-color:var(--line-2)}
-.drawer .body{overflow-y:auto;overflow-x:hidden;padding:14px 18px 18px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.drawer .scroll{overflow-y:auto;overflow-x:hidden;min-height:0;display:flex;flex-direction:column;flex:1}
+.drawer .body{overflow:visible;padding:14px 18px 18px;display:flex;flex-direction:column;gap:18px;min-width:0}
 .drawer .body>*{min-width:0;overflow-wrap:anywhere}
 .drawer .desc{color:var(--text-2);margin:0}
 .wiki{font-size:13px;line-height:1.6;max-width:62ch;overflow-wrap:anywhere}
@@ -578,6 +579,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <button data-scope="local" aria-pressed="false" title="Show only this nugget and its neighbours (L)">Neighbourhood</button>
     </div>
   </div>
+  <div class="scroll" id="drawerScroll">
   <div class="depthrow" id="depthRow" hidden>
     <span class="lbl">Neighbourhood depth</span>
     <div class="seg depth" id="depthSeg">
@@ -594,6 +596,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <p class="desc" id="dDesc"></p>
     <div class="wiki" id="dWiki"></div>
     <div class="rels" id="dRels"></div>
+  </div>
   </div>
 </aside>
 
@@ -791,7 +794,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>0.5 · 11 September 2026 · a phone you can hold</h3>
       <ul>
-        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain, its hexagon or its name, shows a small "click to open" or "click to close". Closing folds the nuggets back into the hexagon, the mirror of opening. The Views button sits level with the mode switch. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
+        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain, its hexagon or its name, shows a small "click to open" or "click to close". Closing folds the nuggets back into the hexagon, the mirror of opening. The Views button sits level with the mode switch. In the reading panel only the button row stays put; title, chips and text scroll together, which gives a phone a good deal more room to read. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
         <li>Hamburger top right opens the controls; the round arrow buttons are gone.</li>
         <li>The bar at the bottom names what you are reading. Tap or swipe it to fold the panel away and give the graph the whole screen.</li>
         <li>Cloud / Nearby switch on the right edge, so the reading panel keeps its room.</li>
@@ -1828,7 +1831,7 @@ function renderDomainSheet(name){
   }
   document.getElementById('dRels').innerHTML=html;
   S.domSheet=name;drawer.classList.add('domview');
-  drawer.classList.add('open');drawer.querySelector('.body').scrollTop=0;
+  drawer.classList.add('open');drawer.querySelector('.scroll').scrollTop=0;
   PAN.left=false;PAN.right=true;syncScopeUI();syncPanels();
 }
 function renderDrawer(n){
@@ -1853,7 +1856,7 @@ function renderDrawer(n){
   }
   document.getElementById('dRels').innerHTML=html;
   drawer.classList.remove('domview');drawer.classList.add('open');
-  drawer.querySelector('.body').scrollTop=0;
+  drawer.querySelector('.scroll').scrollTop=0;
   PAN.left=false; // opening a nugget always brings the panel back
   if(isPhone()) PAN.right=true;
   syncScopeUI();syncPanels();
@@ -1876,7 +1879,7 @@ function renderSelection(){
     for(const n of nodes.filter(n=>n.d===d)) html+=`<button data-go="${esc(n.id)}" class="${n.t==='s'?'sol':'prob'}"><i style="background:${colorOf[n.d]};--c:${colorOf[n.d]}"></i><span>${esc(n.n)}</span></button>`;
   }
   document.getElementById('dRels').innerHTML=html;
-  drawer.querySelector('.body').scrollTop=0;
+  drawer.querySelector('.scroll').scrollTop=0;
 }
 function invert(l){return {'addresses':'is addressed by','is addressed by':'addresses','is related to':'is related to'}[l]||l;}
 drawer.addEventListener('mouseover',e=>{const b=e.target.closest('[data-go]');if(b&&S.hover!==b.dataset.go){S.hover=b.dataset.go;draw();}});

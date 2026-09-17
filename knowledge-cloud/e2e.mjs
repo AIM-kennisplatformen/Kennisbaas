@@ -379,6 +379,7 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   await m.tap('#menuBtn'); await wait(m, 400);
   await m.evaluate(() => { if (PAN.left) togglePanel('left'); }); await wait(m, 500); // start from an open panel
   check('phone: the close cross sits level with the peek bar', await m.evaluate(() => { const c = document.getElementById('drawerClose').getBoundingClientRect(), b = document.getElementById('peekBar').getBoundingClientRect(); return Math.abs((c.top + c.height / 2) - (b.top + b.height / 2)) <= 3; }));
+  check('phone: the title scrolls away with the text, only the button row stays', await m.evaluate(() => { const sc = document.getElementById('drawerScroll'); if (sc.scrollHeight <= sc.clientHeight + 20) return true; const before = document.getElementById('dTitle').getBoundingClientRect().top; sc.scrollTop = 200; const after = document.getElementById('dTitle').getBoundingClientRect().top; const nav = document.querySelector('.drawer .navbar').getBoundingClientRect().top; sc.scrollTop = 0; return after < before - 100 && Math.abs(nav - document.querySelector('.drawer .navbar').getBoundingClientRect().top) < 1; }));
   check('phone: the peek bar names what you are reading', await m.evaluate(() => document.getElementById('peekTitle').textContent === byId.get(S.focus).n));
   await m.tap('#peekBar'); await wait(m, 600);
   check('phone: the peek bar folds the panel away', await m.evaluate(() => document.body.classList.contains('leftHidden') && document.getElementById('peekBar').getAttribute('aria-expanded') === 'false'));
