@@ -509,7 +509,7 @@ body.rightHidden .edgetab.right{right:0}
   .roles .modes button{padding:3px 8px;font-size:11px}
   .viewsbtn{padding:5px 8px;font-size:11.5px}
   .viewsbtn .txt{display:none}   /* on a phone Views is its icon; the home button takes the room */
-  .viewsmenu{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:60vh;overflow-y:auto;z-index:12}
+  .viewsmenu{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:60vh;max-height:60dvh;overflow-y:auto;z-index:12}
   .views{position:static}
   .roles .helpbtn{width:30px;height:30px}
   .brand{max-width:calc(100vw - 68px)}
@@ -518,16 +518,17 @@ body.rightHidden .edgetab.right{right:0}
   .rolepop{display:none!important}
 
   /* control panel: bottom sheet, closed by default, opened with the floating button */
-  .panel{top:auto;right:0;left:0;bottom:0;width:100vw;max-height:62vh;border-radius:14px 14px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+  /* the sheets use the dynamic viewport (dvh): with the browser bars showing, 100vh is taller than the screen you see, and the zoom bar (placed from innerHeight) would land on the sheet */
+  .panel{top:auto;right:0;left:0;bottom:0;width:100vw;max-height:62vh;max-height:62dvh;border-radius:14px 14px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
   body.sheetOpen .panel{transform:none}
   body.rightHidden .panel{transform:translateY(105%);opacity:1}
   .panel::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line-2);margin:-4px auto 8px}
   .panel .search{position:sticky;top:0;z-index:9;background:var(--panel);padding-bottom:6px;margin-top:-14px;padding-top:14px}
   .panel .hint{display:none}
-  .results{max-height:46vh}
+  .results{max-height:46vh;max-height:46dvh}
 
   /* detail drawer: bottom sheet */
-  .drawer{top:auto;left:0;right:0;bottom:0;width:100vw;max-width:100vw;max-height:48vh;border-radius:14px 14px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+  .drawer{top:auto;left:0;right:0;bottom:0;width:100vw;max-width:100vw;max-height:48vh;max-height:48dvh;border-radius:14px 14px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
   .drawer.open{transform:none}
   body.leftHidden .drawer.open{transform:translateY(calc(100% - 52px));opacity:1;pointer-events:auto}
   .peek{min-height:52px}
@@ -829,6 +830,13 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
+      <h3>0.9 · in progress</h3>
+      <ul>
+        <li>On a phone with the browser bars showing, the zoom bar no longer lands on the heading of the sheet: the sheets now size themselves to the screen you actually see.</li>
+        <li>The label of the open nugget is a solid pill in the text colour with a dot in its domain colour, instead of amber text on a cream box; the amber ring and stem still say where you are.</li>
+      </ul>
+    </section>
+    <section>
       <h3>0.8 · 17 September 2026 · everything in view</h3>
       <ul>
         <li>On a phone the gear and camera pop-overs no longer run off the top of the screen over the header: the controls sheet folds away first, and a pop-over that is still too tall scrolls. The close cross of the Help stays reachable on a phone, however far you scrolled.</li>
@@ -1015,8 +1023,8 @@ function shade(hex,l,sat){ // return hex with HSL lightness l (0-1), saturation 
 const PALETTE_LIGHT=Object.fromEntries(DOMAINS.map(d=>[d.name,shade(d.color,.42,1.1)]));
 const colorOf = {...PALETTE_DARK};
 const THEMES={
-  dark:{ground:'#070a12',labelBg:'rgba(7,10,18,.82)',labelText:'#b9c3d9',labelStrong:'#eef2fa',dimEdge:'rgba(120,140,190,.05)',hex:'rgba(120,140,190,.06)',vignette:'rgba(128,140,180,.10)',ringFill:'rgba(7,10,18,.9)',captionStroke:'rgba(7,10,18,.85)',focusText:'#ffd27a',focusBg:'rgba(7,10,18,.96)',focusEdge:'rgba(242,169,59,.75)',accent:'#f2a93b',edgeAlpha:.28,superFill:.13},
-  light:{ground:'#f3f4f8',labelBg:'rgba(255,255,255,.9)',labelText:'#3a4560',labelStrong:'#111827',dimEdge:'rgba(40,50,80,.07)',hex:'rgba(20,30,60,.07)',vignette:'rgba(255,255,255,.45)',ringFill:'rgba(243,244,248,.97)',captionStroke:'rgba(255,255,255,.92)',focusText:'#7a4a00',focusBg:'rgba(255,250,240,.98)',focusEdge:'rgba(196,122,16,.85)',accent:'#c47a10',edgeAlpha:.42,superFill:.16}};
+  dark:{ground:'#070a12',labelBg:'rgba(7,10,18,.82)',labelText:'#b9c3d9',labelStrong:'#eef2fa',dimEdge:'rgba(120,140,190,.05)',hex:'rgba(120,140,190,.06)',vignette:'rgba(128,140,180,.10)',ringFill:'rgba(7,10,18,.9)',captionStroke:'rgba(7,10,18,.85)',focusText:'#ffd27a',focusBg:'rgba(7,10,18,.96)',focusChip:'#eef2fa',focusChipText:'#0b0f1b',focusShadow:'rgba(0,0,0,.45)',focusEdge:'rgba(242,169,59,.75)',accent:'#f2a93b',edgeAlpha:.28,superFill:.13},
+  light:{ground:'#f3f4f8',labelBg:'rgba(255,255,255,.9)',labelText:'#3a4560',labelStrong:'#111827',dimEdge:'rgba(40,50,80,.07)',hex:'rgba(20,30,60,.07)',vignette:'rgba(255,255,255,.45)',ringFill:'rgba(243,244,248,.97)',captionStroke:'rgba(255,255,255,.92)',focusText:'#7a4a00',focusBg:'rgba(255,250,240,.98)',focusChip:'#111827',focusChipText:'#ffffff',focusShadow:'rgba(17,24,39,.28)',focusEdge:'rgba(196,122,16,.85)',accent:'#c47a10',edgeAlpha:.42,superFill:.16}};
 let T=THEMES.dark;
 const adj = new Map(NODES.map(n=>[n.id,[]]));
 for(const l of LINKS){adj.get(l.s).push({o:l.t,l:l.l,dir:'out'});adj.get(l.t).push({o:l.s,l:l.l,dir:'in'});}
@@ -1474,7 +1482,8 @@ function drawLabels(captionRects){
   for(const {v,r,pri,isF} of labelQueue){
     const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)), t=trunc(v.ref.n,isPhone()?(isF?24:22):(isF?70:40)); // shorter labels on phones
     ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;
-    const tw=ctx.measureText(t).width+10, th=fs*1.5;
+    const dot=isF?6/Math.sqrt(k):0, padX=isF?9/Math.sqrt(k):5; // the focus label is a pill with a dot in the domain colour
+    const tw=ctx.measureText(t).width+padX*2+(dot?dot+6/Math.sqrt(k):0), th=isF?fs*1.9:fs*1.5;
     // right, left, below, above first; in the All setting keep looking in rings further out (with a leader line)
     const cands=[[v.sx+r+4,v.sy-th/2],[v.sx-r-4-tw,v.sy-th/2],[v.sx-tw/2,v.sy+r+3],[v.sx-tw/2,v.sy-r-3-th]];
     let spot=null; for(const [x,y] of cands) if(!hits(x,y,tw,th)){spot=[x,y];break;}
@@ -1507,9 +1516,16 @@ function drawLabels(captionRects){
         if(d>r+1){ctx.strokeStyle=isF?T.accent:hexA(c,.75);ctx.lineWidth=1.4/k;ctx.beginPath();ctx.moveTo(v.sx+dx/d*r,v.sy+dy/d*r);ctx.lineTo(lx,ly);ctx.stroke();}
       }
       ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';
-      ctx.fillStyle=isF?T.focusBg:T.labelBg;ctx.beginPath();ctx.roundRect(x,y,tw,th,rad);ctx.fill();
-      ctx.strokeStyle=isF?T.accent:hexA(c,.6);ctx.lineWidth=(isF?1.2:.9)/k;ctx.beginPath();ctx.roundRect(x,y,tw,th,rad);ctx.stroke();
-      ctx.fillStyle=isF?T.focusText:pri>=200?T.labelStrong:T.labelText;ctx.fillText(t,x+5,y+th/2);
+      if(isF){ // a solid pill in the theme's text colour, inverted text, a soft shadow and the domain dot; no border
+        ctx.save();ctx.shadowColor=T.focusShadow;ctx.shadowBlur=14/k;ctx.shadowOffsetY=3/k;
+        ctx.fillStyle=T.focusChip;ctx.beginPath();ctx.roundRect(x,y,tw,th,th/2);ctx.fill();ctx.restore();
+        ctx.fillStyle=c;ctx.beginPath();ctx.arc(x+padX+dot/2,y+th/2,dot/2,0,7);ctx.fill();
+        ctx.fillStyle=T.focusChipText;ctx.fillText(t,x+padX+dot+6/Math.sqrt(k),y+th/2);
+      }else{
+        ctx.fillStyle=T.labelBg;ctx.beginPath();ctx.roundRect(x,y,tw,th,rad);ctx.fill();
+        ctx.strokeStyle=hexA(c,.6);ctx.lineWidth=.9/k;ctx.beginPath();ctx.roundRect(x,y,tw,th,rad);ctx.stroke();
+        ctx.fillStyle=pri>=200?T.labelStrong:T.labelText;ctx.fillText(t,x+5,y+th/2);
+      }
     };
     if(isF) focusDraw=paint; else paint();
   }
