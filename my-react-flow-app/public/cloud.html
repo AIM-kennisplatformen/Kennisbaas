@@ -199,6 +199,8 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .drawer.scrolled .navbar{box-shadow:0 1px 0 var(--line)}   /* hairline once the text has started to scroll under the row */
 .navtitle{flex:1;min-width:0;display:flex;align-items:center;gap:7px;margin-left:4px;font-size:12px;color:var(--text);opacity:0;transition:opacity .2s;pointer-events:none}
 .navtitle i{width:7px;height:7px;border-radius:50%;flex:none;background:var(--c,var(--text-3))}
+.navtitle .d{flex:none;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.navtitle .d:empty{display:none}
 .navtitle .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .drawer.titled .navtitle{opacity:1}
 .drawer.titled .navbar .scope{flex:0 0 auto}
@@ -601,7 +603,7 @@ body.rightHidden .edgetab.right{right:0}
       <button data-scope="all" aria-pressed="true" title="Show the whole cloud">Cloud</button>
       <button data-scope="local" aria-pressed="false" title="Show only this nugget and its neighbours (L)">Neighbourhood</button>
     </div>
-    <span class="navtitle" id="navTitle" aria-hidden="true"><i></i><span class="t"></span></span>
+    <span class="navtitle" id="navTitle" aria-hidden="true"><i></i><span class="d"></span><span class="t"></span></span>
   </div>
   <div class="scroll" id="drawerScroll">
   <div class="depthrow" id="depthRow" hidden>
@@ -821,6 +823,7 @@ body.rightHidden .edgetab.right{right:0}
       <h3>0.7 · in progress</h3>
       <ul>
         <li>The trail no longer shows a scrollbar under its chips; the round arrow buttons do the scrolling.</li>
+        <li>The compact line in the reading panel's button row now names the domain as well as the title once the heading has scrolled away.</li>
       </ul>
     </section>
     <section>
@@ -1614,7 +1617,7 @@ function syncChrome(){
   rail.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scope===S.scope)));
 }
 // the compact line in the button row: a domain dot and the title, shown only once the real title has scrolled away
-function setNavTitle(text,color,tip){const nt=document.getElementById('navTitle');nt.querySelector('.t').textContent=text||'';nt.style.setProperty('--c',color||'var(--text-3)');nt.title=tip||'';}
+function setNavTitle(text,color,domain){const nt=document.getElementById('navTitle');nt.querySelector('.t').textContent=text||'';nt.querySelector('.d').textContent=domain||'';nt.style.setProperty('--c',color||'var(--text-3)');nt.title=domain?domain+' · '+text:text||'';}
 function updateNavScroll(){
   const sc=document.getElementById('drawerScroll'), nav=drawer.querySelector('.navbar'), t=document.getElementById('dTitle');
   drawer.classList.toggle('scrolled',sc.scrollTop>2);
@@ -1934,7 +1937,7 @@ function renderDomainSheet(name){
   let cross=0,total=0;const other=new Map();
   for(const n of nodes) for(const e of adj.get(n.id)){total++;const od=byId.get(e.o).d;if(od!==name){cross++;other.set(od,(other.get(od)||0)+1);}}
   document.getElementById('dKind').innerHTML=`<i style="color:${c};background:${c}"></i>Domain <span style="margin-left:auto">${nodes.length} nuggets</span>`;
-  document.getElementById('dTitle').textContent=name;setNavTitle(name,c,'Domain');
+  document.getElementById('dTitle').textContent=name;setNavTitle(name,c,'');
   const desc=document.getElementById('dDesc');desc.textContent=`${probs} problems and ${sols} solutions. Tap one to read it.`;desc.hidden=false;
   document.getElementById('dWiki').innerHTML='';
   document.getElementById('dDoms').innerHTML=`<span class="sum">${Math.round(cross/2)} relations reach other domains</span>`+
@@ -1986,7 +1989,7 @@ function renderSelection(){
   for(const l of LINKS){const a=S.sel.has(l.s),b=S.sel.has(l.t);if(a&&b)inside++;else if(a||b){const o=byId.get(a?l.t:l.s);outside.set(o.d,(outside.get(o.d)||0)+1);}}
   const outList=[...outside.entries()].sort((a,b)=>b[1]-a[1]);
   document.getElementById('dKind').innerHTML=`<span class="type" style="color:var(--amber)">Selection</span> <span style="margin-left:auto">${probs} problem${probs===1?'':'s'} · ${sols} solution${sols===1?'':'s'}</span>`;
-  document.getElementById('dTitle').textContent=`${nodes.length} nuggets selected`;setNavTitle(`${nodes.length} nuggets selected`,null,'Selection');
+  document.getElementById('dTitle').textContent=`${nodes.length} nuggets selected`;setNavTitle(`${nodes.length} nuggets selected`,null,'');
   document.getElementById('dDoms').innerHTML=`<span class="sum">${byDom.length} domain${byDom.length===1?'':'s'} · ${inside} relation${inside===1?'':'s'} among them</span>`+byDom.map(([d,c])=>`<button data-seldom="${esc(d)}" style="--c:${colorOf[d]}" aria-pressed="false" title="Keep only ${esc(d)} in the selection"><i></i>${esc(d)} <b>${c}</b></button>`).join('');
   const desc=document.getElementById('dDesc'); desc.hidden=true;
   document.getElementById('dWiki').innerHTML=outList.length?`<h3>Relations to nuggets outside the selection</h3><div class="doms">${outList.map(([d,c])=>`<span class="chip" style="--c:${colorOf[d]}"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${colorOf[d]};margin-right:5px"></i>${esc(d)} <b>${c}</b></span>`).join('')}</div>`:'<p class="empty">No relations to nuggets outside the selection.</p>';
