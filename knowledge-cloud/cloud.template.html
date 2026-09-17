@@ -388,7 +388,8 @@ body.rightHidden .edgetab.right{right:0}
 .releases li{margin:0 0 5px}
 .releases li::marker{color:var(--amber)}
 .help-card .about .who{color:var(--text);font-weight:600}
-.help-card .about .ico{display:inline-grid;place-items:center;width:20px;height:20px;margin:0 0 0 2px;border-radius:6px;color:var(--text-2);vertical-align:-6px;border:1px solid transparent}
+.help-card .about .ico{display:inline-grid;place-items:center;width:20px;height:20px;margin:0 0 0 2px;border-radius:6px;color:var(--text-2);vertical-align:middle;position:relative;top:-1px;border:1px solid transparent}
+.helppane[data-pane=about] section.about{border-top:0;margin-top:4px;padding-top:0}
 .help-card .about .ico svg{width:14px;height:14px}
 .help-card .about .ico:hover,.help-card .about .ico:focus-visible{color:var(--amber);border-color:var(--line)}
 .help-card .about p{max-width:none}
@@ -736,6 +737,7 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helptabs" role="tablist">
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
+      <button role="tab" data-tab="about" aria-selected="false">About</button>
       <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.13</b></button>
     </div>
 
@@ -853,7 +855,7 @@ body.rightHidden .edgetab.right{right:0}
     <section>
       <h3>0.14 · in progress</h3>
       <ul>
-        <li>The About section of the Help links the makers with GitHub and LinkedIn icons next to their names.</li>
+        <li>About has its own tab in the Help, next to Releases, and links the makers with GitHub and LinkedIn icons next to their names.</li>
       </ul>
     </section>
     <section>
@@ -989,11 +991,13 @@ body.rightHidden .edgetab.right{right:0}
     </section>
     </details>
     </div>
+    <div class="helppane" data-pane="about" hidden>
     <section class="about">
       <h3>About</h3>
-      <p>Made by <span class="who">Wouter Nordsiek</span> <a class="ico" href="https://github.com/WouterNordsiek" target="_blank" rel="noopener noreferrer" aria-label="Wouter Nordsiek on GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><a class="ico" href="https://www.linkedin.com/in/wouter-nordsiek" target="_blank" rel="noopener noreferrer" aria-label="Wouter Nordsiek on LinkedIn" title="LinkedIn"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M13.6 1H2.4C1.6 1 1 1.6 1 2.4v11.2c0 .8.6 1.4 1.4 1.4h11.2c.8 0 1.4-.6 1.4-1.4V2.4c0-.8-.6-1.4-1.4-1.4zM5.2 12.8H3.1V6.2h2.1v6.6zM4.1 5.3a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4zm8.7 7.5h-2.1V9.6c0-.8 0-1.8-1.1-1.8s-1.2.8-1.2 1.7v3.3H6.3V6.2h2v.9c.3-.5 1-1.1 2-1.1 2.1 0 2.5 1.4 2.5 3.2v3.6z"/></svg></a> and <span class="who">Robert Holwerda</span> <a class="ico" href="https://github.com/rbrtrbrt" target="_blank" rel="noopener noreferrer" aria-label="Robert Holwerda on GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>, HAN Knowledge Platform Team, for the DEMAND community. Research, design and code were built together with AI (Claude), reviewed and directed by the makers.</p>
+      <p>Made by <span class="who">Wouter Nordsiek</span> <a class="ico" href="https://github.com/WouterNordsiek" target="_blank" rel="noopener noreferrer" aria-label="Wouter Nordsiek on GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><a class="ico" href="https://www.linkedin.com/in/wouter-nordsiek" target="_blank" rel="noopener noreferrer" aria-label="Wouter Nordsiek on LinkedIn" title="LinkedIn"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M13.6 1H2.4C1.6 1 1 1.6 1 2.4v11.2c0 .8.6 1.4 1.4 1.4h11.2c.8 0 1.4-.6 1.4-1.4V2.4c0-.8-.6-1.4-1.4-1.4zM5.2 12.8H3.1V6.2h2.1v6.6zM4.1 5.3a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4zm8.7 7.5h-2.1V9.6c0-.8 0-1.8-1.1-1.8s-1.2.8-1.2 1.7v3.3H6.3V6.2h2v.9c.3-.5 1-1.1 2-1.1 2.1 0 2.5 1.4 2.5 3.2v3.6z"/></svg></a> and <span class="who">Robert Holwerda</span> <a class="ico" href="https://github.com/rbrtrbrt" target="_blank" rel="noopener noreferrer" aria-label="Robert Holwerda on GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>, HAN Knowledge Platform Team, for the DEMAND community. Research, design and code were built together with AI, reviewed and directed by the makers.</p>
       <p class="fine">Prototype, read-only. Data: DEMAND seed set, 7 September 2026. Built as an exploration view that can live next to the existing graph and wiki editor.</p>
     </section>
+    </div>
   </div>
 </div>
 <div class="tip" id="tip"></div>

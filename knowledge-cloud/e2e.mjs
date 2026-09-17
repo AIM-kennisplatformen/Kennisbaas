@@ -391,6 +391,10 @@ await page.click('#fullBtn'); await wait(page, 300); await page.keyboard.press('
 await page.click('#helpBtn'); await wait(page, 300);
 check('help opens', (await page.getAttribute('#help', 'hidden')) === null);
 check('help credits carry GitHub and LinkedIn icons that open safely', await page.evaluate(() => { const a = [...document.querySelectorAll('.help-card .about a.ico')]; return a.length === 3 && a.every(x => x.querySelector('svg') && x.getAttribute('aria-label') && x.rel.includes('noopener') && x.target === '_blank') && a.some(x => /linkedin\.com/.test(x.href)) && a.filter(x => /github\.com/.test(x.href)).length === 2; }));
+await page.click('.helptabs [data-tab=about]'); await wait(page, 200);
+check('help About tab shows the about pane and nothing else', await page.evaluate(() => { const panes = [...document.querySelectorAll('.helppane')]; return panes.every(p => p.hidden === (p.dataset.pane !== 'about')); }));
+check('the maker icons sit on the middle of the text line', await page.evaluate(() => { const who = document.querySelector('.help-card .about .who').getBoundingClientRect(); return [...document.querySelectorAll('.help-card .about a.ico')].every(a => { const r = a.getBoundingClientRect(); return Math.abs((r.top + r.height / 2) - (who.top + who.height / 2)) <= 2; }); }));
+check('the About text no longer names the model', !/Claude/.test(await page.textContent('.help-card .about')));
 check('help credits both makers', /Wouter Nordsiek/.test(await page.textContent('.help-card .about')) && /Robert Holwerda/.test(await page.textContent('.help-card .about')));
 await page.click('.helptabs [data-tab=advanced]'); await wait(page, 200);
 check('help Advanced tab shows the advanced pane', (await page.getAttribute('.helppane[data-pane=advanced]', 'hidden')) === null && (await page.getAttribute('.helppane[data-pane=basic]', 'hidden')) !== null);
