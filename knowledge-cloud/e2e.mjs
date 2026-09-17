@@ -292,7 +292,10 @@ check('plain wheel pans', (await page.evaluate(() => transform.y)) !== undefined
   await page.evaluate(() => { document.getElementById('drawerScroll').scrollTop = 400; }); await wait(page, 600);
   check('scrolling the reading panel draws a hairline and lifts the title into the button row', await page.evaluate(() => drawer.classList.contains('scrolled') && drawer.classList.contains('titled') && parseFloat(getComputedStyle(document.getElementById('navTitle')).opacity) > .9 && document.querySelector('#navTitle .t').textContent === 'Vocabulary Editor' && document.querySelector('#navTitle .d').textContent === 'Data Semantics Description'));
   await page.evaluate(() => { document.getElementById('drawerScroll').scrollTop = 0; }); await wait(page, 250);
-  check('back at the top the row is plain again', await page.evaluate(() => !drawer.classList.contains('scrolled') && !drawer.classList.contains('titled'))); }
+  check('back at the top the row is plain again', await page.evaluate(() => !drawer.classList.contains('scrolled') && !drawer.classList.contains('titled')));
+  await page.evaluate(() => { document.getElementById('drawerScroll').scrollTop = 400; }); await wait(page, 300);
+  await page.click('#drawerClose'); await wait(page, 500);
+  check('the close cross works while the sticky row is showing', await page.evaluate(() => !S.focus && !drawer.classList.contains('open'))); }
 { await page.click('#homeBtn'); await wait(page, 1200); await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
   const two = await page.evaluate(() => { const out = []; for (const v of vNodes) { if (v.super || v.d !== 'DataOps') continue; const [sx, sy] = toScreen(v.x, v.y); if (pick(sx, sy) === v && sx > 460 && sx < W - 300 && sy > 120 && sy < H - 120) out.push([sx, sy, v.id]); if (out.length === 2) break; } return out; });
   await page.mouse.click(two[0][0], two[0][1]); await wait(page, 700);
@@ -414,6 +417,7 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   const hx = await m.evaluate(() => { const v = vNodes.find(x => x.super && x.d === 'Data Governance'); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
   await m.touchscreen.tap(hx[0], hx[1]); await wait(m, 1800);
   check('phone: tap on a domain expands it', await m.evaluate(() => S.expanded.has('Data Governance')));
+  check('phone: with only a domain open the bar says Domain and its name', await m.evaluate(() => document.getElementById('peekDomain').textContent.trim() === 'Domain' && document.getElementById('peekTitle').textContent === 'Data Governance'));
   check('phone: the domain list names its nuggets', await m.evaluate(() => S.domSheet === 'Data Governance' && document.querySelectorAll('#dRels [data-go]').length === 69));
   check('phone: the neighbourhood switch is out of the way in a domain list', await m.evaluate(() => drawer.classList.contains('domview') && document.getElementById('scopeSeg').offsetWidth === 0));
   {
@@ -443,8 +447,8 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   await m.tap('#menuBtn'); await wait(m, 400);
   await m.evaluate(() => { if (PAN.left) togglePanel('left'); }); await wait(m, 500); // start from an open panel
   check('phone: the close cross sits level with the peek bar', await m.evaluate(() => { const c = document.getElementById('drawerClose').getBoundingClientRect(), b = document.getElementById('peekBar').getBoundingClientRect(); return Math.abs((c.top + c.height / 2) - (b.top + b.height / 2)) <= 3; }));
-  check('phone: the title scrolls away with the text, only the button row stays', await m.evaluate(() => { const sc = document.getElementById('drawerScroll'); if (sc.scrollHeight <= sc.clientHeight + 20) return true; const before = document.getElementById('dTitle').getBoundingClientRect().top; sc.scrollTop = 200; const after = document.getElementById('dTitle').getBoundingClientRect().top; const nav = document.querySelector('.drawer .navbar').getBoundingClientRect().top, scTop = sc.getBoundingClientRect().top; sc.scrollTop = 0; return after < before - 100 && Math.abs(nav - scTop) < 1; })); // the heading scrolls away, the button row sticks to the top of the scroll area
-  check('phone: scrolling the sheet lifts domain and title into the button row', await m.evaluate(() => { const sc = document.getElementById('drawerScroll'); sc.scrollTop = 300; sc.dispatchEvent(new Event('scroll')); const ok = drawer.classList.contains('titled') && document.querySelector('#navTitle .d').textContent.length > 0 && document.querySelector('#navTitle .t').textContent === byId.get(S.focus).n; sc.scrollTop = 0; sc.dispatchEvent(new Event('scroll')); return ok; }));
+  check('phone: scrolling the sheet moves the heading away while the button row sticks', await m.evaluate(() => { const sc = document.getElementById('drawerScroll'); if (sc.scrollHeight <= sc.clientHeight + 20) return true; const chips = document.getElementById('dDoms').getBoundingClientRect().top; sc.scrollTop = 200; const moved = document.getElementById('dDoms').getBoundingClientRect().top < chips - 100; const nav = document.querySelector('.drawer .navbar').getBoundingClientRect().top, scTop = sc.getBoundingClientRect().top; sc.scrollTop = 0; return moved && Math.abs(nav - scTop) < 1; }));
+  check('phone: the bar is the heading, domain on top and title underneath, nothing repeated', await m.evaluate(() => { const n = byId.get(S.focus); const pd = document.getElementById('peekDomain'), pt = document.getElementById('peekTitle'); return pd.textContent.trim() === n.d && pt.textContent === n.n && document.getElementById('dTitle').offsetHeight === 0 && document.getElementById('navTitle').offsetWidth === 0; }));
   check('phone: the peek bar names what you are reading', await m.evaluate(() => document.getElementById('peekTitle').textContent === byId.get(S.focus).n));
   await m.tap('#peekBar'); await wait(m, 600);
   check('phone: the peek bar folds the panel away', await m.evaluate(() => document.body.classList.contains('leftHidden') && document.getElementById('peekBar').getAttribute('aria-expanded') === 'false'));

@@ -197,7 +197,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 :root{--drawer-w:420px}
 .drawer{position:fixed;top:186px;left:22px;bottom:70px;width:var(--drawer-w);max-width:calc(100vw - 44px);background:var(--panel);overflow:hidden;border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(12px);display:flex;flex-direction:column;transform:translateX(-110%);transition:transform .32s cubic-bezier(.2,.8,.2,1);z-index:4}
 .drawer.open{transform:none}
-.navbar{display:flex;align-items:center;gap:6px;padding:8px 12px;box-shadow:0 1px 0 transparent;transition:box-shadow .2s;position:sticky;top:0;z-index:1;background:var(--panel)} /* sticks under the heading once you scroll */
+.navbar{display:flex;align-items:center;gap:6px;padding:8px 44px 8px 12px;box-shadow:0 1px 0 transparent;transition:box-shadow .2s;position:sticky;top:0;z-index:1;background:var(--panel)} /* sticks under the heading once you scroll */
 .drawer.scrolled .navbar{box-shadow:0 1px 0 var(--line)}   /* hairline once the text has started to scroll under the row */
 .navtitle{flex:1;min-width:0;display:flex;align-items:center;gap:7px;margin-left:4px;font-size:12px;color:var(--text);opacity:0;transition:opacity .2s;pointer-events:none}
 .navtitle i{width:7px;height:7px;border-radius:50%;flex:none;background:var(--c,var(--text-3))}
@@ -240,7 +240,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .rels .k{font-size:10.5px;color:var(--text-3);font-style:italic;flex:none}
 .rels button>span:last-child.k{margin-left:auto;font-style:normal;font-family:var(--font-mono)}
 .drawer h2{margin:0;font-family:var(--font-display);font-weight:700;font-size:16.5px;letter-spacing:-.005em;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}
-.drawer .close{position:absolute;top:12px;right:12px;background:none;border:1px solid var(--line);border-radius:6px;width:26px;height:26px;color:var(--text-2);display:grid;place-items:center}
+.drawer .close{position:absolute;top:12px;right:12px;z-index:3;background:var(--panel);border:1px solid var(--line);border-radius:6px;width:26px;height:26px;color:var(--text-2);display:grid;place-items:center}
 .drawer .close:hover{color:var(--text);border-color:var(--line-2)}
 .drawer .scroll{overflow-y:auto;overflow-x:hidden;min-height:0;display:flex;flex-direction:column;flex:1}
 .drawer .body{overflow:visible;padding:14px 18px 18px;display:flex;flex-direction:column;gap:18px;min-width:0}
@@ -310,7 +310,11 @@ body.rightHidden .edgetab.right{right:0}
 .scoperail button[aria-pressed="true"]{background:var(--text);color:var(--ink)}
 .peek{display:none;align-items:center;gap:8px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 44px 9px 14px;color:var(--text-2);text-align:left}
 .peek .grab{width:26px;height:3px;border-radius:2px;background:var(--line-2);flex:none}
-.peek .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--text)}
+.peek .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.peek .pd{display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.peek .pd i{width:7px;height:7px;border-radius:50%;flex:none;background:var(--c,var(--text-3))}
+.peek .pd:empty{display:none}
+.peek .t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:600;color:var(--text)}
 .peek .chev{width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .25s;flex:none}
 .peek[aria-expanded="false"] .chev{transform:rotate(-135deg) translate(-1px,-1px)}
 @media (prefers-reduced-motion:reduce){.panel,.drawer,.edgetab,.edgetab svg{transition:none}}
@@ -530,9 +534,11 @@ body.rightHidden .edgetab.right{right:0}
   /* detail drawer: bottom sheet */
   .drawer{top:auto;left:0;right:0;bottom:0;width:100vw;max-width:100vw;max-height:48vh;border-radius:14px 14px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
   .drawer.open{transform:none}
-  body.leftHidden .drawer.open{transform:translateY(calc(100% - 44px));opacity:1;pointer-events:auto}
+  body.leftHidden .drawer.open{transform:translateY(calc(100% - 52px));opacity:1;pointer-events:auto}
+  .peek{min-height:52px}
+  .drawer header .kind,.drawer header h2,.navtitle{display:none}   /* the peek bar already says domain and title */
   .drawer .grip{display:none}
-  .drawer .close{top:7px;right:12px}   /* centred on the peek bar, which is the top row on a phone */
+  .drawer .close{top:13px;right:12px}   /* centred on the peek bar, which is the top row on a phone */
   .drawer .navbar{padding:6px 12px}
   .drawer header{padding:8px 44px 10px 14px}
   .drawer .body{padding:12px 14px 16px}
@@ -598,7 +604,7 @@ body.rightHidden .edgetab.right{right:0}
 </div>
 
 <aside class="drawer" id="drawer" aria-live="polite">
-  <button class="peek" id="peekBar" aria-expanded="true" aria-controls="drawer"><span class="grab" aria-hidden="true"></span><span class="t" id="peekTitle">Details</span><i class="chev" aria-hidden="true"></i></button>
+  <button class="peek" id="peekBar" aria-expanded="true" aria-controls="drawer"><span class="grab" aria-hidden="true"></span><span class="txt"><span class="pd" id="peekDomain"></span><span class="t" id="peekTitle">Details</span></span><i class="chev" aria-hidden="true"></i></button>
   <button class="close" id="drawerClose" aria-label="Close detail">×</button>
   <div class="grip" id="drawerGrip" role="separator" aria-orientation="vertical" aria-label="Resize the reading panel" title="Drag to resize · double-click to reset"></div>
   <div class="scroll" id="drawerScroll">
@@ -830,6 +836,7 @@ body.rightHidden .edgetab.right{right:0}
         <li>The trail no longer shows a scrollbar under its chips; the round arrow buttons do the scrolling.</li>
         <li>The compact line in the reading panel's button row now names the domain as well as the title once the heading has scrolled away.</li>
         <li>While you drag the grip, the Details tab stays glued to the panel edge instead of catching up afterwards.</li>
+        <li>On a phone the bar at the bottom is the heading: the domain on top, the title underneath, or "Domain" and its name when only a domain is open; nothing is repeated below it. The close cross always sits on top.</li>
         <li>A house next to Views takes you back to the overview, the same as the DEMAND logo, for everyone who did not know the logo is a button.</li>
         <li>The reading panel now opens with what it is, domain, type, title and chips, and puts the button row underneath; that row sticks to the top while you read, and carries the title once the heading has scrolled away.</li>
       </ul>
@@ -1608,7 +1615,7 @@ try{const sv=+localStorage.getItem('kc-drawer-w');if(sv>=DRAWER.min)setDrawerWid
 function leftPad(){if(isPhone())return 16;return (drawer.classList.contains('open')&&!PAN.left)?DRAWER.w+40:20;}
 function rightPad(){if(isPhone())return 16;return PAN.right?20:276;}
 function topPad(){return isPhone()?(document.body.classList.contains('compact')?112:150):100;}
-function bottomPad(){if(!isPhone())return 20;const open=drawer.classList.contains('open')&&!PAN.left;const sheet=open?Math.round(H*.48):(document.body.classList.contains('sheetOpen')?Math.round(H*.62):(drawer.classList.contains('open')?44:0));return sheet+(sheet>44?80:120);} // sheet plus the zoom bar above it
+function bottomPad(){if(!isPhone())return 20;const open=drawer.classList.contains('open')&&!PAN.left;const sheet=open?Math.round(H*.48):(document.body.classList.contains('sheetOpen')?Math.round(H*.62):(drawer.classList.contains('open')?52:0));return sheet+(sheet>52?80:120);} // sheet plus the zoom bar above it
 function syncChrome(){
   const phone=isPhone();
   document.body.classList.toggle('compact',phone&&(S.expanded.size>0||!!S.focus||S.matches.size>0));
@@ -1619,7 +1626,11 @@ function syncChrome(){
   const peek=document.getElementById('peekBar'), open=!PAN.left;
   peek.setAttribute('aria-expanded',String(open));
   peek.title=open?'Fold this panel away':'Open this panel';
-  document.getElementById('peekTitle').textContent=S.focus?(byId.get(S.focus)||{}).n||'Details':S.domSheet?S.domSheet:S.sel.size?`${S.sel.size} selected`:'Details';
+  { const pd=document.getElementById('peekDomain'), pt=document.getElementById('peekTitle');
+    if(S.focus){const n=byId.get(S.focus);pd.innerHTML=`<i style="--c:${colorOf[n.d]}"></i>${esc(n.d)}`;pt.textContent=n.n;}
+    else if(S.domSheet){pd.innerHTML=`<i style="--c:${colorOf[S.domSheet]}"></i>Domain`;pt.textContent=S.domSheet;}
+    else if(S.sel.size){pd.innerHTML='';pt.textContent=`${S.sel.size} selected`;}
+    else {pd.innerHTML='';pt.textContent='Details';} }
   const rail=document.getElementById('scopeRail');
   rail.hidden=!(phone&&S.focus);
   rail.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scope===S.scope)));
@@ -1638,8 +1649,8 @@ function syncPanels(){
   updateNavScroll();
   if(isPhone()){document.body.classList.toggle('sheetOpen',!PAN.right);
     const drawerOpen=drawer.classList.contains('open');
-    const sheet=!PAN.right?Math.round(H*.62):drawerOpen?(PAN.left?44:Math.round(H*.48)):0;
-    document.body.style.setProperty('--sheet',sheet+'px');document.body.classList.toggle('anySheet',sheet>44);}
+    const sheet=!PAN.right?Math.round(H*.62):drawerOpen?(PAN.left?52:Math.round(H*.48)):0;
+    document.body.style.setProperty('--sheet',sheet+'px');document.body.classList.toggle('anySheet',sheet>52);}
   else document.body.style.removeProperty('--sheet');
   document.body.classList.toggle('leftHidden',PAN.left);document.body.classList.toggle('rightHidden',PAN.right);
   syncChrome();
