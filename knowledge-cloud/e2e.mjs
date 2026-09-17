@@ -38,6 +38,15 @@ check('Views, the mode switch and the help button share one centre line', await 
   check('pointing at a closed domain says click to open', await page.evaluate(() => !document.getElementById('flash').hidden && /click to open/.test(document.getElementById('flash').textContent) && /53 nuggets/.test(document.getElementById('flash').textContent)));
   await page.mouse.move(20, 500); await wait(page, 300);
   check('the label leaves with the pointer', await page.evaluate(() => document.getElementById('flash').hidden)); }
+{ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
+  const nx = await page.evaluate(() => { for (const v of vNodes) { if (v.super || v.d !== 'DataOps') continue; const [sx, sy] = toScreen(v.x, v.y); if (pick(sx, sy) === v && sx > 60 && sx < W - 300) return [sx, sy, v.id]; } return null; });
+  await page.mouse.move(nx[0], nx[1]); await wait(page, 60);
+  const mid = await page.evaluate(() => HOV.a);
+  await wait(page, 300);
+  check('pointing at a nugget eases an amber ring in', await page.evaluate(id => S.hover === id && HOV.id === id && HOV.a === 1, nx[2]) && mid > 0 && mid < 1);
+  await page.mouse.move(30, 500); await wait(page, 400);
+  check('the ring eases out again when the pointer leaves', await page.evaluate(() => S.hover === null && HOV.a === 0 && HOV.id === null));
+  await page.click('#homeBtn'); await wait(page, 1200); }
 check('overview shows the totals', /475 nuggets · 873 relations/.test(await page.textContent('#brandmeta')));
 await page.evaluate(() => focusNode('DSDX_Disambig'));
 await wait(page, 800);
@@ -53,6 +62,13 @@ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
   check('closing folds the nuggets towards the hexagon first', await page.evaluate(() => S.folding === 'DataOps' && S.expanded.has('DataOps')));
   await wait(page, 900);
   check('clicking the caption collapses the domain', await page.evaluate(() => !S.expanded.has('DataOps')));
+  await wait(page, 800);
+  check('after closing the last domain the view returns to the overview', await page.evaluate(() => Math.abs(transform.k - 1) < .01 && Math.abs(transform.x) < 1 && Math.abs(transform.y) < 1));
+  await page.evaluate(() => { openDomain('DataOps', 120); }); await wait(page, 1500);
+  await page.evaluate(() => { toggleDomain('Data Quality', true); }); await wait(page, 1500);
+  await page.evaluate(() => toggleDomain('Data Quality', false)); await wait(page, 1600);
+  check('closing one of two open domains fits the one still open', await page.evaluate(() => { const list = vNodes.filter(v => !v.super); const xs = list.map(v => toScreen(v.x, v.y)[0]), ys = list.map(v => toScreen(v.x, v.y)[1]); return S.expanded.has('DataOps') && Math.min(...xs) > leftPad() - 5 && Math.max(...xs) < W - rightPad() + 5 && Math.min(...ys) > 40 && Math.max(...ys) < H; }));
+  await page.evaluate(() => toggleDomain('DataOps', false)); await wait(page, 1600);
   await wait(page, 300);
   check('the pointing label is gone once you have clicked', await page.evaluate(() => document.getElementById('flash').hidden)); }
 
@@ -225,7 +241,8 @@ await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); a
 await page.keyboard.press('Escape'); await wait(page, 200);
 await page.click('#resetView'); await wait(page, 700); // clean baseline: earlier drags may have moved domains
 const dq = await page.evaluate(() => { const l = vNodes.filter(v => !v.super && v.d === 'Data Quality'); const xs = l.map(v => v.x * transform.k + transform.x), ys = l.map(v => v.y * transform.k + transform.y); return { box: [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) + 20, Math.max(...ys) + 20], ax: domainAnchor.get('Data Quality').x }; });
-await page.mouse.move(dq.box[0], dq.box[1]); await page.mouse.down(); await page.mouse.move(dq.box[2], dq.box[3], { steps: 6 }); await page.mouse.up(); await wait(page, 300);
+await page.mouse.move(dq.box[0], dq.box[1]); await page.mouse.down(); await page.mouse.move(dq.box[2], dq.box[3], { steps: 6 }); await page.mouse.up(); await wait(page, 700);
+check('the selection panel never covers the selection', await page.evaluate(() => [...S.sel].every(id => { const v = vNodes.find(x => x.id === id); return toScreen(v.x, v.y)[0] - radius(v) * transform.k >= leftPad(); })));
 const one = await page.evaluate(() => { const v = vNodes.find(x => S.sel.has(x.id)); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
 await page.mouse.move(one[0], one[1]); await page.mouse.down(); await page.mouse.move(one[0] + 100, one[1], { steps: 6 }); await page.mouse.up(); await wait(page, 500);
 check('dragging most of a domain moves its anchor', (await page.evaluate(() => domainAnchor.get('Data Quality').x)) > dq.ax + 50);

@@ -691,7 +691,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <div class="helptabs" role="tablist">
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
-      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.5</b></button>
+      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.6</b></button>
     </div>
 
     <div class="helppane" data-pane="basic">
@@ -701,7 +701,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Domains</dt><dd>Eight colours, one per domain. A collapsed domain is a large open hexagon with its nugget count. Cross-cutting sits in the middle because it connects the others; the rest sit on a ring, ordered so that domains sharing the most relations are neighbours.</dd>
         <dt>Nuggets</dt><dd>A filled hexagon is a solution, an open ring is a problem. Size grows with the number of relations.</dd>
         <dt>Lines</dt><dd>Relations. In the neighbourhood view they carry an arrowhead at the target and, on hover, the kind: <em>addresses</em>, <em>is addressed by</em>, <em>is related to</em>.</dd>
-        <dt>Rings around a nugget</dt><dd><b>Amber double ring</b> and glow: the nugget in focus. <b>Solid ring</b> in the text colour: part of your selection. <b>Dashed ring</b>: pinned after dragging. <b>Dotted amber ring</b>: the thing a hint is talking about.</dd>
+        <dt>Rings around a nugget</dt><dd><b>Thin amber ring</b> that eases in: the nugget under your pointer. <b>Amber double ring</b> and glow: the nugget in focus. <b>Solid ring</b> in the text colour: part of your selection. <b>Dashed ring</b>: pinned after dragging. <b>Dotted amber ring</b>: the thing a hint is talking about.</dd>
         <dt>Line under the logo</dt><dd>How much of the cloud you see. Examples: <span class="ex">475 nuggets · 873 relations · 8 domains</span> nothing narrowed; <span class="ex">69 of 475 nuggets · 7 domains collapsed</span> one domain open; <span class="ex">16 of 475 nuggets · neighbourhood, 1 hop</span> one nugget with its relations.</dd>
       </dl>
     </section>
@@ -803,9 +803,21 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
+      <h3>0.6 · 17 September 2026 · pointing and reading</h3>
+      <ul>
+        <li>Pointing at a nugget eases a thin amber ring around it, so you always see which one you are on.</li>
+        <li>Pointing at a domain, its hexagon, its caption or its name in the panel, shows a small "click to open" or "click to close".</li>
+        <li>Click the big caption of an open domain to close it. Closing folds the nuggets back into the hexagon, and the view then fits what is still open or returns to the overview.</li>
+        <li>The reading panel is wider, has a grip on its right edge to resize it (double-click resets, the width is remembered), and scrolls from the title down; only the button row stays put. When it opens for a selection it nudges the cloud aside so it never covers what you selected.</li>
+        <li>Closed domains catch a little light from the top left, nuggets keep a solid body with a fine rim, and the count sits in the middle of the hexagon.</li>
+        <li>The Domains list says what a click does. The internal id left the top line of the reading panel; hover the title for it.</li>
+        <li>Views sits level with the mode switch. On a phone the Views menu stays on screen and the close cross sits level with the bar.</li>
+        <li>Help gets this Releases tab.</li>
+      </ul>
+    </section>
+    <section>
       <h3>0.5 · 11 September 2026 · a phone you can hold</h3>
       <ul>
-        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain, its hexagon or its name, shows a small "click to open" or "click to close". Closing folds the nuggets back into the hexagon, the mirror of opening. The Views button sits level with the mode switch. In the reading panel only the button row stays put; title, chips and text scroll together, which gives a phone a good deal more room to read. Closed domains catch a little light from the top left; nuggets keep a solid body with a fine rim; the count sits in the middle of the hexagon. On a phone the Views menu stays on screen. The reading panel is a little wider and has a grip on its right edge: drag to resize, double-click to reset; the width is remembered. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
         <li>Hamburger top right opens the controls; the round arrow buttons are gone.</li>
         <li>The bar at the bottom names what you are reading. Tap or swipe it to fold the panel away and give the graph the whole screen.</li>
         <li>Cloud / Nearby switch on the right edge, so the reading panel keeps its room.</li>
@@ -815,6 +827,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <li>The trail is desktop only; back and forward sit in the panel.</li>
       </ul>
     </section>
+    <details>
+      <summary>Earlier releases · 0.1 to 0.4</summary>
     <section>
       <h3>0.4 · 10 September 2026 · learn by doing</h3>
       <ul>
@@ -825,8 +839,6 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <li>Fixed: the neighbourhood depth row showed in the cloud view; search results mixed in two Dutch words.</li>
       </ul>
     </section>
-    <details>
-      <summary>Earlier releases · 0.1 to 0.3</summary>
     <section>
       <h3>0.3 · 8 September 2026 · pictures, panels, phones</h3>
       <ul>
@@ -953,6 +965,20 @@ const adj = new Map(NODES.map(n=>[n.id,[]]));
 for(const l of LINKS){adj.get(l.s).push({o:l.t,l:l.l,dir:'out'});adj.get(l.t).push({o:l.s,l:l.l,dir:'in'});}
 const degree = new Map(NODES.map(n=>[n.id,adj.get(n.id).length]));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// hover ring: a thin amber ring that eases in over ~150 ms and out over ~200 ms, drawn under the focus ring
+const HOV={id:null,a:0,target:0,raf:0,t:0};
+function setHover(id){
+  if(id===S.hover) return; S.hover=id;
+  if(id){HOV.id=id;HOV.target=1;} else HOV.target=0;
+  if(reduced){HOV.a=HOV.target;if(!HOV.a)HOV.id=null;draw();return;}
+  if(!HOV.raf){HOV.t=performance.now();HOV.raf=requestAnimationFrame(hoverStep);} else draw();
+}
+function hoverStep(now){
+  const dt=Math.min(40,now-HOV.t);HOV.t=now;
+  HOV.a=Math.max(0,Math.min(1,HOV.a+(HOV.target?dt/150:-dt/200)));
+  draw();
+  if(HOV.a!==HOV.target) HOV.raf=requestAnimationFrame(hoverStep); else {HOV.raf=0;if(!HOV.a)HOV.id=null;}
+}
 
 // ---------- state ----------
 const S = {
@@ -1325,6 +1351,9 @@ function draw(){
       const sp=sprite(v.ref.t==='s'?'hex':'ring',c,r,e?8:0);
       ctx.drawImage(sp,v.sx-sp.half,v.sy-sp.half,sp.half*2,sp.half*2);
     }
+    if(HOV.id===v.id&&HOV.a>0&&!isF){ // thin amber ring while pointing, eased
+      const ea=1-Math.pow(1-HOV.a,2), rr=(v.ref.t==='p'?r*1.25:r*1.18)+4.5/Math.sqrt(transform.k);
+      ctx.globalAlpha=(e?1:.16)*.85*ea;ctx.strokeStyle=T.accent;ctx.lineWidth=1.5/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.stroke();ctx.globalAlpha=e?1:.16;}
     if(isF){const rr=(v.ref.t==='p'?r*1.25:r*1.18)+6/Math.sqrt(transform.k);ctx.strokeStyle=T.accent;ctx.lineWidth=2/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.stroke();ctx.strokeStyle=hexA(T.accent,.35);ctx.lineWidth=1/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr+5/Math.sqrt(transform.k),0,7);ctx.stroke();}
     if(S.sel.has(v.id)){const rr=(v.ref.t==='p'?r*1.25:r*1.18)+4/Math.sqrt(transform.k);ctx.strokeStyle=T.labelStrong;ctx.lineWidth=1.8/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.stroke();}
     if(S.pinned.has(v.id)){ctx.strokeStyle=T.labelStrong;ctx.lineWidth=1/transform.k;ctx.setLineDash([2/transform.k,2/transform.k]);ctx.beginPath();ctx.arc(v.sx,v.sy,r+4/transform.k,0,7);ctx.stroke();ctx.setLineDash([]);}
@@ -1695,7 +1724,7 @@ const tip=document.getElementById('tip');
 canvas.addEventListener('mousemove',e=>{
   const v=pick(e.clientX,e.clientY);
   const id=v?v.id:null;
-  if(id!==S.hover){S.hover=id;draw();}
+  setHover(id);
   // a domain, open or closed, answers with the one small label; nuggets keep the fuller tip
   const cap=v?(v.super?v.d:null):captionAt(e.clientX,e.clientY);
   canvas.classList.toggle('pointer',!!v||!!cap);
@@ -1709,7 +1738,7 @@ canvas.addEventListener('mousemove',e=>{
     tip.innerHTML=`<div>${esc(v.ref.n)}</div><div class="m">${v.ref.t==='p'?'PROBLEM':'SOLUTION'} · ${degree.get(v.id)} relations${S.pinned.has(v.id)?' · pinned, double-click to release':''}</div>`;
   }else tip.style.display='none';
 });
-canvas.addEventListener('mouseleave',()=>{tip.style.display='none';S.hover=null;draw();});
+canvas.addEventListener('mouseleave',()=>{tip.style.display='none';setHover(null);});
 let dragV=null, dragStart=null;
 // Marquee selection (select tool): drag on empty space
 let mq=null;
@@ -1730,9 +1759,16 @@ addEventListener('mouseup',e=>{
   }else if(!mq.add){ clearSelection(); } // a plain click on empty space deselects
   mq=null; S.marquee=null; draw();
 });
+// the panel that opens for a selection must never cover the selection: nudge the cloud right by the overlap
+function keepSelectionClear(){
+  if(isPhone()||!S.sel.size) return;
+  const lp=leftPad()+16; let minX=Infinity;
+  for(const id of S.sel){const v=vNodes.find(x=>x.id===id);if(v)minX=Math.min(minX,toScreen(v.x,v.y)[0]-radius(v)*transform.k);}
+  if(isFinite(minX)&&minX<lp) d3.select(canvas).transition().duration(reduced?0:400).ease(d3.easeCubicOut).call(zoom.translateBy,(lp-minX)/transform.k,0);
+}
 function selectionChanged(){
   renderLegend();
-  if(S.sel.size){renderSelection();drawer.classList.add('open');PAN.left=false;}
+  if(S.sel.size){const wasOpen=drawer.classList.contains('open')&&!PAN.left;renderSelection();drawer.classList.add('open');PAN.left=false;if(!wasOpen)keepSelectionClear();}
   else if(S.focus) renderDrawer(byId.get(S.focus)); else drawer.classList.remove('open');
   syncPanels(); updateStatus();
 }
@@ -1914,8 +1950,8 @@ function renderSelection(){
   drawer.querySelector('.scroll').scrollTop=0;
 }
 function invert(l){return {'addresses':'is addressed by','is addressed by':'addresses','is related to':'is related to'}[l]||l;}
-drawer.addEventListener('mouseover',e=>{const b=e.target.closest('[data-go]');if(b&&S.hover!==b.dataset.go){S.hover=b.dataset.go;draw();}});
-drawer.addEventListener('mouseout',e=>{const b=e.target.closest('[data-go]');if(b){S.hover=null;draw();}});
+drawer.addEventListener('mouseover',e=>{const b=e.target.closest('[data-go]');if(b)setHover(b.dataset.go);});
+drawer.addEventListener('mouseout',e=>{const b=e.target.closest('[data-go]');if(b)setHover(null);});
 drawer.addEventListener('click',e=>{const cs=e.target.closest('[data-clearsel]');if(cs){clearSelection();return;}const sd=e.target.closest('[data-seldom]');if(sd){for(const id of [...S.sel]) if(byId.get(id).d!==sd.dataset.seldom) S.sel.delete(id);selectionChanged();draw();return;}const od=e.target.closest('[data-opendom]');if(od){openDomain(od.dataset.opendom);return;}const dm=e.target.closest('[data-dom]');if(dm){S.domFilter=S.domFilter===dm.dataset.dom?null:dm.dataset.dom;renderDrawer(byId.get(S.focus));draw();return;}const cl=e.target.closest('[data-cleardom]');if(cl){S.domFilter=null;renderDrawer(byId.get(S.focus));draw();return;}const b=e.target.closest('[data-go]');if(b)focusNode(b.dataset.go);const w=e.target.closest('.wl');if(w){const t=byTitle.get(w.dataset.t.toLowerCase())||byId.get(w.dataset.t);if(t)focusNode(t.id);}});
 function md(src){
   const lines=src.replace(/\r/g,'').split('\n'); let out='',inList=false;
@@ -1985,7 +2021,12 @@ function toggleDomain(name,expand){
   build(); renderLegend();
   if(expand) coachAfterDomain(name);
 }
-function finishCollapse(name){S.folding=null;S.expanded.delete(name);if(S.focus&&byId.get(S.focus).d===name)clearFocus();build();renderLegend();}
+function finishCollapse(name){S.folding=null;S.expanded.delete(name);if(S.focus&&byId.get(S.focus).d===name)clearFocus();build();renderLegend();
+  // the camera follows: fit what is still open, or return to the overview when nothing is
+  if(S.scope==='local') return;
+  setTimeout(()=>{const open=vNodes.filter(v=>!v.super);
+    if(open.length) fitNodes(open);
+    else d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);},60);}
 // What the number on a domain row means depends on what you are doing: selection, focus, search, type filter, or nothing.
 function domainContext(){
   if(S.sel.size){const m=new Map();for(const id of S.sel){const d=byId.get(id).d;m.set(d,(m.get(d)||0)+1);}return {m,what:'selected'};}
