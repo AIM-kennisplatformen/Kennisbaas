@@ -562,6 +562,18 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   await l.evaluate(() => setDrawerWidth(700, false)); await wait(l, 500);
   check('landscape: the tabs stay glued when the reading panel is dragged past its cap', await glued());
   await l.evaluate(() => setDrawerWidth(420, false)); await wait(l, 500);
+  { const t = await l.evaluate(() => { const r = document.getElementById('tabLeft').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    const wBefore = await l.evaluate(() => DRAWER.w);
+    await l.mouse.move(t[0], t[1]); await l.mouse.down(); await l.mouse.move(t[0] - 60, t[1], { steps: 6 }); await l.mouse.up(); await wait(l, 600);
+    check('landscape: dragging the Details tab resizes the reading panel and does not fold it', await l.evaluate((w0) => DRAWER.w < w0 - 40 && !PAN.left && Math.abs(drawer.getBoundingClientRect().width - Math.min(DRAWER.w, innerWidth * .46)) < 2, wBefore));
+    await l.evaluate(() => setDrawerWidth(420, true)); await wait(l, 400);
+    await l.mouse.click(t[0], t[1]); await wait(l, 600);
+    check('landscape: a plain tap on the Details tab still folds the panel', await l.evaluate(() => PAN.left));
+    await l.mouse.click(t[0], t[1]); await wait(l, 600); }
+  await l.evaluate(() => { const n = NODES.filter(n => n.d === 'DataOps' && n.n.length > 30)[0] || NODES.filter(n => n.d === 'DataOps')[0]; focusNode(n.id); }); await wait(l, 1800);
+  check('landscape: the focus label never covers its own nugget and stays in the free strip', await l.evaluate(() => { draw(); const f = vNodes.find(v => v.id === S.focus), r = focusLabelRect; if (!r) return false; const [x0, y0] = toScreen(r.x, r.y), [x1, y1] = toScreen(r.x + r.w, r.y + r.h); const [fx, fy] = toScreen(f.x, f.y), rr = radius(f) * transform.k; const overlaps = fx + rr > x0 && fx - rr < x1 && fy + rr > y0 && fy - rr < y1; return !overlaps && x0 >= leftPad() - 2 && x1 <= W - rightPad() + 2; }));
+  await l.touchscreen.tap(...(await l.evaluate(() => { const f = vNodes.find(v => v.id === S.focus); return toScreen(f.x, f.y); }))); await wait(l, 400);
+  check('landscape: a tap leaves no hover tip standing', await l.evaluate(() => getComputedStyle(tip).display === 'none'));
   check('landscape: the open nugget sits in the free middle', await l.evaluate(() => { const f = vNodes.find(v => v.id === S.focus); const [x, y] = toScreen(f.x, f.y); return x > leftPad() && x < W - rightPad() && y > topPad() && y < H - 20; }));
   check('landscape: no page errors', lerrs.length === 0, lerrs.slice(0, 2).join(' | '));
   await l.screenshot({ path: '/private/tmp/claude-501/-Users-wouter-POC-Robert-react-flow/938d65c8-a7b5-41bb-86e9-69f9549fdb1a/scratchpad/shots/52-land-after.png' });
