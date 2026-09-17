@@ -279,7 +279,8 @@ body.leftHidden .drawer.open{transform:translateX(calc(-100% - 32px));opacity:0;
 .edgetab.left .lbl{left:calc(100% + 8px);translate:-6px 0}
 .edgetab:hover .lbl,.edgetab:focus-visible .lbl,body.tabWords.rightHidden .edgetab.right .lbl,body.tabWords.leftHidden .edgetab.left .lbl{opacity:1;translate:0 0}
 .edgetab:hover{color:var(--amber);border-color:var(--line-2)}
-.edgetab.left{left:calc(var(--drawer-w) + 22px);border-left:0;border-radius:0 8px 8px 0}
+.edgetab.left{left:calc(var(--drawer-w) + 22px);border-left:0;border-radius:0 8px 8px 0;touch-action:none}
+.edgetab.left.dragging{color:var(--amber);border-color:var(--amber)}
 /* resize handle on the right edge of the reading panel, desktop only */
 .drawer .grip{position:absolute;top:0;right:0;width:10px;height:100%;cursor:col-resize;z-index:2;touch-action:none}
 .drawer .grip::after{content:"";position:absolute;top:50%;right:3px;width:3px;height:36px;margin-top:-18px;border-radius:2px;background:var(--line-2);opacity:0;transition:opacity .15s}
@@ -721,7 +722,7 @@ body.rightHidden .edgetab.right{right:0}
   <button data-scope="all" aria-pressed="true" aria-label="Show the whole cloud"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6l3.4 2v4l-3.4 2-3.4-2v-4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.6 11.4l2.6 1.5v3l-2.6 1.5L2 15.9v-3zM15.4 11.4l2.6 1.5v3l-2.6 1.5-2.6-1.5v-3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Cloud</span></button>
   <button data-scope="local" aria-pressed="false" aria-label="Show only this nugget and what it links to"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 7.4V3M10 12.6V17M7.4 10H3M12.6 10H17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="2.4" r="1.3" fill="currentColor"/><circle cx="10" cy="17.6" r="1.3" fill="currentColor"/><circle cx="2.4" cy="10" r="1.3" fill="currentColor"/><circle cx="17.6" cy="10" r="1.3" fill="currentColor"/></svg><span>Nearby</span></button>
 </div>
-<button class="edgetab left" id="tabLeft" title="Hide detail panel ( [ )" aria-label="Toggle detail panel" aria-expanded="true" hidden><svg viewBox="0 0 16 14" aria-hidden="true"><rect x="1" y="1" width="14" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect class="pane" x="1" y="1" width="6" height="12" rx="2.5"/><path d="M7 1v12" stroke="currentColor" stroke-width="1.2"/></svg><span class="lbl">Details <kbd>[</kbd></span></button>
+<button class="edgetab left" id="tabLeft" title="Hide detail panel ( [ ) · drag to resize" aria-label="Toggle detail panel" aria-expanded="true" hidden><svg viewBox="0 0 16 14" aria-hidden="true"><rect x="1" y="1" width="14" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect class="pane" x="1" y="1" width="6" height="12" rx="2.5"/><path d="M7 1v12" stroke="currentColor" stroke-width="1.2"/></svg><span class="lbl">Details <kbd>[</kbd></span></button>
 <button class="edgetab right" id="tabRight" title="Hide controls ( ] )" aria-label="Toggle control panel" aria-expanded="true"><svg viewBox="0 0 16 14" aria-hidden="true"><rect x="1" y="1" width="14" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect class="pane" x="9" y="1" width="6" height="12" rx="2.5"/><path d="M9 1v12" stroke="currentColor" stroke-width="1.2"/></svg><span class="lbl">Controls <kbd>]</kbd></span></button>
 <nav class="trail" id="trail" aria-label="Trail"></nav>
 <div class="trailpop" id="trailpop" hidden></div>
@@ -734,7 +735,7 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helptabs" role="tablist">
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
-      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.11</b></button>
+      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.12</b></button>
     </div>
 
     <div class="helppane" data-pane="basic">
@@ -808,7 +809,7 @@ body.rightHidden .edgetab.right{right:0}
       <h3>7 · Layouts, labels and sliders</h3>
       <dl>
         <dt>Layouts</dt><dd><b>P ↔ S</b> (default): per domain, problems on an inner ring and the solutions that address them on an outer ring, with dashed guide rings; ring sizes grow with the number of nuggets. <b>Clusters</b>: physics, problems and solutions mix. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
-        <dt>Reading panel width</dt><dd>Drag the grip on the right edge of the panel to make it wider or narrower; double-click the grip to go back to the standard width. Desktop only; the width is remembered in this browser.</dd>
+        <dt>Reading panel width</dt><dd>Drag the grip on the right edge of the panel, or the Details tab itself, to make it wider or narrower; double-click the grip to go back to the standard width. A tap on the tab still folds the panel. Not in the portrait phone layout; the width is remembered in this browser.</dd>
         <dt>Ping</dt><dd>On the overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, like a dot on a radar, all domains together. It stops as soon as a domain opens. Switch it off under the gear in the zoom bar; it never runs when your system asks for reduced motion.</dd>
         <dt>Fine-tuning</dt><dd>Node spacing, node size and ring spin sit under this heading in the control panel, closed until you need them. Node spacing pulls nuggets apart, ring spin only works in the Distance layout.</dd>
         <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable; with a nugget open, everything it relates to is named first. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
@@ -849,11 +850,20 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
+      <h3>0.12 · 17 September 2026 · a tab you can drag</h3>
+      <ul>
+        <li>In a narrow middle strip, such as a phone on its side with both panels open, the label of the open nugget shortens itself and sits below the nugget instead of on top of it. Touch screens no longer get the hover tip after a tap.</li>
+        <li>The Details tab can be dragged to resize the reading panel, which a finger can do on a tablet or a phone on its side; a tap on it still folds the panel. Letting go of the grip or the tab refits what you are looking at.</li>
+      </ul>
+    </section>
+    <section>
       <h3>0.11 · 17 September 2026 · glued tabs</h3>
       <ul>
         <li>In the landscape layout the side tabs stay glued to their panels, also while you drag the reading panel wider.</li>
       </ul>
     </section>
+    <details>
+      <summary>Earlier releases · 0.1 to 0.10</summary>
     <section>
       <h3>0.10 · 17 September 2026 · on its side</h3>
       <ul>
@@ -863,8 +873,6 @@ body.rightHidden .edgetab.right{right:0}
         <li>Folding a panel away or back now refits what you are looking at: the open nugget with its relations, or the selection, instead of always the whole cloud.</li>
       </ul>
     </section>
-    <details>
-      <summary>Earlier releases · 0.1 to 0.9</summary>
     <section>
       <h3>0.9 · 17 September 2026 · a clearer focus</h3>
       <ul>
@@ -1514,10 +1522,15 @@ function drawLabels(captionRects){
   for(const v of vNodes) if(v.super){const r=radius(v);placed.push({x:v.sx-r-40,y:v.sy-r,w:r*2+80,h:r*2+22});}
   const hits=(x,y,w,h)=>placed.some(p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y);
   for(const {v,r,pri,isF} of labelQueue){
-    const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)), t=trunc(v.ref.n,isPhone()?(isF?24:22):(isF?70:40)); // shorter labels on phones
+    const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)); let t=trunc(v.ref.n,isPhone()?(isF?24:22):(isF?70:40)); // shorter labels on phones
     ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;
     const dot=isF?6/Math.sqrt(k):0, padX=isF?9/Math.sqrt(k):5; // the focus label is a pill with a dot in the domain colour
-    const tw=ctx.measureText(t).width+padX*2+(dot?dot+6/Math.sqrt(k):0), th=isF?fs*1.9:fs*1.5;
+    const extra=padX*2+(dot?dot+6/Math.sqrt(k):0);
+    if(isF){ // the pill never grows wider than the free strip between the panels, so it cannot be pushed over its own node
+      const maxW=(W-leftPad()-rightPad())/k-16/k;
+      while(t.length>8&&ctx.measureText(t).width+extra>maxW) t=t.slice(0,t.length-2).replace(/\s+$/,'')+'…';
+    }
+    const tw=ctx.measureText(t).width+extra, th=isF?fs*1.9:fs*1.5;
     // right, left, below, above first; in the All setting keep looking in rings further out (with a leader line)
     const cands=[[v.sx+r+4,v.sy-th/2],[v.sx-r-4-tw,v.sy-th/2],[v.sx-tw/2,v.sy+r+3],[v.sx-tw/2,v.sy-r-3-th]];
     let spot=null; for(const [x,y] of cands) if(!hits(x,y,tw,th)){spot=[x,y];break;}
@@ -1531,8 +1544,10 @@ function drawLabels(captionRects){
     }
     if(!spot&&pri>=300){ // the focus always keeps its label: pick the side with room and keep it on screen
       const [pl]=toW(leftPad(),0), [pr]=toW(W-rightPad(),0); // the panels count as edges too, so the name never slides under one
-      spot=(v.sx+r+4+tw>pr&&v.sx-r-4-tw>pl)?cands[1]:cands[0];
-      spot=[Math.max(pl+6/k,Math.min(spot[0],pr-tw-6/k)),spot[1]];
+      const clampX=x=>Math.max(pl+6/k,Math.min(x,pr-tw-6/k));
+      const fitsRight=v.sx+r+4+tw<=pr-6/k, fitsLeft=v.sx-r-4-tw>=pl+6/k;
+      if(fitsRight) spot=cands[0]; else if(fitsLeft) spot=cands[1];
+      else spot=[clampX(cands[2][0]),cands[2][1]]; // no room beside it: below the node, never on top of it
     }
     if(!spot) continue;
     const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id); if(isF) focusLabelRect={x,y,w:tw,h:th};
@@ -1706,9 +1721,15 @@ try{const sv=+localStorage.getItem('kc-drawer-w');if(sv>=DRAWER.min)setDrawerWid
 { const grip=document.getElementById('drawerGrip'); let x0=0,w0=0;
   grip.addEventListener('pointerdown',e=>{if(isPhone())return;x0=e.clientX;w0=DRAWER.w;grip.setPointerCapture(e.pointerId);grip.classList.add('active');document.body.classList.add('resizing');e.preventDefault();});
   grip.addEventListener('pointermove',e=>{if(!grip.classList.contains('active'))return;setDrawerWidth(w0+(e.clientX-x0),false);draw();});
-  const end=e=>{if(!grip.classList.contains('active'))return;grip.classList.remove('active');document.body.classList.remove('resizing');setDrawerWidth(DRAWER.w,true);syncTrailWidth();fitView();};
+  const end=e=>{if(!grip.classList.contains('active'))return;grip.classList.remove('active');document.body.classList.remove('resizing');setDrawerWidth(DRAWER.w,true);syncTrailWidth();refit();};
   grip.addEventListener('pointerup',end);grip.addEventListener('pointercancel',end);
-  grip.addEventListener('dblclick',()=>{setDrawerWidth(DRAWER.def,true);syncTrailWidth();fitView();});
+  grip.addEventListener('dblclick',()=>{setDrawerWidth(DRAWER.def,true);syncTrailWidth();refit();});
+  // The Details tab resizes too: a finger cannot hit the 10 px grip, the tab it can. A tap still folds; only a real sideways drag resizes.
+  const tab=document.getElementById('tabLeft'); let tx0=0,tw0=0,tdrag=false,tarmed=false;
+  tab.addEventListener('pointerdown',e=>{if(isPhone()||PAN.left||!drawer.classList.contains('open'))return;tx0=e.clientX;tw0=DRAWER.w;tarmed=true;tdrag=false;tab.setPointerCapture(e.pointerId);});
+  tab.addEventListener('pointermove',e=>{if(!tarmed)return;const dx=e.clientX-tx0;if(!tdrag){if(Math.abs(dx)<6)return;tdrag=true;tab.classList.add('dragging');document.body.classList.add('resizing');}setDrawerWidth(tw0+dx,false);draw();});
+  const tend=e=>{if(!tarmed)return;tarmed=false;if(!tdrag)return;tab.classList.remove('dragging');document.body.classList.remove('resizing');setDrawerWidth(DRAWER.w,true);syncTrailWidth();refit();tab.dataset.swallow='1';setTimeout(()=>{delete tab.dataset.swallow;},50);};
+  tab.addEventListener('pointerup',tend);tab.addEventListener('pointercancel',tend);
 }
 function leftPad(){if(isPhone())return 16;return (drawer.classList.contains('open')&&!PAN.left)?(isLandscape()?Math.min(DRAWER.w,W*.46)+24:DRAWER.w+40):20;}
 function rightPad(){if(isPhone())return 16;if(!PAN.right)return isLandscape()?248:276;return document.body.classList.contains('tabWords')?118:20;} // the Controls word sticks out over the canvas while it shows by itself
@@ -1780,7 +1801,7 @@ peekBar.onclick=()=>togglePanel('left');
     const fold=dy>0; if(fold!==PAN.left) togglePanel('left');},{passive:false});
 }
 document.getElementById('scopeRail').addEventListener('click',e=>{const b=e.target.closest('[data-scope]');if(b)setScope(b.dataset.scope);});
-document.getElementById('tabLeft').onclick=()=>{if(PAN.left)markTabsSeen();togglePanel('left');};
+document.getElementById('tabLeft').onclick=e=>{const t=e.currentTarget;if(t.dataset.swallow){return;} /* a drag that just ended is not a click */ if(PAN.left)markTabsSeen();togglePanel('left');};
 document.getElementById('tabRight').onclick=()=>{if(PAN.right)markTabsSeen();togglePanel('right');};
 try{const sv=JSON.parse(localStorage.getItem('kc-panels')||'null');if(sv){PAN.right=!!sv.right;}}catch(e){}
 if(isPhone()) PAN.right=true; // phones start with the control sheet closed
@@ -1904,7 +1925,7 @@ canvas.addEventListener('mousemove',e=>{
       flashHold(e.clientX,e.clientY-14,(S.expanded.has(cap)?'click to <b>close</b>':'click to <b>open</b>')+extra);}
     return;}
   if(S.hoverCap){S.hoverCap=null;flashOff();}
-  if(v){tip.style.display='block';tip.style.left=Math.min(e.clientX,W-300)+'px';tip.style.top=Math.min(e.clientY,H-70)+'px';
+  if(v&&!matchMedia('(hover: none)').matches){tip.style.display='block';tip.style.left=Math.min(e.clientX,W-300)+'px';tip.style.top=Math.min(e.clientY,H-70)+'px';
     tip.innerHTML=`<div>${esc(v.ref.n)}</div><div class="m">${v.ref.t==='p'?'PROBLEM':'SOLUTION'} · ${degree.get(v.id)} relations${S.pinned.has(v.id)?' · pinned, double-click to release':''}</div>`;
   }else tip.style.display='none';
 });
