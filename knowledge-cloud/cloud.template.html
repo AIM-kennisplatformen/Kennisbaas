@@ -195,15 +195,16 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 :root{--drawer-w:420px}
 .drawer{position:fixed;top:186px;left:22px;bottom:70px;width:var(--drawer-w);max-width:calc(100vw - 44px);background:var(--panel);overflow:hidden;border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(12px);display:flex;flex-direction:column;transform:translateX(-110%);transition:transform .32s cubic-bezier(.2,.8,.2,1);z-index:4}
 .drawer.open{transform:none}
-.navbar{display:flex;align-items:center;gap:6px;padding:8px 44px 8px 12px;box-shadow:0 1px 0 transparent;transition:box-shadow .2s;position:relative;z-index:1}
+.navbar{display:flex;align-items:center;gap:6px;padding:8px 12px;box-shadow:0 1px 0 transparent;transition:box-shadow .2s;position:sticky;top:0;z-index:1;background:var(--panel)} /* sticks under the heading once you scroll */
 .drawer.scrolled .navbar{box-shadow:0 1px 0 var(--line)}   /* hairline once the text has started to scroll under the row */
 .navtitle{flex:1;min-width:0;display:flex;align-items:center;gap:7px;margin-left:4px;font-size:12px;color:var(--text);opacity:0;transition:opacity .2s;pointer-events:none}
 .navtitle i{width:7px;height:7px;border-radius:50%;flex:none;background:var(--c,var(--text-3))}
 .navtitle .d{flex:none;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.navtitle .d:empty{display:none}
+.navtitle .d:empty,.navtitle.narrow .d{display:none}
 .navtitle .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .drawer.titled .navtitle{opacity:1}
 .drawer.titled .navbar .scope{flex:0 0 auto}
+.drawer.titled .navbar .scope button{padding:4px 7px}
 .navbar>button{background:transparent;border:1px solid var(--line);border-radius:6px;width:28px;height:26px;color:var(--text-2);font-size:13px}
 .navbar>button:disabled{opacity:.3;cursor:default}
 .navbar>button:not(:disabled):hover{border-color:var(--line-2);color:var(--text)}
@@ -215,7 +216,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .drawer.domview #scopeSeg{display:none}
 .depthrow .lbl{margin:0;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
 .depthrow .seg button{font-size:11px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.drawer header{padding:10px 44px 12px 18px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.drawer header{padding:12px 44px 10px 18px;display:flex;flex-direction:column;gap:8px}
 .drawer .kind{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
 .drawer .kind i{width:8px;height:8px;border-radius:50%;box-shadow:0 0 8px currentColor}
 .drawer .kind .type{padding:2px 7px;border-radius:4px;border:1px solid currentColor;letter-spacing:.08em}
@@ -494,7 +495,7 @@ body.rightHidden .edgetab.right{right:0}
   body.compact .viewsbtn{padding:5px 9px}
   body.compact .viewsbtn .txt{display:none}
   body.compact .roles{flex-wrap:nowrap}
-  .drawer .navbar{padding:6px 44px 6px 12px}
+  .drawer .navbar{padding:6px 12px}
   body.compact .fab.menu{top:8px;width:36px;height:36px}
   .brand{top:10px;left:12px;max-width:calc(100vw - 24px);gap:6px}
   .brand .mark{width:32px;height:32px}
@@ -529,7 +530,7 @@ body.rightHidden .edgetab.right{right:0}
   body.leftHidden .drawer.open{transform:translateY(calc(100% - 44px));opacity:1;pointer-events:auto}
   .drawer .grip{display:none}
   .drawer .close{top:7px;right:12px}   /* centred on the peek bar, which is the top row on a phone */
-  .drawer .navbar{padding:6px 44px 6px 12px}
+  .drawer .navbar{padding:6px 12px}
   .drawer header{padding:8px 44px 10px 14px}
   .drawer .body{padding:12px 14px 16px}
   .drawer h2{font-size:15px}
@@ -596,6 +597,12 @@ body.rightHidden .edgetab.right{right:0}
   <button class="peek" id="peekBar" aria-expanded="true" aria-controls="drawer"><span class="grab" aria-hidden="true"></span><span class="t" id="peekTitle">Details</span><i class="chev" aria-hidden="true"></i></button>
   <button class="close" id="drawerClose" aria-label="Close detail">×</button>
   <div class="grip" id="drawerGrip" role="separator" aria-orientation="vertical" aria-label="Resize the reading panel" title="Drag to resize · double-click to reset"></div>
+  <div class="scroll" id="drawerScroll">
+  <header>
+    <div class="kind" id="dKind"></div>
+    <h2 id="dTitle"></h2>
+    <div class="doms" id="dDoms" aria-label="Connected domains"></div>
+  </header>
   <div class="navbar">
     <button id="navBack" title="Back (Alt+←)" aria-label="Back">←</button>
     <button id="navFwd" title="Forward (Alt+→)" aria-label="Forward">→</button>
@@ -605,7 +612,6 @@ body.rightHidden .edgetab.right{right:0}
     </div>
     <span class="navtitle" id="navTitle" aria-hidden="true"><i></i><span class="d"></span><span class="t"></span></span>
   </div>
-  <div class="scroll" id="drawerScroll">
   <div class="depthrow" id="depthRow" hidden>
     <span class="lbl">Neighbourhood depth</span>
     <div class="seg depth" id="depthSeg">
@@ -613,11 +619,6 @@ body.rightHidden .edgetab.right{right:0}
       <button data-depth="2" aria-pressed="false">2 hops · neighbours of neighbours</button>
     </div>
   </div>
-  <header>
-    <div class="kind" id="dKind"></div>
-    <h2 id="dTitle"></h2>
-    <div class="doms" id="dDoms" aria-label="Connected domains"></div>
-  </header>
   <div class="body">
     <p class="desc" id="dDesc"></p>
     <div class="wiki" id="dWiki"></div>
@@ -825,6 +826,7 @@ body.rightHidden .edgetab.right{right:0}
         <li>The trail no longer shows a scrollbar under its chips; the round arrow buttons do the scrolling.</li>
         <li>The compact line in the reading panel's button row now names the domain as well as the title once the heading has scrolled away.</li>
         <li>While you drag the grip, the Details tab stays glued to the panel edge instead of catching up afterwards.</li>
+        <li>The reading panel now opens with what it is, domain, type, title and chips, and puts the button row underneath; that row sticks to the top while you read, and carries the title once the heading has scrolled away.</li>
       </ul>
     </section>
     <section>
@@ -1624,6 +1626,7 @@ function updateNavScroll(){
   drawer.classList.toggle('scrolled',sc.scrollTop>2);
   const gone=drawer.classList.contains('open')&&sc.scrollTop>2&&t.getBoundingClientRect().bottom<nav.getBoundingClientRect().bottom+4;
   drawer.classList.toggle('titled',gone);
+  const nt=document.getElementById('navTitle'); nt.classList.toggle('narrow',nt.offsetWidth<190);
 }
 document.getElementById('drawerScroll').addEventListener('scroll',updateNavScroll,{passive:true});
 function syncPanels(){
