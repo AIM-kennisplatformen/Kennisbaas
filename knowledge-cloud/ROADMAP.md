@@ -40,6 +40,7 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [x] Telefoon bruikbaar gemaakt: zoekknop, domein als lijst, staande ring, rustiger labels (10 september)
 - [x] Fine-tuning-schuiven achter een dichte uitklap in het bedieningspaneel
 - [x] Release 0.6 (17 september): hover-ring, klikbare domeincaptions met in- en uitvouwen, breder en resizable leespaneel dat vanaf de titel scrolt, sidebar-tabs met label, stille nodes met ademende domeinen, modeschakelaar in tekstkleur, Releases-tab in de Help
+- [x] Release 0.7 (17 september): leespaneel in één vaste volgorde (wie, wat kun je doen, lezen), huis naast Views, labels één geheel met de node in domeinkleur, radar-ping in plaats van ademen, tab-woorden alleen op het overzicht, zoombalk tegen het vel op de telefoon, trail zonder scrollbalk
 - [x] Telefoonbediening herzien: hamburger rechtsboven, vel met greep en titel, Cloud/Nearby op de rand, kop krimpt, trail weg (11 september)
 - [x] Drie aanraakbugs: pop-overs en het Views-menu sloten niet bij een tik ernaast, labels liepen van het scherm
 
