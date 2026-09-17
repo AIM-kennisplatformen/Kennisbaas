@@ -274,7 +274,7 @@ check('help credits both makers', /Wouter Nordsiek/.test(await page.textContent(
 await page.click('.helptabs [data-tab=advanced]'); await wait(page, 200);
 check('help Advanced tab shows the advanced pane', (await page.getAttribute('.helppane[data-pane=advanced]', 'hidden')) === null && (await page.getAttribute('.helppane[data-pane=basic]', 'hidden')) !== null);
 await page.click('.helptabs [data-tab=releases]'); await wait(page, 200);
-check('help Releases tab lists the newest release first', await page.evaluate(() => { const p = document.querySelector('.helppane[data-pane=releases]'); const h = [...p.querySelectorAll('h3')].map(x => x.textContent); return p.hidden === false && h.length >= 4 && /^0\.\d/.test(h[0]) && parseFloat(h[0]) > parseFloat(h[1]); }));
+check('help Releases tab lists the newest release first', await page.evaluate(() => { const p = document.querySelector('.helppane[data-pane=releases]'); const h = [...p.querySelectorAll('h3')].map(x => x.textContent); const open = [...p.querySelectorAll(':scope > section h3')].length, pill = document.querySelector('.helptabs .pill b').textContent; return p.hidden === false && h.length >= 4 && /^0\.\d/.test(h[0]) && parseFloat(h[0]) > parseFloat(h[1]) && open === 2 && h[0].startsWith(pill); }));
 await page.click('.helptabs [data-tab=basic]');
 await page.keyboard.press('Escape'); await wait(page, 200);
 check('help closes with Esc', (await page.getAttribute('#help', 'hidden')) !== null);
