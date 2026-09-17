@@ -47,6 +47,7 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [x] Release 0.11 (17 september): zijtabjes blijven in landscape aan hun paneel, ook bij slepen van de greep
 - [x] Release 0.12 (17 september): Details-tabje sleepbaar als breedtegreep (tablet/landscape), focuslabel kort zichzelf in en gaat onder de node in een smalle middenstrook, geen hover-tip op aanraakschermen
 - [x] Release 0.13 (17 september): draaien van de telefoon fit wat je bekijkt (focus met relaties, selectie of hele wolk)
+- [x] Release 0.14 (17 september): labels kiezen eerst een plek zonder nugget en worden doorzichtig onder de muis; About als eigen Help-tab met demand.nl en GitHub/LinkedIn-icoontjes
 - [x] Telefoonbediening herzien: hamburger rechtsboven, vel met greep en titel, Cloud/Nearby op de rand, kop krimpt, trail weg (11 september)
 - [x] Drie aanraakbugs: pop-overs en het Views-menu sloten niet bij een tik ernaast, labels liepen van het scherm
 
