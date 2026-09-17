@@ -394,7 +394,7 @@ check('help credits carry GitHub and LinkedIn icons that open safely', await pag
 await page.click('.helptabs [data-tab=about]'); await wait(page, 200);
 check('help About tab shows the about pane and nothing else', await page.evaluate(() => { const panes = [...document.querySelectorAll('.helppane')]; return panes.every(p => p.hidden === (p.dataset.pane !== 'about')); }));
 check('the maker icons sit on the middle of the text line', await page.evaluate(() => { const who = document.querySelector('.help-card .about .who').getBoundingClientRect(); return [...document.querySelectorAll('.help-card .about a.ico')].every(a => { const r = a.getBoundingClientRect(); return Math.abs((r.top + r.height / 2) - (who.top + who.height / 2)) <= 2; }); }));
-check('the About text no longer names the model', !/Claude/.test(await page.textContent('.help-card .about')));
+check('the About text no longer names the model and links demand.nl', !/Claude|reviewed and directed/.test(await page.textContent('.help-card .about')) && await page.evaluate(() => [...document.querySelectorAll('.help-card .about a')].some(a => a.href === 'https://demand.nl/' && a.rel.includes('noopener'))));
 check('help credits both makers', /Wouter Nordsiek/.test(await page.textContent('.help-card .about')) && /Robert Holwerda/.test(await page.textContent('.help-card .about')));
 await page.click('.helptabs [data-tab=advanced]'); await wait(page, 200);
 check('help Advanced tab shows the advanced pane', (await page.getAttribute('.helppane[data-pane=advanced]', 'hidden')) === null && (await page.getAttribute('.helppane[data-pane=basic]', 'hidden')) !== null);
