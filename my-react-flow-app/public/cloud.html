@@ -785,7 +785,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>0.5 · 11 September 2026 · a phone you can hold</h3>
       <ul>
-        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
+        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
         <li>Hamburger top right opens the controls; the round arrow buttons are gone.</li>
         <li>The bar at the bottom names what you are reading. Tap or swipe it to fold the panel away and give the graph the whole screen.</li>
         <li>Cloud / Nearby switch on the right edge, so the reading panel keeps its room.</li>
@@ -1814,8 +1814,8 @@ function renderDomainSheet(name){
 }
 function renderDrawer(n){
   const c=colorOf[n.d];
-  document.getElementById('dKind').innerHTML=`<i style="color:${c};background:${c}"></i>${esc(n.d)} <span class="type" style="color:${n.t==='p'?'var(--amber)':'var(--text-2)'}">${n.t==='p'?'Problem':'Solution'}</span> <span style="margin-left:auto">${esc(n.id)}</span>`;
-  document.getElementById('dTitle').textContent=n.n;
+  document.getElementById('dKind').innerHTML=`<i style="color:${c};background:${c}"></i>${esc(n.d)} <span class="type" style="color:${n.t==='p'?'var(--amber)':'var(--text-2)'}">${n.t==='p'?'Problem':'Solution'}</span>`;
+  const title=document.getElementById('dTitle');title.textContent=n.n;title.title='Id in the data set: '+n.id;
   const desc=document.getElementById('dDesc'); desc.textContent=n.desc||''; desc.hidden=!n.desc;
   document.getElementById('dWiki').innerHTML=n.w?md(n.w):'<p class="empty">No wiki text for this nugget yet.</p>';
   // connected domains: own domain first, then by number of relations
