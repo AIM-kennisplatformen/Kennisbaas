@@ -57,7 +57,7 @@ await page.click('#bgBtn'); await page.click('#bgBreathe'); await wait(page, 200
 check('the gear switch turns breathing off', await page.evaluate(() => S.breathe === false && breathing === false && JSON.parse(localStorage.getItem('kc-bg')).breathe === false));
 await page.click('#bgBreathe'); await wait(page, 200); await page.keyboard.press('Escape'); await page.mouse.click(700, 500); await wait(page, 200);
 check('the trail row hides its scrollbar', await page.evaluate(() => { const r = document.querySelector('.trail .row'); return !r || getComputedStyle(r).scrollbarWidth === 'none'; }));
-check('overview shows the totals', /475 nuggets · 873 relations/.test(await page.textContent('#brandmeta')));
+{ const bm = await page.textContent('#brandmeta'); check('overview shows the totals', /475 nuggets · 873 relations/.test(bm), bm); }
 await page.evaluate(() => focusNode('DSDX_Disambig'));
 await wait(page, 800);
 await page.click('#homeBtn');
@@ -84,6 +84,25 @@ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
   await page.evaluate(() => toggleDomain('DataOps', false)); await wait(page, 1600);
   await wait(page, 300);
   check('the pointing label is gone once you have clicked', await page.evaluate(() => document.getElementById('flash').hidden)); }
+
+// 1b. lines into a closed domain are clickable bundles
+{ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
+  const pt = await page.evaluate(() => { for (const l of bundleSegs) { const a = l.source, b = l.target, s = a.super ? a : b; for (const t of [.5, .6, .4, .7, .3]) { const [x, y] = toScreen(a.sx + (b.sx - a.sx) * t, a.sy + (b.sy - a.sy) * t); if (x < leftPad() + 10 || x > W - rightPad() - 10 || y < 80 || y > H - 80) continue; if (pick(x, y) || captionAt(x, y) || document.elementFromPoint(x, y) !== canvas) continue; if (linkAt(x, y) === l) return [x, y, s.d]; } } return null; });
+  check('an open domain draws lines into the closed domains', !!pt);
+  const colourOk = await page.evaluate(() => bundleSegs.length > 0 && bundleSegs.every(l => { const s = l.source.super ? l.source : l.target; return !!colorOf[s.d]; }));
+  check('every bundle knows the closed domain it leads to', colourOk);
+  if (pt) { await page.mouse.move(pt[0], pt[1]); await wait(page, 150); }
+  check('pointing at a bundle names the domain and says click to open', await page.evaluate((d) => S.hoverLink && !document.getElementById('flash').hidden && new RegExp(d + '.*click to open').test(document.getElementById('flash').textContent), pt ? pt[2] : ''));
+  check('the pointer becomes a hand over the bundle', await page.evaluate(() => canvas.classList.contains('pointer')));
+  if (pt) { await page.mouse.click(pt[0], pt[1]); await wait(page, 1500); }
+  check('clicking the bundle opens the closed domain', await page.evaluate((d) => S.expanded.has(d) && S.expanded.has('DataOps') && !S.hoverLink, pt ? pt[2] : ''));
+  await page.evaluate(() => { for (const d of [...S.expanded]) toggleDomain(d, false); }); await wait(page, 1800);
+  { const pt2 = await page.evaluate(() => { for (const l of bundleSegs) { const a = l.source, b = l.target; const [x, y] = toScreen((a.sx + b.sx) / 2, (a.sy + b.sy) / 2); if (!pick(x, y) && document.elementFromPoint(x, y) === canvas && linkAt(x, y) === l) return [x, y]; } return null; });
+    if (pt2) { await page.mouse.move(pt2[0], pt2[1]); await wait(page, 150); }
+    check('on the overview a line between two domains only tells how many relations they share', await page.evaluate(() => S.hoverLink && /relations between/.test(document.getElementById('flash').textContent) && !/click/.test(document.getElementById('flash').textContent) && !canvas.classList.contains('pointer')));
+    if (pt2) { await page.mouse.click(pt2[0], pt2[1]); await wait(page, 400); }
+    check('clicking that line opens nothing', await page.evaluate(() => S.expanded.size === 0)); }
+  await page.evaluate(() => { S.hoverLink = null; }); await page.mouse.move(5, 400); await wait(page, 300); }
 
 // 2. modes
 for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'bipartite']]) {
@@ -480,6 +499,17 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
     await m.touchscreen.tap(spot[0], spot[1]); await wait(m, 400);
   }
   check('phone: a tap outside closes the views menu', await m.evaluate(() => document.getElementById('viewsMenu').hidden));
+  { // the gear pop-over with the controls sheet open: the sheet folds and the pop-over stays inside the screen
+    await m.tap('#menuBtn'); await wait(m, 500);
+    await m.tap('#bgBtn'); await wait(m, 500);
+    check('phone: the gear pop-over stays on screen and under the header', await m.evaluate(() => { const r = bgpop.getBoundingClientRect(), h = document.querySelector('.brand').getBoundingClientRect(); return !bgpop.hidden && r.top >= h.bottom - 1 && r.bottom <= innerHeight && PAN.right; }));
+    await m.tap('#bgBtn'); await wait(m, 300);
+    await m.tap('#helpBtn'); await wait(m, 400);
+    await m.evaluate(() => { document.querySelector('.help-card').scrollTop = 2000; }); await wait(m, 200);
+    check('phone: the Help close cross is reachable after scrolling', await m.evaluate(() => { const r = document.getElementById('helpClose').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === document.getElementById('helpClose'); }));
+    await m.tap('#helpClose'); await wait(m, 300);
+    check('phone: the cross closes the Help', await m.evaluate(() => help.hidden));
+  }
   check('phone: touch gestures reach the zoom behaviour in the select tool', await m.evaluate(() => zoom.filter()({ type: 'touchstart', button: 0 })));
   check('phone: no page errors', merrs.length === 0, merrs.slice(0, 2).join(' | '));
   await mctx.close();

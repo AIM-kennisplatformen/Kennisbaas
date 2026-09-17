@@ -560,9 +560,10 @@ body.rightHidden .edgetab.right{right:0}
   .trail{left:60px;right:60px;width:auto;bottom:calc(var(--sheet) + 66px + env(safe-area-inset-bottom));transition:bottom .32s cubic-bezier(.2,.8,.2,1)}
   .trail .lbl{display:none}
   .trailpop{left:12px;right:12px;width:auto;bottom:calc(var(--sheet) + 96px + env(safe-area-inset-bottom))}
-  .bgpop,.shotpop{right:12px;left:12px;width:auto;z-index:7;bottom:calc(var(--sheet) + 52px + env(safe-area-inset-bottom))}
+  .bgpop,.shotpop{right:12px;left:12px;width:auto;z-index:12;bottom:calc(var(--sheet) + 52px + env(safe-area-inset-bottom));max-height:calc(100% - var(--sheet,0px) - 52px - 84px - env(safe-area-inset-bottom));overflow-y:auto;box-shadow:var(--shadow)}
   .help{padding:0}
-  .help-card{max-width:100%;max-height:100vh;border-radius:0;padding:20px 16px 24px}
+  .help-card{max-width:100%;max-height:100%;border-radius:0;padding:20px 16px 24px}
+  .help-card .close{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:2;background:var(--ink-2)}
   .help-card dl{grid-template-columns:1fr;gap:2px 0}
   .help-card dt{margin-top:8px}
   .preview{padding:8px}
@@ -734,7 +735,7 @@ body.rightHidden .edgetab.right{right:0}
       <dl>
         <dt>Mode switch</dt><dd>Three positions, one always active. <b>Find</b>: everything collapsed, search first, a result opens with only its relations. <b>Browse</b>: every domain open, problems inside and solutions outside, fitted on screen. <b>Follow</b>: distance rings around the focus to trace one thread. Hover a mode for details.</dd>
         <dt>Views menu</dt><dd>Next to the modes. Whole community: overview, everything as clusters, everything as problems ↔ solutions. Domain home: one per domain, only that domain open, zoomed to fit.</dd>
-        <dt>Open a domain</dt><dd>Click its hexagon, or its name or chevron in the panel. It opens in place with two dashed guide rings, PROBLEMS inside and SOLUTIONS outside, and the view zooms to it. Open domains are bold in the panel. Click its name in the panel, or the big caption on the canvas, to collapse it again.</dd>
+        <dt>Open a domain</dt><dd>Click its hexagon, or its name or chevron in the panel. It opens in place with two dashed guide rings, PROBLEMS inside and SOLUTIONS outside, and the view zooms to it. Open domains are bold in the panel. Click its name in the panel, or the big caption on the canvas, to collapse it again. A line from an open nugget to a closed hexagon wears that domain's colour and bundles the relations into it; point at it to see how many, click it to open that domain too.</dd>
       </dl>
     </section>
     <section>
@@ -826,6 +827,13 @@ body.rightHidden .edgetab.right{right:0}
 
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
+    <section>
+      <h3>0.8 · in progress</h3>
+      <ul>
+        <li>On a phone the gear and camera pop-overs no longer run off the top of the screen over the header: the controls sheet folds away first, and a pop-over that is still too tall scrolls. The close cross of the Help stays reachable on a phone, however far you scrolled.</li>
+        <li>A line into a closed domain is drawn in that domain's colour and is clickable: point at it to read how many relations it bundles, click it to open the domain behind it. On the overview, pointing at a line between two closed domains tells you how many relations they share.</li>
+      </ul>
+    </section>
     <section>
       <h3>0.7 · 17 September 2026 · one order, one piece</h3>
       <ul>
@@ -1028,7 +1036,7 @@ function hoverStep(now){
 // ---------- state ----------
 const S = {
   layout:'force', expanded:new Set(), hidden:new Set(), focus:null, hover:null,
-  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), anchorShift:new Map(), expandFrom:null, hintOn:null, domSheet:null, folding:null, hoverCap:null, typeFilter:'both', domFilter:null, sel:new Set(), tool:'select', marquee:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, breathe:true, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
+  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), anchorShift:new Map(), expandFrom:null, hintOn:null, domSheet:null, folding:null, hoverCap:null, hoverLink:null, typeFilter:'both', domFilter:null, sel:new Set(), tool:'select', marquee:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, breathe:true, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
 };
 
 // ---------- canvas ----------
@@ -1068,7 +1076,7 @@ function localSet(){
 function build(){
   anchors();
   const prev=new Map(vNodes.map(v=>[v.id,v]));
-  vNodes=[]; vLinks=[];
+  vNodes=[]; vLinks=[]; S.hoverLink=null;
   const rep=new Map(); // real id -> visible node
   if(S.scope==='local'&&S.focus){
     const dist=localSet(); const cx=W/2,cy=H/2;
@@ -1333,16 +1341,19 @@ function draw(){
   };
   // links
   ctx.lineCap='round';
-  const batches=new Map(); const arrows=[];
+  const batches=new Map(); const arrows=[]; bundleSegs=[];
   for(const l of vLinks){
     const a=l.source,b=l.target;
     const local=S.scope==='local'&&hasFocus;
     const isFocusEdge=hasFocus&&(a.id===S.focus||b.id===S.focus);
     const on=typeOk(a)&&typeOk(b)&&(!S.domFilter||!hasFocus||[a,b].every(v=>v.id===S.focus||v.super||v.d===S.domFilter))&&(hasSel&&!hasFocus?(S.sel.has(a.id)&&S.sel.has(b.id)):local?true:hasFocus?(isFocusEdge||(l.dir&&(S.hover===a.id||S.hover===b.id))):(!hasQuery||(emph(a)&&emph(b))));
-    const c=colorOf[a.d];
-    const style=on?(local?(isFocusEdge?T.focusEdge:hexA(c,.6)):hasFocus?T.focusEdge:hasSel?hexA(c,.7):hexA(c,T.edgeAlpha)):T.dimEdge;
+    // a bundle is a line with a closed domain at one or both ends; it wears the closed domain's colour and can be clicked open
+    const bundle=a.super!==b.super?(a.super?a:b):null, isHL=on&&l===S.hoverLink;
+    const c=colorOf[(bundle||a).d];
+    const style=isHL?hexA(c,.95):on?(local?(isFocusEdge?T.focusEdge:hexA(c,.6)):hasFocus?T.focusEdge:hasSel?hexA(c,.7):hexA(c,T.edgeAlpha)):T.dimEdge;
     const toFocusSuper=hasFocus&&(a.super||b.super)&&(a.id===S.focus||b.id===S.focus);
-    const lw=(on?(toFocusSuper?1+Math.log2(l.w+1)*.6:a.super||b.super?.4+Math.log2(l.w+1)*.28:1.1):.5)/Math.sqrt(transform.k);
+    const lw=(isHL?2+Math.log2(l.w+1)*.5:on?(toFocusSuper?1+Math.log2(l.w+1)*.6:a.super||b.super?.4+Math.log2(l.w+1)*.28:1.1):.5)/Math.sqrt(transform.k);
+    if(on&&(a.super||b.super)) bundleSegs.push(l);
     const key=style+'|'+lw.toFixed(2);
     let bt=batches.get(key); if(!bt){bt={style,lw,path:new Path2D()};batches.set(key,bt);}
     bt.path.moveTo(a.sx,a.sy);bt.path.lineTo(b.sx,b.sy);
@@ -1542,6 +1553,26 @@ function flash(x,y,html){const f=document.getElementById('flash');f.innerHTML=ht
 function flashHold(x,y,html){const f=document.getElementById('flash');clearTimeout(flashTimer);f.innerHTML=html;f.hidden=false;f.style.left=Math.max(60,Math.min(x,W-60))+'px';f.style.top=Math.max(30,y-10)+'px';f.classList.add('on');}
 function flashOff(){const f=document.getElementById('flash');clearTimeout(flashTimer);f.classList.remove('on');flashTimer=setTimeout(()=>{f.hidden=true;},180);}
 // the big caption of an open domain is a control: clicking it collapses that domain again
+let bundleSegs=[]; // the lines drawn last frame that end in a closed domain, in draw order
+function linkAt(px,py){ // the bundle under the pointer, within 7 screen px of the line
+  const [x,y]=toWorld(px,py); let best=null, bd=7/transform.k;
+  for(const l of bundleSegs){const a=l.source,b=l.target, dx=b.sx-a.sx, dy=b.sy-a.sy, len2=dx*dx+dy*dy; if(!len2) continue;
+    const t=Math.max(0,Math.min(1,((x-a.sx)*dx+(y-a.sy)*dy)/len2)), d=Math.hypot(x-(a.sx+dx*t),y-(a.sy+dy*t));
+    if(d<bd){bd=d;best=l;}}
+  return best;
+}
+function bundleText(l){
+  const a=l.source,b=l.target, n=`${l.w} relation${l.w===1?'':'s'}`;
+  if(a.super&&b.super) return `${n} between ${esc(a.d)} and ${esc(b.d)}`; // on the overview the line only tells; a click there would too easily open two domains by accident
+  const s=a.super?a:b; return `${n} with ${esc(s.d)} · click to <b>open</b>`;
+}
+function openBundle(l){ // a click on the line opens the closed domain behind it, so the relations it stands for come into view
+  S.hoverLink=null; flashOff();
+  if(S.sel.size){S.sel.clear();selectionChanged();}
+  const closed=[l.source,l.target].filter(v=>v.super).map(v=>v.d);
+  if(closed.length===1) openDomain(closed[0],120);
+}
+function bundleOpens(l){return !!l&&l.source.super!==l.target.super;} // only a line between an open nugget and a closed domain opens on click
 function captionAt(px,py){const [x,y]=toWorld(px,py);for(const r of captionRectsDrawn) if(r.d&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h) return r.d;return null;}
 function superTouches(v){for(const e of adj.get(S.focus)) if(byId.get(e.o).d===v.d) return true;return false;}
 function superMatches(v){for(const id of S.matches) if(byId.get(id).d===v.d) return true;return false;}
@@ -1601,7 +1632,7 @@ function startBreathing(){if(breathing||!breathingWanted())return;breathing=true
 function breathStep(now){if(!breathingWanted()){breathing=false;draw();return;}breathPhase=now/5200*Math.PI*2;draw();requestAnimationFrame(breathStep);}
 document.addEventListener('visibilitychange',startBreathing);
 const bgpop=document.getElementById('bgpop');
-document.getElementById('bgBtn').onclick=()=>{bgpop.hidden=!bgpop.hidden;};
+document.getElementById('bgBtn').onclick=()=>{bgpop.hidden=!bgpop.hidden;if(!bgpop.hidden&&isPhone()&&!PAN.right)togglePanel('right');}; // on a phone the controls sheet folds so the pop-over has room
 addEventListener('pointerdown',e=>{if(!bgpop.hidden&&!e.target.closest('#bgpop,#bgBtn'))bgpop.hidden=true;});
 function initBg(){let theme='system';try{const th=localStorage.getItem('kc-theme');if(['system','light','dark'].includes(th))theme=th;const saved=JSON.parse(localStorage.getItem('kc-bg')||'null');if(saved&&saved.bgs){for(const k of ['dark','light']) if(/^#[0-9a-f]{6}$/i.test(saved.bgs[k]||''))S.bgs[k]=saved.bgs[k];S.hexGrid=!!saved.hex;if('breathe' in saved)S.breathe=!!saved.breathe;}}catch(e){}document.getElementById('bgBreathe').checked=S.breathe;applyTheme(theme);}
 // ---------- collapsible panels ----------
@@ -1696,7 +1727,7 @@ if(isPhone()) PAN.right=true; // phones start with the control sheet closed
 // ---------- picture of this view ----------
 const SHOT={what:'cloud',bg:'screen'};
 const shotpop=document.getElementById('shotpop');
-document.getElementById('shotBtn').onclick=()=>{shotpop.hidden=!shotpop.hidden;if(!shotpop.hidden){bgpop.hidden=true;setNote();}};
+document.getElementById('shotBtn').onclick=()=>{shotpop.hidden=!shotpop.hidden;if(!shotpop.hidden){bgpop.hidden=true;setNote();if(isPhone()&&!PAN.right)togglePanel('right');}};
 document.getElementById('shotWhat').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;SHOT.what=b.dataset.v;document.querySelectorAll('#shotWhat button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===SHOT.what));setNote();});
 document.getElementById('shotBg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;SHOT.bg=b.dataset.v;document.querySelectorAll('#shotBg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===SHOT.bg));setNote();});
 addEventListener('pointerdown',e=>{if(!shotpop.hidden&&!e.target.closest('#shotpop,#shotBtn'))shotpop.hidden=true;});
@@ -1803,7 +1834,10 @@ canvas.addEventListener('mousemove',e=>{
   setHover(id);
   // a domain, open or closed, answers with the one small label; nuggets keep the fuller tip
   const cap=v?(v.super?v.d:null):captionAt(e.clientX,e.clientY);
-  canvas.classList.toggle('pointer',!!v||!!cap);
+  const lk=(!v&&!cap)?linkAt(e.clientX,e.clientY):null; // a line into a closed domain answers like a caption
+  if(lk!==S.hoverLink){S.hoverLink=lk;if(lk){tip.style.display='none';S.hoverCap=null;flashHold(e.clientX,e.clientY-14,bundleText(lk));}else flashOff();draw();}
+  canvas.classList.toggle('pointer',!!v||!!cap||bundleOpens(lk));
+  if(lk) return;
   if(cap){tip.style.display='none';
     if(S.hoverCap!==cap){S.hoverCap=cap;
       let extra='';if(v&&v.super){extra=` · ${v.count} nuggets`;if(S.focus){let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;if(n)extra+=` · ${n} with focus`;}}
@@ -1814,7 +1848,7 @@ canvas.addEventListener('mousemove',e=>{
     tip.innerHTML=`<div>${esc(v.ref.n)}</div><div class="m">${v.ref.t==='p'?'PROBLEM':'SOLUTION'} · ${degree.get(v.id)} relations${S.pinned.has(v.id)?' · pinned, double-click to release':''}</div>`;
   }else tip.style.display='none';
 });
-canvas.addEventListener('mouseleave',()=>{tip.style.display='none';setHover(null);});
+canvas.addEventListener('mouseleave',()=>{tip.style.display='none';setHover(null);if(S.hoverLink){S.hoverLink=null;flashOff();draw();}});
 let dragV=null, dragStart=null;
 // Marquee selection (select tool): drag on empty space
 let mq=null;
@@ -1888,7 +1922,7 @@ let swallowClick=false;
 canvas.addEventListener('click',e=>{
   if(swallowClick){swallowClick=false;return;}
   const v=pick(e.clientX,e.clientY);
-  if(!v){const cap=captionAt(e.clientX,e.clientY);if(cap){toggleDomain(cap,false);flashOff();}return;}
+  if(!v){const cap=captionAt(e.clientX,e.clientY);if(cap){toggleDomain(cap,false);flashOff();return;}const lk=linkAt(e.clientX,e.clientY);if(bundleOpens(lk))openBundle(lk);return;}
   if(e.shiftKey&&!v.super){if(S.sel.has(v.id))S.sel.delete(v.id);else S.sel.add(v.id);selectionChanged();draw();return;}
   if(S.sel.size){S.sel.clear();selectionChanged();}
   if(v.super){openDomain(v.d,120);return;}
