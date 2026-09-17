@@ -57,7 +57,7 @@ await page.click('#bgBtn'); await page.click('#bgBreathe'); await wait(page, 200
 check('the gear switch turns breathing off', await page.evaluate(() => S.breathe === false && breathing === false && JSON.parse(localStorage.getItem('kc-bg')).breathe === false));
 await page.click('#bgBreathe'); await wait(page, 200); await page.keyboard.press('Escape'); await page.mouse.click(700, 500); await wait(page, 200);
 check('the trail row hides its scrollbar', await page.evaluate(() => { const r = document.querySelector('.trail .row'); return !r || getComputedStyle(r).scrollbarWidth === 'none'; }));
-check('overview shows the totals', /475 nuggets · 873 relations/.test(await page.textContent('#brandmeta')));
+{ const bm = await page.textContent('#brandmeta'); check('overview shows the totals', /475 nuggets · 873 relations/.test(bm), bm); }
 await page.evaluate(() => focusNode('DSDX_Disambig'));
 await wait(page, 800);
 await page.click('#homeBtn');
@@ -84,6 +84,37 @@ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
   await page.evaluate(() => toggleDomain('DataOps', false)); await wait(page, 1600);
   await wait(page, 300);
   check('the pointing label is gone once you have clicked', await page.evaluate(() => document.getElementById('flash').hidden)); }
+
+// 1a. opening a nugget brings its relations into view
+{ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1500);
+  const few = await page.evaluate(() => { const n = NODES.find(n => n.d === 'DataOps' && adj.get(n.id).length >= 1 && adj.get(n.id).every(e => byId.get(e.o).d === 'DataOps')); return n ? n.id : null; });
+  if (few) { await page.evaluate((id) => focusNode(id), few); await wait(page, 1600); }
+  check('with Labels on Hubs the relations of the open nugget are named', await page.evaluate(() => { const nb = [...neighborSet].filter(id => vNodes.some(v => v.id === id)); draw(); const named = nb.filter(id => labelsDrawn.has(id)).length; return S.labels === 'hubs' && nb.length > 0 && named >= Math.max(1, Math.floor(nb.length * .4)); }), await page.evaluate(() => JSON.stringify({ k: +transform.k.toFixed(2), alpha: +sim.alpha().toFixed(3), labels: S.labels, nb: [...neighborSet].filter(id => vNodes.some(v => v.id === id)), drawn: [...labelsDrawn], focus: S.focus, dragV: !!dragV })));
+  check('the focus label never slides under the reading panel', await page.evaluate(() => { draw(); const r = focusLabelRect; if (!r) return false; const [x0] = toScreen(r.x, r.y), [x1] = toScreen(r.x + r.w, r.y); return x0 >= leftPad() - 2 && x1 <= W - rightPad() + 2; }), await page.evaluate(() => JSON.stringify({ rect: focusLabelRect && [toScreen(focusLabelRect.x, 0)[0], toScreen(focusLabelRect.x + focusLabelRect.w, 0)[0]], pads: [leftPad(), W - rightPad()] })));
+  check('a nugget with a few nearby relations is shown close up', !!few && await page.evaluate(() => transform.k > 1.2), 'k ' + await page.evaluate(() => transform.k.toFixed(2)));
+  const many = await page.evaluate(() => { const n = NODES.filter(n => n.d === 'DataOps').sort((a, b) => adj.get(b.id).length - adj.get(a.id).length)[0]; return n.id; });
+  await page.evaluate((id) => focusNode(id), many); await wait(page, 1600);
+  check('a nugget with many relations shows every one of them, or sits at the widest zoom', await page.evaluate(() => { const rep = new Map(vNodes.map(v => [v.id, v])), byDom = new Map(vNodes.filter(v => v.super).map(v => [v.d, v])); const list = [rep.get(S.focus)]; for (const o of neighborSet) { const v = rep.get(o) || byDom.get(byId.get(o).d); if (v && !list.includes(v)) list.push(v); } const inView = list.every(v => { const [x, y] = toScreen(v.x, v.y); return x >= leftPad() - 2 && x <= W - rightPad() + 2 && y >= topPad() - 2 && y <= H - bottomPad() + 2; }); return inView || Math.abs(transform.k - FIT_MIN) < .01; }));
+  await page.evaluate(() => clearFocus()); await page.evaluate(() => toggleDomain('DataOps', false)); await wait(page, 1800); }
+
+// 1b. lines into a closed domain are clickable bundles
+{ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
+  const pt = await page.evaluate(() => { for (const l of bundleSegs) { const a = l.source, b = l.target, s = a.super ? a : b; for (const t of [.5, .6, .4, .7, .3]) { const [x, y] = toScreen(a.sx + (b.sx - a.sx) * t, a.sy + (b.sy - a.sy) * t); if (x < leftPad() + 10 || x > W - rightPad() - 10 || y < 80 || y > H - 80) continue; if (pick(x, y) || captionAt(x, y) || document.elementFromPoint(x, y) !== canvas) continue; if (linkAt(x, y) === l) return [x, y, s.d]; } } return null; });
+  check('an open domain draws lines into the closed domains', !!pt);
+  const colourOk = await page.evaluate(() => bundleSegs.length > 0 && bundleSegs.every(l => { const s = l.source.super ? l.source : l.target; return !!colorOf[s.d]; }));
+  check('every bundle knows the closed domain it leads to', colourOk);
+  if (pt) { await page.mouse.move(pt[0], pt[1]); await wait(page, 150); }
+  check('pointing at a bundle names the domain and says click to open', await page.evaluate((d) => S.hoverLink && !document.getElementById('flash').hidden && new RegExp(d + '.*click to open').test(document.getElementById('flash').textContent), pt ? pt[2] : ''));
+  check('the pointer becomes a hand over the bundle', await page.evaluate(() => canvas.classList.contains('pointer')));
+  if (pt) { await page.mouse.click(pt[0], pt[1]); await wait(page, 1500); }
+  check('clicking the bundle opens the closed domain', await page.evaluate((d) => S.expanded.has(d) && S.expanded.has('DataOps') && !S.hoverLink, pt ? pt[2] : ''));
+  await page.evaluate(() => { for (const d of [...S.expanded]) toggleDomain(d, false); }); await wait(page, 1800);
+  { const pt2 = await page.evaluate(() => { for (const l of bundleSegs) { const a = l.source, b = l.target; const [x, y] = toScreen((a.sx + b.sx) / 2, (a.sy + b.sy) / 2); if (!pick(x, y) && document.elementFromPoint(x, y) === canvas && linkAt(x, y) === l) return [x, y]; } return null; });
+    if (pt2) { await page.mouse.move(pt2[0], pt2[1]); await wait(page, 150); }
+    check('on the overview a line between two domains only tells how many relations they share', await page.evaluate(() => S.hoverLink && /relations between/.test(document.getElementById('flash').textContent) && !/click/.test(document.getElementById('flash').textContent) && !canvas.classList.contains('pointer')));
+    if (pt2) { await page.mouse.click(pt2[0], pt2[1]); await wait(page, 400); }
+    check('clicking that line opens nothing', await page.evaluate(() => S.expanded.size === 0)); }
+  await page.evaluate(() => { S.hoverLink = null; }); await page.mouse.move(5, 400); await wait(page, 300); }
 
 // 2. modes
 for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'bipartite']]) {
@@ -211,7 +242,7 @@ check('earlier steps list opens', (await page.getAttribute('#trailpop', 'hidden'
 await page.click('#trailpop [data-i]:last-child'); await wait(page, 800);
 check('jumping to an earlier step sets the focus', (await page.evaluate(() => S.focus === S.trail[0])));
 await page.evaluate(() => { S.trail = S.trail.slice(-3); S.trailIdx = S.trail.length - 1; renderTrail(); focusNode(S.trail[S.trailIdx], { fromTrail: true }); });
-await wait(page, 600);
+await wait(page, 1500);
 
 // 8. drag pins a nugget, double-click releases it
 const pos = await page.evaluate(() => { const v = vNodes.find(x => x.id === S.focus); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
@@ -246,7 +277,7 @@ const before = await page.evaluate(() => [...S.sel].map(id => vNodes.find(v => v
 await page.mouse.move(selFirst.sx, selFirst.sy); await page.mouse.down(); await page.mouse.move(selFirst.sx + 80, selFirst.sy, { steps: 6 }); await page.mouse.up(); await wait(page, 500);
 const after = await page.evaluate(() => [...S.sel].map(id => vNodes.find(v => v.id === id).x));
 check('dragging a selected nugget moves the whole selection', after.every((x, i) => x > before[i] + 30));
-const empty = await page.evaluate(() => { for (let y = 120; y < H - 120; y += 40) for (let x = 440; x < W - 300; x += 40) if (!pick(x, y)) return [x, y]; return [700, 500]; });
+const empty = await page.evaluate(() => { for (let y = 120; y < H - 120; y += 40) for (let x = 440; x < W - 300; x += 40) if (!pick(x, y) && !linkAt(x, y)) return [x, y]; return [700, 500]; });
 await page.mouse.click(empty[0], empty[1]); await wait(page, 300);
 check('click on empty space clears the selection', (await page.evaluate(() => S.sel.size)) === 0);
 await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); await page.keyboard.up('Shift'); await wait(page, 200);
@@ -359,6 +390,9 @@ check('help credits both makers', /Wouter Nordsiek/.test(await page.textContent(
 await page.click('.helptabs [data-tab=advanced]'); await wait(page, 200);
 check('help Advanced tab shows the advanced pane', (await page.getAttribute('.helppane[data-pane=advanced]', 'hidden')) === null && (await page.getAttribute('.helppane[data-pane=basic]', 'hidden')) !== null);
 await page.click('.helptabs [data-tab=releases]'); await wait(page, 200);
+await page.evaluate(() => { bgpop.hidden = false; }); await wait(page, 100);
+check('the gear pop-over has a solid ground', await page.evaluate(() => { const c = getComputedStyle(bgpop).backgroundColor; const m = c.match(/rgba?\(([^)]+)\)/); return !!m && (m[1].split(',').length < 4 || parseFloat(m[1].split(',')[3]) >= .99); }));
+await page.evaluate(() => { bgpop.hidden = true; });
 check('help Releases tab lists the newest release first', await page.evaluate(() => { const p = document.querySelector('.helppane[data-pane=releases]'); const h = [...p.querySelectorAll('h3')].map(x => x.textContent); const open = [...p.querySelectorAll(':scope > section h3')].length, pill = document.querySelector('.helptabs .pill b').textContent; return p.hidden === false && h.length >= 4 && /^0\.\d/.test(h[0]) && parseFloat(h[0]) > parseFloat(h[1]) && open <= 3 && h.some(x => x.startsWith(pill)); }));
 await page.click('.helptabs [data-tab=basic]');
 await page.keyboard.press('Escape'); await wait(page, 200);
@@ -480,6 +514,21 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
     await m.touchscreen.tap(spot[0], spot[1]); await wait(m, 400);
   }
   check('phone: a tap outside closes the views menu', await m.evaluate(() => document.getElementById('viewsMenu').hidden));
+  check('phone: the mode row, home, views, search and help sit on one line', await m.evaluate(() => { const a = document.querySelector('.roles .modes').getBoundingClientRect(), b = document.getElementById('helpBtn').getBoundingClientRect(); return Math.abs(a.top - b.top) < 6 && b.right <= innerWidth; }));
+  await m.tap('#viewsBtn'); await wait(m, 400);
+  check('phone: the views menu ends above the zoom bar', await m.evaluate(() => document.getElementById('viewsMenu').getBoundingClientRect().bottom <= document.querySelector('.zoombar').getBoundingClientRect().top + 1));
+  await m.evaluate(() => closeViews());
+  { // the gear pop-over with the controls sheet open: the sheet folds and the pop-over stays inside the screen
+    await m.tap('#menuBtn'); await wait(m, 500);
+    await m.tap('#bgBtn'); await wait(m, 500);
+    check('phone: the gear pop-over stays on screen and under the header', await m.evaluate(() => { const r = bgpop.getBoundingClientRect(), h = document.querySelector('.brand').getBoundingClientRect(); return !bgpop.hidden && r.top >= h.bottom - 1 && r.bottom <= innerHeight && PAN.right; }));
+    await m.tap('#bgBtn'); await wait(m, 300);
+    await m.tap('#helpBtn'); await wait(m, 400);
+    await m.evaluate(() => { document.querySelector('.help-card').scrollTop = 2000; }); await wait(m, 200);
+    check('phone: the Help close cross is reachable after scrolling', await m.evaluate(() => { const r = document.getElementById('helpClose').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === document.getElementById('helpClose'); }));
+    await m.tap('#helpClose'); await wait(m, 300);
+    check('phone: the cross closes the Help', await m.evaluate(() => help.hidden));
+  }
   check('phone: touch gestures reach the zoom behaviour in the select tool', await m.evaluate(() => zoom.filter()({ type: 'touchstart', button: 0 })));
   check('phone: no page errors', merrs.length === 0, merrs.slice(0, 2).join(' | '));
   await mctx.close();
