@@ -42,6 +42,7 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [x] Release 0.6 (17 september): hover-ring, klikbare domeincaptions met in- en uitvouwen, breder en resizable leespaneel dat vanaf de titel scrolt, sidebar-tabs met label, stille nodes met ademende domeinen, modeschakelaar in tekstkleur, Releases-tab in de Help
 - [x] Release 0.7 (17 september): leespaneel in één vaste volgorde (wie, wat kun je doen, lezen), huis naast Views, labels één geheel met de node in domeinkleur, radar-ping in plaats van ademen, tab-woorden alleen op het overzicht, zoombalk tegen het vel op de telefoon, trail zonder scrollbalk
 - [x] Release 0.8 (17 september): nugget openen brengt al zijn relaties in beeld (dichterbij bij weinig, verder weg bij veel), Hubs benoemt eerst de relaties van de focus, lijnen naar een dicht domein in domeinkleur en klikbaar, pop-overs op telefoon en desktop netjes, Help-kruisje bereikbaar op telefoon
+- [x] Release 0.9 (17 september): focuslabel als dekkende pil met domeinstip, telefoonvellen op dvh zodat de zoombalk niet op het vel valt bij zichtbare browserbalken
 - [x] Telefoonbediening herzien: hamburger rechtsboven, vel met greep en titel, Cloud/Nearby op de rand, kop krimpt, trail weg (11 september)
 - [x] Drie aanraakbugs: pop-overs en het Views-menu sloten niet bij een tik ernaast, labels liepen van het scherm
 
