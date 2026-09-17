@@ -32,6 +32,10 @@ await wait(page, 1800);
 await wait(page, 1500);
 check('boots on the collapsed community overview', await page.evaluate(() => !S.focus && S.expanded.size === 0 && S.role === 'onderzoeker'));
 check('cross-cutting sits in the centre', await page.evaluate(() => { const a = domainAnchor.get('Cross-cutting'); return Math.abs(a.x - W / 2) < 1 && Math.abs(a.y - H / 2) < 1; }));
+await page.click('#findBtn'); await wait(page, 200);
+check('the desktop magnifier puts the cursor in the search box', await page.evaluate(() => document.activeElement === document.getElementById('q') && !!document.getElementById('findBtn').offsetParent));
+await page.keyboard.press('Escape'); await wait(page, 100);
+check('home, Views, search and help sit in one bar as tall as the mode switch', await page.evaluate(() => { const a = document.querySelector('.roles .actions'); if (!a) return false; const ids = ['homeIcon', 'viewsBtn', 'findBtn', 'helpBtn']; const inside = ids.every(id => a.contains(document.getElementById(id))); const ra = a.getBoundingClientRect(), rm = document.querySelector('.roles .modes').getBoundingClientRect(); return inside && Math.abs(ra.height - rm.height) < 2 && Math.abs(ra.top - rm.top) < 2; }));
 check('Views, the mode switch and the help button share one centre line', await page.evaluate(() => { const mid = el => { const r = document.querySelector(el).getBoundingClientRect(); return r.top + r.height / 2; }; const a = mid('.roles .modes'), b = mid('#viewsBtn'), c = mid('#helpBtn'); return Math.abs(a - b) <= 1.5 && Math.abs(a - c) <= 1.5; }));
 { const hx = await page.evaluate(() => { const v = vNodes.find(x => x.super && x.d === 'DataOps'); return toScreen(v.x, v.y); });
   await page.mouse.move(hx[0], hx[1]); await wait(page, 150);
@@ -91,6 +95,11 @@ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
   const few = await page.evaluate(() => { const n = NODES.find(n => n.d === 'DataOps' && adj.get(n.id).length >= 1 && adj.get(n.id).every(e => byId.get(e.o).d === 'DataOps')); return n ? n.id : null; });
   if (few) { await page.evaluate((id) => focusNode(id), few); await wait(page, 1600); }
   check('with Labels on Hubs the relations of the open nugget are named', await page.evaluate(() => { const nb = [...neighborSet].filter(id => vNodes.some(v => v.id === id)); draw(); const named = nb.filter(id => labelsDrawn.has(id)).length; return S.labels === 'hubs' && nb.length > 0 && named >= Math.max(1, Math.floor(nb.length * .4)); }), await page.evaluate(() => JSON.stringify({ k: +transform.k.toFixed(2), alpha: +sim.alpha().toFixed(3), labels: S.labels, nb: [...neighborSet].filter(id => vNodes.some(v => v.id === id)), drawn: [...labelsDrawn], focus: S.focus, dragV: !!dragV })));
+  { const fr = await page.evaluate(() => { draw(); const r = focusLabelRect; const [x, y] = toScreen(r.x + r.w / 2, r.y + r.h / 2); return { x, y, h: r.h * transform.k, other: labelRectsDrawn.filter(o => o.id !== S.focus).map(o => o.h * transform.k)[0] }; });
+    check('the focus label has the same height family as the other labels', fr.other ? fr.h / fr.other < 1.15 : true, `focus ${fr.h.toFixed(1)} other ${fr.other && fr.other.toFixed(1)}`);
+    await page.mouse.move(fr.x, fr.y); await wait(page, 300);
+    check('the focus label fades under the pointer too', await page.evaluate(() => LFADE.id === S.focus && LFADE.a > .9));
+    await page.mouse.move(30, 500); await wait(page, 300); }
   check('the focus label never slides under the reading panel', await page.evaluate(() => { draw(); const r = focusLabelRect; if (!r) return false; const [x0] = toScreen(r.x, r.y), [x1] = toScreen(r.x + r.w, r.y); return x0 >= leftPad() - 2 && x1 <= W - rightPad() + 2; }), await page.evaluate(() => JSON.stringify({ rect: focusLabelRect && [toScreen(focusLabelRect.x, 0)[0], toScreen(focusLabelRect.x + focusLabelRect.w, 0)[0]], pads: [leftPad(), W - rightPad()] })));
   { const lr = await page.evaluate(() => { draw(); for (const r of labelRectsDrawn) { const [x, y] = toScreen(r.x + r.w / 2, r.y + r.h / 2); if (x > leftPad() + 10 && x < W - rightPad() - 10 && y > topPad() && y < H - 60 && document.elementFromPoint(x, y) === canvas) return { id: r.id, x, y }; } return null; });
     if (lr) { await page.mouse.move(lr.x, lr.y); await wait(page, 300); }
@@ -105,7 +114,7 @@ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
 
 // 1b. lines into a closed domain are clickable bundles
 { await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
-  const pt = await page.evaluate(() => { for (const l of bundleSegs) { const a = l.source, b = l.target, s = a.super ? a : b; for (const t of [.5, .6, .4, .7, .3]) { const [x, y] = toScreen(a.sx + (b.sx - a.sx) * t, a.sy + (b.sy - a.sy) * t); if (x < leftPad() + 10 || x > W - rightPad() - 10 || y < 80 || y > H - 80) continue; if (pick(x, y) || captionAt(x, y) || document.elementFromPoint(x, y) !== canvas) continue; if (linkAt(x, y) === l) return [x, y, s.d]; } } return null; });
+  const pt = await page.evaluate(() => { for (const l of bundleSegs) { const a = l.source, b = l.target, s = a.super ? a : b; for (const t of [.5, .6, .4, .7, .3]) { const [x, y] = toScreen(a.sx + (b.sx - a.sx) * t, a.sy + (b.sy - a.sy) * t); if (x < leftPad() + 10 || x > W - rightPad() - 10 || y < 180 || y > H - 80) continue; if (pick(x, y) || captionAt(x, y) || document.elementFromPoint(x, y) !== canvas) continue; if (linkAt(x, y) === l) return [x, y, s.d]; } } return null; });
   check('an open domain draws lines into the closed domains', !!pt);
   const colourOk = await page.evaluate(() => bundleSegs.length > 0 && bundleSegs.every(l => { const s = l.source.super ? l.source : l.target; return !!colorOf[s.d]; }));
   check('every bundle knows the closed domain it leads to', colourOk);
@@ -142,7 +151,9 @@ check('spacing locked in Grid layout', await page.isDisabled('#springs'));
 await page.click('[data-layout=force]');
 
 // 4. start views
-await page.click('#viewsBtn'); await page.click('[data-view="dom:Data Governance"]');
+await page.click('#viewsBtn'); await wait(page, 250);
+check('views menu rows do not run into each other', await page.evaluate(() => { const rows = [...document.querySelectorAll('#viewsMenu button')]; return rows.length > 3 && rows.every((r, i) => { if (!i) return true; const a = rows[i - 1].getBoundingClientRect(), b = r.getBoundingClientRect(); return b.top >= a.bottom - 1 && b.height >= 28; }); }));
+await page.click('[data-view="dom:Data Governance"]');
 await wait(page, 2500);
 check('views menu closes after choosing', (await page.getAttribute('#viewsMenu', 'hidden')) !== null);
 check('home view expands only that domain', await page.evaluate(() => S.expanded.size === 1 && S.expanded.has('Data Governance')));
@@ -283,7 +294,7 @@ const before = await page.evaluate(() => [...S.sel].map(id => vNodes.find(v => v
 await page.mouse.move(selFirst.sx, selFirst.sy); await page.mouse.down(); await page.mouse.move(selFirst.sx + 80, selFirst.sy, { steps: 6 }); await page.mouse.up(); await wait(page, 500);
 const after = await page.evaluate(() => [...S.sel].map(id => vNodes.find(v => v.id === id).x));
 check('dragging a selected nugget moves the whole selection', after.every((x, i) => x > before[i] + 30));
-const empty = await page.evaluate(() => { for (let y = 120; y < H - 120; y += 40) for (let x = 440; x < W - 300; x += 40) if (!pick(x, y) && !linkAt(x, y)) return [x, y]; return [700, 500]; });
+const empty = await page.evaluate(() => { for (let y = 180; y < H - 120; y += 40) for (let x = 440; x < W - 300; x += 40) if (!pick(x, y) && !linkAt(x, y)) return [x, y]; return [700, 500]; });
 await page.mouse.click(empty[0], empty[1]); await wait(page, 300);
 check('click on empty space clears the selection', (await page.evaluate(() => S.sel.size)) === 0);
 await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); await page.keyboard.up('Shift'); await wait(page, 200);
@@ -486,7 +497,8 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
     check('phone: a row in the list opens that nugget', await m.evaluate(id => S.focus === id && !S.domSheet, row));
   }
   await m.tap('#findBtn'); await wait(m, 900);
-  check('phone: the magnifier opens the controls with the search ready', await m.evaluate(() => document.body.classList.contains('sheetOpen') && document.activeElement === document.getElementById('q')));
+  check('phone: the magnifier in the search box sits on the middle line of the box', await m.evaluate(() => { const i = document.querySelector('.search .field svg').getBoundingClientRect(), q = document.getElementById('q').getBoundingClientRect(); return Math.abs((i.top + i.height / 2) - (q.top + q.height / 2)) <= 1.5; }));
+check('phone: the magnifier opens the controls with the search ready', await m.evaluate(() => document.body.classList.contains('sheetOpen') && document.activeElement === document.getElementById('q')));
   await m.tap('#menuBtn'); await wait(m, 500);
   check('phone: the hamburger closes the controls again', await m.evaluate(() => !document.body.classList.contains('sheetOpen') && document.getElementById('menuBtn').getAttribute('aria-expanded') === 'false'));
   await m.waitForFunction(() => sim.alpha() < 0.03, null, { timeout: 8000 }).catch(() => {});

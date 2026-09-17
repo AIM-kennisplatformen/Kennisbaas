@@ -86,6 +86,13 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .roles .modes button:hover{background:var(--ink-3);border-color:transparent;color:var(--text)}
 .roles .modes button[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--ink)}
 .roles .vsep{width:1px;height:20px;background:var(--line);margin:0 6px}
+/* the actions sit in one bar of the same family as the mode switch: one rounded surface, thin dividers, no loose circles */
+.roles .actions{display:inline-flex;align-items:center;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:3px;margin-left:4px} /* no backdrop-filter here: it would make the bar the containing block of the fixed Views menu on phones */
+.roles .actions>*{position:relative;display:inline-flex}
+.roles .actions>*+*::before{content:"";position:absolute;left:-1px;top:6px;bottom:6px;width:1px;background:var(--line)}
+.roles .actions>button,.roles .actions>.views>.viewsbtn{background:transparent;border:0;border-radius:999px;height:28px;padding:0 10px;backdrop-filter:none;color:var(--text-2)} /* only the bar's own buttons: the Views menu lives inside the bar too */
+.roles .actions>button:hover,.roles .actions>.views>.viewsbtn:hover,.roles .actions>.views>.viewsbtn[aria-expanded="true"]{background:var(--ink-3);color:var(--text)}
+.roles .actions .helpbtn{width:32px;height:28px;margin:0;border-radius:999px;border-width:0}
 .views{position:relative;pointer-events:auto;display:flex;align-items:center}
 .viewsbtn{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2);backdrop-filter:blur(8px)}
 .viewsbtn svg{width:13px;height:13px}
@@ -105,7 +112,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .viewsmenu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
 @media (prefers-reduced-motion:reduce){.viewsmenu,.viewsbtn .chev,.viewsmenu button,.viewsmenu button i,#fullBtn .c,.zoombar .gear,.legend .eye .slash,.trail .scrollbtn svg,.zoombar #toolSelect svg,.zoombar #toolHand svg{transition:none}}
 .roles .helpbtn{margin-left:2px;width:30px;height:30px;padding:0;border-radius:50%;border-width:2px;font-family:var(--font-display);font-weight:800;font-size:14px;display:grid;place-items:center;line-height:1}
-.roles button.findbtn{display:none}
+.roles button.findbtn{display:inline-flex;align-items:center;justify-content:center} /* the magnifier sits in the bar on every screen; on the desktop it puts the cursor in the search box */
 .roles .homebtn{display:inline-flex;align-items:center;justify-content:center;margin-left:0}
 .roles .homebtn svg{width:15px;height:15px}
 .findbtn svg{width:15px;height:15px}
@@ -182,7 +189,8 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .search{position:relative}
 .search input{width:100%;background:var(--ink);border:1px solid var(--line);border-radius:7px;padding:8px 10px 8px 30px;font-size:12.5px;color:var(--text)}
 .search input::placeholder{color:var(--text-3)}
-.search svg{position:absolute;left:10px;top:10px;width:13px;height:13px;color:var(--text-3)}
+.search .field{position:relative}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:13px;height:13px;color:var(--text-3)} /* centred on the box, whatever height the box has on a phone */
 .results{position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--ink-2);border:1px solid var(--line);border-radius:8px;overflow:hidden;max-height:320px;overflow-y:auto;z-index:9;box-shadow:var(--shadow)}
 .results button{display:flex;flex-direction:column;gap:1px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:7px 10px;text-align:left}
 .results button:last-child{border-bottom:0}
@@ -590,6 +598,7 @@ body.rightHidden .edgetab.right{right:0}
   .drawer{top:50px;bottom:8px;left:12px;width:min(var(--drawer-w),46vw)}
   .panel{top:50px;right:12px;width:220px;max-height:calc(100dvh - 116px);padding:10px}
   .edgetab.left{left:calc(min(var(--drawer-w),46vw) + 12px)} /* the tabs follow the panels' real edges, also while the grip is dragged past the cap */
+  .viewsmenu{max-height:calc(100dvh - 140px);overflow-y:auto} /* ends above the zoom bar; the list scrolls */
   .edgetab.right{right:232px}
   .trail,.trailpop{display:none!important}
   .zoombar{bottom:10px;right:12px}
@@ -610,7 +619,7 @@ body.rightHidden .edgetab.right{right:0}
       <button data-role="ontdekker" aria-pressed="false" title="Everything open, problems and solutions per domain">Browse</button>
       <button data-role="gids" aria-pressed="false" title="Follow one thread outward from the focus">Follow</button>
     </div>
-    <span class="vsep"></span>
+    <div class="actions" role="group" aria-label="Actions">
     <button class="helpbtn homebtn" id="homeIcon" title="Back to the overview of the whole community (same as the DEMAND logo)" aria-label="Home: back to the overview"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 8.6 9 3l6.5 5.6M4.3 7.6V15h3.4v-4h2.6v4h3.4V7.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="views" id="views">
       <button class="viewsbtn" id="viewsBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="viewsMenu" title="Start views: the whole community or one domain"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg><span class="txt">Views</span><i class="chev"></i></button>
@@ -618,6 +627,7 @@ body.rightHidden .edgetab.right{right:0}
     </div>
     <button class="helpbtn findbtn" id="findBtn" title="Search nuggets" aria-label="Search nuggets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg></button>
     <button class="helpbtn" id="helpBtn" title="Help (?)" aria-label="Help" aria-haspopup="dialog" aria-controls="help">?</button>
+    </div>
   </div>
   <small class="rolehint" id="rolehint"></small>
   <div class="rolepop" id="rolepop" role="tooltip" hidden></div>
@@ -658,8 +668,10 @@ body.rightHidden .edgetab.right{right:0}
 
 <div class="panel">
   <div class="search">
+    <div class="field">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" placeholder="Search 475 nuggets…  ( / )" autocomplete="off" aria-label="Search nuggets">
+    </div>
     <div class="results" id="results" hidden></div>
   </div>
   <div class="ctl" id="ctlLayout">
@@ -738,7 +750,7 @@ body.rightHidden .edgetab.right{right:0}
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
       <button role="tab" data-tab="about" aria-selected="false">About</button>
-      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.14</b></button>
+      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.15</b></button>
     </div>
 
     <div class="helppane" data-pane="basic">
@@ -815,7 +827,7 @@ body.rightHidden .edgetab.right{right:0}
         <dt>Reading panel width</dt><dd>Drag the grip on the right edge of the panel, or the Details tab itself, to make it wider or narrower; double-click the grip to go back to the standard width. A tap on the tab still folds the panel. Not in the portrait phone layout; the width is remembered in this browser.</dd>
         <dt>Ping</dt><dd>On the overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, like a dot on a radar, all domains together. It stops as soon as a domain opens. Switch it off under the gear in the zoom bar; it never runs when your system asks for reduced motion.</dd>
         <dt>Fine-tuning</dt><dd>Node spacing, node size and ring spin sit under this heading in the control panel, closed until you need them. Node spacing pulls nuggets apart, ring spin only works in the Distance layout.</dd>
-        <dt>Labels</dt><dd>A label prefers a spot that covers no nugget; only where there is none does it settle over one. Point at a label and it turns see-through for a moment, so you can see and click what is behind it. Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable; with a nugget open, everything it relates to is named first. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
+        <dt>Labels</dt><dd>Every label opens with a small mark in the domain colour: an open ring for a problem, a filled hexagon for a solution, the same as the nuggets. A label prefers a spot that covers no nugget; only where there is none does it settle over one. Point at a label and it turns see-through for a moment, so you can see and click what is behind it. Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable; with a nugget open, everything it relates to is named first. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
         <dt>Locked controls</dt><dd>A control that does nothing in the current state is not clickable and carries a short note saying why.</dd>
         <dt>Numbers on the domain rows</dt><dd>At rest the totals. With a focus, the relations of that nugget per domain; with a selection, the selected per domain; with a search, the matches; with the type filter, problems or solutions. Amber number over the muted total; hover it for the meaning.</dd>
@@ -853,19 +865,27 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
+      <h3>0.15 · 17 September 2026 · one bar, one family</h3>
+      <ul>
+        <li>The label of the open nugget is the same box as every other label, filled, with a lighter shadow, instead of a big pill; it fades under the pointer like the rest.</li>
+        <li>Every label opens with a small mark in the domain colour that says what it is: an open ring for a problem, a filled hexagon for a solution.</li>
+        <li>Home, Views, search and help sit in one bar next to the mode switch, instead of four loose circles; the magnifier is there on the desktop too and puts the cursor in the search box. The magnifier inside the search box sits on its middle line on phones as well.</li>
+      </ul>
+    </section>
+    <section>
       <h3>0.14 · 17 September 2026 · labels that step aside</h3>
       <ul>
         <li>Labels prefer a spot that covers no nugget at all, and only fall back to grazing one when there is no such spot. Point at a label and it turns see-through for a moment, so the nugget behind it shows and can be clicked; nothing moves.</li>
       </ul>
     </section>
+    <details>
+      <summary>Earlier releases · 0.1 to 0.13</summary>
     <section>
       <h3>0.13 · 17 September 2026 · turn and refit</h3>
       <ul>
         <li>Turning the phone refits what you are looking at: the open nugget with its relations, the selection, or the whole cloud. A window that changes width a lot does the same; the address bar sliding in and out does not.</li>
       </ul>
     </section>
-    <details>
-      <summary>Earlier releases · 0.1 to 0.12</summary>
     <section>
       <h3>0.12 · 17 September 2026 · a tab you can drag</h3>
       <ul>
@@ -1324,6 +1344,9 @@ function radius(v){
   if(v.super) return (16+Math.sqrt(v.count)*1.6)*S.size;
   return (isPhone()?4.2+Math.sqrt(degree.get(v.id)||1)*1.15:3.2+Math.sqrt(degree.get(v.id)||1)*1.15)*S.size;
 }
+function glyph(x,y,r,c,t){ // the type mark inside a label: open ring for a problem, filled hexagon for a solution
+  if(t==='p'){ctx.strokeStyle=c;ctx.lineWidth=Math.max(.8,1.1/Math.sqrt(transform.k));ctx.beginPath();ctx.arc(x,y,r*.85,0,7);ctx.stroke();}
+  else{ctx.fillStyle=c;hexagon(x,y,r*1.05);ctx.fill();}}
 function hexagon(x,y,r){ // pointy-top hexagon, the DEMAND mark
   ctx.beginPath();
   for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;ctx.lineTo(x+r*Math.cos(a),y+r*Math.sin(a));}
@@ -1560,13 +1583,13 @@ function drawLabels(captionRects){
   for(const {v,r,pri,isF} of labelQueue){
     const fs=Math.max(9,(isF?12.5:11)/Math.sqrt(k)); let t=trunc(v.ref.n,isPhone()?(isF?24:22):(isF?70:40)); // shorter labels on phones
     ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;
-    const dot=isF?6/Math.sqrt(k):0, padX=isF?9/Math.sqrt(k):5; // the focus label is a pill with a dot in the domain colour
-    const extra=padX*2+(dot?dot+6/Math.sqrt(k):0);
+    const dot=(isF?5:4.5)/Math.sqrt(k), padX=isF?7/Math.sqrt(k):5; // every label opens with a small glyph in the domain colour: an open ring for a problem, a filled hexagon for a solution
+    const extra=padX*2+dot+5/Math.sqrt(k);
     if(isF){ // the pill never grows wider than the free strip between the panels, so it cannot be pushed over its own node
       const maxW=(W-leftPad()-rightPad())/k-16/k;
       while(t.length>8&&ctx.measureText(t).width+extra>maxW) t=t.slice(0,t.length-2).replace(/\s+$/,'')+'…';
     }
-    const tw=ctx.measureText(t).width+extra, th=isF?fs*1.9:fs*1.5;
+    const tw=ctx.measureText(t).width+extra, th=isF?fs*1.6:fs*1.5;
     // right, left, below, above first; in the All setting keep looking in rings further out (with a leader line)
     const cands=[[v.sx+r+4,v.sy-th/2],[v.sx-r-4-tw,v.sy-th/2],[v.sx-tw/2,v.sy+r+3],[v.sx-tw/2,v.sy-r-3-th]];
     let spot=null; for(const [x,y] of cands) if(!hitsStrict(x,y,tw,th)){spot=[x,y];break;}
@@ -1587,7 +1610,7 @@ function drawLabels(captionRects){
       else spot=[clampX(cands[2][0]),cands[2][1]]; // no room beside it: below the node, never on top of it
     }
     if(!spot) continue;
-    const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id); if(isF) focusLabelRect={x,y,w:tw,h:th}; else labelRectsDrawn.push({id:v.id,x,y,w:tw,h:th});
+    const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id); if(isF) focusLabelRect={x,y,w:tw,h:th}; labelRectsDrawn.push({id:v.id,x,y,w:tw,h:th});
     if(far){ // leader from the node edge to the nearest point of the label box
       const lx=Math.max(x,Math.min(v.sx,x+tw)), ly=Math.max(y,Math.min(v.sy,y+th));
       const dx=lx-v.sx, dy=ly-v.sy, d=Math.hypot(dx,dy)||1;
@@ -1596,25 +1619,26 @@ function drawLabels(captionRects){
     }
     const paint=()=>{
       const c=colorOf[v.d], rad=3/k;
-      const fade=(!isF&&v.id===LFADE.id)?LFADE.a:0; ctx.globalAlpha=1-fade*.82;
+      const fade=v.id===LFADE.id?LFADE.a:0; ctx.globalAlpha=1-fade*.82; // the focus label fades like any other
       if(!far){ // the stem: a short line in the domain colour from the node edge to the box, so node and label read as one
         const lx=Math.max(x,Math.min(v.sx,x+tw)), ly=Math.max(y,Math.min(v.sy,y+th));
         const dx=lx-v.sx, dy=ly-v.sy, d=Math.hypot(dx,dy)||1;
         if(d>r+1){ctx.strokeStyle=isF?T.accent:hexA(c,.75);ctx.lineWidth=1.4/k;ctx.beginPath();ctx.moveTo(v.sx+dx/d*r,v.sy+dy/d*r);ctx.lineTo(lx,ly);ctx.stroke();}
       }
       ctx.font=`${isF?600:400} ${fs}px "IBM Plex Sans",sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';
-      if(isF){ // a solid pill in the theme's text colour, inverted text, a soft shadow and the domain dot; no border
-        ctx.save();ctx.shadowColor=T.focusShadow;ctx.shadowBlur=14/k;ctx.shadowOffsetY=3/k;
-        ctx.fillStyle=T.focusChip;ctx.beginPath();ctx.roundRect(x,y,tw,th,th/2);ctx.fill();ctx.restore();
-        ctx.fillStyle=c;ctx.beginPath();ctx.arc(x+padX+dot/2,y+th/2,dot/2,0,7);ctx.fill();
-        ctx.fillStyle=T.focusChipText;ctx.fillText(t,x+padX+dot+6/Math.sqrt(k),y+th/2);
+      if(isF){ // the same box as every other label, filled in the theme's text colour with inverted text, a light shadow and the domain dot
+        ctx.save();ctx.shadowColor=T.focusShadow;ctx.shadowBlur=8/k;ctx.shadowOffsetY=2/k;
+        ctx.fillStyle=T.focusChip;ctx.beginPath();ctx.roundRect(x,y,tw,th,rad);ctx.fill();ctx.restore();
+        glyph(x+padX+dot/2,y+th/2,dot/2,c,v.ref.t);
+        ctx.fillStyle=T.focusChipText;ctx.fillText(t,x+padX+dot+5/Math.sqrt(k),y+th/2);
       }else{
         ctx.fillStyle=T.labelBg;ctx.beginPath();ctx.roundRect(x,y,tw,th,rad);ctx.fill();
         ctx.strokeStyle=hexA(c,.6);ctx.lineWidth=.9/k;ctx.beginPath();ctx.roundRect(x,y,tw,th,rad);ctx.stroke();
-        ctx.fillStyle=pri>=200?T.labelStrong:T.labelText;ctx.fillText(t,x+5,y+th/2);
+        glyph(x+padX+dot/2,y+th/2,dot/2,c,v.ref.t);
+        ctx.fillStyle=pri>=200?T.labelStrong:T.labelText;ctx.fillText(t,x+padX+dot+5/Math.sqrt(k),y+th/2);
       }
     };
-    if(isF) focusDraw=paint; else {paint();ctx.globalAlpha=1;}
+    if(isF) focusDraw=()=>{paint();ctx.globalAlpha=1;}; else {paint();ctx.globalAlpha=1;}
   }
   if(focusDraw) focusDraw(); // the focused nugget's label always sits on top
   labelQueue=[];
