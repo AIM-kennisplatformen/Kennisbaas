@@ -1454,7 +1454,7 @@ function hubs(){
   for(const [d,list] of d3.group(vis,v=>v.d)){list.sort((a,b)=>(degree.get(b.id)||0)-(degree.get(a.id)||0));for(const v of list.slice(0,phone?1:2)) hubSet.add(v.id);}
   return hubSet;
 }
-let labelsDrawn=new Set(); // ids whose label found a spot in the last draw
+let labelsDrawn=new Set(), focusLabelRect=null; // ids whose label found a spot in the last draw, and where the focus label went (world coords)
 function drawLabels(captionRects){
   labelQueue.sort((a,b)=>b.pri-a.pri); labelsDrawn=new Set();
   const placed=[...(captionRects||[])]; const k=transform.k; let focusDraw=null;
@@ -1487,11 +1487,12 @@ function drawLabels(captionRects){
       }
     }
     if(!spot&&pri>=300){ // the focus always keeps its label: pick the side with room and keep it on screen
-      spot=(v.sx+r+4+tw>wr&&v.sx-r-4-tw>wl)?cands[1]:cands[0];
-      spot=[Math.max(wl+6/k,Math.min(spot[0],wr-tw-6/k)),spot[1]];
+      const [pl]=toW(leftPad(),0), [pr]=toW(W-rightPad(),0); // the panels count as edges too, so the name never slides under one
+      spot=(v.sx+r+4+tw>pr&&v.sx-r-4-tw>pl)?cands[1]:cands[0];
+      spot=[Math.max(pl+6/k,Math.min(spot[0],pr-tw-6/k)),spot[1]];
     }
     if(!spot) continue;
-    const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id);
+    const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id); if(isF) focusLabelRect={x,y,w:tw,h:th};
     if(far){ // leader from the node edge to the nearest point of the label box
       const lx=Math.max(x,Math.min(v.sx,x+tw)), ly=Math.max(y,Math.min(v.sy,y+th));
       const dx=lx-v.sx, dy=ly-v.sy, d=Math.hypot(dx,dy)||1;
