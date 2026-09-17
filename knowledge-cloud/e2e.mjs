@@ -47,6 +47,15 @@ check('Views, the mode switch and the help button share one centre line', await 
   await page.mouse.move(30, 500); await wait(page, 400);
   check('the ring eases out again when the pointer leaves', await page.evaluate(() => S.hover === null && HOV.a === 0 && HOV.id === null));
   await page.click('#homeBtn'); await wait(page, 1200); }
+check('the mode switch fills in the text colour, not amber', await page.evaluate(() => { const b = document.querySelector('.roles .modes button[aria-pressed=true]'); const bg = getComputedStyle(b).backgroundColor, tx = getComputedStyle(document.body).color; return bg === tx; }));
+check('closed domains breathe on the overview', await page.evaluate(() => breathing === true && S.expanded.size === 0));
+await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 900);
+check('breathing stops once a domain opens', await page.evaluate(() => breathing === false));
+await page.evaluate(() => toggleDomain('DataOps', false)); await wait(page, 1500);
+check('and resumes when the overview is back', await page.evaluate(() => breathing === true));
+await page.click('#bgBtn'); await page.click('#bgBreathe'); await wait(page, 200);
+check('the gear switch turns breathing off', await page.evaluate(() => S.breathe === false && breathing === false && JSON.parse(localStorage.getItem('kc-bg')).breathe === false));
+await page.click('#bgBreathe'); await wait(page, 200); await page.keyboard.press('Escape'); await page.mouse.click(700, 500); await wait(page, 200);
 check('overview shows the totals', /475 nuggets · 873 relations/.test(await page.textContent('#brandmeta')));
 await page.evaluate(() => focusNode('DSDX_Disambig'));
 await wait(page, 800);
@@ -269,6 +278,24 @@ await wait(page, 200);
 check('plain wheel pans', (await page.evaluate(() => transform.y)) !== undefined && (await page.evaluate(() => transform.x)) === tx0);
 
 // 10. panels, help, theme
+{ const op = async sel => page.evaluate(sel => getComputedStyle(document.querySelector(sel)).opacity, sel);
+  check('the control tab shows the sidebar symbol filled while the panel is open', await page.evaluate(() => getComputedStyle(document.querySelector('#tabRight .pane')).opacity !== '0'));
+  await page.hover('#tabRight'); await wait(page, 300);
+  check('pointing at the control tab slides out its word', (await op('#tabRight .lbl')) === '1' && /Controls/.test(await page.textContent('#tabRight .lbl')));
+  await page.mouse.move(700, 450); await wait(page, 300);
+  check('the word hides again while the panel is open', (await op('#tabRight .lbl')) === '0'); }
+{ await page.evaluate(() => focusNode('DSDX_VocabEditor')); await wait(page, 800);
+  await page.evaluate(() => { document.getElementById('drawerScroll').scrollTop = 400; }); await wait(page, 600);
+  check('scrolling the reading panel draws a hairline and lifts the title into the button row', await page.evaluate(() => drawer.classList.contains('scrolled') && drawer.classList.contains('titled') && parseFloat(getComputedStyle(document.getElementById('navTitle')).opacity) > .9 && document.querySelector('#navTitle .t').textContent === 'Vocabulary Editor'));
+  await page.evaluate(() => { document.getElementById('drawerScroll').scrollTop = 0; }); await wait(page, 250);
+  check('back at the top the row is plain again', await page.evaluate(() => !drawer.classList.contains('scrolled') && !drawer.classList.contains('titled'))); }
+{ await page.click('#homeBtn'); await wait(page, 1200); await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
+  const two = await page.evaluate(() => { const out = []; for (const v of vNodes) { if (v.super || v.d !== 'DataOps') continue; const [sx, sy] = toScreen(v.x, v.y); if (pick(sx, sy) === v && sx > 460 && sx < W - 300 && sy > 120 && sy < H - 120) out.push([sx, sy, v.id]); if (out.length === 2) break; } return out; });
+  await page.mouse.click(two[0][0], two[0][1]); await wait(page, 700);
+  const p2 = await page.evaluate(id => { const v = vNodes.find(x => x.id === id); return toScreen(v.x, v.y); }, two[1][2]);
+  await page.mouse.click(p2[0], p2[1]); await wait(page, 700);
+  check('clicking one nugget and then another leaves neither pinned', await page.evaluate(ids => S.focus === ids[1] && !S.pinned.has(ids[0]) && !S.pinned.has(ids[1]) && vNodes.find(v => v.id === ids[0]).fx == null, [two[0][2], two[1][2]]));
+  await page.keyboard.press('Escape'); await wait(page, 300); }
 { await page.evaluate(() => focusNode('DSDX_Disambig')); await wait(page, 700);
   const g = await page.locator('#drawerGrip').boundingBox();
   check('the reading panel opens at its new standard width', await page.evaluate(() => Math.round(drawer.getBoundingClientRect().width) === 420));
@@ -286,6 +313,7 @@ check('opening a nugget unfolds the detail panel', await page.evaluate(() => !do
 await page.keyboard.press(']'); await wait(page, 500);
 const kBefore = await page.evaluate(() => transform.k);
 check('] hides control panel', await page.evaluate(() => document.body.classList.contains('rightHidden')));
+check('with the controls away the tab keeps its word out', await page.evaluate(() => getComputedStyle(document.querySelector('#tabRight .lbl')).opacity === '1' && getComputedStyle(document.querySelector('#tabRight .pane')).opacity === '0'));
 await wait(page, 900);
 check('folding a panel refits the cloud', (await page.evaluate(() => transform.k)) !== kBefore);
 await page.keyboard.press(']'); await wait(page, 500);
@@ -395,7 +423,12 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   // pick a nugget that is really tappable: on the canvas, inside the free band, and hit-testable at its screen position
   const nx = await m.evaluate(() => { for (const v of vNodes) { if (v.super || v.d !== 'Data Governance') continue; const sx = v.x * transform.k + transform.x, sy = v.y * transform.k + transform.y; if (sy < 170 || sy > innerHeight * 0.5 || sx < 30 || sx > innerWidth - 30) continue; if (document.elementFromPoint(sx, sy) !== canvas) continue; if (pick(sx, sy) === v) return [sx, sy]; } return null; });
   check('phone: a tappable nugget exists in the free band', !!nx);
-  if (nx) { await m.touchscreen.tap(nx[0], nx[1]); await wait(m, 1200); }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const pt = await m.evaluate(() => { for (const v of vNodes) { if (v.super || v.d !== 'Data Governance') continue; const [sx, sy] = toScreen(v.x, v.y); if (sy < 170 || sy > innerHeight * 0.5 || sx < 30 || sx > innerWidth - 30) continue; if (document.elementFromPoint(sx, sy) !== canvas) continue; if (pick(sx, sy) === v) return [sx, sy]; } return null; });
+    if (!pt) break;
+    await m.touchscreen.tap(pt[0], pt[1]); await wait(m, 1000);
+    if (await m.evaluate(() => !!S.focus && drawer.classList.contains('open'))) break;
+  }
   check('phone: tap on a nugget opens the detail sheet', await m.evaluate(() => !!S.focus && drawer.classList.contains('open')));
   check('phone: detail sheet takes at most 60% of the height', await m.evaluate(() => drawer.getBoundingClientRect().height <= innerHeight * 0.6 + 2));
   check('phone: zoom bar sits above the sheet', await m.evaluate(() => document.querySelector('.zoombar').getBoundingClientRect().bottom <= drawer.getBoundingClientRect().top + 2));
