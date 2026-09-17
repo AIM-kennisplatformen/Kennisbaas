@@ -32,6 +32,7 @@ await wait(page, 1800);
 await wait(page, 1500);
 check('boots on the collapsed community overview', await page.evaluate(() => !S.focus && S.expanded.size === 0 && S.role === 'onderzoeker'));
 check('cross-cutting sits in the centre', await page.evaluate(() => { const a = domainAnchor.get('Cross-cutting'); return Math.abs(a.x - W / 2) < 1 && Math.abs(a.y - H / 2) < 1; }));
+check('home, Views, search and help sit in one bar as tall as the mode switch', await page.evaluate(() => { const a = document.querySelector('.roles .actions'); if (!a) return false; const ids = ['homeIcon', 'viewsBtn', 'findBtn', 'helpBtn']; const inside = ids.every(id => a.contains(document.getElementById(id))); const ra = a.getBoundingClientRect(), rm = document.querySelector('.roles .modes').getBoundingClientRect(); return inside && Math.abs(ra.height - rm.height) < 2 && Math.abs(ra.top - rm.top) < 2; }));
 check('Views, the mode switch and the help button share one centre line', await page.evaluate(() => { const mid = el => { const r = document.querySelector(el).getBoundingClientRect(); return r.top + r.height / 2; }; const a = mid('.roles .modes'), b = mid('#viewsBtn'), c = mid('#helpBtn'); return Math.abs(a - b) <= 1.5 && Math.abs(a - c) <= 1.5; }));
 { const hx = await page.evaluate(() => { const v = vNodes.find(x => x.super && x.d === 'DataOps'); return toScreen(v.x, v.y); });
   await page.mouse.move(hx[0], hx[1]); await wait(page, 150);
