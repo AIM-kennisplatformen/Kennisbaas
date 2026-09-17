@@ -2,7 +2,7 @@
   DEMAND Knowledge Cloud — source template.
   Build with `python3 knowledge-cloud/build.py` (from the repo root); the result is my-react-flow-app/public/cloud.html, served at /cloud.html next to the editor.
   MAINTENANCE RULE: whenever behaviour, controls or shortcuts change, update the Help dialog (id="help") in the same edit.
-  RELEASES: anything a person can see or feel (a new control, a changed behaviour, a fixed annoyance) gets a line in the Releases tab of the Help, newest release on top. Internals and test work stay out.
+  RELEASES: anything a person can see or feel (a new control, a changed behaviour, a fixed annoyance) gets a line in the Releases tab of the Help, newest release on top; the pill on the tab shows the current version. Keep the two newest releases open and move the rest under "Earlier releases". Internals and test work stay out.
   TEST: node knowledge-cloud/e2e.mjs (from the repo root) runs a browser smoke test of modes, layouts, search, neighbourhood, pinning, navigation, panels, help and theme.
 -->
 <meta charset="utf-8">
@@ -75,18 +75,18 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .brand h1 b{font-family:"Montserrat",var(--font-display);font-weight:900;font-size:24px;letter-spacing:.02em;color:var(--text);line-height:1}
 .brand small{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);letter-spacing:.06em;font-variant-numeric:tabular-nums}
 .brand small b{color:var(--text-2);font-weight:500}
-.roles{display:flex;gap:6px;pointer-events:auto;margin-top:4px}
+.roles{display:flex;align-items:center;gap:6px;pointer-events:auto;margin-top:4px}
 .roles button{background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2);backdrop-filter:blur(8px)}
-.roles button[aria-pressed="true"]{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
+.roles button[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--ink)}
 .roles button:hover{border-color:var(--line-2);color:var(--text)}
 /* the three modes are one switch: a single pill with three segments */
 .roles .modes{display:inline-flex;align-items:center;gap:2px;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:3px 3px 3px 10px;backdrop-filter:blur(8px)}
 .roles .modelbl{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);margin-right:6px}
 .roles .modes button{background:transparent;border:1px solid transparent;border-radius:999px;padding:4px 11px;backdrop-filter:none;transition:background .18s,color .18s}
 .roles .modes button:hover{background:var(--ink-3);border-color:transparent;color:var(--text)}
-.roles .modes button[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--ink)}
+.roles .modes button[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--ink)}
 .roles .vsep{width:1px;height:20px;background:var(--line);margin:0 6px}
-.views{position:relative;pointer-events:auto}
+.views{position:relative;pointer-events:auto;display:flex;align-items:center}
 .viewsbtn{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2);backdrop-filter:blur(8px)}
 .viewsbtn svg{width:13px;height:13px}
 .viewsbtn .chev{width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
@@ -128,6 +128,7 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .ctl.dim .val{color:var(--text-3)}
 .why{display:block;font-size:10.5px;color:var(--text-3);margin-top:4px;font-style:italic}
 .why:empty{display:none}
+.panel .sub{margin:-2px 0 6px;font-size:11px;line-height:1.4;color:var(--text-3)}
 #layoutHint{font-style:normal;color:var(--text-2)}
 .check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2)}
 .check input{accent-color:var(--amber)}
@@ -191,9 +192,16 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .results .m b{font-weight:500}
 
 /* detail drawer */
-.drawer{position:fixed;top:186px;left:22px;bottom:70px;width:380px;max-width:calc(100vw - 44px);background:var(--panel);overflow:hidden;border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(12px);display:flex;flex-direction:column;transform:translateX(-110%);transition:transform .32s cubic-bezier(.2,.8,.2,1);z-index:4}
+:root{--drawer-w:420px}
+.drawer{position:fixed;top:186px;left:22px;bottom:70px;width:var(--drawer-w);max-width:calc(100vw - 44px);background:var(--panel);overflow:hidden;border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(12px);display:flex;flex-direction:column;transform:translateX(-110%);transition:transform .32s cubic-bezier(.2,.8,.2,1);z-index:4}
 .drawer.open{transform:none}
-.navbar{display:flex;align-items:center;gap:6px;padding:10px 44px 0 12px}
+.navbar{display:flex;align-items:center;gap:6px;padding:8px 44px 8px 12px;box-shadow:0 1px 0 transparent;transition:box-shadow .2s;position:relative;z-index:1}
+.drawer.scrolled .navbar{box-shadow:0 1px 0 var(--line)}   /* hairline once the text has started to scroll under the row */
+.navtitle{flex:1;min-width:0;display:flex;align-items:center;gap:7px;margin-left:4px;font-size:12px;color:var(--text);opacity:0;transition:opacity .2s;pointer-events:none}
+.navtitle i{width:7px;height:7px;border-radius:50%;flex:none;background:var(--c,var(--text-3))}
+.navtitle .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.drawer.titled .navtitle{opacity:1}
+.drawer.titled .navbar .scope{flex:0 0 auto}
 .navbar>button{background:transparent;border:1px solid var(--line);border-radius:6px;width:28px;height:26px;color:var(--text-2);font-size:13px}
 .navbar>button:disabled{opacity:.3;cursor:default}
 .navbar>button:not(:disabled):hover{border-color:var(--line-2);color:var(--text)}
@@ -229,10 +237,11 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .drawer h2{margin:0;font-family:var(--font-display);font-weight:700;font-size:16.5px;letter-spacing:-.005em;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}
 .drawer .close{position:absolute;top:12px;right:12px;background:none;border:1px solid var(--line);border-radius:6px;width:26px;height:26px;color:var(--text-2);display:grid;place-items:center}
 .drawer .close:hover{color:var(--text);border-color:var(--line-2)}
-.drawer .body{overflow-y:auto;overflow-x:hidden;padding:14px 18px 18px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.drawer .scroll{overflow-y:auto;overflow-x:hidden;min-height:0;display:flex;flex-direction:column;flex:1}
+.drawer .body{overflow:visible;padding:14px 18px 18px;display:flex;flex-direction:column;gap:18px;min-width:0}
 .drawer .body>*{min-width:0;overflow-wrap:anywhere}
 .drawer .desc{color:var(--text-2);margin:0}
-.wiki{font-size:13px;line-height:1.6;max-width:62ch;overflow-wrap:anywhere}
+.wiki{font-size:13px;line-height:1.65;max-width:70ch;overflow-wrap:anywhere}
 .wiki pre,.wiki code{white-space:pre-wrap;overflow-wrap:anywhere}
 .wiki h2,.wiki h3{font-family:var(--font-display);font-weight:700;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-2);margin:14px 0 6px}
 .wiki h2:first-child,.wiki h3:first-child{margin-top:0}
@@ -261,14 +270,27 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 body.rightHidden .panel{transform:translateX(calc(100% + 28px));opacity:.0;pointer-events:none}
 body.leftHidden .drawer.open{transform:translateX(calc(-100% - 32px));opacity:0;pointer-events:none}
 .edgetab{position:fixed;top:50%;z-index:6;width:22px;height:56px;margin-top:-28px;padding:0;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);color:var(--text-2);transition:left .38s cubic-bezier(.2,.8,.2,1),right .38s cubic-bezier(.2,.8,.2,1),color .2s,border-color .2s}
-.edgetab svg{width:12px;height:12px;transition:transform .3s}
+.edgetab svg{width:15px;height:13px;overflow:visible}
+.edgetab .pane{fill:currentColor;opacity:.55;transition:opacity .25s}
+.edgetab[aria-expanded="false"] .pane{opacity:0}
+/* the word slides out of the tab on hover, and stays out while the panel is away so the edge says what is behind it */
+.edgetab .lbl{position:absolute;top:50%;transform:translateY(-50%);white-space:nowrap;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-2);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .18s,translate .18s}
+.edgetab .lbl kbd{font-family:inherit;font-size:9px;border:1px solid var(--line-2);border-radius:3px;padding:0 3px;margin-left:3px;color:var(--text-3)}
+.edgetab.right .lbl{right:calc(100% + 8px);translate:6px 0}
+.edgetab.left .lbl{left:calc(100% + 8px);translate:-6px 0}
+.edgetab:hover .lbl,.edgetab:focus-visible .lbl,body.rightHidden .edgetab.right .lbl,body.leftHidden .edgetab.left .lbl{opacity:1;translate:0 0}
 .edgetab:hover{color:var(--amber);border-color:var(--line-2)}
-.edgetab.left{left:402px;border-left:0;border-radius:0 8px 8px 0}
+.edgetab.left{left:calc(var(--drawer-w) + 22px);border-left:0;border-radius:0 8px 8px 0}
+/* resize handle on the right edge of the reading panel, desktop only */
+.drawer .grip{position:absolute;top:0;right:0;width:10px;height:100%;cursor:col-resize;z-index:2;touch-action:none}
+.drawer .grip::after{content:"";position:absolute;top:50%;right:3px;width:3px;height:36px;margin-top:-18px;border-radius:2px;background:var(--line-2);opacity:0;transition:opacity .15s}
+.drawer:hover .grip::after,.drawer .grip.active::after{opacity:1}
+.drawer .grip.active::after{background:var(--amber)}
+body.resizing{cursor:col-resize;user-select:none}
+body.resizing .drawer{transition:none}
 .edgetab.right{right:258px;border-right:0;border-radius:8px 0 0 8px}
 body.leftHidden .edgetab.left{left:0}
 body.rightHidden .edgetab.right{right:0}
-body.leftHidden .edgetab.left svg{transform:rotate(180deg)}
-body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .edgetab[hidden]{display:none}
 .fab{position:fixed;z-index:9;width:40px;height:40px;display:none;place-items:center;background:var(--panel);border:1px solid var(--line);border-radius:50%;color:var(--text-2);box-shadow:var(--shadow);padding:0}
 .fab svg{width:18px;height:18px}
@@ -289,7 +311,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 @media (prefers-reduced-motion:reduce){.panel,.drawer,.edgetab,.edgetab svg{transition:none}}
 
 /* trail */
-.trail{position:fixed;left:22px;bottom:16px;width:min(50vw,calc(100vw - 380px));display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-3);pointer-events:none;height:30px}
+.trail{position:fixed;left:22px;bottom:16px;width:min(50vw,calc(100vw - var(--drawer-w)));display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-3);pointer-events:none;height:30px}
 .trail .row{position:relative;display:flex;justify-content:flex-start;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;white-space:nowrap;pointer-events:auto;scrollbar-width:thin;padding:0 10px 2px 2px;scroll-padding-left:6px}
 .trail .scrollbtn{pointer-events:auto;flex:none;width:22px;height:22px;display:grid;place-items:center;background:var(--panel-2);border:1px solid var(--line);border-radius:50%;color:var(--text-2);padding:0}
 .trail .scrollbtn:hover{border-color:var(--line-2);color:var(--text)}
@@ -345,6 +367,16 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .helptabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px;font-family:var(--font-display);font-weight:700;font-size:13px;color:var(--text-2);margin-bottom:-1px}
 .helptabs button[aria-selected="true"]{color:var(--amber);border-bottom-color:var(--amber)}
 .helptabs button:hover{color:var(--text)}
+.helptabs .pill{margin-left:auto;align-self:center;border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-family:var(--font-mono);font-weight:500;font-size:11px;letter-spacing:.06em;color:var(--text-2);margin-bottom:6px}
+.helptabs .pill b{color:var(--amber);font-weight:600;margin-left:2px}
+.helptabs .pill[aria-selected="true"]{border-color:var(--amber);color:var(--text);border-bottom-color:var(--amber)}
+.releases details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.releases summary{cursor:pointer;list-style:none;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3);display:flex;align-items:center;gap:8px}
+.releases summary::-webkit-details-marker{display:none}
+.releases summary::before{content:"";width:6px;height:6px;border-right:1.4px solid currentColor;border-bottom:1.4px solid currentColor;transform:rotate(-45deg);transition:transform .2s}
+.releases details[open] summary::before{transform:rotate(45deg)}
+.releases summary:hover{color:var(--text-2)}
+.releases details section:first-of-type{border-top:0;margin-top:4px}
 .helppane[hidden]{display:none}
 .releases>p{max-width:64ch}
 .releases ul{margin:0;padding-left:18px;font-size:13px;color:var(--text-2);line-height:1.55}
@@ -361,6 +393,12 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 .tip{position:fixed;pointer-events:none;overflow-wrap:anywhere;background:var(--panel);border:1px solid var(--line-2);border-radius:6px;padding:6px 9px;font-size:12px;max-width:280px;transform:translate(14px,14px);display:none;z-index:6}
 .tip .m{font-family:var(--font-mono);font-size:10px;color:var(--text-3);letter-spacing:.06em}
 
+/* one small word after a click on a domain name, gone again in a moment */
+.flash{position:fixed;z-index:8;pointer-events:none;transform:translate(-50%,-100%);background:var(--panel-2);border:1px solid var(--line-2);border-radius:6px;padding:3px 8px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.04em;color:var(--text);white-space:nowrap;box-shadow:var(--shadow);opacity:0;transition:opacity .18s}
+.flash.on{opacity:1}
+.flash[hidden]{display:none}
+.flash b{color:var(--amber);font-weight:500}
+@media (prefers-reduced-motion:reduce){.flash{transition:none}}
 /* quiet hints on a first visit: one sentence, next to the thing it talks about */
 .coach{position:fixed;z-index:8;width:max-content;max-width:250px;background:var(--panel-2);border:1px solid var(--amber);border-radius:10px;padding:9px 30px 10px 12px;font-size:12.5px;line-height:1.45;color:var(--text);box-shadow:var(--shadow);pointer-events:none;opacity:0;transition:opacity .3s}
 .coach.on{opacity:1}
@@ -429,7 +467,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 
 
 @media (prefers-reduced-motion:reduce){.drawer{transition:none}}
-@media (max-width:900px) and (min-width:761px){.panel{width:200px}.drawer{width:min(380px,calc(100vw - 44px))}}
+@media (max-width:900px) and (min-width:761px){.panel{width:200px}.drawer{width:min(var(--drawer-w),calc(100vw - 44px))}}
 
 /* ---------- phones: panels become bottom sheets, everything else compacts ---------- */
 @media (max-width:760px){
@@ -453,7 +491,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   body.compact .viewsbtn{padding:5px 9px}
   body.compact .viewsbtn .txt{display:none}
   body.compact .roles{flex-wrap:nowrap}
-  .drawer .navbar{padding:6px 44px 0 12px}
+  .drawer .navbar{padding:6px 44px 6px 12px}
   body.compact .fab.menu{top:8px;width:36px;height:36px}
   .brand{top:10px;left:12px;max-width:calc(100vw - 24px);gap:6px}
   .brand .mark{width:32px;height:32px}
@@ -466,7 +504,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   .roles .modelbl{display:none}
   .roles .modes button{padding:4px 9px;font-size:11.5px}
   .viewsbtn{padding:4px 9px;font-size:11.5px}
-  .viewsmenu{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:60vh;overflow-y:auto}
+  .viewsmenu{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:60vh;overflow-y:auto;z-index:12}
   .views{position:static}
   .roles .helpbtn{width:30px;height:30px}
   .brand{max-width:calc(100vw - 68px)}
@@ -486,7 +524,9 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   .drawer{top:auto;left:0;right:0;bottom:0;width:100vw;max-width:100vw;max-height:48vh;border-radius:14px 14px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
   .drawer.open{transform:none}
   body.leftHidden .drawer.open{transform:translateY(calc(100% - 44px));opacity:1;pointer-events:auto}
-  .drawer .navbar{padding:10px 44px 0 12px}
+  .drawer .grip{display:none}
+  .drawer .close{top:7px;right:12px}   /* centred on the peek bar, which is the top row on a phone */
+  .drawer .navbar{padding:6px 44px 6px 12px}
   .drawer header{padding:8px 44px 10px 14px}
   .drawer .body{padding:12px 14px 16px}
   .drawer h2{font-size:15px}
@@ -552,6 +592,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
 <aside class="drawer" id="drawer" aria-live="polite">
   <button class="peek" id="peekBar" aria-expanded="true" aria-controls="drawer"><span class="grab" aria-hidden="true"></span><span class="t" id="peekTitle">Details</span><i class="chev" aria-hidden="true"></i></button>
   <button class="close" id="drawerClose" aria-label="Close detail">×</button>
+  <div class="grip" id="drawerGrip" role="separator" aria-orientation="vertical" aria-label="Resize the reading panel" title="Drag to resize · double-click to reset"></div>
   <div class="navbar">
     <button id="navBack" title="Back (Alt+←)" aria-label="Back">←</button>
     <button id="navFwd" title="Forward (Alt+→)" aria-label="Forward">→</button>
@@ -559,7 +600,9 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <button data-scope="all" aria-pressed="true" title="Show the whole cloud">Cloud</button>
       <button data-scope="local" aria-pressed="false" title="Show only this nugget and its neighbours (L)">Neighbourhood</button>
     </div>
+    <span class="navtitle" id="navTitle" aria-hidden="true"><i></i><span class="t"></span></span>
   </div>
+  <div class="scroll" id="drawerScroll">
   <div class="depthrow" id="depthRow" hidden>
     <span class="lbl">Neighbourhood depth</span>
     <div class="seg depth" id="depthSeg">
@@ -576,6 +619,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <p class="desc" id="dDesc"></p>
     <div class="wiki" id="dWiki"></div>
     <div class="rels" id="dRels"></div>
+  </div>
   </div>
 </aside>
 
@@ -597,8 +641,9 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <span class="why" id="whyLayout"></span>
   </div>
   <div class="ctl" id="ctlDomains">
-    <span class="lbl">Domains</span>
-    <div class="legend" id="legend"></div>
+    <span class="lbl" id="domainsLbl">Domains</span>
+    <p class="sub" id="domainsHow">Click a domain to open it, click it again to close it. The eye hides a domain.</p>
+    <div class="legend" id="legend" aria-labelledby="domainsLbl" aria-describedby="domainsHow"></div>
     <div class="seg" id="typeSeg" aria-label="Show problems or solutions">
       <button data-type="both" aria-pressed="true" title="Show problems and solutions">Both</button>
       <button data-type="p" aria-pressed="false" title="Highlight problems, dim solutions"><i class="ring"></i>Problems</button>
@@ -646,8 +691,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <button data-scope="all" aria-pressed="true" aria-label="Show the whole cloud"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6l3.4 2v4l-3.4 2-3.4-2v-4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.6 11.4l2.6 1.5v3l-2.6 1.5L2 15.9v-3zM15.4 11.4l2.6 1.5v3l-2.6 1.5-2.6-1.5v-3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Cloud</span></button>
   <button data-scope="local" aria-pressed="false" aria-label="Show only this nugget and what it links to"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 7.4V3M10 12.6V17M7.4 10H3M12.6 10H17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="2.4" r="1.3" fill="currentColor"/><circle cx="10" cy="17.6" r="1.3" fill="currentColor"/><circle cx="2.4" cy="10" r="1.3" fill="currentColor"/><circle cx="17.6" cy="10" r="1.3" fill="currentColor"/></svg><span>Nearby</span></button>
 </div>
-<button class="edgetab left" id="tabLeft" title="Hide detail panel ( [ )" aria-label="Toggle detail panel" aria-expanded="true" hidden><svg viewBox="0 0 12 12"><path d="M8 2 4 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-<button class="edgetab right" id="tabRight" title="Hide controls ( ] )" aria-label="Toggle control panel" aria-expanded="true"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button class="edgetab left" id="tabLeft" title="Hide detail panel ( [ )" aria-label="Toggle detail panel" aria-expanded="true" hidden><svg viewBox="0 0 16 14" aria-hidden="true"><rect x="1" y="1" width="14" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect class="pane" x="1" y="1" width="6" height="12" rx="2.5"/><path d="M7 1v12" stroke="currentColor" stroke-width="1.2"/></svg><span class="lbl">Details <kbd>[</kbd></span></button>
+<button class="edgetab right" id="tabRight" title="Hide controls ( ] )" aria-label="Toggle control panel" aria-expanded="true"><svg viewBox="0 0 16 14" aria-hidden="true"><rect x="1" y="1" width="14" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect class="pane" x="9" y="1" width="6" height="12" rx="2.5"/><path d="M9 1v12" stroke="currentColor" stroke-width="1.2"/></svg><span class="lbl">Controls <kbd>]</kbd></span></button>
 <nav class="trail" id="trail" aria-label="Trail"></nav>
 <div class="trailpop" id="trailpop" hidden></div>
 
@@ -659,7 +704,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <div class="helptabs" role="tablist">
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
-      <button role="tab" data-tab="releases" aria-selected="false">Releases</button>
+      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.6</b></button>
     </div>
 
     <div class="helppane" data-pane="basic">
@@ -669,7 +714,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt>Domains</dt><dd>Eight colours, one per domain. A collapsed domain is a large open hexagon with its nugget count. Cross-cutting sits in the middle because it connects the others; the rest sit on a ring, ordered so that domains sharing the most relations are neighbours.</dd>
         <dt>Nuggets</dt><dd>A filled hexagon is a solution, an open ring is a problem. Size grows with the number of relations.</dd>
         <dt>Lines</dt><dd>Relations. In the neighbourhood view they carry an arrowhead at the target and, on hover, the kind: <em>addresses</em>, <em>is addressed by</em>, <em>is related to</em>.</dd>
-        <dt>Rings around a nugget</dt><dd><b>Amber double ring</b> and glow: the nugget in focus. <b>Solid ring</b> in the text colour: part of your selection. <b>Dashed ring</b>: pinned after dragging. <b>Dotted amber ring</b>: the thing a hint is talking about.</dd>
+        <dt>Rings around a nugget</dt><dd><b>Thin amber ring</b> that eases in: the nugget under your pointer. <b>Amber double ring</b> and glow: the nugget in focus. <b>Solid ring</b> in the text colour: part of your selection. <b>Dashed ring</b>: pinned after dragging. <b>Dotted amber ring</b>: the thing a hint is talking about.</dd>
         <dt>Line under the logo</dt><dd>How much of the cloud you see. Examples: <span class="ex">475 nuggets · 873 relations · 8 domains</span> nothing narrowed; <span class="ex">69 of 475 nuggets · 7 domains collapsed</span> one domain open; <span class="ex">16 of 475 nuggets · neighbourhood, 1 hop</span> one nugget with its relations.</dd>
       </dl>
     </section>
@@ -680,7 +725,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <dl>
         <dt>Mode switch</dt><dd>Three positions, one always active. <b>Find</b>: everything collapsed, search first, a result opens with only its relations. <b>Browse</b>: every domain open, problems inside and solutions outside, fitted on screen. <b>Follow</b>: distance rings around the focus to trace one thread. Hover a mode for details.</dd>
         <dt>Views menu</dt><dd>Next to the modes. Whole community: overview, everything as clusters, everything as problems ↔ solutions. Domain home: one per domain, only that domain open, zoomed to fit.</dd>
-        <dt>Open a domain</dt><dd>Click its hexagon, or its name or chevron in the panel. It opens in place with two dashed guide rings, PROBLEMS inside and SOLUTIONS outside, and the view zooms to it. Open domains are bold in the panel. Click again to collapse.</dd>
+        <dt>Open a domain</dt><dd>Click its hexagon, or its name or chevron in the panel. It opens in place with two dashed guide rings, PROBLEMS inside and SOLUTIONS outside, and the view zooms to it. Open domains are bold in the panel. Click its name in the panel, or the big caption on the canvas, to collapse it again.</dd>
       </dl>
     </section>
     <section>
@@ -731,6 +776,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
       <h3>7 · Layouts, labels and sliders</h3>
       <dl>
         <dt>Layouts</dt><dd><b>P ↔ S</b> (default): per domain, problems on an inner ring and the solutions that address them on an outer ring, with dashed guide rings; ring sizes grow with the number of nuggets. <b>Clusters</b>: physics, problems and solutions mix. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
+        <dt>Reading panel width</dt><dd>Drag the grip on the right edge of the panel to make it wider or narrower; double-click the grip to go back to the standard width. Desktop only; the width is remembered in this browser.</dd>
+        <dt>Breathing</dt><dd>On the overview the closed domains breathe: a slow swell of the glow, staggered per domain. It stops as soon as a domain opens. Switch it off under the gear in the zoom bar; it never runs when your system asks for reduced motion.</dd>
         <dt>Fine-tuning</dt><dd>Node spacing, node size and ring spin sit under this heading in the control panel, closed until you need them. Node spacing pulls nuggets apart, ring spin only works in the Distance layout.</dd>
         <dt>Labels</dt><dd>Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
@@ -761,14 +808,32 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <dt><kbd>Ctrl</kbd> 0</dt><dd>Zoom to 100%</dd>
         <dt><kbd>Shift</kbd> 1</dt><dd>Fit everything on screen</dd>
         <dt><kbd>F</kbd></dt><dd>Full screen on / off</dd>
-        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Fold the detail panel / the controls</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Fold the detail panel / the controls. The tabs on the edges do the same; point at one and it says which panel it holds.</dd>
         <dt><kbd>?</kbd></dt><dd>Open this help</dd>
       </dl>
     </section>
     </div>
 
     <div class="helppane releases" data-pane="releases" hidden>
-    <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. Newest on top.</p>
+    <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
+    <section>
+      <h3>0.6 · 17 September 2026 · pointing and reading</h3>
+      <ul>
+        <li>Pointing at a nugget eases a thin amber ring around it, so you always see which one you are on.</li>
+        <li>Pointing at a domain, its hexagon, its caption or its name in the panel, shows a small "click to open" or "click to close".</li>
+        <li>Click the big caption of an open domain to close it. Closing folds the nuggets back into the hexagon, and the view then fits what is still open or returns to the overview.</li>
+        <li>The reading panel is wider, has a grip on its right edge to resize it (double-click resets, the width is remembered), and scrolls from the title down; only the button row stays put. When it opens for a selection it nudges the cloud aside so it never covers what you selected.</li>
+        <li>Closed domains catch a little light from the top left, nuggets keep a solid body with a fine rim, and the count sits in the middle of the hexagon.</li>
+        <li>The Domains list says what a click does. The internal id left the top line of the reading panel; hover the title for it.</li>
+        <li>Views sits level with the mode switch. On a phone the Views menu stays on screen and the close cross sits level with the bar.</li>
+        <li>The side tabs carry the sidebar symbol instead of a chevron, and a word slides out when you point at them; when a panel is folded away the word stays, so the edge says what is behind it.</li>
+        <li>Once you scroll in the reading panel a hairline appears under the button row, and the title, with its domain dot, moves into the empty middle of that row.</li>
+        <li>Fixed: clicking a nugget no longer leaves it pinned; only a real drag pins.</li>
+        <li>The mode switch fills in the text colour like every other setting, so amber on the screen now means one thing: where you are (focus, trail, matches, hint).</li>
+        <li>On the collapsed overview the closed domains breathe softly: each glow swells and settles over five seconds, out of step with the others. Off under the gear, and always off with reduced motion.</li>
+        <li>Help gets this Releases tab.</li>
+      </ul>
+    </section>
     <section>
       <h3>0.5 · 11 September 2026 · a phone you can hold</h3>
       <ul>
@@ -781,6 +846,8 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <li>The trail is desktop only; back and forward sit in the panel.</li>
       </ul>
     </section>
+    <details>
+      <summary>Earlier releases · 0.1 to 0.4</summary>
     <section>
       <h3>0.4 · 10 September 2026 · learn by doing</h3>
       <ul>
@@ -820,6 +887,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
         <li>475 nuggets in 8 domains on one canvas, with search, a reading panel and a help page.</li>
       </ul>
     </section>
+    </details>
     </div>
     <section class="about">
       <h3>About</h3>
@@ -829,6 +897,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   </div>
 </div>
 <div class="tip" id="tip"></div>
+<div class="flash" id="flash" role="status" aria-live="polite" hidden></div>
 <div class="coach" id="coach" role="status" aria-live="polite" hidden><i class="arrow"></i><span class="step" id="coachStep"></span><span id="coachText"></span><button class="x" id="coachX" title="Hide these hints" aria-label="Hide these hints">&times;</button></div>
 <div class="shotpop" id="shotpop" role="dialog" aria-label="Picture of this view" hidden>
   <span class="lbl">Picture of this view</span>
@@ -869,6 +938,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
   <span class="lbl">Background</span>
   <div class="swatches" id="swatches"></div>
   <label class="check"><input type="checkbox" id="bgHex"> Hexagon grid</label>
+  <label class="check"><input type="checkbox" id="bgBreathe" checked> Closed domains breathe softly</label>
   <label class="custom"><span>Custom</span><input type="color" id="bgCustom" value="#070a12" aria-label="Custom background colour"></label>
 </div>
 <div class="zoombar" role="group" aria-label="Zoom">
@@ -915,11 +985,25 @@ const adj = new Map(NODES.map(n=>[n.id,[]]));
 for(const l of LINKS){adj.get(l.s).push({o:l.t,l:l.l,dir:'out'});adj.get(l.t).push({o:l.s,l:l.l,dir:'in'});}
 const degree = new Map(NODES.map(n=>[n.id,adj.get(n.id).length]));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// hover ring: a thin amber ring that eases in over ~150 ms and out over ~200 ms, drawn under the focus ring
+const HOV={id:null,a:0,target:0,raf:0,t:0};
+function setHover(id){
+  if(id===S.hover) return; S.hover=id;
+  if(id){HOV.id=id;HOV.target=1;} else HOV.target=0;
+  if(reduced){HOV.a=HOV.target;if(!HOV.a)HOV.id=null;draw();return;}
+  if(!HOV.raf){HOV.t=performance.now();HOV.raf=requestAnimationFrame(hoverStep);} else draw();
+}
+function hoverStep(now){
+  const dt=Math.min(40,now-HOV.t);HOV.t=now;
+  HOV.a=Math.max(0,Math.min(1,HOV.a+(HOV.target?dt/150:-dt/200)));
+  draw();
+  if(HOV.a!==HOV.target) HOV.raf=requestAnimationFrame(hoverStep); else {HOV.raf=0;if(!HOV.a)HOV.id=null;}
+}
 
 // ---------- state ----------
 const S = {
   layout:'force', expanded:new Set(), hidden:new Set(), focus:null, hover:null,
-  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), anchorShift:new Map(), expandFrom:null, hintOn:null, domSheet:null, typeFilter:'both', domFilter:null, sel:new Set(), tool:'select', marquee:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
+  query:'', matches:new Set(), trail:[], trailIdx:-1, scope:'all', depth:1, pinned:new Map(), anchorShift:new Map(), expandFrom:null, hintOn:null, domSheet:null, folding:null, hoverCap:null, typeFilter:'both', domFilter:null, sel:new Set(), tool:'select', marquee:null, theme:'system', bgs:{dark:'#070a12',light:'#f3f4f8'}, hexGrid:false, breathe:true, labels:'off', springs:1, size:1, spin:0, role:'onderzoeker',
 };
 
 // ---------- canvas ----------
@@ -994,6 +1078,7 @@ function build(){
   vLinks=[...agg.values()];
   applyForces(true);
   updateStatus();
+  if(typeof startBreathing==='function') startBreathing(); // no-op unless the overview is collapsed again
 }
 function applyForces(restart){
   const cx=W/2, cy=H/2;
@@ -1170,9 +1255,13 @@ function sprite(kind,color,r,glow){
   const g=c.getContext('2d'); g.scale(scale,scale); g.translate(size/2,size/2);
   if(glow){g.shadowColor=color;g.shadowBlur=glow;}
   g.fillStyle=color; g.strokeStyle=color;
-  if(kind==='hex'){g.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;g.lineTo(rb*1.18*Math.cos(a),rb*1.18*Math.sin(a));}g.closePath();g.fill();}
-  else{ // ring (problem)
-    const rr=rb*1.25, lw=Math.max(1.6,rr*.34);
+  if(kind==='hex'){
+    const hr=rb*1.18, path=()=>{g.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;g.lineTo(hr*Math.cos(a),hr*Math.sin(a));}g.closePath();};
+    path();g.fill();g.shadowBlur=0;
+    path();g.strokeStyle='rgba(0,0,0,.16)';g.lineWidth=Math.max(.6,hr*.07);g.lineJoin='round';g.stroke(); // fine rim, solid body
+  }
+  else{ // ring (problem): a touch thinner, with the same light on the band
+    const rr=rb*1.25, lw=Math.max(1.5,rr*.3);
     g.beginPath();g.arc(0,0,rr,0,7);g.lineWidth=lw;g.stroke();
     g.shadowBlur=0;g.fillStyle=T.ringFill;g.beginPath();g.arc(0,0,rr-lw/2,0,7);g.fill();
   }
@@ -1253,13 +1342,15 @@ function draw(){
     const r=radius(v), c=colorOf[v.d], e=emph(v), isF=v.id===S.focus, isH=v.id===S.hover;
     ctx.globalAlpha=e?1:.16;
     if(v.super){
-      ctx.shadowColor=c;ctx.shadowBlur=(isH?34:22)/Math.sqrt(transform.k);
+      const br=breathing?1+.16*Math.sin(breathPhase+(v.d.length%7)*.9):1;
+      ctx.shadowColor=c;ctx.shadowBlur=(isH?34:22)*br/Math.sqrt(transform.k);
       ctx.fillStyle=hexA(c,T.superFill);hexagon(v.sx,v.sy,r);ctx.fill();
       ctx.shadowBlur=0;
-      ctx.strokeStyle=c;ctx.lineWidth=1.6;ctx.lineJoin='round';hexagon(v.sx,v.sy,r);ctx.stroke();
-      ctx.strokeStyle=hexA(c,.35);ctx.lineWidth=.8;hexagon(v.sx,v.sy,r*.72);ctx.stroke();
-      ctx.fillStyle=c;ctx.beginPath();ctx.arc(v.sx,v.sy,3.2,0,7);ctx.fill();
-      ctx.fillStyle=T.labelStrong;ctx.font=`500 ${11}px "IBM Plex Mono",monospace`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(v.count,v.sx,v.sy-6);
+      const sg=ctx.createRadialGradient(v.sx-r*.35,v.sy-r*.45,0,v.sx,v.sy,r*1.1);sg.addColorStop(0,'rgba(255,255,255,.30)');sg.addColorStop(.6,'rgba(255,255,255,.04)');sg.addColorStop(1,hexA(c,.10));
+      ctx.fillStyle=sg;hexagon(v.sx,v.sy,r);ctx.fill();
+      ctx.strokeStyle=c;ctx.lineWidth=isH?1.8:1.4;ctx.lineJoin='round';hexagon(v.sx,v.sy,r);ctx.stroke();
+      ctx.strokeStyle=hexA(c,.22);ctx.lineWidth=.8;hexagon(v.sx,v.sy,r*.74);ctx.stroke();
+      ctx.fillStyle=T.labelStrong;ctx.font=`800 ${Math.max(11,r*.42)}px Montserrat,"IBM Plex Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v.count,v.sx,v.sy+1);
       if(hasFocus){ // badge: relations between the focus and this collapsed domain
         let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;
         if(n){const t=n+' ↔';ctx.font=`600 ${10.5}px "IBM Plex Sans",sans-serif`;const tw=ctx.measureText(t).width+10;const bx=v.sx+r*.55,by=v.sy-r-4;
@@ -1282,6 +1373,9 @@ function draw(){
       const sp=sprite(v.ref.t==='s'?'hex':'ring',c,r,e?8:0);
       ctx.drawImage(sp,v.sx-sp.half,v.sy-sp.half,sp.half*2,sp.half*2);
     }
+    if(HOV.id===v.id&&HOV.a>0&&!isF){ // thin amber ring while pointing, eased
+      const ea=1-Math.pow(1-HOV.a,2), rr=(v.ref.t==='p'?r*1.25:r*1.18)+4.5/Math.sqrt(transform.k);
+      ctx.globalAlpha=(e?1:.16)*.85*ea;ctx.strokeStyle=T.accent;ctx.lineWidth=1.5/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.stroke();ctx.globalAlpha=e?1:.16;}
     if(isF){const rr=(v.ref.t==='p'?r*1.25:r*1.18)+6/Math.sqrt(transform.k);ctx.strokeStyle=T.accent;ctx.lineWidth=2/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.stroke();ctx.strokeStyle=hexA(T.accent,.35);ctx.lineWidth=1/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr+5/Math.sqrt(transform.k),0,7);ctx.stroke();}
     if(S.sel.has(v.id)){const rr=(v.ref.t==='p'?r*1.25:r*1.18)+4/Math.sqrt(transform.k);ctx.strokeStyle=T.labelStrong;ctx.lineWidth=1.8/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.stroke();}
     if(S.pinned.has(v.id)){ctx.strokeStyle=T.labelStrong;ctx.lineWidth=1/transform.k;ctx.setLineDash([2/transform.k,2/transform.k]);ctx.beginPath();ctx.arc(v.sx,v.sy,r+4/transform.k,0,7);ctx.stroke();ctx.setLineDash([]);}
@@ -1384,8 +1478,10 @@ function drawLabels(captionRects){
   }
   edgeLabelQueue=[];
 }
+let captionRectsDrawn=[]; // world-space boxes of the open-domain captions from the last draw
 function drawDomainLabels(){
   const rects=[];
+  captionRectsDrawn=rects;
   if(S.scope==='local') return rects;
   const groups=d3.group(vNodes.filter(v=>!v.super),v=>v.d);
   for(const [d,list] of groups){
@@ -1397,11 +1493,20 @@ function drawDomainLabels(){
     ctx.lineJoin='round';ctx.lineWidth=fs*.45;ctx.strokeStyle=T.captionStroke;
     ctx.globalAlpha=dim?.35:.9;ctx.strokeText(d.toUpperCase(),cx,cy);
     ctx.globalAlpha=dim?.3:.72;ctx.fillStyle=colorOf[d];ctx.fillText(d.toUpperCase(),cx,cy);
-    const tw=ctx.measureText(d.toUpperCase()).width;rects.push({x:cx-tw/2-6,y:cy-fs*.8,w:tw+12,h:fs*1.6});
+    const tw=ctx.measureText(d.toUpperCase()).width;rects.push({x:cx-tw/2-6,y:cy-fs*.8,w:tw+12,h:fs*1.6,d});
     ctx.letterSpacing='0em';ctx.globalAlpha=1;
   }
   return rects;
 }
+let flashTimer=0;
+function flash(x,y,html){const f=document.getElementById('flash');f.innerHTML=html;f.hidden=false;
+  f.style.left=Math.max(60,Math.min(x,W-60))+'px';f.style.top=Math.max(30,y-10)+'px';
+  requestAnimationFrame(()=>f.classList.add('on'));clearTimeout(flashTimer);
+  flashTimer=setTimeout(()=>{f.classList.remove('on');setTimeout(()=>{f.hidden=true;},200);},1400);}
+function flashHold(x,y,html){const f=document.getElementById('flash');clearTimeout(flashTimer);f.innerHTML=html;f.hidden=false;f.style.left=Math.max(60,Math.min(x,W-60))+'px';f.style.top=Math.max(30,y-10)+'px';f.classList.add('on');}
+function flashOff(){const f=document.getElementById('flash');clearTimeout(flashTimer);f.classList.remove('on');flashTimer=setTimeout(()=>{f.hidden=true;},180);}
+// the big caption of an open domain is a control: clicking it collapses that domain again
+function captionAt(px,py){const [x,y]=toWorld(px,py);for(const r of captionRectsDrawn) if(r.d&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h) return r.d;return null;}
 function superTouches(v){for(const e of adj.get(S.focus)) if(byId.get(e.o).d===v.d) return true;return false;}
 function superMatches(v){for(const id of S.matches) if(byId.get(id).d===v.d) return true;return false;}
 function hexA(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`;}
@@ -1446,20 +1551,43 @@ function applyBg(color,hexGrid){
   document.body.style.background=color; groundDirty=true;
   document.querySelectorAll('#swatches button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===color));
   document.getElementById('bgCustom').value=color; document.getElementById('bgHex').checked=S.hexGrid;
-  try{localStorage.setItem('kc-bg',JSON.stringify({bgs:S.bgs,hex:S.hexGrid}));}catch(e){}
+  try{localStorage.setItem('kc-bg',JSON.stringify({bgs:S.bgs,hex:S.hexGrid,breathe:S.breathe}));}catch(e){}
   draw();
 }
 document.getElementById('swatches').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)applyBg(b.dataset.c);});
 document.getElementById('bgCustom').addEventListener('input',e=>applyBg(e.target.value));
 document.getElementById('bgHex').addEventListener('change',e=>applyBg(S.bg,e.target.checked));
+document.getElementById('bgBreathe').addEventListener('change',e=>{S.breathe=e.target.checked;applyBg(curBg());startBreathing();});
+// the closed overview breathes: each hexagon's glow swells and settles over about five seconds, staggered so they never move as one
+let breathing=false, breathPhase=0;
+function breathingWanted(){return S.breathe&&!reduced&&S.expanded.size===0&&S.scope!=='local'&&!document.hidden;}
+function startBreathing(){if(breathing||!breathingWanted())return;breathing=true;requestAnimationFrame(breathStep);}
+function breathStep(now){if(!breathingWanted()){breathing=false;draw();return;}breathPhase=now/5200*Math.PI*2;draw();requestAnimationFrame(breathStep);}
+document.addEventListener('visibilitychange',startBreathing);
 const bgpop=document.getElementById('bgpop');
 document.getElementById('bgBtn').onclick=()=>{bgpop.hidden=!bgpop.hidden;};
 addEventListener('pointerdown',e=>{if(!bgpop.hidden&&!e.target.closest('#bgpop,#bgBtn'))bgpop.hidden=true;});
-function initBg(){let theme='system';try{const th=localStorage.getItem('kc-theme');if(['system','light','dark'].includes(th))theme=th;const saved=JSON.parse(localStorage.getItem('kc-bg')||'null');if(saved&&saved.bgs){for(const k of ['dark','light']) if(/^#[0-9a-f]{6}$/i.test(saved.bgs[k]||''))S.bgs[k]=saved.bgs[k];S.hexGrid=!!saved.hex;}}catch(e){}applyTheme(theme);}
+function initBg(){let theme='system';try{const th=localStorage.getItem('kc-theme');if(['system','light','dark'].includes(th))theme=th;const saved=JSON.parse(localStorage.getItem('kc-bg')||'null');if(saved&&saved.bgs){for(const k of ['dark','light']) if(/^#[0-9a-f]{6}$/i.test(saved.bgs[k]||''))S.bgs[k]=saved.bgs[k];S.hexGrid=!!saved.hex;if('breathe' in saved)S.breathe=!!saved.breathe;}}catch(e){}document.getElementById('bgBreathe').checked=S.breathe;applyTheme(theme);}
 // ---------- collapsible panels ----------
 const PAN={left:false,right:false};
 const isPhone=()=>matchMedia('(max-width: 760px)').matches;
-function leftPad(){if(isPhone())return 16;return (drawer.classList.contains('open')&&!PAN.left)?420:20;}
+// ---------- reading panel width: one value, remembered, dragged from the grip ----------
+const DRAWER={w:420,min:320,def:420};
+function maxDrawerWidth(){const room=(typeof W==='number'&&W>0)?W-rightPad()-160:760;return Math.max(DRAWER.min,Math.min(760,room));}
+function setDrawerWidth(w,persist){
+  DRAWER.w=Math.round(Math.max(DRAWER.min,Math.min(maxDrawerWidth(),w)));
+  document.documentElement.style.setProperty('--drawer-w',DRAWER.w+'px');
+  if(persist){try{localStorage.setItem('kc-drawer-w',String(DRAWER.w));}catch(e){}}
+}
+try{const sv=+localStorage.getItem('kc-drawer-w');if(sv>=DRAWER.min)setDrawerWidth(sv,false);}catch(e){}
+{ const grip=document.getElementById('drawerGrip'); let x0=0,w0=0;
+  grip.addEventListener('pointerdown',e=>{if(isPhone())return;x0=e.clientX;w0=DRAWER.w;grip.setPointerCapture(e.pointerId);grip.classList.add('active');document.body.classList.add('resizing');e.preventDefault();});
+  grip.addEventListener('pointermove',e=>{if(!grip.classList.contains('active'))return;setDrawerWidth(w0+(e.clientX-x0),false);draw();});
+  const end=e=>{if(!grip.classList.contains('active'))return;grip.classList.remove('active');document.body.classList.remove('resizing');setDrawerWidth(DRAWER.w,true);syncTrailWidth();fitView();};
+  grip.addEventListener('pointerup',end);grip.addEventListener('pointercancel',end);
+  grip.addEventListener('dblclick',()=>{setDrawerWidth(DRAWER.def,true);syncTrailWidth();fitView();});
+}
+function leftPad(){if(isPhone())return 16;return (drawer.classList.contains('open')&&!PAN.left)?DRAWER.w+40:20;}
 function rightPad(){if(isPhone())return 16;return PAN.right?20:276;}
 function topPad(){return isPhone()?(document.body.classList.contains('compact')?112:150):100;}
 function bottomPad(){if(!isPhone())return 20;const open=drawer.classList.contains('open')&&!PAN.left;const sheet=open?Math.round(H*.48):(document.body.classList.contains('sheetOpen')?Math.round(H*.62):(drawer.classList.contains('open')?44:0));return sheet+(sheet>44?80:120);} // sheet plus the zoom bar above it
@@ -1478,7 +1606,17 @@ function syncChrome(){
   rail.hidden=!(phone&&S.focus);
   rail.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scope===S.scope)));
 }
+// the compact line in the button row: a domain dot and the title, shown only once the real title has scrolled away
+function setNavTitle(text,color,tip){const nt=document.getElementById('navTitle');nt.querySelector('.t').textContent=text||'';nt.style.setProperty('--c',color||'var(--text-3)');nt.title=tip||'';}
+function updateNavScroll(){
+  const sc=document.getElementById('drawerScroll'), nav=drawer.querySelector('.navbar'), t=document.getElementById('dTitle');
+  drawer.classList.toggle('scrolled',sc.scrollTop>2);
+  const gone=drawer.classList.contains('open')&&sc.scrollTop>2&&t.getBoundingClientRect().bottom<nav.getBoundingClientRect().bottom+4;
+  drawer.classList.toggle('titled',gone);
+}
+document.getElementById('drawerScroll').addEventListener('scroll',updateNavScroll,{passive:true});
 function syncPanels(){
+  updateNavScroll();
   if(isPhone()){document.body.classList.toggle('sheetOpen',!PAN.right);
     const drawerOpen=drawer.classList.contains('open');
     const sheet=!PAN.right?Math.round(H*.62):drawerOpen?(PAN.left?44:Math.round(H*.48)):0;
@@ -1625,14 +1763,21 @@ const tip=document.getElementById('tip');
 canvas.addEventListener('mousemove',e=>{
   const v=pick(e.clientX,e.clientY);
   const id=v?v.id:null;
-  if(id!==S.hover){S.hover=id;draw();}
-  canvas.classList.toggle('pointer',!!v);
+  setHover(id);
+  // a domain, open or closed, answers with the one small label; nuggets keep the fuller tip
+  const cap=v?(v.super?v.d:null):captionAt(e.clientX,e.clientY);
+  canvas.classList.toggle('pointer',!!v||!!cap);
+  if(cap){tip.style.display='none';
+    if(S.hoverCap!==cap){S.hoverCap=cap;
+      let extra='';if(v&&v.super){extra=` · ${v.count} nuggets`;if(S.focus){let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;if(n)extra+=` · ${n} with focus`;}}
+      flashHold(e.clientX,e.clientY-14,(S.expanded.has(cap)?'click to <b>close</b>':'click to <b>open</b>')+extra);}
+    return;}
+  if(S.hoverCap){S.hoverCap=null;flashOff();}
   if(v){tip.style.display='block';tip.style.left=Math.min(e.clientX,W-300)+'px';tip.style.top=Math.min(e.clientY,H-70)+'px';
-    tip.innerHTML=v.super?`<div>${esc(v.n)}</div><div class="m">${v.count} nuggets · click to expand${(()=>{if(!S.focus)return '';let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;return n?`<br>${n} relation${n===1?'':'s'} with ${esc(trunc(byId.get(S.focus).n,40))}`:'';})()}</div>`
-      :`<div>${esc(v.ref.n)}</div><div class="m">${v.ref.t==='p'?'PROBLEM':'SOLUTION'} · ${degree.get(v.id)} relations${S.pinned.has(v.id)?' · pinned, double-click to release':''}</div>`;
+    tip.innerHTML=`<div>${esc(v.ref.n)}</div><div class="m">${v.ref.t==='p'?'PROBLEM':'SOLUTION'} · ${degree.get(v.id)} relations${S.pinned.has(v.id)?' · pinned, double-click to release':''}</div>`;
   }else tip.style.display='none';
 });
-canvas.addEventListener('mouseleave',()=>{tip.style.display='none';S.hover=null;draw();});
+canvas.addEventListener('mouseleave',()=>{tip.style.display='none';setHover(null);});
 let dragV=null, dragStart=null;
 // Marquee selection (select tool): drag on empty space
 let mq=null;
@@ -1653,9 +1798,16 @@ addEventListener('mouseup',e=>{
   }else if(!mq.add){ clearSelection(); } // a plain click on empty space deselects
   mq=null; S.marquee=null; draw();
 });
+// the panel that opens for a selection must never cover the selection: nudge the cloud right by the overlap
+function keepSelectionClear(){
+  if(isPhone()||!S.sel.size) return;
+  const lp=leftPad()+16; let minX=Infinity;
+  for(const id of S.sel){const v=vNodes.find(x=>x.id===id);if(v)minX=Math.min(minX,toScreen(v.x,v.y)[0]-radius(v)*transform.k);}
+  if(isFinite(minX)&&minX<lp) d3.select(canvas).transition().duration(reduced?0:400).ease(d3.easeCubicOut).call(zoom.translateBy,(lp-minX)/transform.k,0);
+}
 function selectionChanged(){
   renderLegend();
-  if(S.sel.size){renderSelection();drawer.classList.add('open');PAN.left=false;}
+  if(S.sel.size){const wasOpen=drawer.classList.contains('open')&&!PAN.left;renderSelection();drawer.classList.add('open');PAN.left=false;if(!wasOpen)keepSelectionClear();}
   else if(S.focus) renderDrawer(byId.get(S.focus)); else drawer.classList.remove('open');
   syncPanels(); updateStatus();
 }
@@ -1663,12 +1815,15 @@ function clearSelection(){if(!S.sel.size)return;S.sel.clear();selectionChanged()
 d3.select(canvas).call(d3.drag().container(canvas).subject(e=>spaceDown?null:pick(e.x,e.y)).on('start',e=>{dragV=e.subject;if(!dragV)return;sim.alphaTarget(.08).restart();
     // dragging a selected nugget moves the whole selection
     const group=S.sel.has(dragV.id)?vNodes.filter(v=>S.sel.has(v.id)):[dragV];
-    dragStart={group,pos:group.map(v=>[v.x,v.y]),x:dragV.x,y:dragV.y};
+    dragStart={group,pos:group.map(v=>[v.x,v.y]),x:dragV.x,y:dragV.y,wasPinned:group.map(v=>S.pinned.has(v.id))};
     for(const v of group){v.fx=v.x;v.fy=v.y;} canvas.classList.add('grabbing');})
   .on('drag',e=>{if(!dragV)return;const [x,y]=toWorld(e.sourceEvent.clientX,e.sourceEvent.clientY);const dx=x-dragStart.x,dy=y-dragStart.y;
     dragStart.group.forEach((v,i)=>{v.fx=dragStart.pos[i][0]+dx;v.fy=dragStart.pos[i][1]+dy;});})
   .on('end',e=>{if(!dragV)return;sim.alphaTarget(0);
     const dx=dragV.fx-dragStart.x, dy=dragV.fy-dragStart.y, moved=new Set();
+    if(Math.hypot(dx,dy)<1){ // a click, not a drag: let go again, only a real drag pins
+      dragStart.group.forEach((v,i)=>{if(!dragStart.wasPinned[i]){v.fx=null;v.fy=null;}});
+      dragV=null;dragStart=null;canvas.classList.remove('grabbing');draw();return;}
     // Dragging a collapsed hexagon, or most of an open domain's nuggets, moves the domain itself: anchor, rings and caption follow.
     const perDom=d3.rollup(dragStart.group,g=>g.length,v=>v.d);
     for(const [d,n] of perDom){
@@ -1686,13 +1841,15 @@ canvas.addEventListener('touchend',e=>{
   if(!tapStart||e.changedTouches.length!==1) return; const t=e.changedTouches[0];
   const moved=Math.hypot(t.clientX-tapStart.x,t.clientY-tapStart.y), dt=Date.now()-tapStart.t; tapStart=null;
   if(moved>10||dt>500) return;
-  const v=pick(t.clientX,t.clientY); if(!v) return;
+  const v=pick(t.clientX,t.clientY);
+  if(!v){const cap=captionAt(t.clientX,t.clientY);if(cap){e.preventDefault();toggleDomain(cap,false);}return;}
   e.preventDefault(); if(S.sel.size){S.sel.clear();selectionChanged();}
   if(v.super){openDomain(v.d);return;}
   focusNode(v.id);
 },{passive:false});
 canvas.addEventListener('click',e=>{
-  const v=pick(e.clientX,e.clientY); if(!v) return;
+  const v=pick(e.clientX,e.clientY);
+  if(!v){const cap=captionAt(e.clientX,e.clientY);if(cap){toggleDomain(cap,false);flashOff();}return;}
   if(e.shiftKey&&!v.super){if(S.sel.has(v.id))S.sel.delete(v.id);else S.sel.add(v.id);selectionChanged();draw();return;}
   if(S.sel.size){S.sel.clear();selectionChanged();}
   if(v.super){openDomain(v.d,120);return;}
@@ -1770,7 +1927,7 @@ function renderDomainSheet(name){
   let cross=0,total=0;const other=new Map();
   for(const n of nodes) for(const e of adj.get(n.id)){total++;const od=byId.get(e.o).d;if(od!==name){cross++;other.set(od,(other.get(od)||0)+1);}}
   document.getElementById('dKind').innerHTML=`<i style="color:${c};background:${c}"></i>Domain <span style="margin-left:auto">${nodes.length} nuggets</span>`;
-  document.getElementById('dTitle').textContent=name;
+  document.getElementById('dTitle').textContent=name;setNavTitle(name,c,'Domain');
   const desc=document.getElementById('dDesc');desc.textContent=`${probs} problems and ${sols} solutions. Tap one to read it.`;desc.hidden=false;
   document.getElementById('dWiki').innerHTML='';
   document.getElementById('dDoms').innerHTML=`<span class="sum">${Math.round(cross/2)} relations reach other domains</span>`+
@@ -1784,13 +1941,13 @@ function renderDomainSheet(name){
   }
   document.getElementById('dRels').innerHTML=html;
   S.domSheet=name;drawer.classList.add('domview');
-  drawer.classList.add('open');drawer.querySelector('.body').scrollTop=0;
+  drawer.classList.add('open');drawer.querySelector('.scroll').scrollTop=0;
   PAN.left=false;PAN.right=true;syncScopeUI();syncPanels();
 }
 function renderDrawer(n){
   const c=colorOf[n.d];
-  document.getElementById('dKind').innerHTML=`<i style="color:${c};background:${c}"></i>${esc(n.d)} <span class="type" style="color:${n.t==='p'?'var(--amber)':'var(--text-2)'}">${n.t==='p'?'Problem':'Solution'}</span> <span style="margin-left:auto">${esc(n.id)}</span>`;
-  document.getElementById('dTitle').textContent=n.n;
+  document.getElementById('dKind').innerHTML=`<i style="color:${c};background:${c}"></i>${esc(n.d)} <span class="type" style="color:${n.t==='p'?'var(--amber)':'var(--text-2)'}">${n.t==='p'?'Problem':'Solution'}</span>`;
+  const title=document.getElementById('dTitle');title.textContent=n.n;title.title='Id in the data set: '+n.id;setNavTitle(n.n,c,n.d);
   const desc=document.getElementById('dDesc'); desc.textContent=n.desc||''; desc.hidden=!n.desc;
   document.getElementById('dWiki').innerHTML=n.w?md(n.w):'<p class="empty">No wiki text for this nugget yet.</p>';
   // connected domains: own domain first, then by number of relations
@@ -1809,7 +1966,7 @@ function renderDrawer(n){
   }
   document.getElementById('dRels').innerHTML=html;
   drawer.classList.remove('domview');drawer.classList.add('open');
-  drawer.querySelector('.body').scrollTop=0;
+  drawer.querySelector('.scroll').scrollTop=0;
   PAN.left=false; // opening a nugget always brings the panel back
   if(isPhone()) PAN.right=true;
   syncScopeUI();syncPanels();
@@ -1822,7 +1979,7 @@ function renderSelection(){
   for(const l of LINKS){const a=S.sel.has(l.s),b=S.sel.has(l.t);if(a&&b)inside++;else if(a||b){const o=byId.get(a?l.t:l.s);outside.set(o.d,(outside.get(o.d)||0)+1);}}
   const outList=[...outside.entries()].sort((a,b)=>b[1]-a[1]);
   document.getElementById('dKind').innerHTML=`<span class="type" style="color:var(--amber)">Selection</span> <span style="margin-left:auto">${probs} problem${probs===1?'':'s'} · ${sols} solution${sols===1?'':'s'}</span>`;
-  document.getElementById('dTitle').textContent=`${nodes.length} nuggets selected`;
+  document.getElementById('dTitle').textContent=`${nodes.length} nuggets selected`;setNavTitle(`${nodes.length} nuggets selected`,null,'Selection');
   document.getElementById('dDoms').innerHTML=`<span class="sum">${byDom.length} domain${byDom.length===1?'':'s'} · ${inside} relation${inside===1?'':'s'} among them</span>`+byDom.map(([d,c])=>`<button data-seldom="${esc(d)}" style="--c:${colorOf[d]}" aria-pressed="false" title="Keep only ${esc(d)} in the selection"><i></i>${esc(d)} <b>${c}</b></button>`).join('');
   const desc=document.getElementById('dDesc'); desc.hidden=true;
   document.getElementById('dWiki').innerHTML=outList.length?`<h3>Relations to nuggets outside the selection</h3><div class="doms">${outList.map(([d,c])=>`<span class="chip" style="--c:${colorOf[d]}"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${colorOf[d]};margin-right:5px"></i>${esc(d)} <b>${c}</b></span>`).join('')}</div>`:'<p class="empty">No relations to nuggets outside the selection.</p>';
@@ -1832,11 +1989,11 @@ function renderSelection(){
     for(const n of nodes.filter(n=>n.d===d)) html+=`<button data-go="${esc(n.id)}" class="${n.t==='s'?'sol':'prob'}"><i style="background:${colorOf[n.d]};--c:${colorOf[n.d]}"></i><span>${esc(n.n)}</span></button>`;
   }
   document.getElementById('dRels').innerHTML=html;
-  drawer.querySelector('.body').scrollTop=0;
+  drawer.querySelector('.scroll').scrollTop=0;
 }
 function invert(l){return {'addresses':'is addressed by','is addressed by':'addresses','is related to':'is related to'}[l]||l;}
-drawer.addEventListener('mouseover',e=>{const b=e.target.closest('[data-go]');if(b&&S.hover!==b.dataset.go){S.hover=b.dataset.go;draw();}});
-drawer.addEventListener('mouseout',e=>{const b=e.target.closest('[data-go]');if(b){S.hover=null;draw();}});
+drawer.addEventListener('mouseover',e=>{const b=e.target.closest('[data-go]');if(b)setHover(b.dataset.go);});
+drawer.addEventListener('mouseout',e=>{const b=e.target.closest('[data-go]');if(b)setHover(null);});
 drawer.addEventListener('click',e=>{const cs=e.target.closest('[data-clearsel]');if(cs){clearSelection();return;}const sd=e.target.closest('[data-seldom]');if(sd){for(const id of [...S.sel]) if(byId.get(id).d!==sd.dataset.seldom) S.sel.delete(id);selectionChanged();draw();return;}const od=e.target.closest('[data-opendom]');if(od){openDomain(od.dataset.opendom);return;}const dm=e.target.closest('[data-dom]');if(dm){S.domFilter=S.domFilter===dm.dataset.dom?null:dm.dataset.dom;renderDrawer(byId.get(S.focus));draw();return;}const cl=e.target.closest('[data-cleardom]');if(cl){S.domFilter=null;renderDrawer(byId.get(S.focus));draw();return;}const b=e.target.closest('[data-go]');if(b)focusNode(b.dataset.go);const w=e.target.closest('.wl');if(w){const t=byTitle.get(w.dataset.t.toLowerCase())||byId.get(w.dataset.t);if(t)focusNode(t.id);}});
 function md(src){
   const lines=src.replace(/\r/g,'').split('\n'); let out='',inList=false;
@@ -1889,10 +2046,29 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 // ---------- domains ----------
 function toggleDomain(name,expand){
   if(expand===undefined) expand=!S.expanded.has(name);
-  if(expand){const h=vNodes.find(v=>v.super&&v.d===name);if(h)S.expandFrom={d:name,x:h.x,y:h.y};S.expanded.add(name);} else {S.expanded.delete(name); if(S.focus&&byId.get(S.focus).d===name) clearFocus();}
+  if(expand){const h=vNodes.find(v=>v.super&&v.d===name);if(h)S.expandFrom={d:name,x:h.x,y:h.y};S.expanded.add(name);}
+  else {
+    // fold the nuggets back into the spot where the hexagon will stand, then rebuild
+    const list=vNodes.filter(v=>v.d===name&&!v.super), a=domainAnchor.get(name);
+    if(list.length&&a&&!reduced&&S.scope!=='local'){
+      S.folding=name; sim.stop();
+      const from=list.map(v=>({v,x:v.x,y:v.y})), t0=performance.now(), dur=320, ease=x=>x*x*(3-2*x);
+      const step=()=>{const k=Math.min(1,(performance.now()-t0)/dur), e=ease(k);
+        for(const f of from){f.v.x=f.v.fx=f.x+(a.x-f.x)*e;f.v.y=f.v.fy=f.y+(a.y-f.y)*e;}
+        draw(); if(k<1) requestAnimationFrame(step); else finishCollapse(name);};
+      step(); return;
+    }
+    finishCollapse(name); return;
+  }
   build(); renderLegend();
   if(expand) coachAfterDomain(name);
 }
+function finishCollapse(name){S.folding=null;S.expanded.delete(name);if(S.focus&&byId.get(S.focus).d===name)clearFocus();build();renderLegend();startBreathing();
+  // the camera follows: fit what is still open, or return to the overview when nothing is
+  if(S.scope==='local') return;
+  setTimeout(()=>{const open=vNodes.filter(v=>!v.super);
+    if(open.length) fitNodes(open);
+    else d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);},60);}
 // What the number on a domain row means depends on what you are doing: selection, focus, search, type filter, or nothing.
 function domainContext(){
   if(S.sel.size){const m=new Map();for(const id of S.sel){const d=byId.get(id).d;m.set(d,(m.get(d)||0)+1);}return {m,what:'selected'};}
@@ -1909,13 +2085,15 @@ function renderLegend(){
     const numTitle=cx?`${c} ${cx.what} · ${d.count} nuggets in total`:`${d.count} nuggets`;
     return `<div class="row ${hid?'off':open?'on':''}" data-d="${esc(d.name)}">
       <button class="chev" data-toggle="${esc(d.name)}" title="${open?'Collapse':'Expand'} ${esc(d.name)}" aria-expanded="${open}" ${hid?'disabled':''}><svg viewBox="0 0 10 10"><path d="M3 1.5 6.5 5 3 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button class="name" data-toggle="${esc(d.name)}" title="${hid?'Hidden':open?'Click to collapse':'Click to expand'}" ${hid?'disabled':''}><i style="color:${colorOf[d.name]};background:${colorOf[d.name]}"></i><span>${esc(d.name)}</span></button>
+      <button class="name" data-toggle="${esc(d.name)}" data-hint="${hid?'hidden':open?'click to <b>close</b>':'click to <b>open</b>'}" ${hid?'disabled':''}><i style="color:${colorOf[d.name]};background:${colorOf[d.name]}"></i><span>${esc(d.name)}</span></button>
       <span class="n" title="${numTitle}">${num}</span>
       <button class="eye" data-eye="${esc(d.name)}" title="${hid?'Show':'Hide'} ${esc(d.name)} · Alt+click: only this domain" aria-pressed="${hid}"><svg viewBox="0 0 16 16"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path class="slash" d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
     </div>`;}).join('')+(S.hidden.size?`<button class="showall" id="showAll">Show all ${S.hidden.size} hidden</button>`:'');
   syncControls();
 }
 function toggleHidden(n){if(S.hidden.has(n))S.hidden.delete(n);else{S.hidden.add(n);if(S.focus&&byId.get(S.focus).d===n)clearFocus();}build();renderLegend();updateStatus();}
+document.getElementById('legend').addEventListener('mouseover',e=>{const b=e.target.closest('[data-hint]');if(!b||b.disabled||isPhone())return;const r=b.getBoundingClientRect();flashHold(r.left+r.width/2,r.top-2,b.dataset.hint);});
+document.getElementById('legend').addEventListener('mouseout',e=>{if(e.target.closest('[data-hint]'))flashOff();});
 document.getElementById('legend').addEventListener('click',e=>{
   const eye=e.target.closest('[data-eye]');
   if(eye){
@@ -1933,7 +2111,9 @@ document.getElementById('legend').addEventListener('click',e=>{
   if(e.shiftKey){toggleHidden(t.dataset.toggle);return;}
   const nm=t.dataset.toggle;
   // on a phone, opening a domain from the list behaves like tapping its hexagon: fit it and show its nuggets
-  if(isPhone()&&!S.expanded.has(nm)) openDomain(nm); else toggleDomain(nm);
+  const opening=!S.expanded.has(nm);
+  if(isPhone()&&opening) openDomain(nm); else toggleDomain(nm);
+  flashOff();
 });
 function unpin(ids){for(const id of ids){S.pinned.delete(id);const v=vNodes.find(x=>x.id===id);if(v&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}}sim.alpha(.2).restart();syncPins();draw();}
 function syncPins(){const b=document.getElementById('unpinAll');b.hidden=S.pinned.size===0;b.textContent=`Release ${S.pinned.size} pinned nugget${S.pinned.size===1?'':'s'}`;}
@@ -2041,7 +2221,11 @@ viewsMenu.innerHTML=`<span class="lbl">Whole community</span>
   <hr><span class="lbl">Domain home · problems ↔ solutions</span>`+
   DOMAINS.map(d=>`<button role="menuitem" data-view="dom:${esc(d.name)}" style="--c:${colorOf[d.name]}"><i></i><span>${esc(d.name)}</span><small>${d.count}</small></button>`).join('');
 let viewsTimer=null;
-function openViews(){clearTimeout(viewsTimer);viewsMenu.hidden=false;viewsBtn.setAttribute('aria-expanded','true');}
+function openViews(){clearTimeout(viewsTimer);viewsMenu.hidden=false;viewsBtn.setAttribute('aria-expanded','true');
+  if(isPhone()){ // pin the menu under the button row and keep every line reachable on screen
+    const r=document.querySelector('.roles').getBoundingClientRect();
+    viewsMenu.style.top=(r.bottom+8)+'px';viewsMenu.style.maxHeight=(H-r.bottom-8-16)+'px';}
+  else{viewsMenu.style.top='';viewsMenu.style.maxHeight='';}}
 function closeViews(){clearTimeout(viewsTimer);viewsMenu.hidden=true;viewsBtn.setAttribute('aria-expanded','false');}
 viewsWrap.addEventListener('mouseenter',()=>{clearTimeout(viewsTimer);viewsTimer=setTimeout(openViews,120);});
 viewsWrap.addEventListener('mouseleave',()=>{clearTimeout(viewsTimer);viewsTimer=setTimeout(closeViews,220);});
@@ -2162,6 +2346,6 @@ function goHome(){S.hidden.clear();S.typeFilter='both';document.querySelectorAll
   S.role='onderzoeker';document.querySelectorAll('.roles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role==='onderzoeker'));document.getElementById('rolehint').textContent=ROLEHINT.onderzoeker;
   S.scope='all';syncScopeUI();setLabels('hubs');applyView('overview');}
 document.getElementById('homeBtn').onclick=goHome;
-goHome();
+goHome();startBreathing();
 if(!COACH.off) setTimeout(()=>{if(COACH.step===0)showCoach(0,{node:coachPickDomain()});},1300);
 </script>

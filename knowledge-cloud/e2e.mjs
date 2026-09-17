@@ -32,12 +32,54 @@ await wait(page, 1800);
 await wait(page, 1500);
 check('boots on the collapsed community overview', await page.evaluate(() => !S.focus && S.expanded.size === 0 && S.role === 'onderzoeker'));
 check('cross-cutting sits in the centre', await page.evaluate(() => { const a = domainAnchor.get('Cross-cutting'); return Math.abs(a.x - W / 2) < 1 && Math.abs(a.y - H / 2) < 1; }));
+check('Views, the mode switch and the help button share one centre line', await page.evaluate(() => { const mid = el => { const r = document.querySelector(el).getBoundingClientRect(); return r.top + r.height / 2; }; const a = mid('.roles .modes'), b = mid('#viewsBtn'), c = mid('#helpBtn'); return Math.abs(a - b) <= 1.5 && Math.abs(a - c) <= 1.5; }));
+{ const hx = await page.evaluate(() => { const v = vNodes.find(x => x.super && x.d === 'DataOps'); return toScreen(v.x, v.y); });
+  await page.mouse.move(hx[0], hx[1]); await wait(page, 150);
+  check('pointing at a closed domain says click to open', await page.evaluate(() => !document.getElementById('flash').hidden && /click to open/.test(document.getElementById('flash').textContent) && /53 nuggets/.test(document.getElementById('flash').textContent)));
+  await page.mouse.move(20, 500); await wait(page, 300);
+  check('the label leaves with the pointer', await page.evaluate(() => document.getElementById('flash').hidden)); }
+{ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
+  const nx = await page.evaluate(() => { for (const v of vNodes) { if (v.super || v.d !== 'DataOps') continue; const [sx, sy] = toScreen(v.x, v.y); if (pick(sx, sy) === v && sx > 60 && sx < W - 300) return [sx, sy, v.id]; } return null; });
+  await page.mouse.move(nx[0], nx[1]); await wait(page, 60);
+  const mid = await page.evaluate(() => HOV.a);
+  await wait(page, 300);
+  check('pointing at a nugget eases an amber ring in', await page.evaluate(id => S.hover === id && HOV.id === id && HOV.a === 1, nx[2]) && mid > 0 && mid < 1);
+  await page.mouse.move(30, 500); await wait(page, 400);
+  check('the ring eases out again when the pointer leaves', await page.evaluate(() => S.hover === null && HOV.a === 0 && HOV.id === null));
+  await page.click('#homeBtn'); await wait(page, 1200); }
+check('the mode switch fills in the text colour, not amber', await page.evaluate(() => { const b = document.querySelector('.roles .modes button[aria-pressed=true]'); const bg = getComputedStyle(b).backgroundColor, tx = getComputedStyle(document.body).color; return bg === tx; }));
+check('closed domains breathe on the overview', await page.evaluate(() => breathing === true && S.expanded.size === 0));
+await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 900);
+check('breathing stops once a domain opens', await page.evaluate(() => breathing === false));
+await page.evaluate(() => toggleDomain('DataOps', false)); await wait(page, 1500);
+check('and resumes when the overview is back', await page.evaluate(() => breathing === true));
+await page.click('#bgBtn'); await page.click('#bgBreathe'); await wait(page, 200);
+check('the gear switch turns breathing off', await page.evaluate(() => S.breathe === false && breathing === false && JSON.parse(localStorage.getItem('kc-bg')).breathe === false));
+await page.click('#bgBreathe'); await wait(page, 200); await page.keyboard.press('Escape'); await page.mouse.click(700, 500); await wait(page, 200);
 check('overview shows the totals', /475 nuggets · 873 relations/.test(await page.textContent('#brandmeta')));
 await page.evaluate(() => focusNode('DSDX_Disambig'));
 await wait(page, 800);
 await page.click('#homeBtn');
 await wait(page, 1500);
 check('logo returns to the overview', await page.evaluate(() => !S.focus && S.expanded.size === 0));
+await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
+{ const cap = await page.evaluate(() => { const r = captionRectsDrawn.find(r => r.d === 'DataOps'); const k = transform.k; return r ? [(r.x + r.w / 2) * k + transform.x, (r.y + r.h / 2) * k + transform.y] : null; });
+  check('an open domain draws a clickable caption', !!cap);
+  if (cap) { await page.mouse.move(cap[0], cap[1]); await wait(page, 150); }
+  check('pointing at the caption says what a click does', await page.evaluate(() => !document.getElementById('flash').hidden && /click to/.test(document.getElementById('flash').textContent)));
+  if (cap) { await page.mouse.click(cap[0], cap[1]); await wait(page, 120); }
+  check('closing folds the nuggets towards the hexagon first', await page.evaluate(() => S.folding === 'DataOps' && S.expanded.has('DataOps')));
+  await wait(page, 900);
+  check('clicking the caption collapses the domain', await page.evaluate(() => !S.expanded.has('DataOps')));
+  await wait(page, 800);
+  check('after closing the last domain the view returns to the overview', await page.evaluate(() => Math.abs(transform.k - 1) < .01 && Math.abs(transform.x) < 1 && Math.abs(transform.y) < 1));
+  await page.evaluate(() => { openDomain('DataOps', 120); }); await wait(page, 1500);
+  await page.evaluate(() => { toggleDomain('Data Quality', true); }); await wait(page, 1500);
+  await page.evaluate(() => toggleDomain('Data Quality', false)); await wait(page, 1600);
+  check('closing one of two open domains fits the one still open', await page.evaluate(() => { const list = vNodes.filter(v => !v.super); const xs = list.map(v => toScreen(v.x, v.y)[0]), ys = list.map(v => toScreen(v.x, v.y)[1]); return S.expanded.has('DataOps') && Math.min(...xs) > leftPad() - 5 && Math.max(...xs) < W - rightPad() + 5 && Math.min(...ys) > 40 && Math.max(...ys) < H; }));
+  await page.evaluate(() => toggleDomain('DataOps', false)); await wait(page, 1600);
+  await wait(page, 300);
+  check('the pointing label is gone once you have clicked', await page.evaluate(() => document.getElementById('flash').hidden)); }
 
 // 2. modes
 for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'bipartite']]) {
@@ -208,7 +250,8 @@ await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); a
 await page.keyboard.press('Escape'); await wait(page, 200);
 await page.click('#resetView'); await wait(page, 700); // clean baseline: earlier drags may have moved domains
 const dq = await page.evaluate(() => { const l = vNodes.filter(v => !v.super && v.d === 'Data Quality'); const xs = l.map(v => v.x * transform.k + transform.x), ys = l.map(v => v.y * transform.k + transform.y); return { box: [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) + 20, Math.max(...ys) + 20], ax: domainAnchor.get('Data Quality').x }; });
-await page.mouse.move(dq.box[0], dq.box[1]); await page.mouse.down(); await page.mouse.move(dq.box[2], dq.box[3], { steps: 6 }); await page.mouse.up(); await wait(page, 300);
+await page.mouse.move(dq.box[0], dq.box[1]); await page.mouse.down(); await page.mouse.move(dq.box[2], dq.box[3], { steps: 6 }); await page.mouse.up(); await wait(page, 700);
+check('the selection panel never covers the selection', await page.evaluate(() => [...S.sel].every(id => { const v = vNodes.find(x => x.id === id); return toScreen(v.x, v.y)[0] - radius(v) * transform.k >= leftPad(); })));
 const one = await page.evaluate(() => { const v = vNodes.find(x => S.sel.has(x.id)); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
 await page.mouse.move(one[0], one[1]); await page.mouse.down(); await page.mouse.move(one[0] + 100, one[1], { steps: 6 }); await page.mouse.up(); await wait(page, 500);
 check('dragging most of a domain moves its anchor', (await page.evaluate(() => domainAnchor.get('Data Quality').x)) > dq.ax + 50);
@@ -235,6 +278,32 @@ await wait(page, 200);
 check('plain wheel pans', (await page.evaluate(() => transform.y)) !== undefined && (await page.evaluate(() => transform.x)) === tx0);
 
 // 10. panels, help, theme
+{ const op = async sel => page.evaluate(sel => getComputedStyle(document.querySelector(sel)).opacity, sel);
+  check('the control tab shows the sidebar symbol filled while the panel is open', await page.evaluate(() => getComputedStyle(document.querySelector('#tabRight .pane')).opacity !== '0'));
+  await page.hover('#tabRight'); await wait(page, 300);
+  check('pointing at the control tab slides out its word', (await op('#tabRight .lbl')) === '1' && /Controls/.test(await page.textContent('#tabRight .lbl')));
+  await page.mouse.move(700, 450); await wait(page, 300);
+  check('the word hides again while the panel is open', (await op('#tabRight .lbl')) === '0'); }
+{ await page.evaluate(() => focusNode('DSDX_VocabEditor')); await wait(page, 800);
+  await page.evaluate(() => { document.getElementById('drawerScroll').scrollTop = 400; }); await wait(page, 600);
+  check('scrolling the reading panel draws a hairline and lifts the title into the button row', await page.evaluate(() => drawer.classList.contains('scrolled') && drawer.classList.contains('titled') && parseFloat(getComputedStyle(document.getElementById('navTitle')).opacity) > .9 && document.querySelector('#navTitle .t').textContent === 'Vocabulary Editor'));
+  await page.evaluate(() => { document.getElementById('drawerScroll').scrollTop = 0; }); await wait(page, 250);
+  check('back at the top the row is plain again', await page.evaluate(() => !drawer.classList.contains('scrolled') && !drawer.classList.contains('titled'))); }
+{ await page.click('#homeBtn'); await wait(page, 1200); await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
+  const two = await page.evaluate(() => { const out = []; for (const v of vNodes) { if (v.super || v.d !== 'DataOps') continue; const [sx, sy] = toScreen(v.x, v.y); if (pick(sx, sy) === v && sx > 460 && sx < W - 300 && sy > 120 && sy < H - 120) out.push([sx, sy, v.id]); if (out.length === 2) break; } return out; });
+  await page.mouse.click(two[0][0], two[0][1]); await wait(page, 700);
+  const p2 = await page.evaluate(id => { const v = vNodes.find(x => x.id === id); return toScreen(v.x, v.y); }, two[1][2]);
+  await page.mouse.click(p2[0], p2[1]); await wait(page, 700);
+  check('clicking one nugget and then another leaves neither pinned', await page.evaluate(ids => S.focus === ids[1] && !S.pinned.has(ids[0]) && !S.pinned.has(ids[1]) && vNodes.find(v => v.id === ids[0]).fx == null, [two[0][2], two[1][2]]));
+  await page.keyboard.press('Escape'); await wait(page, 300); }
+{ await page.evaluate(() => focusNode('DSDX_Disambig')); await wait(page, 700);
+  const g = await page.locator('#drawerGrip').boundingBox();
+  check('the reading panel opens at its new standard width', await page.evaluate(() => Math.round(drawer.getBoundingClientRect().width) === 420));
+  await page.mouse.move(g.x + 5, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(g.x + 125, g.y + g.height / 2, { steps: 6 }); await page.mouse.up(); await wait(page, 700);
+  check('dragging the grip widens the panel and the cloud keeps clear of it', await page.evaluate(() => Math.round(drawer.getBoundingClientRect().width) === 540 && leftPad() === 580 && localStorage.getItem('kc-drawer-w') === '540'));
+  await page.dblclick('#drawerGrip'); await wait(page, 700);
+  check('double-click on the grip resets the width', await page.evaluate(() => Math.round(drawer.getBoundingClientRect().width) === 420));
+}
 await page.evaluate(() => focusNode('DSDX_Disambig')); await wait(page, 500);
 await page.keyboard.press('['); await wait(page, 400);
 check('[ folds the detail panel', await page.evaluate(() => document.body.classList.contains('leftHidden')));
@@ -244,6 +313,7 @@ check('opening a nugget unfolds the detail panel', await page.evaluate(() => !do
 await page.keyboard.press(']'); await wait(page, 500);
 const kBefore = await page.evaluate(() => transform.k);
 check('] hides control panel', await page.evaluate(() => document.body.classList.contains('rightHidden')));
+check('with the controls away the tab keeps its word out', await page.evaluate(() => getComputedStyle(document.querySelector('#tabRight .lbl')).opacity === '1' && getComputedStyle(document.querySelector('#tabRight .pane')).opacity === '0'));
 await wait(page, 900);
 check('folding a panel refits the cloud', (await page.evaluate(() => transform.k)) !== kBefore);
 await page.keyboard.press(']'); await wait(page, 500);
@@ -274,7 +344,7 @@ check('help credits both makers', /Wouter Nordsiek/.test(await page.textContent(
 await page.click('.helptabs [data-tab=advanced]'); await wait(page, 200);
 check('help Advanced tab shows the advanced pane', (await page.getAttribute('.helppane[data-pane=advanced]', 'hidden')) === null && (await page.getAttribute('.helppane[data-pane=basic]', 'hidden')) !== null);
 await page.click('.helptabs [data-tab=releases]'); await wait(page, 200);
-check('help Releases tab lists the newest release first', await page.evaluate(() => { const p = document.querySelector('.helppane[data-pane=releases]'); const h = [...p.querySelectorAll('h3')].map(x => x.textContent); return p.hidden === false && h.length >= 4 && /^0\.\d/.test(h[0]) && parseFloat(h[0]) > parseFloat(h[1]); }));
+check('help Releases tab lists the newest release first', await page.evaluate(() => { const p = document.querySelector('.helppane[data-pane=releases]'); const h = [...p.querySelectorAll('h3')].map(x => x.textContent); const open = [...p.querySelectorAll(':scope > section h3')].length, pill = document.querySelector('.helptabs .pill b').textContent; return p.hidden === false && h.length >= 4 && /^0\.\d/.test(h[0]) && parseFloat(h[0]) > parseFloat(h[1]) && open === 2 && h[0].startsWith(pill); }));
 await page.click('.helptabs [data-tab=basic]');
 await page.keyboard.press('Escape'); await wait(page, 200);
 check('help closes with Esc', (await page.getAttribute('#help', 'hidden')) !== null);
@@ -353,7 +423,12 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   // pick a nugget that is really tappable: on the canvas, inside the free band, and hit-testable at its screen position
   const nx = await m.evaluate(() => { for (const v of vNodes) { if (v.super || v.d !== 'Data Governance') continue; const sx = v.x * transform.k + transform.x, sy = v.y * transform.k + transform.y; if (sy < 170 || sy > innerHeight * 0.5 || sx < 30 || sx > innerWidth - 30) continue; if (document.elementFromPoint(sx, sy) !== canvas) continue; if (pick(sx, sy) === v) return [sx, sy]; } return null; });
   check('phone: a tappable nugget exists in the free band', !!nx);
-  if (nx) { await m.touchscreen.tap(nx[0], nx[1]); await wait(m, 1200); }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const pt = await m.evaluate(() => { for (const v of vNodes) { if (v.super || v.d !== 'Data Governance') continue; const [sx, sy] = toScreen(v.x, v.y); if (sy < 170 || sy > innerHeight * 0.5 || sx < 30 || sx > innerWidth - 30) continue; if (document.elementFromPoint(sx, sy) !== canvas) continue; if (pick(sx, sy) === v) return [sx, sy]; } return null; });
+    if (!pt) break;
+    await m.touchscreen.tap(pt[0], pt[1]); await wait(m, 1000);
+    if (await m.evaluate(() => !!S.focus && drawer.classList.contains('open'))) break;
+  }
   check('phone: tap on a nugget opens the detail sheet', await m.evaluate(() => !!S.focus && drawer.classList.contains('open')));
   check('phone: detail sheet takes at most 60% of the height', await m.evaluate(() => drawer.getBoundingClientRect().height <= innerHeight * 0.6 + 2));
   check('phone: zoom bar sits above the sheet', await m.evaluate(() => document.querySelector('.zoombar').getBoundingClientRect().bottom <= drawer.getBoundingClientRect().top + 2));
@@ -361,6 +436,8 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   check('phone: opening the controls folds the detail sheet', await m.evaluate(() => document.body.classList.contains('sheetOpen') && document.body.classList.contains('leftHidden')));
   await m.tap('#menuBtn'); await wait(m, 400);
   await m.evaluate(() => { if (PAN.left) togglePanel('left'); }); await wait(m, 500); // start from an open panel
+  check('phone: the close cross sits level with the peek bar', await m.evaluate(() => { const c = document.getElementById('drawerClose').getBoundingClientRect(), b = document.getElementById('peekBar').getBoundingClientRect(); return Math.abs((c.top + c.height / 2) - (b.top + b.height / 2)) <= 3; }));
+  check('phone: the title scrolls away with the text, only the button row stays', await m.evaluate(() => { const sc = document.getElementById('drawerScroll'); if (sc.scrollHeight <= sc.clientHeight + 20) return true; const before = document.getElementById('dTitle').getBoundingClientRect().top; sc.scrollTop = 200; const after = document.getElementById('dTitle').getBoundingClientRect().top; const nav = document.querySelector('.drawer .navbar').getBoundingClientRect().top; sc.scrollTop = 0; return after < before - 100 && Math.abs(nav - document.querySelector('.drawer .navbar').getBoundingClientRect().top) < 1; }));
   check('phone: the peek bar names what you are reading', await m.evaluate(() => document.getElementById('peekTitle').textContent === byId.get(S.focus).n));
   await m.tap('#peekBar'); await wait(m, 600);
   check('phone: the peek bar folds the panel away', await m.evaluate(() => document.body.classList.contains('leftHidden') && document.getElementById('peekBar').getAttribute('aria-expanded') === 'false'));

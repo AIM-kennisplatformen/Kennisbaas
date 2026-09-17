@@ -39,6 +39,7 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [x] Stille hints bij een eerste bezoek, met tour-knop in de Help (10 september)
 - [x] Telefoon bruikbaar gemaakt: zoekknop, domein als lijst, staande ring, rustiger labels (10 september)
 - [x] Fine-tuning-schuiven achter een dichte uitklap in het bedieningspaneel
+- [x] Release 0.6 (17 september): hover-ring, klikbare domeincaptions met in- en uitvouwen, breder en resizable leespaneel dat vanaf de titel scrolt, sidebar-tabs met label, stille nodes met ademende domeinen, modeschakelaar in tekstkleur, Releases-tab in de Help
 - [x] Telefoonbediening herzien: hamburger rechtsboven, vel met greep en titel, Cloud/Nearby op de rand, kop krimpt, trail weg (11 september)
 - [x] Drie aanraakbugs: pop-overs en het Views-menu sloten niet bij een tik ernaast, labels liepen van het scherm
 
@@ -215,6 +216,7 @@ Vragen die eerst beantwoord moeten worden staan in het gesprek van 17 september.
 
 ## Kleine dingen (los oppakken)
 
+- [ ] Knop in het spoor: "Show visited" licht alle nuggets op die je deze sessie hebt bekeken (het spoor houdt er 100 bij), als selectie, zodat je aan het eind ziet waar je bent geweest en dat kunt exporteren (stap 12). Vastgezette nuggets zijn al zichtbaar aan hun stippelring en de knop "Release pins"; een teller erbij is genoeg. Idee van Wouter, 17 september
 - [ ] Minimap rechtsonder, zoals in Miro; nu alleen Fit en Recenter voor orientatie
 - [ ] Opdrachtbalk met Cmd+K: naar een nugget, domein, modus of layout springen zonder muis (hoort ook bij stap 7)
 - [ ] Zoeken binnen een selectie, en filteren op relatiesoort
