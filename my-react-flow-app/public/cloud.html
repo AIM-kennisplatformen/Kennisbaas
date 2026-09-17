@@ -791,7 +791,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>0.5 · 11 September 2026 · a phone you can hold</h3>
       <ul>
-        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain name shows a small "click to open" or "click to close"; the click answers with what happened. Closing folds the nuggets back into the hexagon. The Views button sits level with the mode switch. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
+        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain name shows a small "click to open" or "click to close". Closing folds the nuggets back into the hexagon, the mirror of opening. The Views button sits level with the mode switch. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
         <li>Hamburger top right opens the controls; the round arrow buttons are gone.</li>
         <li>The bar at the bottom names what you are reading. Tap or swipe it to fold the panel away and give the graph the whole screen.</li>
         <li>Cloud / Nearby switch on the right edge, so the reading panel keeps its room.</li>
@@ -1433,7 +1433,6 @@ function flash(x,y,html){const f=document.getElementById('flash');f.innerHTML=ht
   f.style.left=Math.max(60,Math.min(x,W-60))+'px';f.style.top=Math.max(30,y-10)+'px';
   requestAnimationFrame(()=>f.classList.add('on'));clearTimeout(flashTimer);
   flashTimer=setTimeout(()=>{f.classList.remove('on');setTimeout(()=>{f.hidden=true;},200);},1400);}
-function flashDomain(name,x,y,opened){const d=DOMAINS.find(d=>d.name===name);flash(x,y,opened?`<b>open</b> · ${d?d.count:''} nuggets`:'<b>closed</b>');}
 function flashHold(x,y,html){const f=document.getElementById('flash');clearTimeout(flashTimer);f.innerHTML=html;f.hidden=false;f.style.left=Math.max(60,Math.min(x,W-60))+'px';f.style.top=Math.max(30,y-10)+'px';f.classList.add('on');}
 function flashOff(){const f=document.getElementById('flash');clearTimeout(flashTimer);f.classList.remove('on');flashTimer=setTimeout(()=>{f.hidden=true;},180);}
 // the big caption of an open domain is a control: clicking it collapses that domain again
@@ -1727,14 +1726,14 @@ canvas.addEventListener('touchend',e=>{
   const moved=Math.hypot(t.clientX-tapStart.x,t.clientY-tapStart.y), dt=Date.now()-tapStart.t; tapStart=null;
   if(moved>10||dt>500) return;
   const v=pick(t.clientX,t.clientY);
-  if(!v){const cap=captionAt(t.clientX,t.clientY);if(cap){e.preventDefault();toggleDomain(cap,false);flashDomain(cap,t.clientX,t.clientY,false);}return;}
+  if(!v){const cap=captionAt(t.clientX,t.clientY);if(cap){e.preventDefault();toggleDomain(cap,false);}return;}
   e.preventDefault(); if(S.sel.size){S.sel.clear();selectionChanged();}
   if(v.super){openDomain(v.d);return;}
   focusNode(v.id);
 },{passive:false});
 canvas.addEventListener('click',e=>{
   const v=pick(e.clientX,e.clientY);
-  if(!v){const cap=captionAt(e.clientX,e.clientY);if(cap){toggleDomain(cap,false);flashDomain(cap,e.clientX,e.clientY,false);}return;}
+  if(!v){const cap=captionAt(e.clientX,e.clientY);if(cap){toggleDomain(cap,false);flashOff();}return;}
   if(e.shiftKey&&!v.super){if(S.sel.has(v.id))S.sel.delete(v.id);else S.sel.add(v.id);selectionChanged();draw();return;}
   if(S.sel.size){S.sel.clear();selectionChanged();}
   if(v.super){openDomain(v.d,120);return;}
@@ -1993,7 +1992,7 @@ document.getElementById('legend').addEventListener('click',e=>{
   // on a phone, opening a domain from the list behaves like tapping its hexagon: fit it and show its nuggets
   const opening=!S.expanded.has(nm);
   if(isPhone()&&opening) openDomain(nm); else toggleDomain(nm);
-  const rr=t.getBoundingClientRect();flashDomain(nm,rr.left+rr.width/2,rr.top,opening);
+  flashOff();
 });
 function unpin(ids){for(const id of ids){S.pinned.delete(id);const v=vNodes.find(x=>x.id===id);if(v&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}}sim.alpha(.2).restart();syncPins();draw();}
 function syncPins(){const b=document.getElementById('unpinAll');b.hidden=S.pinned.size===0;b.textContent=`Release ${S.pinned.size} pinned nugget${S.pinned.size===1?'':'s'}`;}

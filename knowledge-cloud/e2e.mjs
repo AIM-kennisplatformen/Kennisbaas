@@ -48,9 +48,8 @@ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
   check('closing folds the nuggets towards the hexagon first', await page.evaluate(() => S.folding === 'DataOps' && S.expanded.has('DataOps')));
   await wait(page, 900);
   check('clicking the caption collapses the domain', await page.evaluate(() => !S.expanded.has('DataOps')));
-  check('the click answers with a small closed label', await page.evaluate(() => !document.getElementById('flash').hidden && /closed/.test(document.getElementById('flash').textContent)));
-  await wait(page, 1800);
-  check('the label is gone again after a moment', await page.evaluate(() => document.getElementById('flash').hidden)); }
+  await wait(page, 300);
+  check('the pointing label is gone once you have clicked', await page.evaluate(() => document.getElementById('flash').hidden)); }
 
 // 2. modes
 for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'bipartite']]) {
