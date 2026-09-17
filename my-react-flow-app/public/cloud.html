@@ -106,6 +106,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 @media (prefers-reduced-motion:reduce){.viewsmenu,.viewsbtn .chev,.viewsmenu button,.viewsmenu button i,#fullBtn .c,.zoombar .gear,.legend .eye .slash,.trail .scrollbtn svg,.zoombar #toolSelect svg,.zoombar #toolHand svg{transition:none}}
 .roles .helpbtn{margin-left:2px;width:30px;height:30px;padding:0;border-radius:50%;border-width:2px;font-family:var(--font-display);font-weight:800;font-size:14px;display:grid;place-items:center;line-height:1}
 .roles button.findbtn{display:none}
+.roles .homebtn{display:inline-flex;align-items:center;justify-content:center;margin-left:0}
+.roles .homebtn svg{width:15px;height:15px}
 .findbtn svg{width:15px;height:15px}
 
 /* controls */
@@ -507,7 +509,8 @@ body.rightHidden .edgetab.right{right:0}
   .roles .modes{padding:2px 2px 2px 8px}
   .roles .modelbl{display:none}
   .roles .modes button{padding:4px 9px;font-size:11.5px}
-  .viewsbtn{padding:4px 9px;font-size:11.5px}
+  .viewsbtn{padding:5px 9px;font-size:11.5px}
+  .viewsbtn .txt{display:none}   /* on a phone Views is its icon; the home button takes the room */
   .viewsmenu{position:fixed;left:12px;right:12px;top:auto;width:auto;max-height:60vh;overflow-y:auto;z-index:12}
   .views{position:static}
   .roles .helpbtn{width:30px;height:30px}
@@ -582,6 +585,7 @@ body.rightHidden .edgetab.right{right:0}
       <button data-role="gids" aria-pressed="false" title="Follow one thread outward from the focus">Follow</button>
     </div>
     <span class="vsep"></span>
+    <button class="helpbtn homebtn" id="homeIcon" title="Back to the overview of the whole community (same as the DEMAND logo)" aria-label="Home: back to the overview"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 8.6 9 3l6.5 5.6M4.3 7.6V15h3.4v-4h2.6v4h3.4V7.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="views" id="views">
       <button class="viewsbtn" id="viewsBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="viewsMenu" title="Start views: the whole community or one domain"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg><span class="txt">Views</span><i class="chev"></i></button>
       <div class="viewsmenu" id="viewsMenu" role="menu" hidden></div>
@@ -724,7 +728,7 @@ body.rightHidden .edgetab.right{right:0}
     </section>
     <section>
       <h3>2 · Start</h3>
-      <p>The page opens on the community overview with every domain collapsed. The DEMAND logo brings you back there and clears filters and search.</p>
+      <p>The page opens on the community overview with every domain collapsed. The house next to Views, and the DEMAND logo, bring you back there and clear filters and search.</p>
       <p class="tourline"><button class="tourbtn" id="tourBtn" type="button">Take the 1-minute tour</button> <span>Three short hints, each next to the thing it talks about, marked with a dotted amber ring. They appear once on a first visit. This button returns to the overview and plays them again.</span></p>
       <dl>
         <dt>Mode switch</dt><dd>Three positions, one always active. <b>Find</b>: everything collapsed, search first, a result opens with only its relations. <b>Browse</b>: every domain open, problems inside and solutions outside, fitted on screen. <b>Follow</b>: distance rings around the focus to trace one thread. Hover a mode for details.</dd>
@@ -826,6 +830,7 @@ body.rightHidden .edgetab.right{right:0}
         <li>The trail no longer shows a scrollbar under its chips; the round arrow buttons do the scrolling.</li>
         <li>The compact line in the reading panel's button row now names the domain as well as the title once the heading has scrolled away.</li>
         <li>While you drag the grip, the Details tab stays glued to the panel edge instead of catching up afterwards.</li>
+        <li>A house next to Views takes you back to the overview, the same as the DEMAND logo, for everyone who did not know the logo is a button.</li>
         <li>The reading panel now opens with what it is, domain, type, title and chips, and puts the button row underneath; that row sticks to the top while you read, and carries the title once the heading has scrolled away.</li>
       </ul>
     </section>
@@ -2359,7 +2364,7 @@ resize(); renderLegend(); build(); updateZoomPct(); initBg(); syncPanels(); setL
 function goHome(){S.hidden.clear();S.typeFilter='both';document.querySelectorAll('#typeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.type==='both'));q.value='';S.query='';S.matches=new Set();lastHits=[];hideResults();
   S.role='onderzoeker';document.querySelectorAll('.roles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role==='onderzoeker'));document.getElementById('rolehint').textContent=ROLEHINT.onderzoeker;
   S.scope='all';syncScopeUI();setLabels('hubs');applyView('overview');}
-document.getElementById('homeBtn').onclick=goHome;
+document.getElementById('homeBtn').onclick=goHome;document.getElementById('homeIcon').onclick=goHome;
 goHome();startBreathing();
 if(!COACH.off) setTimeout(()=>{if(COACH.step===0)showCoach(0,{node:coachPickDomain()});},1300);
 </script>
