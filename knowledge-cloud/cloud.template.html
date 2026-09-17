@@ -791,7 +791,7 @@ body.rightHidden .edgetab.right svg{transform:rotate(180deg)}
     <section>
       <h3>0.5 · 11 September 2026 · a phone you can hold</h3>
       <ul>
-        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain name shows a small "click to open" or "click to close". Closing folds the nuggets back into the hexagon, the mirror of opening. The Views button sits level with the mode switch. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
+        <li>Click the big caption of an open domain to collapse it again. The Domains list says what a click does. The internal id no longer takes up the top line of the reading panel; hover the title for it. Pointing at a domain, its hexagon or its name, shows a small "click to open" or "click to close". Closing folds the nuggets back into the hexagon, the mirror of opening. The Views button sits level with the mode switch. Help gets this Releases tab. The close cross on a phone sits level with the bar.</li>
         <li>Hamburger top right opens the controls; the round arrow buttons are gone.</li>
         <li>The bar at the bottom names what you are reading. Tap or swipe it to fold the panel away and give the graph the whole screen.</li>
         <li>Cloud / Nearby switch on the right edge, so the reading panel keeps its room.</li>
@@ -1661,14 +1661,17 @@ canvas.addEventListener('mousemove',e=>{
   const v=pick(e.clientX,e.clientY);
   const id=v?v.id:null;
   if(id!==S.hover){S.hover=id;draw();}
-  const cap=v?null:captionAt(e.clientX,e.clientY);
+  // a domain, open or closed, answers with the one small label; nuggets keep the fuller tip
+  const cap=v?(v.super?v.d:null):captionAt(e.clientX,e.clientY);
   canvas.classList.toggle('pointer',!!v||!!cap);
-  if(!v&&cap){tip.style.display='none';if(S.hoverCap!==cap){S.hoverCap=cap;flashHold(e.clientX,e.clientY-14,'click to <b>close</b>');}}
-  else if(S.hoverCap){S.hoverCap=null;flashOff();}
-  if(false){}
-  else if(v){tip.style.display='block';tip.style.left=Math.min(e.clientX,W-300)+'px';tip.style.top=Math.min(e.clientY,H-70)+'px';
-    tip.innerHTML=v.super?`<div>${esc(v.n)}</div><div class="m">${v.count} nuggets · click to expand${(()=>{if(!S.focus)return '';let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;return n?`<br>${n} relation${n===1?'':'s'} with ${esc(trunc(byId.get(S.focus).n,40))}`:'';})()}</div>`
-      :`<div>${esc(v.ref.n)}</div><div class="m">${v.ref.t==='p'?'PROBLEM':'SOLUTION'} · ${degree.get(v.id)} relations${S.pinned.has(v.id)?' · pinned, double-click to release':''}</div>`;
+  if(cap){tip.style.display='none';
+    if(S.hoverCap!==cap){S.hoverCap=cap;
+      let extra='';if(v&&v.super){extra=` · ${v.count} nuggets`;if(S.focus){let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;if(n)extra+=` · ${n} with focus`;}}
+      flashHold(e.clientX,e.clientY-14,(S.expanded.has(cap)?'click to <b>close</b>':'click to <b>open</b>')+extra);}
+    return;}
+  if(S.hoverCap){S.hoverCap=null;flashOff();}
+  if(v){tip.style.display='block';tip.style.left=Math.min(e.clientX,W-300)+'px';tip.style.top=Math.min(e.clientY,H-70)+'px';
+    tip.innerHTML=`<div>${esc(v.ref.n)}</div><div class="m">${v.ref.t==='p'?'PROBLEM':'SOLUTION'} · ${degree.get(v.id)} relations${S.pinned.has(v.id)?' · pinned, double-click to release':''}</div>`;
   }else tip.style.display='none';
 });
 canvas.addEventListener('mouseleave',()=>{tip.style.display='none';S.hover=null;draw();});
