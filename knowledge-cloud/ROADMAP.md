@@ -227,6 +227,13 @@ De telefoonversie is bruikbaar sinds 11 september, maar nog niet af. De richting
 - [ ] Testen met echte wikiteksten van meer dan een scherm lang
 Vragen die eerst beantwoord moeten worden staan in het gesprek van 17 september.
 
+### 17. Verhalende rondleiding: een vraag als pad door de wolk  `[ ]`
+Kies een vraag ("hoe krijg ik datakwaliteit op orde?") en de cloud loopt stap voor stap een pad af: per stap opent één nugget, met één zin die zegt waarom deze hier hoort, en de lezer kan op elk punt stoppen, afslaan of verder. Geen game engine, wel het gevoel van een tocht.
+- Bouwstenen die er al zijn: de Follow-modus (één draad naar buiten), het spoor (terug en vooruit), het pad tussen twee nuggets (stap 9) en de Ask-modus (stap 8) die het pad en de zinnen kan kiezen.
+- Eerst zonder LLM: een handvol vaste rondleidingen per domein, met de hand geschreven (nuggets en zinnen in een klein JSON), zodat we het gevoel kunnen testen voordat stap 8 er is.
+- Past bij persona "gids"; de opdrachtgever wil dat de betekenis van nuggets te ervaren is en niet alleen te lezen.
+- Bewust geparkeerd als alternatief: 3D of een spelvorm; zie Parkeerplaats.
+
 ## Kleine dingen (los oppakken)
 
 - [ ] Voor Robert: `code` als veld in het seed-contract en attribuut in TypeDB, dezelfde splitsregel als in `knowledge-cloud/build.py` in `data-stijn/convert_yaml_to_seed.py`, eenmalige migratie van de live kennisbank (code uit label naar attribuut); tot die tijd toont de editor de codes nog en de cloud niet (18 september, wens opdrachtgever)
