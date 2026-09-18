@@ -827,7 +827,7 @@ body.rightHidden .edgetab.right{right:0}
         <dt>Reading panel width</dt><dd>Drag the grip on the right edge of the panel, or the Details tab itself, to make it wider or narrower; double-click the grip to go back to the standard width. A tap on the tab still folds the panel. Not in the portrait phone layout; the width is remembered in this browser.</dd>
         <dt>Ping</dt><dd>On the overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, like a dot on a radar, all domains together. It stops as soon as a domain opens. Switch it off under the gear in the zoom bar; it never runs when your system asks for reduced motion.</dd>
         <dt>Fine-tuning</dt><dd>Node spacing, node size and ring spin sit under this heading in the control panel, closed until you need them. Node spacing pulls nuggets apart, ring spin only works in the Distance layout.</dd>
-        <dt>Labels</dt><dd>Every label opens with a small mark in the domain colour: an open ring for a problem, a filled hexagon for a solution, the same as the nuggets. A label prefers a spot that covers no nugget; only where there is none does it settle over one. Point at a label and it turns see-through for a moment, so you can see and click what is behind it. Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable; with a nugget open, everything it relates to is named first. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
+        <dt>Labels</dt><dd>Every label opens with a small mark in the domain colour: an open ring for a problem, a filled hexagon for a solution, the same as the nuggets. A label prefers a spot that covers no nugget; only where there is none does it settle over one. The relations of the open nugget always get their name: when the ring is crowded the label moves further out with a thin line back to the nugget. Point at a label and it turns see-through for a moment, so you can see and click what is behind it. Off: only the focus, hover and matches. Hubs (default): the best-connected tenth of what is on screen, at least two per open domain, so the count stays readable; with a nugget open, everything it relates to is named first. All: every visible nugget gets a place; when the spot next to a nugget is taken the label moves outward and a thin dotted leader connects it to its nugget. A small neighbourhood labels everything.</dd>
         <dt>Sliders</dt><dd>Node spacing and node size nudge the layout gently instead of restarting it.</dd>
         <dt>Locked controls</dt><dd>A control that does nothing in the current state is not clickable and carries a short note saying why.</dd>
         <dt>Numbers on the domain rows</dt><dd>At rest the totals. With a focus, the relations of that nugget per domain; with a selection, the selected per domain; with a search, the matches; with the type filter, problems or solutions. Amber number over the muted total; hover it for the meaning.</dd>
@@ -864,6 +864,12 @@ body.rightHidden .edgetab.right{right:0}
 
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
+    <section>
+      <h3>0.18 · in progress</h3>
+      <ul>
+        <li>The relations of the open nugget always get their name, also in a crowded ring: the label moves further out with a thin line back to the nugget, as the All setting already did.</li>
+      </ul>
+    </section>
     <section>
       <h3>0.17 · 18 September 2026 · names without codes</h3>
       <ul>
@@ -1615,7 +1621,7 @@ function drawLabels(captionRects){
     let spot=null; for(const [x,y] of cands) if(!hitsStrict(x,y,tw,th)){spot=[x,y];break;}
     if(!spot) for(const [x,y] of cands) if(!hits(x,y,tw,th)){spot=[x,y];break;} // no clean spot: take one that grazes a nugget rather than drop the name
     let far=false;
-    if(!spot&&S.labels==='all'&&!isF){
+    if(!spot&&!isF&&(S.labels==='all'||pri>=200)){ // the relations of the open nugget always find a spot, further out with a leader line if need be, like the All setting
       outer: for(const dist of [22,40,60,84,110]){
         for(let i=0;i<12;i++){const a=i*Math.PI/6+(dist/40)*.3;const cx=v.sx+Math.cos(a)*(r+dist), cy=v.sy+Math.sin(a)*(r+dist);
           const x=Math.cos(a)>.3?cx:Math.cos(a)<-.3?cx-tw:cx-tw/2, y=cy-th/2;
