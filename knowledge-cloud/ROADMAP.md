@@ -50,6 +50,7 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [x] Release 0.14 (17 september): labels kiezen eerst een plek zonder nugget en worden doorzichtig onder de muis; About als eigen Help-tab met demand.nl en GitHub/LinkedIn-icoontjes
 - [x] Release 0.15 (17 september): focuslabel in dezelfde familie als de andere labels en vervaagt ook, probleem/oplossing-merkteken in elk label, één actiebalk naast de modusschakelaar (met vergrootglas ook op desktop), zoekicoon gecentreerd
 - [x] Release 0.16 (17 september): relatiebadge op een dicht domein als klikbaar vak in domeinkleur met aanwijslabel; labels ontwijken rail en zoombalk op de telefoon
+- [x] Release 0.17 (18 september): nuggetnamen zonder interne code (code blijft in de data, doorzoekbaar en in de hover van de titel); splitsregel in build.py
 - [x] Telefoonbediening herzien: hamburger rechtsboven, vel met greep en titel, Cloud/Nearby op de rand, kop krimpt, trail weg (11 september)
 - [x] Drie aanraakbugs: pop-overs en het Views-menu sloten niet bij een tik ernaast, labels liepen van het scherm
 
@@ -226,6 +227,7 @@ Vragen die eerst beantwoord moeten worden staan in het gesprek van 17 september.
 
 ## Kleine dingen (los oppakken)
 
+- [ ] Voor Robert: `code` als veld in het seed-contract en attribuut in TypeDB, dezelfde splitsregel als in `knowledge-cloud/build.py` in `data-stijn/convert_yaml_to_seed.py`, eenmalige migratie van de live kennisbank (code uit label naar attribuut); tot die tijd toont de editor de codes nog en de cloud niet (18 september, wens opdrachtgever)
 - [ ] Knop in het spoor: "Show visited" licht alle nuggets op die je deze sessie hebt bekeken (het spoor houdt er 100 bij), als selectie, zodat je aan het eind ziet waar je bent geweest en dat kunt exporteren (stap 12). Vastgezette nuggets zijn al zichtbaar aan hun stippelring en de knop "Release pins"; een teller erbij is genoeg. Idee van Wouter, 17 september
 - [ ] Minimap rechtsonder, zoals in Miro; nu alleen Fit en Recenter voor orientatie
 - [ ] Opdrachtbalk met Cmd+K: naar een nugget, domein, modus of layout springen zonder muis (hoort ook bij stap 7)
