@@ -4,8 +4,12 @@ import json,os
 here=os.path.dirname(os.path.abspath(__file__)); root=os.path.dirname(here)
 d=json.load(open(os.path.join(root,'knowledge-graph/demand-seed-data.json')))
 N=d['nuggets']; R=d['relationships']
-palette={'Data Semantics Description':'#b77cff','Data Governance':'#5cc8ff','AI Engineering':'#ff8a5c','DataOps':'#7ee0a5','Data Spaces':'#ffd166','Cross-cutting':'#f06cb0','Responsible Data':'#8fa7ff','Data Quality':'#5ff2e0'}
-dom=lambda n:(n.get('domain') or ['Cross-cutting'])[0] if len(n.get('domain') or [1])==1 else 'Cross-cutting'
+palette={'Data Semantics':'#b77cff','Data Governance':'#5cc8ff','AI Engineering':'#ff8a5c','DataOps':'#7ee0a5','Data Spaces':'#ffd166','Cross-cutting':'#f06cb0','Responsible Data':'#8fa7ff','Data Quality':'#5ff2e0'}
+# Display names for domains: the data keeps its own names, the viewer shows the shorter one the client prefers.
+DOMAIN_DISPLAY={'Data Semantics Description':'Data Semantics'}
+def dom(n):
+    d=(n.get('domain') or ['Cross-cutting'])[0] if len(n.get('domain') or [1])==1 else 'Cross-cutting'
+    return DOMAIN_DISPLAY.get(d,d)
 import re
 # The client's titles open with an internal code ("DSD S3y: UFO ..."). The code stays in the data and becomes its own field;
 # the viewer shows the name without it. Only a domain abbreviation followed by a P- or S-code counts, so a real title with a colon stays whole.
