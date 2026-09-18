@@ -6,7 +6,17 @@ d=json.load(open(os.path.join(root,'knowledge-graph/demand-seed-data.json')))
 N=d['nuggets']; R=d['relationships']
 palette={'Data Semantics Description':'#b77cff','Data Governance':'#5cc8ff','AI Engineering':'#ff8a5c','DataOps':'#7ee0a5','Data Spaces':'#ffd166','Cross-cutting':'#f06cb0','Responsible Data':'#8fa7ff','Data Quality':'#5ff2e0'}
 dom=lambda n:(n.get('domain') or ['Cross-cutting'])[0] if len(n.get('domain') or [1])==1 else 'Cross-cutting'
-nodes=[{'id':n['id'],'t':'p' if n['type']=='problem' else 's','n':n['title'],'d':dom(n),'desc':(n.get('description') or '').strip(),'w':(n.get('wiki_content') or '').strip()} for n in N]
+import re
+# The client's titles open with an internal code ("DSD S3y: UFO ..."). The code stays in the data and becomes its own field;
+# the viewer shows the name without it. Only a domain abbreviation followed by a P- or S-code counts, so a real title with a colon stays whole.
+CODE=re.compile(r'^(?P<code>[A-Za-z]{2,8}\s+[PS](?:-?[A-Za-z0-9]+)?)\s*:\s+(?P<name>\S.*)$')
+def split_title(t):
+    m=CODE.match(t.strip()); return (m.group('name').strip(),m.group('code')) if m else (t.strip(),'')
+def node(n):
+    name,code=split_title(n['title'])
+    return {'id':n['id'],'t':'p' if n['type']=='problem' else 's','n':name,'code':code,'full':n['title'],'d':dom(n),'desc':(n.get('description') or '').strip(),'w':(n.get('wiki_content') or '').strip()}
+nodes=[node(n) for n in N]
+print('titles with a code split off:',sum(1 for n in nodes if n['code']),'of',len(nodes))
 cnt={}
 for n in nodes: cnt[n['d']]=cnt.get(n['d'],0)+1
 domains=[{'name':k,'color':palette[k],'count':cnt[k]} for k in sorted(cnt,key=lambda k:-cnt[k])]
