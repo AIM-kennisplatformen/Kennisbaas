@@ -865,6 +865,12 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
+      <h3>0.19 · in progress</h3>
+      <ul>
+        <li>The big domain name is drawn under the nuggets instead of over them, and a soft wash in the ground colour sits under the open nugget, so the name and the lines beneath it fade and the nugget stands clear.</li>
+      </ul>
+    </section>
+    <section>
       <h3>0.18 · 18 September 2026 · every relation named</h3>
       <ul>
         <li>The relations of the open nugget get their name also in a crowded ring: the label moves a little further out, with a solid line in the domain colour back to the nugget, so the name still reads as the nugget's own.</li>
@@ -1493,6 +1499,14 @@ function draw(){
       }
     }
   }
+  // domain captions go under the nodes: they are background, a nugget and its ring always stay on top
+  const captionRects=drawDomainLabels();
+  if(hasFocus){ // a soft wash in the ground colour under the open nugget, so caption text and lines beneath it fade and the nugget stands clear
+    const f=vNodes.find(v=>v.id===S.focus);
+    if(f){const rr=radius(f)*3.4, g=ctx.createRadialGradient(f.sx,f.sy,0,f.sx,f.sy,rr), bg=curBg();
+      g.addColorStop(0,hexA(bg,.95));g.addColorStop(.55,hexA(bg,.7));g.addColorStop(1,hexA(bg,0));
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(f.sx,f.sy,rr,0,7);ctx.fill();}
+  }
   // nodes
   badgeRects=[];
   for(const v of vNodes){
@@ -1557,7 +1571,6 @@ function draw(){
     if(want) labelQueue.push({v,r,pri:want*100+deg,isF});
   }
   ctx.globalAlpha=1;
-  const captionRects=drawDomainLabels();
   if(sim.alpha()<.12||dragV) drawLabels(captionRects); else {labelQueue=[];edgeLabelQueue=[];}
   if(S.marquee&&S.marquee.moved){const m=S.marquee;ctx.fillStyle=hexA(T.accent,.10);ctx.strokeStyle=T.accent;ctx.lineWidth=1/transform.k;ctx.setLineDash([4/transform.k,3/transform.k]);ctx.fillRect(Math.min(m.x0,m.x1),Math.min(m.y0,m.y1),Math.abs(m.x1-m.x0),Math.abs(m.y1-m.y0));ctx.strokeRect(Math.min(m.x0,m.x1),Math.min(m.y0,m.y1),Math.abs(m.x1-m.x0),Math.abs(m.y1-m.y0));ctx.setLineDash([]);}
   ctx.restore();
