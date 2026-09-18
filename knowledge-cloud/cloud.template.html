@@ -758,7 +758,7 @@ body.rightHidden .edgetab.right{right:0}
       <h3>1 · What you see</h3>
       <dl>
         <dt>Domains</dt><dd>Eight colours, one per domain. A collapsed domain is a large open hexagon with its nugget count. Cross-cutting sits in the middle because it connects the others; the rest sit on a ring, ordered so that domains sharing the most relations are neighbours.</dd>
-        <dt>Nuggets</dt><dd>A filled hexagon is a solution, an open ring is a problem. Size grows with the number of relations.</dd>
+        <dt>Nuggets</dt><dd>A filled hexagon is a solution, an open ring is a problem. Size grows with the number of relations. Names are shown without their internal code (such as DSD S3y); the code stays in the data, still finds the nugget in search, and shows when you point at the title in the reading panel.</dd>
         <dt>Lines</dt><dd>Relations. In the neighbourhood view they carry an arrowhead at the target and, on hover, the kind: <em>addresses</em>, <em>is addressed by</em>, <em>is related to</em>.</dd>
         <dt>Reading panel</dt><dd>Top: the domain and the title, always in view. Under it the row with back, forward and the Cloud / Neighbourhood switch. Everything below that scrolls: connected-domain chips, the description, the wiki text and the relations.</dd>
         <dt>Rings around a nugget</dt><dd><b>Thin amber ring</b> that eases in: the nugget under your pointer. <b>Amber double ring</b> and glow: the nugget in focus. <b>Solid ring</b> in the text colour: part of your selection. <b>Dashed ring</b>: pinned after dragging. <b>Dotted amber ring</b>: the thing a hint is talking about.</dd>
@@ -864,6 +864,12 @@ body.rightHidden .edgetab.right{right:0}
 
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
+    <section>
+      <h3>0.17 · in progress</h3>
+      <ul>
+        <li>Nugget names are shown without their internal code (such as "DSD S3y:"). The code stays in the data, still finds the nugget in search, and shows when you point at the title in the reading panel. A real title with a colon in it stays whole.</li>
+      </ul>
+    </section>
     <section>
       <h3>0.16 · 17 September 2026 · a badge you can click</h3>
       <ul>
@@ -1096,7 +1102,7 @@ const DOMAINS = DATA.domains; // [{name,color,count}]
 const NODES = DATA.nodes;     // {id,t:'p'|'s',n,d,desc,w}
 const LINKS = DATA.links;     // {s,t,l}
 const byId = new Map(NODES.map(n=>[n.id,n]));
-const byTitle = new Map(NODES.map(n=>[n.n.toLowerCase(),n]));
+const byTitle = new Map(NODES.flatMap(n=>[[n.n.toLowerCase(),n],[(n.full||n.n).toLowerCase(),n]])); // a wiki link may use the clean name or the full title with its code
 const PALETTE_DARK=Object.fromEntries(DOMAINS.map(d=>[d.name,d.color]));
 function shade(hex,l,sat){ // return hex with HSL lightness l (0-1), saturation scaled
   const n=parseInt(hex.slice(1),16),r=(n>>16)/255,g=((n>>8)&255)/255,b=(n&255)/255;
@@ -2204,7 +2210,7 @@ function renderDomainSheet(name){
 function renderDrawer(n){
   const c=colorOf[n.d];
   document.getElementById('dKind').innerHTML=`<i style="color:${c};background:${c}"></i>${esc(n.d)} <span class="type" style="color:${n.t==='p'?'var(--amber)':'var(--text-2)'}">${n.t==='p'?'Problem':'Solution'}</span>`;
-  const title=document.getElementById('dTitle');title.textContent=n.n;title.title='Id in the data set: '+n.id;
+  const title=document.getElementById('dTitle');title.textContent=n.n;title.title=(n.code?'Code: '+n.code+' · ':'')+'Id in the data set: '+n.id;
   const desc=document.getElementById('dDesc'); desc.textContent=n.desc||''; desc.hidden=!n.desc;
   document.getElementById('dWiki').innerHTML=n.w?md(n.w):'<p class="empty">No wiki text for this nugget yet.</p>';
   // connected domains: own domain first, then by number of relations
@@ -2430,7 +2436,7 @@ q.addEventListener('input',()=>{
   const terms=s.split(/\s+/);
   const scored=[];
   for(const n of NODES){
-    const hay=(n.n+' '+n.id+' '+(n.desc||'')+' '+(n.w||'').slice(0,400)).toLowerCase();
+    const hay=(n.n+' '+(n.code||'')+' '+n.id+' '+(n.desc||'')+' '+(n.w||'').slice(0,400)).toLowerCase(); // the code is hidden from view but still finds the nugget
     if(terms.every(t=>hay.includes(t))){let sc=0;const tl=n.n.toLowerCase();if(tl.includes(s))sc+=10;if(tl.startsWith(s))sc+=5;sc+=Math.min(3,(degree.get(n.id)||0)/8);scored.push([sc,n]);}
   }
   scored.sort((a,b)=>b[0]-a[0]);
