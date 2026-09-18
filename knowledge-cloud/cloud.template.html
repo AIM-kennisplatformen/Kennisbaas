@@ -750,7 +750,7 @@ body.rightHidden .edgetab.right{right:0}
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
       <button role="tab" data-tab="about" aria-selected="false">About</button>
-      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.17</b></button>
+      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.18</b></button>
     </div>
 
     <div class="helppane" data-pane="basic">
@@ -865,7 +865,7 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
-      <h3>0.18 · in progress</h3>
+      <h3>0.18 · 18 September 2026 · every relation named</h3>
       <ul>
         <li>The relations of the open nugget get their name also in a crowded ring: the label moves a little further out, with a solid line in the domain colour back to the nugget, so the name still reads as the nugget's own.</li>
       </ul>
@@ -876,6 +876,8 @@ body.rightHidden .edgetab.right{right:0}
         <li>Nugget names are shown without their internal code (such as "DSD S3y:"). The code stays in the data, still finds the nugget in search, and shows when you point at the title in the reading panel. A real title with a colon in it stays whole.</li>
       </ul>
     </section>
+    <details>
+      <summary>Earlier releases · 0.1 to 0.16</summary>
     <section>
       <h3>0.16 · 17 September 2026 · a badge you can click</h3>
       <ul>
@@ -883,8 +885,6 @@ body.rightHidden .edgetab.right{right:0}
         <li>Labels keep off the Cloud/Nearby rail and the zoom bar on a phone.</li>
       </ul>
     </section>
-    <details>
-      <summary>Earlier releases · 0.1 to 0.15</summary>
     <section>
       <h3>0.15 · 17 September 2026 · one bar, one family</h3>
       <ul>
@@ -1636,7 +1636,7 @@ function drawLabels(captionRects){
       else spot=[clampX(cands[2][0]),cands[2][1]]; // no room beside it: below the node, never on top of it
     }
     if(!spot) continue;
-    const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id); if(isF) focusLabelRect={x,y,w:tw,h:th}; labelRectsDrawn.push({id:v.id,x,y,w:tw,h:th});
+    const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id); if(isF) focusLabelRect={x,y,w:tw,h:th}; labelRectsDrawn.push({id:v.id,x,y,w:tw,h:th,far});
     if(far){ // leader from the node edge to the nearest point of the label box
       const lx=Math.max(x,Math.min(v.sx,x+tw)), ly=Math.max(y,Math.min(v.sy,y+th));
       const dx=lx-v.sx, dy=ly-v.sy, d=Math.hypot(dx,dy)||1;

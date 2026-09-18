@@ -51,6 +51,7 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [x] Release 0.15 (17 september): focuslabel in dezelfde familie als de andere labels en vervaagt ook, probleem/oplossing-merkteken in elk label, één actiebalk naast de modusschakelaar (met vergrootglas ook op desktop), zoekicoon gecentreerd
 - [x] Release 0.16 (17 september): relatiebadge op een dicht domein als klikbaar vak in domeinkleur met aanwijslabel; labels ontwijken rail en zoombalk op de telefoon
 - [x] Release 0.17 (18 september): nuggetnamen zonder interne code (code blijft in de data, doorzoekbaar en in de hover van de titel); splitsregel in build.py
+- [x] Release 0.18 (18 september): relaties van de open nugget krijgen ook in een volle ring hun naam, vlakbij met een doorgetrokken lijntje in domeinkleur
 - [x] Telefoonbediening herzien: hamburger rechtsboven, vel met greep en titel, Cloud/Nearby op de rand, kop krimpt, trail weg (11 september)
 - [x] Drie aanraakbugs: pop-overs en het Views-menu sloten niet bij een tik ernaast, labels liepen van het scherm
 
