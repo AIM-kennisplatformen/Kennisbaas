@@ -38,39 +38,6 @@ The full application (TypeDB, backend, Hocuspocus, frontend) runs via Docker Com
 docker compose up --build -d typedb backend hocuspocus frontend
 ```
 
-### Deploying parallel branches with Dokploy
-
-The base `docker-compose.yml` publishes no host ports. Services communicate on
-their Compose network by service name, so TypeDB's protocol port `1729` is only
-reachable by the backend. `docker-compose.override.yml` restores the familiar
-host bindings for local development and E2E.
-
-For a second Dokploy deployment on the same server:
-
-1. Create a separate Compose application with a unique app name. The Compose
-   project gets its own default network; do not enable Dokploy's deprecated
-   **Isolated Deployment** transform.
-2. In **Domains**, route unique branch domains to these container ports:
-   - frontend → `5173`
-   - backend API → `8000`
-   - hocuspocus WebSocket → `1234`
-   - hocuspocus status → `1235`
-   - TypeDB HTTP endpoint → typedb `8000` (optional; used by TypeDB Studio)
-3. Set the deployment-specific public URLs in **Environment**:
-
-   ```dotenv
-   FRONTEND_BASE_URL=https://<branch-frontend-domain>
-   VITE_BACKEND_URL=https://<branch-api-domain>
-   VITE_HOCUSPOCUS_URL=wss://<branch-collab-domain>
-   VITE_HOCUSPOCUS_STATUS_URL=https://<branch-collab-status-domain>
-   ```
-
-Dokploy/Traefik terminates HTTP(S) and WebSocket traffic and forwards it to the
-selected internal container port; no alternate host-port assignments are
-needed. Do not publish TypeDB port `1729`. Port `8000` is TypeDB's HTTP API,
-not the Studio UI itself; exposing it permits database administration through
-the separate TypeDB Studio web/desktop client, so require access control.
-
 ### ⚠️ After changing frontend dependencies, you MUST recreate the node_modules volume
 
 The `frontend` service bind-mounts the host source into the container (`./my-react-flow-app:/app`) for hot-reload, and uses a **named volume** (`frontend-node_modules`) to hold `/app/node_modules` so container-native dependencies are isolated from the host.
