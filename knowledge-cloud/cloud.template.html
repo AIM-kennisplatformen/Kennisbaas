@@ -868,7 +868,7 @@ body.rightHidden .edgetab.right{right:0}
       <h3>0.19 · in progress</h3>
       <ul>
         <li>The domain "Data Semantics Description" is shown as "Data Semantics"; the data keeps its own name.</li>
-        <li>The big domain name is drawn under the nuggets instead of over them, and a soft wash in the ground colour sits under the open nugget, so the name and the lines beneath it fade and the nugget stands clear.</li>
+        <li>The name of an open domain now sits outside its ring, under it by default, the way the name sits under a closed hexagon; it never covers the domain's own nuggets. Where other nuggets crowd that spot it picks a quieter side, chosen once the layout is at rest so it does not jump. The open nugget and the one under your pointer are drawn on top of it, and the name steps back while one of them lies on it.</li>
       </ul>
     </section>
     <section>
@@ -1500,17 +1500,9 @@ function draw(){
       }
     }
   }
-  // domain captions go under the nodes: they are background, a nugget and its ring always stay on top
-  const captionRects=drawDomainLabels();
-  if(hasFocus){ // a soft wash in the ground colour under the open nugget, so caption text and lines beneath it fade and the nugget stands clear
-    const f=vNodes.find(v=>v.id===S.focus);
-    if(f){const rr=radius(f)*3.4, g=ctx.createRadialGradient(f.sx,f.sy,0,f.sx,f.sy,rr), bg=curBg();
-      g.addColorStop(0,hexA(bg,.95));g.addColorStop(.55,hexA(bg,.7));g.addColorStop(1,hexA(bg,0));
-      ctx.fillStyle=g;ctx.beginPath();ctx.arc(f.sx,f.sy,rr,0,7);ctx.fill();}
-  }
   // nodes
   badgeRects=[];
-  for(const v of vNodes){
+  const drawNode=(v,again)=>{ // again: drawn a second time on top of the domain caption (the open nugget and the one under the pointer)
     const r=radius(v), c=colorOf[v.d], e=emph(v), isF=v.id===S.focus, isH=v.id===S.hover;
     ctx.globalAlpha=e?1:.16;
     if(v.super){
@@ -1541,7 +1533,7 @@ function draw(){
       ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle=T.captionStroke;ctx.strokeText(v.n.toUpperCase(),v.sx,v.sy+r+5);
       ctx.fillStyle=c;ctx.fillText(v.n.toUpperCase(),v.sx,v.sy+r+5);ctx.letterSpacing='0em';
       if(S.hintOn===v.id) hintRing(v,r);
-      continue;
+      return;
     }
     if(isF||isH){ // only the two special nodes use a live shadow
       // node keeps its domain colour and shape; the focus is shown by an amber glow and ring around it
@@ -1561,7 +1553,7 @@ function draw(){
     if(S.sel.has(v.id)){const rr=(v.ref.t==='p'?r*1.25:r*1.18)+4/Math.sqrt(transform.k);ctx.strokeStyle=T.labelStrong;ctx.lineWidth=1.8/Math.sqrt(transform.k);ctx.beginPath();ctx.arc(v.sx,v.sy,rr,0,7);ctx.stroke();}
     if(S.pinned.has(v.id)){ctx.strokeStyle=T.labelStrong;ctx.lineWidth=1/transform.k;ctx.setLineDash([2/transform.k,2/transform.k]);ctx.beginPath();ctx.arc(v.sx,v.sy,r+4/transform.k,0,7);ctx.stroke();ctx.setLineDash([]);}
     if(S.hintOn===v.id) hintRing(v,(v.ref.t==='p'?r*1.25:r*1.18));
-    if(!e) continue;
+    if(!e) return;
     const deg=degree.get(v.id)||0;
     const nb=hasFocus&&neighborSet.has(v.id), zoomed=transform.k>2.2;
     // Off: focus, hover and search matches only. Hubs: also well-connected nodes. All: everything shown.
@@ -1569,8 +1561,13 @@ function draw(){
     const want=(isF||isH)?3:(hasQuery&&S.matches.has(v.id))?2:
       (labelsMode==='all'||zoomed)?(nb?2:1):
       labelsMode==='hubs'?(nb?2:(hubs().has(v.id)&&(!isPhone()||transform.k>.7))?1:0):0; // with a focus, its direct relations come first
-    if(want) labelQueue.push({v,r,pri:want*100+deg,isF});
-  }
+    if(want&&!again) labelQueue.push({v,r,pri:want*100+deg,isF});
+  };
+  for(const v of vNodes) drawNode(v);
+  ctx.globalAlpha=1;
+  // the domain caption sits over the nuggets so it stays readable; only the open nugget and the one under the pointer are drawn over it again
+  const captionRects=drawDomainLabels();
+  for(const id of [S.focus,S.hover]){const v=id&&vNodes.find(x=>x.id===id);if(v&&!v.super) drawNode(v,true);}
   ctx.globalAlpha=1;
   if(sim.alpha()<.12||dragV) drawLabels(captionRects); else {labelQueue=[];edgeLabelQueue=[];}
   if(S.marquee&&S.marquee.moved){const m=S.marquee;ctx.fillStyle=hexA(T.accent,.10);ctx.strokeStyle=T.accent;ctx.lineWidth=1/transform.k;ctx.setLineDash([4/transform.k,3/transform.k]);ctx.fillRect(Math.min(m.x0,m.x1),Math.min(m.y0,m.y1),Math.abs(m.x1-m.x0),Math.abs(m.y1-m.y0));ctx.strokeRect(Math.min(m.x0,m.x1),Math.min(m.y0,m.y1),Math.abs(m.x1-m.x0),Math.abs(m.y1-m.y0));ctx.setLineDash([]);}
@@ -1703,21 +1700,49 @@ function drawLabels(captionRects){
 let captionRectsDrawn=[]; // world-space boxes of the open-domain captions from the last draw
 let badgeRects=[]; // world-space boxes of the relation badges on closed domains from the last draw
 function badgeAt(px,py){const [x,y]=toWorld(px,py);for(const b of badgeRects) if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h) return b;return null;}
+let captionFaded=new Set(); // domains whose caption stepped back in the last draw
+const capSide=new Map(); // per open domain: the side of the ring its caption sits on, chosen once the layout is at rest, kept until a clearly quieter side appears
 function drawDomainLabels(){
   const rects=[];
-  captionRectsDrawn=rects;
+  captionRectsDrawn=rects; captionFaded=new Set();
   if(S.scope==='local') return rects;
   const groups=d3.group(vNodes.filter(v=>!v.super),v=>v.d);
+  const settled=sim.alpha()<.12||dragV;
+  const inRect=(v,r)=>v.sx>r.x&&v.sx<r.x+r.w&&v.sy>r.y&&v.sy<r.y+r.h;
   for(const [d,list] of groups){
     if(list.length<3) continue;
+    // The caption sits outside the domain's ring, like the name under a closed hexagon: it never covers the domain's own nuggets.
     const cx=d3.mean(list,v=>v.sx), cy=d3.mean(list,v=>v.sy);
+    // the ring's extent: every nugget in the rings layout, 85% of them in the free layouts so one stray nugget does not push the name far away
+    const dists=list.map(v=>Math.hypot(v.sx-cx,v.sy-cy)+radius(v)).sort((a,b)=>a-b);
+    const R=(S.layout==='rings'?dists[dists.length-1]:dists[Math.min(dists.length-1,Math.floor(dists.length*.85))])+6/transform.k;
     const dim=S.focus&&byId.get(S.focus).d!==d;
     const fs=isPhone()?Math.max(9,12/Math.sqrt(transform.k)):Math.max(12,16/Math.sqrt(transform.k));
     ctx.font=`900 ${fs}px Montserrat,"IBM Plex Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.letterSpacing='0.08em';
+    const tw=ctx.measureText(d.toUpperCase()).width, th=fs*1.6;
+    // eight sides around the ring; below is home, the others cost a little so the caption only moves for a real gain
+    const SIDES=[[Math.PI/2,0],[-Math.PI/2,.8],[0,1.2],[Math.PI,1.2],[Math.PI/4,1.6],[3*Math.PI/4,1.6],[-Math.PI/4,1.6],[-3*Math.PI/4,1.6]];
+    const rectAt=i=>{const [a]=SIDES[i], ca=Math.cos(a), sa=Math.sin(a);
+      const dist=R+Math.abs(ca)*(tw/2+8)+Math.abs(sa)*(th*.75);
+      const x=cx+ca*dist, y=cy+sa*dist; return {x:x-tw/2-6,y:y-th/2,w:tw+12,h:th,d,cx:x,cy:y};};
+    const score=(r,i)=>{let n=SIDES[i][1];
+      for(const v of vNodes){if(v.d===d)continue;if(inRect(v,r)) n+=v.super?4:1;}
+      for(const o of rects) if(r.x<o.x+o.w&&r.x+r.w>o.x&&r.y<o.y+o.h&&r.y+r.h>o.y) n+=6;
+      return n;};
+    let side=capSide.get(d);
+    if(side===undefined||settled){
+      let best=0,bs=Infinity;for(let i=0;i<SIDES.length;i++){const sc=score(rectAt(i),i);if(sc<bs){bs=sc;best=i;}}
+      if(side===undefined||bs+2<score(rectAt(side),side)) side=best; // hysteresis: only move for a clearly quieter side
+      capSide.set(d,side);
+    }
+    const rect=rectAt(side);rects.push(rect);
+    // the caption steps back when the open nugget or the nugget under the pointer lies on it, so what you point at stays in front
+    const onIt=[S.focus,S.hover].some(id=>{const v=id&&vNodes.find(x=>x.id===id);if(!v||v.super)return false;const m=radius(v)+fs*.3;return v.sx>rect.x-m&&v.sx<rect.x+rect.w+m&&v.sy>rect.y-m&&v.sy<rect.y+rect.h+m;});
+    if(onIt) captionFaded.add(d);
+    const k=onIt?.18:1;
     ctx.lineJoin='round';ctx.lineWidth=fs*.45;ctx.strokeStyle=T.captionStroke;
-    ctx.globalAlpha=dim?.35:.9;ctx.strokeText(d.toUpperCase(),cx,cy);
-    ctx.globalAlpha=dim?.3:.72;ctx.fillStyle=colorOf[d];ctx.fillText(d.toUpperCase(),cx,cy);
-    const tw=ctx.measureText(d.toUpperCase()).width;rects.push({x:cx-tw/2-6,y:cy-fs*.8,w:tw+12,h:fs*1.6,d});
+    ctx.globalAlpha=(dim?.35:.9)*k;ctx.strokeText(d.toUpperCase(),rect.cx,rect.cy);
+    ctx.globalAlpha=(dim?.3:.72)*k;ctx.fillStyle=colorOf[d];ctx.fillText(d.toUpperCase(),rect.cx,rect.cy);
     ctx.letterSpacing='0em';ctx.globalAlpha=1;
   }
   return rects;

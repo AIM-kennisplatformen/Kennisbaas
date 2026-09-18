@@ -101,7 +101,13 @@ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
     await page.mouse.move(fr.x, fr.y); await wait(page, 300);
     check('the focus label fades under the pointer too', await page.evaluate(() => LFADE.id === S.focus && LFADE.a > .9));
     await page.mouse.move(30, 500); await wait(page, 300); }
-  check('the open nugget is drawn over the domain name, not under it', await page.evaluate(() => { const f = vNodes.find(v => v.id === S.focus); const cap = captionRectsDrawn.find(r => r.d === f.d); if (!cap) return true; /* move the focus onto the caption and read the pixel at its centre: the amber ring must win over the caption colour */ const oldX = f.x, oldY = f.y; f.x = f.fx = cap.x + cap.w / 2; f.y = f.fy = cap.y + cap.h / 2; draw(); const [sx, sy] = toScreen(f.x, f.y); const rr = (f.ref.t === 'p' ? radius(f) * 1.25 : radius(f) * 1.18) * transform.k + 3; const dpr = devicePixelRatio || 1; const px = ctx.getImageData(Math.round((sx + rr) * dpr), Math.round(sy * dpr), 1, 1).data; f.x = f.fx = oldX; f.y = f.fy = oldY; f.fx = null; f.fy = null; draw(); const amberish = px[0] > 150 && px[0] > px[2] + 40; return amberish; }));
+  { // a nugget of another domain moved onto this domain's name: pointed at, it is drawn over the name and the name steps back
+    await page.evaluate(() => toggleDomain('Data Governance', true)); await wait(page, 1800);
+    const res = await page.evaluate(() => { draw(); const cap = captionRectsDrawn.find(r => r.d === 'DataOps'); const o = vNodes.find(v => !v.super && v.d === 'Data Governance' && v.ref.t === 's'); if (!cap || !o) return null; const oldX = o.x, oldY = o.y; o.x = o.fx = cap.x + cap.w / 2; o.y = o.fy = cap.y + cap.h / 2; S.hover = o.id; draw(); const faded = captionFaded.has('DataOps'); const [sx, sy] = toScreen(o.x, o.y); const dpr = devicePixelRatio || 1; const px = ctx.getImageData(Math.round(sx * dpr), Math.round(sy * dpr), 1, 1).data; S.hover = null; o.x = oldX; o.y = oldY; o.fx = null; o.fy = null; draw(); return { faded, px: [...px], back: !captionFaded.has('DataOps') }; });
+    check('a nugget under the pointer is drawn over the domain name, not under it', !!res && res.px[2] > res.px[0] + 40, JSON.stringify(res));
+    check('the domain name steps back while that nugget lies on it, and returns afterwards', !!res && res.faded && res.back);
+    check('an open domain\'s name never covers its own nuggets', await page.evaluate(() => { draw(); return captionRectsDrawn.every(r => vNodes.every(v => v.super || v.d !== r.d || !(v.sx > r.x && v.sx < r.x + r.w && v.sy > r.y && v.sy < r.y + r.h))); }));
+    await page.evaluate(() => toggleDomain('Data Governance', false)); await wait(page, 1800); }
   check('the focus label never slides under the reading panel', await page.evaluate(() => { draw(); const r = focusLabelRect; if (!r) return false; const [x0] = toScreen(r.x, r.y), [x1] = toScreen(r.x + r.w, r.y); return x0 >= leftPad() - 2 && x1 <= W - rightPad() + 2; }), await page.evaluate(() => JSON.stringify({ rect: focusLabelRect && [toScreen(focusLabelRect.x, 0)[0], toScreen(focusLabelRect.x + focusLabelRect.w, 0)[0]], pads: [leftPad(), W - rightPad()] })));
   { const lr = await page.evaluate(() => { draw(); for (const r of labelRectsDrawn) { const [x, y] = toScreen(r.x + r.w / 2, r.y + r.h / 2); if (x > leftPad() + 10 && x < W - rightPad() - 10 && y > topPad() && y < H - 60 && document.elementFromPoint(x, y) === canvas) return { id: r.id, x, y }; } return null; });
     if (lr) { await page.mouse.move(lr.x, lr.y); await wait(page, 300); }
@@ -317,11 +323,16 @@ await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); a
 await page.keyboard.press('Escape'); await wait(page, 200);
 await page.click('#resetView'); await wait(page, 700); // clean baseline: earlier drags may have moved domains
 let dq; for (let attempt = 0; attempt < 6; attempt++) { // the force layout can leave the domain partly under a panel; try a fresh box up to three times
-  dq = await page.evaluate(() => { const l = vNodes.filter(v => !v.super && v.d === 'Data Quality'); const xs = l.map(v => v.x * transform.k + transform.x), ys = l.map(v => v.y * transform.k + transform.y); return { box: [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) + 20, Math.max(...ys) + 20], ax: domainAnchor.get('Data Quality').x }; });
+  dq = await page.evaluate(() => { const l = vNodes.filter(v => !v.super && v.d === 'Data Quality'); const xs = l.map(v => v.x * transform.k + transform.x), ys = l.map(v => v.y * transform.k + transform.y);
+    const free = (x, y) => document.elementFromPoint(x, y) === canvas && !pick(x, y); // a corner on a panel or a nugget would not start a box
+    const corner = (x0, y0, dx, dy) => { for (let i = 1; i <= 6; i++) { const x = x0 + dx * i * 12, y = y0 + dy * i * 12; if (free(x, y)) return [x, y]; } return null; };
+    const a = corner(Math.min(...xs), Math.min(...ys), -1, -1), b = corner(Math.max(...xs), Math.max(...ys), 1, 1);
+    return { box: a && b ? [a[0], a[1], b[0], b[1]] : [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) + 20, Math.max(...ys) + 20], ax: domainAnchor.get('Data Quality').x, free: !!(a && b) }; });
 await page.mouse.move(dq.box[0], dq.box[1]); await page.mouse.down(); await page.mouse.move(dq.box[2], dq.box[3], { steps: 6 }); await page.mouse.up(); await wait(page, 700);
   if (await page.evaluate(() => S.sel.size) > 0) break; await page.keyboard.press('Escape'); await page.click('#resetView'); await wait(page, 700); }
 check('the selection panel never covers the selection', await page.evaluate(() => [...S.sel].every(id => { const v = vNodes.find(x => x.id === id); return toScreen(v.x, v.y)[0] - radius(v) * transform.k >= leftPad(); })));
-const one = await page.evaluate(() => { const v = vNodes.find(x => S.sel.has(x.id)); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
+check('the box around Data Quality selected something', await page.evaluate(() => S.sel.size > 0), JSON.stringify(dq));
+const one = await page.evaluate(() => { const v = vNodes.find(x => S.sel.has(x.id)) || vNodes.find(x => !x.super); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
 await page.mouse.move(one[0], one[1]); await page.mouse.down(); await page.mouse.move(one[0] + 100, one[1], { steps: 6 }); await page.mouse.up(); await wait(page, 500);
 check('dragging most of a domain moves its anchor', (await page.evaluate(() => domainAnchor.get('Data Quality').x)) > dq.ax + 50);
 await page.click('#resetView'); await wait(page, 700);
