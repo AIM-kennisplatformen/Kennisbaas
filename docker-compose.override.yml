@@ -58,11 +58,9 @@ services:
     # the self-contained baked image instead.
     volumes:
       - ./backend/app:/app/app
-    # Local/E2E only: enable the guarded test-only users-registry reset endpoint
-    # and pin the bootstrap admin credentials the E2E suite logs in with. The
-    # base (demo/Dokploy) file leaves ALLOW_TEST_RESET unset (false), so the
-    # reset endpoint is never exposed in deployments. Also route outbound email
-    # through the local MailPit SMTP sink.
+    # Local/E2E only: enable guarded test and passwordless-login endpoints,
+    # use explicit development credentials, and route outbound email through
+    # MailPit. Reusable servers use docker-compose.server.yml instead.
     environment:
       # uvicorn --reload uses `watchfiles`, whose native FS events can be missed
       # over Docker bind mounts on macOS/Windows. Force polling so restarts fire
@@ -70,6 +68,9 @@ services:
       WATCHFILES_FORCE_POLLING: "true"
       E2E_STACK_FINGERPRINT: ${E2E_STACK_FINGERPRINT:-development}
       E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}
+      ALLOWED_ORIGINS: http://localhost:5173
+      JWT_SECRET: local-dev-jwt-secret
+      HOCUSPOCUS_SERVICE_TOKEN: local-dev-hocuspocus-service-token
       ALLOW_TEST_RESET: "true"
       # Local/dev only: enable the guarded passwordless dev-login endpoints
       # (GET /auth/dev-users, POST /auth/dev-login) that back the "log in as
@@ -92,6 +93,7 @@ services:
 
   hocuspocus:
     environment:
+      HOCUSPOCUS_SERVICE_TOKEN: local-dev-hocuspocus-service-token
       E2E_STACK_FINGERPRINT: ${E2E_STACK_FINGERPRINT:-development}
       E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}
       ROOM_IDLE_MAX_WARM_DOCUMENTS: ${ROOM_IDLE_MAX_WARM_DOCUMENTS:-8}

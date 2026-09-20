@@ -8,34 +8,35 @@
 # - frontend: React Flow + Lexical app (Vite dev server)
 #
 # ─────────────────────────────────────────────────────────────────────────────
-# DEMO vs LOCAL configuration
+# DEPLOYMENT vs LOCAL configuration
 # ─────────────────────────────────────────────────────────────────────────────
-# This base file is the DEMO / DEPLOYMENT configuration (used by Dokploy). The
-# `frontend` service points at the hosted demopreview.nl services. Deployment
-# platforms read ONLY this file, so demo deploys get the remote URLs.
+# This base file remains compatible with the main demo: every deployment value
+# defaults to the existing demopreview.nl configuration. Any other environment
+# supplies its URLs, credentials, and host ports through an env file.
+#
+# `docker-compose.server.yml` is the fail-closed server overlay. It requires all
+# secrets and public URLs and binds browser-facing services to loopback for a
+# host reverse proxy such as Caddy.
 #
 # For LOCAL development and E2E tests, `docker-compose.override.yml` is merged
-# automatically by `docker compose up` (no -f flags needed) and repoints the
-# frontend at the local containerized backend/hocuspocus. Dokploy does NOT read
-# the override file, so it never affects demo deploys.
+# automatically by `docker compose up` and supplies explicit local values.
+# Deployment commands use explicit `-f` arguments so the local override is not
+# loaded accidentally.
 #
 # Usage:
-#   docker compose up -d              # Local: base + override (local URLs)
-#   docker compose up hocuspocus -d   # Start just Hocuspocus
-#   docker compose logs -f hocuspocus # View Hocuspocus logs
-#
-#   # Demo / deploy (base only, ignore the local override):
+#   docker compose up -d
 #   docker compose -f docker-compose.yml up -d
+#   docker compose --env-file .env.server \
+#     -f docker-compose.yml -f docker-compose.server.yml up -d
 #
-# `environment` is written map-style so the override merges key-by-key — it only
-# needs to set the keys it changes.
+# `environment` is map-style so overlays merge individual keys.
 
 services:
   typedb:
     image: typedb/typedb:3.11.5
     ports:
-      - "1729:1729"
-      - "1728:8000"
+      - "${HOST_BIND_ADDRESS:-127.0.0.1}:${TYPEDB_HOST_PORT:-1729}:1729"
+      - "${HOST_BIND_ADDRESS:-127.0.0.1}:${TYPEDB_HTTP_HOST_PORT:-1728}:8000"
     volumes:
       - typedb-data:/opt/typedb-server-linux-arm64/server/data
     restart: "unless-stopped"
@@ -49,17 +50,20 @@ services:
   backend:
     build: ./backend
     ports:
-      - "8000:8000"
+      - "${HOST_BIND_ADDRESS:-127.0.0.1}:${BACKEND_HOST_PORT:-8000}:8000"
     command: ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       TYPEDB_HOST: typedb
       TYPEDB_PORT: 1729
-      ALLOWED_ORIGINS: "*"
-      JWT_SECRET: dev-secret-key
-      JWT_EXPIRATION_DAYS: 7
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-*}"
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-key}
+      JWT_EXPIRATION_DAYS: ${JWT_EXPIRATION_DAYS:-7}
       # Backend → Hocuspocus HTTP control plane (room eviction on KB delete, #44).
       HOCUSPOCUS_CONTROL_URL: http://hocuspocus:1235
       HOCUSPOCUS_SERVICE_TOKEN: ${HOCUSPOCUS_SERVICE_TOKEN:-dev-hocuspocus-service-token}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@example.com}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-change-me-admin}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Bootstrap Admin}
       # Demo/Dokploy outbound mail via SMTP2GO. Supply credentials and a
       # verified sender through Dokploy's Environment tab; never commit them.
       EMAIL_BACKEND: smtp
@@ -69,7 +73,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_USE_TLS: "true"
       EMAIL_FROM: "${EMAIL_FROM:-Kennisbaas <no-reply@kennisbaas.local>}"
-      FRONTEND_BASE_URL: https://kennisbaas.demopreview.nl
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-https://kennisbaas.demopreview.nl}
     depends_on:
       typedb:
         condition: service_healthy
@@ -94,8 +98,8 @@ services:
       context: .
       dockerfile: hocuspocus-server/Dockerfile
     ports:
-      - "1234:1234"
-      - "1235:1235"
+      - "${HOST_BIND_ADDRESS:-127.0.0.1}:${HOCUSPOCUS_HOST_PORT:-1234}:1234"
+      - "${HOST_BIND_ADDRESS:-127.0.0.1}:${HOCUSPOCUS_STATUS_HOST_PORT:-1235}:1235"
     environment:
       PORT: 1234
       HEALTH_PORT: 1235
@@ -126,16 +130,15 @@ services:
   frontend:
     build: ./my-react-flow-app
     ports:
-      - "5173:5173"
-    # DEMO URLs (used by Dokploy). For local dev/tests these are overridden
-    # per-key by docker-compose.override.yml (map-style `environment` merges
-    # key-by-key, so the override only needs to set the keys it changes).
+      - "${HOST_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_HOST_PORT:-5173}:5173"
+    # Public browser endpoints. The defaults preserve the main demo; reusable
+    # deployments override them through an env file and the server overlay.
     environment:
-      VITE_APP_MODE: demo
-      VITE_HOCUSPOCUS_URL: wss://collab.kennisbaas.demopreview.nl
-      VITE_HOCUSPOCUS_STATUS_URL: https://collab-status.kennisbaas.demopreview.nl
+      VITE_APP_MODE: ${VITE_APP_MODE:-demo}
+      VITE_HOCUSPOCUS_URL: ${VITE_HOCUSPOCUS_URL:-wss://collab.kennisbaas.demopreview.nl}
+      VITE_HOCUSPOCUS_STATUS_URL: ${VITE_HOCUSPOCUS_STATUS_URL:-https://collab-status.kennisbaas.demopreview.nl}
       VITE_OFFLINE_EDIT_GRACE_MS: ${VITE_OFFLINE_EDIT_GRACE_MS:-120000}
-      VITE_BACKEND_URL: https://api.kennisbaas.demopreview.nl
+      VITE_BACKEND_URL: ${VITE_BACKEND_URL:-https://api.kennisbaas.demopreview.nl}
     command: npm run dev -- --host 0.0.0.0 --port 5173
     restart: "unless-stopped"
     depends_on:

@@ -1,0 +1,30 @@
+# Reusable server deployment overlay.
+# Use with docker-compose.yml and an explicit --env-file. This file fails
+# closed when public URLs or credentials are missing. The base file binds host
+# ports to 127.0.0.1 by default for a reverse proxy such as Caddy.
+
+services:
+  backend:
+    environment:
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:?Set ALLOWED_ORIGINS to the public frontend origin}"
+      JWT_SECRET: "${JWT_SECRET:?Set a random JWT_SECRET}"
+      HOCUSPOCUS_SERVICE_TOKEN: "${HOCUSPOCUS_SERVICE_TOKEN:?Set a shared HOCUSPOCUS_SERVICE_TOKEN}"
+      BOOTSTRAP_ADMIN_EMAIL: "${BOOTSTRAP_ADMIN_EMAIL:?Set BOOTSTRAP_ADMIN_EMAIL}"
+      BOOTSTRAP_ADMIN_PASSWORD: "${BOOTSTRAP_ADMIN_PASSWORD:?Set a strong BOOTSTRAP_ADMIN_PASSWORD}"
+      BOOTSTRAP_ADMIN_NAME: "${BOOTSTRAP_ADMIN_NAME:-Bootstrap Admin}"
+      SMTP_USERNAME: "${SMTP_USERNAME:?Set the SMTP2GO username}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:?Set the SMTP2GO password}"
+      EMAIL_FROM: "${EMAIL_FROM:?Set an SMTP2GO-verified EMAIL_FROM value}"
+      FRONTEND_BASE_URL: "${FRONTEND_BASE_URL:?Set the public frontend URL}"
+
+  hocuspocus:
+    environment:
+      NODE_ENV: production
+      HOCUSPOCUS_SERVICE_TOKEN: "${HOCUSPOCUS_SERVICE_TOKEN:?Set a shared HOCUSPOCUS_SERVICE_TOKEN}"
+
+  frontend:
+    environment:
+      VITE_APP_MODE: demo
+      VITE_HOCUSPOCUS_URL: "${VITE_HOCUSPOCUS_URL:?Set the public Hocuspocus WebSocket URL}"
+      VITE_HOCUSPOCUS_STATUS_URL: "${VITE_HOCUSPOCUS_STATUS_URL:?Set the public Hocuspocus status URL}"
+      VITE_BACKEND_URL: "${VITE_BACKEND_URL:?Set the public backend URL}"

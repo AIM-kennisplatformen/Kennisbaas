@@ -28,7 +28,7 @@ The application will start on `http://localhost:5173` (or the next available por
 - `npm run dev` - Start the development server
 - `npm run build` - Build for production
 - `npm run preview` - Preview the production build
-- `npm run lint` - Run ESLint
+- `npm run lint` - ESLint check
 
 ## Running the Full Stack with Docker Compose
 
@@ -37,6 +37,76 @@ The full application (TypeDB, backend, Hocuspocus, frontend) runs via Docker Com
 ```bash
 docker compose up --build -d typedb backend hocuspocus frontend
 ```
+
+### Reusable server deployment
+
+`docker-compose.yml` accepts public URLs, host bind addresses, and published
+ports through environment variables. Its defaults preserve the main demo and
+local development, while host ports bind to `127.0.0.1` unless
+`HOST_BIND_ADDRESS` explicitly says otherwise.
+
+For a standalone server, combine the base file with
+`docker-compose.server.yml`. The server overlay requires every public URL and
+credential, so Compose fails before starting containers when configuration is
+incomplete. Two tracked templates cover the supported deployments:
+
+- `.env.example`: values for the main Dokploy deployment at
+  `*.kennisbaas.demopreview.nl`; copy its entries into Dokploy's Environment tab.
+- `.env.test-server.example`: standalone Caddy/test-server values; copy it to
+  the ignored `.env.server` file beside the Compose files.
+
+```bash
+cp .env.test-server.example .env.server
+chmod 600 .env.server
+editor .env.server
+
+sudo docker compose \
+  --env-file .env.server \
+  -f docker-compose.yml \
+  -f docker-compose.server.yml \
+  config --quiet
+
+sudo docker compose \
+  --env-file .env.server \
+  -f docker-compose.yml \
+  -f docker-compose.server.yml \
+  up --build -d
+```
+
+The explicit `-f` arguments are required: they prevent the local/E2E
+`docker-compose.override.yml` from being loaded on the server. Caddy can proxy
+the loopback listeners selected by `FRONTEND_HOST_PORT`, `BACKEND_HOST_PORT`,
+`HOCUSPOCUS_HOST_PORT`, and `HOCUSPOCUS_STATUS_HOST_PORT`. TypeDB also binds to
+loopback on `TYPEDB_HOST_PORT` and `TYPEDB_HTTP_HOST_PORT`; never expose either
+port publicly.
+
+The standalone template uses three public names. Caddy terminates TLS, proxies
+the frontend and API, and serves both collaboration transports from one host by
+routing `/startup-status/*` to the Hocuspocus status port:
+
+```caddy
+app.test.example.nl {
+    reverse_proxy 127.0.0.1:5173
+}
+
+api.test.example.nl {
+    reverse_proxy 127.0.0.1:8000
+}
+
+collab.test.example.nl {
+    @status path /startup-status/*
+    handle @status {
+        reverse_proxy 127.0.0.1:1235
+    }
+    handle {
+        reverse_proxy 127.0.0.1:1234
+    }
+}
+```
+
+Set `VITE_HOCUSPOCUS_URL=wss://collab.test.example.nl` and
+`VITE_HOCUSPOCUS_STATUS_URL=https://collab.test.example.nl`. Assign different
+host ports in each env file when several deployments share a host.
 
 ### ⚠️ After changing frontend dependencies, you MUST recreate the node_modules volume
 
@@ -84,9 +154,9 @@ service (defaults shown):
 | `REGISTRY_DATABASE_NAME` | `auth_registry_kb` | TypeDB database holding `User` records |
 | `ALLOW_TEST_RESET` | `false` | When `true`, exposes `POST /auth/test-reset` (E2E only — never enable in production) |
 
-For local dev and E2E, `docker-compose.override.yml` already sets these (and
-enables `ALLOW_TEST_RESET`). The base `docker-compose.yml` (demo/Dokploy) leaves
-them at the secure defaults, so reset is never exposed in deployments.
+For local dev and E2E, `docker-compose.override.yml` supplies explicit development
+credentials and enables `ALLOW_TEST_RESET`. Reusable servers use the fail-closed
+server overlay and leave test-only endpoints disabled.
 
 After first boot you can sign in as the bootstrap admin, open `/admin`, and
 create additional users (and grant/revoke admin). The last remaining admin
@@ -110,14 +180,14 @@ email module (`backend/app/services/email.py`). The backend is selected by
 (SMTP `:1025`, web UI + REST API on `:8025`) and replaces the demo SMTP2GO
 settings with MailPit. Open <http://localhost:8025> to inspect sent mail.
 
-**Demo / Dokploy:** `docker-compose.yml` enables SMTP through SMTP2GO at
-`mail.smtp2go.com:2525` with STARTTLS. In the Compose service's **Environment**
-tab, set `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM`. `EMAIL_FROM` must
-use an address or domain verified under SMTP2GO **Sending → Verified Senders**;
+**Server deployments:** `docker-compose.yml` enables SMTP through SMTP2GO at
+`mail.smtp2go.com:2525` with STARTTLS. Supply `SMTP_USERNAME`, `SMTP_PASSWORD`,
+and `EMAIL_FROM` through the deployment environment. `EMAIL_FROM` must use an
+address or domain verified under SMTP2GO **Sending → Verified Senders**;
 verifying a sender domain is recommended so SMTP2GO can establish SPF and DKIM
-alignment. The public link base is fixed to
-`https://kennisbaas.demopreview.nl`. Redeploy the Compose service after changing
-these values. Credentials remain in Dokploy and must not be committed.
+alignment. `FRONTEND_BASE_URL` controls links in invitations and password-reset
+messages. The fail-closed `docker-compose.server.yml` overlay requires all of
+these values; credentials must not be committed.
 
 **Frontend screens:** the flow is clickable in the browser — the login screen
 has a **“Forgot your password?”** link → `/forgot-password` (request a reset),
