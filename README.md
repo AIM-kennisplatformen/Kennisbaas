@@ -168,6 +168,46 @@ After first boot you can sign in as the bootstrap admin, open `/admin`, and
 create additional users (and grant/revoke admin). The last remaining admin
 cannot be deleted or demoted.
 
+### Example workspace (demo / dev / test deployments)
+
+`SEED_EXAMPLE_DATA=true` makes startup seed an example registry that exercises
+**every relation** in the registry schema, so the knowledgebase chooser, team
+switcher, subset controls and invitation lists all have realistic data. It is
+defined declaratively in
+[`backend/app/services/example_data.py`](backend/app/services/example_data.py)
+and is fully idempotent (users by email, teams by name, knowledgebases by name,
+invitations by team+email+status), so repeated boots only write what is missing
+and never touch accounts or knowledgebases you created yourself.
+
+| Env var | Default | Purpose |
+| --- | --- | --- |
+| `SEED_EXAMPLE_DATA` | `false` | Seed the example workspace on startup |
+| `EXAMPLE_DATA_PASSWORD` | `example-user-pass` | Shared password for **every** example account |
+
+What it creates:
+
+- **11 accounts** — a second admin (`nadia@example.com`), eight members, and
+  `noel@example.com`, who belongs to nothing so the empty-chooser state is
+  reachable. All share `EXAMPLE_DATA_PASSWORD`.
+- **7 teams** — single-owner, co-owned (`Culinary Editors`), one-person
+  (`Quality Circle`), members spanning several teams, and `Onboarding Buddies`
+  with no knowledgebase at all.
+- **8 knowledgebases** — one per domain schema, with zero (`Archive Vault`,
+  admin-context only), one, two and three assigned teams, plus
+  `Shared Library` reachable through two different teams.
+- **Invitations in every status** — pending (to an existing account *and* to an
+  email with no account, covering the optional `invitee` role both ways),
+  accepted, declined, revoked and expired.
+- **Graph subsets** — the DEMAND default catalog with overlapping team slices,
+  a KB-specific custom catalog (`Data Governance Pilot`) with two overlapping
+  and one fully disjoint slice, and a KB where one team keeps the whole
+  catalog while another sees a single value (`Demand Sandbox`).
+
+Because every example account shares one password, **keep this off wherever the
+content is real**: `docker-compose.override.yml` enables it for local dev and
+E2E, and a test server opts in through its env file. The main demo template
+(`.env.example`) ships it disabled.
+
 ### Email (invites & password resets)
 
 Account invites and password resets are delivered through a small pluggable

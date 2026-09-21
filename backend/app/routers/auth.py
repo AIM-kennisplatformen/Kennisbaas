@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from app.config import get_settings
-from app.services.dev_seed import demo_seed_reset_guard, ensure_demo_teams_and_knowledgebases
+from app.services.example_data import ensure_example_data, example_data_reset_guard
 from app.services.credential_tokens import issue_credential_token
 from app.services.email import EmailDeliveryError, email_service
 from app.services.knowledgebase import knowledgebase_service
@@ -611,7 +611,7 @@ async def test_reset(_admin: UserRecord = Depends(require_admin)):
                     "was not started."
                 ),
             ) from exc
-        with demo_seed_reset_guard():
+        with example_data_reset_guard():
             team_membership_service.mark_registry_stale()
             knowledgebase_service.mark_registry_stale()
             user_registry_service.reset_to_bootstrap_admin()
@@ -685,14 +685,14 @@ async def dev_users(reconcile: bool = False) -> list[DevUserResponse]:
 
     Seeded-workspace tests may explicitly request reconciliation after a test
     reset. Ordinary login-page reads must remain side-effect free so an exact
-    test account is not silently added to demo teams.
+    test account is not silently added to the example teams.
     """
 
     _require_dev_login()
 
     def _list() -> list[DevUserResponse]:
         if reconcile:
-            ensure_demo_teams_and_knowledgebases()
+            ensure_example_data()
         return [
             DevUserResponse(
                 user_id=record.user_id,

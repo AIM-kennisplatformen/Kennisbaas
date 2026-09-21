@@ -62,6 +62,15 @@ class Settings(BaseSettings):
     # only the local dev/E2E stack enables it.
     allow_dev_login: bool = False
 
+    # ── Example workspace (demo / dev / test deployments) ────────
+    # When true, startup seeds the example users, teams, knowledgebases,
+    # invitations and graph subsets defined in
+    # ``app.services.example_data``. Every example account shares
+    # EXAMPLE_DATA_PASSWORD, so a reachable deployment with this enabled hands
+    # out logins: keep it false wherever the content is real.
+    seed_example_data: bool = False
+    example_data_password: str = "example-user-pass"
+
     # The insecure default bootstrap password; used to warn loudly when a
     # deployment forgets to override it (see main.lifespan).
     DEFAULT_BOOTSTRAP_ADMIN_PASSWORD: str = "change-me-admin"

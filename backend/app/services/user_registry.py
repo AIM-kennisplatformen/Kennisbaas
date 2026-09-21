@@ -58,6 +58,16 @@ class UserRecord:
         }
 
 
+@dataclass(frozen=True)
+class UserSpec:
+    """A desired account, as declared by a provisioner (see ``ensure_users``)."""
+
+    email: str
+    name: str
+    password: str
+    is_admin: bool = False
+
+
 class DuplicateEmailError(ValueError):
     """Raised when an email collides with an existing account (AC-13)."""
 
@@ -421,38 +431,32 @@ class UserRegistryService:
                 stored = self._get_by_email(db, email)
                 return self._to_record(stored) if stored is not None else None
 
-    # Non-admin demo accounts provisioned on demand for the dev-only "log in
-    # as user" select. Passwords are irrelevant (dev-login is passwordless) but
-    # must be non-empty for create_user; they are never surfaced.
-    DEMO_USERS: tuple[tuple[str, str], ...] = (
-        ("alice@example.com", "Alice"),
-        ("bob@example.com", "Bob"),
-        ("carol@example.com", "Carol"),
-    )
+    def ensure_users(self, specs: list[UserSpec]) -> list[UserRecord]:
+        """Idempotently create accounts from ``specs``; return the new records.
 
-    def ensure_demo_users(self) -> None:
-        """Idempotently create a handful of non-admin demo users.
-
-        Dev-only convenience so the sign-in "log in as user" select has more
-        than just the bootstrap admin to choose from. Guarded by the caller
-        (``Settings.allow_dev_login``). Safe to call repeatedly — existing
-        emails are skipped.
+        Existing emails are left untouched (password, name and admin flag
+        included) so reconciliation never clobbers a changed account. Used by
+        the example-data seeder; guarded by its caller.
         """
 
         self.ensure_registry()
-        for email, name in self.DEMO_USERS:
-            if self.get_user_by_email(email) is not None:
+        created: list[UserRecord] = []
+        for spec in specs:
+            if self.get_user_by_email(spec.email) is not None:
                 continue
             try:
-                self.create_user(
-                    email=email,
-                    password=new_user_id(),  # random, unused (dev-login is passwordless)
-                    name=name,
-                    is_admin=False,
+                created.append(
+                    self.create_user(
+                        email=spec.email,
+                        password=spec.password,
+                        name=spec.name,
+                        is_admin=spec.is_admin,
+                    )
                 )
             except DuplicateEmailError:
                 # Lost a race with a concurrent provisioner — fine, it exists.
                 continue
+        return created
 
     def reset_to_bootstrap_admin(self) -> None:
         """Test-only: clear registry data and recreate only the admin.

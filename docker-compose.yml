@@ -64,6 +64,11 @@ services:
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@example.com}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-change-me-admin}
       BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Bootstrap Admin}
+      # Example workspace (users/teams/knowledgebases/invitations/subsets).
+      # Off by default: only demo and test deployments opt in through an env
+      # file. Every example account shares EXAMPLE_DATA_PASSWORD.
+      SEED_EXAMPLE_DATA: ${SEED_EXAMPLE_DATA:-false}
+      EXAMPLE_DATA_PASSWORD: ${EXAMPLE_DATA_PASSWORD:-example-user-pass}
       # Demo/Dokploy outbound mail via SMTP2GO. Supply credentials and a
       # verified sender through Dokploy's Environment tab; never commit them.
       EMAIL_BACKEND: smtp

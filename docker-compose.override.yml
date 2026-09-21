@@ -77,6 +77,11 @@ services:
       # user" select on the sign-in screen. The base (demo/Dokploy) file leaves
       # this unset (false), so it is never exposed in deployments.
       ALLOW_DEV_LOGIN: "true"
+      # Local/dev/E2E: seed the full example workspace so the chooser, team
+      # switcher, subsets and invitation states all have data to show. The base
+      # (demo/Dokploy) file leaves this off unless an env file opts in.
+      SEED_EXAMPLE_DATA: "true"
+      EXAMPLE_DATA_PASSWORD: example-user-pass
       BOOTSTRAP_ADMIN_EMAIL: admin@example.com
       BOOTSTRAP_ADMIN_PASSWORD: change-me-admin
       BOOTSTRAP_ADMIN_NAME: Bootstrap Admin

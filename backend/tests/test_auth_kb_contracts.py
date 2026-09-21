@@ -141,7 +141,7 @@ async def test_auth_me_returns_current_account_for_valid_user_token(
 
 
 @pytest.mark.asyncio
-async def test_dev_users_reconciles_demo_workspace_when_registry_has_other_users(
+async def test_dev_users_reconciles_example_workspace_when_registry_has_other_users(
     client: AsyncClient,
     backend_state: Any,
     monkeypatch: pytest.MonkeyPatch,
@@ -150,7 +150,7 @@ async def test_dev_users_reconciles_demo_workspace_when_registry_has_other_users
     reconcile_calls: list[bool] = []
     monkeypatch.setattr(
         auth_router,
-        "ensure_demo_teams_and_knowledgebases",
+        "ensure_example_data",
         lambda: reconcile_calls.append(True),
     )
 
