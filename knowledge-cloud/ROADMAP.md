@@ -54,6 +54,7 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [x] Release 0.18 (18 september): relaties van de open nugget krijgen ook in een volle ring hun naam, vlakbij met een doorgetrokken lijntje in domeinkleur
 - [x] Release 0.19 (18 september): domeinnaam van een open domein buiten de ring op de rustigste kant (nooit over eigen nuggets), open en aangewezen nugget erbovenop, naam wijkt terug; domein "Data Semantics Description" heet in beeld "Data Semantics"
 - [x] Release 0.20 (21 september): Help met tekeningen naast de uitleg (onderhoudsregel in de template-header); seed-data van Robert met `code` als apart veld
+- [x] Release 0.21 (21 september): de modusschakelaar (Find, Browse, Follow) is weg; zoeken als gecentreerd palet met resultaten eronder (vergrootglas of /), domeinnaam in de zoekresultaten bovenaan en opent als Home; bij de open nugget drie keuzes (Its relations, Its place in the cloud, Rings by distance; de derde vervangt de Distance-layout en zet de layout terug bij sluiten, layoutknoppen op slot zolang hij aanstaat); huisje bij Overview en echte zeshoeken in het Views-menu; labels mijden de vaste balken (Cloud/Nearby, zoombalk, hintkaart; die stonden `position:fixed` en werden nooit als bezet geteld); buurt of één domein staat in een seconde stil. Aanleiding: de gescripte doorloop van stories 033–036 op de live site (frictielijst in stap 1)
 - [x] Telefoonbediening herzien: hamburger rechtsboven, vel met greep en titel, Cloud/Nearby op de rand, kop krimpt, trail weg (11 september)
 - [x] Drie aanraakbugs: pop-overs en het Views-menu sloten niet bij een tik ernaast, labels liepen van het scherm
 
@@ -72,6 +73,7 @@ Doel: een nieuwe gebruiker leert de drie kernhandelingen binnen een minuut, zond
 Klaar als: een nieuwe gebruiker zonder uitleg binnen een minuut een nugget met zijn relaties open heeft.
 
 ### 1. Gebruikerstest op de vier stories  `[ ]`
+Gescripte doorloop gedaan op 21 september (desktop en telefoon, Playwright tegen de live site): alle vier de stories lukken zonder uitleg en alles past in beeld. Frictie, op volgorde: (1) modi overlappen en wisselen nam werk weg → opgelost in 0.21; (2) een open domein leest niet, 7 namen op 69 → stap 19; (3) elke overgang 2 tot 2,8 s → sneller sinds 0.21 voor kleine beelden; (4) zoeken op een domeinnaam gaf geen domein → 0.21; (5) hints en de Cloud/Nearby-knop over labels → 0.21. Klein: dicht domein achter het rechterpaneel bij Home, selectie dimt de rest te ver, labels schemeren door het Views-menu op de telefoon. De twee sessies met echte mensen blijven staan.
 Doel: ons oordeel vervangen door bewijs. Het rapport is duidelijk dat leesbaarheid boven 100 nodes nauwelijks onderzocht is.
 - [ ] Twee sessies van 30 minuten: Robert en één domeinvertegenwoordiger
 - [ ] Per sessie de vier stories doorlopen: 033 relaties tussen domeinen, 034 zoeken en buurt lezen, 035 domein-Home, 036 selectie
@@ -306,6 +308,10 @@ Eerste feedback, 10 september 2026, positief. Twee punten:
 - [x] **Explosief openen van een domein.** Opgelost: de nuggets ontvouwen zich nu vanuit de zeshoek in ± 450 ms met een uitlopende curve, daarna beweegt de simulatie alleen nog zacht na. Binnen het venster van 200–500 ms dat als optimaal geldt voor ruimtelijke transities.
 - [x] **Leercurve: één uur om het systeem te leren.** Opgelost met stap 0: drie stille hints in plaats van een onboarding-blok, plus een tour-knop in de Help en een rustiger bedieningspaneel.
 - [x] **De telefoonversie was niet bruikbaar** (10 september). Vijf dingen waren mis en zijn verholpen: zoeken zat verstopt in een gesloten vel (nu een vergrootglas in de bovenbalk dat het vel opent met de cursor in het zoekveld); een geopend domein viel half buiten beeld (past nu in de vrije strook); 139 nuggets van 5 px zijn niet aan te tikken (een geopend domein komt er nu ook als lijst bij, gesorteerd op aantal relaties); domeinnamen liepen van het scherm (de ring is op telefoons een staande ellips binnen de vrije strook); en labels stapelden op elkaar (minder hublabels, kleinere teksten, ringlabels pas bij inzoomen).
+
+## Besluit over modi (21 september 2026)
+
+Er is geen modusschakelaar meer. Elke knop beantwoordt één vraag: **Views** zegt wat open staat (Community, Domain), de schakelaar onder een open nugget zegt hoe je die ene nugget ziet (Its relations, Its place in the cloud, Rings by distance), en de actiebalk zegt wat je wilt doen (home, Views, zoeken, help). Wat er later bijkomt, komt als knop in die actiebalk en niet als stand: **Ask** (stap 8, een vraag typen in hetzelfde zoekpalet, antwoord met de nuggets als bewijs), **Learn** (stap 17, de rondleiding, met een eigen band bovenin zolang hij loopt) en **Edit** (stap 20 als probeermodus, later stap 15). Reden: Find, Browse en Follow bleken hetzelfde te doen als Views plus de nugget-schakelaar, en het onderzoek van 7 september zegt het al: rollen zijn views, geen modes.
 
 ## Ontwerpprincipes die we volgen
 

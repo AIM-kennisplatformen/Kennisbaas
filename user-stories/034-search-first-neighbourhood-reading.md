@@ -13,7 +13,7 @@ The research report (`docs/research/graph-verkenningsview-onderzoek.md`, §2 and
 Behaviour:
 
 - `/` focuses the search box; typing filters on title, id, description and the start of the wiki text. Matches light up in the cloud, everything else dims. ↑ ↓ and Enter open a result; its domain expands automatically.
-- In the **Find** mode a result opens in the **neighbourhood view**: only the focus and its neighbours are shown, focus in the centre, neighbours on rings grouped by domain, with an arrowhead at the target of each relation. Depth can be 1 hop (direct neighbours) or 2 hops.
+- A result opens in the **neighbourhood view** ("Its relations" under the nugget's title): only the focus and its neighbours are shown, focus in the centre, neighbours on rings grouped by domain, with an arrowhead at the target of each relation. Depth can be 1 hop (direct neighbours) or 2 hops.
 - In a small neighbourhood (up to 28 nuggets) every nugget is labelled unless labels are switched Off.
 - Hovering a relation in the list highlights that neighbour and its edge, including the relation kind on the edge.
 - Layout and domain controls do not apply in the neighbourhood view and are locked with a note saying why.
@@ -31,10 +31,10 @@ And matching nuggets light up in the cloud while the rest dims
 And the line under the logo shows the number of matches
 ```
 
-### AC-2: Result opens as a neighbourhood in Find mode
+### AC-2: Result opens as a neighbourhood
 
 ```gherkin
-Given the Find mode is active
+Given the cloud is shown
 When I choose a result with Enter
 Then the focus is set to that nugget
 And the view switches to the neighbourhood view at depth 1
@@ -67,3 +67,6 @@ Given the neighbourhood view is active
 Then the layout buttons, the domain list, Expand all and Collapse all are not clickable
 And a note under each explains that they only apply to the cloud view
 ```
+
+
+> Update 21 September 2026: the mode switch (Find, Browse, Follow) was removed in release 0.21; a search result always opens with only its relations, and "Its place in the cloud" / "Rings by distance" sit under the nugget's title.

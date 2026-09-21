@@ -63,15 +63,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .tune[open] summary::before{transform:rotate(45deg)}
 .tune summary:hover{color:var(--text-2)}
 
-.rolepop{position:fixed;z-index:7;width:260px;max-width:calc(100vw - 44px);overflow-wrap:anywhere;background:var(--panel-2);border:1px solid var(--line-2);border-radius:10px;padding:12px 14px;pointer-events:none;box-shadow:var(--shadow)}
-.rolepop h4{margin:0 0 4px;font-family:var(--font-display);font-size:13px;font-weight:800}
-.rolepop p{margin:0 0 8px;font-size:12px;color:var(--text-2)}
-.rolepop dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:11.5px}
-.rolepop dt{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding-top:1px}
-.rolepop dd{margin:0;color:var(--text)}
 .brand{max-width:min(620px,calc(100vw - 300px))}
 .roles{flex-wrap:wrap}
-.brand .rolehint{color:var(--text-2);font-family:var(--font-body);font-size:12px;letter-spacing:0}
 .brand h1{margin:0;display:flex;align-items:baseline;gap:12px;font-family:var(--font-display);font-weight:600;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--text-2)}
 .brand h1 b{font-family:"Montserrat",var(--font-display);font-weight:900;font-size:24px;letter-spacing:.02em;color:var(--text);line-height:1}
 .brand small{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);letter-spacing:.06em;font-variant-numeric:tabular-nums}
@@ -107,6 +100,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .viewsmenu button:hover,.viewsmenu button:focus-visible{background:var(--ink-3);transform:translateX(2px)}
 .viewsmenu button i{width:10px;height:10px;border-radius:50%;background:var(--c,var(--text-3));box-shadow:0 0 6px var(--c,transparent);transition:transform .2s}
 .viewsmenu button:hover i{transform:scale(1.35)}
+.viewsmenu button svg.ico{width:15px;height:15px;justify-self:center;transition:transform .2s}
+.viewsmenu button:hover svg.ico{transform:scale(1.25)}
 .viewsmenu button i.hex{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border-radius:0}
 .viewsmenu button small{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3)}
 .viewsmenu button .sub{display:block;font-size:11px;color:var(--text-3)}
@@ -193,6 +188,22 @@ input[type=range]:disabled{accent-color:var(--text-3);cursor:not-allowed}
 .search .field{position:relative}
 .search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:13px;height:13px;color:var(--text-3)} /* centred on the box, whatever height the box has on a phone */
 .results{position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--ink-2);border:1px solid var(--line);border-radius:8px;overflow:hidden;max-height:320px;overflow-y:auto;z-index:9;box-shadow:var(--shadow)}
+/* the search palette: one card in the middle of the screen, box on top, results underneath, a veil over the cloud */
+.searchveil{position:fixed;inset:0;z-index:11;background:rgba(8,12,24,.28);backdrop-filter:blur(2px)}
+.searchpop{position:fixed;left:50%;top:max(72px,14vh);transform:translateX(-50%);width:min(580px,calc(100vw - 32px));z-index:12;background:var(--panel);border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--shadow);padding:10px;pointer-events:auto}
+.searchpop .field svg{left:22px}
+.searchpop input{background:var(--ink);border-color:var(--line);font-size:15px;padding:12px 40px 12px 40px;border-radius:9px}
+.searchpop input:focus{outline:none;border-color:var(--line-2);box-shadow:0 0 0 3px var(--amber-soft)}
+.searchpop input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none} /* one close cross, ours */
+.searchpop .x{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:var(--text-3);font-size:18px;line-height:1;cursor:pointer}
+.searchpop .x:hover{background:var(--ink-3);color:var(--text)}
+.searchpop .results{position:static;margin-top:8px;border:0;background:transparent;box-shadow:none;max-height:min(56vh,520px);border-radius:8px}
+.searchpop .results button{padding:9px 12px;font-size:13.5px;border-radius:8px;border-bottom:0}
+.searchpop .results button.active,.searchpop .results button:hover{background:var(--ink-3)}
+.searchpop .keys{display:flex;gap:14px;justify-content:flex-end;padding:8px 6px 0;font-size:11px;color:var(--text-3)}
+.searchpop .keys kbd{font-family:var(--font-mono);font-size:10px;border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:3px;color:var(--text-2)}
+@media (max-width:760px){.searchpop{top:max(64px,env(safe-area-inset-top) + 64px)}.searchpop .keys{display:none}.searchpop .results{max-height:50vh;max-height:50dvh}}
+@media (prefers-reduced-motion:no-preference){.searchpop{animation:popin .16s ease-out}@keyframes popin{from{opacity:0;transform:translateX(-50%) translateY(-6px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}}
 .results button{display:flex;flex-direction:column;gap:1px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:7px 10px;text-align:left}
 .results button:last-child{border-bottom:0}
 .results button:hover,.results button.active{background:var(--ink-3)}
@@ -515,7 +526,6 @@ body.rightHidden .edgetab.right{right:0}
   .brand h1 b{font-size:19px}
   .brand h1{gap:8px}
   .brand small#brandmeta{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 24px)}
-  .brand .rolehint{display:none}
   .roles{gap:4px;flex-wrap:nowrap}
   .roles .modes{padding:2px 2px 2px 8px}
   .roles .modelbl{display:none}
@@ -591,7 +601,7 @@ body.rightHidden .edgetab.right{right:0}
 @media (max-height:520px) and (min-width:761px){
   .brandglass{display:none}
   .brand{top:6px;left:12px;gap:0}
-  .brand .brandrow,.brand small#brandmeta,.brand .rolehint{display:none}
+  .brand .brandrow,.brand small#brandmeta{display:none}
   .roles{margin-top:0;gap:4px;flex-wrap:nowrap}
   .roles .modelbl{display:none}
   .roles .modes{padding:2px 2px 2px 6px}
@@ -611,16 +621,21 @@ body.rightHidden .edgetab.right{right:0}
 <canvas id="ground" aria-hidden="true"></canvas>
 <canvas id="stage" aria-label="DEMAND knowledge graph"></canvas>
 
+<div class="searchveil" id="searchVeil" hidden></div>
+<div class="search searchpop" id="searchPop" role="dialog" aria-label="Search" hidden>
+  <div class="field">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Search a nugget or a domain…" autocomplete="off" aria-label="Search nuggets and domains">
+    <button class="x" id="searchX" title="Close search (Esc)" aria-label="Close search">&times;</button>
+  </div>
+  <div class="results" id="results" hidden></div>
+  <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+</div>
 <div class="brandglass" aria-hidden="true"></div>
 <div class="brand">
   <button class="brandrow" id="homeBtn" title="Back to the overview of the whole DEMAND community"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#f7c53a"/><stop offset="1" stop-color="#f08a2e"/></linearGradient></defs><g fill="none" stroke-linejoin="round"><path stroke="var(--logo-hex)" stroke-width="3" d="M27 8l16 9v18l-16 9-16-9V17zM60 30l16 9v18l-16 9-16-9V39zM27 56l16 9v18l-16 9-16-9V65z"/><path stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round" d="M27 26h20v22M60 48h32M27 74h20V48"/><circle cx="27" cy="26" r="3.6" fill="var(--ink)" stroke="#f7c53a" stroke-width="3"/><circle cx="60" cy="48" r="3.6" fill="var(--ink)" stroke="#f3a838" stroke-width="3"/><circle cx="27" cy="74" r="3.6" fill="var(--ink)" stroke="#f7c53a" stroke-width="3"/><circle cx="93" cy="48" r="4" fill="var(--ink)" stroke="#e0402a" stroke-width="3"/></g></svg><h1><b>DEMAND</b><span>Knowledge Cloud</span></h1></button>
   <small id="brandmeta"></small>
   <div class="roles">
-    <div class="modes" role="group" aria-label="Mode">
-      <span class="modelbl">Mode</span>
-      <button data-role="onderzoeker" aria-pressed="true" title="Search first, read one nugget with its relations">Find</button>
-      <button data-role="ontdekker" aria-pressed="false" title="Everything open, problems and solutions per domain; the open nugget stays open">Browse</button>
-    </div>
     <div class="actions" role="group" aria-label="Actions">
     <button class="helpbtn homebtn" id="homeIcon" title="Back to the overview of the whole community (same as the DEMAND logo)" aria-label="Home: back to the overview"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 8.6 9 3l6.5 5.6M4.3 7.6V15h3.4v-4h2.6v4h3.4V7.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="views" id="views">
@@ -631,8 +646,6 @@ body.rightHidden .edgetab.right{right:0}
     <button class="helpbtn" id="helpBtn" title="Help (?)" aria-label="Help" aria-haspopup="dialog" aria-controls="help">?</button>
     </div>
   </div>
-  <small class="rolehint" id="rolehint"></small>
-  <div class="rolepop" id="rolepop" role="tooltip" hidden></div>
 </div>
 
 <aside class="drawer" id="drawer" aria-live="polite">
@@ -647,8 +660,9 @@ body.rightHidden .edgetab.right{right:0}
     <button id="navBack" title="Back (Alt+←)" aria-label="Back"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13 8H3.5M7.5 4 3.5 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button id="navFwd" title="Forward (Alt+→)" aria-label="Forward"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h9.5M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="seg scope" id="scopeSeg">
-      <button data-scope="all" aria-pressed="true" title="Show the whole cloud">Cloud</button>
-      <button data-scope="local" aria-pressed="false" title="Show only this nugget and its neighbours (L)">Neighbourhood</button>
+      <button data-scope="local" aria-pressed="false" title="Only this nugget and what it links to (L)">Its relations</button>
+      <button data-scope="all" aria-pressed="true" title="Everything around it, in the current layout">Its place in the cloud</button>
+      <button data-scope="rings" aria-pressed="false" title="The whole cloud in rings by distance from this nugget">Rings by distance</button>
     </div>
   </div>
   <div class="scroll" id="drawerScroll">
@@ -669,19 +683,11 @@ body.rightHidden .edgetab.right{right:0}
 </aside>
 
 <div class="panel">
-  <div class="search">
-    <div class="field">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="q" type="search" placeholder="Search 475 nuggets…  ( / )" autocomplete="off" aria-label="Search nuggets">
-    </div>
-    <div class="results" id="results" hidden></div>
-  </div>
   <div class="ctl" id="ctlLayout">
     <span class="lbl">Layout</span>
     <div class="seg" id="layoutSeg">
       <button data-layout="force" aria-pressed="false" title="Domains as clusters, physics decides the rest">Clusters</button>
       <button data-layout="bipartite" aria-pressed="true" title="Per domain: problems inside, the solutions that address them outside">P ↔ S</button>
-      <button data-layout="rings" aria-pressed="false" title="Rings by distance from the focused nugget">Distance</button>
       <button data-layout="hex" aria-pressed="false" title="Tidy grid per domain, sorted by name">Grid</button>
     </div>
     <span class="why" id="layoutHint"></span>
@@ -736,6 +742,7 @@ body.rightHidden .edgetab.right{right:0}
 <button class="fab menu" id="menuBtn" aria-label="Open the controls" aria-expanded="false" title="Search, layout, domains and labels"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
 <div class="scoperail" id="scopeRail" role="group" aria-label="Show the whole cloud or only this nugget" hidden>
   <button data-scope="all" aria-pressed="true" aria-label="Show the whole cloud"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6l3.4 2v4l-3.4 2-3.4-2v-4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.6 11.4l2.6 1.5v3l-2.6 1.5L2 15.9v-3zM15.4 11.4l2.6 1.5v3l-2.6 1.5-2.6-1.5v-3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Cloud</span></button>
+  <button data-scope="rings" aria-pressed="false" aria-label="The whole cloud in rings by distance from this nugget"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2" fill="currentColor"/><circle cx="10" cy="10" r="5.2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="10" cy="10" r="8.4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span>Rings</span></button>
   <button data-scope="local" aria-pressed="false" aria-label="Show only this nugget and what it links to"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 7.4V3M10 12.6V17M7.4 10H3M12.6 10H17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="2.4" r="1.3" fill="currentColor"/><circle cx="10" cy="17.6" r="1.3" fill="currentColor"/><circle cx="2.4" cy="10" r="1.3" fill="currentColor"/><circle cx="17.6" cy="10" r="1.3" fill="currentColor"/></svg><span>Nearby</span></button>
 </div>
 <button class="edgetab left" id="tabLeft" title="Hide detail panel ( [ ) · drag to resize" aria-label="Toggle detail panel" aria-expanded="true" hidden><svg viewBox="0 0 16 14" aria-hidden="true"><rect x="1" y="1" width="14" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect class="pane" x="1" y="1" width="6" height="12" rx="2.5"/><path d="M7 1v12" stroke="currentColor" stroke-width="1.2"/></svg><span class="lbl">Details <kbd>[</kbd></span></button>
@@ -772,7 +779,6 @@ body.rightHidden .edgetab.right{right:0}
       <p>The page opens on the community overview with every domain collapsed. The house next to Views, and the DEMAND logo, bring you back there and clear filters and search.</p>
       <p class="tourline"><button class="tourbtn" id="tourBtn" type="button">Take the 1-minute tour</button> <span>Three short hints, each next to the thing it talks about, marked with a dotted amber ring. They appear once on a first visit. This button returns to the overview and plays them again.</span></p>
       <dl>
-        <dt>Mode switch</dt><dd>Two ways of looking, one always active, and neither takes your open nugget away. <b>Find</b>: search first; a result opens with only its relations, and switching here closes every domain that has nothing to do with the open nugget. <b>Browse</b>: every domain open, problems inside and solutions outside, fitted on screen; the open nugget stays highlighted. To trace a thread by distance, open the nugget, choose <b>Cloud</b> in its panel and the <b>Distance</b> layout. Hover a mode for details.</dd>
         <dt>Views menu</dt><dd>Next to the modes. Whole community: overview, everything as clusters, everything as problems ↔ solutions. Domain home: one per domain, only that domain open, zoomed to fit.</dd>
         <dt>Open a domain</dt><dd><svg class="vis" viewBox="0 0 132 64" aria-hidden="true"><circle cx="66" cy="28" r="14" fill="none" stroke="#7ee0a5" stroke-width=".8" stroke-dasharray="2 2" stroke-opacity=".7"/><circle cx="66" cy="28" r="26" fill="none" stroke="#7ee0a5" stroke-width=".8" stroke-dasharray="2 2" stroke-opacity=".7"/><circle cx="52.8" cy="23.2" r="3" fill="var(--ink)" stroke="#7ee0a5" stroke-width="1.5"/><circle cx="61.2" cy="14.8" r="3" fill="var(--ink)" stroke="#7ee0a5" stroke-width="1.5"/><circle cx="73.0" cy="15.9" r="3" fill="var(--ink)" stroke="#7ee0a5" stroke-width="1.5"/><circle cx="79.2" cy="23.2" r="3" fill="var(--ink)" stroke="#7ee0a5" stroke-width="1.5"/><path d="M40.4 20.3 L43.2 21.9 L43.2 25.1 L40.4 26.7 L37.6 25.1 L37.6 21.9 Z" fill="#7ee0a5"/><path d="M44.7 9.9 L47.5 11.5 L47.5 14.7 L44.7 16.3 L41.9 14.7 L41.9 11.5 Z" fill="#7ee0a5"/><path d="M53.0 2.3 L55.8 3.9 L55.8 7.1 L53.0 8.7 L50.2 7.1 L50.2 3.9 Z" fill="#7ee0a5"/><path d="M63.7 -1.1 L66.5 0.5 L66.5 3.7 L63.7 5.3 L61.0 3.7 L61.0 0.5 Z" fill="#7ee0a5"/><path d="M74.9 0.4 L77.7 2.0 L77.7 5.2 L74.9 6.8 L72.1 5.2 L72.1 2.0 Z" fill="#7ee0a5"/><path d="M84.4 6.4 L87.2 8.0 L87.2 11.2 L84.4 12.8 L81.6 11.2 L81.6 8.0 Z" fill="#7ee0a5"/><path d="M90.4 15.9 L93.2 17.5 L93.2 20.7 L90.4 22.3 L87.7 20.7 L87.7 17.5 Z" fill="#7ee0a5"/><path d="M91.9 27.1 L94.7 28.7 L94.7 31.9 L91.9 33.5 L89.1 31.9 L89.1 28.7 Z" fill="#7ee0a5"/><text x="66" y="16" text-anchor="middle" font-size="5.5" letter-spacing=".1em" fill="#7ee0a5" font-family="Montserrat,sans-serif" font-weight="800">PROBLEMS</text><text x="66" y="5" text-anchor="middle" font-size="5.5" letter-spacing=".1em" fill="#7ee0a5" font-family="Montserrat,sans-serif" font-weight="800" opacity=".8">SOLUTIONS</text><text x="66" y="61" text-anchor="middle" font-size="7.5" font-weight="900" letter-spacing=".08em" fill="#7ee0a5" font-family="Montserrat,sans-serif">DATAOPS</text></svg>Click its hexagon, or its name or chevron in the panel. It opens in place with two dashed guide rings, PROBLEMS inside and SOLUTIONS outside, and the view zooms to it. Open domains are bold in the panel. Click its name in the panel, or the big caption on the canvas, to collapse it again. A line from an open nugget to a closed hexagon wears that domain's colour and bundles the relations into it; point at it to see how many, click it to open that domain too.</dd>
       </dl>
@@ -780,10 +786,10 @@ body.rightHidden .edgetab.right{right:0}
     <section>
       <h3>3 · Find and read</h3>
       <dl>
-        <dt>Search</dt><dd>Press <kbd>/</kbd> or click the search box. Matches light up, the rest dims. ↑ ↓ and <kbd>Enter</kbd> open a result; its domain expands automatically. A domain name in the results opens that domain as its home view.</dd>
+        <dt>Search</dt><dd>Press <kbd>/</kbd> or click the search box. Matches light up, the rest dims. ↑ ↓ and <kbd>Enter</kbd> open a result; its domain expands automatically. A domain name in the results opens that domain as its home view. The magnifier in the bar (or <kbd>/</kbd>) opens the search as one card in the middle of the screen, with the results underneath; ↑ ↓ move, Enter opens, Esc or a tap beside it closes.</dd>
         <dt>Focus</dt><dd>Click a nugget. The panel on the left opens with its type, domain, description, wiki text and relations. Relations and nugget links are clickable; web references open in a new tab.</dd>
         <dt>Connected domains</dt><dd><svg class="vis" viewBox="0 0 132 64" aria-hidden="true"><circle cx="22" cy="40" r="6" fill="var(--ink)" stroke="#7ee0a5" stroke-width="1.8"/><circle cx="22" cy="40" r="9.5" fill="none" stroke="var(--amber)" stroke-width="1.4"/><line x1="31" y1="38" x2="84" y2="30" stroke="#b77cff" stroke-width="1.6"/><path d="M100.0 15.0 L113.0 22.5 L113.0 37.5 L100.0 45.0 L87.0 37.5 L87.0 22.5 Z" fill="#b77cff" fill-opacity=".16" stroke="#b77cff" stroke-width="1.5"/><text x="100" y="33" text-anchor="middle" font-size="9" font-weight="800" fill="var(--text)" font-family="Montserrat,sans-serif">139</text><rect x="104" y="6" width="24" height="12" rx="3" fill="var(--panel)" stroke="#b77cff" stroke-opacity=".8"/><text x="116" y="15" text-anchor="middle" font-size="7" font-weight="600" fill="#b77cff" font-family="IBM Plex Sans,sans-serif">2 ↔</text></svg>Chips under the title show which domains the nugget is connected to and how many relations go there, plus how many cross into other domains. Collapsed domains in the cloud carry a badge <b>2 ↔</b> in the domain colour with the same count (point at it to read it, click it to open that domain), and the domain rows in the panel show it as amber number over the total.</dd>
-        <dt>Neighbourhood</dt><dd>Switch from Cloud to Neighbourhood, or press <kbd>L</kbd>: only the focus and its relations, arrows for direction, 1 or 2 hops.</dd>
+        <dt>One nugget, three ways</dt><dd>Under the title of an open nugget. <b>Its relations</b> (or <kbd>L</kbd>): only the nugget and what it links to, arrows for direction, 1 or 2 hops. <b>Its place in the cloud</b>: everything around it, in the current layout. <b>Rings by distance</b>: the whole cloud in rings by distance from this nugget; Ring spin works only here. Closing the nugget puts the layout back.</dd>
         <dt>Trail</dt><dd>The chips at the bottom left are the nuggets you visited, the current one amber. Click one to jump back, use ← → in the panel, or the round arrows and "earlier" button when the line is full.</dd>
         <dt>Close</dt><dd><kbd>Esc</kbd>, the × in the panel, or double-click empty space.</dd>
       </dl>
@@ -825,7 +831,7 @@ body.rightHidden .edgetab.right{right:0}
     <section>
       <h3>7 · Layouts, labels and sliders</h3>
       <dl>
-        <dt>Layouts</dt><dd><b>P ↔ S</b> (default): per domain, problems on an inner ring and the solutions that address them on an outer ring, with dashed guide rings; ring sizes grow with the number of nuggets. <b>Clusters</b>: physics, problems and solutions mix. <b>Distance</b>: rings by distance from the focus, or one ring per domain without a focus; Ring spin works only here. <b>Grid</b>: fixed honeycomb per domain sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
+        <dt>Layouts</dt><dd><b>P ↔ S</b> (default): per domain, problems on an inner ring and the solutions that address them on an outer ring, with dashed guide rings; ring sizes grow with the number of nuggets. <b>Clusters</b>: physics, problems and solutions mix. Rings by distance from an open nugget sit under that nugget's title, not here. <b>Grid</b>: fixed honeycomb per domain sorted by name; Node spacing is locked here. The line under the buttons says what the active layout arranges.</dd>
         <dt>Reading panel width</dt><dd>Drag the grip on the right edge of the panel, or the Details tab itself, to make it wider or narrower; double-click the grip to go back to the standard width. A tap on the tab still folds the panel. Not in the portrait phone layout; the width is remembered in this browser.</dd>
         <dt>Ping</dt><dd>On the overview each closed domain sends a soft ping now and then: a thin ring grows out of the hexagon and fades, like a dot on a radar, all domains together. It stops as soon as a domain opens. Switch it off under the gear in the zoom bar; it never runs when your system asks for reduced motion.</dd>
         <dt>Fine-tuning</dt><dd>Node spacing, node size and ring spin sit under this heading in the control panel, closed until you need them. Node spacing pulls nuggets apart, ring spin only works in the Distance layout.</dd>
@@ -867,11 +873,13 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
-      <h3>0.21 · 21 September 2026 · two modes, nothing lost</h3>
+      <h3>0.21 · 21 September 2026 · no modes, one nugget three ways</h3>
       <ul>
-        <li>The mode switch has two positions, Find and Browse. Follow is gone: it showed the open nugget with the cloud faded around it, which you get by choosing Cloud in the nugget's panel and the Distance layout.</li>
-        <li>Switching modes never takes your open nugget away. Browse grows the map around it; Find closes only the domains that have nothing to do with it.</li>
-        <li>Typing a domain name in the search box lists that domain at the top; choosing it opens the domain as its home view.</li>
+        <li>The mode switch (Find, Browse, Follow) is gone. Search sits in the bar, the whole cloud and every domain home sit in the Views menu, and a search result opens with only its relations. Nothing you could do is lost; every button now answers one question.</li>
+        <li>Under the title of an open nugget: <b>Its relations</b>, <b>Its place in the cloud</b>, <b>Rings by distance</b>. The third replaces the Distance layout and needs a nugget in the middle; closing the nugget puts the layout back.</li>
+        <li>Search opens as one card in the middle of the screen (magnifier or <kbd>/</kbd>), with room for the results underneath, instead of a small box in the control panel.</li>
+        <li>Typing a domain name in the search box lists that domain first; choosing it opens the domain as its home view.</li>
+        <li>The Views menu shows a house for the overview and a real hexagon, in the domain's colour, for every other view.</li>
         <li>Labels keep clear of the Cloud/Nearby switch, the zoom bar and a hint card.</li>
         <li>A neighbourhood or a single domain comes to rest in about a second instead of two.</li>
       </ul>
@@ -1908,7 +1916,7 @@ function syncChrome(){
     else {pd.innerHTML='';pt.textContent='Details';} }
   const rail=document.getElementById('scopeRail');
   rail.hidden=!(phone&&S.focus);
-  rail.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scope===S.scope)));
+  rail.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scope===scopeShown())));
 }
 function updateNavScroll(){drawer.classList.toggle('scrolled',document.getElementById('drawerScroll').scrollTop>2);}
 document.getElementById('drawerScroll').addEventListener('scroll',updateNavScroll,{passive:true});
@@ -1939,10 +1947,12 @@ function refit(){ // what you are looking at: the focus with its relations, else
 const tuneBox=document.getElementById('tuneBox');
 try{if(localStorage.getItem('kc-tune')==='open')tuneBox.open=true;}catch(e){}
 tuneBox.addEventListener('toggle',()=>{try{localStorage.setItem('kc-tune',tuneBox.open?'open':'shut');}catch(e){}});
-document.getElementById('findBtn').onclick=()=>{ // phones: the search box lives in the control sheet
-  if(PAN.right) togglePanel('right');
-  const box=document.getElementById('q');
-  setTimeout(()=>{box.scrollIntoView({block:'nearest'});box.focus();},isPhone()?360:0);};
+const searchPop=document.getElementById('searchPop'), searchVeil=document.getElementById('searchVeil');
+function openSearch(){searchVeil.hidden=false;searchPop.hidden=false;q.focus();q.select();if(lastHits.length)results.hidden=false;} // one palette in the middle of the screen, from the magnifier or /
+function closeSearch(){searchPop.hidden=true;searchVeil.hidden=true;hideResults();if(document.activeElement===q)q.blur();}
+document.getElementById('findBtn').onclick=()=>{if(searchPop.hidden)openSearch();else closeSearch();};
+document.getElementById('searchX').onclick=closeSearch;
+searchVeil.addEventListener('pointerdown',closeSearch); // a tap on the veil closes it
 document.getElementById('menuBtn').onclick=()=>togglePanel('right');
 const peekBar=document.getElementById('peekBar');
 peekBar.onclick=()=>togglePanel('left');
@@ -2176,7 +2186,7 @@ document.querySelector('.helptabs').addEventListener('click',e=>{const b=e.targe
 help.addEventListener('click',e=>{if(e.target===help)closeHelp();});
 addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;canvas.classList.remove('grabbing');}});
 addEventListener('keydown',e=>{
-  if(e.key==='/'&&document.activeElement!==q){e.preventDefault();q.focus();q.select();}
+  if(e.key==='/'&&document.activeElement!==q){e.preventDefault();openSearch();}
   if(!help.hidden){if(e.key==='Escape')closeHelp();return;}
   if(!bgpop.hidden&&e.key==='Escape'){bgpop.hidden=true;return;}
   if(!shotpop.hidden&&e.key==='Escape'){shotpop.hidden=true;return;}
@@ -2238,13 +2248,18 @@ function fitFocus(settle){
 }
 const FIT_MIN=.5, FIT_MAX=2; let focusFitTimer=0;
 for(const ev of ['mousedown','touchstart','wheel']) canvas.addEventListener(ev,()=>clearTimeout(focusFitTimer),{passive:true});
-function clearFocus(){S.focus=null;S.domSheet=null;S.domFilter=null;neighborSet=new Set();drawer.classList.remove('open');syncPanels();renderLegend();if(S.scope==='local'){S.scope='all';syncScopeUI();build();}else if(S.layout==='rings')applyForces(true);updateStatus();draw();}
+function clearFocus(){if(S.layout==='rings')setLayout(S.layoutBefore||'bipartite'); // rings by distance need a centre; without one the layout goes back
+  S.focus=null;S.domSheet=null;S.domFilter=null;neighborSet=new Set();drawer.classList.remove('open');syncPanels();renderLegend();if(S.scope==='local'){S.scope='all';syncScopeUI();build();}else if(S.layout==='rings')applyForces(true);updateStatus();draw();}
+function scopeShown(){return S.scope==='local'?'local':(S.layout==='rings'?'rings':'all');} // which of the three nugget buttons is on
 function syncScopeUI(){const dom=!!S.domSheet&&!S.focus;syncChrome();
   document.getElementById('depthRow').hidden=S.scope!=='local'||dom;
   document.querySelectorAll('#scopeSeg button').forEach(b=>{b.disabled=dom;b.title=dom?'Open a nugget first: this switch shows one nugget with its relations':(b.dataset.scope==='all'?'Show the whole cloud':'Show only this nugget and its neighbours (L)');});
-  document.getElementById('depthRow').hidden=S.scope!=='local'||dom;syncControls();document.querySelectorAll('#scopeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scope===S.scope));document.querySelectorAll('#depthSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.depth===S.depth));
+  document.getElementById('depthRow').hidden=S.scope!=='local'||dom;syncControls();document.querySelectorAll('#scopeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scope===scopeShown()));document.querySelectorAll('#depthSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.depth===S.depth));
   document.getElementById('navBack').disabled=S.trailIdx<=0;document.getElementById('navFwd').disabled=S.trailIdx>=S.trail.length-1;}
-function setScope(sc){S.scope=sc;syncScopeUI();build();if(sc==='local')setTimeout(fitView,650);else{fitFocus();clearTimeout(focusFitTimer);focusFitTimer=setTimeout(()=>fitFocus(true),700);}updateStatus();}
+function setScope(sc){ // 'rings' is the cloud arranged by distance from the open nugget; leaving it puts the layout back
+  if(sc==='rings'){if(S.layout!=='rings'){S.layoutBefore=S.layout;setLayout('rings');}S.scope='all';}
+  else{S.scope=sc;if(S.layout==='rings')setLayout(S.layoutBefore||'bipartite');}
+  syncScopeUI();build();if(sc==='local')setTimeout(fitView,650);else{fitFocus();clearTimeout(focusFitTimer);focusFitTimer=setTimeout(()=>fitFocus(true),700);}updateStatus();}
 document.getElementById('scopeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-scope]');if(b){if(COACH.step===2)coachOff();setScope(b.dataset.scope);}});
 document.getElementById('depthSeg').addEventListener('click',e=>{const b=e.target.closest('[data-depth]');if(!b)return;S.depth=+b.dataset.depth;syncScopeUI();if(S.scope==='local'){build();setTimeout(fitView,650);}});
 function navStep(d){const i=S.trailIdx+d;if(i<0||i>=S.trail.length)return;S.trailIdx=i;focusNode(S.trail[i],{fromTrail:true});}
@@ -2461,10 +2476,10 @@ function setLayout(l){S.layout=l;document.querySelectorAll('#layoutSeg button').
 function syncControls(){
   const local=S.scope==='local'&&!!S.focus;
   const set=(ctlId,whyId,off,why,els)=>{document.getElementById(ctlId).classList.toggle('dim',off);document.getElementById(whyId).textContent=off?why:'';els.forEach(el=>{el.disabled=off;if(off)el.title=why;else el.removeAttribute('title');});};
-  set('ctlLayout','whyLayout',local,'The neighbourhood view has its own layout: focus in the centre, neighbours in rings.',[...document.querySelectorAll('#layoutSeg button')]);
+  set('ctlLayout','whyLayout',local||S.layout==='rings',local?'The neighbourhood view has its own layout: focus in the centre, neighbours in rings.':'Rings by distance is on. Choose "Its place in the cloud" under the nugget to pick a layout again.',[...document.querySelectorAll('#layoutSeg button')]);
   set('ctlDomains','whyDomains',local,'Domains only apply to the cloud view.',[...document.querySelectorAll('#legend button'),document.getElementById('expandAll'),document.getElementById('collapseAll')]);
   set('ctlSpacing','whySpacing',S.layout==='hex'&&!local,'The Grid layout uses fixed positions.',[document.getElementById('springs')]);
-  set('ctlSpin','whySpin',S.layout!=='rings'||local,'Only available in the Distance layout of the cloud view.',[document.getElementById('spin')]);
+  set('ctlSpin','whySpin',S.layout!=='rings'||local,'Only available with Rings by distance around an open nugget.',[document.getElementById('spin')]);
   if(S.layout!=='rings'||local) spinAngle=0;
 }
 const bind=(id,key,fmt)=>{const el=document.getElementById(id),val=document.getElementById(id+'Val');el.oninput=()=>{S[key]=+el.value;val.textContent=(+el.value).toFixed(2);if(key==='springs'||key==='size')applyForces(false);draw();};};
@@ -2474,28 +2489,6 @@ document.getElementById('labelSeg').addEventListener('click',e=>{const b=e.targe
 function setLabels(m){S.labels=m;document.querySelectorAll('#labelSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.labels===m));draw();}
 
 // ---------- roles ----------
-document.querySelector('.roles').addEventListener('click',e=>{const b=e.target.closest('[data-role]');if(b)setRole(b.dataset.role);});
-const ROLEHINT={onderzoeker:'Find: search, open a nugget, read it with its relations.',ontdekker:'Browse: every domain open, problems inside, solutions outside.'};
-const ROLEINFO={
-  onderzoeker:{t:'Find',p:'You are looking for something.',layout:'Problems ↔ Solutions; only what belongs to the open nugget stays open',labels:'Hubs',start:'Search box focused. A result opens with only its relations; switch to Cloud to see the rest around it. An open nugget stays open when you switch here.'},
-  ontdekker:{t:'Browse',p:'You want to see what there is.',layout:'Problems ↔ Solutions, all domains expanded',labels:'Hubs',start:'The whole cloud fitted on screen. An open nugget stays open and highlighted; click a domain caption area to zoom in.'}};
-const rolepop=document.getElementById('rolepop');
-function showRolePop(btn){const i=ROLEINFO[btn.dataset.role];rolepop.innerHTML=`<h4>${i.t}</h4><p>${i.p}</p><dl><dt>Layout</dt><dd>${i.layout}</dd><dt>Labels</dt><dd>${i.labels}</dd><dt>Starts</dt><dd>${i.start}</dd></dl>`;
-  const r=btn.getBoundingClientRect();rolepop.style.left=Math.min(r.left,W-280)+'px';rolepop.style.top=(r.bottom+8)+'px';rolepop.hidden=false;}
-document.querySelectorAll('.roles button[data-role]').forEach(b=>{b.addEventListener('mouseenter',()=>showRolePop(b));b.addEventListener('focus',()=>showRolePop(b));b.addEventListener('mouseleave',()=>rolepop.hidden=true);b.addEventListener('blur',()=>rolepop.hidden=true);});
-function setRole(r){
-  S.role=r;document.getElementById('rolehint').textContent=ROLEHINT[r];document.querySelectorAll('.roles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===r));
-  // A mode is a way of looking, never a reset: whichever nugget is open stays open (21 September, after the walk-through).
-  if(r==='ontdekker'){DOMAINS.forEach(d=>S.expanded.add(d.name));setLabels('hubs');S.scope='all';syncScopeUI();setLayout('bipartite');build();setTimeout(fitView,700);}
-  if(r==='onderzoeker'){setLabels('hubs');setLayout('bipartite');
-    if(S.focus){ // keep the open nugget; close every domain that has nothing to do with it
-      const keep=new Set([byId.get(S.focus).d]);for(const e of (adj.get(S.focus)||[]))keep.add(byId.get(e.o).d);
-      for(const d of [...S.expanded]) if(!keep.has(d)) S.expanded.delete(d);
-      S.scope='local';syncScopeUI();build();setTimeout(fitView,650);}
-    else {S.expanded.clear();build();q.focus();}}
-  renderLegend();
-}
-
 // ---------- search ----------
 const q=document.getElementById('q'), results=document.getElementById('results');
 let activeIdx=0, lastHits=[];
@@ -2525,16 +2518,17 @@ function renderResults(){
 function hideResults(){results.hidden=true;}
 results.addEventListener('mousedown',e=>{const b=e.target.closest('[data-id]');if(b){e.preventDefault();choose(b.dataset.id);}});
 q.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeSearch();return;}
   if(results.hidden) return;
   if(e.key==='ArrowDown'){activeIdx=Math.min(lastHits.length-1,activeIdx+1);renderResults();e.preventDefault();}
   if(e.key==='ArrowUp'){activeIdx=Math.max(0,activeIdx-1);renderResults();e.preventDefault();}
   if(e.key==='Enter'&&lastHits[activeIdx]){choose(lastHits[activeIdx].id);}
 });
 q.addEventListener('focus',()=>{if(lastHits.length)results.hidden=false;});
-q.addEventListener('blur',()=>setTimeout(hideResults,120));
-function choose(id){hideResults();q.blur();q.value='';S.query='';S.matches=new Set();lastHits=[];
+
+function choose(id){closeSearch();q.value='';S.query='';S.matches=new Set();lastHits=[];
   if(id.startsWith('dom:')){applyView(id);return;} // a domain result opens that domain as its home view
-  if(S.role==='onderzoeker'){S.scope='local';syncScopeUI();}focusNode(id);}
+  S.scope='local';syncScopeUI();focusNode(id);} // a result opens with only its relations; Its place in the cloud is one click away
 
 // ---------- status ----------
 function updateStatus(){
@@ -2552,11 +2546,11 @@ function updateStatus(){
 }
 const viewsMenu=document.getElementById('viewsMenu'), viewsBtn=document.getElementById('viewsBtn'), viewsWrap=document.getElementById('views');
 viewsMenu.innerHTML=`<span class="lbl">Whole community</span>
-  <button role="menuitem" data-view="overview"><i class="hex"></i><span>Overview<span class="sub">all domains collapsed, Cross-cutting in the middle</span></span><small>start</small></button>
-  <button role="menuitem" data-view="everything"><i class="hex"></i><span>Everything · clusters<span class="sub">all domains open, physics layout</span></span><small>475</small></button>
-  <button role="menuitem" data-view="everything-ps"><i class="hex"></i><span>Everything · problems ↔ solutions<span class="sub">all domains open, rings per domain</span></span><small>475</small></button>
+  <button role="menuitem" data-view="overview"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.6 10 3.5l7 6.1M5 8.4V16.5h3.6v-4.2h2.8v4.2H15V8.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg><span>Overview<span class="sub">all domains collapsed, Cross-cutting in the middle</span></span><small>start</small></button>
+  <button role="menuitem" data-view="everything"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.6l7.3 4.2v8.4L10 18.4l-7.3-4.2V5.8z" style="fill:var(--c,var(--text-3))"/></svg><span>Everything · clusters<span class="sub">all domains open, physics layout</span></span><small>475</small></button>
+  <button role="menuitem" data-view="everything-ps"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.6l7.3 4.2v8.4L10 18.4l-7.3-4.2V5.8z" style="fill:var(--c,var(--text-3))"/></svg><span>Everything · problems ↔ solutions<span class="sub">all domains open, rings per domain</span></span><small>475</small></button>
   <hr><span class="lbl">Domain home · problems ↔ solutions</span>`+
-  DOMAINS.map(d=>`<button role="menuitem" data-view="dom:${esc(d.name)}" style="--c:${colorOf[d.name]}"><i></i><span>${esc(d.name)}</span><small>${d.count}</small></button>`).join('');
+  DOMAINS.map(d=>`<button role="menuitem" data-view="dom:${esc(d.name)}" style="--c:${colorOf[d.name]}"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.6l7.3 4.2v8.4L10 18.4l-7.3-4.2V5.8z" style="fill:var(--c,var(--text-3))"/></svg><span>${esc(d.name)}</span><small>${d.count}</small></button>`).join('');
 let viewsTimer=null;
 function openViews(){clearTimeout(viewsTimer);viewsMenu.hidden=false;viewsBtn.setAttribute('aria-expanded','true');
   if(isPhone()){ // pin the menu under the button row and keep every line reachable on screen
@@ -2680,7 +2674,6 @@ addEventListener('resize',()=>placeCoach());
 resize(); renderLegend(); build(); updateZoomPct(); initBg(); syncPanels(); setLabels('hubs'); setTool('select'); syncTrailWidth();
 // Open on the overview of the whole community; the logo brings you back here.
 function goHome(){S.hidden.clear();S.typeFilter='both';document.querySelectorAll('#typeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.type==='both'));q.value='';S.query='';S.matches=new Set();lastHits=[];hideResults();
-  S.role='onderzoeker';document.querySelectorAll('.roles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role==='onderzoeker'));document.getElementById('rolehint').textContent=ROLEHINT.onderzoeker;
   S.scope='all';syncScopeUI();setLabels('hubs');applyView('overview');}
 document.getElementById('homeBtn').onclick=goHome;document.getElementById('homeIcon').onclick=goHome;
 goHome();startBreathing();
