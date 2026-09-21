@@ -97,6 +97,7 @@ Klaar als: "welke twee domeinen moeten samen aan tafel" in één klik te beantwo
 Doel: een gevonden beeld terugvinden en delen, zonder account. Twee helften, user stories 038 en dit plan.
 - [ ] Toestand (open domeinen, layout, focus, selectie, filters, zoom) in de URL-hash
 - [ ] Knop "Copy link" in de zoombalk
+- [ ] Link naar één nugget: `/cloud.html?kb=<slug>&focus=<id>` opent meteen die nugget met zijn relaties in beeld, en een deelknop bij de titel in het leespaneel kopieert hem (wens Wouter, 21 september)
 - [ ] Openen van zo'n link herstelt de toestand
 - [ ] **Eigen indeling onthouden** per kennisbasis in de browser: vastgezette nuggets, verplaatste domeinen, open domeinen, layout, labels, thema. Bij terugkomst hersteld, met een regel "view restored" en één knop terug naar het standaardbeeld
 - [ ] Een gedeelde link overschrijft de eigen indeling niet; nuggets die niet meer bestaan worden stil overgeslagen
@@ -111,6 +112,7 @@ De publieke endpoints bestaan al (`backend/app/routers/public.py`): lijst van ge
 - [ ] Met Robert: de publieke graph geeft zonder gekozen domein bewust een lege graph; de cloud heeft "alle domeinen" nodig (uitbreiding endpoint of per domein ophalen en samenvoegen)
 - [ ] Optioneel, in overleg: knop "Open in Knowledge Cloud" in de editor met de slug
 - [ ] Geen schrijfacties; live meebewegen via Yjs bewust later
+- [ ] Seed-data (`knowledge-graph/demand-seed-data.json`) is sinds 21 september de eenmalige bron van de live kennisbank; wat teamleden daarna in de editor wijzigen staat alleen in TypeDB. Deze stap is dus de enige manier om die wijzigingen in de cloud te zien; wat er wanneer bij kwam is stap 13
 Klaar als: een wijziging in de editor van base X na verversen zichtbaar is in `/cloud.html?kb=X`.
 
 ### 6. Adaptieve suggestie (Waarnemer)  `[ ]`
