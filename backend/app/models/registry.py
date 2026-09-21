@@ -4,7 +4,7 @@ from typing import get_args, get_origin
 from type_bridge import Boolean, DateTime, Double, Integer, SchemaManager, String
 
 from app.models.culinary_domain import Chef, Cuisine, Dish, Restaurant, Technique
-from app.models.demand_domain import Problem, Solution
+from app.models.demand_domain import DemandArrow, Problem, Solution
 from app.models.graph_base import Arrow, Concept, GenericArrow, UnidentifiedFlyingConcept
 from app.models.music_domain import Band, Genre, Instrument, Musician, Song
 
@@ -43,7 +43,7 @@ SCHEMA_DEFINITIONS: dict[str, SchemaDefinition] = {
         label="DEMAND",
         description="Problem/solution knowledge graph for the DEMAND data-competence domains.",
         concept_types=(Problem, Solution) + COMMON_CONCEPT_TYPES,
-        arrow_types=COMMON_ARROW_TYPES,
+        arrow_types=(DemandArrow,),
         graph_subset_field="domain",
         default_graph_subset_values=(
             "AI Engineering",
@@ -102,6 +102,15 @@ def get_all_arrow_classes(schema_name: str):
     """Discover all concrete Arrow subclasses for a named schema."""
 
     return list(require_schema_definition(schema_name).arrow_types)
+
+
+def get_arrow_class_by_name(type_name: str, schema_name: str):
+    """Look up a concrete arrow class by its TypeDB name within a schema."""
+
+    for cls in get_all_arrow_classes(schema_name):
+        if cls.flags.name == type_name:
+            return cls
+    return None
 
 
 def get_concept_class_by_name(type_name: str, schema_name: str):

@@ -18,6 +18,10 @@ function normalizeConceptType(typeName) {
   return !typeName || typeName === 'nugget' ? UNKNOWN_CONCEPT_TYPE_NAME : typeName;
 }
 
+function normalizeArrowType(typeName) {
+  return typeName || GENERIC_ARROW_TYPE_NAME;
+}
+
 function toFiniteNumber(value, fallback = 0) {
   const numericValue = Number(value);
   return Number.isFinite(numericValue) ? numericValue : fallback;
@@ -86,13 +90,14 @@ export function transformSeedData(knowledgeGraph) {
 
     return [{
       arrow_uuid: uuidv5(String(edge.id), SEED_ARROW_NAMESPACE),
-      type_name: GENERIC_ARROW_TYPE_NAME,
+      type_name: normalizeArrowType(edge.type),
       source_concept_uuid: sourceConceptUuid,
       target_concept_uuid: targetConceptUuid,
       label_forward: edge.label_forward ?? '',
       label_backward: edge.label_backward ?? '',
       flipped_direction: false,
       description: edge.description ?? '',
+      ...(edge.code == null ? {} : { code: edge.code }),
     }];
   });
 

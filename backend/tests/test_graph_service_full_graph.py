@@ -31,6 +31,18 @@ def music_db() -> Iterator[Database]:
         typedb_service.drop_database(db_name)
 
 
+@pytest.fixture
+def demand_db() -> Iterator[Database]:
+    db_name = f"test_demand_codes_{uuid.uuid4().hex}"
+    typedb_service.ensure_named_database(db_name)
+    try:
+        with Database(address=TYPEDB_ADDRESS, database=db_name) as database:
+            register_schema(database, "demand")
+            yield database
+    finally:
+        typedb_service.drop_database(db_name)
+
+
 def _concept(
     concept_uuid: str,
     type_name: str,
@@ -130,6 +142,43 @@ def test_full_graph_reconciliation_preserves_polymorphism_roles_and_wiki_semanti
     assert arrows[new_arrow_uuid]["source_concept_uuid"] == band_uuid
     assert arrows[new_arrow_uuid]["target_concept_uuid"] == song_uuid
     assert service._conn is music_db
+
+
+@pytest.mark.integration
+def test_demand_codes_round_trip_for_concepts_and_arrows(demand_db: Database) -> None:
+    service = GraphService(demand_db, "demand")
+    problem_uuid, solution_uuid, arrow_uuid = [str(uuid.uuid4()) for _ in range(3)]
+
+    result = service.upsert_full_graph(
+        [
+            _concept(
+                problem_uuid,
+                "problem",
+                "Problem",
+                attributes={"code": "RDF P-U0", "domain": ["DataOps"]},
+            ),
+            _concept(
+                solution_uuid,
+                "solution",
+                "Solution",
+                attributes={"code": "S1", "domain": ["DataOps"]},
+            ),
+        ],
+        [
+            {
+                **_arrow(arrow_uuid, problem_uuid, solution_uuid, "addresses"),
+                "type_name": "demand_arrow",
+                "code": "E1",
+            }
+        ],
+    )
+
+    concepts = _by_uuid(result["concepts"], "concept_uuid")
+    arrows = _by_uuid(result["arrows"], "arrow_uuid")
+    assert concepts[problem_uuid]["code"] == "RDF P-U0"
+    assert concepts[solution_uuid]["code"] == "S1"
+    assert arrows[arrow_uuid]["type_name"] == "demand_arrow"
+    assert arrows[arrow_uuid]["code"] == "E1"
 
 
 @pytest.mark.integration

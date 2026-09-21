@@ -2,7 +2,7 @@ from typing import ClassVar
 
 from type_bridge import Card, Flag, String, TypeFlags
 
-from app.models.graph_base import Concept, DisplayMeta
+from app.models.graph_base import Arrow, Concept, DisplayMeta
 
 
 # ── Domain-specific Attributes ───────────────────────────────────
@@ -18,6 +18,10 @@ class SolutionKind(String):
     captured here as a single comma-separated string."""
 
 
+class Code(String):
+    """Stable source code for a DEMAND concept or relation."""
+
+
 # ── Concrete Entity Types ────────────────────────────────────────
 
 
@@ -28,9 +32,9 @@ class Problem(Concept):
     )
 
     # Attributes shown in the detail-panel form (order matters)
-    form_attributes: ClassVar[list[str]] = []
-    # Subset that must be filled for the entity to count as "finished"
-    needed_attributes: ClassVar[list[str]] = ["domain"]
+    form_attributes: ClassVar[list[str]] = ["code"]
+    # Fields that must be filled for the entity to count as "finished"
+    needed_attributes: ClassVar[list[str]] = ["code", "domain"]
     # Markdown used to prefill the wiki page when a node of this type is
     # created. A node stays "unfinished" while its wiki content is empty or
     # still equal to this template (modulo whitespace).
@@ -45,6 +49,7 @@ class Problem(Concept):
         "## Problem Story\n\n\u200b\n\n## Notes\n\n\u200b\n\n## References\n\n\u200b\n"
     )
     domain: list[DomainName] = Flag(Card(min=0))
+    code: Code | None = None
 
 
 class Solution(Concept):
@@ -53,8 +58,8 @@ class Solution(Concept):
         icon="", color="#2878A9", bg_color="#E5EEF3"
     )
 
-    form_attributes: ClassVar[list[str]] = ["solution_kind"]
-    needed_attributes: ClassVar[list[str]] = ["domain"]
+    form_attributes: ClassVar[list[str]] = ["code", "solution_kind"]
+    needed_attributes: ClassVar[list[str]] = ["code", "domain"]
     # See the Problem.wiki_template note above: blank lines must use a
     # zero-width space (\u200B) so Lexical preserves them as empty paragraphs.
     wiki_template: ClassVar[str] = (
@@ -63,3 +68,13 @@ class Solution(Concept):
 
     domain: list[DomainName] = Flag(Card(min=0))
     solution_kind: SolutionKind | None = None
+    code: Code | None = None
+
+
+class DemandArrow(Arrow):
+    """Relation carrying the stable source code from the DEMAND dataset."""
+
+    flags = TypeFlags(name="demand_arrow")
+    needed_attributes: ClassVar[list[str]] = ["code"]
+
+    code: Code | None = None

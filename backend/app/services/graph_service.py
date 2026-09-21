@@ -11,7 +11,6 @@ from app.models.graph_base import (
     CreatedAt,
     Description,
     FlippedDirection,
-    GenericArrow,
     Id,
     IsUnplaced,
     Label,
@@ -25,6 +24,7 @@ from app.models.graph_base import (
 )
 from app.models.registry import (
     get_all_arrow_classes,
+    get_arrow_class_by_name,
     get_all_concept_classes,
     get_concept_class_by_name,
     require_schema_definition,
@@ -397,7 +397,7 @@ class GraphService:
         updated_at: datetime | str | None = None,
         flipped_direction: bool = False,
     ) -> dict[str, Any]:
-        """Create a GenericArrow relation between two concepts.
+        """Create the schema's default arrow relation between two concepts.
 
         If an arrow with the same arrow_uuid already exists, it is updated
         instead of inserted, preventing duplicate-key violations.
@@ -437,7 +437,8 @@ class GraphService:
         created_at_value = _normalize_datetime_for_typedb(created_at) or now
         updated_at_value = _normalize_datetime_for_typedb(updated_at) or now
 
-        arrow = GenericArrow(
+        arrow_cls = get_all_arrow_classes(self.schema_name)[0]
+        arrow = arrow_cls(
             arrow_uuid=Id(arrow_uuid),
             source=source,
             target=target,
@@ -456,7 +457,7 @@ class GraphService:
         arrow.__dict__["target"] = target
 
         try:
-            GenericArrow.manager(self._conn).put(arrow)
+            arrow_cls.manager(self._conn).put(arrow)
         except Exception:
             logger.exception(
                 "GraphService.create_arrow: TypeBridge put failed for arrow_uuid=%s source_concept_uuid=%s target_concept_uuid=%s",
@@ -631,6 +632,30 @@ class GraphService:
         )
         return attributes
 
+    @staticmethod
+    def _arrow_payload_attributes(payload: dict[str, Any]) -> dict[str, Any]:
+        attributes = dict(payload.get("attributes") or {})
+        reserved = {
+            "arrow_uuid",
+            "type_name",
+            "source_concept_uuid",
+            "target_concept_uuid",
+            "label_forward",
+            "label_backward",
+            "description",
+            "flipped_direction",
+            "attributes",
+            "created_at",
+            "updated_at",
+            "iid",
+        }
+        attributes.update(
+            (field_name, value)
+            for field_name, value in payload.items()
+            if field_name not in reserved
+        )
+        return attributes
+
     def _build_concept_instance(self, payload: dict[str, Any]) -> Concept:
         type_name = str(payload.get("type_name", ""))
         concept_cls = get_concept_class_by_name(type_name, self.schema_name)
@@ -686,22 +711,42 @@ class GraphService:
     ) -> Arrow:
         source = concepts_by_uuid[str(payload["source_concept_uuid"])]
         target = concepts_by_uuid[str(payload["target_concept_uuid"])]
+        type_name = str(payload.get("type_name", ""))
+        arrow_cls = (
+            get_arrow_class_by_name(type_name, self.schema_name) if type_name else None
+        )
+        if arrow_cls is None:
+            if type_name:
+                raise ValueError(
+                    f"Arrow type '{type_name}' is not allowed for schema '{self.schema_name}'"
+                )
+            arrow_cls = get_all_arrow_classes(self.schema_name)[0]
+
         now = _utc_now()
-        arrow = GenericArrow(
-            arrow_uuid=Id(str(payload["arrow_uuid"])),
-            source=source,
-            target=target,
-            label_forward=LabelForward(str(payload.get("label_forward", ""))),
-            label_backward=LabelBackward(str(payload.get("label_backward", ""))),
-            description=Description(str(payload.get("description", ""))),
-            flipped_direction=FlippedDirection(bool(payload.get("flipped_direction", False))),
-            created_at=CreatedAt(
+        kwargs: dict[str, Any] = {
+            "arrow_uuid": Id(str(payload["arrow_uuid"])),
+            "source": source,
+            "target": target,
+            "label_forward": LabelForward(str(payload.get("label_forward", ""))),
+            "label_backward": LabelBackward(str(payload.get("label_backward", ""))),
+            "description": Description(str(payload.get("description", ""))),
+            "flipped_direction": FlippedDirection(
+                bool(payload.get("flipped_direction", False))
+            ),
+            "created_at": CreatedAt(
                 _normalize_datetime_for_typedb(payload.get("created_at")) or now
             ),
-            updated_at=UpdatedAt(
+            "updated_at": UpdatedAt(
                 _normalize_datetime_for_typedb(payload.get("updated_at")) or now
             ),
+        }
+        kwargs.update(
+            self._wrap_attribute_values(
+                arrow_cls,
+                self._arrow_payload_attributes(payload),
+            )
         )
+        arrow = arrow_cls(**kwargs)
         arrow.__dict__["source"] = source
         arrow.__dict__["target"] = target
         return arrow
@@ -720,6 +765,11 @@ class GraphService:
         )
         arrow.source = concepts_by_uuid[str(payload["source_concept_uuid"])]
         arrow.target = concepts_by_uuid[str(payload["target_concept_uuid"])]
+        attributes = self._arrow_payload_attributes(payload)
+        for field_name, wrapped in self._wrap_attribute_values(
+            type(arrow), attributes
+        ).items():
+            setattr(arrow, field_name, wrapped)
         arrow.updated_at = UpdatedAt(_utc_now())
         manager = self._manager(type(arrow))
         manager.delete(arrow)
@@ -836,15 +886,15 @@ class GraphService:
 
     def _wrap_attribute_values(
         self,
-        concept_cls: type[Concept],
+        model_cls: type[Any],
         attributes: dict[str, Any],
     ) -> dict[str, Any]:
         wrapped: dict[str, Any] = {}
         for field_name, value in attributes.items():
-            attribute_info = _get_attribute_info(concept_cls, field_name)
+            attribute_info = _get_attribute_info(model_cls, field_name)
             if attribute_info is None:
                 raise ValueError(
-                    f"Unknown attribute '{field_name}' for concept type '{concept_cls.flags.name}'"
+                    f"Unknown attribute '{field_name}' for type '{model_cls.flags.name}'"
                 )
             wrapper_cls, is_multi_valued = attribute_info
             if is_multi_valued:

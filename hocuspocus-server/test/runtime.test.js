@@ -620,18 +620,29 @@ test('seed extraction normalizes runtime fields and loadAllSeedData reads explic
       id: 1,
       title: 'Alice',
       type: 'nugget',
+      code: 'RDF P-U0',
       wiki_content: '# Biography',
       position: { x: 10, y: 20 },
     }],
-    relationships: [{ id: 2, source_id: 1, target_id: 1, label_forward: 'knows' }],
+    relationships: [{
+      id: 2,
+      type: 'demand_arrow',
+      code: 'D-R2',
+      source_id: 1,
+      target_id: 1,
+      label_forward: 'knows',
+    }],
   };
   const transformed = transformSeedData(source);
   assert.equal(transformed.entities[0].label, 'Alice');
   assert.equal(transformed.entities[0].type_name, 'unidentified_flying_concept');
   assert.equal(transformed.entities[0].position_x, 10);
   assert.equal(transformed.entities[0].position_y, 20);
+  assert.equal(transformed.entities[0].code, 'RDF P-U0');
   assert.equal(transformed.wikis.length, 1);
   assert.equal(transformed.edges[0].source_concept_uuid, transformed.entities[0].concept_uuid);
+  assert.equal(transformed.edges[0].type_name, 'demand_arrow');
+  assert.equal(transformed.edges[0].code, 'D-R2');
 
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hocuspocus-seed-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
