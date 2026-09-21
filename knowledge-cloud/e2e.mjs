@@ -433,6 +433,7 @@ check('full-screen button present', (await page.locator('#fullBtn').count()) ===
 await page.click('#fullBtn'); await wait(page, 300); await page.keyboard.press('f'); await wait(page, 300);
 await page.click('#helpBtn'); await wait(page, 300);
 check('help opens', (await page.getAttribute('#help', 'hidden')) === null);
+check('the Help carries drawings next to its words, and each sits inside its entry', await page.evaluate(() => { const v = [...document.querySelectorAll('.help-card dd .vis')]; const shown = v.filter(x => x.getBoundingClientRect().width > 0); /* an svg has no offsetParent */ return v.length >= 8 && shown.length >= 4 && v.every(x => x.closest('dd')) && shown.every(x => x.getBoundingClientRect().width > 100); }));
 check('help credits carry GitHub and LinkedIn icons that open safely', await page.evaluate(() => { const a = [...document.querySelectorAll('.help-card .about a.ico')]; return a.length === 3 && a.every(x => x.querySelector('svg') && x.getAttribute('aria-label') && x.rel.includes('noopener') && x.target === '_blank') && a.some(x => /linkedin\.com/.test(x.href)) && a.filter(x => /github\.com/.test(x.href)).length === 2; }));
 await page.click('.helptabs [data-tab=about]'); await wait(page, 200);
 check('help About tab shows the about pane and nothing else', await page.evaluate(() => { const panes = [...document.querySelectorAll('.helppane')]; return panes.every(p => p.hidden === (p.dataset.pane !== 'about')); }));
