@@ -8,8 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from convert_yaml_to_seed import ConversionError, convert, convert_graph
+from convert_yaml_to_seed import (
+    ConversionError,
+    convert,
+    convert_graph,
+    split_title_and_code,
+)
 from convert_yaml_to_simplified_typeql import (
+    concept_names,
     fallback_page_title,
     load_graph,
     markdown_link,
@@ -48,13 +54,18 @@ def _assert_full_seed_contract(graph: dict, seed: dict) -> None:
     )
 
     nugget_by_id = {nugget["id"]: nugget for nugget in nuggets}
-    source_names = {
-        node["id"]: _source_values(node, "name")[0] for node in graph["nodes"]
+    source_titles, _ = concept_names(graph["nodes"])
+    expected_node_values = {
+        node_id: split_title_and_code(node_id, source_title)
+        for node_id, source_title in source_titles.items()
     }
-    name_counts = Counter(source_names.values())
+    stripped_title_counts = Counter(
+        title.casefold() for _, title in expected_node_values.values()
+    )
     base_nugget_fields = {
         "id",
         "type",
+        "code",
         "title",
         "description",
         "domain",
@@ -70,12 +81,10 @@ def _assert_full_seed_contract(graph: dict, seed: dict) -> None:
         )
         assert set(nugget) == expected_fields
         assert nugget["type"] == source_node["type"]
-        source_name = source_names[node_id]
-        expected_title = (
-            f"{source_name} [{node_id}]"
-            if name_counts[source_name] > 1
-            else source_name
-        )
+        expected_code, expected_title = expected_node_values[node_id]
+        if stripped_title_counts[expected_title.casefold()] > 1:
+            expected_title = f"{expected_title} ({expected_code})"
+        assert nugget["code"] == expected_code
         assert nugget["title"] == expected_title
         assert nugget["description"] == ""
         assert nugget["domain"] == _source_values(source_node, "domain")
@@ -103,11 +112,15 @@ def _assert_full_seed_contract(graph: dict, seed: dict) -> None:
         ]
         assert actual_references == expected_references
 
+    assert len({nugget["title"].casefold() for nugget in nuggets}) == len(nuggets)
+
     relationship_by_id = {
         relationship["id"]: relationship for relationship in relationships
     }
     relationship_fields = {
         "id",
+        "type",
+        "code",
         "source_id",
         "target_id",
         "label_forward",
@@ -117,6 +130,8 @@ def _assert_full_seed_contract(graph: dict, seed: dict) -> None:
     for source_edge in graph["edges"]:
         relationship = relationship_by_id[source_edge["id"]]
         assert set(relationship) == relationship_fields
+        assert relationship["type"] == "demand_arrow"
+        assert relationship["code"] == source_edge["id"]
         assert relationship["source_id"] == source_edge["origin"]
         assert relationship["target_id"] == source_edge["destination"]
         assert relationship["source_id"] in nugget_by_id
@@ -253,6 +268,7 @@ def test_convert_graph_matches_legacy_seed_loader_contract() -> None:
                 "id": "P1",
                 "type": "problem",
                 "title": "Problem one",
+                "code": "P1",
                 "description": "",
                 "domain": ["Data", "AI"],
                 "position": {"x": 0, "y": 0},
@@ -268,6 +284,7 @@ def test_convert_graph_matches_legacy_seed_loader_contract() -> None:
                 "id": "S1",
                 "type": "solution",
                 "title": "Solution one",
+                "code": "S1",
                 "description": "",
                 "domain": ["Data"],
                 "solution_kind": "tool, method",
@@ -283,6 +300,8 @@ def test_convert_graph_matches_legacy_seed_loader_contract() -> None:
         "relationships": [
             {
                 "id": "E1",
+                "type": "demand_arrow",
+                "code": "E1",
                 "source_id": "P1",
                 "target_id": "S1",
                 "label_forward": "addresses",
@@ -293,6 +312,8 @@ def test_convert_graph_matches_legacy_seed_loader_contract() -> None:
                 "id": "E2",
                 "source_id": "S1",
                 "target_id": "P1",
+                "type": "demand_arrow",
+                "code": "E2",
                 "label_forward": "",
                 "label_backward": "is addressed by",
                 "description": "",
@@ -349,6 +370,88 @@ def test_unique_titles_remain_unchanged() -> None:
     assert [node["title"] for node in seed["nuggets"]] == [
         "Problem one",
         "Solution one",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("source_id", "source_title", "expected_code", "expected_title"),
+    [
+        (
+            "RDF_P1h",
+            "RDF P1h: Incident response unclear",
+            "RDF_P1h",
+            "Incident response unclear",
+        ),
+        (
+            "DO_P1g",
+            "DATAOPS P1g: Incident response unclear",
+            "DATAOPS P1g",
+            "Incident response unclear",
+        ),
+        (
+            "DSD_P_KeyTermsNotConsistentlyDefined",
+            "DSD P-new: Key terms not consistently defined",
+            "DSD_P_KeyTermsNotConsistentlyDefined",
+            "Key terms not consistently defined",
+        ),
+        (
+            "P_RDF_U0",
+            "RDF P-U0: No coherent approach",
+            "RDF P-U0",
+            "No coherent approach",
+        ),
+        (
+            "S_RDF",
+            "RDF S0: Responsible Data Framework",
+            "RDF S0",
+            "Responsible Data Framework",
+        ),
+        (
+            "DOX_Framework_Chapter",
+            "DataOps: The Missing Piece",
+            "DOX_Framework_Chapter",
+            "DataOps: The Missing Piece",
+        ),
+    ],
+)
+def test_title_prefixes_are_stripped_and_richest_codes_are_retained(
+    source_id: str,
+    source_title: str,
+    expected_code: str,
+    expected_title: str,
+) -> None:
+    assert split_title_and_code(source_id, source_title) == (
+        expected_code,
+        expected_title,
+    )
+
+
+def test_titles_that_collide_after_prefix_removal_append_the_curated_code() -> None:
+    graph = sample_graph()
+    graph["nodes"][0]["id"] = "RDF_P1h"
+    graph["nodes"][0]["attributes"]["name"] = [
+        "RDF P1h: Incident response unclear"
+    ]
+    graph["nodes"][1]["id"] = "DO_P1g"
+    graph["nodes"][1]["type"] = "problem"
+    graph["nodes"][1]["attributes"]["name"] = [
+        "DATAOPS P1g: Incident response unclear"
+    ]
+    graph["edges"] = [
+        {
+            "id": "E1",
+            "type": "p-p-link",
+            "origin": "RDF_P1h",
+            "destination": "DO_P1g",
+            "attributes": {},
+        }
+    ]
+
+    seed = convert_graph(graph)
+
+    assert [node["title"] for node in seed["nuggets"]] == [
+        "Incident response unclear (RDF_P1h)",
+        "Incident response unclear (DATAOPS P1g)",
     ]
 
 

@@ -193,8 +193,8 @@ check('show all restores hidden domains', await page.evaluate(() => S.hidden.siz
 await page.click('.legend .row[data-d="DataOps"] .chev'); await wait(page, 600);
 check('chevron collapses again', await page.evaluate(() => !S.expanded.has('DataOps')));
 
-// 4b. the internal code is hidden from names but still searchable
-check('nugget names carry no internal code, while the code stays in the data', await page.evaluate(() => { const codeLike = /^[A-Za-z]{2,8}\s+[PS](-?[A-Za-z0-9]+)?\s*:\s/; return NODES.every(n => !codeLike.test(n.n)) && NODES.filter(n => n.code).length > 300 && NODES.some(n => /^From MLOps to DataOps:/.test(n.n)); }));
+// 4b. title prefixes are removed while the separate code stays searchable
+check('nugget names carry no code prefix, while the code stays in the data', await page.evaluate(() => { const codeLike = /^[A-Za-z]{2,8}\s+[PS](-?[A-Za-z0-9]+)?\s*:\s/; return NODES.every(n => !codeLike.test(n.n)) && NODES.filter(n => n.code).length === NODES.length && NODES.some(n => /^From MLOps to DataOps:/.test(n.n)); }));
 await page.fill('#q', 'DSD S3y'); await wait(page, 400);
 check('searching by the hidden code still finds the nugget', await page.evaluate(() => [...document.querySelectorAll('#results [data-id]')].some(r => r.dataset.id === 'S_DSD_3y' || /UFO/.test(r.textContent))));
 await page.fill('#q', ''); await wait(page, 200);

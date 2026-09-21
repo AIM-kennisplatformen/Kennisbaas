@@ -40,6 +40,7 @@ ARROW_EXCLUDED_FIELDS = {
     "arrow_uuid",
     "created_at",
     "updated_at",
+    "needed_attributes",
 }
 
 OPTIONAL_ARROW_FIELDS = {"description"}
@@ -193,11 +194,15 @@ def _introspect_arrow_type(cls: type[Arrow]) -> dict[str, Any]:
             }
         )
 
-    return {
+    result = {
         "type_name": cls.flags.name,
         "roles": ["source", "target"],
         "attributes": attributes,
     }
+    needed_attrs = getattr(cls, "needed_attributes", None)
+    if needed_attrs and isinstance(needed_attrs, (list, tuple)):
+        result["needed_attributes"] = list(needed_attrs)
+    return result
 
 
 def _unwrap_optional(field_type: Any) -> tuple[Any, bool]:
