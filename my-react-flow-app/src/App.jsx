@@ -56,6 +56,7 @@ import {
   getStoredAuthSession,
   clearStoredUserToken,
   getStoredUserSession,
+  setStoredUserToken,
   purgeExpiredUserToken,
   getCurrentEntry,
 } from './utils/authSession';
@@ -64,6 +65,7 @@ import {
   acceptTeamInvitation,
   declineTeamInvitation,
   inspectTeamInvitation,
+  loginWithEmailPassword,
   requestPasswordReset,
   resetPassword,
 } from './utils/apiClient';
@@ -3173,8 +3175,6 @@ function AcceptInvitationPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
   const [submitting, setSubmitting] = useState(false);
-  const [done, setDone] = useState(false);
-  const [needsPassword, setNeedsPassword] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(null);
 
@@ -3196,29 +3196,24 @@ function AcceptInvitationPage() {
     setError('');
     try {
       await acceptTeamInvitation(token, password);
-      setDone(true);
+      const session = await loginWithEmailPassword(preview.email, password);
+      setStoredUserToken(session.token);
+      notifyUserSessionChanged();
+      navigate('/', { replace: true });
     } catch (err) {
-      if (!needsPassword && err?.code === 'PASSWORD_REQUIRED' && !password) {
-        setNeedsPassword(true);
-        setError('Set a password to create your account and join the team.');
-      } else {
-        setError(err?.message || 'Could not accept the invitation. The link may have expired.');
-      }
+      setError(err?.message || 'Could not accept the invitation. The link may have expired.');
     } finally {
       setSubmitting(false);
     }
-  }, [token, needsPassword]);
+  }, [navigate, preview, token]);
 
   return (
     <AcceptInvitationScreen
       hasToken={Boolean(token)}
       submitting={submitting}
-      done={done}
-      needsPassword={needsPassword}
       error={error}
       preview={preview}
       onSubmit={handleSubmit}
-      onGoToLogin={() => navigate('/login')}
     />
   );
 }
