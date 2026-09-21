@@ -135,6 +135,8 @@ services:
     # deployments override them through an env file and the server overlay.
     environment:
       VITE_APP_MODE: ${VITE_APP_MODE:-demo}
+      # Vite's built-in exact-host allowlist; avoids hardcoding deployment domains.
+      __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: ${VITE_ALLOWED_HOST:-kennisbaas.demopreview.nl}
       VITE_HOCUSPOCUS_URL: ${VITE_HOCUSPOCUS_URL:-wss://collab.kennisbaas.demopreview.nl}
       VITE_HOCUSPOCUS_STATUS_URL: ${VITE_HOCUSPOCUS_STATUS_URL:-https://collab-status.kennisbaas.demopreview.nl}
       VITE_OFFLINE_EDIT_GRACE_MS: ${VITE_OFFLINE_EDIT_GRACE_MS:-120000}

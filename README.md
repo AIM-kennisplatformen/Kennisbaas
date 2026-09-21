@@ -107,6 +107,12 @@ collab.test.example.nl {
 Set `VITE_HOCUSPOCUS_URL=wss://collab.test.example.nl` and
 `VITE_HOCUSPOCUS_STATUS_URL=https://collab.test.example.nl`. Assign different
 host ports in each env file when several deployments share a host.
+Set `PUBLIC_DOMAIN` to the deployment's shared domain suffix and derive the
+public URLs from it in the env file. `FRONTEND_HOST` supports deployments whose
+frontend has an extra label, such as `app.test.example.nl`. Compose expands
+`VITE_ALLOWED_HOST=${FRONTEND_HOST}` into Vite's exact-host allowlist, so new
+deployments do not require changes to `vite.config.js`; do not disable the
+allowlist on an internet-facing development server.
 
 ### ⚠️ After changing frontend dependencies, you MUST recreate the node_modules volume
 
