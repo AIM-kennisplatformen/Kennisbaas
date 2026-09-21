@@ -2514,6 +2514,7 @@ function renderResults(){
     :`<button data-id="${esc(n.id)}" class="${i===activeIdx?'active':''}"><span class="t">${esc(n.n)}</span><span class="m"><b style="color:${colorOf[n.d]}">●</b> ${esc(n.d)} · ${n.t==='p'?'problem':'solution'} · ${degree.get(n.id)} rel.</span></button>`).join('')
     +(S.matches.size>12?`<button disabled><span class="m">${S.matches.size-12} more, refine your search</span></button>`:'');
   results.hidden=false;
+  const a=results.querySelector('.active'); if(a) a.scrollIntoView({block:'nearest'}); // ↑ ↓ keep the active row in view
 }
 function hideResults(){results.hidden=true;}
 results.addEventListener('mousedown',e=>{const b=e.target.closest('[data-id]');if(b){e.preventDefault();choose(b.dataset.id);}});
