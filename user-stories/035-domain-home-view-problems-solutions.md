@@ -19,7 +19,7 @@ The **Start view** list in the control panel offers:
 
 A Home view expands only that domain at its own place on the ring (Cross-cutting stays in the middle, the other domains stay collapsed where they are), uses the Problems ↔ Solutions layout, sets no focus (so nothing is dimmed) and fits the domain on screen. Domains always open in place, so the picture does not jump. Clicking a collapsed domain expands it and zooms to it.
 
-The **Browse** mode uses the same layout with every domain expanded and the whole cloud fitted on screen.
+The Views entry **Everything · problems ↔ solutions** uses the same layout with every domain expanded and the whole cloud fitted on screen (until release 0.21 this was the Browse mode).
 
 A hint line under the layout buttons states what the active layout arranges.
 
@@ -61,10 +61,10 @@ Given the Problems ↔ Solutions layout is active
 Then the line under the layout buttons reads "Per domain: problems in the inner ring, the solutions that address them in the outer ring."
 ```
 
-### AC-5: Browse mode
+### AC-5: Everything · problems ↔ solutions
 
 ```gherkin
-When I choose the Browse mode
+When I choose "Everything · problems ↔ solutions" from the Views menu
 Then every domain is expanded in the Problems ↔ Solutions layout
 And the whole cloud is fitted on screen with no focus
 ```

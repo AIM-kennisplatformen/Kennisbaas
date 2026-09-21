@@ -18,6 +18,7 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures++;
 };
 const wait = (p, ms) => p.waitForTimeout(ms);
+const DOMCOUNT = 8;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
@@ -30,13 +31,13 @@ await wait(page, 1800);
 
 // 1. boots in a working state
 await wait(page, 1500);
-check('boots on the collapsed community overview', await page.evaluate(() => !S.focus && S.expanded.size === 0 && S.role === 'onderzoeker'));
+check('boots on the collapsed community overview', await page.evaluate(() => !S.focus && S.expanded.size === 0 && !document.querySelector('.roles .modes')));
 check('cross-cutting sits in the centre', await page.evaluate(() => { const a = domainAnchor.get('Cross-cutting'); return Math.abs(a.x - W / 2) < 1 && Math.abs(a.y - H / 2) < 1; }));
 await page.click('#findBtn'); await wait(page, 200);
-check('the desktop magnifier puts the cursor in the search box', await page.evaluate(() => document.activeElement === document.getElementById('q') && !!document.getElementById('findBtn').offsetParent));
+check('the desktop magnifier puts the cursor in the search box', await page.evaluate(() => document.activeElement === document.getElementById('q') && !document.getElementById('searchPop').hidden && !!document.getElementById('findBtn').offsetParent));
 await page.keyboard.press('Escape'); await wait(page, 100);
-check('home, Views, search and help sit in one bar as tall as the mode switch', await page.evaluate(() => { const a = document.querySelector('.roles .actions'); if (!a) return false; const ids = ['homeIcon', 'viewsBtn', 'findBtn', 'helpBtn']; const inside = ids.every(id => a.contains(document.getElementById(id))); const ra = a.getBoundingClientRect(), rm = document.querySelector('.roles .modes').getBoundingClientRect(); return inside && Math.abs(ra.height - rm.height) < 2 && Math.abs(ra.top - rm.top) < 2; }));
-check('Views, the mode switch and the help button share one centre line', await page.evaluate(() => { const mid = el => { const r = document.querySelector(el).getBoundingClientRect(); return r.top + r.height / 2; }; const a = mid('.roles .modes'), b = mid('#viewsBtn'), c = mid('#helpBtn'); return Math.abs(a - b) <= 1.5 && Math.abs(a - c) <= 1.5; }));
+check('home, Views, search and help sit in one bar', await page.evaluate(() => { const a = document.querySelector('.roles .actions'); if (!a) return false; const ids = ['homeIcon', 'viewsBtn', 'findBtn', 'helpBtn']; return ids.every(id => a.contains(document.getElementById(id))) && a.getBoundingClientRect().height >= 28; }));
+check('Views and the help button share one centre line', await page.evaluate(() => { const mid = el => { const r = document.querySelector(el).getBoundingClientRect(); return r.top + r.height / 2; }; return Math.abs(mid('#viewsBtn') - mid('#helpBtn')) <= 1.5; }));
 { const hx = await page.evaluate(() => { const v = vNodes.find(x => x.super && x.d === 'DataOps'); return toScreen(v.x, v.y); });
   await page.mouse.move(hx[0], hx[1]); await wait(page, 150);
   check('pointing at a closed domain says click to open', await page.evaluate(() => !document.getElementById('flash').hidden && /click to open/.test(document.getElementById('flash').textContent) && /53 nuggets/.test(document.getElementById('flash').textContent)));
@@ -51,7 +52,6 @@ check('Views, the mode switch and the help button share one centre line', await 
   await page.mouse.move(30, 500); await wait(page, 400);
   check('the ring eases out again when the pointer leaves', await page.evaluate(() => S.hover === null && HOV.a === 0 && HOV.id === null));
   await page.click('#homeBtn'); await wait(page, 1200); }
-check('the mode switch fills in the text colour, not amber', await page.evaluate(() => { const b = document.querySelector('.roles .modes button[aria-pressed=true]'); const bg = getComputedStyle(b).backgroundColor, tx = getComputedStyle(document.body).color; return bg === tx; }));
 check('closed domains breathe on the overview', await page.evaluate(() => breathing === true && S.expanded.size === 0));
 await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 900);
 check('breathing stops once a domain opens', await page.evaluate(() => breathing === false));
@@ -146,21 +146,44 @@ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
     check('clicking that line opens nothing', await page.evaluate(() => S.expanded.size === 0)); }
   await page.evaluate(() => { S.hoverLink = null; }); await page.mouse.move(5, 400); await wait(page, 300); }
 
-// 2. modes
-for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'bipartite']]) {
-  await page.click(`[data-role=${role}]`);
-  await wait(page, 900);
-  const layout = await page.getAttribute('#layoutSeg [aria-pressed=true]', 'data-layout');
-  check(`mode ${role} sets layout ${expect}`, layout === expect, layout);
+// 2. no modes: one nugget, three ways (0.21)
+check('there is no mode switch; search, Views and help sit in the bar', await page.evaluate(() => !document.querySelector('.roles .modes') && !document.getElementById('rolehint') && !!document.getElementById('findBtn') && !!document.getElementById('viewsBtn')));
+check('the layout list no longer offers Distance', await page.evaluate(() => [...document.querySelectorAll('#layoutSeg button')].map(b => b.dataset.layout).join(',') === 'force,bipartite,hex'));
+{ // open a nugget from search: its relations first, then its place in the cloud, then rings by distance
+  await page.click('#findBtn'); await page.fill('#q', 'Data Catalogue'); await wait(page, 350); await page.keyboard.press('Enter'); await wait(page, 1500);
+  const f0 = await page.evaluate(() => ({ focus: S.focus, scope: S.scope, layout: S.layout, on: document.querySelector('#scopeSeg [aria-pressed=true]').dataset.scope }));
+  check('a result opens with only its relations', !!f0.focus && f0.scope === 'local' && f0.on === 'local', JSON.stringify(f0));
+  check('a small picture settles fast', await page.evaluate(() => Math.abs(sim.alphaDecay() - .1) < 1e-9));
+  check('the nugget switch has three buttons in this order', await page.evaluate(() => [...document.querySelectorAll('#scopeSeg button')].map(b => b.dataset.scope).join(',') === 'local,all,rings'));
+  await page.click('#scopeSeg [data-scope=rings]'); await wait(page, 1500);
+  const f1 = await page.evaluate(() => ({ focus: S.focus, scope: S.scope, layout: S.layout, on: document.querySelector('#scopeSeg [aria-pressed=true]').dataset.scope, spin: !document.getElementById('spin').disabled }));
+  check('Rings by distance keeps the nugget, shows the cloud in the rings layout and unlocks Ring spin', f1.focus === f0.focus && f1.scope === 'all' && f1.layout === 'rings' && f1.on === 'rings' && f1.spin, JSON.stringify(f1));
+  check('with rings by distance on, the layout buttons are locked and say why', await page.evaluate(() => [...document.querySelectorAll('#layoutSeg button')].every(b => b.disabled) && /Rings by distance is on/.test(document.getElementById('whyLayout').textContent)));
+  await page.click('#scopeSeg [data-scope=all]'); await wait(page, 1200);
+  const f2 = await page.evaluate(() => ({ layout: S.layout, on: document.querySelector('#scopeSeg [aria-pressed=true]').dataset.scope }));
+  check('Its place in the cloud puts the layout back', f2.layout === f0.layout && f2.on === 'all', JSON.stringify(f2));
+  check('and the layout buttons are free again', await page.evaluate(() => [...document.querySelectorAll('#layoutSeg button')].every(b => !b.disabled)));
+  await page.click('#scopeSeg [data-scope=rings]'); await wait(page, 1000);
+  await page.keyboard.press('Escape'); await wait(page, 1000);
+  check('closing the nugget while in rings puts the layout back too', await page.evaluate(() => !S.focus && S.layout !== 'rings'));
+  await page.click('#homeBtn'); await wait(page, 1200);
+}
+{ // a domain name in the search box lists the domain first and opens it as home
+  await page.click('#findBtn'); await page.fill('#q', 'governance'); await wait(page, 400);
+  const first = await page.evaluate(() => { const b = document.querySelector('#results [data-id]'); return b ? { id: b.dataset.id, text: b.textContent } : null; });
+  check('searching "governance" lists the domain Data Governance first', !!first && first.id === 'dom:Data Governance' && /domain/.test(first.text), JSON.stringify(first));
+  await page.keyboard.press('Enter'); await wait(page, 1800);
+  check('choosing the domain opens it as its home view', await page.evaluate(() => S.expanded.size === 1 && S.expanded.has('Data Governance') && !S.focus && S.layout === 'bipartite'));
+  await page.click('#homeBtn'); await wait(page, 1200);
 }
 
 // 3. layouts
-for (const l of ['bipartite', 'rings', 'hex', 'force']) {
+for (const l of ['bipartite', 'hex', 'force']) {
   await page.click(`[data-layout=${l}]`);
   await wait(page, 400);
   check(`layout ${l} selectable`, (await page.getAttribute('#layoutSeg [aria-pressed=true]', 'data-layout')) === l);
 }
-check('spin locked outside Distance layout', await page.isDisabled('#spin'));
+check('spin locked without rings by distance', await page.isDisabled('#spin'));
 await page.click('[data-layout=hex]');
 check('spacing locked in Grid layout', await page.isDisabled('#springs'));
 await page.click('[data-layout=force]');
@@ -195,19 +218,26 @@ check('chevron collapses again', await page.evaluate(() => !S.expanded.has('Data
 
 // 4b. title prefixes are removed while the separate code stays searchable
 check('nugget names carry no code prefix, while the code stays in the data', await page.evaluate(() => { const codeLike = /^[A-Za-z]{2,8}\s+[PS](-?[A-Za-z0-9]+)?\s*:\s/; return NODES.every(n => !codeLike.test(n.n)) && NODES.filter(n => n.code).length === NODES.length && NODES.some(n => /^From MLOps to DataOps:/.test(n.n)); }));
-await page.fill('#q', 'DSD S3y'); await wait(page, 400);
+await page.click('#findBtn'); await page.fill('#q', 'DSD S3y'); await wait(page, 400);
 check('searching by the hidden code still finds the nugget', await page.evaluate(() => [...document.querySelectorAll('#results [data-id]')].some(r => r.dataset.id === 'S_DSD_3y' || /UFO/.test(r.textContent))));
-await page.fill('#q', ''); await wait(page, 200);
+await page.keyboard.press('Escape'); await wait(page, 200);
+check('Esc closes the search palette', await page.evaluate(() => document.getElementById('searchPop').hidden && document.getElementById('searchVeil').hidden));
 
 // 5. search -> result -> neighbourhood
-await page.click('[data-role=onderzoeker]');
 await wait(page, 500);
-await page.fill('#q', '');
-await page.focus('#q');
+await page.click('#findBtn');
+check('the magnifier opens the search as a centred card', await page.evaluate(() => { const p = document.getElementById('searchPop'), r = p.getBoundingClientRect(); return !p.hidden && Math.abs((r.left + r.right) / 2 - W / 2) < 4 && r.width >= 500 && document.activeElement === document.getElementById('q'); }));
 await page.keyboard.type('data catalogue');
 await wait(page, 300);
 const hits = await page.locator('#results [data-id]').count();
 check('search lists results', hits > 0, `${hits} hits`);
+for (let i = 0; i < 11; i++) await page.keyboard.press('ArrowDown');
+await wait(page, 200);
+check('↓ keeps the active result in view inside the list', await page.evaluate(() => { const a = document.querySelector('#results .active'), r = document.getElementById('results'); if (!a) return false; const ra = a.getBoundingClientRect(), rr = r.getBoundingClientRect(); return ra.top >= rr.top - 1 && ra.bottom <= rr.bottom + 1; }));
+for (let i = 0; i < 11; i++) await page.keyboard.press('ArrowUp');
+await wait(page, 100);
+check('the results sit inside the card, under the box', await page.evaluate(() => { const p = document.getElementById('searchPop').getBoundingClientRect(), r = document.getElementById('results').getBoundingClientRect(); return r.top > p.top && r.bottom <= p.bottom + 1 && r.left >= p.left; }));
+check('the Views menu shows a house for the overview and hexagons for the rest', await page.evaluate(() => { const o = document.querySelector('#viewsMenu [data-view=overview] svg.ico path'); const others = [...document.querySelectorAll('#viewsMenu [data-view]:not([data-view=overview])')]; return !!o && /M3 9.6/.test(o.getAttribute('d')) && others.length === 10 && others.every(b => b.querySelector('svg.ico path') && /l7.3 4.2/.test(b.querySelector('svg.ico path').getAttribute('d'))); }));
 await page.keyboard.press('Enter');
 await wait(page, 1200);
 check('result opens in neighbourhood view', await page.evaluate(() => S.scope === 'local' && !!S.focus));
@@ -298,7 +328,7 @@ await page.click('#unpinAll'); await wait(page, 300);
 check('release button frees all pins and hides', (await page.evaluate(() => S.pinned.size)) === 0 && (await page.getAttribute('#unpinAll', 'hidden')) !== null);
 
 // 8b. multi-select (Miro-style): marquee, shift-click, group drag, Esc
-await page.click('[data-role=ontdekker]'); await wait(page, 3000);
+await page.evaluate(() => applyView('everything-ps')); await wait(page, 3000);
 await page.keyboard.press('Escape'); await wait(page, 300);
 const box = await page.evaluate(() => { const l = vNodes.filter(v => !v.super && v.d === 'Data Quality'); const xs = l.map(v => v.x * transform.k + transform.x), ys = l.map(v => v.y * transform.k + transform.y); return [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) + 20, Math.max(...ys) + 20]; });
 await page.mouse.move(box[0], box[1]); await page.mouse.down(); await page.mouse.move(box[2], box[3], { steps: 8 }); await page.mouse.up();
@@ -522,10 +552,18 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
     const row = await m.evaluate(() => { const b = document.querySelector('#dRels [data-go]'); b.scrollIntoView({ block: 'center' }); return b.dataset.go; });
     await m.tap('#dRels [data-go]'); await wait(m, 1200);
     check('phone: a row in the list opens that nugget', await m.evaluate(id => S.focus === id && !S.domSheet, row));
+    await wait(m, 1600);
+    check('phone: no label runs under the Cloud/Nearby switch or the zoom bar', await m.evaluate(() => { draw(); const bars = [document.getElementById('scopeRail'), document.querySelector('.zoombar')].filter(el => el && !el.hidden).map(el => el.getBoundingClientRect()).filter(r => r.width > 2);
+      const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      let bad = 0; for (const r of labelRectsDrawn.values()) { const x = r.x * transform.k + transform.x, y = r.y * transform.k + transform.y, sr = { left: x, top: y, right: x + r.w * transform.k, bottom: y + r.h * transform.k }; if (bars.some(b => hit(sr, b))) bad++; } return bad === 0; }));
   }
   await m.tap('#findBtn'); await wait(m, 900);
   check('phone: the magnifier in the search box sits on the middle line of the box', await m.evaluate(() => { const i = document.querySelector('.search .field svg').getBoundingClientRect(), q = document.getElementById('q').getBoundingClientRect(); return Math.abs((i.top + i.height / 2) - (q.top + q.height / 2)) <= 1.5; }));
-check('phone: the magnifier opens the controls with the search ready', await m.evaluate(() => document.body.classList.contains('sheetOpen') && document.activeElement === document.getElementById('q')));
+check('phone: the magnifier opens the search card with the cursor in the box, inside the screen', await m.evaluate(() => { const p = document.getElementById('searchPop'), r = p.getBoundingClientRect(); return !p.hidden && !document.body.classList.contains('sheetOpen') && document.activeElement === document.getElementById('q') && r.left >= 0 && r.right <= innerWidth; }));
+  await m.tap('#searchX'); await wait(m, 300);
+  check('phone: the cross closes the search card', await m.evaluate(() => document.getElementById('searchPop').hidden && document.getElementById('searchVeil').hidden));
+  await m.tap('#menuBtn'); await wait(m, 500);
+  check('phone: the hamburger opens the controls', await m.evaluate(() => document.body.classList.contains('sheetOpen') && document.getElementById('menuBtn').getAttribute('aria-expanded') === 'true'));
   await m.tap('#menuBtn'); await wait(m, 500);
   check('phone: the hamburger closes the controls again', await m.evaluate(() => !document.body.classList.contains('sheetOpen') && document.getElementById('menuBtn').getAttribute('aria-expanded') === 'false'));
   await m.waitForFunction(() => sim.alpha() < 0.03, null, { timeout: 8000 }).catch(() => {});
@@ -579,7 +617,7 @@ check('phone: the magnifier opens the controls with the search ready', await m.e
     await m.touchscreen.tap(spot[0], spot[1]); await wait(m, 400);
   }
   check('phone: a tap outside closes the views menu', await m.evaluate(() => document.getElementById('viewsMenu').hidden));
-  check('phone: the mode row, home, views, search and help sit on one line', await m.evaluate(() => { const a = document.querySelector('.roles .modes').getBoundingClientRect(), b = document.getElementById('helpBtn').getBoundingClientRect(); return Math.abs(a.top - b.top) < 6 && b.right <= innerWidth; }));
+  check('phone: home, views, search and help sit on one line inside the screen', await m.evaluate(() => { const a = document.getElementById('homeIcon').getBoundingClientRect(), b = document.getElementById('helpBtn').getBoundingClientRect(); return Math.abs(a.top - b.top) < 6 && b.right <= innerWidth; }));
   await m.tap('#viewsBtn'); await wait(m, 400);
   check('phone: the views menu ends above the zoom bar', await m.evaluate(() => document.getElementById('viewsMenu').getBoundingClientRect().bottom <= document.querySelector('.zoombar').getBoundingClientRect().top + 1));
   await m.evaluate(() => closeViews());
