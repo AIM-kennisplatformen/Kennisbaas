@@ -18,6 +18,7 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures++;
 };
 const wait = (p, ms) => p.waitForTimeout(ms);
+const DOMCOUNT = 8;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
@@ -146,12 +147,39 @@ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
     check('clicking that line opens nothing', await page.evaluate(() => S.expanded.size === 0)); }
   await page.evaluate(() => { S.hoverLink = null; }); await page.mouse.move(5, 400); await wait(page, 300); }
 
-// 2. modes
-for (const [role, expect] of [['ontdekker', 'bipartite'], ['gids', 'rings'], ['onderzoeker', 'bipartite']]) {
+// 2. modes: two ways of looking, and neither takes the open nugget away (0.21)
+check('the mode switch has Find and Browse and no Follow', await page.evaluate(() => [...document.querySelectorAll('.roles .modes button')].map(b => b.textContent.trim()).join(',') === 'Find,Browse'));
+for (const [role, expect] of [['ontdekker', 'bipartite'], ['onderzoeker', 'bipartite']]) {
   await page.click(`[data-role=${role}]`);
   await wait(page, 900);
   const layout = await page.getAttribute('#layoutSeg [aria-pressed=true]', 'data-layout');
   check(`mode ${role} sets layout ${expect}`, layout === expect, layout);
+}
+{ // open a nugget in Find, then switch back and forth
+  await page.click('[data-role=onderzoeker]'); await wait(page, 400);
+  await page.focus('#q'); await page.fill('#q', 'Data Catalogue'); await wait(page, 350); await page.keyboard.press('Enter'); await wait(page, 1500);
+  const f0 = await page.evaluate(() => ({ focus: S.focus, scope: S.scope }));
+  check('a result opens in the neighbourhood', !!f0.focus && f0.scope === 'local', JSON.stringify(f0));
+  check('a small picture settles fast', await page.evaluate(() => Math.abs(sim.alphaDecay() - .1) < 1e-9));
+  await page.click('[data-role=ontdekker]'); await wait(page, 1600);
+  const f1 = await page.evaluate(() => ({ focus: S.focus, scope: S.scope, expanded: S.expanded.size, drawerOpen: !!document.querySelector('.drawer') && !document.querySelector('.drawer').classList.contains('closed') }));
+  check('Browse keeps the open nugget and opens every domain around it', f1.focus === f0.focus && f1.scope === 'all' && f1.expanded === DOMCOUNT, JSON.stringify(f1));
+  await page.click('[data-role=onderzoeker]'); await wait(page, 1500);
+  const f2 = await page.evaluate(() => { const keep = new Set([byId.get(S.focus).d]); for (const e of adj.get(S.focus)) keep.add(byId.get(e.o).d); return { focus: S.focus, scope: S.scope, expanded: [...S.expanded], onlyRelated: [...S.expanded].every(d => keep.has(d)), keep: keep.size }; });
+  check('Find keeps the open nugget and closes only unrelated domains', f2.focus === f0.focus && f2.scope === 'local' && f2.onlyRelated && f2.expanded.length > 0, JSON.stringify(f2));
+  await page.keyboard.press('Escape'); await wait(page, 300); await page.keyboard.press('Escape'); await wait(page, 600);
+  await page.click('[data-role=ontdekker]'); await wait(page, 1200);
+  await page.click('[data-role=onderzoeker]'); await wait(page, 900);
+  check('Find without an open nugget collapses everything and offers the search box', await page.evaluate(() => S.expanded.size === 0 && !S.focus && document.activeElement === document.getElementById('q')));
+  await page.keyboard.press('Escape'); await wait(page, 200);
+}
+{ // a domain name in the search box lists the domain first and opens it as home
+  await page.focus('#q'); await page.fill('#q', 'governance'); await wait(page, 400);
+  const first = await page.evaluate(() => { const b = document.querySelector('#results [data-id]'); return b ? { id: b.dataset.id, text: b.textContent } : null; });
+  check('searching "governance" lists the domain Data Governance first', !!first && first.id === 'dom:Data Governance' && /domain/.test(first.text), JSON.stringify(first));
+  await page.keyboard.press('Enter'); await wait(page, 1800);
+  check('choosing the domain opens it as its home view', await page.evaluate(() => S.expanded.size === 1 && S.expanded.has('Data Governance') && !S.focus && S.layout === 'bipartite'));
+  await page.click('#homeBtn'); await wait(page, 1200);
 }
 
 // 3. layouts
@@ -522,6 +550,10 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
     const row = await m.evaluate(() => { const b = document.querySelector('#dRels [data-go]'); b.scrollIntoView({ block: 'center' }); return b.dataset.go; });
     await m.tap('#dRels [data-go]'); await wait(m, 1200);
     check('phone: a row in the list opens that nugget', await m.evaluate(id => S.focus === id && !S.domSheet, row));
+    await wait(m, 1600);
+    check('phone: no label runs under the Cloud/Nearby switch or the zoom bar', await m.evaluate(() => { draw(); const bars = [document.getElementById('scopeRail'), document.querySelector('.zoombar')].filter(el => el && !el.hidden).map(el => el.getBoundingClientRect()).filter(r => r.width > 2);
+      const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      let bad = 0; for (const r of labelRectsDrawn.values()) { const x = r.x * transform.k + transform.x, y = r.y * transform.k + transform.y, sr = { left: x, top: y, right: x + r.w * transform.k, bottom: y + r.h * transform.k }; if (bars.some(b => hit(sr, b))) bad++; } return bad === 0; }));
   }
   await m.tap('#findBtn'); await wait(m, 900);
   check('phone: the magnifier in the search box sits on the middle line of the box', await m.evaluate(() => { const i = document.querySelector('.search .field svg').getBoundingClientRect(), q = document.getElementById('q').getBoundingClientRect(); return Math.abs((i.top + i.height / 2) - (q.top + q.height / 2)) <= 1.5; }));

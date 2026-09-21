@@ -618,9 +618,8 @@ body.rightHidden .edgetab.right{right:0}
   <div class="roles">
     <div class="modes" role="group" aria-label="Mode">
       <span class="modelbl">Mode</span>
-      <button data-role="onderzoeker" aria-pressed="true" title="Search first, open one nugget at a time">Find</button>
-      <button data-role="ontdekker" aria-pressed="false" title="Everything open, problems and solutions per domain">Browse</button>
-      <button data-role="gids" aria-pressed="false" title="Follow one thread outward from the focus">Follow</button>
+      <button data-role="onderzoeker" aria-pressed="true" title="Search first, read one nugget with its relations">Find</button>
+      <button data-role="ontdekker" aria-pressed="false" title="Everything open, problems and solutions per domain; the open nugget stays open">Browse</button>
     </div>
     <div class="actions" role="group" aria-label="Actions">
     <button class="helpbtn homebtn" id="homeIcon" title="Back to the overview of the whole community (same as the DEMAND logo)" aria-label="Home: back to the overview"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 8.6 9 3l6.5 5.6M4.3 7.6V15h3.4v-4h2.6v4h3.4V7.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -753,7 +752,7 @@ body.rightHidden .edgetab.right{right:0}
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
       <button role="tab" data-tab="about" aria-selected="false">About</button>
-      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.20</b></button>
+      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.21</b></button>
     </div>
 
     <div class="helppane" data-pane="basic">
@@ -773,7 +772,7 @@ body.rightHidden .edgetab.right{right:0}
       <p>The page opens on the community overview with every domain collapsed. The house next to Views, and the DEMAND logo, bring you back there and clear filters and search.</p>
       <p class="tourline"><button class="tourbtn" id="tourBtn" type="button">Take the 1-minute tour</button> <span>Three short hints, each next to the thing it talks about, marked with a dotted amber ring. They appear once on a first visit. This button returns to the overview and plays them again.</span></p>
       <dl>
-        <dt>Mode switch</dt><dd>Three positions, one always active. <b>Find</b>: everything collapsed, search first, a result opens with only its relations. <b>Browse</b>: every domain open, problems inside and solutions outside, fitted on screen. <b>Follow</b>: distance rings around the focus to trace one thread. Hover a mode for details.</dd>
+        <dt>Mode switch</dt><dd>Two ways of looking, one always active, and neither takes your open nugget away. <b>Find</b>: search first; a result opens with only its relations, and switching here closes every domain that has nothing to do with the open nugget. <b>Browse</b>: every domain open, problems inside and solutions outside, fitted on screen; the open nugget stays highlighted. To trace a thread by distance, open the nugget, choose <b>Cloud</b> in its panel and the <b>Distance</b> layout. Hover a mode for details.</dd>
         <dt>Views menu</dt><dd>Next to the modes. Whole community: overview, everything as clusters, everything as problems ↔ solutions. Domain home: one per domain, only that domain open, zoomed to fit.</dd>
         <dt>Open a domain</dt><dd><svg class="vis" viewBox="0 0 132 64" aria-hidden="true"><circle cx="66" cy="28" r="14" fill="none" stroke="#7ee0a5" stroke-width=".8" stroke-dasharray="2 2" stroke-opacity=".7"/><circle cx="66" cy="28" r="26" fill="none" stroke="#7ee0a5" stroke-width=".8" stroke-dasharray="2 2" stroke-opacity=".7"/><circle cx="52.8" cy="23.2" r="3" fill="var(--ink)" stroke="#7ee0a5" stroke-width="1.5"/><circle cx="61.2" cy="14.8" r="3" fill="var(--ink)" stroke="#7ee0a5" stroke-width="1.5"/><circle cx="73.0" cy="15.9" r="3" fill="var(--ink)" stroke="#7ee0a5" stroke-width="1.5"/><circle cx="79.2" cy="23.2" r="3" fill="var(--ink)" stroke="#7ee0a5" stroke-width="1.5"/><path d="M40.4 20.3 L43.2 21.9 L43.2 25.1 L40.4 26.7 L37.6 25.1 L37.6 21.9 Z" fill="#7ee0a5"/><path d="M44.7 9.9 L47.5 11.5 L47.5 14.7 L44.7 16.3 L41.9 14.7 L41.9 11.5 Z" fill="#7ee0a5"/><path d="M53.0 2.3 L55.8 3.9 L55.8 7.1 L53.0 8.7 L50.2 7.1 L50.2 3.9 Z" fill="#7ee0a5"/><path d="M63.7 -1.1 L66.5 0.5 L66.5 3.7 L63.7 5.3 L61.0 3.7 L61.0 0.5 Z" fill="#7ee0a5"/><path d="M74.9 0.4 L77.7 2.0 L77.7 5.2 L74.9 6.8 L72.1 5.2 L72.1 2.0 Z" fill="#7ee0a5"/><path d="M84.4 6.4 L87.2 8.0 L87.2 11.2 L84.4 12.8 L81.6 11.2 L81.6 8.0 Z" fill="#7ee0a5"/><path d="M90.4 15.9 L93.2 17.5 L93.2 20.7 L90.4 22.3 L87.7 20.7 L87.7 17.5 Z" fill="#7ee0a5"/><path d="M91.9 27.1 L94.7 28.7 L94.7 31.9 L91.9 33.5 L89.1 31.9 L89.1 28.7 Z" fill="#7ee0a5"/><text x="66" y="16" text-anchor="middle" font-size="5.5" letter-spacing=".1em" fill="#7ee0a5" font-family="Montserrat,sans-serif" font-weight="800">PROBLEMS</text><text x="66" y="5" text-anchor="middle" font-size="5.5" letter-spacing=".1em" fill="#7ee0a5" font-family="Montserrat,sans-serif" font-weight="800" opacity=".8">SOLUTIONS</text><text x="66" y="61" text-anchor="middle" font-size="7.5" font-weight="900" letter-spacing=".08em" fill="#7ee0a5" font-family="Montserrat,sans-serif">DATAOPS</text></svg>Click its hexagon, or its name or chevron in the panel. It opens in place with two dashed guide rings, PROBLEMS inside and SOLUTIONS outside, and the view zooms to it. Open domains are bold in the panel. Click its name in the panel, or the big caption on the canvas, to collapse it again. A line from an open nugget to a closed hexagon wears that domain's colour and bundles the relations into it; point at it to see how many, click it to open that domain too.</dd>
       </dl>
@@ -781,7 +780,7 @@ body.rightHidden .edgetab.right{right:0}
     <section>
       <h3>3 · Find and read</h3>
       <dl>
-        <dt>Search</dt><dd>Press <kbd>/</kbd> or click the search box. Matches light up, the rest dims. ↑ ↓ and <kbd>Enter</kbd> open a result; its domain expands automatically.</dd>
+        <dt>Search</dt><dd>Press <kbd>/</kbd> or click the search box. Matches light up, the rest dims. ↑ ↓ and <kbd>Enter</kbd> open a result; its domain expands automatically. A domain name in the results opens that domain as its home view.</dd>
         <dt>Focus</dt><dd>Click a nugget. The panel on the left opens with its type, domain, description, wiki text and relations. Relations and nugget links are clickable; web references open in a new tab.</dd>
         <dt>Connected domains</dt><dd><svg class="vis" viewBox="0 0 132 64" aria-hidden="true"><circle cx="22" cy="40" r="6" fill="var(--ink)" stroke="#7ee0a5" stroke-width="1.8"/><circle cx="22" cy="40" r="9.5" fill="none" stroke="var(--amber)" stroke-width="1.4"/><line x1="31" y1="38" x2="84" y2="30" stroke="#b77cff" stroke-width="1.6"/><path d="M100.0 15.0 L113.0 22.5 L113.0 37.5 L100.0 45.0 L87.0 37.5 L87.0 22.5 Z" fill="#b77cff" fill-opacity=".16" stroke="#b77cff" stroke-width="1.5"/><text x="100" y="33" text-anchor="middle" font-size="9" font-weight="800" fill="var(--text)" font-family="Montserrat,sans-serif">139</text><rect x="104" y="6" width="24" height="12" rx="3" fill="var(--panel)" stroke="#b77cff" stroke-opacity=".8"/><text x="116" y="15" text-anchor="middle" font-size="7" font-weight="600" fill="#b77cff" font-family="IBM Plex Sans,sans-serif">2 ↔</text></svg>Chips under the title show which domains the nugget is connected to and how many relations go there, plus how many cross into other domains. Collapsed domains in the cloud carry a badge <b>2 ↔</b> in the domain colour with the same count (point at it to read it, click it to open that domain), and the domain rows in the panel show it as amber number over the total.</dd>
         <dt>Neighbourhood</dt><dd>Switch from Cloud to Neighbourhood, or press <kbd>L</kbd>: only the focus and its relations, arrows for direction, 1 or 2 hops.</dd>
@@ -868,11 +867,23 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
+      <h3>0.21 · 21 September 2026 · two modes, nothing lost</h3>
+      <ul>
+        <li>The mode switch has two positions, Find and Browse. Follow is gone: it showed the open nugget with the cloud faded around it, which you get by choosing Cloud in the nugget's panel and the Distance layout.</li>
+        <li>Switching modes never takes your open nugget away. Browse grows the map around it; Find closes only the domains that have nothing to do with it.</li>
+        <li>Typing a domain name in the search box lists that domain at the top; choosing it opens the domain as its home view.</li>
+        <li>Labels keep clear of the Cloud/Nearby switch, the zoom bar and a hint card.</li>
+        <li>A neighbourhood or a single domain comes to rest in about a second instead of two.</li>
+      </ul>
+    </section>
+    <section>
       <h3>0.20 · 21 September 2026 · a Help with pictures</h3>
       <ul>
         <li>The Help shows small drawings next to the words: a closed domain, solutions and problems, a relation line, the four rings around a nugget, an open domain with its two rings, labels, the relation badge with a bundle line, and a pinned nugget.</li>
       </ul>
     </section>
+    <details>
+      <summary>Earlier releases · 0.1 to 0.19</summary>
     <section>
       <h3>0.19 · 18 September 2026 · names beside the ring</h3>
       <ul>
@@ -880,8 +891,6 @@ body.rightHidden .edgetab.right{right:0}
         <li>The name of an open domain now sits outside its ring, under it by default, the way the name sits under a closed hexagon; it never covers the domain's own nuggets. Where other nuggets crowd that spot it picks a quieter side, chosen once the layout is at rest so it does not jump. The open nugget and the one under your pointer are drawn on top of it, and the name steps back while one of them lies on it.</li>
       </ul>
     </section>
-    <details>
-      <summary>Earlier releases · 0.1 to 0.18</summary>
     <section>
       <h3>0.18 · 18 September 2026 · every relation named</h3>
       <ul>
@@ -1313,6 +1322,7 @@ function applyForces(restart){
        .force('x',d3.forceX(v=>domainAnchor.get(v.d).x).strength(.02))
        .force('y',d3.forceY(v=>domainAnchor.get(v.d).y).strength(.02));
   }
+  sim.alphaDecay(vNodes.length<=80?.1:.045); // a neighbourhood or one domain comes to rest in about a second instead of two
   if(restart){
     if(S.expandFrom){ // a domain just opened: settle off-screen, then unfold from the hexagon in ~450 ms
       const from=S.expandFrom; S.expandFrom=null;
@@ -1614,8 +1624,10 @@ function drawLabels(captionRects){
   if(leftPad()>40){const [x0,y0]=toW(0,0),[x1,y1]=toW(leftPad()-10,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
   if(rightPad()>40){const [x0,y0]=toW(W-rightPad()+6,0),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
   if(isPhone()){const [x0,y0]=toW(0,H-bottomPad()),[x1,y1]=toW(W,H);placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0});}
-  for(const el of [document.getElementById('scopeRail'),document.querySelector('.zoombar')]){ // the rail and the zoom bar are taken ground too
-    if(!el||el.hidden||!el.offsetParent) continue; const rr=el.getBoundingClientRect(); const [x0,y0]=toW(rr.left-4,rr.top-4),[x1,y1]=toW(rr.right+4,rr.bottom+4); placed.push({x:x0,y:y0,w:x1-x0,h:y1-y0}); }
+  const bars=[]; // the fixed bars, kept apart so the focus label's last resort can still steer around them
+  for(const el of [document.getElementById('scopeRail'),document.querySelector('.zoombar'),document.getElementById('coach')]){ // the rail, the zoom bar and a hint card are taken ground too
+    if(!el||el.hidden) continue; const rr=el.getBoundingClientRect(); if(rr.width<2||rr.height<2) continue; // fixed elements have no offsetParent, so visibility is read from the rect
+    const [x0,y0]=toW(rr.left-4,rr.top-4),[x1,y1]=toW(rr.right+4,rr.bottom+4); const br={x:x0,y:y0,w:x1-x0,h:y1-y0}; placed.push(br); bars.push(br); }
   // everything beyond the screen edges counts as taken, so a label flips to the other side instead of running off
   const [wl,wt]=toW(0,0), [wr,wb]=toW(W,H), tall=(wb-wt)+8000/k;
   placed.push({x:wr,y:wt-4000/k,w:6000/k,h:tall},{x:wl-6000/k,y:wt-4000/k,w:6000/k,h:tall},
@@ -1652,8 +1664,9 @@ function drawLabels(captionRects){
       const [pl]=toW(leftPad(),0), [pr]=toW(W-rightPad(),0); // the panels count as edges too, so the name never slides under one
       const clampX=x=>Math.max(pl+6/k,Math.min(x,pr-tw-6/k));
       const fitsRight=v.sx+r+4+tw<=pr-6/k, fitsLeft=v.sx-r-4-tw>=pl+6/k;
-      if(fitsRight) spot=cands[0]; else if(fitsLeft) spot=cands[1];
-      else spot=[clampX(cands[2][0]),cands[2][1]]; // no room beside it: below the node, never on top of it
+      const below=[clampX(cands[2][0]),cands[2][1]], above=[clampX(cands[3][0]),cands[3][1]];
+      const order=[fitsRight?cands[0]:null,fitsLeft?cands[1]:null,below,above].filter(Boolean);
+      spot=order.find(([x,y])=>!over(bars,x,y,tw,th))||(fitsRight?cands[0]:fitsLeft?cands[1]:below); // first side that also clears the fixed bars; never on top of the node
     }
     if(!spot) continue;
     const [x,y]=spot; placed.push({x,y,w:tw,h:th}); labelsDrawn.add(v.id); if(isF) focusLabelRect={x,y,w:tw,h:th}; labelRectsDrawn.push({id:v.id,x,y,w:tw,h:th,far});
@@ -2462,24 +2475,24 @@ function setLabels(m){S.labels=m;document.querySelectorAll('#labelSeg button').f
 
 // ---------- roles ----------
 document.querySelector('.roles').addEventListener('click',e=>{const b=e.target.closest('[data-role]');if(b)setRole(b.dataset.role);});
-const ROLEHINT={onderzoeker:'Find: search, open a nugget, read it in its neighbourhood.',ontdekker:'Browse: every domain open, problems inside, solutions outside.',gids:'Follow: rings by distance from your focus, step along the trail.'};
+const ROLEHINT={onderzoeker:'Find: search, open a nugget, read it with its relations.',ontdekker:'Browse: every domain open, problems inside, solutions outside.'};
 const ROLEINFO={
-  onderzoeker:{t:'Find',p:'You know roughly what you are looking for.',layout:'Problems ↔ Solutions, all domains collapsed',labels:'Hubs',start:'Search box focused. A result opens in the neighbourhood view with only its relations.'},
-  ontdekker:{t:'Browse',p:'You want to see what a domain holds.',layout:'Problems ↔ Solutions, all domains expanded',labels:'Hubs',start:'The whole cloud fitted on screen, no focus. Click a domain caption area to zoom in.'},
-  gids:{t:'Follow',p:'You want to trace one thread outward.',layout:'Distance rings around the focus, very slow spin',labels:'Hubs',start:'The biggest hub if nothing is in focus. Step with ← → and the trail.'}};
+  onderzoeker:{t:'Find',p:'You are looking for something.',layout:'Problems ↔ Solutions; only what belongs to the open nugget stays open',labels:'Hubs',start:'Search box focused. A result opens with only its relations; switch to Cloud to see the rest around it. An open nugget stays open when you switch here.'},
+  ontdekker:{t:'Browse',p:'You want to see what there is.',layout:'Problems ↔ Solutions, all domains expanded',labels:'Hubs',start:'The whole cloud fitted on screen. An open nugget stays open and highlighted; click a domain caption area to zoom in.'}};
 const rolepop=document.getElementById('rolepop');
 function showRolePop(btn){const i=ROLEINFO[btn.dataset.role];rolepop.innerHTML=`<h4>${i.t}</h4><p>${i.p}</p><dl><dt>Layout</dt><dd>${i.layout}</dd><dt>Labels</dt><dd>${i.labels}</dd><dt>Starts</dt><dd>${i.start}</dd></dl>`;
   const r=btn.getBoundingClientRect();rolepop.style.left=Math.min(r.left,W-280)+'px';rolepop.style.top=(r.bottom+8)+'px';rolepop.hidden=false;}
 document.querySelectorAll('.roles button[data-role]').forEach(b=>{b.addEventListener('mouseenter',()=>showRolePop(b));b.addEventListener('focus',()=>showRolePop(b));b.addEventListener('mouseleave',()=>rolepop.hidden=true);b.addEventListener('blur',()=>rolepop.hidden=true);});
 function setRole(r){
   S.role=r;document.getElementById('rolehint').textContent=ROLEHINT[r];document.querySelectorAll('.roles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===r));
-    if(r==='ontdekker'){DOMAINS.forEach(d=>S.expanded.add(d.name));setLabels('hubs');S.scope='all';syncScopeUI();clearFocus();setLayout('bipartite');build();setTimeout(fitView,700);}
-  if(r==='onderzoeker'){S.expanded.clear();setLabels('hubs');clearFocus();setLayout('bipartite');build();q.focus();}
-  if(r==='gids'){if(S.scope==='local'){S.scope='all';syncScopeUI();}}
-  if(r==='gids'){DOMAINS.forEach(d=>S.expanded.add(d.name));setLabels('hubs');
-    if(!S.focus){const hub=[...degree.entries()].sort((a,b)=>b[1]-a[1])[0][0];focusNode(hub,{pan:false});}
-    setLayout('rings');build();const sp=document.getElementById('spin');sp.value=.05;S.spin=.05;document.getElementById('spinVal').textContent='0.05';
-    d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);}
+  // A mode is a way of looking, never a reset: whichever nugget is open stays open (21 September, after the walk-through).
+  if(r==='ontdekker'){DOMAINS.forEach(d=>S.expanded.add(d.name));setLabels('hubs');S.scope='all';syncScopeUI();setLayout('bipartite');build();setTimeout(fitView,700);}
+  if(r==='onderzoeker'){setLabels('hubs');setLayout('bipartite');
+    if(S.focus){ // keep the open nugget; close every domain that has nothing to do with it
+      const keep=new Set([byId.get(S.focus).d]);for(const e of (adj.get(S.focus)||[]))keep.add(byId.get(e.o).d);
+      for(const d of [...S.expanded]) if(!keep.has(d)) S.expanded.delete(d);
+      S.scope='local';syncScopeUI();build();setTimeout(fitView,650);}
+    else {S.expanded.clear();build();q.focus();}}
   renderLegend();
 }
 
@@ -2496,13 +2509,16 @@ q.addEventListener('input',()=>{
     if(terms.every(t=>hay.includes(t))){let sc=0;const tl=n.n.toLowerCase();if(tl.includes(s))sc+=10;if(tl.startsWith(s))sc+=5;sc+=Math.min(3,(degree.get(n.id)||0)/8);scored.push([sc,n]);}
   }
   scored.sort((a,b)=>b[0]-a[0]);
-  lastHits=scored.slice(0,12).map(x=>x[1]);
+  const domHits=DOMAINS.filter(d=>d.name.toLowerCase().includes(s)).map(d=>({dom:true,id:'dom:'+d.name,n:d.name,d:d.name,count:d.count})); // a domain name at the top: "governance" is also Data Governance
+  lastHits=[...domHits,...scored.slice(0,12-domHits.length).map(x=>x[1])];
   for(const [,n] of scored) S.matches.add(n.id);
   activeIdx=0; renderResults(); updateStatus(); renderLegend(); draw();
 });
 function renderResults(){
   if(!lastHits.length){results.innerHTML='<button disabled><span class="t">No nuggets found</span></button>';results.hidden=false;return;}
-  results.innerHTML=lastHits.map((n,i)=>`<button data-id="${esc(n.id)}" class="${i===activeIdx?'active':''}"><span class="t">${esc(n.n)}</span><span class="m"><b style="color:${colorOf[n.d]}">●</b> ${esc(n.d)} · ${n.t==='p'?'problem':'solution'} · ${degree.get(n.id)} rel.</span></button>`).join('')
+  results.innerHTML=lastHits.map((n,i)=>n.dom
+    ?`<button data-id="${esc(n.id)}" class="${i===activeIdx?'active':''}"><span class="t">${esc(n.n)}</span><span class="m"><b style="color:${colorOf[n.d]}">⬢</b> domain · ${n.count} nuggets · opens as home</span></button>`
+    :`<button data-id="${esc(n.id)}" class="${i===activeIdx?'active':''}"><span class="t">${esc(n.n)}</span><span class="m"><b style="color:${colorOf[n.d]}">●</b> ${esc(n.d)} · ${n.t==='p'?'problem':'solution'} · ${degree.get(n.id)} rel.</span></button>`).join('')
     +(S.matches.size>12?`<button disabled><span class="m">${S.matches.size-12} more, refine your search</span></button>`:'');
   results.hidden=false;
 }
@@ -2516,7 +2532,9 @@ q.addEventListener('keydown',e=>{
 });
 q.addEventListener('focus',()=>{if(lastHits.length)results.hidden=false;});
 q.addEventListener('blur',()=>setTimeout(hideResults,120));
-function choose(id){hideResults();q.blur();q.value='';S.query='';S.matches=new Set();lastHits=[];if(S.role==='onderzoeker'){S.scope='local';syncScopeUI();}focusNode(id);}
+function choose(id){hideResults();q.blur();q.value='';S.query='';S.matches=new Set();lastHits=[];
+  if(id.startsWith('dom:')){applyView(id);return;} // a domain result opens that domain as its home view
+  if(S.role==='onderzoeker'){S.scope='local';syncScopeUI();}focusNode(id);}
 
 // ---------- status ----------
 function updateStatus(){
