@@ -10,12 +10,14 @@ from app.config import get_settings
 from app.routers import graph_v2, public
 from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
+from app.routers.health import router as health_router
 from app.routers.knowledgebases import router as knowledgebases_router
 from app.routers.schema import router as schema_router
 from app.routers.teams import router as teams_router
 from app.services.knowledgebase import knowledgebase_service
 from app.services.dev_seed import ensure_demo_teams_and_knowledgebases
 from app.services.graph_subset import graph_subset_service
+from app.services.schema_sync import schema_sync_service
 from app.services.team_membership import team_membership_service
 from app.services.typedb import typedb_service
 from app.services.user_registry import user_registry_service
@@ -52,6 +54,17 @@ async def lifespan(_: FastAPI):
         # of making every login-page visit rebuild the demo workspace.
         if get_settings().allow_dev_login:
             ensure_demo_teams_and_knowledgebases()
+        # A deploy that adds a type to a model must not leave existing
+        # knowledgebase databases behind: re-register the schema of every
+        # database that misses a model type (idempotent define, data untouched).
+        # GET /health/schema reports whatever this could not repair.
+        for entry in schema_sync_service.sync_all_knowledgebases():
+            if entry.error is None:
+                logger.info(
+                    "Synced schema of knowledgebase '%s' (added %s).",
+                    entry.slug,
+                    entry.missing_types,
+                )
     except Exception:  # noqa: BLE001 - startup must not crash if TypeDB is cold
         logger.warning(
             "Users registry bootstrap deferred (TypeDB not ready); will retry lazily.",
@@ -105,6 +118,7 @@ def typedb_health_check():
         },
     )
 
+app.include_router(health_router, tags=["health"])
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(admin_router, prefix="/admin", tags=["admin"])
 app.include_router(teams_router, prefix="/registry/teams", tags=["teams"])

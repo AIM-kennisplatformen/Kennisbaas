@@ -138,7 +138,12 @@ reviewer:
 
 - PRs touching **authentication, security, or the data model** (`backend/app/routers/auth.py`,
   `admin.py`, `app/services/user_registry.py`, TypeDB schema/migrations) wait for
-  a human reviewer — Robert Holwerda.
+  a human reviewer — Robert Holwerda. A PR that changes a model says in its
+  description whether the change is **schema-additive** (new types or
+  attributes; the backend re-registers the schema of every existing
+  knowledgebase database at startup, and `GET /health/schema` reports any
+  database that still lags) or **needs a migration** (renames, removals,
+  cardinality changes); in the second case the migration ships in the same PR.
 - Everything else (graph/wiki UI, tests, docs, tooling) is merged after an
   **automated review**, on the condition that the change's owning test lane passes.
 
