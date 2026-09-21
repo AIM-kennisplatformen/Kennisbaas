@@ -105,14 +105,14 @@ Doel: een gevonden beeld terugvinden en delen, zonder account. Twee helften, use
 Klaar als: een link uit Slack het exacte beeld opent, en wie terugkomt zijn eigen indeling terugziet.
 
 ### 5. Data uit de backend, per knowledge base  `[ ]`
-Doel: dezelfde bron als Robert's editor, alleen lezen, per gepubliceerde knowledge base. Nu toont de cloud altijd de ingebakken seed van 7 september.
+Doel: dezelfde bron als Robert's editor, in deze stap alleen lezen, per gepubliceerde knowledge base. Nu toont de cloud altijd de ingebakken seed van 7 september.
 De publieke endpoints bestaan al (`backend/app/routers/public.py`): lijst van gepubliceerde bases, domein-as per base, graph per gekozen domein(en), wikitekst per concept binnen die projectie.
 - [ ] Adres `/cloud.html?kb=<slug>`; zonder slug een keuzescherm met de gepubliceerde bases; seed als fallback zonder backend
 - [ ] Bij openen domeinen en graph ophalen en omzetten naar de compacte structuur; wikitekst pas bij het openen van een nugget
 - [ ] Per base bepalen: welk veld clustert (domeinveld uit de backend, anders type) en welke twee typen binnen/buiten de ring horen; past dat niet, dan P ↔ S terugvallen op Clusters en één vorm
 - [ ] Met Robert: de publieke graph geeft zonder gekozen domein bewust een lege graph; de cloud heeft "alle domeinen" nodig (uitbreiding endpoint of per domein ophalen en samenvoegen)
 - [ ] Optioneel, in overleg: knop "Open in Knowledge Cloud" in de editor met de slug
-- [ ] Geen schrijfacties; live meebewegen via Yjs bewust later
+- [ ] Geen schrijfacties in deze stap; live meebewegen via Yjs en bewerken (stap 15, stap 20) bewust later
 - [ ] Seed-data (`knowledge-graph/demand-seed-data.json`) is sinds 21 september de eenmalige bron van de live kennisbank; wat teamleden daarna in de editor wijzigen staat alleen in TypeDB. Deze stap is dus de enige manier om die wijzigingen in de cloud te zien; wat er wanneer bij kwam is stap 13
 Klaar als: een wijziging in de editor van base X na verversen zichtbaar is in `/cloud.html?kb=X`.
 
@@ -127,6 +127,7 @@ Klaar als: de suggestie er is, gemeten wordt, en nooit zelf schakelt.
 - [ ] Toetsenbordnavigatie door nuggets (Tab door zoekresultaten en relatielijst werkt al, canvas niet)
 - [ ] Contrast in light mode van de acht domeinkleuren op wit gecontroleerd
 - [ ] Reduced motion: geen ringrotatie, geen schuifanimaties (grotendeels gedaan)
+- [ ] Alfabetische lijst per open domein als tweede ingang naast zoeken en de ring; dit is ook wat een schermlezer krijgt (stap 19)
 
 ### 8. Ask-modus: vraag stellen, de graph als onderbouwing  `[ ]`
 Doel: een vierde werkwoord naast Find, Browse en Follow. Je stelt een vraag in gewone taal, het antwoord komt streamend in het detailpaneel, en de cloud toont precies de nuggets waar het antwoord op steunt. Aanleiding: de studio-app van AIM (zie hieronder) en het KG/LLM-rapport.
@@ -159,6 +160,8 @@ Doel: de vraag "hoe hangen deze twee met elkaar samen" beantwoorden. Dat is prec
 - [ ] Het pad blijft opgelicht terwijl de rest dimt; de stappen staan als leesbare zin in het paneel ("A addresses B, B is related to C")
 - [ ] Geen pad: dat zeggen, plus het dichtstbijzijnde paar tonen
 - [ ] Optioneel: tweede en derde pad achter een knop
+- [ ] Richting: vanaf een probleem alleen de "lost op"-lijnen volgen geeft de oplossingen die er echt aan werken, en omgekeerd; vraagt eerst de richtingscontrole uit stap 18
+Bronnen: Termboard "Find path" (staat zelf in de DEMAND-data), lineage stroomop- en stroomafwaarts zoals in datacatalogi (Atlan). Onderzoek 7 september: het pad is de "gekozen richting" uit search, show context, expand on demand.
 Klaar als: twee willekeurige nuggets uit verschillende domeinen hun verbinding tonen in een klik.
 
 ### 10. Gaten en losse einden  `[ ]`
@@ -170,7 +173,7 @@ Doel: laten zien waar de kennisbasis nog werk vraagt. Dit maakt de cloud ook nut
 Klaar als: een domeinvertegenwoordiger in een klik ziet welke problemen nog geen oplossing hebben.
 
 ### 11. Terug naar de wiki  `[ ]`
-Doel: de cloud is alleen-lezen; wie iets wil wijzigen moet in een klik in Robert's editor staan.
+Doel: zolang de cloud alleen leest (tot stap 15) moet wie iets wil wijzigen in een klik in Robert's editor staan.
 - [ ] Knop "Open in wiki" in het detailpaneel, met de juiste URL per concept en knowledge base
 - [ ] Met Robert afstemmen welk adres stabiel is; opent in een nieuw tabblad
 - [ ] Andersom optioneel: "Open in Knowledge Cloud" in de editor (staat al bij stap 5)
@@ -203,7 +206,7 @@ Stappen:
 Klaar als: een redacteur in één klik ziet wat er na de import met de hand bij is gekomen, en wanneer.
 
 ### 14. Reageren op een nugget, met een seintje naar de eigenaar  `[ ]`
-Doel: een lezer kan bij een nugget een reactie of vraag achterlaten, en degene die de nugget beheert krijgt daar een melding van. De cloud blijft verder alleen-lezen: reageren is de enige schrijfhandeling, en het raakt de kennisinhoud zelf niet.
+Doel: een lezer kan bij een nugget een reactie of vraag achterlaten, en degene die de nugget beheert krijgt daar een melding van. De cloud leest verder nog alleen (bewerken komt later, stap 15): reageren is dan de enige schrijfhandeling, en het raakt de kennisinhoud zelf niet.
 
 Wat het vraagt:
 - [ ] **Wie is de eigenaar?** Nergens staat nu wie een nugget beheert. Nodig: een eigenaar of team per nugget, of anders per domein als terugval. Afstemmen met Robert; hangt samen met het herkomstveld uit stap 13
@@ -215,12 +218,13 @@ Wat het vraagt:
 - [ ] Help en Releases bijgewerkt, user story met Gherkin, e2e: reactie plaatsen, reactie zichtbaar, teken op de nugget
 Klaar als: een lezer een vraag stelt bij een nugget en de beheerder die de volgende ochtend in de mail heeft.
 
-### 15. Bewerken vanuit de cloud?  `[ ]` vraag, geen plan
-Wouter vraagt op 17 september of de bewerkfunctie van de editor in deze interface kan worden overgenomen, waarbij de interface zich aanpast aan die modus. Dit is een richtingsvraag, geen bouwstap. Wat er meespeelt:
-- De cloud is met opzet alleen-lezen en draait naast Roberts editor. Bewerken erin betekent twee plekken waar dezelfde wikitekst en relaties veranderen, dus ook conflicten en dubbele logica. De editor heeft daar Yjs en Lexical voor; de cloud heeft niets van dat alles
-- Wat wél goed past: een kleine bewerkmodus voor lichte handelingen die de cloud beter kan dan een formulier, zoals een relatie leggen door twee nuggets te verbinden, of een nugget naar een ander domein slepen. Zware handelingen, zoals wikitekst schrijven, blijven in de editor via "Open in wiki" (stap 11)
-- Eerst nodig: stap 5 (echte data), stap 11 (de link terug), en een gesprek met Robert over wie wat bezit
-Voorstel: pas beslissen na de gebruikerstest (stap 1). Tot die tijd: Ask-modus (stap 8) en reageren (stap 14) zijn de eerste twee schrijf-achtige stappen, en die laten zien hoe de interface zich gedraagt in een andere modus.
+### 15. Bewerken vanuit de cloud  `[ ]` richting besloten op 21 september, bouw later
+Wouter vroeg op 17 september of de bewerkfunctie van de editor in deze interface kan worden overgenomen. Op 21 september is de richting besloten: **bewerken komt uiteindelijk in de cloud, als tweede client van de kamer van de editor (Hocuspocus en Yjs), nooit als tweede schrijfpad.** De editor blijft de waarheid voor wikitekst en relaties; de cloud wordt er een tweede gezicht op. Het onderzoek van 7 september stelde "alleen lezen in de eerste versie" al als fase, niet als principe.
+- Volgorde: eerst stap 5 (echte data uit de backend), dan de probeermodus (stap 20) om de gebaren te leren op een kopie, dan pas schrijven naar de kamer, na een gesprek met Robert over wie wat bezit
+- Wat de cloud beter kan dan een formulier: een relatie leggen door twee nuggets te verbinden, een nugget naar een ander domein slepen. Zware handelingen, zoals wikitekst schrijven, blijven voorlopig in de editor via "Open in wiki" (stap 11)
+- Keuzes die nu al vaststaan zodat dit niet dichtzit: ids en het `code`-veld blijven stabiel, data loopt via de backend en niet via een eigen kopie, en de leesgebaren van vandaag worden straks de bewerkgebaren (zie stap 20)
+- Uit het onderzoek van 7 september: rollen zijn views, geen modes. Bewerken is de enige stand waarin een gebaar iets anders betekent en verdient daarom de zwaarste markering: twee zichtbare signalen en altijd een uitknop
+Vereist stap 5 en stap 20. Klaar als: een teamlid in de cloud een relatie legt en die in de editor van Robert ziet staan.
 
 ### 16. Mobiel, tweede ronde: lezen staat voorop  `[ ]`
 De telefoonversie is bruikbaar sinds 11 september, maar nog niet af. De richting die Wouter aangeeft: de tekening stapt terug en lang lezen van de wikitekst wordt de hoofdzaak.
@@ -228,6 +232,7 @@ De telefoonversie is bruikbaar sinds 11 september, maar nog niet af. De richting
 - [ ] Het leespaneel opent hoger en de wikitekst krijgt leesbreedte en regelafstand voor lange stukken; relaties onder de tekst, ingeklapt met een teller
 - [ ] De tekening is op een telefoon vooral kaart en bevestiging: klein bovenin, tik om hem groot te maken
 - [ ] Testen met echte wikiteksten van meer dan een scherm lang
+- [ ] De telefoonlijst per domein (nu per soort, op aantal relaties) krijgt een schakelaar "op naam" (stap 19)
 Vragen die eerst beantwoord moeten worden staan in het gesprek van 17 september.
 
 ### 17. Verhalende rondleiding: een vraag als pad door de wolk  `[ ]`
@@ -237,13 +242,44 @@ Kies een vraag ("hoe krijg ik datakwaliteit op orde?") en de cloud loopt stap vo
 - Past bij persona "gids"; de opdrachtgever wil dat de betekenis van nuggets te ervaren is en niet alleen te lezen.
 - Bewust geparkeerd als alternatief: 3D of een spelvorm; zie Parkeerplaats.
 
+### 18. Richting en naam van relaties, altijd zichtbaar bij de open nugget  `[ ]`
+Doel: de lijnen van de open nugget vertellen wat de relatie is en welke kant op, zonder hover. Nu staat de soort alleen in de hover van een lijn in de buurtweergave, met pijlpunt bij het doel. De data kent drie soorten: 497 keer "addresses", 69 keer "is addressed by", 307 keer "is related to". Onderzoek 7 september: gelabelde lijnen voor getypeerde relaties zijn een bewezen patroon (Capacities), en relaties verifiëren moet in een stand zonder bundeling.
+- [ ] **Controle vooraf, ook voorwaarde voor stap 9:** `build.py` neemt `label_backward` als lijnnaam en de tekening zet de pijlpunt bij het doel, terwijl de vrije zin in `label_forward` de omgekeerde richting beschrijft ("data dictionary addresses key terms…" bij een lijn van probleem naar oplossing). Eén richting kiezen, vastleggen in de build en testen
+- [ ] Bij de open nugget staat de soort altijd op de lijn, in de leaderstijl van de labels: "lost op" met pijlpunt, "verwant" zonder pijl; in het overzicht blijft alles stil
+- [ ] De 497 vrije zinnen uit `label_forward` importeren (nu weggegooid door `build.py`) en tonen als regel in het paneel en als tip bij de lijn
+- [ ] E2e: elke lijn van de open nugget heeft een soort; "verwant" heeft geen pijl; het overzicht is onveranderd
+Bron: Termboard zet de naam op elke lijn (staat zelf in de DEMAND-data). Klaar als: iemand bij een open nugget zonder klikken ziet welke relaties gericht zijn, welke kant op, en welke los.
+
+### 19. Relaties in vaste kopjes en een alfabetische ingang  `[ ]`
+Doel: de relaties in het paneel lezen elke keer hetzelfde, en er is een tweede ingang naast zoeken en de ring. De volgorde van het paneel zelf (verbonden domeinen, beschrijving, wikitekst, relaties) blijft; stap 16 wil op de telefoon juist de wikitekst voorop.
+- [ ] Binnen het relatieblok vaste kopjes: "Lost op", "Wordt opgelost door", "Verwant"; lege kopjes blijven weg; de vrije zin uit stap 18 als context bij de relatie (Capacities toont bij een backlink het blok eromheen, niet alleen de titel)
+- [ ] A-Z-lijst per open domein, met probleem- en oplossingsglyph; tikken opent de nugget; op de telefoon als schakelaar op de bestaande lijst (stap 16), op desktop in het paneel
+- [ ] Hoort bij stap 7: de lijst is wat een schermlezer krijgt
+Bron: de begrippenpagina van Skosmos (Nationale Bibliotheek van Finland, open source, staat in de DEMAND-data) heeft altijd dezelfde blokken: bredere, smallere, verwante termen, definitie. Klaar als: een nieuwe lezer een nugget vindt zonder de tekening te gebruiken.
+
+### 20. Probeermodus: bewerken op een kopie in de browser  `[ ]`
+Doel: de bewerkgebaren leren en testen zonder dat iets de gedeelde data raakt. Eerste stap van stap 15. Ingepland na stap 5, omdat een voorstel anders slaat op een seed van 7 september die niemand meer bewerkt; de bouw kan eerder beginnen op de seed als we de gebaren willen voelen.
+- [ ] Aanzetten via het Views-menu als eigen gereedschap. Twee zichtbare signalen zolang de modus aanstaat (NN/g over modes, onderzoek 7 september): een band bovenin "Probeermodus, niets wordt bewaard" met de knop "Terug naar de echte data", én een andere canvasachtergrond; herladen gooit ook alles weg, geen localStorage
+- [ ] Gebaren die niet botsen met wat er al is (dubbelklik wist nu de focus, slepen zet vast, tik opent, knijpen zoomt): een knop "Nieuwe nugget" in de band die op de volgende tik plaatst (naam, probleem of oplossing, domein van de plek); zichtbare handvatten aan de open nugget om een relatie te trekken met de keuze "lost op" of "verwant"; een menu via lang indrukken of rechtermuisknop met "Pad naar…" (stap 9), "Deel link" (stap 4) en "Bewerken"; alles ook via knoppen en toetsenbord
+- [ ] Eigen werk herkenbaar aan een tweede kleur of dubbele rand, niet aan stippels: de stippelring is al van de vastgezette nugget (consistentieregel in de ontwerpprincipes)
+- [ ] Technisch contract: tijdelijke ids `local:<sessie>:<nummer>`, de kopie bevroren op de kennisbank en revisie waarop ze is gemaakt, een vast verschilformaat, en de simulatie en tellers die nu van onveranderlijke data uitgaan omgebouwd naar toevoegen en verwijderen; echte nuggets zijn niet te verwijderen, wel te herverbinden
+- [ ] "Voorstel downloaden" (niets wordt verstuurd): alleen de wijzigingen, als JSON met kennisbank en revisie, en als leesbare zinnen ("Nieuw: X (oplossing, Data Quality). Relatie: X lost Y op."), om aan Robert of in de editor te geven; niets gaat ooit naar de backend
+- [ ] E2e: nugget en relatie toevoegen, eigen werk zichtbaar anders, weggooien maakt de kopie gelijk aan de bron, het voorstel bevat precies de wijzigingen
+Bron voor de gebaren: Termboard (dubbelklik, handvat slepen, contextmenu), aangepast aan wat de cloud al doet. Tweede blik van Codex op 21 september: contract, volgorde na stap 5 en de gebaren komen daaruit. Klaar als: iemand een nugget en een relatie toevoegt, ziet dat het van hem is, alles kan weggooien en een voorstel kan meenemen.
+
+### Horizon
+- Bewerken in de cloud, als tweede client van de kamer van de editor (stap 15). Nooit een tweede schrijfpad.
+- Bronnen in de DEMAND-data die zelf een graaf- of begrippenbrowser zijn en waar we uit putten: Termboard (naam op de lijn, pad, export, gebaren), Skosmos (vaste blokken per begrip, A-Z), Neo4j (zoeken in zinnen en perspectieven, via Bloom als voorbeeld; de data noemt alleen neo4j.com), Atlan (lineage als richting in het pad), PoolParty (alleen productpagina, geen concrete weergave). Bekeken op 21 september; Skosmos en PoolParty uit eigen kennis. Het onderzoek van 7 september staat in `docs/research/graph-verkenningsview-onderzoek.md`.
+
 ## Kleine dingen (los oppakken)
 
 - [ ] Voor Robert: `code` als veld in het seed-contract en attribuut in TypeDB, dezelfde splitsregel als in `knowledge-cloud/build.py` in `data-stijn/convert_yaml_to_seed.py`, eenmalige migratie van de live kennisbank (code uit label naar attribuut); tot die tijd toont de editor de codes nog en de cloud niet (18 september, wens opdrachtgever)
 - [ ] Knop in het spoor: "Show visited" licht alle nuggets op die je deze sessie hebt bekeken (het spoor houdt er 100 bij), als selectie, zodat je aan het eind ziet waar je bent geweest en dat kunt exporteren (stap 12). Vastgezette nuggets zijn al zichtbaar aan hun stippelring en de knop "Release pins"; een teller erbij is genoeg. Idee van Wouter, 17 september
 - [ ] Minimap rechtsonder, zoals in Miro; nu alleen Fit en Recenter voor orientatie
 - [ ] Opdrachtbalk met Cmd+K: naar een nugget, domein, modus of layout springen zonder muis (hoort ook bij stap 7)
-- [ ] Zoeken binnen een selectie, en filteren op relatiesoort
+- [ ] Zoeken binnen een selectie, en filteren op relatiesoort (er zijn maar drie soorten, dus een schakelaar "alleen gericht" volstaat)
+- [ ] Regel in de About: de cloud vraagt geen account en verstuurt niets, alles draait in de browser (zoals Termboard het ook zegt)
+- [ ] Voor Robert, ter overweging: Termboard draait veertien modelchecks (dubbele namen, ontbrekende beschrijvingen, kringen); de editor heeft een "unfinished"-lijst, dubbele namen en lege relaties nog niet. "Compare models" van Termboard is een voorbeeld voor stap 13
 - [ ] Insluitbare weergave voor de DEMAND-site: `/cloud.html?embed=1` zonder panelen
 - [ ] Privacyvriendelijke telling van gebruik (welke modus, hoeveel zoekopdrachten, geen persoonsgegevens), als onderbouwing voor stap 1 en stap 6
 - [ ] Meten hoe de cloud zich houdt bij een kennisbasis van 2.000 nuggets, voordat stap 5 live gaat
@@ -298,6 +334,7 @@ Bronnen: Laws of UX (lawsofux.com), de Gestalt-principes (Label Vier), de tien h
 | Hulp op het moment zelf (Peak-end, Zeigarnik) | Stille hints in plaats van een tutorial vooraf, één keer, met een tour-knop in de Help | Gedaan |
 | Fitts op een telefoon | Grotere nuggets, ronde knoppen op de velrand, en een lijst naast de tekening zodat een duim een naam raakt in plaats van een hexagon van 5 px | Gedaan |
 | Semantisch zoomen op een telefoon | Ringlabels en hublabels verschijnen pas bij inzoomen | Gedaan |
+| Rollen zijn views, geen modes (NN/g modes, onderzoek 7 september) | Modi en Views veranderen wat je ziet, niet wat een gebaar doet. De probeermodus wordt de enige echte modus en krijgt daarom twee zichtbare signalen en altijd een uitknop | Open, stap 20 |
 | Overtrust bij taalmodellen tegengaan (rapport) | Elke bewering wijst naar een aanklikbare nugget; geen dekking betekent een wedervraag | Open, stap 8 |
 
 Wat het rapport verder beschrijft over ghost nodes en spraak hoort bij de editor of bij een latere fase; de cloud blijft alleen-lezen. Chat naast de graph is geen parkeerplaats meer maar stap 8.
