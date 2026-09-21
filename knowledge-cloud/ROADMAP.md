@@ -126,7 +126,7 @@ Klaar als: de suggestie er is, gemeten wordt, en nooit zelf schakelt.
 ### 7. Toegankelijkheid  `[ ]`
 - [ ] Toetsenbordnavigatie door nuggets (Tab door zoekresultaten en relatielijst werkt al, canvas niet)
 - [ ] Contrast in light mode van de acht domeinkleuren op wit gecontroleerd
-- [ ] Reduced motion: geen ringrotatie, geen schuifanimaties (grotendeels gedaan)
+- [x] Reduced motion: menu's, panelen, vellen en flits staan stil bij `prefers-reduced-motion`; de ringen draaien al niet meer (afgevinkt 21 september; het ontvouwen op het canvas heeft nog geen aparte stand)
 - [ ] Alfabetische lijst per open domein als tweede ingang naast zoeken en de ring; dit is ook wat een schermlezer krijgt (stap 19)
 
 ### 8. Ask-modus: vraag stellen, de graph als onderbouwing  `[ ]`
@@ -273,7 +273,7 @@ Bron voor de gebaren: Termboard (dubbelklik, handvat slepen, contextmenu), aange
 
 ## Kleine dingen (los oppakken)
 
-- [ ] Voor Robert: `code` als veld in het seed-contract en attribuut in TypeDB, dezelfde splitsregel als in `knowledge-cloud/build.py` in `data-stijn/convert_yaml_to_seed.py`, eenmalige migratie van de live kennisbank (code uit label naar attribuut); tot die tijd toont de editor de codes nog en de cloud niet (18 september, wens opdrachtgever)
+- [x] Voor Robert: `code` als veld in het seed-contract en attribuut in TypeDB, dezelfde splitsregel als in `knowledge-cloud/build.py` in `data-stijn/convert_yaml_to_seed.py`, eenmalige migratie van de live kennisbank (code uit label naar attribuut); tot die tijd toont de editor de codes nog en de cloud niet (18 september, wens opdrachtgever) **Gedaan door Robert op 21 september** (seed, converter, `build.py`, `code`-attribuut in het model); de bijwerking van de live database loopt via PR #125 (schema-sync bij opstarten)
 - [ ] Knop in het spoor: "Show visited" licht alle nuggets op die je deze sessie hebt bekeken (het spoor houdt er 100 bij), als selectie, zodat je aan het eind ziet waar je bent geweest en dat kunt exporteren (stap 12). Vastgezette nuggets zijn al zichtbaar aan hun stippelring en de knop "Release pins"; een teller erbij is genoeg. Idee van Wouter, 17 september
 - [ ] Minimap rechtsonder, zoals in Miro; nu alleen Fit en Recenter voor orientatie
 - [ ] Opdrachtbalk met Cmd+K: naar een nugget, domein, modus of layout springen zonder muis (hoort ook bij stap 7)
