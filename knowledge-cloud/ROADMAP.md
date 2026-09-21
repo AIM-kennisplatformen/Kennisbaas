@@ -53,6 +53,7 @@ Onderbouwing: `docs/research/graph-verkenningsview-onderzoek.md`
 - [x] Release 0.17 (18 september): nuggetnamen zonder interne code (code blijft in de data, doorzoekbaar en in de hover van de titel); splitsregel in build.py
 - [x] Release 0.18 (18 september): relaties van de open nugget krijgen ook in een volle ring hun naam, vlakbij met een doorgetrokken lijntje in domeinkleur
 - [x] Release 0.19 (18 september): domeinnaam van een open domein buiten de ring op de rustigste kant (nooit over eigen nuggets), open en aangewezen nugget erbovenop, naam wijkt terug; domein "Data Semantics Description" heet in beeld "Data Semantics"
+- [x] Release 0.20 (21 september): Help met tekeningen naast de uitleg (onderhoudsregel in de template-header); seed-data van Robert met `code` als apart veld
 - [x] Telefoonbediening herzien: hamburger rechtsboven, vel met greep en titel, Cloud/Nearby op de rand, kop krimpt, trail weg (11 september)
 - [x] Drie aanraakbugs: pop-overs en het Views-menu sloten niet bij een tik ernaast, labels liepen van het scherm
 
@@ -97,6 +98,7 @@ Klaar als: "welke twee domeinen moeten samen aan tafel" in één klik te beantwo
 Doel: een gevonden beeld terugvinden en delen, zonder account. Twee helften, user stories 038 en dit plan.
 - [ ] Toestand (open domeinen, layout, focus, selectie, filters, zoom) in de URL-hash
 - [ ] Knop "Copy link" in de zoombalk
+- [ ] Link naar één nugget: `/cloud.html?kb=<slug>&focus=<id>` opent meteen die nugget met zijn relaties in beeld, en een deelknop bij de titel in het leespaneel kopieert hem (wens Wouter, 21 september)
 - [ ] Openen van zo'n link herstelt de toestand
 - [ ] **Eigen indeling onthouden** per kennisbasis in de browser: vastgezette nuggets, verplaatste domeinen, open domeinen, layout, labels, thema. Bij terugkomst hersteld, met een regel "view restored" en één knop terug naar het standaardbeeld
 - [ ] Een gedeelde link overschrijft de eigen indeling niet; nuggets die niet meer bestaan worden stil overgeslagen
@@ -111,6 +113,7 @@ De publieke endpoints bestaan al (`backend/app/routers/public.py`): lijst van ge
 - [ ] Met Robert: de publieke graph geeft zonder gekozen domein bewust een lege graph; de cloud heeft "alle domeinen" nodig (uitbreiding endpoint of per domein ophalen en samenvoegen)
 - [ ] Optioneel, in overleg: knop "Open in Knowledge Cloud" in de editor met de slug
 - [ ] Geen schrijfacties; live meebewegen via Yjs bewust later
+- [ ] Seed-data (`knowledge-graph/demand-seed-data.json`) is sinds 21 september de eenmalige bron van de live kennisbank; wat teamleden daarna in de editor wijzigen staat alleen in TypeDB. Deze stap is dus de enige manier om die wijzigingen in de cloud te zien; wat er wanneer bij kwam is stap 13
 Klaar als: een wijziging in de editor van base X na verversen zichtbaar is in `/cloud.html?kb=X`.
 
 ### 6. Adaptieve suggestie (Waarnemer)  `[ ]`
@@ -226,6 +229,13 @@ De telefoonversie is bruikbaar sinds 11 september, maar nog niet af. De richting
 - [ ] De tekening is op een telefoon vooral kaart en bevestiging: klein bovenin, tik om hem groot te maken
 - [ ] Testen met echte wikiteksten van meer dan een scherm lang
 Vragen die eerst beantwoord moeten worden staan in het gesprek van 17 september.
+
+### 17. Verhalende rondleiding: een vraag als pad door de wolk  `[ ]`
+Kies een vraag ("hoe krijg ik datakwaliteit op orde?") en de cloud loopt stap voor stap een pad af: per stap opent één nugget, met één zin die zegt waarom deze hier hoort, en de lezer kan op elk punt stoppen, afslaan of verder. Geen game engine, wel het gevoel van een tocht.
+- Bouwstenen die er al zijn: de Follow-modus (één draad naar buiten), het spoor (terug en vooruit), het pad tussen twee nuggets (stap 9) en de Ask-modus (stap 8) die het pad en de zinnen kan kiezen.
+- Eerst zonder LLM: een handvol vaste rondleidingen per domein, met de hand geschreven (nuggets en zinnen in een klein JSON), zodat we het gevoel kunnen testen voordat stap 8 er is.
+- Past bij persona "gids"; de opdrachtgever wil dat de betekenis van nuggets te ervaren is en niet alleen te lezen.
+- Bewust geparkeerd als alternatief: 3D of een spelvorm; zie Parkeerplaats.
 
 ## Kleine dingen (los oppakken)
 
