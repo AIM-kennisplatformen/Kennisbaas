@@ -53,6 +53,8 @@ h1{font-size:28px;line-height:1.15;margin:4px 0 6px;font-weight:600;letter-spaci
 .tabs button{font:inherit;font-size:14px;background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;color:var(--ink-2);cursor:pointer}
 .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
 .tabs button .n{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);margin-left:4px}
+.tabsep{width:1px;background:var(--line-2);margin:8px 10px}
+.tabnote{margin:-10px 0 0;font-size:12.5px;color:var(--ink-3);max-width:90ch}
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chip{font:inherit;font-size:13px;border:1px solid var(--line-2);background:var(--paper);color:var(--ink-2);border-radius:999px;padding:4px 12px;cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
@@ -129,11 +131,13 @@ details.fold>summary{cursor:pointer;font-weight:600;padding:8px 0}
     </dl>
   </details>
   <nav class="tabs" role="tablist" id="tabs">
-    <button role="tab" data-tab="overzicht" aria-selected="true">Overzicht</button>
+    <button role="tab" data-tab="overzicht" aria-selected="true">Overzicht <span class="n" id="nAll"></span></button>
     <button role="tab" data-tab="test" aria-selected="false">Klaar voor gebruikerstest <span class="n" id="nTest"></span></button>
+    <span class="tabsep" aria-hidden="true"></span>
     <button role="tab" data-tab="fouten" aria-selected="false">Bekende fouten <span class="n" id="nBugs"></span></button>
     <button role="tab" data-tab="prd" aria-selected="false">Oud PRD <span class="n" id="nPrd"></span></button>
   </nav>
+  <p class="tabnote" id="tabnote"></p>
   <div class="filters" id="filters">
     <button class="chip" data-ond="" aria-pressed="true">Alle onderdelen</button>
     <button class="chip" data-ond="cloud" aria-pressed="false">Knowledge Cloud</button>
@@ -307,9 +311,18 @@ function render(){
   document.querySelectorAll('#filters [data-ond]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ond===S.ond)));
   document.getElementById('filters').hidden=S.tab==='prd'||S.tab==='fouten';
   document.getElementById('q').value=S.q;document.getElementById('tech').checked=S.tech;
-  document.getElementById('nTest').textContent=items.filter(i=>visible(i)&&testUnits(i).some(u=>!RESULTS[rid(i,u==='story'?null:u)])).length;
-  document.getElementById('nBugs').textContent=DATA.bugs.filter(b=>b.status!=='werkt').length;
-  document.getElementById('nPrd').textContent=DATA.prd.length;
+  const func=items.filter(i=>i.soort==='functie');
+  const ready=func.filter(i=>testUnits(i).some(u=>!RESULTS[rid(i,u==='story'?null:u)])).length; // counts never follow the filters, so the tabs always tell the same story
+  const bugsOpen=DATA.bugs.filter(b=>b.status!=='werkt').length;
+  document.getElementById('nAll').textContent=`${func.length} stories`;
+  document.getElementById('nTest').textContent=`${ready} van de ${func.length}`;
+  document.getElementById('nBugs').textContent=bugsOpen;
+  document.getElementById('nPrd').textContent='archief';
+  document.getElementById('tabnote').textContent=
+    S.tab==='overzicht'?`Alle ${func.length} functionele stories. "Klaar voor gebruikerstest" is een deel hiervan. Bekende fouten en het oude PRD staan los van deze stories en tellen niet mee.`:
+    S.tab==='test'?`${ready} van de ${func.length} stories hebben criteria die werken maar nog niet met gebruikers zijn getest.`:
+    S.tab==='fouten'?`${bugsOpen} open bugs van het bord. Dit zijn geen stories en ze tellen niet mee in het overzicht.`:
+    `De ${DATA.prd.length} stories uit het PRD van het eerdere project. Een archief om ideeën uit te halen; ze tellen niet mee in het overzicht.`;
   const v=document.getElementById('view');
   v.innerHTML=S.tab==='overzicht'?overzicht():S.tab==='test'?testTab():S.tab==='fouten'?foutenTab():prdTab();
 }
