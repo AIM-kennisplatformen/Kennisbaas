@@ -114,6 +114,17 @@ button.tile:hover,button.tile:focus-visible{transform:scale(1.25);box-shadow:0 0
 .tog input:checked{background:var(--ink)}
 .tog input:checked::after{transform:translateX(12px)}
 .tabnote{margin:0;font-size:12.5px;color:var(--ink-3)}
+.stfilter{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.stfilter .lab{font-size:12px;color:var(--ink-3);margin-right:4px}
+.stchip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--hair-2);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:4px 11px 4px 9px;font-size:12.5px;cursor:pointer}
+.stchip i{width:8px;height:8px;border-radius:50%;background:var(--pc)}
+.stchip .n{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.stchip[aria-pressed="true"]{background:var(--pb);border-color:var(--pc);color:var(--pi);font-weight:600}
+.stchip[aria-pressed="true"] .n{color:var(--pi)}
+.stchip.all[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.tile.dim{opacity:.18}
+.legend button{border:0;background:none;padding:0;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);cursor:pointer}
+.legend button:hover{color:var(--ink)}
 .banner{border:1px dashed var(--hair-2);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--ink-2);background:var(--surface-2)}
 .part{display:grid;gap:12px}
 .part-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:10px}
@@ -257,6 +268,7 @@ details.item[open] .chev2{transform:rotate(90deg)}
       <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Zoek op titel, nummer of criterium" aria-label="Zoeken"></label>
       <label class="tog"><input type="checkbox" id="tech"> Toon techniek</label>
     </div>
+    <div class="stfilter" id="stfilter" role="group" aria-label="Filter op stand"></div>
     <p class="tabnote" id="tabnote"></p>
   </div>
   <main id="view"></main>
@@ -280,8 +292,9 @@ const ICO={
   deels:'<svg class="ico" viewBox="0 0 20 20" role="img" aria-label="Werkt deels"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--st-deels)" stroke-width="2"/><path d="M10 2a8 8 0 0 1 0 16z" fill="var(--st-deels)"/></svg>',
   nee:'<svg class="ico" viewBox="0 0 20 20" role="img" aria-label="Nog niet"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--hair-2)" stroke-width="2" stroke-dasharray="3 3"/></svg>',
   story:'<svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="13" rx="3" fill="none" stroke="var(--hair-2)" stroke-width="1.6"/></svg>'};
-let S={tab:'overzicht',ond:'',q:'',tech:false};
+let S={tab:'overzicht',ond:'',q:'',tech:false,status:[]};
 try{const saved=JSON.parse(localStorage.getItem('voortgang-view')||'null');if(saved)S={...S,...saved};}catch(e){}
+if(!Array.isArray(S.status))S.status=[];
 function keep(){try{localStorage.setItem('voortgang-view',JSON.stringify(S));}catch(e){}}
 let RESULTS={},db=null,pending=false,focusKey=null;const openGroups=new Set();
 
@@ -297,6 +310,7 @@ const tested=it=>testUnits(it).filter(u=>RESULTS[rid(it,u)]).length;
 function visible(it){
   if(!S.tech&&it.soort!=='functie') return false;
   if(S.ond&&it.onderdeel!==S.ond) return false;
+  if(S.status.length&&!S.status.includes(it.status)) return false;
   if(S.q){const q=S.q.toLowerCase();const hay=(it.label+' '+it.title+' '+it.story+' '+it.acs.map(a=>a.id+' '+a.name).join(' ')).toLowerCase();if(!hay.includes(q))return false;}
   return true;
 }
@@ -321,13 +335,19 @@ function strip(){
   const f=func();
   const lanes=PARTS.map(p=>{const l=sortItems(f.filter(i=>i.onderdeel===p));const tc=Math.min(Math.max(Math.ceil(Math.sqrt(l.length*2.2)),6),14);
     return `<div class="lane"><h3>${esc(DATA.labels.onderdeel[p])} <span>${l.filter(i=>i.status==='werkt').length} van ${l.length} werkt</span></h3>
-      <div class="tiles" style="--tc:${tc}">${l.map(i=>`<button type="button" class="tile${tileClass(i)}" style="--c:var(--st-${i.status})" data-go="${esc(i.key)}" aria-label="${esc(i.label)}: ${esc(i.title)}, ${esc(SLABEL[i.status])}"></button>`).join('')}</div></div>`;}).join('');
+      <div class="tiles" style="--tc:${tc}">${l.map(i=>`<button type="button" class="tile${tileClass(i)}${S.status.length&&!S.status.includes(i.status)?' dim':''}" style="--c:var(--st-${i.status})" data-go="${esc(i.key)}" aria-label="${esc(i.label)}: ${esc(i.title)}, ${esc(SLABEL[i.status])}"></button>`).join('')}</div></div>`;}).join('');
   const cnt={};ORDER.forEach(s=>cnt[s]=f.filter(i=>i.status===s).length);
   document.getElementById('strip').innerHTML=`<div class="strip-head"><h2>Alle ${f.length} functionele stories</h2><p>Eén tegel per story. Wijs aan voor de titel, klik om ernaartoe te gaan.</p></div>
     <div class="lanes">${lanes}</div>
-    <div class="legend">${ORDER.filter(s=>cnt[s]).map(s=>`<span><i class="sw" style="--c:var(--st-${s})"></i>${esc(SLABEL[s])} ${cnt[s]}</span>`).join('')}<span><i class="sw ring"></i>met gebruikers getest</span></div>`;
+    <div class="legend">${ORDER.filter(s=>cnt[s]).map(s=>`<button type="button" data-only="${s}" title="Toon alleen: ${esc(SLABEL[s])}"><i class="sw" style="--c:var(--st-${s})"></i>${esc(SLABEL[s])} ${cnt[s]}</button>`).join('')}<span><i class="sw ring"></i>met gebruikers getest</span></div>`;
 }
 
+function stfilter(){
+  const base=func().filter(i=>(!S.ond||i.onderdeel===S.ond));
+  const cnt={};ORDER.forEach(s=>cnt[s]=base.filter(i=>i.status===s).length);
+  document.getElementById('stfilter').innerHTML=`<span class="lab">Stand</span><button type="button" class="stchip all" data-st="" aria-pressed="${!S.status.length}">Alle standen</button>`+
+    ORDER.filter(s=>cnt[s]).map(s=>`<button type="button" class="stchip" data-st="${s}" style="${st(s)}" aria-pressed="${S.status.includes(s)}"><i></i>${esc(SLABEL[s])}<span class="n">${cnt[s]}</span></button>`).join('');
+}
 function recControl(it,u){
   const id=rid(it,u),r=RESULTS[id],cur=r?r.result:'';
   if(!db) return r?`<div class="rec"><span class="res ${esc(r.result)}">${esc(RLABEL[r.result]||r.result)}</span>${r.note?`<span class="rmeta">${esc(r.note)}</span>`:''}</div>`:'<div class="rec"><span class="later">Nog niet getest</span></div>';
@@ -377,7 +397,7 @@ function overzicht(){
     const its=sortItems(items.filter(i=>i.onderdeel===p&&visible(i)));
     if(!its.length) return '';
     const byS=ORDER.map(s=>[s,its.filter(i=>i.status===s)]).filter(([,l])=>l.length);
-    const inner=byS.map(([s,l])=>{const gid=p+'-'+s;const isOpen=s!=='idee'||S.q||openGroups.has(gid)||l.some(i=>i.key===focusKey);
+    const inner=byS.map(([s,l])=>{const gid=p+'-'+s;const isOpen=s!=='idee'||S.q||S.status.includes(s)||openGroups.has(gid)||l.some(i=>i.key===focusKey);
       return `<details class="stgroup" data-st="${gid}"${isOpen?' open':''}><summary>${CHEV}${pill(s)}<span class="n">${l.length}</span></summary><div class="cards">${l.map(i=>itemHTML(i,open.has(i.key)||i.key===focusKey)).join('')}</div></details>`;}).join('');
     return `<section class="part"><div class="part-head"><h2>${esc(DATA.labels.onderdeel[p])}</h2><span>${its.length} stories</span></div>${inner}</section>`;
   }).join('');
@@ -419,7 +439,7 @@ function prdTab(){
 }
 
 function render(){
-  fresh();stat();strip();
+  fresh();stat();strip();stfilter();
   const f=func(),ready=f.filter(i=>testUnits(i).some(u=>!RESULTS[rid(i,u)])).length,bugs=DATA.bugs.filter(b=>b.status!=='werkt').length;
   document.getElementById('nAll').textContent=f.length;
   document.getElementById('nTest').textContent=`${ready} van ${f.length}`;
@@ -427,9 +447,10 @@ function render(){
   document.querySelectorAll('#tabs [role=tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===S.tab)));
   document.querySelectorAll('#filters [data-ond]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ond===S.ond)));
   document.getElementById('filters').hidden=S.tab==='prd'||S.tab==='fouten';
+  document.getElementById('stfilter').hidden=S.tab!=='overzicht';
   document.getElementById('q').value=S.q;document.getElementById('tech').checked=S.tech;
   document.getElementById('tabnote').textContent=
-    S.tab==='overzicht'?`Alle ${f.length} functionele stories, per onderdeel en per stand. "Klaar voor gebruikerstest" is een deel hiervan; fouten en het oude PRD tellen niet mee.`:
+    S.tab==='overzicht'?(()=>{const n=items.filter(visible).length;return (n===f.length&&!S.tech?`Alle ${f.length} functionele stories, per onderdeel en per stand.`:`${n} van de ${f.length} functionele stories met deze filters${S.tech?', techniek erbij':''}.`)+' "Klaar voor gebruikerstest" is een deel hiervan; fouten en het oude PRD tellen niet mee.';})():
     S.tab==='test'?`${ready} van de ${f.length} stories hebben criteria die werken maar nog niet met gebruikers zijn getest. Kies hier de taken voor een sessie en leg het resultaat met één klik vast.`:
     S.tab==='fouten'?`${bugs} open bugs van het bord. Geen stories; handig om te weten waar een deelnemer tegenaan kan lopen.`:
     `De ${DATA.prd.length} stories uit het PRD van het eerdere project k-baas-2, beoordeeld op 27 augustus. Een archief om ideeën uit te halen.`;
@@ -443,6 +464,8 @@ document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.cl
 document.getElementById('filters').addEventListener('click',e=>{const b=e.target.closest('[data-ond]');if(!b)return;S.ond=b.dataset.ond;keep();render();});
 document.getElementById('q').addEventListener('input',e=>{S.q=e.target.value;keep();render();document.getElementById('q').focus();});
 document.getElementById('tech').addEventListener('change',e=>{S.tech=e.target.checked;keep();render();});
+document.getElementById('stfilter').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const v=b.dataset.st;
+  if(!v)S.status=[];else S.status=S.status.includes(v)?S.status.filter(x=>x!==v):[...S.status,v];keep();render();});
 const tip=document.getElementById('tip'),stripEl=document.getElementById('strip');
 function showTip(el){const it=items.find(i=>i.key===el.dataset.go);if(!it)return;const u=testUnits(it);
   tip.innerHTML=`<b>${esc(it.label)}</b> · ${esc(it.title)}<small>${esc(SLABEL[it.status])}${u.length?` · ${tested(it)}/${u.length} getest`:''}</small>`;tip.hidden=false;
@@ -454,8 +477,9 @@ stripEl.addEventListener('mouseout',e=>{if(e.target.closest('button.tile'))hideT
 stripEl.addEventListener('focusin',e=>{const t=e.target.closest('button.tile');if(t)showTip(t);});
 stripEl.addEventListener('focusout',hideTip);
 addEventListener('scroll',hideTip,{passive:true});
-stripEl.addEventListener('click',e=>{const t=e.target.closest('button.tile');if(!t)return;const it=items.find(i=>i.key===t.dataset.go);if(!it)return;
-  hideTip();S.tab='overzicht';S.ond=it.onderdeel;S.q='';if(it.soort!=='functie')S.tech=true;focusKey=it.key;keep();render();});
+stripEl.addEventListener('click',e=>{const o=e.target.closest('[data-only]');if(o){S.tab='overzicht';S.status=[o.dataset.only];keep();render();document.getElementById('toolbar').scrollIntoView({block:'start',behavior:'smooth'});return;}
+  const t=e.target.closest('button.tile');if(!t)return;const it=items.find(i=>i.key===t.dataset.go);if(!it)return;
+  hideTip();S.tab='overzicht';S.ond=it.onderdeel;S.q='';if(S.status.length&&!S.status.includes(it.status))S.status=[];if(it.soort!=='functie')S.tech=true;focusKey=it.key;keep();render();});
 
 async function save(box,result,note){
   const id=box.dataset.rec,ref=db.collection('results').doc(id),prev=RESULTS[id];
