@@ -138,7 +138,10 @@ describeFeature(feature, ({ Scenario }) => {
       const screen = await renderTeams();
       const row = screen.getByTestId(`teams-select-${TEAM_B.name}`).element();
       screen.getByTestId(`teams-select-${TEAM_A.name}`).element().focus();
-      await userEvent.keyboard('{Tab}');
+      // Arrowing onto a row also selects it, so this measures the ring on the
+      // deepest paper step the list paints.
+      await userEvent.keyboard('{ArrowDown}');
+      await expect.element(row).toHaveAttribute('aria-current', 'true');
       expect(document.activeElement).toBe(row);
 
       const background = paintedBackground(row);
