@@ -294,7 +294,7 @@ Bron voor de gebaren: Termboard (dubbelklik, handvat slepen, contextmenu), aange
 
 ## Persona's
 
-Stories 001 tot 032 zijn geschreven vanuit de makers van een kennisbasis. De lezer ontbrak, en dat geldt ook voor het PRD in `AIM-kennisplatformen/Kennisbaas` (`docs/prd/`): daar staat geen zoekeis, alleen filteren van de takenlijst. Sinds 11 september 2026 staan er twee stories bij voor de lezer:
+Stories 001 tot 032 zijn geschreven vanuit de makers van een kennisbasis. De lezer ontbrak, ook in het PRD (`docs/prd/`, dezelfde repo): daar stond geen zoekeis, alleen filteren van de takenlijst. Sinds 11 september 2026 staat de lezerspersona in `docs/prd/goal-objective-and-context.md` met eisen in hoofdstuk 12 van de functionele eisen, en zijn er twee stories bij:
 
 - **037** de data professional die kennis komt zoeken: zoeken door wikitekst, combineerbare filters, lezen met context, geen doodlopende wegen.
 - **038** de eigen indeling die bewaard blijft tot het volgende bezoek.
