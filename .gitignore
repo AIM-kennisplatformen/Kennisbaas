@@ -186,3 +186,6 @@ __pycache__/
 /graft/
 # Personal reference material, never committed (large PDFs and zips)
 docs/Second Brain/
+
+# Impeccable live mode: machine-absolute paths
+.impeccable/live/roots.json
