@@ -508,9 +508,9 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
   check('first visit: hint 2 points at a nugget', await f.evaluate(() => !coach.hidden && /Click a nugget/.test(coachText.textContent)));
   await f.evaluate(() => focusNode(vNodes.find(v => !v.super && v.d === COACH.anchor.node.d).id));
   await wait(f, 1200);
-  check('first visit: hint 3 sits at the Neighbourhood switch', await f.evaluate(() => {
-    if (coach.hidden || !/Neighbourhood/.test(coachText.textContent)) return false;
-    const c = coach.getBoundingClientRect(), b = document.querySelector('#scopeSeg [data-scope=local]').getBoundingClientRect();
+  check('first visit: hint 3 sits at Its place in the cloud and says what it does', await f.evaluate(() => {
+    if (coach.hidden || !/Its place in the cloud/.test(coachText.textContent)) return false;
+    const c = coach.getBoundingClientRect(), b = document.querySelector('#scopeSeg [data-scope=all]').getBoundingClientRect();
     const stacked = (c.bottom <= b.top + 6 || c.top >= b.bottom - 6) && Math.abs((c.left + c.width / 2) - (b.left + b.width / 2)) < 130;
     const beside = c.left >= b.right - 6 && c.top < b.bottom + 40 && c.bottom > b.top - 40; // placed next to the switch
     return stacked || beside;
