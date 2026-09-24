@@ -308,7 +308,7 @@ let S={tab:'overzicht',ond:'',q:'',tech:false,status:[]};
 try{const saved=JSON.parse(localStorage.getItem('voortgang-view')||'null');if(saved)S={...S,...saved};}catch(e){}
 if(!Array.isArray(S.status))S.status=[];
 function keep(){try{localStorage.setItem('voortgang-view',JSON.stringify(S));}catch(e){}}
-let RESULTS={},db=null,pending=false,focusKey=null;const openGroups=new Set();
+let RESULTS={},db=null,pending=false,focusKey=null;const closedGroups=new Set(); // groups a viewer folded; everything else stays open
 
 const items=DATA.items;
 const rid=(it,u)=>`${it.key}__${!u||u==='story'?'story':u}`;
@@ -415,7 +415,7 @@ function itemHTML(it,openIt){
 }
 
 function rememberOpen(){
-  document.querySelectorAll('details.stgroup').forEach(g=>{if(g.open)openGroups.add(g.dataset.st);else openGroups.delete(g.dataset.st);});
+  document.querySelectorAll('details.stgroup').forEach(g=>{if(g.open)closedGroups.delete(g.dataset.st);else closedGroups.add(g.dataset.st);});
   return new Set([...document.querySelectorAll('details.item[open]')].map(d=>d.dataset.key));
 }
 function overzicht(){
@@ -424,7 +424,7 @@ function overzicht(){
     const its=sortItems(items.filter(i=>i.onderdeel===p&&visible(i)));
     if(!its.length) return '';
     const byS=ORDER.map(s=>[s,its.filter(i=>i.status===s)]).filter(([,l])=>l.length);
-    const inner=byS.map(([s,l])=>{const gid=p+'-'+s;const isOpen=s!=='idee'||S.q||S.status.includes(s)||openGroups.has(gid)||l.some(i=>i.key===focusKey);
+    const inner=byS.map(([s,l])=>{const gid=p+'-'+s;const isOpen=!closedGroups.has(gid)||S.q||S.status.includes(s)||l.some(i=>i.key===focusKey);
       return `<details class="stgroup" data-st="${gid}"${isOpen?' open':''}><summary>${CHEV}${pill(s)}<span class="n">${l.length}</span></summary><div class="cards">${l.map(i=>itemHTML(i,open.has(i.key)||i.key===focusKey)).join('')}</div></details>`;}).join('');
     return `<section class="part"><div class="part-head"><h2>${esc(DATA.labels.onderdeel[p])}</h2><span>${its.length} stories</span></div>${inner}</section>`;
   }).join('');
