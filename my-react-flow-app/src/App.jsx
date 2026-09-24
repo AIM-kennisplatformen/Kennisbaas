@@ -3239,7 +3239,7 @@ function DeclineInvitationPage() {
   const isLoading = state.status === 'submitting';
 
   return (
-    <div className="min-h-screen bg-[#f3efe8] flex items-center justify-center p-6" data-testid="decline-invitation-screen">
+    <div className="kb-paper min-h-screen bg-[#f3efe8] flex items-center justify-center p-6" data-testid="decline-invitation-screen">
       <div className="w-full max-w-md rounded-2xl border border-[#ddd5c8] bg-[#f7f3ed] p-8 text-center shadow-xl">
         <h1 className="mb-2 text-2xl font-semibold text-stone-800">Decline invitation</h1>
         {state.status === 'confirm' ? (
@@ -3257,7 +3257,7 @@ function DeclineInvitationPage() {
             </div>
           </div>
         ) : isLoading ? (
-          <p className="text-sm text-stone-500" data-testid="decline-invitation-loading">Declining your invitation…</p>
+          <p className="text-sm text-stone-600" data-testid="decline-invitation-loading">Declining your invitation…</p>
         ) : isDone ? (
           <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700" data-testid="decline-invitation-success">
             Invitation declined. No membership was created.

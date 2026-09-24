@@ -29,7 +29,7 @@ export function SessionExpiredDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent data-testid="session-expired-dialog" showCloseButton={false}>
+      <DialogContent className="kb-paper" data-testid="session-expired-dialog" showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Session expired</DialogTitle>
         </DialogHeader>

@@ -308,13 +308,12 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
   return (
     <div className="bg-[#f3efe8] p-6" data-testid="teams-screen">
       <div className="mx-auto w-full max-w-5xl space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold text-stone-800">Teams</h1>
-            <p className="text-sm text-stone-500">
-              Create teams, invite collaborators, and manage membership.
-            </p>
-          </div>
+        <div className="flex items-center justify-between gap-4">
+          {/* The drawer already titles this panel "Teams"; a second heading
+              here would repeat it in the heading outline. */}
+          <p className="text-sm text-stone-600">
+            Create teams, invite collaborators, and manage membership.
+          </p>
           <div className="flex gap-2">
             <Button data-testid="teams-create-button" onClick={() => setCreateOpen(true)}>
               New team
@@ -343,36 +342,47 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
             className="overflow-hidden rounded-xl border border-[#ddd5c8] bg-[#f7f3ed]"
             data-testid="teams-list"
           >
-            <div className="border-b border-[#ddd5c8] px-4 py-3 text-xs font-medium uppercase tracking-wide text-stone-500">
+            <h3
+              id="teams-list-heading"
+              className="border-b border-[#ddd5c8] px-4 py-3 text-xs font-medium uppercase tracking-wide text-stone-600"
+            >
               Your teams
-            </div>
+            </h3>
             {loading ? (
-              <div className="px-4 py-3 text-sm text-stone-400">Loading…</div>
+              <div className="px-4 py-3 text-sm text-stone-600">Loading…</div>
             ) : teams.length === 0 ? (
-              <div className="px-4 py-3 text-sm text-stone-400" data-testid="teams-empty">
+              <div className="px-4 py-3 text-sm text-stone-600" data-testid="teams-empty">
                 No teams yet. Create one to get started.
               </div>
             ) : (
-              <ul>
-                {teams.map((team) => (
-                  <li key={team.team_id} data-testid={`teams-team-${team.name}`}>
-                    <button
-                      type="button"
-                      data-testid={`teams-select-${team.name}`}
-                      onClick={() => {
-                        setSelectedTeamId(team.team_id);
-                        onSelectTeam?.(team.team_id);
-                      }}
-                      className={`block w-full border-b border-[#e6dfd3] px-4 py-3 text-left text-sm last:border-0 hover:bg-[#efe9df] ${
-                        team.team_id === selectedTeamId
-                          ? 'bg-[#efe9df] font-medium text-stone-800'
-                          : 'text-stone-600'
-                      }`}
-                    >
-                      {team.name}
-                    </button>
-                  </li>
-                ))}
+              <ul aria-labelledby="teams-list-heading">
+                {teams.map((team) => {
+                  const selected = team.team_id === selectedTeamId;
+                  return (
+                    <li key={team.team_id} data-testid={`teams-team-${team.name}`}>
+                      {/* Selection takes a deeper paper step than hover plus
+                          semibold ink, so it never reads as a lingering hover.
+                          The focus ring is inset because the list clips its
+                          rows to the card radius. */}
+                      <button
+                        type="button"
+                        data-testid={`teams-select-${team.name}`}
+                        aria-current={selected ? 'true' : undefined}
+                        onClick={() => {
+                          setSelectedTeamId(team.team_id);
+                          onSelectTeam?.(team.team_id);
+                        }}
+                        className={`block w-full border-b border-[#e6dfd3] px-4 py-3 text-left text-sm outline-none last:border-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 ${
+                          selected
+                            ? 'bg-[#e6dfd3] font-semibold text-stone-800'
+                            : 'text-stone-700 hover:bg-[#efe9df]'
+                        }`}
+                      >
+                        {team.name}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -382,12 +392,12 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
             <div className="min-w-0 space-y-6" data-testid="team-detail">
               <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-5">
                 <div className="flex items-center justify-between gap-3">
-                  <h2
+                  <h3
                     className="text-lg font-semibold text-stone-800"
                     data-testid="team-detail-name"
                   >
                     {selectedTeam.name}
-                  </h2>
+                  </h3>
                   {isOwnerOfSelected ? (
                     <Button
                       size="sm"
@@ -404,7 +414,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                   <div className="mt-4 flex items-end gap-2">
                     <div className="flex-1 space-y-1">
                       <label
-                        className="text-xs font-medium text-stone-500"
+                        className="text-xs font-medium text-stone-600"
                         htmlFor="team-rename-input"
                       >
                         Team name
@@ -430,14 +440,14 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
 
               {/* Members */}
               <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-5">
-                <h3 className="mb-3 text-sm font-medium text-stone-700">Members</h3>
+                <h4 id="team-members-heading" className="mb-3 text-sm font-medium text-stone-700">Members</h4>
                 {isAdmin ? (
                   <div className="mb-4 flex gap-2">
                     <select
                       aria-label="Add existing user"
                       value={addUserId}
                       onChange={(event) => setAddUserId(event.target.value)}
-                      className="h-10 min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-3 text-sm"
+                      className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
                       <option value="">Select an existing user…</option>
                       {allUsers
@@ -447,7 +457,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                     <Button variant="outline" disabled={!addUserId || busy} onClick={handleAddMember}>Add</Button>
                   </div>
                 ) : null}
-                <ul className="space-y-2" data-testid="team-members-list">
+                <ul className="space-y-2" data-testid="team-members-list" aria-labelledby="team-members-heading">
                   {members.map((member) => (
                     <li
                       key={member.user_id}
@@ -462,7 +472,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                           {memberLabel(member)}
                         </span>
                         {member.name && member.email && member.user_id !== currentUserId ? (
-                          <span className="truncate text-xs text-stone-400">
+                          <span className="truncate text-xs text-stone-600">
                             {member.email}
                           </span>
                         ) : null}
@@ -485,6 +495,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                             size="sm"
                             variant="outline"
                             data-testid={`team-make-owner-${member.user_id}`}
+                            aria-label={`Make owner: ${memberLabel(member)}`}
                             onClick={() => handleMakeOwner(member.user_id)}
                             disabled={busy}
                           >
@@ -495,6 +506,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                           <Button
                             size="sm"
                             variant="outline"
+                            aria-label={`Make member: ${memberLabel(member)}`}
                             onClick={() => handleSetOwner(member.user_id, false)}
                             disabled={busy}
                           >
@@ -506,6 +518,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                             size="sm"
                             variant="destructive"
                             data-testid={`team-remove-member-${member.user_id}`}
+                            aria-label={`Remove: ${memberLabel(member)}`}
                             onClick={() => setRemovalTarget(member)}
                             disabled={busy}
                           >
@@ -520,11 +533,11 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
 
               {/* Invitations */}
               <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-5">
-                <h3 className="mb-3 text-sm font-medium text-stone-700">Invitations</h3>
+                <h4 id="team-invitations-heading" className="mb-3 text-sm font-medium text-stone-700">Invitations</h4>
                 <div className="mb-4 flex items-end gap-2">
                   <div className="flex-1 space-y-1">
                     <label
-                      className="text-xs font-medium text-stone-500"
+                      className="text-xs font-medium text-stone-600"
                       htmlFor="team-invite-email-input"
                     >
                       Invite by email
@@ -546,9 +559,9 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                     Invite
                   </Button>
                 </div>
-                <ul className="space-y-2" data-testid="team-invitations-list">
+                <ul className="space-y-2" data-testid="team-invitations-list" aria-labelledby="team-invitations-heading">
                   {pendingInvitations.length === 0 ? (
-                    <li className="text-sm text-stone-400" data-testid="team-invitations-empty">
+                    <li className="text-sm text-stone-600" data-testid="team-invitations-empty">
                       No pending invitations.
                     </li>
                   ) : (
@@ -568,6 +581,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                               size="sm"
                               variant="outline"
                               data-testid={`team-revoke-invitation-${invite.email}`}
+                              aria-label={`Revoke: ${invite.email}`}
                               onClick={() => handleRevoke(invite.invitation_id)}
                               disabled={busy}
                             >
@@ -583,7 +597,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
             </div>
           ) : (
             <div
-              className="flex items-center justify-center rounded-xl border border-dashed border-[#ddd5c8] bg-[#f7f3ed] p-10 text-sm text-stone-400"
+              className="flex items-center justify-center rounded-xl border border-dashed border-[#ddd5c8] bg-[#f7f3ed] p-10 text-sm text-stone-600"
               data-testid="team-detail-empty"
             >
               Select a team to manage it.
@@ -594,7 +608,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
 
       {/* Create-team dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent data-testid="teams-create-dialog">
+        <DialogContent className="kb-paper" data-testid="teams-create-dialog">
           <DialogHeader>
             <DialogTitle>Create a team</DialogTitle>
           </DialogHeader>
@@ -629,7 +643,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
 
       {/* Delete-team confirmation */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent data-testid="team-delete-dialog">
+        <DialogContent className="kb-paper" data-testid="team-delete-dialog">
           <DialogHeader>
             <DialogTitle>Delete team</DialogTitle>
           </DialogHeader>
@@ -666,7 +680,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
         open={removalTarget !== null}
         onOpenChange={(open) => !open && setRemovalTarget(null)}
       >
-        <DialogContent data-testid="team-remove-member-dialog">
+        <DialogContent className="kb-paper" data-testid="team-remove-member-dialog">
           <DialogHeader>
             <DialogTitle>Remove member</DialogTitle>
           </DialogHeader>

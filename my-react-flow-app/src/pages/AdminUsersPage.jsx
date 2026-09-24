@@ -176,11 +176,9 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
   return (
     <div className="bg-[#f3efe8] p-6" data-testid="admin-screen">
       <div className="mx-auto max-w-3xl space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold text-stone-800">User administration</h1>
-            <p className="text-sm text-stone-500">Manage accounts across the application.</p>
-          </div>
+        <div className="flex items-center justify-between gap-4">
+          {/* The drawer already titles this panel "Users". */}
+          <p className="text-sm text-stone-600">Manage accounts across the application.</p>
           <div className="flex gap-2">
             <Button data-testid="admin-create-user-button" onClick={() => setCreateOpen(true)}>
               Add user
@@ -214,8 +212,8 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
         {selectedUser ? (
           <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-4" data-testid="admin-user-detail">
             <div className="font-medium text-stone-800">{selectedUser.name}</div>
-            <div className="text-sm text-stone-500">{selectedUser.email}</div>
-            <div className="mt-2 text-xs uppercase tracking-wide text-stone-500">
+            <div className="text-sm text-stone-600">{selectedUser.email}</div>
+            <div className="mt-2 text-xs uppercase tracking-wide text-stone-600">
               {selectedUser.is_admin ? 'Administrator' : 'Member'}
             </div>
           </div>
@@ -223,7 +221,7 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
 
         <div className="overflow-hidden rounded-xl border border-[#ddd5c8] bg-[#f7f3ed]">
           <table className="w-full text-left text-sm" data-testid="admin-users-table">
-            <thead className="border-b border-[#ddd5c8] text-stone-500">
+            <thead className="border-b border-[#ddd5c8] text-stone-600">
               <tr>
                 <th className="px-4 py-3 font-medium">Email</th>
                 <th className="px-4 py-3 font-medium">Name</th>
@@ -234,7 +232,7 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
             <tbody>
               {loading ? (
                 <tr>
-                  <td className="px-4 py-3 text-stone-400" colSpan={4}>
+                  <td className="px-4 py-3 text-stone-600" colSpan={4}>
                     Loading…
                   </td>
                 </tr>
@@ -270,6 +268,7 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
                           size="sm"
                           variant="outline"
                           data-testid={`admin-toggle-admin-${user.email}`}
+                          aria-label={`${user.is_admin ? 'Revoke admin' : 'Make admin'}: ${user.email}`}
                           onClick={() => handleToggleAdmin(user)}
                         >
                           {user.is_admin ? 'Revoke admin' : 'Make admin'}
@@ -278,6 +277,7 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
                           size="sm"
                           variant="outline"
                           data-testid={`admin-resend-invite-${user.email}`}
+                          aria-label={`Resend invite: ${user.email}`}
                           onClick={() => handleResendInvite(user)}
                         >
                           Resend invite
@@ -286,6 +286,7 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
                           size="sm"
                           variant="destructive"
                           data-testid={`admin-delete-user-${user.email}`}
+                          aria-label={`Delete: ${user.email}`}
                           onClick={() => requestDelete(user)}
                         >
                           Delete
@@ -301,7 +302,7 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
       </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
+        <DialogContent className="kb-paper">
           <DialogHeader>
             <DialogTitle>Add a user</DialogTitle>
           </DialogHeader>
@@ -381,7 +382,7 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
           }
         }}
       >
-        <DialogContent data-testid="admin-delete-dialog">
+        <DialogContent className="kb-paper" data-testid="admin-delete-dialog">
           <DialogHeader>
             <DialogTitle>Delete user</DialogTitle>
           </DialogHeader>

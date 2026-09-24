@@ -137,6 +137,50 @@
   --distant-edge-color: rgb(230, 230, 230);
 }
 
+/*
+ * Warm paper scope for the account and workspace surfaces (auth screens, the
+ * management drawer, and every dialog opened from them). It redefines the
+ * shadcn tokens on a subtree so the shared ui/ primitives inherit the warm
+ * palette from DESIGN.md without being edited. :root stays cool slate on
+ * purpose: the graph canvas and wiki panel read the same tokens and are out
+ * of scope. Radix portals mount dialogs under <body>, outside the drawer, so
+ * each DialogContent on these surfaces carries the class itself.
+ *
+ * --ring is the darkest stone because the primitives paint it at 50% opacity
+ * (ring-ring/50); stone-900 at 50% keeps the focus ring above 3:1 on every
+ * paper step, including the selected-row tone #e6dfd3.
+ */
+.kb-paper {
+  --background: #fbf8f3;
+  --foreground: oklch(26.8% 0.007 34.298);
+  --card: #f7f3ed;
+  --card-foreground: oklch(26.8% 0.007 34.298);
+  --popover: #fbf8f3;
+  --popover-foreground: oklch(26.8% 0.007 34.298);
+  --primary: oklch(21.6% 0.006 56.043);
+  --primary-foreground: oklch(98.5% 0.001 106.423);
+  --secondary: #efe9df;
+  --secondary-foreground: oklch(26.8% 0.007 34.298);
+  --muted: #efe9df;
+  --muted-foreground: oklch(44.4% 0.011 73.639);
+  --accent: #efe9df;
+  --accent-foreground: oklch(26.8% 0.007 34.298);
+  --border: #ddd5c8;
+  --input: #d4cdc2;
+  --ring: oklch(21.6% 0.006 56.043);
+  color: var(--foreground);
+}
+
+/*
+ * One focus language on paper. The destructive button variant rings itself in
+ * destructive/20, about 1.3:1 on warm paper and effectively invisible; ui/button
+ * is shared with the fixed graph surfaces, so the fix lives in the scope, not
+ * the primitive. Unlayered, so it outranks the variant's utility class.
+ */
+.kb-paper [data-slot="button"]:focus-visible {
+  --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
 /* Wiki-link styling - base styles */
 .wiki-link {
   /* Default blue color (fallback when no entity type) */
