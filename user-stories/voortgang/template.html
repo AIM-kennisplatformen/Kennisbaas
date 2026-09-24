@@ -102,26 +102,39 @@ button.tile:hover,button.tile:focus-visible{transform:scale(1.25);box-shadow:0 0
 .seg button[aria-selected="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:var(--shadow-sm)}
 .seg button .n{font-family:var(--mono);font-size:11px;color:var(--ink-3);font-weight:400}
 .tabsep{width:1px;height:22px;background:var(--hair-2);margin:0 8px}
-.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.chip{border:1px solid var(--hair-2);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:5px 12px;font-size:12.5px;cursor:pointer}
-.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
-.search{position:relative;flex:1;min-width:200px;max-width:340px}
+.bar1{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bar2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:32px}
+.search{position:relative;width:220px;max-width:100%}
 .search input{width:100%;font:inherit;font-size:13px;padding:7px 10px 7px 32px;border:1px solid var(--hair-2);border-radius:10px;background:var(--surface);color:var(--ink)}
+.dd{position:relative}
+.dd>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px 0 12px;border:1px solid var(--hair-2);border-radius:10px;background:var(--surface);font-size:13px;color:var(--ink-2);white-space:nowrap}
+.dd>summary::-webkit-details-marker{display:none}
+.dd>summary b{color:var(--ink);font-weight:600}
+.dd>summary .dots{display:inline-flex;gap:3px}
+.dd>summary .dots i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.dd>summary svg{width:12px;height:12px;color:var(--ink-3);transition:transform .15s}
+.dd[open]>summary svg{transform:rotate(180deg)}
+.dd.on>summary{border-color:var(--ink-3)}
+.menu{position:absolute;top:calc(100% + 6px);left:0;z-index:20;min-width:230px;background:var(--surface);border:1px solid var(--hair-2);border-radius:12px;box-shadow:var(--shadow);padding:6px;display:grid;gap:1px}
+.menu button{display:grid;grid-template-columns:18px 10px minmax(0,1fr) auto;align-items:center;gap:8px;border:0;background:none;border-radius:8px;padding:7px 8px;font-size:13px;color:var(--ink);cursor:pointer;text-align:left}
+.menu button:hover,.menu button:focus-visible{background:var(--sunk)}
+.menu button .ck{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--hair-2);display:grid;place-items:center}
+.menu button[aria-checked="true"] .ck{background:var(--ink);border-color:var(--ink)}
+.menu button[aria-checked="true"] .ck::after{content:"";width:7px;height:4px;border-left:2px solid var(--surface);border-bottom:2px solid var(--surface);transform:rotate(-45deg) translate(1px,-1px)}
+.menu button.radio .ck{border-radius:50%}
+.menu button.radio[aria-checked="true"] .ck::after{width:6px;height:6px;border:0;border-radius:50%;background:var(--surface);transform:none}
+.menu button .dot{width:8px;height:8px;border-radius:50%;background:var(--c,transparent)}
+.menu button .n{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.menu hr{border:0;border-top:1px solid var(--hair);margin:4px 2px}
+.count{margin-left:auto;font-size:12.5px;color:var(--ink-3);display:inline-flex;gap:10px;align-items:center}
+.count b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.count button{border:0;background:none;padding:0;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:12.5px}
 .search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--ink-3)}
 .tog{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2);cursor:pointer;user-select:none}
 .tog input{appearance:none;-webkit-appearance:none;width:30px;height:18px;border-radius:999px;background:var(--hair-2);position:relative;cursor:pointer;margin:0;transition:background .15s}
 .tog input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--surface);box-shadow:var(--shadow-sm);transition:transform .15s}
 .tog input:checked{background:var(--ink)}
 .tog input:checked::after{transform:translateX(12px)}
-.tabnote{margin:0;font-size:12.5px;color:var(--ink-3)}
-.stfilter{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.stfilter .lab{font-size:12px;color:var(--ink-3);margin-right:4px}
-.stchip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--hair-2);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:4px 11px 4px 9px;font-size:12.5px;cursor:pointer}
-.stchip i{width:8px;height:8px;border-radius:50%;background:var(--pc)}
-.stchip .n{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
-.stchip[aria-pressed="true"]{background:var(--pb);border-color:var(--pc);color:var(--pi);font-weight:600}
-.stchip[aria-pressed="true"] .n{color:var(--pi)}
-.stchip.all[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .tile.dim{opacity:.18}
 .legend button{border:0;background:none;padding:0;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);cursor:pointer}
 .legend button:hover{color:var(--ink)}
@@ -249,27 +262,26 @@ details.item[open] .chev2{transform:rotate(90deg)}
   <div class="banner" id="dbnote" hidden></div>
   <section class="strip" id="strip" aria-label="Alle functionele stories in één oogopslag"></section>
   <div class="toolbar" id="toolbar">
-    <nav class="tabs" role="tablist" id="tabs">
-      <span class="seg">
-        <button role="tab" data-tab="overzicht" aria-selected="true">Overzicht <span class="n" id="nAll"></span></button>
-        <button role="tab" data-tab="test" aria-selected="false">Klaar voor gebruikerstest <span class="n" id="nTest"></span></button>
-      </span>
-      <span class="tabsep" aria-hidden="true"></span>
-      <span class="seg">
-        <button role="tab" data-tab="fouten" aria-selected="false">Bekende fouten <span class="n" id="nBugs"></span></button>
-        <button role="tab" data-tab="prd" aria-selected="false">Oud PRD <span class="n">archief</span></button>
-      </span>
-    </nav>
-    <div class="filters" id="filters">
-      <button class="chip" data-ond="" aria-pressed="true">Alles</button>
-      <button class="chip" data-ond="cloud" aria-pressed="false">Knowledge Cloud</button>
-      <button class="chip" data-ond="editor" aria-pressed="false">Editor</button>
-      <button class="chip" data-ond="beheer" aria-pressed="false">Beheer</button>
-      <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Zoek op titel, nummer of criterium" aria-label="Zoeken"></label>
-      <label class="tog"><input type="checkbox" id="tech"> Toon techniek</label>
+    <div class="bar1">
+      <nav class="tabs" role="tablist" id="tabs">
+        <span class="seg">
+          <button role="tab" data-tab="overzicht" aria-selected="true">Overzicht <span class="n" id="nAll"></span></button>
+          <button role="tab" data-tab="test" aria-selected="false">Klaar voor gebruikerstest <span class="n" id="nTest"></span></button>
+        </span>
+        <span class="tabsep" aria-hidden="true"></span>
+        <span class="seg">
+          <button role="tab" data-tab="fouten" aria-selected="false">Bekende fouten <span class="n" id="nBugs"></span></button>
+          <button role="tab" data-tab="prd" aria-selected="false">Oud PRD</button>
+        </span>
+      </nav>
+      <label class="search" id="searchbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Zoeken" aria-label="Zoek op titel, nummer of criterium"></label>
     </div>
-    <div class="stfilter" id="stfilter" role="group" aria-label="Filter op stand"></div>
-    <p class="tabnote" id="tabnote"></p>
+    <div class="bar2" id="bar2">
+      <details class="dd" id="ddOnd"><summary></summary><div class="menu" role="menu"></div></details>
+      <details class="dd" id="ddSt"><summary></summary><div class="menu" role="menu"></div></details>
+      <label class="tog"><input type="checkbox" id="tech"> Techniek</label>
+      <span class="count" id="count"></span>
+    </div>
   </div>
   <main id="view"></main>
 </div>
@@ -342,11 +354,26 @@ function strip(){
     <div class="legend">${ORDER.filter(s=>cnt[s]).map(s=>`<button type="button" data-only="${s}" title="Toon alleen: ${esc(SLABEL[s])}"><i class="sw" style="--c:var(--st-${s})"></i>${esc(SLABEL[s])} ${cnt[s]}</button>`).join('')}<span><i class="sw ring"></i>met gebruikers getest</span></div>`;
 }
 
-function stfilter(){
-  const base=func().filter(i=>(!S.ond||i.onderdeel===S.ond));
-  const cnt={};ORDER.forEach(s=>cnt[s]=base.filter(i=>i.status===s).length);
-  document.getElementById('stfilter').innerHTML=`<span class="lab">Stand</span><button type="button" class="stchip all" data-st="" aria-pressed="${!S.status.length}">Alle standen</button>`+
-    ORDER.filter(s=>cnt[s]).map(s=>`<button type="button" class="stchip" data-st="${s}" style="${st(s)}" aria-pressed="${S.status.includes(s)}"><i></i>${esc(SLABEL[s])}<span class="n">${cnt[s]}</span></button>`).join('');
+const CHEVD='<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>';
+function base(){return items.filter(i=>(S.tech||i.soort==='functie'));}
+function filters(){
+  const b=base();
+  const ondCnt={};PARTS.forEach(p=>ondCnt[p]=b.filter(i=>i.onderdeel===p).length);
+  const dO=document.getElementById('ddOnd');dO.classList.toggle('on',!!S.ond);
+  dO.querySelector('summary').innerHTML=`Onderdeel <b>${esc(S.ond?DATA.labels.onderdeel[S.ond]:'Alles')}</b>${CHEVD}`;
+  dO.querySelector('.menu').innerHTML=`<button class="radio" role="menuitemradio" data-ond="" aria-checked="${!S.ond}"><span class="ck"></span><span></span><span>Alles</span><span class="n">${b.length}</span></button><hr>`+
+    PARTS.map(p=>`<button class="radio" role="menuitemradio" data-ond="${p}" aria-checked="${S.ond===p}"><span class="ck"></span><span></span><span>${esc(DATA.labels.onderdeel[p])}</span><span class="n">${ondCnt[p]}</span></button>`).join('');
+  const inOnd=b.filter(i=>!S.ond||i.onderdeel===S.ond);
+  const cnt={};ORDER.forEach(x=>cnt[x]=inOnd.filter(i=>i.status===x).length);
+  const dS=document.getElementById('ddSt');dS.classList.toggle('on',S.status.length>0);
+  const lab=!S.status.length?'<b>Alle</b>':S.status.length===1?`<b>${esc(SLABEL[S.status[0]])}</b>`:`<span class="dots">${S.status.map(x=>`<i style="--c:var(--st-${x})"></i>`).join('')}</span><b>${S.status.length} standen</b>`;
+  dS.querySelector('summary').innerHTML=`Stand ${lab}${CHEVD}`;
+  dS.querySelector('.menu').innerHTML=`<button role="menuitemcheckbox" data-st="" aria-checked="${!S.status.length}"><span class="ck"></span><span></span><span>Alle standen</span><span class="n">${inOnd.length}</span></button><hr>`+
+    ORDER.filter(x=>cnt[x]).map(x=>`<button role="menuitemcheckbox" data-st="${x}" aria-checked="${S.status.includes(x)}"><span class="ck"></span><span class="dot" style="--c:var(--st-${x})"></span><span>${esc(SLABEL[x])}</span><span class="n">${cnt[x]}</span></button>`).join('');
+  const shown=items.filter(visible).length,active=S.ond||S.status.length||S.q;
+  document.getElementById('count').innerHTML=active?`<span><b>${shown}</b> van ${b.length} stories</span><button type="button" id="clearAll">Wis filters</button>`:`<span>${b.length} stories</span>`;
+  const onList=S.tab==='overzicht'||S.tab==='test';
+  document.getElementById('bar2').hidden=!onList;document.getElementById('searchbox').hidden=!onList;
 }
 function recControl(it,u){
   const id=rid(it,u),r=RESULTS[id],cur=r?r.result:'';
@@ -439,21 +466,13 @@ function prdTab(){
 }
 
 function render(){
-  fresh();stat();strip();stfilter();
+  fresh();stat();strip();filters();
   const f=func(),ready=f.filter(i=>testUnits(i).some(u=>!RESULTS[rid(i,u)])).length,bugs=DATA.bugs.filter(b=>b.status!=='werkt').length;
   document.getElementById('nAll').textContent=f.length;
   document.getElementById('nTest').textContent=`${ready} van ${f.length}`;
   document.getElementById('nBugs').textContent=bugs;
   document.querySelectorAll('#tabs [role=tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===S.tab)));
-  document.querySelectorAll('#filters [data-ond]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ond===S.ond)));
-  document.getElementById('filters').hidden=S.tab==='prd'||S.tab==='fouten';
-  document.getElementById('stfilter').hidden=S.tab!=='overzicht';
   document.getElementById('q').value=S.q;document.getElementById('tech').checked=S.tech;
-  document.getElementById('tabnote').textContent=
-    S.tab==='overzicht'?(()=>{const n=items.filter(visible).length;return (n===f.length&&!S.tech?`Alle ${f.length} functionele stories, per onderdeel en per stand.`:`${n} van de ${f.length} functionele stories met deze filters${S.tech?', techniek erbij':''}.`)+' "Klaar voor gebruikerstest" is een deel hiervan; fouten en het oude PRD tellen niet mee.';})():
-    S.tab==='test'?`${ready} van de ${f.length} stories hebben criteria die werken maar nog niet met gebruikers zijn getest. Kies hier de taken voor een sessie en leg het resultaat met één klik vast.`:
-    S.tab==='fouten'?`${bugs} open bugs van het bord. Geen stories; handig om te weten waar een deelnemer tegenaan kan lopen.`:
-    `De ${DATA.prd.length} stories uit het PRD van het eerdere project k-baas-2, beoordeeld op 27 augustus. Een archief om ideeën uit te halen.`;
   const v=document.getElementById('view');
   v.innerHTML=S.tab==='overzicht'?overzicht():S.tab==='test'?testTab():S.tab==='fouten'?foutenTab():prdTab();
   if(focusKey){const el=v.querySelector(`details.item[data-key="${CSS.escape(focusKey)}"]`);focusKey=null;
@@ -461,11 +480,16 @@ function render(){
 }
 
 document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;S.tab=b.dataset.tab;keep();render();});
-document.getElementById('filters').addEventListener('click',e=>{const b=e.target.closest('[data-ond]');if(!b)return;S.ond=b.dataset.ond;keep();render();});
 document.getElementById('q').addEventListener('input',e=>{S.q=e.target.value;keep();render();document.getElementById('q').focus();});
 document.getElementById('tech').addEventListener('change',e=>{S.tech=e.target.checked;keep();render();});
-document.getElementById('stfilter').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const v=b.dataset.st;
-  if(!v)S.status=[];else S.status=S.status.includes(v)?S.status.filter(x=>x!==v):[...S.status,v];keep();render();});
+document.getElementById('bar2').addEventListener('click',e=>{
+  const o=e.target.closest('[data-ond]');if(o){S.ond=o.dataset.ond;document.getElementById('ddOnd').open=false;keep();render();return;}
+  const t=e.target.closest('[data-st]');if(t){const v=t.dataset.st;S.status=!v?[]:(S.status.includes(v)?S.status.filter(x=>x!==v):[...S.status,v]);keep();render();document.getElementById('ddSt').open=true;return;}
+  if(e.target.closest('#clearAll')){S.ond='';S.status=[];S.q='';keep();render();}
+});
+addEventListener('click',e=>{if(!e.target.isConnected)return; // a click inside a menu that was just rebuilt is still a click inside it
+  document.querySelectorAll('details.dd[open]').forEach(d=>{if(!d.contains(e.target))d.open=false;});});
+addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('details.dd[open]').forEach(d=>{d.open=false;d.querySelector('summary').focus();});});
 const tip=document.getElementById('tip'),stripEl=document.getElementById('strip');
 function showTip(el){const it=items.find(i=>i.key===el.dataset.go);if(!it)return;const u=testUnits(it);
   tip.innerHTML=`<b>${esc(it.label)}</b> · ${esc(it.title)}<small>${esc(SLABEL[it.status])}${u.length?` · ${tested(it)}/${u.length} getest`:''}</small>`;tip.hidden=false;
