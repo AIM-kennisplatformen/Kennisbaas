@@ -529,7 +529,12 @@ already says where the controls are.
   it is invisible on paper). A control inside a clipped list uses an *inset*
   ring. Never removed, never replaced with an outline-none.
 - **Disabled:** 50% opacity and `pointer-events: none`. Disabled is *not* a
-  substitute for telling the user why.
+  substitute for telling the user why. A form's submit button is never
+  disabled for incomplete input: it stays in the tab order, and using it early
+  sets `aria-invalid` on the field plus a one-line reason linked with
+  `aria-describedby` ("Enter an email address to invite."). While a request
+  runs, the button is `aria-disabled` (same look, still focusable) so focus is
+  never dropped to the page.
 
 ### Chips / Pills
 
@@ -561,6 +566,13 @@ already says where the controls are.
 - A row that is itself clickable must be a real `<button>` or carry a proper
   role — and if a row holds its own buttons, those buttons must stop propagation
   so a Delete click is never also a selection.
+- A list the user moves through to pick one item (the Teams master list) is a
+  single tab stop on the open item. Arrow keys move and select, and Home/End
+  jump to the ends, the same model as the drawer's tab strip. Detail loaded for
+  a selection is stored with the id it was fetched for, so arrowing faster
+  than the network never shows one team's members under another's heading.
+- Every inline form (rename, add member, invite, create) is a real `<form>`,
+  so Enter submits it.
 
 ### Inputs / Fields
 

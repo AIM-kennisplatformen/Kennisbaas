@@ -181,6 +181,15 @@
   --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
 }
 
+/*
+ * A submit button that is busy stays focusable (aria-disabled, not disabled),
+ * so keyboard focus is not dropped to <body> mid-action. It looks disabled.
+ */
+.kb-paper [data-slot="button"][aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Wiki-link styling - base styles */
 .wiki-link {
   /* Default blue color (fallback when no entity type) */
