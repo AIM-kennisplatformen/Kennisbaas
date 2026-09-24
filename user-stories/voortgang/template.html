@@ -1,0 +1,313 @@
+<title>Voortgang Kennisbaas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --ground:#f3f4f8;--paper:#ffffff;--sunk:#eceef4;--ink:#141a2a;--ink-2:#4a5570;--ink-3:#626b80;--line:#d9dde7;--line-2:#c3c9d6;
+  --accent:#b06d0e;--accent-soft:rgba(196,122,16,.12);
+  --s-werkt:#2f8f5b;--s-deels:#b7791f;--s-review:#7457d8;--s-bouw:#2f6fd6;--s-gepland:#6b7489;--s-idee:#b4bbc9;--s-onbekend:#9aa3b5;
+  --r-gelukt:#2f8f5b;--r-hulp:#b7791f;--r-niet:#c8453a;
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#0f1420;--paper:#171d2c;--sunk:#1d2436;--ink:#e8ebf3;--ink-2:#b4bccd;--ink-3:#8f98ad;--line:#2a3247;--line-2:#3a4460;
+  --accent:#e3a03a;--accent-soft:rgba(227,160,58,.14);
+  --s-werkt:#5fc48c;--s-deels:#e3a03a;--s-review:#a08bff;--s-bouw:#6aa0ff;--s-gepland:#8f98ad;--s-idee:#4a5570;--s-onbekend:#5d6780;
+  --r-gelukt:#5fc48c;--r-hulp:#e3a03a;--r-niet:#ef7a70;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --ground:#0f1420;--paper:#171d2c;--sunk:#1d2436;--ink:#e8ebf3;--ink-2:#b4bccd;--ink-3:#8f98ad;--line:#2a3247;--line-2:#3a4460;
+  --accent:#e3a03a;--accent-soft:rgba(227,160,58,.14);
+  --s-werkt:#5fc48c;--s-deels:#e3a03a;--s-review:#a08bff;--s-bouw:#6aa0ff;--s-gepland:#8f98ad;--s-idee:#4a5570;--s-onbekend:#5d6780;
+  --r-gelukt:#5fc48c;--r-hulp:#e3a03a;--r-niet:#ef7a70;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--font);font-size:14.5px;line-height:1.5;padding-inline:16px;padding-block:28px 64px}
+.wrap{max-width:1080px;margin:0 auto;display:grid;gap:22px}
+a{color:inherit}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+h1{font-size:28px;line-height:1.15;margin:4px 0 6px;font-weight:600;letter-spacing:-.01em}
+.lead{color:var(--ink-2);max-width:72ch;margin:0}
+.fresh{font-family:var(--mono);font-size:12px;color:var(--ink-3);display:flex;flex-wrap:wrap;gap:4px 14px}
+.fresh b{color:var(--ink-2);font-weight:500}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:8px;align-content:start}
+.card h2{font-size:15px;margin:0;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.card h2 span{font-family:var(--mono);font-weight:400;color:var(--ink-3);font-size:12px}
+.bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--sunk)}
+.bar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.ut{font-size:12.5px;color:var(--ink-2)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{font:inherit;font-size:14px;background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;color:var(--ink-2);cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.tabs button .n{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);margin-left:4px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:inherit;font-size:13px;border:1px solid var(--line-2);background:var(--paper);color:var(--ink-2);border-radius:999px;padding:4px 12px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.search{flex:1;min-width:180px;max-width:320px;font:inherit;font-size:13.5px;padding:6px 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--paper);color:var(--ink)}
+.tog{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2)}
+.group{display:grid;gap:6px}
+.group>h3{margin:10px 0 2px;font-size:13px;font-family:var(--mono);font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+details.item{background:var(--paper);border:1px solid var(--line);border-radius:10px}
+details.item[open]{border-color:var(--line-2)}
+details.item>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:78px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 14px}
+details.item>summary::-webkit-details-marker{display:none}
+.lbl{font-family:var(--mono);font-size:12px;color:var(--ink-3);white-space:nowrap}
+.ttl{font-weight:500;min-width:0}
+.ttl small{display:block;font-weight:400;color:var(--ink-3);font-size:12px}
+.pill{font-size:12px;font-weight:500;border-radius:999px;padding:2px 9px;white-space:nowrap;border:1px solid currentColor}
+.meter{font-family:var(--mono);font-size:12px;color:var(--ink-2);white-space:nowrap;text-align:right;min-width:112px;font-variant-numeric:tabular-nums}
+.body{border-top:1px solid var(--line);padding:12px 14px 14px;display:grid;gap:10px}
+.us{color:var(--ink-2);margin:0;max-width:78ch}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--ink-3)}
+.meta a{color:var(--ink-2)}
+.note{font-size:12.5px;color:var(--ink-3);margin:0}
+table{border-collapse:collapse;width:100%}
+.tw{overflow-x:auto}
+th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--line);font-size:13px}
+th{font-family:var(--mono);font-weight:500;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+td .ev{display:block;color:var(--ink-3);font-size:12px;margin-top:2px}
+.w{font-size:12px;font-weight:500;white-space:nowrap}
+.rec{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rec select,.rec input{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line-2);border-radius:6px;background:var(--paper);color:var(--ink)}
+.rec input{min-width:140px;flex:1}
+.rec button{font:inherit;font-size:12.5px;padding:4px 10px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);cursor:pointer}
+.rec button:disabled{opacity:.45;cursor:default}
+.res{font-size:12px;font-weight:500}
+.res small{font-weight:400;color:var(--ink-3)}
+.saved{font-size:12px;color:var(--ink-3)}
+.banner{background:var(--accent-soft);border:1px solid var(--line-2);border-radius:10px;padding:10px 14px;font-size:13px;color:var(--ink-2)}
+.empty{color:var(--ink-3);font-size:13.5px;padding:10px 0}
+.prdhead{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.prdhead .card b{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.prdhead .card p{margin:0;font-size:12.5px;color:var(--ink-2)}
+.theme{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:6px}
+.theme h4{margin:0;font-size:14.5px}
+.theme ul{margin:0;padding-left:18px;display:grid;gap:3px;font-size:13px}
+.theme li small{color:var(--ink-3)}
+details.fold>summary{cursor:pointer;font-weight:600;padding:8px 0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:760px){
+  .sum,.prdhead{grid-template-columns:1fr}
+  details.item>summary{grid-template-columns:62px minmax(0,1fr);row-gap:6px}
+  details.item>summary .pill{grid-column:2;justify-self:start}
+  details.item>summary .meter{grid-column:2;text-align:left}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Kennisbaas · overzicht voor de productowner</div>
+    <h1>Voortgang per user story</h1>
+    <p class="lead">Wat werkt, wat in de maak is en wat al met gebruikers is getest, per story en per acceptatiecriterium. Techniek staat standaard uit. De stand van editor en beheer komt van het GitHub-bord, die van de Knowledge Cloud uit de cloud-tests.</p>
+  </header>
+  <div class="fresh" id="fresh"></div>
+  <div class="banner" id="dbnote" hidden></div>
+  <section class="sum" id="sum" aria-label="Stand per onderdeel"></section>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="overzicht" aria-selected="true">Overzicht</button>
+    <button role="tab" data-tab="test" aria-selected="false">Klaar voor gebruikerstest <span class="n" id="nTest"></span></button>
+    <button role="tab" data-tab="fouten" aria-selected="false">Bekende fouten <span class="n" id="nBugs"></span></button>
+    <button role="tab" data-tab="prd" aria-selected="false">Oud PRD <span class="n" id="nPrd"></span></button>
+  </nav>
+  <div class="filters" id="filters">
+    <button class="chip" data-ond="" aria-pressed="true">Alle onderdelen</button>
+    <button class="chip" data-ond="cloud" aria-pressed="false">Knowledge Cloud</button>
+    <button class="chip" data-ond="editor" aria-pressed="false">Editor</button>
+    <button class="chip" data-ond="beheer" aria-pressed="false">Beheer</button>
+    <input class="search" id="q" type="search" placeholder="Zoek op titel, nummer of criterium" aria-label="Zoeken">
+    <label class="tog"><input type="checkbox" id="tech"> Toon techniek</label>
+  </div>
+  <main id="view"></main>
+</div>
+
+<script>
+const DATA = __DATA__;
+const ORDER=['werkt','deels','review','bouw','gepland','idee','onbekend'];
+const SLABEL={werkt:'Werkt',deels:'Werkt deels',review:'Gebouwd, in review',bouw:'In bouw',gepland:'Gepland',idee:'Idee',onbekend:'Onbekend'};
+const WLABEL={ja:'Werkt',deels:'Deels',nee:'Nog niet'};
+const RLABEL={gelukt:'Gelukt',hulp:'Gelukt met hulp',niet:'Niet gelukt'};
+const GH='https://github.com/AIM-kennisplatformen/Kennisbaas';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sv=s=>`var(--s-${s})`;
+let S={tab:'overzicht',ond:'',q:'',tech:false};
+try{const saved=JSON.parse(localStorage.getItem('voortgang-view')||'null');if(saved)S={...S,...saved};}catch(e){}
+function keep(){try{localStorage.setItem('voortgang-view',JSON.stringify(S));}catch(e){}}
+let RESULTS={}; let db=null; let pending=false;
+
+const items=DATA.items;
+const rid=(it,ac)=>`${it.key}__${ac||'story'}`;
+function testUnits(it){ // what can be tested with users: criteria that work, or the story as a whole
+  if(it.soort!=='functie') return [];
+  if(it.perAc) return it.acs.filter(a=>a.werkt==='ja').map(a=>a.id);
+  if(it.status==='werkt') return it.acs.length?it.acs.map(a=>a.id):['story'];
+  return [];
+}
+function allUnits(it){return it.acs.length?it.acs.map(a=>a.id):['story'];}
+function visible(it){
+  if(!S.tech&&it.soort!=='functie') return false;
+  if(S.ond&&it.onderdeel!==S.ond) return false;
+  if(S.q){const q=S.q.toLowerCase();const hay=(it.label+' '+it.title+' '+it.story+' '+it.acs.map(a=>a.id+' '+a.name).join(' ')).toLowerCase();if(!hay.includes(q))return false;}
+  return true;
+}
+
+function fresh(){
+  const m=DATA.meta;const e=m.e2e;
+  document.getElementById('fresh').innerHTML=
+    `<span>Bijgewerkt <b>${esc(m.gemaakt)}</b></span><span>development op commit <b>${esc(m.commit)}</b></span>`+
+    (e?`<span>cloud-tests <b>${e.ok} geslaagd, ${e.fail} mislukt</b> (run ${esc(e.wanneer)})</span>`:'<span>cloud-tests: geen run meegegeven</span>')+
+    `<span>bord <b>${m.bord.items} items</b></span>`;
+}
+
+function summary(){
+  const parts=['cloud','editor','beheer'];
+  document.getElementById('sum').innerHTML=parts.map(p=>{
+    const its=items.filter(i=>i.onderdeel===p&&(S.tech||i.soort==='functie'));
+    const cnt={};ORDER.forEach(s=>cnt[s]=0);its.forEach(i=>cnt[i.status]++);
+    const n=its.length||1;
+    let tu=0,td=0;its.forEach(i=>{testUnits(i).forEach(u=>{tu++;if(RESULTS[rid(i,u==='story'?null:u)])td++;});});
+    return `<div class="card"><h2>${esc(DATA.labels.onderdeel[p])}<span>${its.length} stories</span></h2>
+      <div class="bar" role="img" aria-label="${ORDER.filter(s=>cnt[s]).map(s=>cnt[s]+' '+SLABEL[s].toLowerCase()).join(', ')}">${ORDER.map(s=>cnt[s]?`<i style="width:${cnt[s]/n*100}%;background:${sv(s)}"></i>`:'').join('')}</div>
+      <div class="legend">${ORDER.filter(s=>cnt[s]).map(s=>`<span><i class="dot" style="background:${sv(s)}"></i>${cnt[s]} ${esc(SLABEL[s].toLowerCase())}</span>`).join('')}</div>
+      <div class="ut">Met gebruikers getest: <b>${td}</b> van ${tu} testbare criteria</div></div>`;
+  }).join('');
+}
+
+function recControl(it,ac){
+  const id=rid(it,ac==='story'?null:ac);const r=RESULTS[id];
+  const cur=r?r.result:'';
+  const shown=r?`<span class="res" style="color:var(--r-${r.result})">${esc(RLABEL[r.result]||r.result)}</span>${r.note?` <small>${esc(r.note)}</small>`:''}${r.at?` <span class="saved">· ${esc(r.at.slice(0,10))}</span>`:''}`:'<span class="saved">Nog niet getest</span>';
+  if(!db) return `<div class="rec">${shown}</div>`;
+  return `<div class="rec" data-rec="${esc(id)}" data-key="${esc(it.key)}" data-ac="${esc(ac)}">
+    <select aria-label="Resultaat gebruikerstest ${esc(it.label)} ${esc(ac)}">
+      <option value=""${cur===''?' selected':''}>Nog niet getest</option>
+      <option value="gelukt"${cur==='gelukt'?' selected':''}>Gelukt</option>
+      <option value="hulp"${cur==='hulp'?' selected':''}>Gelukt met hulp</option>
+      <option value="niet"${cur==='niet'?' selected':''}>Niet gelukt</option>
+    </select>
+    <input type="text" placeholder="Opmerking" value="${esc(r?r.note:'')}" aria-label="Opmerking">
+    <button type="button">Opslaan</button>${r?` <span class="saved">${esc((r.at||'').slice(0,10))}</span>`:''}</div>`;
+}
+
+function itemHTML(it,openIt){
+  const tu=testUnits(it);const done=allUnits(it).filter(u=>RESULTS[rid(it,u==='story'?null:u)]).length;
+  let meter;
+  if(it.perAc){const ok=it.acs.filter(a=>a.werkt==='ja').length;meter=`${ok}/${it.acs.length} criteria werken`;}
+  else meter=it.acs.length?`${it.acs.length} criteria`:'geen criteria';
+  const test=done?` · ${done} getest`:'';
+  const links=[...(it.issues||[]).map(n=>`<a href="${GH}/issues/${n}" target="_blank" rel="noopener">#${n}</a>`)];
+  const file=it.file?`<a href="${GH}/blob/development/${esc(it.file)}" target="_blank" rel="noopener">${esc(it.file)}</a>`:'';
+  let acs='';
+  if(it.acs.length){
+    acs=`${it.perAc?'':`<p class="note">Per criterium nog niet gemeten: de hele story staat op het bord als <b>${esc(it.boardStatus||'onbekend')}</b>.</p>`}
+    <div class="tw"><table><thead><tr><th style="width:34%">Criterium</th><th style="width:30%">Werkt</th><th>Gebruikerstest</th></tr></thead><tbody>${
+      it.acs.map(a=>`<tr><td><span class="lbl">${esc(a.id)}</span> ${esc(a.name)}</td>
+      <td>${it.perAc?`<span class="w" style="color:${a.werkt==='ja'?sv('werkt'):a.werkt==='deels'?sv('deels'):'var(--r-niet)'}">${esc(WLABEL[a.werkt]||'?')}</span><span class="ev">${esc(a.bewijs)}</span>`:'<span class="ev">zie story</span>'}</td>
+      <td>${(it.soort==='functie'&&(tu.includes(a.id)||it.status==='werkt'))?recControl(it,a.id):'<span class="saved">Pas testen als het werkt</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+  } else if(it.soort==='functie'){
+    acs=`<p class="note">Geen acceptatiecriteria in de repo; de omschrijving staat in het issue.</p>${it.status==='werkt'?`<div>${recControl(it,'story')}</div>`:''}`;
+  }
+  return `<details class="item" data-key="${esc(it.key)}"${openIt?' open':''}><summary>
+    <span class="lbl">${esc(it.label)}</span>
+    <span class="ttl">${esc(it.title)}<small>${esc(DATA.labels.persona[it.persona]||it.persona)}${it.soort!=='functie'?' · techniek':''}${it.epic?' · epic '+esc(it.epic):''}</small></span>
+    <span class="pill" style="color:${sv(it.status)}">${esc(SLABEL[it.status])}</span>
+    <span class="meter">${meter}${test}</span></summary>
+    <div class="body">${it.story?`<p class="us">${esc(it.story)}</p>`:''}
+      <div class="meta"><span>Stand uit: ${it.bron==='tests'?'cloud-tests':it.bron==='bord'?'GitHub-bord':'niet bekend'}</span>${links.length?`<span>Issues: ${links.join(', ')}</span>`:''}${file?`<span>${file}</span>`:''}</div>
+      ${acs}</div></details>`;
+}
+
+function overzicht(){
+  const open=new Set([...document.querySelectorAll('details.item[open]')].map(d=>d.dataset.key));
+  const parts=S.ond?[S.ond]:['cloud','editor','beheer'];
+  const html=parts.map(p=>{
+    const its=items.filter(i=>i.onderdeel===p&&visible(i)).sort((a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||a.label.localeCompare(b.label,'nl',{numeric:true}));
+    if(!its.length) return '';
+    return `<section class="group"><h3>${esc(DATA.labels.onderdeel[p])} · ${its.length}</h3>${its.map(i=>itemHTML(i,open.has(i.key))).join('')}</section>`;
+  }).join('');
+  return html||'<p class="empty">Niets gevonden met deze filters.</p>';
+}
+
+function testTab(){
+  const open=new Set([...document.querySelectorAll('details.item[open]')].map(d=>d.dataset.key));
+  const its=items.filter(i=>visible(i)&&testUnits(i).some(u=>!RESULTS[rid(i,u==='story'?null:u)]));
+  if(!its.length) return '<p class="empty">Alles wat werkt is al met gebruikers getest, of niets werkt nog in deze selectie.</p>';
+  return `<p class="note">Stories met criteria die werken maar nog niet met gebruikers zijn getest. Dit is de lijst waaruit je de taken voor een sessie kiest; het resultaat vul je hier of in het overzicht in.</p>
+    <section class="group">${its.map(i=>itemHTML(i,open.has(i.key))).join('')}</section>`;
+}
+
+function foutenTab(){
+  const b=DATA.bugs.slice().sort((a,c)=>ORDER.indexOf(a.status)-ORDER.indexOf(c.status)||a.n-c.n);
+  return `<p class="note">Issues met het label bug op het bord. Handig om te weten voor een gebruikerstest: hier kan een deelnemer tegenaan lopen.</p>
+  <div class="tw"><table><thead><tr><th style="width:80px">Issue</th><th>Omschrijving</th><th style="width:150px">Stand op het bord</th></tr></thead><tbody>${
+    b.map(x=>`<tr><td><a href="${GH}/issues/${x.n}" target="_blank" rel="noopener">#${x.n}</a></td><td>${esc(x.title)}</td><td><span class="w" style="color:${sv(x.status)}">${esc(SLABEL[x.status])}</span></td></tr>`).join('')}</tbody></table></div>`;
+}
+
+function prdTab(){
+  const P=DATA.prd;const g=k=>P.filter(r=>r.groep===k);
+  const open=g('open'),ged=g('gedekt'),tech=g('techniek'),bes=g('beslissing');
+  const themes={};open.forEach(r=>{(themes[r.thema]=themes[r.thema]||[]).push(r);});
+  const COV={implemented:'gebouwd',partial:'deels gebouwd',missing:'ontbreekt',decision:'keuze'};
+  return `<p class="note">Het PRD van het eerdere project k-baas-2 had 62 stories. ${esc(DATA.meta.prdBron)}. Ze staan hier niet als losse stories in het overzicht, want de meeste zijn al vervangen door nieuwere stories of gaan over techniek. Wat overblijft is een ideeënlijst in ${Object.keys(themes).length} thema's.</p>
+  <div class="prdhead">
+    <div class="card"><b>${open.length}</b><p>nog nergens gebouwd, in ${Object.keys(themes).length} thema's hieronder</p></div>
+    <div class="card"><b>${ged.length}</b><p>geheel of deels gebouwd; de nieuwere stories zijn de opvolger</p></div>
+    <div class="card"><b>${bes.length}</b><p>productkeuze, geen bouwklus</p></div>
+    <div class="card"><b>${tech.length}</b><p>techniek of bewust vervangen; niet voor jou als productowner</p></div>
+  </div>
+  <section class="group"><h3>Nog nergens gebouwd · per thema</h3>${Object.entries(themes).map(([t,rs])=>`<div class="theme"><h4>${esc(t)} <span class="lbl">${rs.length}</span></h4><ul>${
+    rs.map(r=>`<li><span class="lbl">${esc(r.id)}</span> ${esc(r.title)}${r.issues?` <small>· bord ${esc(r.issues)}</small>`:''}${r.opmerking?`<br><small>${esc(r.opmerking)}</small>`:''}</li>`).join('')}</ul></div>`).join('')}</section>
+  ${bes.map(r=>`<div class="banner"><b>Productkeuze · ${esc(r.id)} ${esc(r.title)}.</b> ${esc(r.opmerking)}</div>`).join('')}
+  <details class="fold"><summary>Geheel of deels gebouwd (${ged.length})</summary><div class="tw"><table><thead><tr><th style="width:60px">PRD</th><th>Story</th><th style="width:130px">Stand 27 aug</th><th>Zie ook</th></tr></thead><tbody>${
+    ged.map(r=>`<tr><td class="lbl">${esc(r.id)}</td><td>${esc(r.title)}</td><td>${esc(COV[r.cov]||r.cov)}</td><td>${esc(r.zieOok)}</td></tr>`).join('')}</tbody></table></div></details>
+  <details class="fold"><summary>Techniek en bewust vervangen (${tech.length})</summary><div class="tw"><table><tbody>${
+    tech.map(r=>`<tr><td class="lbl" style="width:60px">${esc(r.id)}</td><td>${esc(r.title)}</td></tr>`).join('')}</tbody></table></div></details>`;
+}
+
+function render(){
+  fresh();summary();
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===S.tab)));
+  document.querySelectorAll('#filters [data-ond]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ond===S.ond)));
+  document.getElementById('filters').hidden=S.tab==='prd'||S.tab==='fouten';
+  document.getElementById('q').value=S.q;document.getElementById('tech').checked=S.tech;
+  document.getElementById('nTest').textContent=items.filter(i=>visible(i)&&testUnits(i).some(u=>!RESULTS[rid(i,u==='story'?null:u)])).length;
+  document.getElementById('nBugs').textContent=DATA.bugs.length;
+  document.getElementById('nPrd').textContent=DATA.prd.length;
+  const v=document.getElementById('view');
+  v.innerHTML=S.tab==='overzicht'?overzicht():S.tab==='test'?testTab():S.tab==='fouten'?foutenTab():prdTab();
+}
+
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;S.tab=b.dataset.tab;keep();render();});
+document.getElementById('filters').addEventListener('click',e=>{const b=e.target.closest('[data-ond]');if(!b)return;S.ond=b.dataset.ond;keep();render();});
+document.getElementById('q').addEventListener('input',e=>{S.q=e.target.value;keep();render();document.getElementById('q').focus();});
+document.getElementById('tech').addEventListener('change',e=>{S.tech=e.target.checked;keep();render();});
+document.getElementById('view').addEventListener('click',async e=>{
+  const btn=e.target.closest('.rec button');if(!btn||!db)return;
+  const box=btn.closest('.rec');const id=box.dataset.rec;const result=box.querySelector('select').value;const note=box.querySelector('input').value.trim();
+  btn.disabled=true;btn.textContent='Opslaan…';
+  try{
+    const ref=db.collection('results').doc(id);
+    if(!result){await ref.delete();}
+    else{
+      const prev=RESULTS[id];const hist=prev?[...(prev.history||[]),{result:prev.result,note:prev.note||'',at:prev.at||''}].slice(-10):[];
+      await ref.set({key:box.dataset.key,ac:box.dataset.ac,result,note,at:new Date().toISOString(),history:hist});
+    }
+  }catch(err){btn.disabled=false;btn.textContent='Opslaan';
+    const m=document.getElementById('dbnote');m.hidden=false;m.textContent=err&&err.code==='quota_exceeded'?'De opslag van deze pagina is vol; vraag Claude om oude resultaten op te ruimen.':'Opslaan lukte niet ('+(err&&err.code||'onbekende fout')+'). Probeer het zo nog eens.';}
+});
+
+document.getElementById('view').addEventListener('focusout',e=>{if(!pending)return;const to=e.relatedTarget;if(to&&to.closest&&to.closest('.rec'))return;pending=false;render();});
+render();
+(async()=>{
+  const m=document.getElementById('dbnote');
+  try{db=window.claude&&window.claude.use?await window.claude.use('db'):null;}catch(e){db=null;}
+  if(!db){m.hidden=false;m.textContent='Testresultaten invullen kan alleen in de claude.ai-weergave van deze pagina. Hier zie je de stand zonder invulvelden.';render();return;}
+  db.collection('results').onSnapshot(snap=>{
+    const next={};snap.docs.forEach(d=>{if(d.exists)next[d.id]=d.data();});RESULTS=next;
+    const a=document.activeElement;
+    if(a&&a.closest&&a.closest('.rec')){pending=true;return;} // someone is typing a result: refresh once they leave the field
+    render();if(a&&a.id==='q')a.focus();
+  },err=>{m.hidden=false;m.textContent='De testresultaten kunnen nu niet worden geladen ('+(err&&err.code||'fout')+').';});
+})();
+</script>
