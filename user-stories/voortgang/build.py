@@ -187,7 +187,7 @@ def main():
             r['groep'] = 'open'
         r['thema'] = pr['themas'].get(r['id'], '')
         r['opmerking'] = pr['opmerkingen'].get(r['id'], '')
-        r['zieOok'] = pr['zie_ook'].get(r['epic'], '')
+        r['zieOok'] = pr.get('zie_ook_story', {}).get(r['id']) or pr['zie_ook'].get(r['epic'], '')
         if r['groep'] == 'open' and not r['thema']:
             warnings.append(f"PRD {r['id']} is open but has no theme in register.json")
 

@@ -37,6 +37,18 @@ h1{font-size:28px;line-height:1.15;margin:4px 0 6px;font-weight:600;letter-spaci
 .legend span{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
 .ut{font-size:12.5px;color:var(--ink-2)}
+.headline{margin:0;font-size:16px;line-height:1.5;max-width:78ch}
+.headline b{font-variant-numeric:tabular-nums}
+.legendbox{font-size:13px;color:var(--ink-2)}
+.legendbox>summary{cursor:pointer;color:var(--ink-3);font-size:12.5px}
+.legendbox dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0 0}
+.legendbox dt{display:inline-flex;align-items:center;gap:6px;font-weight:500;color:var(--ink)}
+.legendbox dd{margin:0}
+.stgroup{display:grid;gap:6px}
+.stgroup>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);padding:4px 0}
+.stgroup>summary::-webkit-details-marker{display:none}
+.stgroup>summary::before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.stgroup[open]>summary::before{transform:rotate(45deg)}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .tabs button{font:inherit;font-size:14px;background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;color:var(--ink-2);cursor:pointer}
 .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
@@ -104,7 +116,18 @@ details.fold>summary{cursor:pointer;font-weight:600;padding:8px 0}
   </header>
   <div class="fresh" id="fresh"></div>
   <div class="banner" id="dbnote" hidden></div>
+  <p class="headline" id="headline"></p>
   <section class="sum" id="sum" aria-label="Stand per onderdeel"></section>
+  <details class="legendbox"><summary>Wat betekenen de standen?</summary>
+    <dl>
+      <dt><i class="dot" style="background:var(--s-werkt)"></i>Werkt</dt><dd>Klaar volgens het bord, of voor de cloud: alle criteria slagen in de tests.</dd>
+      <dt><i class="dot" style="background:var(--s-deels)"></i>Werkt deels</dt><dd>Een deel van de criteria werkt (alleen cloud, per criterium gemeten).</dd>
+      <dt><i class="dot" style="background:var(--s-review)"></i>Gebouwd, in review</dt><dd>De code staat klaar en wacht op controle.</dd>
+      <dt><i class="dot" style="background:var(--s-bouw)"></i>In bouw</dt><dd>Iemand werkt er nu aan.</dd>
+      <dt><i class="dot" style="background:var(--s-gepland)"></i>Gepland</dt><dd>Staat klaar om op te pakken (Ready op het bord).</dd>
+      <dt><i class="dot" style="background:var(--s-idee)"></i>Idee</dt><dd>Op de backlog, nog niet ingepland.</dd>
+    </dl>
+  </details>
   <nav class="tabs" role="tablist" id="tabs">
     <button role="tab" data-tab="overzicht" aria-selected="true">Overzicht</button>
     <button role="tab" data-tab="test" aria-selected="false">Klaar voor gebruikerstest <span class="n" id="nTest"></span></button>
@@ -152,6 +175,13 @@ function visible(it){
   return true;
 }
 
+function headline(){
+  const f=items.filter(i=>i.soort==='functie');const w=f.filter(i=>i.status==='werkt').length;
+  const busy=f.filter(i=>i.status==='review'||i.status==='bouw').length;
+  let tu=0,td=0;f.forEach(i=>testUnits(i).forEach(u=>{tu++;if(RESULTS[rid(i,u==='story'?null:u)])td++;}));
+  const open=DATA.bugs.filter(b=>b.status!=='werkt').length;
+  document.getElementById('headline').innerHTML=`<b>${w}</b> van de ${f.length} functionele stories werken, <b>${busy}</b> zijn in bouw of review. <b>${td}</b> van ${tu} werkende criteria zijn met gebruikers getest. Er staan <b>${open}</b> bekende fouten open.`;
+}
 function fresh(){
   const m=DATA.meta;const e=m.e2e;
   document.getElementById('fresh').innerHTML=
@@ -193,18 +223,19 @@ function recControl(it,ac){
 function itemHTML(it,openIt){
   const tu=testUnits(it);const done=allUnits(it).filter(u=>RESULTS[rid(it,u==='story'?null:u)]).length;
   let meter;
-  if(it.perAc){const ok=it.acs.filter(a=>a.werkt==='ja').length;meter=`${ok}/${it.acs.length} criteria werken`;}
-  else meter=it.acs.length?`${it.acs.length} criteria`:'geen criteria';
+  if(it.perAc){const c={ja:0,deels:0,nee:0};it.acs.forEach(a=>c[a.werkt]=(c[a.werkt]||0)+1);
+    meter=c.ja===it.acs.length?`${c.ja} van ${c.ja} criteria werken`:[c.ja&&`${c.ja} werkt`,c.deels&&`${c.deels} deels`,c.nee&&`${c.nee} nog niet`].filter(Boolean).join(' · ');}
+  else meter=it.acs.length?`${it.acs.length} criteria`:'criteria in het issue';
   const test=done?` · ${done} getest`:'';
   const links=[...(it.issues||[]).map(n=>`<a href="${GH}/issues/${n}" target="_blank" rel="noopener">#${n}</a>`)];
   const file=it.file?`<a href="${GH}/blob/development/${esc(it.file)}" target="_blank" rel="noopener">${esc(it.file)}</a>`:'';
   let acs='';
   if(it.acs.length){
     acs=`${it.perAc?'':`<p class="note">Per criterium nog niet gemeten: de hele story staat op het bord als <b>${esc(it.boardStatus||'onbekend')}</b>.</p>`}
-    <div class="tw"><table><thead><tr><th style="width:34%">Criterium</th><th style="width:30%">Werkt</th><th>Gebruikerstest</th></tr></thead><tbody>${
+    <div class="tw"><table><thead><tr><th style="width:${it.perAc?'34%':'46%'}">Criterium</th>${it.perAc?'<th style="width:30%">Werkt</th>':''}<th>Gebruikerstest</th></tr></thead><tbody>${
       it.acs.map(a=>`<tr><td><span class="lbl">${esc(a.id)}</span> ${esc(a.name)}</td>
-      <td>${it.perAc?`<span class="w" style="color:${a.werkt==='ja'?sv('werkt'):a.werkt==='deels'?sv('deels'):'var(--r-niet)'}">${esc(WLABEL[a.werkt]||'?')}</span><span class="ev">${esc(a.bewijs)}</span>`:'<span class="ev">zie story</span>'}</td>
-      <td>${(it.soort==='functie'&&(tu.includes(a.id)||it.status==='werkt'))?recControl(it,a.id):'<span class="saved">Pas testen als het werkt</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+      ${it.perAc?`<td><span class="w" style="color:${a.werkt==='ja'?sv('werkt'):a.werkt==='deels'?sv('deels'):'var(--r-niet)'}">${esc(WLABEL[a.werkt]||'?')}</span><span class="ev">${esc(a.bewijs)}</span></td>`:''}
+      <td>${(it.soort==='functie'&&(tu.includes(a.id)||it.status==='werkt'))?recControl(it,a.id):'<span class="saved">Testen zodra het werkt</span>'}</td></tr>`).join('')}</tbody></table></div>`;
   } else if(it.soort==='functie'){
     acs=`<p class="note">Geen acceptatiecriteria in de repo; de omschrijving staat in het issue.</p>${it.status==='werkt'?`<div>${recControl(it,'story')}</div>`:''}`;
   }
@@ -218,13 +249,17 @@ function itemHTML(it,openIt){
       ${acs}</div></details>`;
 }
 
+let openGroups=new Set();
 function overzicht(){
   const open=new Set([...document.querySelectorAll('details.item[open]')].map(d=>d.dataset.key));
+  document.querySelectorAll('details.stgroup').forEach(g=>{if(g.open)openGroups.add(g.dataset.st);else openGroups.delete(g.dataset.st);});
   const parts=S.ond?[S.ond]:['cloud','editor','beheer'];
   const html=parts.map(p=>{
-    const its=items.filter(i=>i.onderdeel===p&&visible(i)).sort((a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||a.label.localeCompare(b.label,'nl',{numeric:true}));
+    const its=items.filter(i=>i.onderdeel===p&&visible(i)).sort((a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||(a.key[0]===b.key[0]?a.label.localeCompare(b.label,'nl',{numeric:true}):(a.key[0]==='S'?-1:1)));
     if(!its.length) return '';
-    return `<section class="group"><h3>${esc(DATA.labels.onderdeel[p])} · ${its.length}</h3>${its.map(i=>itemHTML(i,open.has(i.key))).join('')}</section>`;
+    const byS=ORDER.map(st=>[st,its.filter(i=>i.status===st)]).filter(([,l])=>l.length);
+    const inner=byS.length===1?byS[0][1].map(i=>itemHTML(i,open.has(i.key))).join(''):byS.map(([st,l])=>`<details class="stgroup" data-st="${p}-${st}"${(st==='idee'&&!S.q&&!openGroups.has(p+'-'+st))?'':' open'}><summary><i class="dot" style="background:${sv(st)}"></i>${esc(SLABEL[st])} · ${l.length}</summary>${l.map(i=>itemHTML(i,open.has(i.key))).join('')}</details>`).join('');
+    return `<section class="group"><h3>${esc(DATA.labels.onderdeel[p])} · ${its.length}</h3>${inner}</section>`;
   }).join('');
   return html||'<p class="empty">Niets gevonden met deze filters.</p>';
 }
@@ -237,11 +272,12 @@ function testTab(){
     <section class="group">${its.map(i=>itemHTML(i,open.has(i.key))).join('')}</section>`;
 }
 
+const BUGLABEL={idee:'Open',gepland:'Ingepland',bouw:'Wordt opgelost',review:'Opgelost, in review',onbekend:'Onbekend'};
 function foutenTab(){
-  const b=DATA.bugs.slice().sort((a,c)=>ORDER.indexOf(a.status)-ORDER.indexOf(c.status)||a.n-c.n);
-  return `<p class="note">Issues met het label bug op het bord. Handig om te weten voor een gebruikerstest: hier kan een deelnemer tegenaan lopen.</p>
-  <div class="tw"><table><thead><tr><th style="width:80px">Issue</th><th>Omschrijving</th><th style="width:150px">Stand op het bord</th></tr></thead><tbody>${
-    b.map(x=>`<tr><td><a href="${GH}/issues/${x.n}" target="_blank" rel="noopener">#${x.n}</a></td><td>${esc(x.title)}</td><td><span class="w" style="color:${sv(x.status)}">${esc(SLABEL[x.status])}</span></td></tr>`).join('')}</tbody></table></div>`;
+  const b=DATA.bugs.filter(x=>x.status!=='werkt').sort((a,c)=>ORDER.indexOf(c.status)-ORDER.indexOf(a.status)||a.n-c.n);
+  return `<p class="note">Open issues met het label bug op het bord; opgeloste fouten staan hier niet. Handig om te weten voor een gebruikerstest: hier kan een deelnemer tegenaan lopen.</p>
+  <div class="tw"><table><thead><tr><th style="width:80px">Issue</th><th>Omschrijving</th><th style="width:170px">Stand op het bord</th></tr></thead><tbody>${
+    b.map(x=>`<tr><td><a href="${GH}/issues/${x.n}" target="_blank" rel="noopener">#${x.n}</a></td><td>${esc(x.title)}</td><td><span class="w" style="color:${sv(x.status)}">${esc(BUGLABEL[x.status]||SLABEL[x.status])}</span></td></tr>`).join('')}</tbody></table></div>`;
 }
 
 function prdTab(){
@@ -266,13 +302,13 @@ function prdTab(){
 }
 
 function render(){
-  fresh();summary();
+  fresh();headline();summary();
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===S.tab)));
   document.querySelectorAll('#filters [data-ond]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ond===S.ond)));
   document.getElementById('filters').hidden=S.tab==='prd'||S.tab==='fouten';
   document.getElementById('q').value=S.q;document.getElementById('tech').checked=S.tech;
   document.getElementById('nTest').textContent=items.filter(i=>visible(i)&&testUnits(i).some(u=>!RESULTS[rid(i,u==='story'?null:u)])).length;
-  document.getElementById('nBugs').textContent=DATA.bugs.length;
+  document.getElementById('nBugs').textContent=DATA.bugs.filter(b=>b.status!=='werkt').length;
   document.getElementById('nPrd').textContent=DATA.prd.length;
   const v=document.getElementById('view');
   v.innerHTML=S.tab==='overzicht'?overzicht():S.tab==='test'?testTab():S.tab==='fouten'?foutenTab():prdTab();

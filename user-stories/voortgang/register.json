@@ -143,6 +143,9 @@
       "12.2": "De cloud werkt op de telefoon om te lezen; de editor niet.",
       "2.2":  "Zelf een account aanmaken of alleen op uitnodiging: een productkeuze, geen bouwklus."
     },
+    "zie_ook_story": {
+      "12.8": "editor: blijft korte tijd werken als de verbinding hapert"
+    },
     "zie_ook": {
       "Epic 0.5": "editor: 023 tot en met 029",
       "Epic 2": "bord: #41 tot en met #44, #82, #92",
