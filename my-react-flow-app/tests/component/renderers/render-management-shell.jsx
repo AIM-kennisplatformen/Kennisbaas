@@ -25,9 +25,9 @@ export function installComponentSession({
   window.dispatchEvent(new Event('kg:user-session-change'));
 }
 
-export function ManagementShell({ initialPanel = 'teams' }) {
+export function ManagementShell({ initialPanel = 'teams', initialTeamId }) {
   const [panel, setPanel] = useState(initialPanel);
-  const [record, setRecord] = useState({});
+  const [record, setRecord] = useState(initialTeamId ? { team: initialTeamId } : {});
   const store = createStore();
   return (
     <MemoryRouter initialEntries={[`/?panel=${initialPanel}`]}>

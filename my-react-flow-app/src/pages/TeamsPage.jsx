@@ -41,7 +41,8 @@ import {
  * team-invite-email-input, team-invite-submit, team-invitations-list,
  * team-invitation-<email>, team-revoke-invitation-<email>, team-rename-input,
  * team-rename-submit, team-delete-button, team-delete-dialog,
- * team-delete-confirm, team-delete-cancel.
+ * team-delete-confirm, team-delete-cancel, team-remove-member-dialog,
+ * team-remove-member-confirm, team-remove-member-cancel.
  */
 export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSelectTeam }) {
   const currentUserId = session?.userId || '';
@@ -62,6 +63,10 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [allUsers, setAllUsers] = useState([]);
   const [addUserId, setAddUserId] = useState('');
+  // The member awaiting removal confirmation, or null. Removing someone revokes
+  // their access to this team's knowledgebases, so it is a decision the user
+  // confirms rather than a click that acts.
+  const [removalTarget, setRemovalTarget] = useState(null);
 
   const selectedTeam = useMemo(
     () => teams.find((team) => team.team_id === selectedTeamId) || null,
@@ -75,6 +80,18 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
     return members.some((member) => member.user_id === currentUserId && member.is_owner);
   }, [isAdmin, members, currentUserId]);
 
+  // A team with no owner cannot be repaired from this UI: the service sets the
+  // owner flag without any zero-owner guard (see team_membership.set_owner,
+  // "recovery relies on admin repair"). So the last owner is never offered a
+  // control that would demote themselves; handing over means promoting the
+  // successor first.
+  const isLastOwner = useCallback(
+    (member) => member.is_owner
+      && member.user_id === currentUserId
+      && members.filter((candidate) => candidate.is_owner).length === 1,
+    [members, currentUserId],
+  );
+
   const loadTeams = useCallback(async () => {
     setLoading(true);
     try {
@@ -87,7 +104,6 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
         if (prev && list.some((team) => team.team_id === prev)) {
           return prev;
         }
-        setRenameValue(list[0]?.name || '');
         return list.length > 0 ? list[0].team_id : null;
       });
     } catch (err) {
@@ -130,6 +146,14 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
   useEffect(() => {
     if (initialSelectedTeamId) setSelectedTeamId(initialSelectedTeamId);
   }, [initialSelectedTeamId]);
+
+  // The rename field is a view of the selected team, never a parallel copy of
+  // it: mirroring server state in local state let a URL-driven selection
+  // (deep link, tab round-trip) leave a stale or empty name in the field while
+  // the heading showed a different team, so Rename could target the wrong one.
+  useEffect(() => {
+    setRenameValue(selectedTeam?.name ?? '');
+  }, [selectedTeam?.team_id, selectedTeam?.name]);
 
   useEffect(() => {
     loadDetail(selectedTeamId);
@@ -211,16 +235,20 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
   }, [addUserId, selectedTeamId, runAction, loadDetail]);
 
   const handleRemoveMember = useCallback(
-    async (userId) => {
-      if (!selectedTeamId) {
+    async () => {
+      if (!selectedTeamId || !removalTarget) {
         return;
       }
-      await runAction(async () => {
+      const userId = removalTarget.user_id;
+      const ok = await runAction(async () => {
         await removeTeamMember(selectedTeamId, userId);
         await loadDetail(selectedTeamId);
       }, 'Could not remove the member.');
+      if (ok) {
+        setRemovalTarget(null);
+      }
     },
-    [selectedTeamId, runAction, loadDetail],
+    [selectedTeamId, removalTarget, runAction, loadDetail],
   );
 
   const handleRevoke = useCallback(
@@ -333,7 +361,6 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                       data-testid={`teams-select-${team.name}`}
                       onClick={() => {
                         setSelectedTeamId(team.team_id);
-                        setRenameValue(team.name);
                         onSelectTeam?.(team.team_id);
                       }}
                       className={`block w-full border-b border-[#e6dfd3] px-4 py-3 text-left text-sm last:border-0 hover:bg-[#efe9df] ${
@@ -464,7 +491,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                             Make owner
                           </Button>
                         ) : null}
-                        {isOwnerOfSelected && member.is_owner ? (
+                        {isOwnerOfSelected && member.is_owner && !isLastOwner(member) ? (
                           <Button
                             size="sm"
                             variant="outline"
@@ -479,7 +506,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                             size="sm"
                             variant="destructive"
                             data-testid={`team-remove-member-${member.user_id}`}
-                            onClick={() => handleRemoveMember(member.user_id)}
+                            onClick={() => setRemovalTarget(member)}
                             disabled={busy}
                           >
                             Remove
@@ -628,6 +655,47 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
               onClick={handleDelete}
             >
               {busy ? 'Deleting…' : 'Delete team'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Remove-member confirmation. Named after the person, because "Remove"
+          sits one button away from "Make owner" in every row. */}
+      <Dialog
+        open={removalTarget !== null}
+        onOpenChange={(open) => !open && setRemovalTarget(null)}
+      >
+        <DialogContent data-testid="team-remove-member-dialog">
+          <DialogHeader>
+            <DialogTitle>Remove member</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-stone-600">
+            Remove{' '}
+            <span className="font-medium text-stone-800">
+              {removalTarget ? memberLabel(removalTarget) : ''}
+            </span>{' '}
+            from <span className="font-medium text-stone-800">{selectedTeam?.name}</span>? They lose
+            access to this team&apos;s knowledgebases. You can add them again later.
+          </p>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              data-testid="team-remove-member-cancel"
+              disabled={busy}
+              onClick={() => setRemovalTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              data-testid="team-remove-member-confirm"
+              disabled={busy}
+              onClick={handleRemoveMember}
+            >
+              {busy ? 'Removing…' : 'Remove member'}
             </Button>
           </DialogFooter>
         </DialogContent>
