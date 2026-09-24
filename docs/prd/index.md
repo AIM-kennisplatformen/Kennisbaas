@@ -4,6 +4,7 @@
 
 - [Knowledge Graph Wiki Tool Product Requirements Document (PRD)](#table-of-contents)
   - [Goal, Objective and Context](./goal-objective-and-context.md)
+    - [Personas](./goal-objective-and-context.md#personas)
   - [Functional Requirements (MVP)](./functional-requirements-mvp.md)
     - [1. User Authentication and Management](./functional-requirements-mvp.md#1-user-authentication-and-management)
     - [2. Knowledge Graph Schema Management](./functional-requirements-mvp.md#2-knowledge-graph-schema-management)
@@ -16,6 +17,7 @@
     - [9. Real-time Collaboration](./functional-requirements-mvp.md#9-real-time-collaboration)
     - [10. TypeDB Integration](./functional-requirements-mvp.md#10-typedb-integration)
     - [11. Commenting and Discussion](./functional-requirements-mvp.md#11-commenting-and-discussion)
+    - [12. Finding and Reading (the reader persona)](./functional-requirements-mvp.md#12-finding-and-reading-the-reader-persona)
   - [Non-Functional Requirements (MVP)](./non-functional-requirements-mvp.md)
     - [1. Performance Requirements](./non-functional-requirements-mvp.md#1-performance-requirements)
     - [2. Scalability Requirements](./non-functional-requirements-mvp.md#2-scalability-requirements)

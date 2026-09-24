@@ -74,3 +74,20 @@
 - V2 Notification system for new comments
 - V1 Comment editing and deletion
 - V1 @mentions to reference users in comments
+
+## 12. Finding and Reading (the reader persona)
+
+Requirements for the data professional who comes to a published knowledge base with a question. See the personas in [Goal, Objective and Context](./goal-objective-and-context.md) and stories 037 and 038. Read-only throughout: nothing here changes the knowledge base.
+
+- V1 Full-text search across entity title, description and wiki text, with results stating domain, type and number of relations
+- V1 Search results reachable by keyboard, opening an entry directly
+- V1 Filters on domain and on entity type, combinable, with a statement of how much is left after filtering and one control to clear them
+- V2 Filter on relation kind, and a filter for entries that relate to another domain
+- V1 An entry opens with its wiki text, its relations grouped by domain, and its immediate neighbourhood, where each relation is one step to the next entry
+- V1 A trail of visited entries with back and forward
+- V2 Moving entities is allowed for a reader and the arrangement is remembered per knowledge base in that reader's browser, with a visible notice and one control back to the standard view
+- V2 A shareable link that carries the current view, which does not overwrite the reader's own arrangement
+- V2 An empty search offers the nearest matches; an entry without wiki text says so and still lists its relations
+- V? A filter for what was added by hand after an import, and a time control showing how the knowledge base grew. Requires `created_at` on entities and relations, which the backend already stores, plus a field recording how an entry was added, which it does not
+- V? Export of a selection as CSV or JSON, and a printable summary per domain
+
