@@ -106,7 +106,8 @@ await page.evaluate(() => openDomain('DataOps', 120)); await wait(page, 1800);
     const res = await page.evaluate(() => { draw(); const cap = captionRectsDrawn.find(r => r.d === 'DataOps'); const o = vNodes.find(v => !v.super && v.d === 'Data Governance' && v.ref.t === 's'); if (!cap || !o) return null; const oldX = o.x, oldY = o.y; o.x = o.fx = cap.x + cap.w / 2; o.y = o.fy = cap.y + cap.h / 2; S.hover = o.id; draw(); const faded = captionFaded.has('DataOps'); const [sx, sy] = toScreen(o.x, o.y); const dpr = devicePixelRatio || 1; const px = ctx.getImageData(Math.round(sx * dpr), Math.round(sy * dpr), 1, 1).data; S.hover = null; o.x = oldX; o.y = oldY; o.fx = null; o.fy = null; draw(); return { faded, px: [...px], back: !captionFaded.has('DataOps') }; });
     check('a nugget under the pointer is drawn over the domain name, not under it', !!res && res.px[2] > res.px[0] + 40, JSON.stringify(res));
     check('the domain name steps back while that nugget lies on it, and returns afterwards', !!res && res.faded && res.back);
-    check('an open domain\'s name never covers its own nuggets', await page.evaluate(() => { draw(); return captionRectsDrawn.every(r => vNodes.every(v => v.super || v.d !== r.d || !(v.sx > r.x && v.sx < r.x + r.w && v.sy > r.y && v.sy < r.y + r.h))); }));
+    { const bad = await page.evaluate(() => { draw(); const out = []; for (const r of captionRectsDrawn) for (const v of vNodes) if (!v.super && v.d === r.d && v.sx > r.x && v.sx < r.x + r.w && v.sy > r.y && v.sy < r.y + r.h) out.push(r.d + ':' + v.id + (S.pinned.has(v.id) ? ' (pinned)' : '') + (v.fx != null ? ' (fixed)' : '')); return out; });
+      check('an open domain\'s name never covers its own nuggets', bad.length === 0, bad.join(', ')); }
     await page.evaluate(() => toggleDomain('Data Governance', false)); await wait(page, 1800); }
   check('the focus label never slides under the reading panel', await page.evaluate(() => { draw(); const r = focusLabelRect; if (!r) return false; const [x0] = toScreen(r.x, r.y), [x1] = toScreen(r.x + r.w, r.y); return x0 >= leftPad() - 2 && x1 <= W - rightPad() + 2; }), await page.evaluate(() => JSON.stringify({ rect: focusLabelRect && [toScreen(focusLabelRect.x, 0)[0], toScreen(focusLabelRect.x + focusLabelRect.w, 0)[0]], pads: [leftPad(), W - rightPad()] })));
   { const lr = await page.evaluate(() => { draw(); for (const r of labelRectsDrawn) { const [x, y] = toScreen(r.x + r.w / 2, r.y + r.h / 2); if (x > leftPad() + 10 && x < W - rightPad() - 10 && y > topPad() && y < H - 60 && document.elementFromPoint(x, y) === canvas) return { id: r.id, x, y }; } return null; });
@@ -222,6 +223,63 @@ await page.click('#findBtn'); await page.fill('#q', 'DSD S3y'); await wait(page,
 check('searching by the hidden code still finds the nugget', await page.evaluate(() => [...document.querySelectorAll('#results [data-id]')].some(r => r.dataset.id === 'S_DSD_3y' || /UFO/.test(r.textContent))));
 await page.keyboard.press('Escape'); await wait(page, 200);
 check('Esc closes the search palette', await page.evaluate(() => document.getElementById('searchPop').hidden && document.getElementById('searchVeil').hidden));
+
+// 4c. the reading panel stays where the reader put it (0.22)
+{
+  await page.evaluate(() => focusNode('DG_S3a')); await wait(page, 900);
+  check('opening a nugget unfolds the reading panel on a first visit', await page.evaluate(() => drawer.classList.contains('open') && !PAN.left));
+  await page.click('#tabLeft'); await wait(page, 500);
+  check('the tab folds the panel away', await page.evaluate(() => PAN.left && leftKept));
+  await page.evaluate(() => focusNode('DG_P1c')); await wait(page, 900);
+  const kept = await page.evaluate(() => ({ hidden: PAN.left, title: document.getElementById('dTitle').textContent, tab: document.getElementById('tabLeft').className, what: document.getElementById('tabWhat').textContent, name: byId.get('DG_P1c').n }));
+  check('while folded away, opening another nugget keeps the panel away', kept.hidden, JSON.stringify(kept));
+  check('the panel content still follows the click', kept.title.includes(kept.name.slice(0, 12)), kept.title);
+  check('the edge tab names what waits behind it', /kept/.test(kept.tab) && kept.what === kept.name, kept.what);
+  check('the tab label clears the reading panel area and stays on screen', await page.evaluate(() => { const r = document.querySelector('#tabLeft .lbl').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 60; }));
+  await page.click('#tabLeft'); await wait(page, 500);
+  check('opening it again shows the nugget', await page.evaluate(() => !PAN.left && !leftKept && !document.getElementById('tabLeft').classList.contains('kept')));
+  await page.evaluate(() => focusNode('DG_S3a')); await wait(page, 700);
+  check('and from then on the panel follows clicks again', await page.evaluate(() => !PAN.left));
+  await page.keyboard.press('['); await wait(page, 300);
+  check('the [ key counts as folding it away too', await page.evaluate(() => PAN.left && leftKept));
+  await page.keyboard.press('['); await wait(page, 300);
+  await page.keyboard.press('Escape'); await wait(page, 300); await page.click('#homeBtn'); await wait(page, 900);
+}
+
+// 4d. room for every domain, and an open domain moves by its name (0.23)
+{
+  await page.click('#homeBtn'); await wait(page, 700);
+  await page.evaluate(() => applyView('everything-ps')); await page.waitForFunction(() => sim.alpha() < 0.03, null, { timeout: 15000 }).catch(() => {}); await wait(page, 300);
+  const clash = await page.evaluate(() => { const ds = [...S.bipRings.keys()]; let c = 0; for (let i = 0; i < ds.length; i++) for (let j = i + 1; j < ds.length; j++) { const A = domainAnchor.get(ds[i]), B = domainAnchor.get(ds[j]); if (Math.hypot(A.x - B.x, A.y - B.y) < S.bipRings.get(ds[i]).rOut + S.bipRings.get(ds[j]).rOut) c++; } return c; });
+  check('with every domain open, no two domain rings overlap', clash === 0, `${clash} pairs`);
+  await page.click('#homeBtn'); await wait(page, 700);
+  await page.evaluate(() => openDomain('Data Governance')); await page.waitForFunction(() => sim.alpha() < 0.03, null, { timeout: 15000 }).catch(() => {}); await wait(page, 400);
+  const cap = await page.evaluate(() => { const r = captionRectsDrawn.find(x => x.d === 'Data Governance'); if (!r) return null; const [sx, sy] = toScreen(r.x + r.w / 2, r.y + r.h / 2); return { sx, sy, ax: domainAnchor.get('Data Governance').x, nx: vNodes.find(v => v.d === 'Data Governance' && !v.super).x }; });
+  check('an open domain draws its name as a handle', !!cap, JSON.stringify(cap));
+  if (cap) {
+    await page.mouse.move(cap.sx, cap.sy); await wait(page, 200);
+    check('pointing at the name says click to close and drag to move', await page.evaluate(() => /drag to/.test(document.getElementById('flash').textContent)));
+    await page.mouse.down(); await page.mouse.move(cap.sx + 140, cap.sy, { steps: 8 }); await page.mouse.up(); await wait(page, 900);
+    const after = await page.evaluate(() => ({ open: S.expanded.has('Data Governance'), ax: domainAnchor.get('Data Governance').x, sel: S.sel.size, nx: vNodes.find(v => v.d === 'Data Governance' && !v.super).x }));
+    check('dragging the name moves the whole open domain', after.open && after.ax > cap.ax + 60 && after.nx > cap.nx + 60, JSON.stringify(after));
+    check('dragging the name does not start a selection box', after.sel === 0);
+    const cap2 = await page.evaluate(() => { const r = captionRectsDrawn.find(x => x.d === 'Data Governance'); const [sx, sy] = toScreen(r.x + r.w / 2, r.y + r.h / 2); return [sx, sy]; });
+    await page.mouse.click(cap2[0], cap2[1]); await wait(page, 900);
+    check('a click on the name without moving still closes the domain', await page.evaluate(() => !S.expanded.has('Data Governance')));
+  }
+  await page.click('#homeBtn'); await wait(page, 700);
+}
+
+// 4e. every domain's name stays off its own nuggets, in each home view (0.23)
+{
+  const bad = [];
+  for (const d of await page.evaluate(() => DOMAINS.map(x => x.name))) {
+    await page.evaluate(n => applyView('dom:' + n), d); await page.waitForFunction(() => sim.alpha() < 0.03, null, { timeout: 15000 }).catch(() => {}); await wait(page, 250);
+    bad.push(...await page.evaluate(() => { draw(); const out = []; for (const r of captionRectsDrawn) for (const v of vNodes) if (!v.super && v.d === r.d && v.sx > r.x && v.sx < r.x + r.w && v.sy > r.y && v.sy < r.y + r.h) out.push(r.d + ':' + v.id); return out; }));
+  }
+  check('in every domain home view the name covers none of its own nuggets', bad.length === 0, bad.join(', '));
+  await page.click('#homeBtn'); await wait(page, 700);
+}
 
 // 5. search -> result -> neighbourhood
 await wait(page, 500);
@@ -351,7 +409,7 @@ check('click on empty space clears the selection', (await page.evaluate(() => S.
 await page.keyboard.down('Shift'); await page.mouse.click(extra[0], extra[1]); await page.keyboard.up('Shift'); await wait(page, 200);
 // dragging a whole domain moves its anchor (rings and caption follow)
 await page.keyboard.press('Escape'); await wait(page, 200);
-await page.click('#resetView'); await wait(page, 700); // clean baseline: earlier drags may have moved domains
+await page.evaluate(() => resetPositions()); await wait(page, 700); // clean baseline: earlier drags may have moved domains
 let dq; for (let attempt = 0; attempt < 6; attempt++) { // the force layout can leave the domain partly under a panel; try a fresh box up to three times
   dq = await page.evaluate(() => { const l = vNodes.filter(v => !v.super && v.d === 'Data Quality'); const xs = l.map(v => v.x * transform.k + transform.x), ys = l.map(v => v.y * transform.k + transform.y);
     const free = (x, y) => document.elementFromPoint(x, y) === canvas && !pick(x, y); // a corner on a panel or a nugget would not start a box
@@ -359,17 +417,19 @@ let dq; for (let attempt = 0; attempt < 6; attempt++) { // the force layout can 
     const a = corner(Math.min(...xs), Math.min(...ys), -1, -1), b = corner(Math.max(...xs), Math.max(...ys), 1, 1);
     return { box: a && b ? [a[0], a[1], b[0], b[1]] : [Math.min(...xs) - 20, Math.min(...ys) - 20, Math.max(...xs) + 20, Math.max(...ys) + 20], ax: domainAnchor.get('Data Quality').x, free: !!(a && b) }; });
 await page.mouse.move(dq.box[0], dq.box[1]); await page.mouse.down(); await page.mouse.move(dq.box[2], dq.box[3], { steps: 6 }); await page.mouse.up(); await wait(page, 700);
-  if (await page.evaluate(() => S.sel.size) > 0) break; await page.keyboard.press('Escape'); await page.click('#resetView'); await wait(page, 700); }
+  if (await page.evaluate(() => S.sel.size) > 0) break; await page.keyboard.press('Escape'); await page.evaluate(() => resetPositions()); await wait(page, 700); }
 check('the selection panel never covers the selection', await page.evaluate(() => [...S.sel].every(id => { const v = vNodes.find(x => x.id === id); return toScreen(v.x, v.y)[0] - radius(v) * transform.k >= leftPad(); })));
 check('the box around Data Quality selected something', await page.evaluate(() => S.sel.size > 0), JSON.stringify(dq));
 const one = await page.evaluate(() => { const v = vNodes.find(x => S.sel.has(x.id)) || vNodes.find(x => !x.super); return [v.x * transform.k + transform.x, v.y * transform.k + transform.y]; });
 await page.mouse.move(one[0], one[1]); await page.mouse.down(); await page.mouse.move(one[0] + 100, one[1], { steps: 6 }); await page.mouse.up(); await wait(page, 500);
 check('dragging most of a domain moves its anchor', (await page.evaluate(() => domainAnchor.get('Data Quality').x)) > dq.ax + 50);
-await page.click('#resetView'); await wait(page, 700);
-const axAfter = await page.evaluate(() => domainAnchor.get('Data Quality').x);
-check('Recenter puts the domain back', Math.abs(axAfter - dq.ax) < 1, `before ${Math.round(dq.ax)} after ${Math.round(axAfter)} shifts ${await page.evaluate(() => [...S.anchorShift.keys()].join(','))} pinned ${await page.evaluate(() => S.pinned.size)}`);
 await page.keyboard.press('Escape'); await wait(page, 300);
 check('Esc clears the selection', (await page.evaluate(() => S.sel.size)) === 0);
+await page.click('#homeBtn'); await wait(page, 900);
+check('Home puts moved domains back and releases pinned nuggets (0.23)', await page.evaluate(() => S.anchorShift.size === 0 && S.pinned.size === 0 && S.expanded.size === 0));
+check('there is no separate Recenter button any more', await page.evaluate(() => !document.getElementById('resetView')));
+await page.evaluate(() => applyView('everything-ps')); await wait(page, 2500);
+check('after Home the domain opens at its standard place again', Math.abs((await page.evaluate(() => domainAnchor.get('Data Quality').x)) - dq.ax) < 1);
 await page.click('#toolHand'); const tx1 = await page.evaluate(() => transform.x);
 await page.mouse.move(200, 500); await page.mouse.down(); await page.mouse.move(300, 500, { steps: 5 }); await page.mouse.up(); await wait(page, 200);
 check('hand tool: empty-space drag pans', (await page.evaluate(() => transform.x)) > tx1);
@@ -425,7 +485,9 @@ await page.keyboard.press('['); await wait(page, 400);
 check('[ folds the detail panel', await page.evaluate(() => document.body.classList.contains('leftHidden')));
 await page.evaluate(() => focusNode(adj.get(S.focus)[0].o)); await wait(page, 500);
 check('detail-panel fold is not remembered', !JSON.parse(await page.evaluate(() => localStorage.getItem('kc-panels') || '{}')).left);
-check('opening a nugget unfolds the detail panel', await page.evaluate(() => !document.body.classList.contains('leftHidden') && drawer.classList.contains('open')));
+check('after [ the panel stays folded when another nugget opens (0.22)', await page.evaluate(() => document.body.classList.contains('leftHidden') && drawer.classList.contains('open')));
+await page.keyboard.press('['); await wait(page, 400);
+check('[ opens it again', await page.evaluate(() => !document.body.classList.contains('leftHidden') && !leftKept));
 await page.keyboard.press(']'); await wait(page, 500);
 const kBefore = await page.evaluate(() => transform.k);
 check('] hides control panel', await page.evaluate(() => document.body.classList.contains('rightHidden')));
@@ -552,6 +614,11 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
     const row = await m.evaluate(() => { const b = document.querySelector('#dRels [data-go]'); b.scrollIntoView({ block: 'center' }); return b.dataset.go; });
     await m.tap('#dRels [data-go]'); await wait(m, 1200);
     check('phone: a row in the list opens that nugget', await m.evaluate(id => S.focus === id && !S.domSheet, row));
+    await m.tap('#peekBar'); await wait(m, 500);
+    const pk = await m.evaluate(() => ({ folded: PAN.left, kept: leftKept }));
+    await m.evaluate(() => { const other = [...adj.get(S.focus)][0].o; focusNode(other); }); await wait(m, 800);
+    check('phone: a sheet folded by hand stays folded when another nugget opens, and its bar names it', pk.folded && pk.kept && await m.evaluate(() => PAN.left && document.getElementById('peekTitle').textContent === byId.get(S.focus).n), JSON.stringify(pk));
+    await m.tap('#peekBar'); await wait(m, 500);
     await wait(m, 1600);
     check('phone: no label runs under the Cloud/Nearby switch or the zoom bar', await m.evaluate(() => { draw(); const bars = [document.getElementById('scopeRail'), document.querySelector('.zoombar')].filter(el => el && !el.hidden).map(el => el.getBoundingClientRect()).filter(r => r.width > 2);
       const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
