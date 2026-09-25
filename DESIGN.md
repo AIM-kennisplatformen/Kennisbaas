@@ -563,16 +563,19 @@ already says where the controls are.
   destructive, each with an accessible name that includes the row's subject
   (`Remove: Bob de Vries`), so a list of identical buttons stays
   distinguishable to a screen reader.
-- A row that is itself clickable must be a real `<button>` or carry a proper
-  role — and if a row holds its own buttons, those buttons must stop propagation
-  so a Delete click is never also a selection.
+- A row that also holds action buttons is never itself clickable. Its
+  selection lives in one real control inside it: the Users table's email is a
+  `Select user: <email>` button carrying `aria-current`. Otherwise a click on
+  Delete bubbles up and also selects the row, which the old `<tr onClick>` and
+  `<li onClick>` rows did.
 - A list the user moves through to pick one item (the Teams master list) is a
   single tab stop on the open item. Arrow keys move and select, and Home/End
   jump to the ends, the same model as the drawer's tab strip. Detail loaded for
   a selection is stored with the id it was fetched for, so arrowing faster
   than the network never shows one team's members under another's heading.
-- Every inline form (rename, add member, invite, create) is a real `<form>`,
-  so Enter submits it.
+- Every inline form (rename, add member, invite, create, subset value, change
+  password) is a real `<form noValidate>`, so Enter submits it and the app,
+  not the browser, explains what is missing.
 
 ### Inputs / Fields
 

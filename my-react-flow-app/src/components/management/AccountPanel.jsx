@@ -19,6 +19,11 @@ export function AccountPanel({ session }) {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (status.busy) return;
+    if (!currentPassword) {
+      setStatus({ busy: false, error: 'Enter your current password.', success: '' });
+      return;
+    }
     if (newPassword.length < 8) {
       setStatus({ busy: false, error: 'New password must be at least 8 characters.', success: '' });
       return;
@@ -59,7 +64,7 @@ export function AccountPanel({ session }) {
           <p className="mt-2 text-sm text-stone-600">No team memberships.</p>
         )}
       </section>
-      <form className="space-y-4 border-t border-stone-300 pt-5" onSubmit={submit}>
+      <form noValidate className="space-y-4 border-t border-stone-300 pt-5" onSubmit={submit}>
         <h3 className="text-base font-semibold text-stone-800">Change password</h3>
         <Input
           type="password"
@@ -87,7 +92,7 @@ export function AccountPanel({ session }) {
         />
         {status.error ? <p role="alert" className="text-sm text-rose-700">{status.error}</p> : null}
         {status.success ? <p role="status" className="text-sm text-emerald-700">{status.success}</p> : null}
-        <Button type="submit" disabled={status.busy || !currentPassword || !newPassword}>
+        <Button type="submit" aria-disabled={status.busy || undefined}>
           {status.busy ? 'Changing…' : 'Change password'}
         </Button>
       </form>

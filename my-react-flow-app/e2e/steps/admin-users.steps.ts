@@ -29,7 +29,10 @@ async function selectUser(
   scenarioKey: object,
   email: string,
 ): Promise<void> {
-  await page.getByTestId(`admin-user-row-${email}`).click();
+  await page
+    .getByTestId(`admin-user-row-${email}`)
+    .getByRole('button', { name: `Select user: ${email}`, exact: true })
+    .click();
   await expect(page).toHaveURL(/[?&]user=[^&]+/);
   const userId = new URL(page.url()).searchParams.get('user');
   if (!userId) throw new Error(`Selecting ${email} did not encode a user ID in the URL.`);
