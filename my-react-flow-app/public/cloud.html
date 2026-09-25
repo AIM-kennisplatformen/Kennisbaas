@@ -887,6 +887,7 @@ body.rightHidden .edgetab.right{right:0}
         <li>Open domains get the room their rings need, so nuggets of neighbouring domains no longer run into each other, on a phone as much as on a wide screen. The picture is the same everywhere; only the zoom differs.</li>
         <li>Home puts everything back: moved domains return to their place and pinned nuggets are released. The separate Recenter button is gone.</li>
         <li>Drag an open domain by its name to move it; a click on the name still closes it. Pointing at the name says both.</li>
+        <li>The name of an open domain never lies over one of its own nuggets; where one sits further out, the name moves out too.</li>
       </ul>
     </section>
     <section>
@@ -1794,11 +1795,11 @@ function drawDomainLabels(){
     const tw=ctx.measureText(d.toUpperCase()).width, th=fs*1.6;
     // eight sides around the ring; below is home, the others cost a little so the caption only moves for a real gain
     const SIDES=[[Math.PI/2,0],[-Math.PI/2,.8],[0,1.2],[Math.PI,1.2],[Math.PI/4,1.6],[3*Math.PI/4,1.6],[-Math.PI/4,1.6],[-3*Math.PI/4,1.6]];
-    const rectAt=i=>{const [a]=SIDES[i], ca=Math.cos(a), sa=Math.sin(a);
-      const dist=R+Math.abs(ca)*(tw/2+8)+Math.abs(sa)*(th*.75);
+    const rectAt=(i,extra=0)=>{const [a]=SIDES[i], ca=Math.cos(a), sa=Math.sin(a);
+      const dist=R+extra+Math.abs(ca)*(tw/2+8)+Math.abs(sa)*(th*.75);
       const x=cx+ca*dist, y=cy+sa*dist; return {x:x-tw/2-6,y:y-th/2,w:tw+12,h:th,d,cx:x,cy:y};};
     const score=(r,i)=>{let n=SIDES[i][1];
-      for(const v of vNodes){if(v.d===d)continue;if(inRect(v,r)) n+=v.super?4:1;}
+      for(const v of vNodes){if(inRect(v,r)) n+=v.d===d?3:(v.super?4:1);} // its own nuggets under the name count most
       for(const o of rects) if(r.x<o.x+o.w&&r.x+r.w>o.x&&r.y<o.y+o.h&&r.y+r.h>o.y) n+=6;
       return n;};
     let side=capSide.get(d);
@@ -1807,7 +1808,9 @@ function drawDomainLabels(){
       if(side===undefined||bs+2<score(rectAt(side),side)) side=best; // hysteresis: only move for a clearly quieter side
       capSide.set(d,side);
     }
-    const rect=rectAt(side);rects.push(rect);
+    // a nugget beyond the 85% ring can still sit under the name: then the name moves further out, never over its own nuggets
+    let extra=0; while(extra<th*8&&list.some(v=>inRect(v,rectAt(side,extra)))) extra+=th*.5;
+    const rect=rectAt(side,extra);rects.push(rect);
     // the caption steps back when the open nugget or the nugget under the pointer lies on it, so what you point at stays in front
     const onIt=[S.focus,S.hover].some(id=>{const v=id&&vNodes.find(x=>x.id===id);if(!v||v.super)return false;const m=radius(v)+fs*.3;return v.sx>rect.x-m&&v.sx<rect.x+rect.w+m&&v.sy>rect.y-m&&v.sy<rect.y+rect.h+m;});
     if(onIt) captionFaded.add(d);

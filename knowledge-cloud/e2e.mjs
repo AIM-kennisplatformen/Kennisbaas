@@ -270,6 +270,17 @@ check('Esc closes the search palette', await page.evaluate(() => document.getEle
   await page.click('#homeBtn'); await wait(page, 700);
 }
 
+// 4e. every domain's name stays off its own nuggets, in each home view (0.23)
+{
+  const bad = [];
+  for (const d of await page.evaluate(() => DOMAINS.map(x => x.name))) {
+    await page.evaluate(n => applyView('dom:' + n), d); await page.waitForFunction(() => sim.alpha() < 0.03, null, { timeout: 15000 }).catch(() => {}); await wait(page, 250);
+    bad.push(...await page.evaluate(() => { draw(); const out = []; for (const r of captionRectsDrawn) for (const v of vNodes) if (!v.super && v.d === r.d && v.sx > r.x && v.sx < r.x + r.w && v.sy > r.y && v.sy < r.y + r.h) out.push(r.d + ':' + v.id); return out; }));
+  }
+  check('in every domain home view the name covers none of its own nuggets', bad.length === 0, bad.join(', '));
+  await page.click('#homeBtn'); await wait(page, 700);
+}
+
 // 5. search -> result -> neighbourhood
 await wait(page, 500);
 await page.click('#findBtn');
