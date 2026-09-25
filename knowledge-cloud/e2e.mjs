@@ -223,6 +223,28 @@ check('searching by the hidden code still finds the nugget', await page.evaluate
 await page.keyboard.press('Escape'); await wait(page, 200);
 check('Esc closes the search palette', await page.evaluate(() => document.getElementById('searchPop').hidden && document.getElementById('searchVeil').hidden));
 
+// 4c. the reading panel stays where the reader put it (0.22)
+{
+  await page.evaluate(() => focusNode('DG_S3a')); await wait(page, 900);
+  check('opening a nugget unfolds the reading panel on a first visit', await page.evaluate(() => drawer.classList.contains('open') && !PAN.left));
+  await page.click('#tabLeft'); await wait(page, 500);
+  check('the tab folds the panel away', await page.evaluate(() => PAN.left && leftKept));
+  await page.evaluate(() => focusNode('DG_P1c')); await wait(page, 900);
+  const kept = await page.evaluate(() => ({ hidden: PAN.left, title: document.getElementById('dTitle').textContent, tab: document.getElementById('tabLeft').className, what: document.getElementById('tabWhat').textContent, name: byId.get('DG_P1c').n }));
+  check('while folded away, opening another nugget keeps the panel away', kept.hidden, JSON.stringify(kept));
+  check('the panel content still follows the click', kept.title.includes(kept.name.slice(0, 12)), kept.title);
+  check('the edge tab names what waits behind it', /kept/.test(kept.tab) && kept.what === kept.name, kept.what);
+  check('the tab label clears the reading panel area and stays on screen', await page.evaluate(() => { const r = document.querySelector('#tabLeft .lbl').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 60; }));
+  await page.click('#tabLeft'); await wait(page, 500);
+  check('opening it again shows the nugget', await page.evaluate(() => !PAN.left && !leftKept && !document.getElementById('tabLeft').classList.contains('kept')));
+  await page.evaluate(() => focusNode('DG_S3a')); await wait(page, 700);
+  check('and from then on the panel follows clicks again', await page.evaluate(() => !PAN.left));
+  await page.keyboard.press('['); await wait(page, 300);
+  check('the [ key counts as folding it away too', await page.evaluate(() => PAN.left && leftKept));
+  await page.keyboard.press('['); await wait(page, 300);
+  await page.keyboard.press('Escape'); await wait(page, 300); await page.click('#homeBtn'); await wait(page, 900);
+}
+
 // 5. search -> result -> neighbourhood
 await wait(page, 500);
 await page.click('#findBtn');
@@ -425,7 +447,9 @@ await page.keyboard.press('['); await wait(page, 400);
 check('[ folds the detail panel', await page.evaluate(() => document.body.classList.contains('leftHidden')));
 await page.evaluate(() => focusNode(adj.get(S.focus)[0].o)); await wait(page, 500);
 check('detail-panel fold is not remembered', !JSON.parse(await page.evaluate(() => localStorage.getItem('kc-panels') || '{}')).left);
-check('opening a nugget unfolds the detail panel', await page.evaluate(() => !document.body.classList.contains('leftHidden') && drawer.classList.contains('open')));
+check('after [ the panel stays folded when another nugget opens (0.22)', await page.evaluate(() => document.body.classList.contains('leftHidden') && drawer.classList.contains('open')));
+await page.keyboard.press('['); await wait(page, 400);
+check('[ opens it again', await page.evaluate(() => !document.body.classList.contains('leftHidden') && !leftKept));
 await page.keyboard.press(']'); await wait(page, 500);
 const kBefore = await page.evaluate(() => transform.k);
 check('] hides control panel', await page.evaluate(() => document.body.classList.contains('rightHidden')));
@@ -552,6 +576,11 @@ check('no console or page errors', errors.length === 0, errors.slice(0, 3).join(
     const row = await m.evaluate(() => { const b = document.querySelector('#dRels [data-go]'); b.scrollIntoView({ block: 'center' }); return b.dataset.go; });
     await m.tap('#dRels [data-go]'); await wait(m, 1200);
     check('phone: a row in the list opens that nugget', await m.evaluate(id => S.focus === id && !S.domSheet, row));
+    await m.tap('#peekBar'); await wait(m, 500);
+    const pk = await m.evaluate(() => ({ folded: PAN.left, kept: leftKept }));
+    await m.evaluate(() => { const other = [...adj.get(S.focus)][0].o; focusNode(other); }); await wait(m, 800);
+    check('phone: a sheet folded by hand stays folded when another nugget opens, and its bar names it', pk.folded && pk.kept && await m.evaluate(() => PAN.left && document.getElementById('peekTitle').textContent === byId.get(S.focus).n), JSON.stringify(pk));
+    await m.tap('#peekBar'); await wait(m, 500);
     await wait(m, 1600);
     check('phone: no label runs under the Cloud/Nearby switch or the zoom bar', await m.evaluate(() => { draw(); const bars = [document.getElementById('scopeRail'), document.querySelector('.zoombar')].filter(el => el && !el.hidden).map(el => el.getBoundingClientRect()).filter(r => r.width > 2);
       const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
