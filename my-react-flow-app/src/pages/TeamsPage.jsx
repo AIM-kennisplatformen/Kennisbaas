@@ -23,19 +23,7 @@ import {
   revokeTeamInvitation,
   setTeamOwner,
 } from '../utils/apiClient';
-
-/**
- * The reason a form did nothing, stated under its field and linked to it with
- * aria-describedby. Kept mounted (empty) so the live region exists before the
- * message arrives and is announced when it does.
- */
-function FieldError({ id, message }) {
-  return (
-    <p id={id} role="status" className="min-h-0 text-xs text-rose-700 empty:hidden">
-      {message || ''}
-    </p>
-  );
-}
+import { FieldError } from '../components/management/FieldError';
 
 /**
  * Teams / membership / invitations management screen (issue #43), reachable at
@@ -401,7 +389,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
             Create teams, invite collaborators, and manage membership.
           </p>
           <div className="flex gap-2">
-            <Button data-testid="teams-create-button" onClick={() => setCreateOpen(true)}>
+            <Button data-testid="teams-create-button" onClick={() => { clearFieldError('create'); setCreateOpen(true); }}>
               New team
             </Button>
             {onClose ? (
