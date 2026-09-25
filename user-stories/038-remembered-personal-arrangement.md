@@ -43,7 +43,7 @@ And the line under the logo says the view was restored
 
 ```gherkin
 Given a restored arrangement is shown
-When I choose Recenter
+When I choose Home (until release 0.23: Recenter)
 Then every pin is released, the domains are back in the ring, and the standard view is shown
 When I open the page again
 Then the standard view is shown, not the old arrangement

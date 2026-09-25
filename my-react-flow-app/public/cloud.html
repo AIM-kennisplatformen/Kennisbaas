@@ -744,7 +744,6 @@ body.rightHidden .edgetab.right{right:0}
     <button id="expandAll">Expand all</button>
     <button id="collapseAll">Collapse all</button>
   </div>
-  <button class="wide" id="resetView" title="Recenter the view, release pinned nuggets and put moved domains back">Recenter</button>
   <button class="wide" id="unpinAll" hidden title="Let every pinned nugget move freely again, without changing the view">Release pins</button>
   <p class="hint">Click a cluster to expand it. Click a nugget to read its wiki text. <kbd>/</kbd> searches, <kbd>L</kbd> toggles the neighbourhood view, <kbd>Esc</kbd> clears the focus. Drag a nugget to pin it, double-click to release it. Drag on empty space to select several; <kbd>Shift</kbd>+click adds one. Scroll to pan, <kbd>Ctrl</kbd>+scroll or pinch to zoom, <kbd>Space</kbd>+drag to pan. Press <kbd>?</kbd> for the full help.</p>
 </div>
@@ -769,7 +768,7 @@ body.rightHidden .edgetab.right{right:0}
       <button role="tab" data-tab="basic" aria-selected="true">Basic</button>
       <button role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
       <button role="tab" data-tab="about" aria-selected="false">About</button>
-      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.22</b></button>
+      <button role="tab" class="pill" data-tab="releases" aria-selected="false">Releases <b>0.23</b></button>
     </div>
 
     <div class="helppane" data-pane="basic">
@@ -830,8 +829,8 @@ body.rightHidden .edgetab.right{right:0}
     <section>
       <h3>6 · Arrange the picture</h3>
       <dl>
-        <dt>Pin and release</dt><dd><svg class="vis" viewBox="0 0 132 64" aria-hidden="true"><path d="M46.0 24.0 L52.9 28.0 L52.9 36.0 L46.0 40.0 L39.1 36.0 L39.1 28.0 Z" fill="#5cc8ff"/><circle cx="46" cy="32" r="12.5" fill="none" stroke="var(--text)" stroke-width="1" stroke-dasharray="2 2"/><path d="M62 32 h20" stroke="var(--text-3)" stroke-width="1" stroke-dasharray="2 2"/><path d="M96.0 24.0 L102.9 28.0 L102.9 36.0 L96.0 40.0 L89.1 36.0 L89.1 28.0 Z" fill="#5cc8ff"/><text x="46" y="56" text-anchor="middle" font-size="6.5" fill="var(--text-2)" font-family="IBM Plex Sans,sans-serif">pinned</text><text x="96" y="56" text-anchor="middle" font-size="6.5" fill="var(--text-2)" font-family="IBM Plex Sans,sans-serif">released</text></svg>Drag a nugget and it stays where you drop it (dashed ring). Double-click releases it; <b>Release n pinned nuggets</b> under Recenter releases all without moving the view.</dd>
-        <dt>Move a domain</dt><dd>Drag a collapsed hexagon, or select most of an open domain and drag: the domain moves as a whole, rings, caption and remaining nuggets follow. Recenter puts every domain back on the ring, releases pins and resets the view.</dd>
+        <dt>Pin and release</dt><dd><svg class="vis" viewBox="0 0 132 64" aria-hidden="true"><path d="M46.0 24.0 L52.9 28.0 L52.9 36.0 L46.0 40.0 L39.1 36.0 L39.1 28.0 Z" fill="#5cc8ff"/><circle cx="46" cy="32" r="12.5" fill="none" stroke="var(--text)" stroke-width="1" stroke-dasharray="2 2"/><path d="M62 32 h20" stroke="var(--text-3)" stroke-width="1" stroke-dasharray="2 2"/><path d="M96.0 24.0 L102.9 28.0 L102.9 36.0 L96.0 40.0 L89.1 36.0 L89.1 28.0 Z" fill="#5cc8ff"/><text x="46" y="56" text-anchor="middle" font-size="6.5" fill="var(--text-2)" font-family="IBM Plex Sans,sans-serif">pinned</text><text x="96" y="56" text-anchor="middle" font-size="6.5" fill="var(--text-2)" font-family="IBM Plex Sans,sans-serif">released</text></svg>Drag a nugget and it stays where you drop it (dashed ring). Double-click releases it; <b>Release n pinned nuggets</b> in the control panel releases all without moving the view, and Home releases them too.</dd>
+        <dt>Move a domain</dt><dd>Drag an open domain by its name, or drag a collapsed hexagon: the domain moves as a whole, rings and caption follow. A click on the name without moving still closes it. Home puts every moved domain and pinned nugget back.</dd>
         <dt>Hide a domain</dt><dd>Hover a row in the panel and click the eye at its end. The domain leaves the cloud, its row dims. Click again to show it; "Show all" restores everything. <kbd>Shift</kbd> + click a name does the same.</dd>
         <dt>Only one domain</dt><dd><kbd>Alt</kbd> + click the eye (Option on a Mac) shows only that domain; <kbd>Alt</kbd> + click again or "Show all" brings the rest back.</dd>
         <dt>Problems / Solutions</dt><dd>The switch under the domains highlights one type and dims the other, also inside the neighbourhood view.</dd>
@@ -883,6 +882,14 @@ body.rightHidden .edgetab.right{right:0}
     <div class="helppane releases" data-pane="releases" hidden>
     <p>What changed, for people who use the cloud. New controls, changed behaviour and fixed annoyances; nothing under the bonnet. The two newest releases are open; older ones fold away below.</p>
     <section>
+      <h3>0.23 · 25 September 2026 · room for every domain, home is home</h3>
+      <ul>
+        <li>Open domains get the room their rings need, so nuggets of neighbouring domains no longer run into each other, on a phone as much as on a wide screen. The picture is the same everywhere; only the zoom differs.</li>
+        <li>Home puts everything back: moved domains return to their place and pinned nuggets are released. The separate Recenter button is gone.</li>
+        <li>Drag an open domain by its name to move it; a click on the name still closes it. Pointing at the name says both.</li>
+      </ul>
+    </section>
+    <section>
       <h3>0.22 · 25 September 2026 · the reading panel stays where you put it</h3>
       <ul>
         <li>Close the reading panel and it stays closed while you click through the cloud. The tab on its edge names what you opened and lights up briefly when that changes; click it to read. Open the panel again and it follows your clicks again.</li>
@@ -891,6 +898,8 @@ body.rightHidden .edgetab.right{right:0}
         <li>The third first-visit hint points at "Its place in the cloud" and the Help no longer uses the old names Neighbourhood and Distance.</li>
       </ul>
     </section>
+    <details>
+      <summary>Earlier releases · 0.1 to 0.21</summary>
     <section>
       <h3>0.21 · 21 September 2026 · no modes, one nugget three ways</h3>
       <ul>
@@ -903,8 +912,6 @@ body.rightHidden .edgetab.right{right:0}
         <li>A neighbourhood or a single domain comes to rest in about a second instead of two.</li>
       </ul>
     </section>
-    <details>
-      <summary>Earlier releases · 0.1 to 0.20</summary>
     <section>
       <h3>0.20 · 21 September 2026 · a Help with pictures</h3>
       <ul>
@@ -1228,14 +1235,37 @@ function anchors(){
   // The cross-cutting domain connects the others, so it sits in the middle. Every other domain keeps its place on the ring,
   // collapsed or expanded, so a domain opens where its hexagon was.
   const centre=DOMAINS.some(d=>d.name===CROSS)?CROSS:null;
-  const R=Math.min(W,H)*(open.length===0?.36:open.length>=4?.46:.40);
-  const phoneRing=isPhone()&&open.length===0;
+  let R=Math.min(W,H)*(open.length===0?.36:open.length>=4?.46:.40);
+  if(open.length&&S.layout==='bipartite'){
+    // Open domains get the room their rings need, in world units: the same picture on a phone and a wide screen,
+    // and the camera zooms to fit. Neighbours on the ring and the domain in the middle never overlap.
+    const ringNames=DOMAINS.filter(d=>d.name!==centre).map(d=>d.name), mm=ringNames.length, gap=36;
+    const reach=new Map(DOMAINS.map(d=>[d.name,domainReach(d.name)]));
+    const order=ringOrder(ringNames);
+    let need=260;
+    for(let i=0;i<mm;i++)for(let j=i+1;j<mm;j++){const k=Math.min(j-i,mm-(j-i));need=Math.max(need,(reach.get(order[i])+reach.get(order[j])+gap)/(2*Math.sin(k*Math.PI/mm)));}
+    if(centre) for(const n of ringNames) need=Math.max(need,reach.get(centre)+reach.get(n)+gap);
+    R=need;
+  }
+  const phoneRing=isPhone()&&open.length===0; // the collapsed overview still fits the phone's tall strip
   const rx=phoneRing?W*.33:R, ry=phoneRing?Math.min((H-topPad()-bottomPad())*.40,W*.68):R;
   const cy=phoneRing?(topPad()+(H-bottomPad()))/2:H/2;
   const ring=ringOrder(DOMAINS.filter(d=>d.name!==centre).map(d=>d.name)); const m=ring.length;
   ring.forEach((name,i)=>{const a=-Math.PI/2+i*2*Math.PI/m;domainAnchor.set(name,{x:W/2+rx*Math.cos(a),y:cy+ry*Math.sin(a)});});
   if(centre) domainAnchor.set(centre,{x:W/2,y:cy});
   for(const [d,sh] of S.anchorShift){const a=domainAnchor.get(d);if(a)domainAnchor.set(d,{x:a.x+sh.dx,y:a.y+sh.dy});} // domains the user dragged elsewhere
+}
+function bipRings(name,expandedCount){ // problems on an inner ring, solutions on an outer ring; sized so every nugget fits
+  const scale=(expandedCount<=1?1.15:expandedCount<=3?1.0:expandedCount<=5?.85:.7)*S.springs, per=12*S.size;
+  const list=NODES.filter(n=>n.d===name&&(S.typeFilter==='both'||n.t===S.typeFilter));
+  const np=list.filter(n=>n.t==='p').length, ns=list.length-np;
+  const rIn=Math.max(46*scale,np*per/(2*Math.PI)+10), rOut=Math.max(rIn+60*scale,ns*per/(2*Math.PI)+10);
+  return {rIn,rOut};
+}
+function domainReach(name){ // how far a domain reaches from its anchor, caption included
+  if(!S.expanded.has(name)||S.hidden.has(name)) return 48;
+  const n=[...S.expanded].filter(d=>!S.hidden.has(d)).length;
+  return bipRings(name,n).rOut+34;
 }
 function localSet(){
   const dist=new Map([[S.focus,0]]); const q=[S.focus];
@@ -1316,15 +1346,8 @@ function applyForces(restart){
     // Per expanded domain: problems on an inner ring, solutions on an outer ring around the domain anchor.
     // Ring radii per domain grow with the number of nuggets on each ring, so every nugget fits without pushing others off.
     const expandedCount=[...S.expanded].filter(d=>!S.hidden.has(d)).length;
-    const scale=(expandedCount<=1?1.15:expandedCount<=3?1.0:expandedCount<=5?.85:.7)*S.springs;
-    const per=12*S.size; // arc length per nugget
     const rings=new Map();
-    for(const [d,list] of d3.group(vNodes.filter(v=>!v.super),v=>v.d)){
-      const np=list.filter(v=>v.ref.t==='p').length, ns=list.length-np;
-      const rIn=Math.max(46*scale,np*per/(2*Math.PI)+10);
-      const rOut=Math.max(rIn+60*scale,ns*per/(2*Math.PI)+10);
-      rings.set(d,{rIn,rOut});
-    }
+    for(const d of new Set(vNodes.filter(v=>!v.super).map(v=>v.d))) rings.set(d,bipRings(d,expandedCount));
     S.bipRings=rings;
     const ringForce=alpha=>{
       for(const v of vNodes){
@@ -2117,7 +2140,7 @@ canvas.addEventListener('mousemove',e=>{
   if(cap){tip.style.display='none';
     if(S.hoverCap!==cap){S.hoverCap=cap;
       let extra='';if(v&&v.super){extra=` · ${v.count} nuggets`;if(S.focus){let n=0;for(const e2 of adj.get(S.focus)) if(byId.get(e2.o).d===v.d) n++;if(n)extra+=` · ${n} with focus`;}}
-      flashHold(e.clientX,e.clientY-14,bd?`${bd.n} relation${bd.n===1?'':'s'} with the open nugget · click to <b>open</b> ${esc(bd.d)}`:(S.expanded.has(cap)?'click to <b>close</b>':'click to <b>open</b>')+extra);}
+      flashHold(e.clientX,e.clientY-14,bd?`${bd.n} relation${bd.n===1?'':'s'} with the open nugget · click to <b>open</b> ${esc(bd.d)}`:(S.expanded.has(cap)?'click to <b>close</b> · drag to <b>move</b>':'click to <b>open</b>')+extra);}
     return;}
   if(S.hoverCap){S.hoverCap=null;flashOff();}
   if(v&&!matchMedia('(hover: none)').matches){tip.style.display='block';tip.style.left=Math.min(e.clientX,W-300)+'px';tip.style.top=Math.min(e.clientY,H-70)+'px';
@@ -2129,7 +2152,7 @@ let dragV=null, dragStart=null;
 // Marquee selection (select tool): drag on empty space
 let mq=null;
 canvas.addEventListener('mousedown',e=>{
-  if(e.button||spaceDown||S.tool!=='select'||pick(e.clientX,e.clientY)) return;
+  if(e.button||spaceDown||S.tool!=='select'||pick(e.clientX,e.clientY)||capSubject(e.clientX,e.clientY)) return;
   const [x,y]=toWorld(e.clientX,e.clientY); mq={x0:x,y0:y,x1:x,y1:y,add:e.shiftKey,moved:false}; S.marquee=mq;
 });
 addEventListener('mousemove',e=>{
@@ -2159,15 +2182,34 @@ function selectionChanged(){
   syncPanels(); updateStatus();
 }
 function clearSelection(){if(!S.sel.size)return;S.sel.clear();selectionChanged();draw();}
-d3.select(canvas).call(d3.drag().container(canvas).subject(e=>spaceDown?null:pick(e.x,e.y)).on('start',e=>{dragV=e.subject;if(!dragV)return;sim.alphaTarget(.08).restart();
+let capDrag=null;
+const capSubject=(x,y)=>{if(S.scope==='local')return null;const d=captionAt(x,y);return d&&S.expanded.has(d)?d:null;};
+d3.select(canvas).call(d3.drag().container(canvas).clickDistance(4)
+  .subject(e=>{if(spaceDown)return null;const v=pick(e.x,e.y);if(v)return v;const d=capSubject(e.x,e.y);return d?{cap:d,x:e.x,y:e.y}:null;})
+  .on('start',e=>{
+    if(e.subject&&e.subject.cap){ // an open domain moves by its name, like a window by its title bar
+      const d=e.subject.cap,[wx,wy]=toWorld(e.subject.x,e.subject.y),group=vNodes.filter(v=>v.d===d&&!v.super);
+      capDrag={d,wx,wy,sx:e.subject.x,sy:e.subject.y,group,pos:group.map(v=>[v.x,v.y]),moved:false};flashOff();return;}
+    dragV=e.subject;if(!dragV)return;sim.alphaTarget(.08).restart();
     // dragging a selected nugget moves the whole selection
     const group=S.sel.has(dragV.id)?vNodes.filter(v=>S.sel.has(v.id)):[dragV];
     dragStart={group,pos:group.map(v=>[v.x,v.y]),x:dragV.x,y:dragV.y,wasPinned:group.map(v=>S.pinned.has(v.id))};
     for(const v of group){v.fx=v.x;v.fy=v.y;} canvas.classList.add('grabbing');})
     // d3.pointer reads a touch as well as a mouse; a TouchEvent has no clientX of its own, and undefined made the nugget vanish
-  .on('drag',e=>{if(!dragV)return;const src=e.sourceEvent,pt=(src.touches&&src.touches[0])||(src.changedTouches&&src.changedTouches[0])||src;const [px,py]=d3.pointer(pt,canvas),[x,y]=toWorld(px,py);const dx=x-dragStart.x,dy=y-dragStart.y;
+  .on('drag',e=>{
+    if(capDrag){const src=e.sourceEvent,pt=(src.touches&&src.touches[0])||(src.changedTouches&&src.changedTouches[0])||src;const [px,py]=d3.pointer(pt,canvas),[x,y]=toWorld(px,py);
+      if(!capDrag.moved&&Math.hypot(px-capDrag.sx,py-capDrag.sy)>4){capDrag.moved=true;canvas.classList.add('grabbing');sim.alphaTarget(.06).restart();}
+      if(!capDrag.moved)return;const dx=x-capDrag.wx,dy=y-capDrag.wy;capDrag.dx=dx;capDrag.dy=dy;
+      capDrag.group.forEach((v,i)=>{v.fx=capDrag.pos[i][0]+dx;v.fy=capDrag.pos[i][1]+dy;});draw();return;}
+    if(!dragV)return;const src=e.sourceEvent,pt=(src.touches&&src.touches[0])||(src.changedTouches&&src.changedTouches[0])||src;const [px,py]=d3.pointer(pt,canvas),[x,y]=toWorld(px,py);const dx=x-dragStart.x,dy=y-dragStart.y;
     dragStart.group.forEach((v,i)=>{v.fx=dragStart.pos[i][0]+dx;v.fy=dragStart.pos[i][1]+dy;});})
-  .on('end',e=>{if(!dragV)return;sim.alphaTarget(0);
+  .on('end',e=>{
+    if(capDrag){const c=capDrag;capDrag=null;canvas.classList.remove('grabbing');sim.alphaTarget(0);
+      if(!c.moved) return; // a click on the name: the click handler closes the domain as before
+      const sh=S.anchorShift.get(c.d)||{dx:0,dy:0};S.anchorShift.set(c.d,{dx:sh.dx+c.dx,dy:sh.dy+c.dy});
+      for(const v of c.group){const pin=S.pinned.get(v.id);if(pin){S.pinned.set(v.id,{x:v.fx,y:v.fy});}else{v.fx=null;v.fy=null;}}
+      anchors();applyForces(false);syncPins();draw();return;}
+    if(!dragV)return;sim.alphaTarget(0);
     const dx=dragV.fx-dragStart.x, dy=dragV.fy-dragStart.y, moved=new Set();
     if(Math.hypot(dx,dy)<1){ // a click, not a drag: let go again, only a real drag pins
       dragStart.group.forEach((v,i)=>{if(!dragStart.wasPinned[i]){v.fx=null;v.fy=null;}});
@@ -2495,7 +2537,7 @@ document.getElementById('legend').addEventListener('click',e=>{
 function unpin(ids){for(const id of ids){S.pinned.delete(id);const v=vNodes.find(x=>x.id===id);if(v&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}}sim.alpha(.2).restart();syncPins();draw();}
 function syncPins(){const b=document.getElementById('unpinAll');b.hidden=S.pinned.size===0;b.textContent=`Release ${S.pinned.size} pinned nugget${S.pinned.size===1?'':'s'}`;}
 document.getElementById('unpinAll').onclick=()=>unpin([...S.pinned.keys()]);
-document.getElementById('resetView').onclick=()=>{S.pinned.clear();S.anchorShift.clear();anchors();syncPins();for(const v of vNodes) if(!v.super&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}sim.alpha(.2).restart();d3.select(canvas).transition().duration(reduced?0:600).call(zoom.transform,d3.zoomIdentity);};
+function resetPositions(){S.pinned.clear();S.anchorShift.clear();anchors();syncPins();for(const v of vNodes) if(!v.super&&S.layout!=='hex'&&!(S.scope==='local'&&v.id===S.focus)){v.fx=null;v.fy=null;}sim.alpha(.2).restart();}
 document.getElementById('expandAll').onclick=()=>{DOMAINS.forEach(d=>S.expanded.add(d.name));build();renderLegend();};
 document.getElementById('collapseAll').onclick=()=>{S.expanded.clear();clearFocus();build();renderLegend();};
 
@@ -2705,7 +2747,7 @@ addEventListener('resize',()=>placeCoach());
 resize(); renderLegend(); build(); updateZoomPct(); initBg(); syncPanels(); setLabels('hubs'); setTool('select'); syncTrailWidth();
 // Open on the overview of the whole community; the logo brings you back here.
 function goHome(){S.hidden.clear();S.typeFilter='both';document.querySelectorAll('#typeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.type==='both'));q.value='';S.query='';S.matches=new Set();lastHits=[];hideResults();
-  S.scope='all';syncScopeUI();setLabels('hubs');applyView('overview');}
+  S.scope='all';syncScopeUI();setLabels('hubs');resetPositions();applyView('overview');} // home is the standard picture: moved nuggets and domains go back too
 document.getElementById('homeBtn').onclick=goHome;document.getElementById('homeIcon').onclick=goHome;
 goHome();startBreathing();
 if(!COACH.off) setTimeout(()=>{if(COACH.step===0)showCoach(0,{node:coachPickDomain()});},1300);
