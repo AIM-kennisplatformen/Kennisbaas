@@ -1,0 +1,861 @@
+<title>Handleiding Teams &amp; Toegang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Overpass:wght@400;600;700;800&family=Overpass+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: a manual. A contents rail that follows the reader (left on desktop,
+   a sticky bar on phones) and one reading column. Blue is the same blue as the
+   numbered markers inside the screenshots, so legend and picture match. */
+:root {
+  --paper: #f5f2ec;
+  --sheet: #fcfbf8;
+  --ink: #1d1b18;
+  --muted: #5f5950;
+  --rule: #e3ddd2;
+  --accent: #2d5bff;
+  --accent-ink: #1f45d6;
+  --accent-wash: #e9eeff;
+  --chip: #111827;
+  --chip-ink: #ffffff;
+  --ok: #0b6f4a;
+  --ok-wash: #d9f3e7;
+  --warn: #8a4f00;
+  --warn-wash: #fcefd3;
+  --danger: #b91c1c;
+  --danger-wash: #fde4e4;
+  --logo-hex: #1f2937;
+  --shadow: 0 1px 2px rgba(40, 30, 10, .06), 0 8px 24px rgba(40, 30, 10, .07);
+
+  --font-body: "Overpass", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Overpass Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --measure: 44rem;
+  --wide: 58rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #161513; --sheet: #1f1d1a; --ink: #f0ece5; --muted: #a9a297; --rule: #36322c;
+    --accent: #7393ff; --accent-ink: #a3b6ff; --accent-wash: #1c2447;
+    --chip: #e9ecf3; --chip-ink: #111827;
+    --ok: #6fd6a8; --ok-wash: #12352a; --warn: #f2c06b; --warn-wash: #3a2a0c;
+    --danger: #ff8f8f; --danger-wash: #3d1616; --logo-hex: #dfe5f2;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #161513; --sheet: #1f1d1a; --ink: #f0ece5; --muted: #a9a297; --rule: #36322c;
+  --accent: #7393ff; --accent-ink: #a3b6ff; --accent-wash: #1c2447;
+  --chip: #e9ecf3; --chip-ink: #111827;
+  --ok: #6fd6a8; --ok-wash: #12352a; --warn: #f2c06b; --warn-wash: #3a2a0c;
+  --danger: #ff8f8f; --danger-wash: #3d1616; --logo-hex: #dfe5f2;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.0625rem/1.65 var(--font-body);
+  padding-inline: 1rem;
+  padding-block: 0 4rem;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent-ink); text-underline-offset: .18em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3, h4 { text-wrap: balance; line-height: 1.15; margin: 0; }
+p { margin: 0; }
+strong { font-weight: 700; }
+[id] { scroll-margin-top: 4.5rem; }
+
+/* ── Page grid ────────────────────────────────────────── */
+.page { max-width: 78rem; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); }
+main { min-width: 0; }
+@media (min-width: 70rem) {
+  .page { grid-template-columns: 15rem minmax(0, 1fr); gap: 3rem; }
+  [id] { scroll-margin-top: 1.5rem; }
+}
+
+/* ── Contents: follows the reader ─────────────────────── */
+.toc { font-size: .92rem; }
+.toc summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.toc summary::-webkit-details-marker { display: none; }
+.toc-label { font: 600 .72rem/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); flex: none; }
+.toc-current { font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.toc ol { list-style: none; margin: .9rem 0 0; padding: 0; border-left: 1px solid var(--rule); }
+.toc li.part {
+  font: 600 .7rem/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--muted); padding: .95rem 0 .3rem .9rem; transition: color .2s;
+}
+.toc li.part:first-child { padding-top: .2rem; }
+.toc li.part.is-current { color: var(--ink); }
+.toc a {
+  display: flex; gap: .55rem; padding: .24rem 0 .24rem .9rem; margin-left: -1px;
+  border-left: 2px solid transparent; text-decoration: none; color: var(--muted); line-height: 1.3;
+  transition: color .2s, border-color .2s;
+}
+.toc a:hover { color: var(--ink); }
+.toc a i { font: 500 .76rem/1.55 var(--font-mono); font-style: normal; min-width: 1.6rem; }
+.toc a.is-active { color: var(--accent-ink); border-left-color: var(--accent); font-weight: 700; }
+
+@media (max-width: 69.99rem) {
+  .toc {
+    position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
+    margin-inline: -1rem; padding: .75rem 1rem;
+    background: var(--paper); border-bottom: 1px solid var(--rule);
+  }
+  .toc summary::after { content: "▾"; margin-left: auto; color: var(--muted); flex: none; }
+  .toc details[open] summary::after { content: "▴"; }
+  .toc ol { max-height: 65vh; overflow-y: auto; padding-bottom: .5rem; }
+}
+@media (min-width: 70rem) {
+  .toc { position: sticky; top: env(safe-area-inset-top, 0px); align-self: start; max-height: 100vh; overflow-y: auto; padding-block: 3.25rem 2rem; }
+  .toc summary { pointer-events: none; }
+  .toc-current { display: none; }
+}
+
+/* ── Masthead ─────────────────────────────────────────── */
+.masthead { padding-block: 3rem 2rem; display: grid; gap: 1rem; max-width: var(--wide); }
+.eyebrow { font: 600 .76rem/1.3 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.brand { display: flex; align-items: center; gap: .8rem; }
+.brand .mark { width: 46px; height: 46px; flex: none; }
+.brand p { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .8rem; }
+.brand b { font: 900 1.55rem/1 "Montserrat", var(--font-body); letter-spacing: .02em; color: var(--ink); }
+.brand span { font: 600 .72rem/1.3 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.masthead h1 { font-size: clamp(2.4rem, 6vw, 3.8rem); font-weight: 800; letter-spacing: -.025em; }
+.lead { font-size: 1.15rem; line-height: 1.55; color: var(--muted); max-width: 38rem; }
+.url {
+  font: 500 .9em/1.4 var(--font-mono); color: var(--accent-ink);
+  background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px;
+  padding: .1rem .4rem; overflow-wrap: anywhere; text-decoration: none;
+  transition: border-color .15s;
+}
+.url::after { content: "\00a0↗"; font-family: var(--font-body); }
+.url:hover { border-color: var(--accent); }
+
+/* Role picker */
+.roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem; max-width: var(--wide); }
+.role {
+  display: grid; gap: .25rem; align-content: start; padding: 1rem 1.1rem; background: var(--sheet);
+  border: 1px solid var(--rule); border-radius: 12px; text-decoration: none; color: var(--ink);
+  transition: border-color .15s;
+}
+.role:hover { border-color: var(--accent); }
+.role i { font: 600 .72rem/1 var(--font-mono); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-ink); }
+.role b { font-weight: 700; font-size: 1.05rem; line-height: 1.3; }
+.role span { font-size: .9rem; color: var(--muted); line-height: 1.4; }
+
+/* ── Article ──────────────────────────────────────────── */
+.part-head {
+  padding-block: 3.5rem 1rem; margin-top: 2.5rem; border-top: 2px solid var(--ink);
+  display: grid; gap: .5rem; max-width: var(--measure);
+}
+.part-head h2 { font-size: clamp(1.8rem, 4vw, 2.4rem); font-weight: 800; letter-spacing: -.02em; }
+.part-head p:not(.eyebrow) { color: var(--muted); font-size: 1.05rem; }
+
+section.topic { padding-block: 2.25rem; display: grid; gap: 1.1rem; }
+section.topic + section.topic { border-top: 1px solid var(--rule); }
+section.topic > * { max-width: var(--measure); min-width: 0; }
+section.topic > .wide { max-width: var(--wide); }
+.topic h3 { font-size: 1.5rem; font-weight: 800; letter-spacing: -.01em; display: flex; flex-wrap: wrap; gap: .3rem .7rem; align-items: baseline; }
+.topic h3 .code { font: 600 .9rem/1 var(--font-mono); color: var(--accent-ink); letter-spacing: 0; flex: none; }
+.topic h4 { font-size: 1.08rem; font-weight: 700; margin-top: .5rem; }
+.topic ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .35rem; }
+
+/* UI labels, written exactly as they appear in the Wiki Editor */
+.ui {
+  display: inline-block; font: 600 .86em/1.25 var(--font-body);
+  padding: .12em .55em .06em; border-radius: 6px; white-space: nowrap;
+  background: var(--chip); color: var(--chip-ink); vertical-align: .05em;
+}
+.ui.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule), 0 1px 0 var(--rule); }
+.ui.danger { background: var(--danger); color: var(--paper); }
+.badge { display: inline-block; font: 600 .78em/1.3 var(--font-body); padding: .1em .6em .02em; border-radius: 999px; white-space: nowrap; vertical-align: .08em; }
+.badge.owner { background: var(--ok-wash); color: var(--ok); }
+.badge.member { background: var(--rule); color: var(--muted); }
+.badge.pending { background: var(--warn-wash); color: var(--warn); }
+.n {
+  display: inline-block; width: 1.35em; height: 1.35em; border-radius: 50%;
+  background: var(--accent); color: #fff; font: 700 .78em/1.4em var(--font-body);
+  text-align: center; vertical-align: .1em; margin-inline: .1em;
+}
+
+/* Steps: a real sequence, so numbered */
+ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; gap: 1rem; }
+ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); gap: .8rem; align-items: start; }
+ol.steps > li::before {
+  content: counter(step); font: 800 1rem/2rem var(--font-body); text-align: center;
+  width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 2px solid var(--ink); color: var(--ink);
+}
+ol.steps > li > div { padding-top: .3rem; display: grid; gap: .6rem; min-width: 0; }
+
+/* Screenshots */
+figure.shot { margin: .2rem 0; display: grid; gap: .6rem; }
+figure.shot .frame { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); line-height: 0; }
+figure.shot img { width: 100%; height: auto; display: block; }
+figure.shot.s { max-width: 23rem; }
+figure.shot.m { max-width: 34rem; }
+figcaption { font-size: .9rem; color: var(--muted); line-height: 1.45; }
+ol.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; font-size: .97rem; }
+ol.legend li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: .6rem; align-items: start; line-height: 1.5; }
+ol.legend li::before {
+  content: attr(data-n); width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  background: var(--accent); color: #fff; font: 700 .82rem/1.65rem var(--font-body); text-align: center; margin-top: .05rem;
+}
+.pair { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); align-items: start; }
+
+/* Notes */
+.note { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 1rem 1.15rem; display: grid; gap: .35rem; font-size: .98rem; }
+.note > b:first-child { font: 600 .72rem/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.note.tip > b:first-child { color: var(--accent-ink); }
+.note.warn { background: var(--warn-wash); border-color: transparent; }
+.note.warn > b:first-child { color: var(--warn); }
+.note.danger { background: var(--danger-wash); border-color: transparent; }
+.note.danger > b:first-child { color: var(--danger); }
+
+/* Editor vs Cloud */
+.places { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.place { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 1rem 1.1rem; display: grid; gap: .45rem; align-content: start; justify-items: start; }
+.place b { font-size: 1.05rem; }
+.place .url { font-size: .8rem; }
+.place span:last-child { font-size: .93rem; color: var(--muted); line-height: 1.45; }
+
+/* Access diagram */
+.diagram { background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: 1.25rem; overflow-x: auto; }
+.diagram svg { display: block; width: 100%; min-width: 34rem; height: auto; }
+.diagram svg.v { display: none; min-width: 0; max-width: 22rem; margin: 0 auto; }
+@media (max-width: 40rem) {
+  .diagram svg.h { display: none; }
+  .diagram svg.v { display: block; }
+}
+.diagram .box { fill: var(--paper); stroke: var(--rule); stroke-width: 1.5; }
+.diagram .box.kb { fill: var(--chip); stroke: var(--chip); }
+.diagram .label { fill: var(--ink); font: 700 17px var(--font-body); }
+.diagram .label.inv { fill: var(--chip-ink); }
+.diagram .sub { fill: var(--muted); font: 400 13px var(--font-body); }
+.diagram .sub.inv { fill: var(--chip-ink); opacity: .75; }
+.diagram .cap { fill: var(--muted); font: 600 11px var(--font-mono); letter-spacing: .1em; }
+.diagram .link { stroke: var(--accent); stroke-width: 2.5; fill: none; }
+.diagram .head { fill: var(--accent); }
+.diagram .verb { fill: var(--accent-ink); font: 700 14px var(--font-body); }
+.diagram .who { fill: var(--muted); font: 400 12.5px var(--font-body); }
+.diagram .dot { fill: var(--accent-wash); stroke: var(--accent); stroke-width: 1.5; }
+.diagram .ini { fill: var(--accent-ink); font: 700 12px var(--font-body); }
+
+/* The whole route */
+.story { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.story a { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 1rem; display: grid; gap: .3rem; align-content: start; text-decoration: none; color: var(--ink); transition: border-color .15s; }
+.story a:hover { border-color: var(--accent); }
+.story i { font: 600 .72rem/1 var(--font-mono); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); }
+.story b { font-weight: 700; line-height: 1.3; }
+.story span { font-size: .9rem; color: var(--muted); line-height: 1.45; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 12px; background: var(--sheet); }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+th, td { text-align: left; padding: .7rem .9rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+thead th { font: 600 .72rem/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--paper); }
+table.matrix td:not(:first-child), table.matrix th:not(:first-child) { text-align: center; width: 6.5rem; }
+.yes { color: var(--ok); font-weight: 800; }
+.no { color: var(--muted); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* E-mail preview */
+.mail { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+.mail header { padding: .9rem 1.15rem; border-bottom: 1px solid var(--rule); display: grid; gap: .25rem; font-size: .9rem; background: var(--paper); }
+.mail header div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: .5rem; }
+.mail header span:first-child { color: var(--muted); }
+.mail header .subject { font-weight: 700; }
+.mail .body { padding: 1.15rem; display: grid; gap: .75rem; font-size: .97rem; }
+.mail .btnlink { color: var(--accent-ink); font-weight: 700; text-decoration: underline; text-underline-offset: .18em; }
+.mail .small { font-size: .88rem; color: var(--muted); }
+
+/* FAQ */
+.faq { display: grid; gap: .6rem; }
+.faq details { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: .9rem 1.1rem; }
+.faq summary { cursor: pointer; font-weight: 700; line-height: 1.35; }
+.faq details[open] summary { margin-bottom: .6rem; }
+.faq details > div { display: grid; gap: .6rem; }
+
+footer.colophon { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); font-size: .88rem; color: var(--muted); max-width: var(--wide); }
+</style>
+
+<div class="page">
+  <aside class="toc" aria-label="Inhoud">
+    <details open id="toc">
+      <summary><span class="toc-label">Inhoud</span><span class="toc-current" id="toc-current"></span></summary>
+      <ol>
+        <li class="part" data-part="basis">Basis</li>
+        <li data-part="basis"><a href="#plekken"><i>0.1</i>Editor en Cloud</a></li>
+        <li data-part="basis"><a href="#toegang"><i>0.2</i>Zo werkt toegang</a></li>
+        <li data-part="basis"><a href="#inloggen"><i>0.3</i>Inloggen</a></li>
+        <li data-part="basis"><a href="#openen"><i>0.4</i>Beheerscherm openen</a></li>
+        <li class="part" data-part="a">Deel A · Teamleden</li>
+        <li data-part="a"><a href="#a1"><i>A1</i>Het Teams-scherm</a></li>
+        <li data-part="a"><a href="#a2"><i>A2</i>Een team maken</a></li>
+        <li data-part="a"><a href="#a3"><i>A3</i>Iemand uitnodigen</a></li>
+        <li data-part="a"><a href="#a4"><i>A4</i>Leden beheren</a></li>
+        <li data-part="a"><a href="#a5"><i>A5</i>Hernoemen, verwijderen</a></li>
+        <li data-part="a"><a href="#a6"><i>A6</i>Je account</a></li>
+        <li class="part" data-part="b">Deel B · Beheerders</li>
+        <li data-part="b"><a href="#b1"><i>B1</i>Wat je extra ziet</a></li>
+        <li data-part="b"><a href="#b2"><i>B2</i>Gebruiker toevoegen</a></li>
+        <li data-part="b"><a href="#b3"><i>B3</i>Knowledge base maken</a></li>
+        <li data-part="b"><a href="#b4"><i>B4</i>Team koppelen</a></li>
+        <li data-part="b"><a href="#b5"><i>B5</i>Direct in een team</a></li>
+        <li data-part="b"><a href="#b6"><i>B6</i>Rechten en verwijderen</a></li>
+        <li class="part" data-part="c">Deel C · Uitgenodigd</li>
+        <li data-part="c"><a href="#c1"><i>C1</i>Teamuitnodiging</a></li>
+        <li data-part="c"><a href="#c2"><i>C2</i>Accountuitnodiging</a></li>
+        <li class="part" data-part="hulp">Hulp</li>
+        <li data-part="hulp"><a href="#problemen"><i>?</i>Problemen oplossen</a></li>
+      </ol>
+    </details>
+  </aside>
+
+  <main>
+    <header class="masthead">
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 100 100" role="img" aria-label="DEMAND-logo"><defs><linearGradient id="demand-lg" x1="0" x2="1"><stop offset="0" stop-color="#f7c53a"/><stop offset="1" stop-color="#f08a2e"/></linearGradient></defs><g fill="none" stroke-linejoin="round"><path stroke="var(--logo-hex)" stroke-width="3" d="M27 8l16 9v18l-16 9-16-9V17zM60 30l16 9v18l-16 9-16-9V39zM27 56l16 9v18l-16 9-16-9V65z"/><path stroke="url(#demand-lg)" stroke-width="3.2" stroke-linecap="round" d="M27 26h20v22M60 48h32M27 74h20V48"/><circle cx="27" cy="26" r="3.6" fill="var(--paper)" stroke="#f7c53a" stroke-width="3"/><circle cx="60" cy="48" r="3.6" fill="var(--paper)" stroke="#f3a838" stroke-width="3"/><circle cx="27" cy="74" r="3.6" fill="var(--paper)" stroke="#f7c53a" stroke-width="3"/><circle cx="93" cy="48" r="4" fill="var(--paper)" stroke="#e0402a" stroke-width="3"/></g></svg>
+        <p><b>DEMAND</b><span>Kennisbaas · Knowledge Graph Wiki Editor</span></p>
+      </div>
+      <h1>Teams en toegang</h1>
+      <p class="lead">Voor de DEMAND-community: mensen uitnodigen, teams beheren en toegang geven tot knowledge bases, stap voor stap uitgelegd.</p>
+    </header>
+
+    <nav class="roles" aria-label="Begin bij jouw rol">
+      <a class="role" href="#deel-a"><i>Deel A</i><b>Teamlid of eigenaar</b><span>Mensen uitnodigen en je team beheren.</span></a>
+      <a class="role" href="#deel-b"><i>Deel B</i><b>Beheerder</b><span>Gebruikers en knowledge bases aanmaken.</span></a>
+      <a class="role" href="#deel-c"><i>Deel C</i><b>Uitgenodigd</b><span>Je uitnodiging accepteren.</span></a>
+    </nav>
+
+    <!-- ═════════ BASIS ═════════ -->
+    <header class="part-head" id="basis">
+      <p class="eyebrow">Basis</p>
+      <h2>Eerst de basis</h2>
+      <p>Waar je wat doet, hoe toegang werkt en hoe je bij het beheer komt.</p>
+    </header>
+
+    <section class="topic" id="plekken">
+      <h3><span class="code">0.1</span>Editor en Cloud</h3>
+      <p>Kennisbaas heeft twee onderdelen. Deze handleiding gaat over de Wiki Editor.</p>
+      <div class="places">
+        <div class="place"><b>Wiki Editor</b><a class="url" href="https://kennisbaas.demopreview.nl" target="_blank" rel="noopener">kennisbaas.demopreview.nl</a><span>Hier log je in, werk je aan de kennis en beheer je teams en toegang.</span></div>
+        <div class="place"><b>DEMAND Knowledge Cloud</b><a class="url" href="https://kennisbaas.demopreview.nl/cloud.html" target="_blank" rel="noopener">kennisbaas.demopreview.nl/cloud.html</a><span>Alleen bekijken en bladeren. Je kunt hier niets wijzigen.</span></div>
+      </div>
+      <div class="note warn"><b>Let op</b><p>Wat je in de Wiki Editor wijzigt, zie je <strong>nog niet direct</strong> terug in de DEMAND Knowledge Cloud. De Cloud toont voorlopig een vaste momentopname. Een live koppeling staat op de planning.</p></div>
+    </section>
+
+    <section class="topic" id="toegang">
+      <h3><span class="code">0.2</span>Zo werkt toegang</h3>
+      <p>Je geeft iemand nooit rechtstreeks toegang tot een knowledge base. Het loopt altijd via een team.</p>
+      <div class="diagram wide" role="img" aria-label="Schema: een persoon wordt lid van een team; een beheerder koppelt het team aan een knowledge base; daardoor kan de persoon de knowledge base openen.">
+        <svg class="h" viewBox="0 0 760 230" aria-hidden="true">
+          <text class="cap" x="20" y="22">PERSOON</text>
+          <text class="cap" x="290" y="22">TEAM</text>
+          <text class="cap" x="556" y="22">KNOWLEDGE BASE</text>
+          <rect class="box" x="20" y="38" width="190" height="150" rx="14"/>
+          <circle class="dot" cx="54" cy="74" r="16"/><text class="ini" x="54" y="78" text-anchor="middle">SD</text>
+          <text class="label" x="80" y="72">Sanne</text><text class="sub" x="80" y="88">nieuwe collega</text>
+          <circle class="dot" cx="54" cy="116" r="16"/><text class="ini" x="54" y="120" text-anchor="middle">HY</text>
+          <text class="label" x="80" y="114">Hassan</text><text class="sub" x="80" y="130">teameigenaar</text>
+          <circle class="dot" cx="54" cy="158" r="16"/><text class="ini" x="54" y="162" text-anchor="middle">PJ</text>
+          <text class="label" x="80" y="156">Pieter</text><text class="sub" x="80" y="172">teamlid</text>
+          <rect class="box" x="290" y="78" width="190" height="72" rx="14"/>
+          <text class="label" x="312" y="110">DataOps Werkgroep</text>
+          <text class="sub" x="312" y="130">team</text>
+          <rect class="box kb" x="556" y="78" width="198" height="72" rx="14"/>
+          <text class="label inv" x="576" y="110">Datastrategie 2026</text>
+          <text class="sub inv" x="576" y="130">knowledge base</text>
+          <path class="link" d="M212 113 H282"/><path class="head" d="M288 113 l-10 -6 v12 z"/>
+          <path class="link" d="M482 113 H548"/><path class="head" d="M554 113 l-10 -6 v12 z"/>
+          <text class="verb" x="247" y="102" text-anchor="middle">lid van</text>
+          <text class="verb" x="520" y="102" text-anchor="middle">gekoppeld</text>
+          <text class="who" x="385" y="182" text-anchor="middle">Uitnodigen: elk teamlid</text>
+          <text class="who" x="385" y="200" text-anchor="middle">Direct toevoegen: beheerder</text>
+          <text class="who" x="655" y="182" text-anchor="middle">Koppelen: alleen</text>
+          <text class="who" x="655" y="200" text-anchor="middle">een beheerder</text>
+        </svg>
+        <svg class="v" viewBox="0 0 340 436" aria-hidden="true">
+          <text class="cap" x="20" y="18">PERSOON</text>
+          <rect class="box" x="20" y="28" width="300" height="72" rx="14"/>
+          <circle class="dot" cx="70" cy="52" r="15"/><text class="ini" x="70" y="56" text-anchor="middle">SD</text>
+          <text class="sub" x="70" y="88" text-anchor="middle">Sanne</text>
+          <circle class="dot" cx="170" cy="52" r="15"/><text class="ini" x="170" y="56" text-anchor="middle">HY</text>
+          <text class="sub" x="170" y="88" text-anchor="middle">Hassan</text>
+          <circle class="dot" cx="270" cy="52" r="15"/><text class="ini" x="270" y="56" text-anchor="middle">PJ</text>
+          <text class="sub" x="270" y="88" text-anchor="middle">Pieter</text>
+          <path class="link" d="M170 106 V162"/><path class="head" d="M170 168 l-6 -10 h12 z"/>
+          <text class="verb" x="186" y="126">lid van</text>
+          <text class="who" x="186" y="143">Uitnodigen: elk teamlid</text>
+          <text class="who" x="186" y="159">Direct: beheerder</text>
+          <text class="cap" x="20" y="192">TEAM</text>
+          <rect class="box" x="20" y="200" width="300" height="60" rx="14"/>
+          <text class="label" x="40" y="227">DataOps Werkgroep</text>
+          <text class="sub" x="40" y="246">team</text>
+          <path class="link" d="M170 266 V322"/><path class="head" d="M170 328 l-6 -10 h12 z"/>
+          <text class="verb" x="186" y="286">gekoppeld</text>
+          <text class="who" x="186" y="303">Koppelen: alleen</text>
+          <text class="who" x="186" y="319">een beheerder</text>
+          <text class="cap" x="20" y="352">KNOWLEDGE BASE</text>
+          <rect class="box kb" x="20" y="360" width="300" height="60" rx="14"/>
+          <text class="label inv" x="40" y="387">Datastrategie 2026</text>
+          <text class="sub inv" x="40" y="406">knowledge base</text>
+        </svg>
+      </div>
+      <p>Iedereen in een team kan alle knowledge bases openen die aan dat team gekoppeld zijn. Haal je iemand uit het team, dan vervalt die toegang.</p>
+
+      <h4>De hele route in vier stappen</h4>
+      <div class="story wide">
+        <a href="#a2"><i>1 · A2</i><b>Team maken</b><span>Hassan maakt het team “DataOps Werkgroep” en wordt eigenaar.</span></a>
+        <a href="#a3"><i>2 · A3</i><b>Uitnodigen</b><span>Hassan nodigt Sanne uit via e-mail.</span></a>
+        <a href="#b4"><i>3 · B4</i><b>Koppelen</b><span>Beheerder Nadia koppelt het team aan de DEMAND-knowledge base “Datastrategie 2026”.</span></a>
+        <a href="#c1"><i>4 · C1</i><b>Accepteren</b><span>Sanne kiest een wachtwoord en kan direct aan de slag.</span></a>
+      </div>
+
+      <h4>Wie mag wat?</h4>
+      <div class="table-wrap">
+        <table class="matrix">
+          <thead><tr><th scope="col">Actie</th><th scope="col">Teamlid</th><th scope="col">Eigenaar</th><th scope="col">Beheerder</th></tr></thead>
+          <tbody>
+            <tr><td>Een nieuw team maken</td><td class="yes">✓<span class="vh">ja</span></td><td class="yes">✓<span class="vh">ja</span></td><td class="yes">✓<span class="vh">ja</span></td></tr>
+            <tr><td>Iemand per e-mail uitnodigen</td><td class="yes">✓<span class="vh">ja</span></td><td class="yes">✓<span class="vh">ja</span></td><td class="yes">✓<span class="vh">ja</span></td></tr>
+            <tr><td>Je eigen uitnodiging intrekken</td><td class="yes">✓<span class="vh">ja</span></td><td class="yes">✓<span class="vh">ja</span></td><td class="yes">✓<span class="vh">ja</span></td></tr>
+            <tr><td>Uitnodigingen van anderen intrekken</td><td class="no">—<span class="vh">nee</span></td><td class="yes">✓<span class="vh">ja</span></td><td class="yes">✓<span class="vh">ja</span></td></tr>
+            <tr><td>Leden verwijderen of eigenaar maken</td><td class="no">—<span class="vh">nee</span></td><td class="yes">✓<span class="vh">ja</span></td><td class="yes">✓<span class="vh">ja</span></td></tr>
+            <tr><td>Team hernoemen of verwijderen</td><td class="no">—<span class="vh">nee</span></td><td class="yes">✓<span class="vh">ja</span></td><td class="yes">✓<span class="vh">ja</span></td></tr>
+            <tr><td>Bestaande gebruiker direct in een team zetten</td><td class="no">—<span class="vh">nee</span></td><td class="no">—<span class="vh">nee</span></td><td class="yes">✓<span class="vh">ja</span></td></tr>
+            <tr><td>Gebruikers aanmaken, beheerder maken of verwijderen</td><td class="no">—<span class="vh">nee</span></td><td class="no">—<span class="vh">nee</span></td><td class="yes">✓<span class="vh">ja</span></td></tr>
+            <tr><td>Knowledge bases maken, hernoemen of verwijderen</td><td class="no">—<span class="vh">nee</span></td><td class="no">—<span class="vh">nee</span></td><td class="yes">✓<span class="vh">ja</span></td></tr>
+            <tr><td>Een team aan een knowledge base koppelen</td><td class="no">—<span class="vh">nee</span></td><td class="no">—<span class="vh">nee</span></td><td class="yes">✓<span class="vh">ja</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="topic" id="inloggen">
+      <h3><span class="code">0.3</span>Inloggen</h3>
+      <ol class="steps">
+        <li><div><p>Ga naar <a class="url" href="https://kennisbaas.demopreview.nl" target="_blank" rel="noopener">kennisbaas.demopreview.nl</a>.</p></div></li>
+        <li><div><p>Vul je e-mailadres en wachtwoord in en klik op <span class="ui">Sign in</span>.</p>
+          <figure class="shot s"><div class="frame"><img src="img/login.png" width="550" height="500" alt="Het inlogscherm met de velden Email en Password en de knop Sign in." loading="lazy"></div></figure>
+        </div></li>
+      </ol>
+      <div class="note tip"><b>Goed om te weten</b>
+        <ul>
+          <li>De knoppen zijn Engelstalig. In deze handleiding staan ze zoals op je scherm, bijvoorbeeld <span class="ui">New team</span>. Rode knoppen, zoals <span class="ui danger">Delete</span>, verwijderen iets.</li>
+          <li>Zelf een account aanmaken kan niet. Je krijgt er een via een uitnodiging (<a href="#deel-c">deel C</a>).</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="topic" id="openen">
+      <h3><span class="code">0.4</span>Het beheerscherm openen</h3>
+      <p>Teams, uitnodigingen en je account beheer je in een paneel dat van rechts in beeld schuift. Er zijn twee ingangen.</p>
+      <h4>Vanaf het keuzescherm</h4>
+      <p>Na het inloggen zie je meestal <b>Choose a knowledgebase</b>. Klik rechtsboven op <span class="ui ghost">Teams</span> <span class="n">1</span>.</p>
+      <figure class="shot wide"><div class="frame"><img src="img/chooser-member.png" width="960" height="343" alt="Het keuzescherm Choose a knowledgebase met de DEMAND-knowledge bases per team en rechtsboven de knop Teams, gemarkeerd met 1." loading="lazy"></div>
+        <figcaption>Kun je maar bij één knowledge base? Dan sla je dit scherm over en ga je er meteen heen.</figcaption></figure>
+      <h4>Vanuit een knowledge base</h4>
+      <p>Klik rechtsboven op het rondje met je initialen <span class="n">1</span> en kies <span class="ui ghost">Teams</span> <span class="n">2</span> of <span class="ui ghost">Account settings</span> <span class="n">3</span>.</p>
+      <figure class="shot m"><div class="frame"><img src="img/kb-menu-member.png" width="413" height="218" alt="Rechtsboven in een knowledge base: het blok met knowledge base, team en initialen, met daaronder het menu Teams, Account settings en Log out." loading="lazy"></div></figure>
+      <p>Bovenin het paneel wissel je met tabbladen tussen onderdelen. Sluiten doe je met het kruisje rechtsboven of de Esc-toets.</p>
+    </section>
+
+    <!-- ═════════ DEEL A ═════════ -->
+    <header class="part-head" id="deel-a">
+      <p class="eyebrow">Deel A · Teamlid of eigenaar</p>
+      <h2>Mensen uitnodigen en je team beheren</h2>
+      <p>Iedereen met een account kan een team maken en mensen uitnodigen. Eigenaren beheren daarnaast de leden.</p>
+    </header>
+
+    <section class="topic" id="a1">
+      <h3><span class="code">A1</span>Het Teams-scherm</h3>
+      <p>Links staan je teams, rechts de details van het team dat je aanklikt.</p>
+      <figure class="shot wide"><div class="frame"><img src="img/teams-overview.png" width="1088" height="791" alt="Het Teams-scherm met het team External Reviewers en vier gemarkeerde onderdelen: de lijst Your teams, de knop New team, de ledenlijst en het veld Invite by email." loading="lazy"></div></figure>
+      <ol class="legend">
+        <li data-n="1"><span><b>Your teams</b>: de teams waar je in zit. Klik op een team om het te openen.</span></li>
+        <li data-n="2"><span><span class="ui">New team</span>: een nieuw team maken.</span></li>
+        <li data-n="3"><span><b>Members</b>: wie er in het team zit. <span class="badge owner">Owner</span> is eigenaar, <span class="badge member">Member</span> is gewoon lid. Jijzelf staat er als <b>You</b>.</span></li>
+        <li data-n="4"><span><b>Invite by email</b>: iemand uitnodigen. Daaronder staan de openstaande uitnodigingen.</span></li>
+      </ol>
+    </section>
+
+    <section class="topic" id="a2">
+      <h3><span class="code">A2</span>Een team maken</h3>
+      <ol class="steps">
+        <li><div><p>Klik rechtsboven op <span class="ui">New team</span>.</p></div></li>
+        <li><div><p>Typ een duidelijke naam <span class="n">1</span>, bijvoorbeeld van je werkgroep of project, en klik op <span class="ui">Create team</span> <span class="n">2</span>.</p>
+          <figure class="shot m"><div class="frame"><img src="img/new-team-dialog.png" width="560" height="244" alt="Het venster Create a team met de naam DataOps Werkgroep en de knop Create team." loading="lazy"></div></figure>
+        </div></li>
+        <li><div><p>Het team staat in je lijst <span class="n">1</span> en jij bent automatisch eigenaar <span class="n">2</span>.</p>
+          <figure class="shot wide"><div class="frame"><img src="img/new-team-created.png" width="1088" height="729" alt="Het nieuwe team DataOps Werkgroep is geselecteerd; in de ledenlijst staat You met het label Owner." loading="lazy"></div></figure>
+        </div></li>
+      </ol>
+      <div class="note warn"><b>Let op</b><p>Een nieuw team heeft nog geen toegang tot een knowledge base. Vraag een beheerder om het team te koppelen (<a href="#b4">B4</a>).</p></div>
+    </section>
+
+    <section class="topic" id="a3">
+      <h3><span class="code">A3</span>Iemand uitnodigen</h3>
+      <p>Dit kan elk teamlid, ook als je geen eigenaar bent. De ander hoeft nog geen account te hebben.</p>
+      <ol class="steps">
+        <li><div><p>Klik links op het team.</p></div></li>
+        <li><div><p>Typ het e-mailadres bij <b>Invite by email</b> <span class="n">1</span> en klik op <span class="ui">Invite</span> <span class="n">2</span>.</p>
+          <figure class="shot wide"><div class="frame"><img src="img/invite-fill.png" width="792" height="218" alt="Het blok Invitations met het e-mailadres sanne.devries@example.com ingevuld en de knop Invite." loading="lazy"></div></figure>
+        </div></li>
+        <li><div><p>De uitnodiging staat in de lijst als <span class="badge pending">Pending</span> <span class="n">1</span>: verstuurd, nog niet geaccepteerd. Met <span class="ui ghost">Revoke</span> <span class="n">2</span> trek je hem in.</p>
+          <figure class="shot wide"><div class="frame"><img src="img/invite-pending.png" width="792" height="248" alt="De uitnodiging voor sanne.devries@example.com met het label Pending en de knop Revoke." loading="lazy"></div></figure>
+        </div></li>
+      </ol>
+      <h4>Dit krijgt de ander</h4>
+      <p>Kennisbaas stuurt meteen deze e-mail. Zodra de ander accepteert, staat die bij <b>Members</b>.</p>
+      <div class="mail" aria-label="Voorbeeld van de uitnodigingsmail voor een team">
+        <header>
+          <div><span>Van</span><span>Kennisbaas</span></div>
+          <div><span>Onderwerp</span><span class="subject">Hassan Yildiz invited you to the DataOps Werkgroep team on Kennisbaas</span></div>
+        </header>
+        <div class="body">
+          <p>Hi,</p>
+          <p>Hassan Yildiz invited you to join the <strong>DataOps Werkgroep</strong> team on Kennisbaas. Accept the invitation to start collaborating:</p>
+          <p><span class="btnlink">Accept invitation</span></p>
+          <p>If you don’t want to join this team, you can decline the invitation here:</p>
+          <p><span class="btnlink">Decline invitation</span></p>
+          <p class="small">If you don’t have an account yet, you’ll set a password when you accept. This link is personal to you and expires after a while.</p>
+        </div>
+      </div>
+      <div class="note tip"><b>Goed om te weten</b><p>De link is <strong>7 dagen</strong> geldig. Verlopen? Trek de uitnodiging in en nodig opnieuw uit. Je eigen uitnodigingen kun je altijd intrekken; eigenaren kunnen alle uitnodigingen van hun team intrekken.</p></div>
+    </section>
+
+    <section class="topic" id="a4">
+      <h3><span class="code">A4</span>Leden beheren <span class="badge owner">Owner</span></h3>
+      <p>Als eigenaar zie je naast elk lid extra knoppen.</p>
+      <figure class="shot wide"><div class="frame"><img src="img/member-actions.png" width="792" height="222" alt="De ledenlijst van External Reviewers met bij Ingrid Smit de knoppen Make owner en Remove gemarkeerd." loading="lazy"></div></figure>
+      <ol class="legend">
+        <li data-n="1"><span><span class="ui ghost">Make owner</span> maakt iemand mede-eigenaar; een team mag meerdere eigenaren hebben. Bij een eigenaar staat <span class="ui ghost">Make member</span>: die maakt diegene weer gewoon lid.</span></li>
+        <li data-n="2"><span><span class="ui danger">Remove</span> haalt iemand uit het team. Je bevestigt dat eerst.</span></li>
+      </ol>
+      <figure class="shot m"><div class="frame"><img src="img/remove-member-dialog.png" width="560" height="224" alt="Het bevestigingsvenster Remove member: Remove Ingrid Smit from External Reviewers? They lose access to this team's knowledgebases. You can add them again later." loading="lazy"></div></figure>
+      <div class="note warn"><b>Let op</b><p>Ben je de laatste eigenaar? Maak dan eerst iemand anders eigenaar voordat je jezelf <span class="ui ghost">Make member</span> maakt. Jezelf uit een team verwijderen kan niet; vraag dat aan een andere eigenaar of een beheerder.</p></div>
+    </section>
+
+    <section class="topic" id="a5">
+      <h3><span class="code">A5</span>Hernoemen of verwijderen <span class="badge owner">Owner</span></h3>
+      <figure class="shot wide"><div class="frame"><img src="img/team-rename-delete.png" width="792" height="198" alt="Het kopblok van een team met het veld Team name, de knop Rename en de rode knop Delete team." loading="lazy"></div></figure>
+      <ol class="legend">
+        <li data-n="1"><span><b>Hernoemen:</b> pas de naam aan bij <b>Team name</b> en klik op <span class="ui ghost">Rename</span>.</span></li>
+        <li data-n="2"><span><b>Verwijderen:</b> klik op <span class="ui danger">Delete team</span> en bevestig.</span></li>
+      </ol>
+      <div class="note danger"><b>Niet terug te draaien</b><p>Verwijder je een team, dan verdwijnen alle lidmaatschappen, openstaande uitnodigingen en koppelingen met knowledge bases. De leden verliezen die toegang. De knowledge bases zelf blijven bestaan.</p></div>
+    </section>
+
+    <section class="topic" id="a6">
+      <h3><span class="code">A6</span>Je account</h3>
+      <div class="pair">
+        <figure class="shot"><div class="frame"><img src="img/account.png" width="640" height="655" alt="Het tabblad Account met Profile, de lijst Teams en het formulier Change password." loading="lazy"></div></figure>
+        <ul>
+          <li><b>Profile</b>: je naam, e-mailadres en rol (Member of Administrator).</li>
+          <li><b>Teams</b>: de teams waar je lid van bent.</li>
+          <li><b>Change password</b>: vul je huidige wachtwoord in en twee keer het nieuwe. Klik op <span class="ui">Change password</span>. Minimaal 8 tekens.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═════════ DEEL B ═════════ -->
+    <header class="part-head" id="deel-b">
+      <p class="eyebrow">Deel B · Beheerder</p>
+      <h2>Gebruikers en knowledge bases beheren</h2>
+      <p>Beheerders maken accounts en knowledge bases aan en bepalen welk team waar bij kan. In elk team hebben ze dezelfde rechten als een eigenaar.</p>
+    </header>
+
+    <section class="topic" id="b1">
+      <h3><span class="code">B1</span>Wat je extra ziet</h3>
+      <figure class="shot wide"><div class="frame"><img src="img/chooser-admin.png" width="960" height="470" alt="Het keuzescherm voor beheerders met de knoppen Teams, Knowledge bases en Admin, en onderaan + Create a new knowledgebase." loading="lazy"></div></figure>
+      <ol class="legend">
+        <li data-n="1"><span><span class="ui ghost">Teams</span>: alle teams, niet alleen die van jezelf.</span></li>
+        <li data-n="2"><span><span class="ui ghost">Knowledge bases</span>: knowledge bases maken en teams koppelen.</span></li>
+        <li data-n="3"><span><span class="ui ghost">Admin</span>: gebruikers beheren. In het paneel heet dit tabblad <b>Users</b>.</span></li>
+        <li data-n="4"><span><span class="ui ghost">+ Create a new knowledgebase</span>: een snelle manier om een knowledge base te maken.</span></li>
+      </ol>
+      <p>Binnen een knowledge base staan <b>Knowledge bases</b> en <b>Users</b> ook in het menu onder je initialen.</p>
+    </section>
+
+    <section class="topic" id="b2">
+      <h3><span class="code">B2</span>Een gebruiker toevoegen</h3>
+      <p>Er zijn drie manieren. Kies wat past:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Manier</th><th scope="col">Wat het doet</th><th scope="col">Wanneer</th></tr></thead>
+          <tbody>
+            <tr><td><span class="ui">Invite</span> in Teams<br><a href="#a3">A3</a></td><td>Maakt een account én zet de persoon in het team. De persoon kiest zelf een wachtwoord.</td><td>Meestal de beste keuze.</td></tr>
+            <tr><td><span class="ui">Add user</span> in Users<br>hieronder</td><td>Maakt alleen een account, nog zonder team.</td><td>Als je het team later kiest, of als iemand beheerder wordt.</td></tr>
+            <tr><td><b>Select an existing user…</b> in Teams<br><a href="#b5">B5</a></td><td>Zet een bestaand account direct in een team, zonder e-mail.</td><td>De persoon heeft al een account.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Het tabblad Users</h4>
+      <figure class="shot wide"><div class="frame"><img src="img/users-list.png" width="832" height="640" alt="Het tabblad Users met de knop Add user, het zoekveld en een tabel met gebruikers en per rij de knoppen Make admin, Resend invite en Delete." loading="lazy"></div></figure>
+      <ol class="legend">
+        <li data-n="1"><span><span class="ui">Add user</span>: een gebruiker toevoegen.</span></li>
+        <li data-n="2"><span><b>Zoekveld</b>: zoeken op naam of e-mailadres.</span></li>
+        <li data-n="3"><span>Per persoon: <span class="ui ghost">Make admin</span> of <span class="ui ghost">Revoke admin</span>, <span class="ui ghost">Resend invite</span> en <span class="ui danger">Delete</span> (<a href="#b6">B6</a>).</span></li>
+      </ol>
+
+      <h4>Uitnodigen per e-mail (aanbevolen)</h4>
+      <ol class="steps">
+        <li><div><p>Klik op <span class="ui">Add user</span>.</p></div></li>
+        <li><div><p>Vul het e-mailadres <span class="n">1</span> en de naam <span class="n">2</span> in. Vink <b>Grant admin rights</b> <span class="n">3</span> alleen aan voor een nieuwe beheerder. Klik op <span class="ui">Send invitation</span> <span class="n">4</span>.</p>
+          <figure class="shot m"><div class="frame"><img src="img/add-user-invite.png" width="560" height="392" alt="Het venster Add a user met Email pieter.jansen@example.com, Name Pieter Jansen, het vinkje Grant admin rights en de knop Send invitation." loading="lazy"></div></figure>
+        </div></li>
+        <li><div><p>De persoon krijgt deze e-mail en kiest via <b>Activate my account</b> zelf een wachtwoord (<a href="#c2">C2</a>).</p>
+          <div class="mail" aria-label="Voorbeeld van de accountuitnodiging">
+            <header>
+              <div><span>Van</span><span>Kennisbaas</span></div>
+              <div><span>Onderwerp</span><span class="subject">Nadia Sistema invited you to Kennisbaas</span></div>
+            </header>
+            <div class="body">
+              <p>Welcome!</p>
+              <p>Nadia Sistema has invited you to join Kennisbaas. To get started, set a password and activate your account:</p>
+              <p><span class="btnlink">Activate my account</span></p>
+              <p class="small">This invitation link is personal to you and expires in a few days, so finish setting up before then.</p>
+            </div>
+          </div>
+        </div></li>
+      </ol>
+
+      <h4>Met een tijdelijk wachtwoord</h4>
+      <p>Voor als iemand de e-mail niet kan ontvangen. Vink <b>Set a temporary password instead of sending an invite</b> aan <span class="n">1</span>, vul een wachtwoord in bij <b>Initial password</b> <span class="n">2</span> en klik op <span class="ui">Create user</span>.</p>
+      <figure class="shot m"><div class="frame"><img src="img/add-user-password.png" width="560" height="468" alt="Het venster Add a user met het vinkje Set a temporary password aangevinkt en het veld Initial password ingevuld." loading="lazy"></div></figure>
+      <div class="note warn"><b>Let op</b><p>Geef het wachtwoord persoonlijk of via een ander kanaal door, niet samen met het e-mailadres. Vraag de persoon het meteen te wijzigen (<a href="#a6">A6</a>).</p></div>
+
+      <h4>Controleren</h4>
+      <p>Zoek de persoon op <span class="n">1</span>. Is de e-mail niet aangekomen? Klik op <span class="ui ghost">Resend invite</span> <span class="n">2</span>.</p>
+      <figure class="shot wide"><div class="frame"><img src="img/user-added.png" width="832" height="412" alt="Het tabblad Users gefilterd op pieter, met de rij van Pieter Jansen en de knop Resend invite gemarkeerd." loading="lazy"></div></figure>
+      <div class="note warn"><b>Nog geen toegang</b><p>Een nieuwe gebruiker zit nog in geen enkel team. Zet de persoon in een team (<a href="#b5">B5</a>).</p></div>
+    </section>
+
+    <section class="topic" id="b3">
+      <h3><span class="code">B3</span>Een knowledge base maken</h3>
+      <p>Open het tabblad <b>Knowledge bases</b>.</p>
+      <figure class="shot wide"><div class="frame"><img src="img/kb-list.png" width="832" height="445" alt="Het tabblad Knowledge bases met de knop New knowledgebase en per knowledge base de knoppen Teams, Rename en Delete." loading="lazy"></div></figure>
+      <ol class="legend">
+        <li data-n="1"><span><span class="ui">New knowledgebase</span>: een nieuwe knowledge base maken.</span></li>
+        <li data-n="2"><span><span class="ui ghost">Teams</span>: bepalen welke teams erbij kunnen (<a href="#b4">B4</a>).</span></li>
+        <li data-n="3"><span><span class="ui ghost">Rename</span>: de naam wijzigen.</span></li>
+        <li data-n="4"><span><span class="ui danger">Delete</span>: verwijderen, met alle inhoud (<a href="#b6">B6</a>).</span></li>
+      </ol>
+      <ol class="steps">
+        <li><div><p>Klik op <span class="ui">New knowledgebase</span>.</p></div></li>
+        <li><div><p>Typ een naam <span class="n">1</span> en kies als schema <b>DEMAND</b> <span class="n">2</span>. Het schema bepaalt welke soorten kennis en relaties erin passen; je kunt het achteraf niet wijzigen. Klik op <span class="ui">Create</span> <span class="n">3</span>.</p>
+          <figure class="shot m"><div class="frame"><img src="img/kb-create-dialog.png" width="560" height="272" alt="Het venster New knowledgebase met de naam Datastrategie 2026, schema DEMAND en de knop Create." loading="lazy"></div></figure>
+        </div></li>
+        <li><div><p>Na een paar seconden staat de knowledge base onderaan de lijst <span class="n">1</span>.</p>
+          <figure class="shot wide"><div class="frame"><img src="img/kb-created.png" width="832" height="510" alt="De lijst met knowledge bases met onderaan Datastrategie 2026 gemarkeerd." loading="lazy"></div></figure>
+        </div></li>
+      </ol>
+      <div class="note warn"><b>Nog niemand heeft toegang</b><p>Een nieuwe knowledge base is alleen zichtbaar voor beheerders. Koppel een team (<a href="#b4">B4</a>).</p></div>
+    </section>
+
+    <section class="topic" id="b4">
+      <h3><span class="code">B4</span>Een team koppelen</h3>
+      <p>Met deze stap krijgen mensen echt toegang.</p>
+      <ol class="steps">
+        <li><div><p>Klik in het tabblad <b>Knowledge bases</b> op <span class="ui ghost">Teams</span> bij de knowledge base.</p></div></li>
+        <li><div><p>Bovenin staan de domeinen van DEMAND, daaronder alle teams. Klik op <span class="ui">Assign</span> <span class="n">1</span> bij het team dat toegang moet krijgen.</p>
+          <figure class="shot m"><div class="frame"><img src="img/kb-teams-assign.png" width="560" height="742" alt="Het venster Teams for Datastrategie 2026 met bovenaan de DEMAND-domeinen en onderaan bij DataOps Werkgroep de knop Assign gemarkeerd." loading="lazy"></div></figure>
+        </div></li>
+        <li><div><p>De knop wordt <span class="ui danger">Unassign</span> en bij het team verschijnen de domeinen <span class="n">1</span>: het team is gekoppeld. Klik op <span class="ui ghost">Done</span>.</p>
+          <figure class="shot m"><div class="frame"><img src="img/kb-teams-assigned.png" width="560" height="744" alt="Hetzelfde venster; DataOps Werkgroep heeft nu de rode knop Unassign en een rij domeinen, allemaal aan." loading="lazy"></div></figure>
+        </div></li>
+      </ol>
+      <p>Alle leden van het team zien de knowledge base nu in hun lijst. Met <span class="ui danger">Unassign</span> neem je de toegang weer weg.</p>
+
+      <h4>Domeinen per team</h4>
+      <p>In een DEMAND-knowledge base kies je per team welke <b>domeinen</b> beschikbaar zijn, zoals Data Governance, Data Quality of DataOps. In het scherm heten ze <em>subsets</em>.</p>
+      <div class="pair">
+        <figure class="shot"><div class="frame"><img src="img/kb-subsets.png" width="560" height="744" alt="Het venster Teams for Demand Research met bovenaan de lijst domeinen en bij het team Data Governance donkere (aan) en lichte (uit) domein-knoppen." loading="lazy"></div></figure>
+        <ol class="legend">
+          <li data-n="1"><span><b>De domeinen</b> van deze knowledge base. Voeg er een toe met het invoerveld en <span class="ui">Add</span>, of haal er een weg met het kruisje.</span></li>
+          <li data-n="2"><span><b>Per team</b> kies je welke domeinen beschikbaar zijn. Donker is aan, licht is uit. Klik om te wisselen.</span></li>
+        </ol>
+      </div>
+      <div class="note tip"><b>Tip</b><p>Een team dat je net koppelt, krijgt eerst alle domeinen. Zet daarna uit wat het team niet nodig heeft.</p></div>
+    </section>
+
+    <section class="topic" id="b5">
+      <h3><span class="code">B5</span>Direct in een team zetten</h3>
+      <p>Als beheerder zet je iemand met een account meteen in een team. Er gaat geen e-mail uit en de persoon hoeft niets te doen.</p>
+      <ol class="steps">
+        <li><div><p>Open het tabblad <b>Teams</b> en klik op het team.</p></div></li>
+        <li><div><p>Kies de persoon bij <b>Select an existing user…</b> <span class="n">1</span> en klik op <span class="ui ghost">Add</span> <span class="n">2</span>.</p>
+          <figure class="shot wide"><div class="frame"><img src="img/admin-add-existing.png" width="792" height="294" alt="Het blok Members van DataOps Werkgroep met in het keuzemenu Pieter Jansen geselecteerd en de knop Add." loading="lazy"></div></figure>
+        </div></li>
+        <li><div><p>De persoon staat direct in de ledenlijst <span class="n">1</span>.</p>
+          <figure class="shot wide"><div class="frame"><img src="img/admin-added.png" width="792" height="356" alt="De ledenlijst met nu ook Pieter Jansen als Member." loading="lazy"></div></figure>
+        </div></li>
+      </ol>
+    </section>
+
+    <section class="topic" id="b6">
+      <h3><span class="code">B6</span>Rechten en verwijderen</h3>
+      <ul>
+        <li><span class="ui ghost">Make admin</span> maakt iemand beheerder; <span class="ui ghost">Revoke admin</span> neemt dat terug. Beheerders hebben in de lijst een groen label <span class="badge owner">Admin</span>.</li>
+        <li><span class="ui danger">Delete</span> verwijdert een account. Je bevestigt dat eerst.</li>
+      </ul>
+      <figure class="shot m"><div class="frame"><img src="img/delete-user-dialog.png" width="560" height="224" alt="Het bevestigingsvenster Delete user: Delete pieter.jansen@example.com? This permanently removes the account and they can no longer sign in." loading="lazy"></div></figure>
+      <div class="note danger"><b>Niet terug te draaien</b>
+        <ul>
+          <li>Een verwijderd account komt niet terug. De persoon kan niet meer inloggen en moet opnieuw worden uitgenodigd.</li>
+          <li>Verwijder je een knowledge base, dan wordt ook alle inhoud gewist.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═════════ DEEL C ═════════ -->
+    <header class="part-head" id="deel-c">
+      <p class="eyebrow">Deel C · Uitgenodigd</p>
+      <h2>Een uitnodiging accepteren</h2>
+      <p>Stuur dit deel door aan wie je uitnodigt. Aan het onderwerp van de e-mail zie je welke uitnodiging het is.</p>
+    </header>
+
+    <section class="topic" id="c1">
+      <h3><span class="code">C1</span>Uitnodiging voor een team</h3>
+      <p>Onderwerp: <em>“… invited you to the … team on Kennisbaas”</em>.</p>
+      <ol class="steps">
+        <li><div><p>Klik in de e-mail op <b>Accept invitation</b>. Je ziet het team, je e-mailadres en wie je uitnodigde <span class="n">1</span>.</p>
+          <figure class="shot s"><div class="frame"><img src="img/accept-invitation.png" width="512" height="488" alt="De pagina Join the team voor DataOps Werkgroep, invited as sanne.devries@example.com, invited by Hassan Yildiz, met de velden Password en Confirm password en de knop Accept invitation." loading="lazy"></div></figure>
+        </div></li>
+        <li><div>
+          <p><b>Nieuw?</b> Kies een wachtwoord van minimaal 8 tekens en vul het twee keer in.</p>
+          <p><b>Al een account?</b> Vul bij <b>Account password</b> je huidige wachtwoord in.</p>
+        </div></li>
+        <li><div><p>Klik op <span class="ui">Accept invitation</span>. Je bent ingelogd. Kun je maar bij één knowledge base, dan ga je er meteen heen; rechtsboven zie je waar je bent.</p>
+          <figure class="shot s"><div class="frame"><img src="img/new-member-lands.png" width="370" height="131" alt="Rechtsboven: Knowledge base Datastrategie 2026, Team DataOps Werkgroep." loading="lazy"></div></figure>
+        </div></li>
+      </ol>
+      <p>Niet meedoen? Klik in de e-mail op <b>Decline invitation</b> en bevestig.</p>
+    </section>
+
+    <section class="topic" id="c2">
+      <h3><span class="code">C2</span>Uitnodiging voor een account</h3>
+      <p>Onderwerp: <em>“… invited you to Kennisbaas”</em>. Deze krijg je als een beheerder een account voor je aanmaakt.</p>
+      <ol class="steps">
+        <li><div><p>Klik in de e-mail op <b>Activate my account</b>.</p></div></li>
+        <li><div><p>Kies een wachtwoord van minimaal 8 tekens, vul het twee keer in en klik op <span class="ui">Activate account</span>.</p>
+          <figure class="shot s"><div class="frame"><img src="img/activate-account.png" width="512" height="402" alt="De pagina Activate your account met de velden New password en Confirm password en de knop Activate account." loading="lazy"></div></figure>
+        </div></li>
+        <li><div><p>Log in op <a class="url" href="https://kennisbaas.demopreview.nl" target="_blank" rel="noopener">kennisbaas.demopreview.nl</a>.</p></div></li>
+      </ol>
+    </section>
+
+    <!-- ═════════ HULP ═════════ -->
+    <header class="part-head" id="problemen">
+      <p class="eyebrow">Hulp</p>
+      <h2>Problemen oplossen</h2>
+    </header>
+    <section class="topic">
+      <div class="faq">
+        <details><summary>De uitnodiging komt niet aan</summary><div>
+          <p>Kijk in de map <b>Spam</b> of <b>Ongewenste e-mail</b>; de afzender heet “Kennisbaas”. Controleer ook het e-mailadres. Bij een typefout: <span class="ui ghost">Revoke</span> en opnieuw uitnodigen. Beheerders kunnen <span class="ui ghost">Resend invite</span> gebruiken.</p>
+        </div></details>
+        <details><summary>De link in de e-mail werkt niet meer</summary><div>
+          <p>Uitnodigingslinks zijn 7 dagen geldig en werken maar één keer. Vraag om een nieuwe uitnodiging.</p>
+        </div></details>
+        <details><summary>Ik zie “You don’t have access to any knowledgebases yet”</summary><div>
+          <p>Je zit nog in geen team, of je team is nog niet aan een knowledge base gekoppeld. Vraag een beheerder om je in een team te zetten (<a href="#b5">B5</a>) of je team te koppelen (<a href="#b4">B4</a>).</p>
+        </div></details>
+        <details><summary>Mijn wijziging staat niet in de Knowledge Cloud</summary><div>
+          <p>Dat klopt. De Cloud laat nog een vaste momentopname zien; wijzigingen uit de Wiki Editor komen er later in. Zie <a href="#plekken">0.1</a>.</p>
+        </div></details>
+        <details><summary>Ik zie de knoppen Remove, Rename of Delete team niet</summary><div>
+          <p>Die zijn alleen voor eigenaren van het team. Vraag een eigenaar om je <span class="ui ghost">Make owner</span> te geven.</p>
+        </div></details>
+        <details><summary>Ik zie de tabbladen Knowledge bases en Users niet</summary><div>
+          <p>Die zijn alleen voor beheerders. Vraag een beheerder om je <span class="ui ghost">Make admin</span> te geven.</p>
+        </div></details>
+        <details><summary>Ik ben mijn wachtwoord vergeten</summary><div>
+          <p>Klik op het inlogscherm op <b>Forgot your password?</b>, vul je e-mailadres in en klik op <span class="ui">Send reset link</span>. Je krijgt een e-mail met een link om een nieuw wachtwoord te kiezen.</p>
+          <figure class="shot s"><div class="frame"><img src="img/forgot-password.png" width="550" height="500" alt="Het scherm Reset your password met het veld Email en de knop Send reset link." loading="lazy"></div></figure>
+        </div></details>
+      </div>
+    </section>
+
+    <footer class="colophon">
+      <p>Bijgewerkt op 8 oktober 2026. De schermafbeeldingen zijn gemaakt met voorbeeldgegevens; namen en e-mailadressen zijn verzonnen. Na een update kunnen schermen er iets anders uitzien.</p>
+    </footer>
+  </main>
+</div>
+
+<script>
+  // Contents that follow the reader: the section that has passed the top third
+  // of the screen is marked in the list, and named in the bar on phones.
+  (function () {
+    var toc = document.getElementById('toc');
+    var current = document.getElementById('toc-current');
+    if (!toc) return;
+    var rail = toc.parentNode;
+    var links = Array.prototype.slice.call(toc.querySelectorAll('a[href^="#"]'));
+    var targets = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+    var parts = Array.prototype.slice.call(toc.querySelectorAll('li.part'));
+    var wide = window.matchMedia('(min-width: 70rem)');
+    var active = -2;
+
+    function label(a) {
+      var code = a.querySelector('i');
+      var name = a.textContent.replace(code ? code.textContent : '', '').trim();
+      return (code ? code.textContent + '  ' : '') + name;
+    }
+
+    function setActive(i) {
+      if (i === active) return;
+      active = i;
+      links.forEach(function (a, j) {
+        a.classList.toggle('is-active', j === i);
+        if (j === i) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+      });
+      var part = i >= 0 ? links[i].parentNode.getAttribute('data-part') : null;
+      parts.forEach(function (p) { p.classList.toggle('is-current', p.getAttribute('data-part') === part); });
+      if (current) current.textContent = i >= 0 ? label(links[i]) : '';
+      // Keep the marked line in view when the rail itself has to scroll.
+      if (i >= 0 && wide.matches && rail.scrollHeight > rail.clientHeight) {
+        var link = links[i];
+        var top = link.offsetTop - rail.offsetTop;
+        if (top < rail.scrollTop + 40 || top > rail.scrollTop + rail.clientHeight - 60) {
+          rail.scrollTop = Math.max(0, top - rail.clientHeight / 2);
+        }
+      }
+    }
+
+    function update() {
+      var line = window.innerHeight * 0.3;
+      var idx = -1;
+      for (var i = 0; i < targets.length; i++) {
+        if (targets[i] && targets[i].getBoundingClientRect().top <= line) idx = i;
+      }
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) idx = targets.length - 1;
+      setActive(idx);
+    }
+
+    var ticking = false;
+    window.addEventListener('scroll', function () {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(function () { ticking = false; update(); });
+    }, { passive: true });
+    window.addEventListener('resize', update);
+
+    // Wide screens: the list is always open. Phones: a folded bar that names
+    // where you are; picking a line folds it again.
+    function sync() { toc.open = wide.matches; }
+    sync();
+    if (wide.addEventListener) wide.addEventListener('change', sync);
+    links.forEach(function (a) {
+      a.addEventListener('click', function () { if (!wide.matches) toc.open = false; });
+    });
+    update();
+  })();
+</script>
