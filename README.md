@@ -109,10 +109,33 @@ Set `VITE_HOCUSPOCUS_URL=wss://collab.test.example.nl` and
 host ports in each env file when several deployments share a host.
 Set `PUBLIC_DOMAIN` to the deployment's shared domain suffix and derive the
 public URLs from it in the env file. `FRONTEND_HOST` supports deployments whose
-frontend has an extra label, such as `app.test.example.nl`. Compose expands
-`VITE_ALLOWED_HOST=${FRONTEND_HOST}` into Vite's exact-host allowlist, so new
-deployments do not require changes to `vite.config.js`; do not disable the
-allowlist on an internet-facing development server.
+frontend has an extra label, such as `app.test.example.nl`.
+
+### Production frontend image
+
+The base Compose file builds the Dockerfile's `production` target. It runs
+`vite build` and serves `dist` with Nginx on container port 5173. Direct routes
+and refreshes fall back to `index.html`; missing `/assets/*` files return 404.
+HTML uses `Cache-Control: no-cache`; fingerprinted assets use a one-year
+immutable cache. Keep the reverse proxy's frontend upstream on port 5173.
+
+Compose passes `VITE_APP_MODE`, `VITE_BACKEND_URL`, `VITE_HOCUSPOCUS_URL`,
+`VITE_HOCUSPOCUS_STATUS_URL`, and `VITE_OFFLINE_EDIT_GRACE_MS` as **build args**.
+They are public configuration compiled into JavaScript, never secrets.
+Changing container environment variables does not rewrite a built bundle.
+After changing endpoints, rebuild and recreate the frontend using the same
+env file and explicit deployment overlays:
+
+```bash
+docker compose --env-file .env.server \
+  -f docker-compose.yml -f docker-compose.server.yml up --build -d frontend
+```
+
+Dokploy must rebuild the Compose frontend image after changes in its Environment
+tab. Deployment no longer uses Vite's host allowlist or development server.
+The local override selects the `development` target, supplies runtime Vite
+environment values, and keeps source bind mounts, dependency volume, and HMR.
+`vite preview` remains a local preview command, not a production server.
 
 ### ⚠️ After changing frontend dependencies, you MUST recreate the node_modules volume
 

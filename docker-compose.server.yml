@@ -23,9 +23,9 @@ services:
       HOCUSPOCUS_SERVICE_TOKEN: "${HOCUSPOCUS_SERVICE_TOKEN:?Set a shared HOCUSPOCUS_SERVICE_TOKEN}"
 
   frontend:
-    environment:
-      VITE_APP_MODE: demo
-      __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: "${VITE_ALLOWED_HOST:?Set VITE_ALLOWED_HOST to the public frontend hostname}"
-      VITE_HOCUSPOCUS_URL: "${VITE_HOCUSPOCUS_URL:?Set the public Hocuspocus WebSocket URL}"
-      VITE_HOCUSPOCUS_STATUS_URL: "${VITE_HOCUSPOCUS_STATUS_URL:?Set the public Hocuspocus status URL}"
-      VITE_BACKEND_URL: "${VITE_BACKEND_URL:?Set the public backend URL}"
+    build:
+      args:
+        VITE_APP_MODE: ${VITE_APP_MODE:-demo}
+        VITE_HOCUSPOCUS_URL: "${VITE_HOCUSPOCUS_URL:?Set the public Hocuspocus WebSocket URL}"
+        VITE_HOCUSPOCUS_STATUS_URL: "${VITE_HOCUSPOCUS_STATUS_URL:?Set the public Hocuspocus status URL}"
+        VITE_BACKEND_URL: "${VITE_BACKEND_URL:?Set the public backend URL}"

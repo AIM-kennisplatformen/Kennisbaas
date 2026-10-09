@@ -105,6 +105,9 @@ services:
     restart: "no"
 
   frontend:
+    build:
+      target: development
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]
     environment:
       VITE_APP_MODE: development
       VITE_HOCUSPOCUS_URL: ws://localhost:1234
