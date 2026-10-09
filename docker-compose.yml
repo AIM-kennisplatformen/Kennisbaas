@@ -117,6 +117,9 @@ services:
       ROOM_IDLE_MAX_WARM_DOCUMENTS: ${ROOM_IDLE_MAX_WARM_DOCUMENTS:-}
       BACKEND_URL: http://backend:8000
       HOCUSPOCUS_SERVICE_TOKEN: ${HOCUSPOCUS_SERVICE_TOKEN:-dev-hocuspocus-service-token}
+      JOURNAL_PATH: /app/data/journal.sqlite
+    volumes:
+      - collaboration-journal:/app/data
     restart: "unless-stopped"
     depends_on:
       backend:
@@ -163,3 +166,4 @@ services:
 
 volumes:
   typedb-data:
+  collaboration-journal:

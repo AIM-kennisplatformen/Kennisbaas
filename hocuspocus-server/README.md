@@ -1,25 +1,24 @@
 # Hocuspocus Collaboration Server
 
-Minimal Y.js WebSocket server for real-time collaboration in the Knowledge Graph application.
+Authenticated Y.js collaboration with a durable semantic journal and an asynchronous TypeDB projection.
 
-## Phase 1 Status
+## Persistence contract
 
-This is a **minimal implementation** for Phase 1:
-- ✅ WebSocket-based Y.js document synchronization
-- ✅ Multi-client real-time sync
-- ❌ Authentication (Phase 4)
-- ❌ Persistence (Phase 2)
-- ❌ TypeDB integration (Phase 2)
+An edit is safe after SQLite commits its semantic batch, not after WebSocket synchronization. Clients send an ordered acceptance barrier after flushing editor work. The receipt covers that captured revision, including deletions. Clean accepted documents can navigate without another save; later edits remain unconfirmed.
 
-**Note:** Data is stored in-memory only. Restarting the server will lose all data.
+TypeDB can lag behind accepted edits. The UI and receipt distinguish `accepted_sequence` from `applied_sequence`. Direct TypeDB readers can temporarily see older values. Room startup loads one consistent TypeDB graph/checkpoint and overlays the journal tail before constructing a fresh Y.Doc.
+
+The guarantee covers HP/process crashes and container replacement with the journal volume intact. It does not cover permanent host, disk, or volume loss, unjournaled edits, or preservation of original Yjs history. See the [journal ADR](../docs/adr/0001-journal-first-collaboration-persistence.md) and the [Phase 6 evidence](../plans/evidence/demand-performance-phase6/measurements.json).
 
 ## Quick Start
 
 ### Local Development
 
+Use Node.js 22.13 or newer. Supply `BACKEND_URL`, `HOCUSPOCUS_SERVICE_TOKEN`, `ROOM_IDLE_MAX_WARM_DOCUMENTS`, and a persistent local `JOURNAL_PATH`. Node's SQLite API currently emits an experimental-feature warning; the exercised container uses Node 22.23.3.
+
 ```bash
 # Install dependencies
-npm install
+npm ci
 
 # Start the server
 npm start
@@ -32,14 +31,13 @@ The server will start on `ws://localhost:1234`.
 
 ### Docker
 
-```bash
-# Build and run with Docker
-docker build -t hocuspocus-server .
-docker run -p 1234:1234 hocuspocus-server
+From the repository root:
 
-# Or use docker-compose from the root directory
-docker-compose up hocuspocus
+```bash
+docker compose up --build -d typedb backend hocuspocus frontend
 ```
+
+Compose mounts `collaboration-journal` at `/app/data`; `JOURNAL_PATH` is `/app/data/journal.sqlite`. Keep the directory, including WAL files, outside the container filesystem. Recreating or rebuilding HP does not replace the volume. Do not run `docker compose down -v` on a journal whose accepted edits must survive.
 
 ## Testing the Collaboration
 
@@ -64,18 +62,16 @@ docker-compose up hocuspocus
 
 ### E2E Testing with Playwright
 
+Run the owning crash-recovery scenario through the stack owner:
+
 ```bash
 cd my-react-flow-app
-
-# Run all tests
-npm run test:e2e
-
-# Run only collaboration tests
-npm run test:e2e -- --grep @collaboration
-
-# Run in headed mode (visible browser)
-npm run test:e2e:headed -- --grep @collaboration
+npm run test:e2e -- -- e2e/features/collaboration-safety.feature \
+  -g "Durably accepted graph and wiki edits survive Hocuspocus container replacement before projection" \
+  --project=chromium-serial --no-deps --workers=1
 ```
+
+Complete features and suites are user-owned runs. The focused scenario stops TypeDB and replaces HP, so use only the disposable test stack.
 
 ## Environment Variables
 
@@ -88,44 +84,23 @@ npm run test:e2e:headed -- --grep @collaboration
 | `MEMORY_LOG_DETAIL` | `false` | Log every graph store phase; default logging keeps periodic, lifecycle, hydration, queue-pressure, and wiki-serialization snapshots |
 | `ROOM_IDLE_TTL_MS` | `600000` | Warm-room retention after the final browser disconnect |
 | `ROOM_IDLE_MAX_WARM_DOCUMENTS` | required | Positive warm-room LRU capacity; production must set this after measuring heap use against the deployment memory limit |
+| `BACKEND_URL` | local backend in standalone configuration | Backend graph/schema and delta endpoint origin |
+| `HOCUSPOCUS_SERVICE_TOKEN` | required | Service-to-service credential; never stored in journal batches |
+| `JOURNAL_PATH` | `./data/journal.sqlite` | SQLite file on a persistent local filesystem; Compose uses `/app/data/journal.sqlite` |
 | `VITE_OFFLINE_EDIT_GRACE_MS` | `120000` | Frontend-only user editing grace after connection loss |
 
-## Architecture
+## Persistence ownership
 
-```
-Client A (Browser)                    Client B (Browser)
-     │                                     │
-     │ ws://localhost:1234                 │
-     ▼                                     ▼
-┌─────────────────────────────────────────────────┐
-│              Hocuspocus Server                  │
-│                                                 │
-│  ┌─────────────────────────────────────────┐   │
-│  │           Y.Doc (in-memory)             │   │
-│  │                                         │   │
-│  │  entitiesMap: { "1": {...}, "2": {...}} │   │
-│  │  entityIdsArray: [1, 2, 3, ...]        │   │
-│  │  edgesMap: { "e1": {...}, "e2": {...}} │   │
-│  │  wikisMap: { "1": Y.Text, ... }        │   │
-│  └─────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────┘
-```
+`typedb-sync.js` captures touched concept/arrow map keys and changed wiki roots. It strips derived `has_wiki` metadata, retains explicit deletions and clears, and clears captured dirty versions only when they still match. Seeds and final layout positions use the same coordinator as ordinary edits.
 
-## Hooks for Future Phases
+`journal-coordinator.js` sends immutable batches to a worker-thread SQLite connection using WAL and `synchronous=FULL`. SQLite allocates stream sequences in the append transaction. The default bounds are 64 MiB of pending payload and 32 in-flight appends. Capacity or journal failures never return a successful durable receipt.
 
-The server includes hooks for Phase 2+ features:
+The coordinator projects streams independently through `POST /internal/knowledgebases/{slug}/delta`. The backend checks immutable KB ID, persistent epoch, sequence and stable batch ID, applies only affected records, and commits the graph/wiki mutations and applied checkpoint together. There are no collaboration graph-snapshot or wiki-bulk POST writers.
 
-```javascript
-// onLoadDocument - Phase 2: Load from TypeDB
-async onLoadDocument({ documentName, document }) {
-  // Will call: GET /teams/{team_slug}/ydoc
-}
+The protected `/flush/kb-{slug}` control accepts the captured revision. To await application, send `wait_for_applied: true` or an exact `checkpoint` containing `kb_id`, `data_epoch`, and `accepted_sequence`. It does not wait for later edits or room inactivity. Client acceptance uses the authenticated WebSocket, not HTTP state vectors.
 
-// onStoreDocument - Phase 2: Save to TypeDB
-async onStoreDocument({ documentName, document }) {
-  // Will call: PUT /teams/{team_slug}/ydoc
-}
-```
+Reset, deletion and schema replacement acquire service-authenticated `/maintenance/kb-{slug}/acquire` ownership. HP fences writes, accepts loaded changes, drains pending projection, and invalidates the room generation before granting ownership. The backend releases the exact lease through `/maintenance/kb-{slug}/release` when maintenance finishes. Failure to drain blocks maintenance rather than discarding accepted work.
+
 
 ## Troubleshooting
 
@@ -145,15 +120,9 @@ If the frontend cannot connect to Hocuspocus:
 
 ### `ROOM_GENERATION_CHANGED` during reconnect
 
-Every successfully loaded room receives a process-local generation. Startup,
-WebSocket authentication, synchronous `beforeSync`, and persistence confirmation
-must all reference that generation and the exact loaded Hocuspocus `Document`.
-A browser reconnecting to the retained room reuses its `Y.Doc`; a browser whose
-generation was evicted destroys that document and loads the current TypeDB
-projection before it can sync an update.
+Every successfully loaded room receives a process-local generation. Startup, WebSocket authentication, synchronous `beforeSync`, and acceptance barriers must reference that generation and the exact loaded Document. Same-generation reconnects reuse the browser's Y.Doc and accepted checkpoint. A replaced generation loads the current TypeDB projection plus the accepted journal tail before syncing.
 
-This is preventive: an update from an old generation is rejected before Y.js
-applies it. There is no stale-state merge or recovery copy.
+Old binary updates are rejected before Yjs applies them to reconstructed history. Unjournaled offline edits can still be lost when the generation changes; previously accepted semantic values survive through recovery.
 
 ### `Knowledgebase '<slug>' was not found` shortly after a deploy
 
@@ -163,28 +132,20 @@ deferred`, and the API serves traffic while every knowledgebase lookup returns
 404. A few minutes later the registry is created lazily and a page refresh
 works again.
 
-Two things protect the data in that window. A room that cannot read its stored
-graph is **not** treated as an empty room: startup returns `GRAPH_LOAD_FAILED`,
-the room receives no generation, and seed data is not written over the stored
-projection. A failed normal store still rejects into Hocuspocus v4's store
-runner, which keeps the dirty document loaded for another attempt. Deliberate
-TTL, capacity, explicit, or shutdown eviction still completes after a bounded
-final persistence attempt; if that attempt fails, unconfirmed in-memory changes
-may be lost.
+An unreadable graph is not an empty graph. Startup returns `GRAPH_LOAD_FAILED` and never seeds over stored values. A failed journal append keeps a normal dirty room available for another attempt; ordinary eviction refuses to abandon unconfirmed changes. Shutdown has a bounded final acceptance attempt, so edits that were never acknowledged can still be lost. TypeDB projection failures retain their ordered journal batches and retry independently of client acceptance.
 
 If the message keeps appearing after TypeDB is up, the knowledgebase really is
 gone from the registry and an admin has to recreate it.
 
 ### Known collaboration limitations
 
-- TypeDB stores the application projection, not complete Y.js history.
-- A generation change discards disconnected local edits.
+- Journal acceptance is not TypeDB read-after-write consistency.
+- Room loading, authentication and schema reads can still require an available backend/TypeDB.
+- Original Yjs history is not persisted. A new generation can discard unjournaled offline edits.
 - Offline editing is limited to two minutes by default.
-- Closing the tab before server confirmation may lose changes.
-- Failed final persistence followed by eviction may lose in-memory changes.
-- Room generations are process-local.
-- Multi-replica operation requires startup, WebSocket, and confirmation requests
-  for a room to stay routed to the same Hocuspocus process.
+- Closing a tab before journal acceptance can lose its unconfirmed edits.
+- The journal is local and single-owner. Multi-replica HP operation and shared network-filesystem journals are not supported by this failure model.
+- Applied payloads are retired only behind committed TypeDB checkpoints and recovery pins; small immutable ID/hash/ordering records remain. Monitor disk space: neither the pending-payload cap nor payload retirement guarantees an immediate physical file-size reduction. See [ADR-0002](../docs/adr/0002-retire-applied-journal-payloads.md).
 
 ### Docker Issues
 
@@ -199,9 +160,10 @@ docker-compose restart hocuspocus
 docker-compose up --build hocuspocus
 ```
 
-## Next Steps (Phase 2)
+## Backup and rollback
 
-1. Add FastAPI backend for TypeDB persistence
-2. Implement `onLoadDocument` to fetch initial state
-3. Implement `onStoreDocument` to save changes
-4. Add authentication extension (Phase 4)
+For a coordinated offline backup, fence acceptance and drain accepted projection, then stop HP and preserve both the matching TypeDB storage and the entire journal directory, including any WAL files. A live backup requires database-aware procedures; copying only the main SQLite file is not sufficient. A restored TypeDB checkpoint below the journal's retired watermark is rejected. Preserve ordering/deduplication metadata and every unapplied tail through container recreation.
+
+Before rollback or database maintenance, fence acceptance and drain accepted projection through the current implementation. Keep the journal volume and run the current replay code until TypeDB has committed the corresponding checkpoints. Never roll back to TypeDB-only room loading while accepted entries remain unapplied. Permanent volume deletion is outside the durability guarantee.
+
+Backend/data-model changes and the operational cutover require Robert Holwerda's human review.

@@ -4,14 +4,14 @@ import { createControlRequestHandler } from './control-server.js';
 import { createMemoryDiagnostics } from './memory-diagnostics.js';
 import {
   createTypeDBSyncExtension,
-  createStoreTracker,
   fetchKnowledgebaseConceptTemplates,
   hydrateWikiRoots,
   getKnowledgebaseSlug,
   populateYDocFromGraph,
 } from './extensions/typedb-sync.js';
 import { createRoomRegistry } from './room-registry.js';
-import { createStableSnapshotOperation } from './stable-snapshot.js';
+import { createAcceptanceOperation, acceptanceError } from './acceptance-operation.js';
+import { createJournalCoordinator } from './journal-coordinator.js';
 
 const ALLOWED_DEBUG_HEADERS = new Set([
   'host',
@@ -55,6 +55,8 @@ function closeHttpServer(server) {
 
 export function createRuntime({
   backendClient,
+  journalCoordinator = null,
+  journalPath = process.env.JOURNAL_PATH || './data/journal.sqlite',
   verifyToken,
   seedDataBySchema = new Map(),
   serverFactory = (options) => new Server(options),
@@ -73,8 +75,15 @@ export function createRuntime({
   }
 
   let ready = false;
-  const storeTracker = createStoreTracker();
-  const documentsNeedingWikiSeed = new Map();
+  const journal = journalCoordinator ?? createJournalCoordinator({
+    backendClient, path: journalPath,
+    onTiming: (event, details) => console.log(`[PERSISTENCE] ${JSON.stringify({ event, ...details })}`),
+  });
+  const maintenanceDocuments = new Set();
+  const maintenanceOwnership = new Map();
+  const assertWritable = (documentName) => {
+    if (maintenanceDocuments.has(documentName)) throw acceptanceError('MAINTENANCE_IN_PROGRESS');
+  };
   let memoryDiagnostics = null;
   let roomRegistry = null;
   const detailedMemoryLogging = process.env.MEMORY_LOG_DETAIL === 'true';
@@ -90,20 +99,66 @@ export function createRuntime({
     }
   };
 
-  async function onAfterStore(documentName, kbSlug) {
-    const schemaName = documentsNeedingWikiSeed.get(documentName);
-    if (!schemaName) return;
-    const seed = seedDataBySchema.get(schemaName);
-    if (seed?.wikis?.length) {
-      await backendClient.persistWiki(kbSlug, seed.wikis);
+  function onStateless({ document, documentName, connection, context = connection?.context, payload }) {
+    let request;
+    let record;
+    let reserved = false;
+    const respond = (message) => connection.sendStateless(JSON.stringify(message));
+    try {
+      if (typeof payload !== 'string' || payload.length > 16_384) throw acceptanceError('INVALID_REQUEST');
+      request = JSON.parse(payload);
+      if (!['accept', 'projection-status'].includes(request.type)
+        || typeof request.request_id !== 'string' || request.request_id.length === 0
+        || request.request_id.length > 128) throw acceptanceError('INVALID_REQUEST');
+      if (context?.auth?.kb_slug !== getKnowledgebaseSlug(documentName)) throw acceptanceError('AUTHENTICATION_FAILED');
+      assertWritable(documentName);
+      roomRegistry.beforeSync({ document, documentName, context });
+      if (request.room_generation !== context.roomGeneration) throw acceptanceError('ROOM_GENERATION_CHANGED');
+      record = roomRegistry.rooms.get(documentName);
+      if ((record.statelessPending ?? 0) >= 32) throw acceptanceError('CAPACITY_EXCEEDED');
+      record.statelessPending = (record.statelessPending ?? 0) + 1;
+      record.protectedOperations += 1;
+      reserved = true;
+      const assertCurrent = () => {
+        assertWritable(documentName);
+        roomRegistry.beforeSync({ document, documentName, context });
+      };
+      const operation = request.type === 'accept'
+        ? acceptRevision({ documentName, document, assertCurrent })
+        : journal.status(document.__journalCheckpoint.kb_id, document.__journalCheckpoint.data_epoch);
+      return operation.then((receipt) => {
+        assertCurrent();
+        respond({ ...receipt, type: request.type === 'accept' ? 'acceptance' : 'projection-status',
+          request_id: request.request_id, room_generation: request.room_generation, status: 'ok' });
+      }).catch((error) => {
+        respond({ type: request.type === 'accept' ? 'acceptance' : 'projection-status',
+          request_id: request.request_id, room_generation: request.room_generation,
+          status: 'error', errorCode: error?.code ?? 'PERSISTENCE_FAILED' });
+      }).finally(() => {
+        record.statelessPending -= 1;
+        record.protectedOperations -= 1;
+      });
+    } catch (error) {
+      if (reserved) {
+        record.statelessPending -= 1;
+        record.protectedOperations -= 1;
+      }
+      respond({ type: request?.type === 'projection-status' ? 'projection-status' : 'acceptance',
+        request_id: request?.request_id, room_generation: request?.room_generation,
+        status: 'error', errorCode: error?.code ?? 'INVALID_REQUEST' });
+      return Promise.resolve();
     }
-    documentsNeedingWikiSeed.delete(documentName);
   }
   const syncExtension = createTypeDBSyncExtension({
     backendClient,
-    onAfterStore,
-    storeTracker,
+    journalCoordinator: journal,
+    assertWritable,
+    onTiming: (event, details) => console.log(`[PERSISTENCE] ${JSON.stringify({ event, ...details })}`),
     onMemorySnapshot: logMemorySnapshot,
+  });
+  const acceptRevision = createAcceptanceOperation({
+    acceptDocumentChanges: syncExtension.acceptDocumentChanges,
+    deadlineMs: storeSettleTimeoutMs ?? 30_000,
   });
   const server = serverFactory({
     name: 'hocuspocus-collab-server',
@@ -125,6 +180,7 @@ export function createRuntime({
       socketId,
     }) {
       let auth;
+      assertWritable(documentName);
       try {
         auth = await verifyToken(token, documentName);
       } catch {
@@ -144,8 +200,11 @@ export function createRuntime({
     },
 
     beforeSync(payload) {
+      assertWritable(payload.documentName);
       roomRegistry.beforeSync(payload);
     },
+
+    onStateless,
 
     async onConnect({ requestHeaders }) {
       if (process.env.DEBUG) {
@@ -164,6 +223,9 @@ export function createRuntime({
           connection,
         });
       }
+      // The library hook chain defers callbacks. Install the public callback
+      // directly so the ordered stateless frame captures before later updates.
+      connection?.onStatelessCallback?.(onStateless);
       const document = instance.documents.get(documentName);
       const clientsCount = document?.getConnectionsCount?.() ?? 0;
       console.log(
@@ -181,6 +243,7 @@ export function createRuntime({
       const loadStartedAt = Date.now();
       memoryDiagnostics?.snapshot('seed-check:start', { documentName, document });
       const kbSlug = getKnowledgebaseSlug(documentName);
+      assertWritable(documentName);
       // An unreadable graph is not an empty one. Seeding here would hand the
       // room demo content and the next successful store would write it over
       // whatever is actually stored for this knowledgebase.
@@ -192,7 +255,7 @@ export function createRuntime({
         });
         return document;
       }
-      if (document.getArray('entityIds').length > 0 || seedDataBySchema.size === 0) {
+      if (document.__loadState === 'loaded' || document.getArray('entityIds').length > 0 || seedDataBySchema.size === 0) {
         memoryDiagnostics?.snapshot('seed-check:skipped', {
           documentName,
           document,
@@ -223,11 +286,9 @@ export function createRuntime({
         return document;
       }
 
-      populateYDocFromGraph(document, seed.entities, seed.edges);
-      await hydrateWikiRoots(document, kbSlug, seed.wikis);
-      if (seed.wikis.length > 0) {
-        documentsNeedingWikiSeed.set(documentName, schemaName);
-      }
+      populateYDocFromGraph(document, seed.entities, seed.edges, null, 'typedb:seed');
+      await hydrateWikiRoots(document, kbSlug, seed.wikis, 'typedb:seed');
+      await acceptRevision({ documentName, document });
       memoryDiagnostics?.snapshot('seed-check:complete', {
         documentName,
         document,
@@ -291,18 +352,43 @@ export function createRuntime({
     intervalMs: configuredMemoryInterval,
   });
 
-  const persistStableSnapshot = createStableSnapshotOperation({
-    persistDocumentSnapshot: syncExtension.persistDocumentSnapshot,
-    waitForStoreQuiescence: (documentName) => storeTracker.waitForQuiescence(documentName),
-    deadlineMs: storeSettleTimeoutMs ?? 30_000,
-  });
+  async function acquireMaintenance(documentName, kbId) {
+    if (maintenanceDocuments.has(documentName)) throw acceptanceError('MAINTENANCE_IN_PROGRESS');
+    maintenanceDocuments.add(documentName);
+    let ownership;
+    try {
+      await roomRegistry.finishLoading(documentName);
+      const document = hocuspocus.documents.get(documentName);
+      if (document && !document.__graphLoadFailed) {
+        if (document.__journalCheckpoint.kb_id !== kbId) throw acceptanceError('KB_ID_MISMATCH');
+        await acceptRevision({ documentName, document });
+      }
+      ownership = await journal.acquire(getKnowledgebaseSlug(documentName), kbId);
+      if (roomRegistry.rooms.has(documentName)) {
+        const evicted = await roomRegistry.evict(documentName, { force: true, skipPersistence: true, reason: 'maintenance' });
+        if (!evicted) throw acceptanceError('MAINTENANCE_FAILED');
+      }
+      maintenanceOwnership.set(kbId, { documentName, ownership_id: ownership.ownership_id });
+      return ownership;
+    } catch (error) {
+      if (ownership) await journal.release(kbId, ownership.ownership_id);
+      maintenanceDocuments.delete(documentName);
+      throw error;
+    }
+  }
+
+  async function releaseMaintenance(documentName, kbId, ownershipId) {
+    const ownership = maintenanceOwnership.get(kbId);
+    if (ownership && (ownership.documentName !== documentName || ownership.ownership_id !== ownershipId)) {
+      throw acceptanceError('MAINTENANCE_OWNERSHIP_MISMATCH');
+    }
+    await journal.release(kbId, ownershipId, getKnowledgebaseSlug(documentName));
+    maintenanceOwnership.delete(kbId);
+    maintenanceDocuments.delete(documentName);
+  }
   roomRegistry = createRoomRegistry({
     hocuspocus,
-    persistDocumentSnapshot: (documentName, document) => persistStableSnapshot({
-      documentName,
-      document,
-    }),
-    waitForStoreQuiescence: (documentName) => storeTracker.waitForQuiescence(documentName),
+    acceptDocumentChanges: (documentName, document) => acceptRevision({ documentName, document }),
     idleTtlMs: roomIdleTtlMs,
     maxWarmDocuments: roomIdleMaxWarmDocuments,
     pendingAuthenticationTtlMs,
@@ -314,14 +400,17 @@ export function createRuntime({
     isReady: () => ready,
     serviceToken,
     backendClient,
-    persistDocumentSnapshot: syncExtension.persistDocumentSnapshot,
+    acceptDocumentChanges: syncExtension.acceptDocumentChanges,
+    journalCoordinator: journal,
+    acquireMaintenance,
+    releaseMaintenance,
     verifyToken,
-    fetchTemplates,
-    waitForStoreQuiescence: (documentName) => storeTracker.waitForQuiescence(documentName),
-    openRoom: async (documentName, auth) => roomRegistry.openForStartup(documentName, {
-      user: { name: auth.username, kbSlug: auth.kb_slug },
-      auth,
-    }),
+    openRoom: async (documentName, auth) => {
+      assertWritable(documentName);
+      return roomRegistry.openForStartup(documentName, {
+        user: { name: auth.username, kbSlug: auth.kb_slug }, auth,
+      });
+    },
     evictRoom: (documentName, options = {}) => roomRegistry.evict(documentName, {
       reason: options.reason ?? 'explicit',
       force: options.force === true,
@@ -350,6 +439,7 @@ export function createRuntime({
       await roomRegistry.shutdown();
       await server.destroy();
       memoryDiagnostics.snapshot('runtime:shutdown:complete');
+      await journal.close();
       await closeHttpServer(healthServer);
     },
   };
