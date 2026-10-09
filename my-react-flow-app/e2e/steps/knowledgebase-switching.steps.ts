@@ -24,6 +24,8 @@ type SameKnowledgebaseSwitchState = {
   schemaRoute: { pattern: string; handler: (route: Route) => Promise<void> };
   roomName: string;
   preservationBeforeSwitch: PreservationSnapshot;
+  releaseSchema?: () => void;
+  heldSchema?: Promise<void>;
 };
 
 type KnowledgebaseSwitchingState = {
@@ -435,6 +437,7 @@ Given(
       await route.fulfill({ response });
     };
     await page.route(schemaPattern, schemaHandler);
+    // Individual transition steps can hold the real destination response.
 
     await workspaceFactory.installEntry(page, entryA);
     graphPage.setWorkspace(entryA);
@@ -511,6 +514,42 @@ Given(
 
 Then('only team A\'s subset projection should be visible', async ({ page, scenarioKey }) => {
   await expectProjection(page, requireSameKnowledgebaseState(scenarioKey), 'A');
+});
+
+Given('team B\'s projection response is delayed', async ({ page, scenarioKey }) => {
+  const state = requireSameKnowledgebaseState(scenarioKey);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  state.releaseSchema = release;
+  const teamId = state.entries.B.team?.teamId;
+  let markHeld!: () => void;
+  state.heldSchema = new Promise<void>((resolve) => { markHeld = resolve; });
+  await page.route(state.schemaRoute.pattern, async (route) => {
+    if (new URL(route.request().url()).searchParams.get('team_id') !== teamId) {
+      await route.fallback();
+      return;
+    }
+    markHeld();
+    await gate;
+    await route.fallback();
+  });
+});
+
+Then('a blocking wait modal should hide the graph until the projection is ready', async ({ page, scenarioKey }) => {
+  const state = requireSameKnowledgebaseState(scenarioKey);
+  await state.heldSchema;
+  const modal = page.getByTestId('knowledgebase-transition-modal');
+  await expect(modal).toBeVisible();
+  await expect(page.locator('.react-flow__node')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeVisible();
+  await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
+});
+
+When('team B\'s projection response arrives', async ({ scenarioKey }) => {
+  const state = requireSameKnowledgebaseState(scenarioKey);
+  if (!state.releaseSchema) throw new Error('No delayed projection response exists');
+  state.releaseSchema();
 });
 
 When(

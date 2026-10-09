@@ -12,7 +12,6 @@ import {
   getInternalKnowledgebaseGraph,
   postInternalKnowledgebaseGraph,
   resolveHocuspocusServiceToken,
-  stateVectorCovers,
 } from '../support/api-helpers';
 import type {
   JsonApiResponse,
@@ -505,10 +504,9 @@ Then('the final graph readback status is {int}', async ({ apiState }, expectedSt
 
 Then('the flush response status is {int}', async ({ apiState }, expectedStatus: number) => {
   expect(apiState.flushResponse?.status).toBe(expectedStatus);
-  expect(stateVectorCovers(
-    apiState.flushResponse?.json.state_vector ?? '',
-    apiState.flushResponse?.expectedStateVector ?? '',
-  )).toBe(true);
+  const checkpoint = apiState.flushResponse?.json;
+  expect(checkpoint?.accepted_sequence).toEqual(expect.any(Number));
+  expect(checkpoint?.applied_sequence).toBeGreaterThanOrEqual(checkpoint?.accepted_sequence ?? Infinity);
 });
 
 Then('the response contains {string} {string}', async ({ apiState }, key: string, expectedValue: string) => {

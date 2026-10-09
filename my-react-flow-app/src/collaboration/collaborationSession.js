@@ -13,8 +13,8 @@ export const CollaborationEditing = Object.freeze({
 
 export const CollaborationPersistence = Object.freeze({
   UNCONFIRMED: 'unconfirmed',
-  CONFIRMING: 'confirming',
-  CONFIRMED: 'confirmed',
+  ACCEPTING: 'accepting',
+  ACCEPTED: 'accepted',
   FAILED: 'failed',
 });
 
@@ -26,14 +26,34 @@ export function createCollaborationSession() {
     roomGeneration: null,
     disconnectedAt: null,
     editBlockAt: null,
-    confirmationAttemptId: null,
-    lastDurablyConfirmedAt: null,
+    acceptanceAttemptId: null,
+    lastAcceptedAt: null,
+    acceptedDocumentVersion: null,
+    acceptedSequence: null,
+    appliedSequence: null,
+    kbId: null,
+    dataEpoch: null,
+    acceptanceError: null,
     discardedUnconfirmedChanges: false,
     documentVersion: 0,
   };
 }
 export function collaborationSessionReducer(state, event) {
   switch (event.type) {
+    case 'identity_changed':
+      return event.knowledgebaseChanged
+        ? createCollaborationSession()
+        : {
+          ...state,
+          connection: CollaborationConnection.PREFLIGHT,
+          editing: CollaborationEditing.ENABLED,
+          persistence: state.acceptedDocumentVersion === state.documentVersion
+            ? CollaborationPersistence.ACCEPTED
+            : CollaborationPersistence.UNCONFIRMED,
+          acceptanceAttemptId: null,
+          disconnectedAt: null,
+          editBlockAt: null,
+        };
     case 'preflight_started':
       return state.connection === CollaborationConnection.DISCONNECTED
         ? state
@@ -53,7 +73,9 @@ export function collaborationSessionReducer(state, event) {
         ...state,
         connection: CollaborationConnection.CONNECTED,
         editing: CollaborationEditing.ENABLED,
-        persistence: CollaborationPersistence.UNCONFIRMED,
+        persistence: state.acceptedDocumentVersion === state.documentVersion
+          ? CollaborationPersistence.ACCEPTED
+          : CollaborationPersistence.UNCONFIRMED,
         disconnectedAt: null,
         editBlockAt: null,
       };
@@ -65,7 +87,10 @@ export function collaborationSessionReducer(state, event) {
         ...state,
         connection: CollaborationConnection.DISCONNECTED,
         editing: CollaborationEditing.GRACE,
-        persistence: CollaborationPersistence.UNCONFIRMED,
+        persistence: state.acceptedDocumentVersion === state.documentVersion
+          ? CollaborationPersistence.ACCEPTED
+          : CollaborationPersistence.UNCONFIRMED,
+        acceptanceAttemptId: null,
         disconnectedAt: event.now,
         editBlockAt: event.now + event.graceMs,
       };
@@ -81,44 +106,58 @@ export function collaborationSessionReducer(state, event) {
       }
       return { ...state, editing: CollaborationEditing.BLOCKED };
     case 'local_mutation':
-      if (state.editing === CollaborationEditing.BLOCKED) return state;
       return {
         ...state,
         persistence: CollaborationPersistence.UNCONFIRMED,
-        documentVersion: state.documentVersion + 1,
+        documentVersion: event.documentVersion ?? state.documentVersion + 1,
+        acceptanceError: null,
       };
-    case 'confirmation_started':
+    case 'acceptance_started':
       return {
         ...state,
-        persistence: CollaborationPersistence.CONFIRMING,
-        confirmationAttemptId: event.attemptId,
+        persistence: CollaborationPersistence.ACCEPTING,
+        acceptanceAttemptId: event.attemptId,
+        acceptanceError: null,
       };
-    case 'confirmation_succeeded':
+    case 'acceptance_succeeded':
       if (
-        event.attemptId !== state.confirmationAttemptId
+        event.attemptId !== state.acceptanceAttemptId
         || event.generation !== state.roomGeneration
       ) {
         return state;
       }
-      if ((event.confirmedDocumentVersion ?? state.documentVersion) < state.documentVersion) {
-        return {
-          ...state,
-          persistence: CollaborationPersistence.UNCONFIRMED,
-          confirmationAttemptId: null,
-        };
-      }
       return {
         ...state,
-        persistence: CollaborationPersistence.CONFIRMED,
-        confirmationAttemptId: null,
-        lastDurablyConfirmedAt: event.persistedAt,
+        persistence: event.acceptedDocumentVersion === state.documentVersion
+          ? CollaborationPersistence.ACCEPTED
+          : CollaborationPersistence.UNCONFIRMED,
+        acceptanceAttemptId: null,
+        acceptedDocumentVersion: event.acceptedDocumentVersion,
+        lastAcceptedAt: event.acceptedAt,
+        acceptedSequence: event.acceptedSequence,
+        appliedSequence: event.appliedSequence,
+        kbId: event.kbId,
+        dataEpoch: event.dataEpoch,
+        acceptanceError: null,
       };
-    case 'confirmation_failed':
-      if (event.attemptId !== state.confirmationAttemptId) return state;
+    case 'acceptance_failed':
+      if (event.attemptId !== state.acceptanceAttemptId) return state;
       return {
         ...state,
         persistence: CollaborationPersistence.FAILED,
-        confirmationAttemptId: null,
+        acceptanceAttemptId: null,
+        acceptanceError: event.errorCode,
+      };
+    case 'projection_status':
+      if (
+        event.generation !== state.roomGeneration
+        || event.kbId !== state.kbId
+        || event.dataEpoch !== state.dataEpoch
+      ) return state;
+      return {
+        ...state,
+        acceptedSequence: Math.max(state.acceptedSequence, event.acceptedSequence),
+        appliedSequence: Math.max(state.appliedSequence, event.appliedSequence),
       };
     case 'generation_changed':
       return {
@@ -143,11 +182,17 @@ export function retryDelayMs(attempt) {
 
 export function selectDocumentForGeneration({
   currentDocument,
+  currentKnowledgebase,
+  nextKnowledgebase,
   currentGeneration,
   nextGeneration,
   createDocument,
 }) {
-  if (currentDocument && currentGeneration === nextGeneration) {
+  if (
+    currentDocument
+    && currentKnowledgebase === nextKnowledgebase
+    && currentGeneration === nextGeneration
+  ) {
     return { document: currentDocument, reused: true };
   }
   currentDocument?.destroy();
@@ -157,8 +202,9 @@ export function selectDocumentForGeneration({
 export function runUserMutation(
   session,
   mutation,
-  { now = Date.now(), compositionStartedAt = null } = {},
+  { now = Date.now(), compositionStartedAt = null, identityMatches = true } = {},
 ) {
+  if (!identityMatches) return false;
   const continuingComposition = Number.isFinite(compositionStartedAt)
     && Number.isFinite(session.editBlockAt)
     && compositionStartedAt < session.editBlockAt
@@ -170,9 +216,16 @@ export function runUserMutation(
   return true;
 }
 
+export function isCollaborationIdentityCurrent(owner, requested) {
+  return owner !== null
+    && owner.knowledgebase === requested.knowledgebase
+    && owner.token === requested.token
+    && owner.localOnly === requested.localOnly;
+}
+
 export function isCurrentCollaborationAttempt(current, callback) {
   return current.attemptId === callback.attemptId
-    && current.knowledgebase === callback.knowledgebase
+    && isCollaborationIdentityCurrent(current, callback)
     && current.generation === callback.generation
     && current.document === callback.document;
 }

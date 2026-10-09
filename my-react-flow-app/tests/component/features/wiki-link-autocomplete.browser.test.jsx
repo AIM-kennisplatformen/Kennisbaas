@@ -64,6 +64,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       mswWorker.use(
         http.get('*/schema/knowledgebases/*/concept-types', () => HttpResponse.json({
           schema_name: 'music',
+          graph_subset_field: null,
+          graph_subset: { field_name: null, values: [], assigned_values: [] },
           concept_types: [
             { type_name: 'unidentified_flying_concept', display: { color: '#607D8B' } },
             { type_name: 'musician', display: { color: '#8B5CF6' } },

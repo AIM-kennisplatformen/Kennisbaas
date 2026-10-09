@@ -3,7 +3,7 @@ import { ReactFlow, ReactFlowProvider, SelectionMode, applyNodeChanges, useReact
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import '@xyflow/react/dist/style.css';
 import './App.css';
-import { Provider, useAtomValue, useSetAtom } from 'jotai';
+import { Provider, useAtomValue, useSetAtom, useStore } from 'jotai';
 import { Button } from './components/ui/button';
 import {
   Dialog,
@@ -36,7 +36,9 @@ import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
 import { calculateNodeDistances } from './utils/graphTraversal';
 import { isNodeUnfinished } from './utils/nodeValidation';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
-import { activeKnowledgebaseContextAtom } from './store/schemaAtom';
+import { activeKnowledgebaseContextAtom, getSchemaContextIdentity, schemaReadinessAtom } from './store/schemaAtom';
+import { knowledgebaseTransitionAtom } from './store/knowledgebaseTransitionAtom';
+import { KnowledgebaseTransitionModal } from './components/KnowledgebaseTransitionModal';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
 import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
@@ -2844,12 +2846,14 @@ function KnowledgebaseRoom() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const setActiveKnowledgebaseContext = useSetAtom(activeKnowledgebaseContextAtom);
+  const store = useStore();
   const initialAuthSession = getStoredAuthSession();
   const [renewedToken, setRenewedToken] = useState(null);
   const [renewalFailed, setRenewalFailed] = useState(false);
   const [activeEntry, setActiveEntry] = useState(() => getCurrentEntry(slug));
-  const authSession = renewedToken
-    ? { ...initialAuthSession, token: renewedToken }
+  const currentRenewedToken = renewedToken?.kbSlug === slug ? renewedToken.token : null;
+  const authSession = currentRenewedToken
+    ? { ...initialAuthSession, token: currentRenewedToken }
     : initialAuthSession;
 
   useEffect(() => {
@@ -2867,6 +2871,7 @@ function KnowledgebaseRoom() {
       return;
     }
     let cancelled = false;
+    const controller = new AbortController();
     const currentEntry = getCurrentEntry(slug);
 
     const renewEntry = async () => {
@@ -2877,6 +2882,8 @@ function KnowledgebaseRoom() {
 
       try {
         await enterKnowledgebase({
+          store,
+          signal: controller.signal,
           kbSlug: slug,
           kbName: currentEntry.kbName || slug,
           teamId: currentEntry.teamId || undefined,
@@ -2884,10 +2891,11 @@ function KnowledgebaseRoom() {
           adminContext: !currentEntry.teamId,
         });
         if (!cancelled) {
-          setRenewedToken(getStoredAuthSession()?.token || null);
+          setRenewedToken({ kbSlug: slug, token: getStoredAuthSession()?.token || null });
           setActiveEntry(getCurrentEntry(slug));
         }
-      } catch {
+      } catch (error) {
+        if (error.name === 'AbortError') return;
         if (!cancelled) {
           clearStoredAuthToken();
           setRenewalFailed(true);
@@ -2898,8 +2906,9 @@ function KnowledgebaseRoom() {
     void renewEntry();
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [slug]);
+  }, [slug, store]);
 
   useEffect(() => {
     const context = slug && activeEntry?.kbSlug === slug
@@ -2907,10 +2916,10 @@ function KnowledgebaseRoom() {
       : null;
     setActiveKnowledgebaseContext(context);
 
-    return () => {
-      setActiveKnowledgebaseContext(null);
-    };
   }, [activeEntry, setActiveKnowledgebaseContext, slug]);
+  useEffect(() => () => {
+    setActiveKnowledgebaseContext(null);
+  }, [setActiveKnowledgebaseContext]);
   const handleEnterKnowledgebase = useCallback((nextSlug) => {
     if (nextSlug !== slug) {
       navigate(`/kb/${encodeURIComponent(nextSlug)}`);
@@ -2925,7 +2934,7 @@ function KnowledgebaseRoom() {
     }
 
     setRenewalFailed(false);
-    setRenewedToken(nextAuthSession.token);
+    setRenewedToken({ kbSlug: slug, token: nextAuthSession.token });
     setActiveEntry(nextEntry);
   }, [navigate, slug]);
 
@@ -2944,7 +2953,7 @@ function KnowledgebaseRoom() {
     return <Navigate to="/" replace />;
   }
 
-  if (!renewedToken && !renewalFailed) {
+  if (!currentRenewedToken && !renewalFailed) {
     return (
       <CollaborationStartupScreen
         startupState={StartupState.CHECKING}
@@ -2961,6 +2970,7 @@ function KnowledgebaseRoom() {
 
   return (
     <YjsInitializer
+      key={slug}
       teamSlug={slug}
       token={authSession.token}
       userName={authSession.username}
@@ -2983,12 +2993,14 @@ function RootAuthPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const setActiveKnowledgebaseContext = useSetAtom(activeKnowledgebaseContextAtom);
+  const setTransition = useSetAtom(knowledgebaseTransitionAtom);
   const existingSession = getStoredAuthSession();
   const forceTeamEntry = location.state?.forceTeamEntry === true || searchParams.get('forceTeamEntry') === '1';
 
   useEffect(() => {
     setActiveKnowledgebaseContext(null);
-  }, [setActiveKnowledgebaseContext]);
+    setTransition(null);
+  }, [setActiveKnowledgebaseContext, setTransition]);
 
   const userSession = useUserSession();
 
@@ -3437,6 +3449,12 @@ function YjsInitializer({
 }) {
   const assignedColorRef = useRef(null);
   const hasSeededInitialWikisRef = useRef(false);
+  const store = useStore();
+  const transition = useAtomValue(knowledgebaseTransitionAtom);
+  const activeContext = useAtomValue(activeKnowledgebaseContextAtom);
+  const { ready: schemaReady, contextIdentity, error: schemaError } = useSchemaDiscovery();
+  const contextMatches = activeContext?.kbSlug === teamSlug
+    && contextIdentity === getSchemaContextIdentity(activeContext);
 
   // Use the Y.js provider for WebSocket connection
   const {
@@ -3459,11 +3477,37 @@ function YjsInitializer({
     editingState,
     persistenceState,
     editBlockAt,
+    readyForIdentity,
+    confirmPendingChanges,
+    requestProjectionStatus,
   } = useYjsProvider({ teamSlug, token });
+  // Mutation permission depends on editing/grace, not durable-save progress.
+  const mutationEditingSession = useMemo(() => ({
+    editing: collaborationSession.editing,
+    editBlockAt: collaborationSession.editBlockAt,
+  }), [collaborationSession.editing, collaborationSession.editBlockAt]);
   const userMutationGuard = useCallback(
-    (mutation, options) => runUserMutation(collaborationSession, mutation, options),
-    [collaborationSession],
+    (mutation, options) => {
+      const readiness = store.get(schemaReadinessAtom);
+      return runUserMutation(mutationEditingSession, mutation, {
+        ...options,
+        identityMatches: !store.get(knowledgebaseTransitionAtom) && readyForIdentity
+          && readiness.ready && readiness.contextIdentity === getSchemaContextIdentity(activeContext)
+          && store.get(activeKnowledgebaseContextAtom)?.kbSlug === teamSlug
+          && getStoredAuthSession()?.token === token,
+      });
+    },
+    [activeContext, mutationEditingSession, readyForIdentity, store, teamSlug, token],
   );
+
+  useEffect(() => {
+    if (transition?.phase !== 'applying' || transition.kbSlug !== teamSlug
+      || transition.teamId !== (activeContext?.teamId || '')) return;
+    if ((readyForIdentity && schemaReady && contextMatches) || schemaError
+      || startupState === StartupState.ERROR) {
+      store.set(knowledgebaseTransitionAtom, null);
+    }
+  }, [activeContext?.teamId, contextMatches, readyForIdentity, schemaError, schemaReady, startupState, store, teamSlug, transition]);
 
   const yjsBinding = useGraphYjsBinding(ydoc, userMutationGuard);
   const wikiYjsBinding = useWikiYjsBinding(ydoc, teamSlug);
@@ -3577,14 +3621,24 @@ function YjsInitializer({
     editingState,
     persistenceState,
     editBlockAt,
+    confirmPendingChanges,
+    requestProjectionStatus,
     userMutationGuard,
-    canUserMutate: editingState !== 'blocked',
+    canUserMutate: !transition && readyForIdentity && schemaReady && contextMatches && editingState !== 'blocked',
   };
 
   return (
     <YjsContext.Provider value={contextValue}>
       <CollaborationStatus session={collaborationSession} />
-      {errorKind === StartupErrorKind.AUTHENTICATION_FAILED ? null : startupState === StartupState.ERROR || startupState === StartupState.CHECKING || startupState === StartupState.CONNECTING ? (
+      {transition && transition.phase !== 'error' ? null : schemaError ? (
+        <CollaborationStartupScreen
+          startupState={StartupState.ERROR}
+          error={schemaError}
+          onRetry={() => store.set(activeKnowledgebaseContextAtom, { ...activeContext })}
+        />
+      ) : errorKind === StartupErrorKind.AUTHENTICATION_FAILED ? null : startupState === StartupState.ERROR ? (
+        <CollaborationStartupScreen startupState={startupState} error={error} onRetry={reconnect} />
+      ) : !schemaReady || !contextMatches || !readyForIdentity || startupState === StartupState.CHECKING || startupState === StartupState.CONNECTING ? (
         <CollaborationStartupScreen
           startupState={startupState}
           error={error}
@@ -3642,6 +3696,7 @@ export default function App({ store }) {
         <Route path="*" element={<Navigate to="/" replace state={{ forceTeamEntry: true }} />} />
       </Routes>
       <SessionExpiredDialog />
+      <KnowledgebaseTransitionModal />
     </Provider>
   );
 }

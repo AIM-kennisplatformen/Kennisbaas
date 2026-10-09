@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useStore } from 'jotai';
+import { YjsContext } from '../contexts/YjsContext';
 import { BookOpen, LogOut, RotateCcw, Settings, Shield, Users } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -91,6 +93,8 @@ function Avatar({
  * no-cache-yet case).
  */
 function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
+  const store = useStore();
+  const collaboration = useContext(YjsContext);
   const userId = useMemo(() => getStoredUserSession()?.userId || '', []);
   const [groups, setGroups] = useState(() => getCachedKnowledgebaseAccess(userId) || []);
   const hasCachedData = useMemo(
@@ -164,6 +168,10 @@ function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
       setError('');
       try {
         await enterKnowledgebase({
+          store,
+          beforeEnter: kb.slug !== currentKbSlug && collaboration
+            ? collaboration.confirmPendingChanges
+            : undefined,
           kbSlug: kb.slug,
           kbName: kb.name,
           schemaName: kb.schema_name,
@@ -177,7 +185,7 @@ function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
         setBusy(false);
       }
     },
-    [onEnter],
+    [collaboration, currentKbSlug, onEnter, store],
   );
 
   if (loading) {

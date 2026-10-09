@@ -14,6 +14,8 @@ test('real graph workspace renders nodes and changes UUID-bound navigation', asy
       concept_types: [],
       arrow_types: [],
       base_attributes: [],
+      graph_subset_field: null,
+      graph_subset: null,
     })),
   );
   const onNavigate = vi.fn();

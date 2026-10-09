@@ -1,10 +1,14 @@
 import { atom } from 'jotai';
-import { loadable } from 'jotai/utils';
+import { loadable, selectAtom } from 'jotai/utils';
 import { getStoredUserToken } from '../utils/authSession';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 
 export const activeKnowledgebaseContextAtom = atom(null);
+
+export function getSchemaContextIdentity(context) {
+  return context?.kbSlug ? JSON.stringify([context.kbSlug, context.teamId || null]) : null;
+}
 
 export const DEFAULT_SCHEMA_STYLE = {
   icon: '🛸',
@@ -29,17 +33,13 @@ export const schemaCatalogAtom = atom(async () => {
 
 export const schemaCatalogLoadableAtom = loadable(schemaCatalogAtom);
 
-// Async atom that fetches the active team's schema.
+// Jotai invalidates the pending promise when its requested context changes.
 export const schemaAtom = atom(async (get) => {
   const context = get(activeKnowledgebaseContextAtom);
+  const contextIdentity = getSchemaContextIdentity(context);
 
-  if (!context?.kbSlug) {
-    return {
-      schema_name: null,
-      concept_types: [],
-      arrow_types: [],
-      base_attributes: [],
-    };
+  if (!contextIdentity) {
+    return null;
   }
 
   try {
@@ -53,14 +53,91 @@ export const schemaAtom = atom(async (get) => {
     if (!res.ok) {
       throw new Error(`Schema fetch failed: ${res.status}`);
     }
-    return await res.json();
+    const schema = await res.json();
+    if (!getGraphSubsetFromSchema(schema).ready) {
+      throw new Error('Schema projection metadata is unavailable');
+    }
+    return {
+      ...schema,
+      contextIdentity,
+      requestedContext: { kbSlug: context.kbSlug, teamId: context.teamId || null },
+    };
   } catch (err) {
     console.error('Failed to fetch schema:', err);
     throw err;
   }
 });
 
-export const schemaLoadableAtom = loadable(schemaAtom);
+const requestedSchemaLoadableAtom = loadable(schemaAtom);
+
+function retainUnchangedDefinitions(previous, next) {
+  if (Object.is(previous, next)) return previous;
+  if (!previous || !next || typeof previous !== 'object' || typeof next !== 'object'
+    || Array.isArray(previous) !== Array.isArray(next)) return next;
+
+  const keys = Object.keys(next);
+  let unchanged = keys.length === Object.keys(previous).length;
+  let retained = next;
+  for (const key of keys) {
+    const value = retainUnchangedDefinitions(previous[key], next[key]);
+    if (!Object.hasOwn(previous, key) || !Object.is(value, previous[key])) unchanged = false;
+    if (!Object.is(value, next[key])) {
+      if (retained === next) retained = Array.isArray(next) ? next.slice() : { ...next };
+      retained[key] = value;
+    }
+  }
+  return unchanged ? previous : retained;
+}
+
+// selectAtom's previous slice belongs to the Jotai store. Retain only definitions,
+// never a previous team's subset or a schema-name-based response cache.
+const schemaDefinitionsAtom = selectAtom(requestedSchemaLoadableAtom, (result, previous) => {
+  if (result.state !== 'hasData' || !result.data) return previous ?? null;
+  return retainUnchangedDefinitions(previous, {
+    requestedContext: result.data.requestedContext,
+    concept_types: result.data.concept_types,
+    arrow_types: result.data.arrow_types,
+    base_attributes: result.data.base_attributes,
+  });
+});
+
+// Team-specific attribute options can change while node presentation stays equal.
+const retainedSchemaPresentationAtom = selectAtom(schemaDefinitionsAtom, (definitions, previous) => {
+  if (!definitions) return null;
+  return retainUnchangedDefinitions(previous, {
+    concept_types: (definitions.concept_types || []).map(({ type_name, display, subtitle_attributes }) => ({
+      type_name,
+      display,
+      subtitle_attributes,
+    })),
+  });
+});
+
+export const schemaPresentationAtom = atom((get) => {
+  const context = get(activeKnowledgebaseContextAtom);
+  const definitions = get(schemaDefinitionsAtom);
+  if (!context?.kbSlug || definitions?.requestedContext.kbSlug !== context.kbSlug) return null;
+  return get(retainedSchemaPresentationAtom);
+});
+
+export const schemaLoadableAtom = atom((get) => {
+  const result = get(requestedSchemaLoadableAtom);
+  const definitions = get(schemaDefinitionsAtom);
+  if (result.state !== 'hasData' || !result.data) return result;
+  if (result.data.contextIdentity !== getSchemaContextIdentity(get(activeKnowledgebaseContextAtom))) {
+    return { state: 'loading' };
+  }
+  return { state: 'hasData', data: { ...result.data, ...definitions } };
+});
+
+export const schemaReadinessAtom = atom((get) => {
+  const result = get(schemaLoadableAtom);
+  const contextIdentity = getSchemaContextIdentity(get(activeKnowledgebaseContextAtom));
+  const ready = Boolean(contextIdentity && result.state === 'hasData'
+    && result.data?.contextIdentity === contextIdentity
+    && getGraphSubsetFromSchema(result.data).ready);
+  return { ready, contextIdentity: ready ? contextIdentity : null };
+});
 
 // Derived atoms for convenience.
 export const conceptTypesAtom = atom((get) => {
@@ -111,12 +188,17 @@ export function getSubtitleAttributesFromSchema(schema, typeName) {
 }
 
 export function getGraphSubsetFromSchema(schema) {
-  const fieldName = schema?.graph_subset_field || null;
-  const context = schema?.graph_subset || null;
+  const context = schema?.graph_subset;
+  const fieldName = schema?.graph_subset_field;
+  const ready = Boolean(schema && Object.hasOwn(schema, 'graph_subset_field')
+    && (fieldName === null || (typeof fieldName === 'string' && fieldName.length > 0))
+    && context?.field_name === fieldName
+    && Array.isArray(context?.values) && Array.isArray(context?.assigned_values));
   return {
-    fieldName,
-    values: Array.isArray(context?.values) ? context.values : [],
-    assignedValues: Array.isArray(context?.assigned_values) ? context.assigned_values : [],
+    ready,
+    fieldName: ready ? fieldName : null,
+    values: ready ? context.values : [],
+    assignedValues: ready ? context.assigned_values : [],
   };
 }
 

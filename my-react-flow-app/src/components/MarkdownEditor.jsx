@@ -245,7 +245,7 @@ function useWikiCollaborationV2(editor, id, doc, provider, rootName, options = {
         return;
       }
 
-      syncLexicalUpdateToYjsV2__EXPERIMENTAL(
+      const sync = () => syncLexicalUpdateToYjsV2__EXPERIMENTAL(
         binding,
         provider,
         prevEditorState,
@@ -254,6 +254,8 @@ function useWikiCollaborationV2(editor, id, doc, provider, rootName, options = {
         normalizedNodes,
         tags,
       );
+      if (tags.has('wiki-collaboration-bootstrap')) doc.transact(sync, 'typedb:hydrate');
+      else sync();
     });
 
     const handleAwarenessUpdate = () => {
@@ -264,11 +266,13 @@ function useWikiCollaborationV2(editor, id, doc, provider, rootName, options = {
     provider.awareness.on('update', handleAwarenessUpdate);
 
     return () => {
+      // Publish any queued local editor update before detaching collaboration.
+      editor.update(() => {}, { discrete: true });
       binding.root.unobserveDeep(handleYjsTreeChanges);
       provider.awareness.off('update', handleAwarenessUpdate);
       removeUpdateListener();
     };
-  }, [binding, editor, provider]);
+  }, [binding, doc, editor, provider]);
 
   useEffect(() => {
     if (!provider) {

@@ -10,12 +10,16 @@ import {
   getSubtitleAttributesFromSchema,
   getWikiTemplateFromSchema,
   schemaLoadableAtom,
+  schemaPresentationAtom,
+  schemaReadinessAtom,
 } from '../store/schemaAtom';
 
 export function useSchemaDiscovery() {
   const schemaResult = useAtomValue(schemaLoadableAtom);
+  const { ready, contextIdentity } = useAtomValue(schemaReadinessAtom);
+  const presentation = useAtomValue(schemaPresentationAtom);
 
-  const schema = schemaResult.state === 'hasData' ? schemaResult.data : null;
+  const schema = ready ? schemaResult.data : null;
   const loading = schemaResult.state === 'loading';
   const error = schemaResult.state === 'hasError' ? schemaResult.error : null;
 
@@ -24,8 +28,8 @@ export function useSchemaDiscovery() {
   }, [schema]);
 
   const getEntityStyle = useCallback((typeName) => {
-    return getStyleFromSchema(schema, typeName);
-  }, [schema]);
+    return getStyleFromSchema(presentation, typeName);
+  }, [presentation]);
 
   const getAvailableTypes = useCallback(() => {
     if (!schema) {
@@ -48,8 +52,8 @@ export function useSchemaDiscovery() {
   }, [schema]);
 
   const getSubtitleAttributes = useCallback((typeName) => {
-    return getSubtitleAttributesFromSchema(schema, typeName);
-  }, [schema]);
+    return getSubtitleAttributesFromSchema(presentation, typeName);
+  }, [presentation]);
 
   const getWikiTemplate = useCallback((typeName) => {
     return getWikiTemplateFromSchema(schema, typeName);
@@ -59,6 +63,8 @@ export function useSchemaDiscovery() {
 
   return useMemo(() => ({
     schema,
+    ready,
+    contextIdentity,
     loading,
     error,
     getSchemaForType,
@@ -72,6 +78,7 @@ export function useSchemaDiscovery() {
     graphSubset,
   }), [
     error,
+    contextIdentity,
     getAvailableTypes,
     getBaseAttributes,
     getEntityStyle,
@@ -82,6 +89,7 @@ export function useSchemaDiscovery() {
     getWikiTemplate,
     graphSubset,
     loading,
+    ready,
     schema,
   ]);
 }

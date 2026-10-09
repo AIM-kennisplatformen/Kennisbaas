@@ -14,8 +14,14 @@ Feature: Preventive collaboration safety
   Scenario: Paused editing preserves navigation, selection, inspection, and copying
     Then a concept can still be opened and its wiki text selected and copied
 
-  Scenario: Reconnection does not claim changes are saved before confirmation
-    Then restored connection status distinguishes pending, failed, and server-confirmed saving
+  Scenario: Journal acceptance and database application are separate save milestones
+    Then saving status distinguishes pending, failed, accepted, and database-applied changes
+
+  Scenario: Disconnecting does not describe already accepted changes as tab-only
+    Then the offline warning preserves the accepted checkpoint and warns about new edits
 
   Scenario: A changed room generation reports discarded unconfirmed edits
     Then the status alerts that the current server version replaced the disconnected session
+
+  Scenario: An unchanged TypeDB baseline needs no journal timestamp
+    Then the accepted baseline displays its durable TypeDB checkpoint without inventing an acceptance time

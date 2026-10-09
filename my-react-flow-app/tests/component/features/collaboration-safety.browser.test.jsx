@@ -34,7 +34,7 @@ describeFeature(feature, ({ Scenario }) => {
       );
 
       await expect.element(screen.getByRole('status')).toHaveTextContent(
-        'Connection interrupted. Changes are currently stored only in this tab. Keep this tab open. Editing will pause in 02:00.',
+        'Connection interrupted. Unconfirmed changes may exist only in this tab. Keep this tab open. Editing will pause in 02:00.',
       );
     });
   });
@@ -104,18 +104,18 @@ describeFeature(feature, ({ Scenario }) => {
     });
   });
 
-  Scenario('Reconnection does not claim changes are saved before confirmation', ({ Then }) => {
-    Then('restored connection status distinguishes pending, failed, and server-confirmed saving', async () => {
+  Scenario('Journal acceptance and database application are separate save milestones', ({ Then }) => {
+    Then('saving status distinguishes pending, failed, accepted, and database-applied changes', async () => {
       const screen = await render(
         <CollaborationStatus
           session={session({
             connection: CollaborationConnection.CONNECTED,
-            persistence: CollaborationPersistence.CONFIRMING,
+            persistence: CollaborationPersistence.ACCEPTING,
           })}
         />,
       );
       await expect.element(screen.getByRole('status')).toHaveTextContent(
-        'Connection restored. Checking pending changes...',
+        'Accepting changes into the durable journal...',
       );
 
       await screen.rerender(
@@ -127,20 +127,48 @@ describeFeature(feature, ({ Scenario }) => {
         />,
       );
       await expect.element(screen.getByRole('alert')).toHaveTextContent(
-        'Connection restored, but saving is not confirmed. Keep this tab open. We are still trying to save your changes.',
+        'Changes are not durably accepted. Keep this tab open. Reconnect or try again before leaving.',
       );
 
       await screen.rerender(
         <CollaborationStatus
           session={session({
             connection: CollaborationConnection.CONNECTED,
-            persistence: CollaborationPersistence.CONFIRMED,
-            lastDurablyConfirmedAt: '2026-09-06T12:34:00',
+            persistence: CollaborationPersistence.ACCEPTED,
+            lastAcceptedAt: '2026-10-08T12:34:00',
+            acceptedSequence: 8,
+            appliedSequence: 5,
           })}
         />,
       );
       await expect.element(screen.getByRole('status')).toHaveTextContent(
-        'All changes saved. Changes were saved at 12:34.',
+        'Changes durably accepted at 12:34. TypeDB is still catching up (applied 5 of 8). You can leave; direct database readers may see older values.',
+      );
+      await screen.rerender(
+        <CollaborationStatus session={session({
+          connection: CollaborationConnection.CONNECTED,
+          persistence: CollaborationPersistence.ACCEPTED,
+          lastAcceptedAt: '2026-10-08T12:34:00',
+          acceptedSequence: 8, appliedSequence: 8,
+        })} />,
+      );
+      await expect.element(screen.getByRole('status')).toHaveTextContent(
+        'Changes durably accepted at 12:34 and applied to TypeDB (sequence 8).',
+      );
+    });
+  });
+
+  Scenario('Disconnecting does not describe already accepted changes as tab-only', ({ Then }) => {
+    Then('the offline warning preserves the accepted checkpoint and warns about new edits', async () => {
+      const screen = await render(<CollaborationStatus session={session({
+        connection: CollaborationConnection.DISCONNECTED,
+        editing: CollaborationEditing.GRACE,
+        persistence: CollaborationPersistence.ACCEPTED,
+        disconnectedAt: 1_000, editBlockAt: 121_000,
+        acceptedSequence: 8, appliedSequence: 5,
+      })} now={1_000} />);
+      await expect.element(screen.getByRole('status')).toHaveTextContent(
+        'Previously accepted changes are safe in the journal; new edits remain only in this tab until accepted.',
       );
     });
   });
@@ -154,6 +182,30 @@ describeFeature(feature, ({ Scenario }) => {
       );
       await expect.element(screen.getByRole('alert')).toHaveTextContent(
         'The editing session changed. Changes made while disconnected could not be saved. The current server version has been loaded.',
+      );
+    });
+  });
+  Scenario('An unchanged TypeDB baseline needs no journal timestamp', ({ Then }) => {
+    Then('the accepted baseline displays its durable TypeDB checkpoint without inventing an acceptance time', async () => {
+      const screen = await render(<CollaborationStatus session={session({
+        connection: CollaborationConnection.CONNECTED,
+        persistence: CollaborationPersistence.ACCEPTED,
+        acceptedSequence: 0,
+        appliedSequence: 0,
+        lastAcceptedAt: null,
+      })} />);
+      await expect.element(screen.getByRole('status')).toHaveTextContent(
+        'Current changes are durable in TypeDB (sequence 0).',
+      );
+      await screen.rerender(<CollaborationStatus session={session({
+        connection: CollaborationConnection.DISCONNECTED,
+        editing: CollaborationEditing.GRACE,
+        persistence: CollaborationPersistence.ACCEPTED,
+        acceptedSequence: 0, appliedSequence: 0, lastAcceptedAt: null,
+        disconnectedAt: 1_000, editBlockAt: 121_000,
+      })} now={1_000} />);
+      await expect.element(screen.getByRole('status')).toHaveTextContent(
+        'Connection interrupted. Current changes are durable in TypeDB; new edits remain only in this tab until accepted. Keep this tab open. Editing will pause in 02:00.',
       );
     });
   });

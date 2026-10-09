@@ -25,29 +25,66 @@ describe('authenticated API client', () => {
 
 
 describe('knowledgebase entry', () => {
-  it('stores the exact backend entry identity', async () => {
-    const stored = [];
+  it.each(['music', 'demand'])('does not let a late entry replace the latest selected identity in %s', async (kbSlug) => {
+    let releaseFirst;
+    const first = new Promise((resolve) => { releaseFirst = resolve; });
+    const session = {};
     vi.doMock('../../src/utils/apiClient', () => ({
-      knowledgebaseLogin: vi.fn().mockResolvedValue({ token: 'kb-token' }),
+      knowledgebaseLogin: vi.fn().mockReturnValueOnce(first)
+        .mockResolvedValueOnce({ token: 'team-b-token' }),
     }));
     vi.doMock('../../src/utils/authSession', () => ({
-      setCurrentEntry: (entry) => stored.push(['entry', entry]),
-      setLastKnowledgebaseSlug: (slug) => stored.push(['slug', slug]),
-      setStoredAuthToken: (token) => stored.push(['token', token]),
+      setCurrentEntry: (entry) => { session.entry = entry; },
+      setLastKnowledgebaseSlug: (slug) => { session.slug = slug; },
+      setStoredAuthToken: (token) => { session.token = token; },
     }));
     const { enterKnowledgebase } = await import('../../src/utils/kbEntry');
+    const older = enterKnowledgebase({ kbSlug: 'music', teamId: 'team-a' });
+    const olderResult = expect(older).rejects.toMatchObject({ name: 'AbortError' });
+    await enterKnowledgebase({ kbSlug, teamId: 'team-b' });
+    releaseFirst({ token: 'team-a-token' });
+    await olderResult;
+    expect(session).toEqual({
+      slug: kbSlug, token: 'team-b-token',
+      entry: { kbSlug, kbName: kbSlug, teamId: 'team-b', teamName: '' },
+    });
+  });
 
+  it('does not apply an entry cancelled by route cleanup', async () => {
+    let release;
+    const pending = new Promise((resolve) => { release = resolve; });
+    const session = { token: 'previous-token' };
+    vi.doMock('../../src/utils/apiClient', () => ({ knowledgebaseLogin: () => pending }));
+    vi.doMock('../../src/utils/authSession', () => ({
+      setCurrentEntry: (entry) => { session.entry = entry; },
+      setLastKnowledgebaseSlug: (slug) => { session.slug = slug; },
+      setStoredAuthToken: (token) => { session.token = token; },
+    }));
+    const { enterKnowledgebase } = await import('../../src/utils/kbEntry');
+    const controller = new AbortController();
+    const entry = enterKnowledgebase({ kbSlug: 'music', signal: controller.signal });
+    const outcome = expect(entry).rejects.toMatchObject({ name: 'AbortError' });
+    controller.abort();
+    release({ token: 'obsolete-token' });
+    await outcome;
+    expect(session).toEqual({ token: 'previous-token' });
+  });
+
+  it('keeps the outgoing identity when its edits cannot be confirmed', async () => {
+    const session = { token: 'outgoing-token', entry: { kbSlug: 'music', teamId: 'team-a' } };
+    vi.doMock('../../src/utils/apiClient', () => ({
+      knowledgebaseLogin: () => Promise.resolve({ token: 'incoming-token' }),
+    }));
+    vi.doMock('../../src/utils/authSession', () => ({
+      setCurrentEntry: (entry) => { session.entry = entry; },
+      setLastKnowledgebaseSlug: (slug) => { session.slug = slug; },
+      setStoredAuthToken: (token) => { session.token = token; },
+    }));
+    const { enterKnowledgebase } = await import('../../src/utils/kbEntry');
     await expect(enterKnowledgebase({
-      kbSlug: 'music',
-      kbName: 'Music',
-      teamId: 'team-a',
-      teamName: 'Curators',
-    })).resolves.toEqual({ kbSlug: 'music' });
-    expect(stored).toEqual([
-      ['slug', 'music'],
-      ['token', 'kb-token'],
-      ['entry', { kbSlug: 'music', kbName: 'Music', teamId: 'team-a', teamName: 'Curators' }],
-    ]);
+      kbSlug: 'demand', teamId: 'team-b', beforeEnter: async () => false,
+    })).rejects.toThrow('Your latest edits are not durably accepted yet');
+    expect(session).toEqual({ token: 'outgoing-token', entry: { kbSlug: 'music', teamId: 'team-a' } });
   });
 });
 
