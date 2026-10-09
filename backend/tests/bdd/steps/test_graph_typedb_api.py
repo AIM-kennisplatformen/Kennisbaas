@@ -28,7 +28,7 @@ def bdd_graph_service() -> Iterator[GraphService]:
     try:
         with Database(address=TYPEDB_ADDRESS, database=database_name) as database:
             register_schema(database, "music")
-            yield GraphService(database, "music")
+            yield GraphService(database, "music", kb_id="bdd-music-kb")
     finally:
         typedb_service.drop_database(database_name)
 
@@ -66,6 +66,15 @@ def _seed_graph() -> dict[str, list[dict[str, object]]]:
     }
 
 
+def _project_changes(service: GraphService, concepts: list[dict[str, object]], arrows: list[dict[str, object]]) -> None:
+    checkpoint = service.get_snapshot()["checkpoint"]
+    service.apply_delta({
+        "format_version": 1, "kb_id": checkpoint["kb_id"], "data_epoch": checkpoint["data_epoch"],
+        "sequence": checkpoint["applied_sequence"] + 1, "batch_id": str(uuid.uuid4()),
+        "concepts": concepts, "arrows": arrows, "wikis": [], "deleted_concepts": [], "deleted_arrows": [],
+    })
+
+
 @given("docker-compose services are running")
 def services_running() -> None:
     assert typedb_service.health_check()[0] is True
@@ -80,7 +89,7 @@ def seeded_graph(
 ) -> None:
     assert name and schema_name == "music"
     draft = _seed_graph()
-    bdd_graph_service.upsert_full_graph(draft["concepts"], draft["arrows"])
+    _project_changes(bdd_graph_service, draft["concepts"], draft["arrows"])
     api_scenario_state["graph_draft"] = draft
     api_scenario_state["database_exists"] = True
 
@@ -99,7 +108,6 @@ def capture_initial(
     assert name
     draft = api_scenario_state["graph_draft"]
     assert isinstance(draft, dict)
-    bdd_graph_service.upsert_full_graph(draft["concepts"], draft["arrows"])
     api_scenario_state["initial"] = bdd_graph_service.get_full_graph()
     api_scenario_state["initial_status"] = 200
     api_scenario_state["graph_draft"] = {
@@ -121,7 +129,7 @@ def flush_graph(
 ) -> None:
     assert name
     draft = api_scenario_state["graph_draft"]
-    bdd_graph_service.upsert_full_graph(draft["concepts"], draft["arrows"])
+    _project_changes(bdd_graph_service, draft["concepts"], draft["arrows"])
     api_scenario_state["flush_status"] = 200
 
 
@@ -210,7 +218,7 @@ def add_arrow(api_scenario_state: dict[str, object]) -> None:
     api_scenario_state["created_arrow"] = arrow_uuid
 
 
-@when(parsers.re(r"the Hocuspocus service calls POST /internal/knowledgebases/(?P<name>[^/]+)/graph with the captured full graph"))
+@when(parsers.re(r"the Hocuspocus service calls POST /internal/knowledgebases/(?P<name>[^/]+)/delta with the captured changes"))
 def upsert_graph(
     bdd_graph_service: GraphService,
     api_scenario_state: dict[str, object],
@@ -218,7 +226,13 @@ def upsert_graph(
 ) -> None:
     assert name
     draft = api_scenario_state["graph_draft"]
-    bdd_graph_service.upsert_full_graph(draft["concepts"], draft["arrows"])
+    initial = api_scenario_state["initial"]
+    concept_ids = {record["concept_uuid"] for record in initial["concepts"]}
+    arrow_ids = {record["arrow_uuid"] for record in initial["arrows"]}
+    _project_changes(bdd_graph_service,
+        [record for record in draft["concepts"] if record["concept_uuid"] not in concept_ids],
+        [record for record in draft["arrows"] if record["arrow_uuid"] not in arrow_ids],
+    )
     api_scenario_state["upsert_status"] = 200
 
 
@@ -269,7 +283,7 @@ def persist_label_change(
     draft = api_scenario_state["graph_draft"]
     concept_uuid = draft["concepts"][0]["concept_uuid"]
     draft["concepts"][0]["label"] = label
-    bdd_graph_service.upsert_full_graph(draft["concepts"], draft["arrows"])
+    _project_changes(bdd_graph_service, [draft["concepts"][0]], [])
     api_scenario_state["changed_uuid"] = concept_uuid
 
 
@@ -295,7 +309,7 @@ def persist_coordinates(
         concept["position_x"] = float(index * 11)
         concept["position_y"] = float(index * 17)
         expected[concept["concept_uuid"]] = (concept["position_x"], concept["position_y"])
-    bdd_graph_service.upsert_full_graph(draft["concepts"], draft["arrows"])
+    _project_changes(bdd_graph_service, draft["concepts"], [])
     api_scenario_state["expected_coordinates"] = expected
 
 

@@ -6,6 +6,7 @@ from type_bridge import Boolean, DateTime, Double, Integer, SchemaManager, Strin
 from app.models.culinary_domain import Chef, Cuisine, Dish, Restaurant, Technique
 from app.models.demand_domain import DemandArrow, Problem, Solution
 from app.models.graph_base import Arrow, Concept, GenericArrow, UnidentifiedFlyingConcept
+from app.models.graph_stream import GraphAppliedBatch, GraphStream
 from app.models.music_domain import Band, Genre, Instrument, Musician, Song
 
 
@@ -136,7 +137,7 @@ def register_schema(db, schema_name: str):
     schema_definition = require_schema_definition(schema_name)
     validate_registry(schema_name)
     schema = SchemaManager(db)
-    schema.register(Concept, Arrow, *schema_definition.arrow_types, *schema_definition.concept_types)
+    schema.register(Concept, Arrow, GraphStream, GraphAppliedBatch, *schema_definition.arrow_types, *schema_definition.concept_types)
     schema.sync_schema(skip_if_exists=True)
     if schema_definition.graph_subset_field:
         _ensure_subset_cardinality(db, schema_definition)

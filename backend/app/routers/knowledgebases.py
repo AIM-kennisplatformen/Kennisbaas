@@ -25,6 +25,7 @@ from app.services.knowledgebase import (
 from app.services.graph_subset import GraphSubsetError, graph_subset_service
 from app.services.team_registry import team_registry_service
 from app.services.typedb import typedb_service
+from app.services.stream_maintenance import StreamMaintenanceError
 from app.services.user_registry import UserRecord
 from app.utils.auth import normalize_team_slug
 from app.utils.deps import get_current_user, require_admin
@@ -215,6 +216,8 @@ async def delete_knowledgebase(
         await run_in_threadpool(knowledgebase_service.delete_kb, kb_id)
     except KnowledgebaseNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except StreamMaintenanceError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

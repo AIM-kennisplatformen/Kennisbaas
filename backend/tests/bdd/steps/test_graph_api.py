@@ -165,17 +165,21 @@ def add_concept(api_scenario_state: dict[str, object], type_name: str, label: st
     api_scenario_state["created_concept_uuid"] = concept_uuid
 
 
-@when(parsers.re(r"the Hocuspocus service calls POST /internal/knowledgebases/(?P<requested_slug>[^/]+)/graph with the captured full graph"))
+@when(parsers.re(r"the Hocuspocus service calls POST /internal/knowledgebases/(?P<requested_slug>[^/]+)/delta with the captured changes"))
 def post_internal_graph(
     api_client: TestClient,
     api_scenario_state: dict[str, object],
     requested_slug: str,
 ) -> None:
     slug = _physical_slug(api_scenario_state, requested_slug)
+    graph = api_scenario_state["graph_draft"]
+    initial = api_scenario_state["initial_graph_response"].json()
+    checkpoint = initial["checkpoint"]
+    initial_ids = {record["concept_uuid"] for record in initial["concepts"]}
     api_scenario_state["upsert_response"] = api_client.post(
-        f"/internal/knowledgebases/{slug}/graph",
+        f"/internal/knowledgebases/{slug}/delta",
         headers={"Authorization": "Bearer test-service-token"},
-        json=api_scenario_state["graph_draft"],
+        json={"format_version": 1, "kb_id": checkpoint["kb_id"], "data_epoch": checkpoint["data_epoch"], "sequence": checkpoint["applied_sequence"] + 1, "batch_id": str(uuid.uuid4()), "concepts": [record for record in graph["concepts"] if record["concept_uuid"] not in initial_ids], "arrows": []},
     )
 
 

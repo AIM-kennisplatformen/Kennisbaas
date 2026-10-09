@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from type_bridge import Database
 
 from app.models.registry import register_schema
-from app.services.graph_service import GraphService
+from app.services.graph_service import GraphService, GraphStreamConflict
 from app.services.knowledgebase import knowledgebase_service
 from app.services.typedb import typedb_service
 from app.services.user_registry import UserRecord
@@ -22,24 +22,28 @@ router = APIRouter()
 @dataclass
 class KnowledgebaseDatabaseContext:
     kb_slug: str
+    kb_id: str
     schema_name: str
     db: Database
 
 
 
-class BulkGraphRequest(BaseModel):
+class WikiDeltaEntry(BaseModel):
+    concept_uuid: str
+    wiki_content: str
+
+
+class GraphDeltaRequest(BaseModel):
+    format_version: Literal[1]
+    kb_id: str
+    data_epoch: str
+    sequence: int = Field(ge=1)
+    batch_id: str = Field(min_length=1)
     concepts: list[dict[str, Any]] = Field(default_factory=list)
     arrows: list[dict[str, Any]] = Field(default_factory=list)
-
-
-
-class WikiBulkEntry(BaseModel):
-    concept_uuid: str
-    wiki_content: str = ""
-
-
-class WikiBulkRequest(BaseModel):
-    wikis: list[WikiBulkEntry] = Field(default_factory=list)
+    wikis: list[WikiDeltaEntry] = Field(default_factory=list)
+    deleted_concepts: list[str] = Field(default_factory=list)
+    deleted_arrows: list[str] = Field(default_factory=list)
 
 
 
@@ -83,6 +87,7 @@ def get_kb_db(
                 register_schema(db, kb.schema_name)
             yield KnowledgebaseDatabaseContext(
                 kb_slug=kb.slug,
+                kb_id=kb.kb_id,
                 schema_name=kb.schema_name,
                 db=db,
             )
@@ -98,7 +103,7 @@ def get_kb_db(
 def get_kb_graph_service(
     context: KnowledgebaseDatabaseContext = Depends(get_kb_db),
 ) -> GraphService:
-    return GraphService(context.db, context.schema_name)
+    return GraphService(context.db, context.schema_name, kb_id=context.kb_id)
 
 
 def get_internal_kb_db(
@@ -124,6 +129,7 @@ def get_internal_kb_db(
                 register_schema(db, kb.schema_name)
             yield KnowledgebaseDatabaseContext(
                 kb_slug=kb.slug,
+                kb_id=kb.kb_id,
                 schema_name=kb.schema_name,
                 db=db,
             )
@@ -139,7 +145,7 @@ def get_internal_kb_db(
 def get_internal_kb_graph_service(
     context: KnowledgebaseDatabaseContext = Depends(get_internal_kb_db),
 ) -> GraphService:
-    return GraphService(context.db, context.schema_name)
+    return GraphService(context.db, context.schema_name, kb_id=context.kb_id)
 
 
 def _validation_error(exc: Exception) -> HTTPException:
@@ -202,7 +208,7 @@ async def get_internal_kb_full_graph(
     service: GraphService = Depends(get_internal_kb_graph_service),
 ):
     try:
-        return await run_in_threadpool(service.get_full_graph)
+        return await run_in_threadpool(service.get_snapshot)
     except Exception as exc:
         raise _typedb_error(exc) from exc
 
@@ -267,18 +273,16 @@ async def get_internal_kb_startup_status(
     }
 
 
-@router.post("/internal/knowledgebases/{kb_slug}/graph")
-async def upsert_internal_kb_full_graph(
+@router.post("/internal/knowledgebases/{kb_slug}/delta")
+async def apply_internal_kb_delta(
     kb_slug: str,
-    body: BulkGraphRequest,
+    body: GraphDeltaRequest,
     service: GraphService = Depends(get_internal_kb_graph_service),
 ):
     try:
-        return await run_in_threadpool(
-            service.upsert_full_graph,
-            body.concepts,
-            body.arrows,
-        )
+        return await run_in_threadpool(service.apply_delta, body.model_dump())
+    except GraphStreamConflict as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"errorCode": exc.error_code}) from exc
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
@@ -308,17 +312,3 @@ async def get_internal_kb_wiki(
     return {"wiki_content": wiki_content}
 
 
-@router.post("/internal/knowledgebases/{kb_slug}/wiki/bulk")
-async def bulk_update_internal_kb_wiki(
-    kb_slug: str,
-    body: WikiBulkRequest,
-    service: GraphService = Depends(get_internal_kb_graph_service),
-):
-    try:
-        updated = await run_in_threadpool(
-            service.bulk_update_wiki_content,
-            [entry.model_dump() for entry in body.wikis],
-        )
-    except Exception as exc:
-        raise _typedb_error(exc) from exc
-    return {"status": "ok", "updated": updated}

@@ -22,6 +22,7 @@ from app.routers import (
 )
 from app.services import knowledgebase as knowledgebase_module
 from app.services import credential_tokens as credential_tokens_module
+from app.services import stream_maintenance as stream_maintenance_module
 from app.services.knowledgebase import (
     AssignedTeamRecord,
     KnowledgebaseError,
@@ -395,6 +396,7 @@ class FakeGraphService:
         self.events: list[str] = []
         self.has_data = True
         self.get_full_graph_calls = 0
+        self.checkpoint = {"kb_id": "kb-music", "data_epoch": "test-epoch", "applied_sequence": 0, "applied_batch_id": None}
 
     def get_full_graph(self) -> dict[str, list[dict[str, Any]]]:
         self.events.append("get-full-graph")
@@ -404,27 +406,27 @@ class FakeGraphService:
             "arrows": [dict(item) for item in self.graph["arrows"]],
         }
 
-    def upsert_full_graph(
-        self,
-        concepts: list[dict[str, Any]],
-        arrows: list[dict[str, Any]],
-    ) -> dict[str, list[dict[str, Any]]]:
-        self.events.append("upsert-full-graph")
-        self.graph = {
-            "concepts": [dict(item) for item in concepts],
-            "arrows": [dict(item) for item in arrows],
-        }
-        return self.get_full_graph()
+    def get_snapshot(self) -> dict[str, Any]:
+        return {**self.get_full_graph(), "checkpoint": dict(self.checkpoint)}
+
+    def apply_delta(self, batch: dict[str, Any]) -> dict[str, Any]:
+        self.events.append("apply-delta")
+        for collection, identity, deleted in (("concepts", "concept_uuid", "deleted_concepts"), ("arrows", "arrow_uuid", "deleted_arrows")):
+            records = {item[identity]: dict(item) for item in self.graph[collection]}
+            for record in batch[collection]:
+                records[record[identity]] = {**records.get(record[identity], {}), **record}
+            for key in batch[deleted]:
+                records.pop(key, None)
+            self.graph[collection] = list(records.values())
+        for entry in batch["wikis"]:
+            self.wikis[entry["concept_uuid"]] = entry["wiki_content"]
+        self.checkpoint.update(kb_id=batch["kb_id"], data_epoch=batch["data_epoch"], applied_sequence=batch["sequence"], applied_batch_id=batch["batch_id"])
+        return {"checkpoint": dict(self.checkpoint), "timings": {}}
 
     def get_wiki_content(self, concept_uuid: str) -> str | None:
         self.events.append(f"get-wiki:{concept_uuid}")
         return self.wikis.get(concept_uuid)
 
-    def bulk_update_wiki_content(self, entries: list[dict[str, str]]) -> int:
-        self.events.append("bulk-wiki")
-        for entry in entries:
-            self.wikis[entry["concept_uuid"]] = entry["wiki_content"]
-        return len(entries)
 
     def has_any_concept(self) -> bool:
         self.events.append("has-any-concept")
@@ -719,7 +721,7 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
     fake_graph_subsets = FakeGraphSubsetService()
     fake_email = FakeEmailService()
 
-    for module in (auth_router, auth_utils, deps, knowledgebases, knowledgebase_module, teams):
+    for module in (auth_router, auth_utils, deps, knowledgebases, knowledgebase_module, stream_maintenance_module, teams):
         monkeypatch.setattr(module, "get_settings", lambda: settings)
 
     monkeypatch.setattr(deps, "user_registry_service", fake_users)
@@ -740,7 +742,11 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
     monkeypatch.setattr(graph_v2, "typedb_service", fake_typedb)
     monkeypatch.setattr(graph_v2, "Database", FakeDatabase)
     monkeypatch.setattr(graph_v2, "register_schema", lambda _db, _schema: None)
-    monkeypatch.setattr(graph_v2, "GraphService", lambda _db, _schema: fake_graph)
+    def graph_service(_db: Any, _schema: str, *, kb_id: str | None = None) -> FakeGraphService:
+        if kb_id:
+            fake_graph.checkpoint["kb_id"] = kb_id
+        return fake_graph
+    monkeypatch.setattr(graph_v2, "GraphService", graph_service)
     monkeypatch.setattr(knowledgebases, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(knowledgebases, "typedb_service", fake_typedb)
     monkeypatch.setattr(knowledgebases, "team_registry_service", fake_team_registry)

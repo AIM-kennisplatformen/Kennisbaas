@@ -419,7 +419,7 @@ class _ControlResponse:
         return None
 
     def read(self) -> bytes:
-        return b"{}"
+        return b'{"ownership_id":"test-exclusive-owner"}'
 
 
 @pytest.mark.asyncio
@@ -446,7 +446,7 @@ async def test_guarded_test_reset_succeeds_for_admin_when_enabled(
     "control_error",
     [
         urllib.error.HTTPError(
-            "http://hocuspocus:1235/test-unload-all",
+            "http://hocuspocus:1235/maintenance/kb-music/acquire",
             500,
             "Internal Server Error",
             None,
@@ -456,7 +456,7 @@ async def test_guarded_test_reset_succeeds_for_admin_when_enabled(
     ],
     ids=["non-2xx", "unreachable"],
 )
-async def test_guarded_test_reset_fails_closed_when_rooms_cannot_be_unloaded(
+async def test_guarded_test_reset_fails_closed_when_stream_ownership_is_unavailable(
     client: AsyncClient,
     backend_state: Any,
     monkeypatch: pytest.MonkeyPatch,
@@ -476,7 +476,7 @@ async def test_guarded_test_reset_fails_closed_when_rooms_cannot_be_unloaded(
 
     assert response.status_code == 503
     assert response.json() == {
-        "detail": "Collaboration rooms could not be unloaded; registry reset was not started."
+        "detail": "Collaboration stream ownership failed; registry reset was not completed."
     }
     assert backend_state.users.reset_count == 0
     assert backend_state.team_memberships.mark_stale_count == 0
