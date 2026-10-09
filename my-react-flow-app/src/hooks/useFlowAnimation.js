@@ -3,6 +3,8 @@ import { useReactFlow } from '@xyflow/react';
 import { applyAvsdfLayout, applyColaLayout, applyFcoseLayout } from '../utils/cytoscapeLayout';
 import { useYjs } from '../contexts/YjsContext';
 
+const DEBUG_LAYOUT = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GRAPH_PROJECTION === 'true';
+
 function positiveDimension(...values) {
   for (const value of values) {
     const dimension = Number(value);
@@ -72,6 +74,8 @@ function calculateFitViewport(nodes, positions, viewportWidth, viewportHeight, p
  * @returns {Object} - Animation controls and state
  */
 export function useFlowAnimation(nodes, edges, setNodes) {
+  const graphRef = useRef({ nodes, edges });
+  graphRef.current = { nodes, edges };
   const { setViewport, getViewport } = useReactFlow();
   const animationFrameRef = useRef(null);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -363,22 +367,18 @@ export function useFlowAnimation(nodes, edges, setNodes) {
 
   // Function to apply fcose layout with smooth animation
   const applyFcosePositions = useCallback((options = {}) => {
+    const { nodes, edges } = graphRef.current;
     if (nodes.length === 0) return;
     const source = options.source ?? 'fcose';
 
-    console.log('[FlowAnimation] applyFcosePositions start', {
-      ydocClientId: ydoc?.clientID ?? null,
-      source,
-      nodeCount: nodes.length,
-      edgeCount: edges.length,
-      nodes: nodes.map((node) => ({
-        id: String(node.id),
-        position: {
-          x: Number(node.position?.x ?? 0),
-          y: Number(node.position?.y ?? 0),
-        },
-      })),
-    });
+    if (DEBUG_LAYOUT) {
+      console.debug('[FlowAnimation] layout start', {
+        ydocClientId: ydoc?.clientID ?? null,
+        source,
+        nodeCount: nodes.length,
+        edgeCount: edges.length,
+      });
+    }
     
     // Cancel any ongoing animation
     if (animationFrameRef.current) {
@@ -474,18 +474,13 @@ export function useFlowAnimation(nodes, edges, setNodes) {
           id: node.id,
           position: targetPositions[index]
         }));
-        console.log('[FlowAnimation] applyFcosePositions complete', {
-          ydocClientId: ydoc?.clientID ?? null,
-          source,
-          nodeCount: finalPositions.length,
-          finalPositions: finalPositions.map(({ id, position }) => ({
-            id: String(id),
-            position: {
-              x: Number(position?.x ?? 0),
-              y: Number(position?.y ?? 0),
-            },
-          })),
-        });
+        if (DEBUG_LAYOUT) {
+          console.debug('[FlowAnimation] layout complete', {
+            ydocClientId: ydoc?.clientID ?? null,
+            source,
+            nodeCount: finalPositions.length,
+          });
+        }
         syncAllPositions(finalPositions);
         if (typeof options.onComplete === 'function') {
           options.onComplete({
@@ -498,7 +493,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions, ydoc]);
+  }, [setNodes, setViewport, getViewport, syncAllPositions, ydoc]);
 
   // Cleanup animation on unmount
   useEffect(() => {

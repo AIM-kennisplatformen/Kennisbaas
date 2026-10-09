@@ -1,12 +1,13 @@
 import { memo, useState, useRef, useEffect, useCallback } from 'react';
-import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react';
+import { Handle, Position } from '@xyflow/react';
 import { useAtomValue } from 'jotai';
 import { entityAtomFamily } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished } from '../utils/nodeValidation';
 import { getEntityColor } from '../utils/colorUtils';
 import { formatTypeName } from '../utils/labelUtils';
-import { useYjs } from '../contexts/YjsContext';
+import { useEntityFieldMutation } from '../contexts/YjsContext';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
+import { useNodeMeasurementRefresh } from '../contexts/NodeMeasurementContext';
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
 import { BorderBeam } from './ui/border-beam';
 
@@ -49,9 +50,9 @@ export function getSubtitleLines(entity, attributeNames) {
 }
 
 export const CustomNode = memo(function CustomNode({ id, data, selected }) {
-  const { updateEntityField } = useYjs();
+  const updateEntityField = useEntityFieldMutation();
   const { schema, getSubtitleAttributes } = useSchemaDiscovery();
-  const updateNodeInternals = useUpdateNodeInternals();
+  const requestMeasurement = useNodeMeasurementRefresh();
   const entity = useAtomValue(entityAtomFamily(String(id)));
 
   const [isEditing, setIsEditing] = useState(false);
@@ -88,21 +89,9 @@ export const CustomNode = memo(function CustomNode({ id, data, selected }) {
   // Subtitle values and schema metadata arrive outside React Flow's node
   // measurement cycle. Refresh after the DOM changes so both dimensions and
   // the four handle positions reflect the current rendered content.
-  useEffect(() => {
-    let completionFrameId;
-    const measurementFrameId = requestAnimationFrame(() => {
-      updateNodeInternals(String(id));
-      // A second frame ensures React Flow has consumed the forced DOM
-      // measurement before App marks this schema/value request as fresh.
-      completionFrameId = requestAnimationFrame(() => {
-        data.onSubtitleMeasured?.(String(id), subtitleMeasurementRequestKey);
-      });
-    });
-    return () => {
-      cancelAnimationFrame(measurementFrameId);
-      if (completionFrameId != null) cancelAnimationFrame(completionFrameId);
-    };
-  }, [data.onSubtitleMeasured, id, subtitleMeasurementRequestKey, updateNodeInternals]);
+  useEffect(() => requestMeasurement(String(id), () => {
+    data.onSubtitleMeasured?.(String(id), subtitleMeasurementRequestKey);
+  }), [data.onSubtitleMeasured, id, requestMeasurement, subtitleMeasurementRequestKey]);
 
   // Sync remote Y.js changes into local edit value while editing
   // (so collaborator edits appear in the input)

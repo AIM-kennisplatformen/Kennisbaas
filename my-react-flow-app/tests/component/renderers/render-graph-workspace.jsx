@@ -5,6 +5,7 @@ import * as Y from 'yjs';
 import '@xyflow/react/dist/style.css';
 
 import { CustomNode } from '@/components/CustomNode';
+import { NodeMeasurementProvider } from '@/contexts/NodeMeasurementContext';
 import { GraphContextMenu } from '@/components/GraphContextMenu';
 import { DetailPanel } from '@/components/DetailPanel';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
@@ -12,7 +13,7 @@ import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
 import { TodoDrawer } from '@/components/TodoDrawer';
 import { TypeSelectorMenu } from '@/components/TypeSelectorMenu';
 import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
-import { YjsContext } from '@/contexts/YjsContext';
+import { YjsProvider } from '@/contexts/YjsContext';
 import {
   edgesDataAtom,
   entityAtomFamily,
@@ -294,7 +295,7 @@ export function GraphWorkspace({
 
   return (
     <JotaiProvider store={store}>
-      <YjsContext.Provider value={yjs}>
+      <YjsProvider value={yjs}>
         <div
           style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: 1000, height: 650 }}
           onKeyDown={(event) => {
@@ -304,6 +305,7 @@ export function GraphWorkspace({
           }}
         >
           <ReactFlowProvider>
+            <NodeMeasurementProvider>
             <ReactFlow
               nodes={nodes}
               edges={edges}
@@ -358,6 +360,7 @@ export function GraphWorkspace({
             >
               <Background />
             </ReactFlow>
+            </NodeMeasurementProvider>
           </ReactFlowProvider>
           <GraphContextMenu
             menuState={menuState}
@@ -428,7 +431,7 @@ export function GraphWorkspace({
             }}
           />
         </div>
-      </YjsContext.Provider>
+      </YjsProvider>
     </JotaiProvider>
   );
 }

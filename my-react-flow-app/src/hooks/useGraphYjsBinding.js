@@ -9,19 +9,11 @@ import {
 } from '../store/knowledgeGraphAtoms';
 import { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
 import { createEntityAndEdgeTransaction } from '../yjs/graphTransactions';
+import { createEdgeRecordIndex } from '../utils/edgeRecordIndex';
 export { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
 
 
-function summarizePosition(positionLike) {
-  const x = Number(positionLike?.position_x ?? positionLike?.x);
-  const y = Number(positionLike?.position_y ?? positionLike?.y);
-
-  if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    return null;
-  }
-
-  return { x, y };
-}
+const DEBUG_GRAPH_BINDING = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GRAPH_PROJECTION === 'true';
 
 /**
  * Hook that establishes bidirectional sync between Y.js and Jotai atoms.
@@ -69,12 +61,10 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
   useEffect(() => {
     if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
 
-    console.log('[GraphYjsBinding] bind observers', {
-      ydocClientId: ydoc.clientID,
-      entityIdsLength: entityIdsArray.length,
-      entitiesMapSize: entitiesMap.size,
-      edgesMapSize: edgesMap.size,
-    });
+    const edgeIndex = createEdgeRecordIndex(edgesMap);
+    if (DEBUG_GRAPH_BINDING) {
+      console.debug('[GraphYjsBinding] bind', { entities: entitiesMap.size, edges: edgesMap.size });
+    }
 
     // Observer for entity ID list changes (additions/removals)
     const observeEntityIds = () => {
@@ -84,12 +74,6 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
         // Deduplicate IDs to prevent duplicate key warnings in React
         // This can happen when Y.js sync merges data from server or during React Strict Mode
         const uniqueIds = [...new Set(ids)];
-        console.log('[GraphYjsBinding] observeEntityIds', {
-          ydocClientId: ydoc.clientID,
-          rawCount: ids.length,
-          uniqueCount: uniqueIds.length,
-          ids: uniqueIds,
-        });
         setEntityIds(uniqueIds);
       } finally {
         isSyncingFromYjs.current = false;
@@ -100,32 +84,9 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
     const observeEntities = (event) => {
       isSyncingFromYjs.current = true;
       try {
-        const changeSummaries = Array.from(event.changes.keys.entries()).map(([key, change]) => {
-          const entityId = String(key);
-          const previousEntity = normalizeEntityRecord(entityId, change.oldValue);
-          const nextEntity = normalizeEntityRecord(entityId, entitiesMap.get(key));
-          const positionXChanged = previousEntity?.position_x !== nextEntity?.position_x;
-          const positionYChanged = previousEntity?.position_y !== nextEntity?.position_y;
-
-          return {
-            entityId,
-            action: change.action,
-            changedFields: [
-              ...(positionXChanged ? ['position_x'] : []),
-              ...(positionYChanged ? ['position_y'] : []),
-            ],
-            positionChanged: positionXChanged || positionYChanged,
-            previousPosition: summarizePosition(previousEntity),
-            nextPosition: summarizePosition(nextEntity),
-          };
-        });
-
-        console.log('[GraphYjsBinding] observeEntities', {
-          ydocClientId: ydoc.clientID,
-          changedKeys: changeSummaries.map((change) => change.entityId),
-          changes: changeSummaries,
-          entitiesMapSize: entitiesMap.size,
-        });
+        if (DEBUG_GRAPH_BINDING) {
+          console.debug('[GraphYjsBinding] changed entities', { count: event.changes.keys.size });
+        }
         event.changes.keys.forEach((change, key) => {
           const entityId = String(key);
           if (change.action === 'add' || change.action === 'update') {
@@ -143,16 +104,13 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
     };
 
     // Observer for edge changes
-    const observeEdges = () => {
+    const observeEdges = (event) => {
       isSyncingFromYjs.current = true;
       try {
-        const edges = Array.from(edgesMap.entries())
-          .map(([key, edge]) => normalizeEdgeRecord(key, edge))
-          .filter(Boolean);
-        console.log('[GraphYjsBinding] observeEdges', {
-          ydocClientId: ydoc.clientID,
-          edgeCount: edges.length,
-        });
+        const edges = edgeIndex.update(event);
+        if (DEBUG_GRAPH_BINDING) {
+          console.debug('[GraphYjsBinding] changed edges', { count: event?.changes.keys.size ?? edges.length });
+        }
         setEdgesData(edges);
         setRelationships(edges);
       } finally {
@@ -176,17 +134,8 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
     });
     observeEdges();
 
-    console.log('[GraphYjsBinding] initial sync complete', {
-      ydocClientId: ydoc.clientID,
-      entityIdsLength: entityIdsArray.length,
-      entitiesMapSize: entitiesMap.size,
-      edgesMapSize: edgesMap.size,
-    });
 
     return () => {
-      console.log('[GraphYjsBinding] unbind observers', {
-        ydocClientId: ydoc.clientID,
-      });
       entityIdsArray.unobserve(observeEntityIds);
       entitiesMap.unobserve(observeEntities);
       edgesMap.unobserve(observeEdges);
