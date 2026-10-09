@@ -1,0 +1,3912 @@
+{
+  "schema": 1,
+  "build": "production-existing-dist",
+  "origin": "http://localhost:5174",
+  "kb": "demand-research",
+  "identity": "administrator-access",
+  "login": "normal admin login form; no bypass",
+  "browser": {
+    "name": "Google Chrome",
+    "headed": true,
+    "dedicatedProfile": true,
+    "tabs": 2,
+    "storage": "shared within own disposable profile, isolated from peer browser storage",
+    "sharedBackend": true
+  },
+  "measurement": {
+    "startedAt": "2026-10-08T14:47:02.382Z",
+    "endedAt": "2026-10-08T14:58:55.507Z",
+    "actualDurationMs": 713125,
+    "foregroundActualVisibility": "visible",
+    "backgroundActualVisibility": "hidden",
+    "visibilityEvidence": "real same-window tab visibility and visibilitychange events; foreground bringToFront; no visibility emulation",
+    "sampleIntervalMs": 30000,
+    "fullTracing": false
+  },
+  "samples": {
+    "foreground": [
+      {
+        "at": 1791470822382,
+        "t": 129961,
+        "visibility": "visible",
+        "hidden": false,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 1,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:45:56.985Z"
+        },
+        "heap": 71018068
+      },
+      {
+        "at": 1791470852385,
+        "t": 159964,
+        "visibility": "visible",
+        "hidden": false,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 1,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:45:56.985Z"
+        },
+        "heap": 53090028
+      },
+      {
+        "at": 1791470882382,
+        "t": 189961,
+        "visibility": "visible",
+        "hidden": false,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 1,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:45:56.985Z"
+        },
+        "heap": 53071758
+      },
+      {
+        "at": 1791470912382,
+        "t": 219961,
+        "visibility": "visible",
+        "hidden": false,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 1,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:45:56.985Z"
+        },
+        "heap": 52698624
+      },
+      {
+        "at": 1791470942382,
+        "t": 249961,
+        "visibility": "visible",
+        "hidden": false,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 1,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:45:56.985Z"
+        },
+        "heap": 63139642
+      },
+      {
+        "at": 1791470972382,
+        "t": 279961,
+        "visibility": "visible",
+        "hidden": false,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 1,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:45:56.985Z"
+        },
+        "heap": 154945748
+      },
+      {
+        "at": 1791471002381,
+        "t": 309960,
+        "visibility": "visible",
+        "hidden": false,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirming",
+          "documentVersion": 2,
+          "confirmationPending": true,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:45:56.985Z"
+        },
+        "heap": 168896434
+      },
+      {
+        "at": 1791471032382,
+        "t": 339961,
+        "visibility": "visible",
+        "hidden": false,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 2,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:50:04.503Z"
+        },
+        "heap": 59042434
+      },
+      {
+        "at": 1791471062382,
+        "t": 369961,
+        "visibility": "visible",
+        "hidden": false,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 2,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:50:04.503Z"
+        },
+        "heap": 59080357
+      },
+      {
+        "at": 1791471535508,
+        "t": 843084,
+        "visibility": "visible",
+        "hidden": false,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 2,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:50:04.503Z"
+        },
+        "heap": 57225425
+      }
+    ],
+    "background": [
+      {
+        "at": 1791470822382,
+        "t": 210591,
+        "visibility": "hidden",
+        "hidden": true,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 1,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:46:34.220Z"
+        },
+        "heap": 100301620
+      },
+      {
+        "at": 1791470852385,
+        "t": 240593,
+        "visibility": "hidden",
+        "hidden": true,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 1,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:46:34.220Z"
+        },
+        "heap": 95631661
+      },
+      {
+        "at": 1791470882382,
+        "t": 270591,
+        "visibility": "hidden",
+        "hidden": true,
+        "path": "/kb/demand-research",
+        "provider": 4,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 1,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:47:35.180Z"
+        },
+        "heap": 100453481
+      },
+      {
+        "at": 1791470912382,
+        "t": 300591,
+        "visibility": "hidden",
+        "hidden": true,
+        "path": "/kb/demand-research",
+        "provider": 4,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 1,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:47:35.180Z"
+        },
+        "heap": 100492365
+      },
+      {
+        "at": 1791470942383,
+        "t": 330591,
+        "visibility": "hidden",
+        "hidden": true,
+        "path": "/kb/demand-research",
+        "provider": 5,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 1,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:48:36.403Z"
+        },
+        "heap": 99772474
+      },
+      {
+        "at": 1791470972384,
+        "t": 360593,
+        "visibility": "hidden",
+        "hidden": true,
+        "path": "/kb/demand-research",
+        "provider": 5,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 1,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:48:36.403Z"
+        },
+        "heap": 100259306
+      },
+      {
+        "at": 1791471002381,
+        "t": 390590,
+        "visibility": "hidden",
+        "hidden": true,
+        "path": "/kb/demand-research",
+        "provider": 6,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "failed",
+          "documentVersion": 2,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:49:38.754Z"
+        },
+        "heap": 98052931
+      },
+      {
+        "at": 1791471032382,
+        "t": 420591,
+        "visibility": "hidden",
+        "hidden": true,
+        "path": "/kb/demand-research",
+        "provider": 6,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 2,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:50:08.872Z"
+        },
+        "heap": 100707776
+      },
+      {
+        "at": 1791471062382,
+        "t": 450591,
+        "visibility": "hidden",
+        "hidden": true,
+        "path": "/kb/demand-research",
+        "provider": 7,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 2,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:50:38.185Z"
+        },
+        "heap": 96208988
+      },
+      {
+        "at": 1791471535508,
+        "t": 923714,
+        "visibility": "hidden",
+        "hidden": true,
+        "path": "/kb/demand-research",
+        "provider": 15,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 2,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:58:46.188Z"
+        },
+        "heap": 52358828
+      }
+    ]
+  },
+  "lifecycle": {
+    "foreground": {
+      "probeInstalledAt": 1791470692485,
+      "events": [
+        {
+          "at": 1791470692491,
+          "t": 70,
+          "kind": "visibility",
+          "state": "visible",
+          "hidden": false
+        },
+        {
+          "at": 1791470692491,
+          "t": 70,
+          "kind": "probe-installed"
+        },
+        {
+          "at": 1791470693339,
+          "t": 918,
+          "kind": "startup",
+          "state": "checking",
+          "load": null,
+          "error": null,
+          "generation": null
+        },
+        {
+          "at": 1791470693747,
+          "t": 1326,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791470693748,
+          "t": 1326,
+          "kind": "provider-observed",
+          "id": 1,
+          "doc": 2
+        },
+        {
+          "at": 1791470693748,
+          "t": 1326,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470693748,
+          "t": 1327,
+          "kind": "ws-create",
+          "id": 1,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791470693748,
+          "t": 1327,
+          "kind": "provider-status",
+          "id": 1,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470693751,
+          "t": 1330,
+          "kind": "ws-open",
+          "id": 1
+        },
+        {
+          "at": 1791470693751,
+          "t": 1330,
+          "kind": "provider-status",
+          "id": 1,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470694147,
+          "t": 1726,
+          "kind": "provider-status",
+          "id": 1,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470694147,
+          "t": 1726,
+          "kind": "provider-connect",
+          "id": 1,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470694192,
+          "t": 1771,
+          "kind": "provider-synced",
+          "id": 1,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470694205,
+          "t": 1784,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470694530,
+          "t": 2109,
+          "kind": "long-task",
+          "duration": 251
+        },
+        {
+          "at": 1791470696546,
+          "t": 4125,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791470696546,
+          "t": 4125,
+          "kind": "long-task",
+          "duration": 1926
+        },
+        {
+          "at": 1791470698398,
+          "t": 5977,
+          "kind": "long-task",
+          "duration": 1801
+        },
+        {
+          "at": 1791470735959,
+          "t": 43538,
+          "kind": "provider-destroy",
+          "id": 1,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470736213,
+          "t": 43792,
+          "kind": "ws-close",
+          "id": 1,
+          "code": 1005,
+          "reason": null,
+          "wasClean": true
+        },
+        {
+          "at": 1791470743133,
+          "t": 50712,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791470743147,
+          "t": 50726,
+          "kind": "long-task",
+          "duration": 6882
+        },
+        {
+          "at": 1791470743148,
+          "t": 50727,
+          "kind": "provider-observed",
+          "id": 3,
+          "doc": 2
+        },
+        {
+          "at": 1791470743148,
+          "t": 50727,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470743148,
+          "t": 50727,
+          "kind": "ws-create",
+          "id": 2,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791470743148,
+          "t": 50727,
+          "kind": "provider-status",
+          "id": 3,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470743200,
+          "t": 50779,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470743270,
+          "t": 50848,
+          "kind": "ws-open",
+          "id": 2
+        },
+        {
+          "at": 1791470743270,
+          "t": 50848,
+          "kind": "provider-status",
+          "id": 3,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470756057,
+          "t": 63636,
+          "kind": "provider-status",
+          "id": 3,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470756057,
+          "t": 63636,
+          "kind": "provider-connect",
+          "id": 3,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470756058,
+          "t": 63637,
+          "kind": "long-task",
+          "duration": 12756
+        },
+        {
+          "at": 1791470756116,
+          "t": 63695,
+          "kind": "provider-synced",
+          "id": 3,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470756117,
+          "t": 63696,
+          "kind": "document-observed",
+          "id": 2
+        },
+        {
+          "at": 1791470757590,
+          "t": 65169,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471005109,
+          "t": 312688,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        }
+      ],
+      "visibility": [
+        {
+          "at": 1791470692491,
+          "t": 70,
+          "state": "visible",
+          "hidden": false
+        }
+      ],
+      "sockets": [
+        {
+          "id": 1,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791470693748,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791470736213,
+            "t": 43792,
+            "kind": "ws-close",
+            "id": 1,
+            "code": 1005,
+            "reason": null,
+            "wasClean": true
+          }
+        },
+        {
+          "id": 2,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791470743148,
+          "stateAtMeasurementEnd": "open",
+          "opens": 1,
+          "closes": 0,
+          "errors": 0,
+          "lastClose": null
+        }
+      ],
+      "providerSeen": 2,
+      "docSeen": 1,
+      "httpCounts": {
+        "startup-status": 2,
+        "durability": 3
+      },
+      "errorCounts": {
+        "error": 0,
+        "rejection": 0
+      },
+      "consoleCounts": {
+        "error": 0,
+        "warn": 0
+      },
+      "longTasks": {
+        "count": 12,
+        "total": 24280,
+        "max": 12756
+      },
+      "eventCapReached": false
+    },
+    "background": {
+      "probeInstalledAt": 1791470611799,
+      "events": [
+        {
+          "at": 1791470611799,
+          "t": 7,
+          "kind": "visibility",
+          "state": "visible",
+          "hidden": false
+        },
+        {
+          "at": 1791470611799,
+          "t": 7,
+          "kind": "probe-installed"
+        },
+        {
+          "at": 1791470612032,
+          "t": 240,
+          "kind": "startup",
+          "state": "checking",
+          "load": null,
+          "error": null,
+          "generation": null
+        },
+        {
+          "at": 1791470612280,
+          "t": 488,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791470612280,
+          "t": 489,
+          "kind": "provider-observed",
+          "id": 1,
+          "doc": 2
+        },
+        {
+          "at": 1791470612280,
+          "t": 489,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470612280,
+          "t": 489,
+          "kind": "ws-create",
+          "id": 1,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791470612281,
+          "t": 489,
+          "kind": "provider-status",
+          "id": 1,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470612284,
+          "t": 492,
+          "kind": "ws-open",
+          "id": 1
+        },
+        {
+          "at": 1791470612284,
+          "t": 492,
+          "kind": "provider-status",
+          "id": 1,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470612507,
+          "t": 715,
+          "kind": "provider-status",
+          "id": 1,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470612507,
+          "t": 715,
+          "kind": "provider-connect",
+          "id": 1,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470612547,
+          "t": 755,
+          "kind": "provider-synced",
+          "id": 1,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470612554,
+          "t": 762,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470612903,
+          "t": 1111,
+          "kind": "long-task",
+          "duration": 272
+        },
+        {
+          "at": 1791470615510,
+          "t": 3719,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791470615511,
+          "t": 3719,
+          "kind": "long-task",
+          "duration": 2606
+        },
+        {
+          "at": 1791470630954,
+          "t": 19162,
+          "kind": "long-task",
+          "duration": 15262
+        },
+        {
+          "at": 1791470631026,
+          "t": 19234,
+          "kind": "document-observed",
+          "id": 2
+        },
+        {
+          "at": 1791470649646,
+          "t": 37854,
+          "kind": "visibility",
+          "state": "hidden",
+          "hidden": true
+        },
+        {
+          "at": 1791470650209,
+          "t": 38418,
+          "kind": "visibility",
+          "state": "visible",
+          "hidden": false
+        },
+        {
+          "at": 1791470692369,
+          "t": 80577,
+          "kind": "visibility",
+          "state": "hidden",
+          "hidden": true
+        },
+        {
+          "at": 1791470792306,
+          "t": 180515,
+          "kind": "provider-close",
+          "id": 1,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791470792354,
+          "t": 180563,
+          "kind": "ws-close",
+          "id": 1,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791470792354,
+          "t": 180563,
+          "kind": "provider-status",
+          "id": 1,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470792354,
+          "t": 180563,
+          "kind": "provider-disconnect",
+          "id": 1,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791470792354,
+          "t": 180563,
+          "kind": "provider-close",
+          "id": 1,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791470793028,
+          "t": 181237,
+          "kind": "provider-destroy",
+          "id": 1,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470793178,
+          "t": 181386,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791470793179,
+          "t": 181387,
+          "kind": "provider-observed",
+          "id": 3,
+          "doc": 2
+        },
+        {
+          "at": 1791470793179,
+          "t": 181387,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470793179,
+          "t": 181388,
+          "kind": "ws-create",
+          "id": 2,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791470793179,
+          "t": 181388,
+          "kind": "provider-status",
+          "id": 3,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470793226,
+          "t": 181435,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470793227,
+          "t": 181436,
+          "kind": "ws-open",
+          "id": 2
+        },
+        {
+          "at": 1791470793227,
+          "t": 181436,
+          "kind": "provider-status",
+          "id": 3,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470793335,
+          "t": 181544,
+          "kind": "provider-status",
+          "id": 3,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470793336,
+          "t": 181544,
+          "kind": "provider-connect",
+          "id": 3,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470793442,
+          "t": 181651,
+          "kind": "provider-synced",
+          "id": 3,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470794825,
+          "t": 183034,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791470853189,
+          "t": 241397,
+          "kind": "provider-close",
+          "id": 3,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791470853253,
+          "t": 241462,
+          "kind": "ws-close",
+          "id": 2,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791470853253,
+          "t": 241462,
+          "kind": "provider-status",
+          "id": 3,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470853253,
+          "t": 241462,
+          "kind": "provider-disconnect",
+          "id": 3,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791470853253,
+          "t": 241462,
+          "kind": "provider-close",
+          "id": 3,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791470854017,
+          "t": 242225,
+          "kind": "provider-destroy",
+          "id": 3,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470854146,
+          "t": 242354,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791470854146,
+          "t": 242355,
+          "kind": "provider-observed",
+          "id": 4,
+          "doc": 2
+        },
+        {
+          "at": 1791470854146,
+          "t": 242355,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470854147,
+          "t": 242355,
+          "kind": "ws-create",
+          "id": 3,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791470854147,
+          "t": 242355,
+          "kind": "provider-status",
+          "id": 4,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470854199,
+          "t": 242407,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470854200,
+          "t": 242409,
+          "kind": "ws-open",
+          "id": 3
+        },
+        {
+          "at": 1791470854200,
+          "t": 242409,
+          "kind": "provider-status",
+          "id": 4,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470854314,
+          "t": 242523,
+          "kind": "provider-status",
+          "id": 4,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470854314,
+          "t": 242523,
+          "kind": "provider-connect",
+          "id": 4,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470854402,
+          "t": 242610,
+          "kind": "provider-synced",
+          "id": 4,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470855784,
+          "t": 243992,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791470914154,
+          "t": 302363,
+          "kind": "provider-close",
+          "id": 4,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791470914234,
+          "t": 302443,
+          "kind": "ws-close",
+          "id": 3,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791470914234,
+          "t": 302443,
+          "kind": "provider-status",
+          "id": 4,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470914234,
+          "t": 302443,
+          "kind": "provider-disconnect",
+          "id": 4,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791470914234,
+          "t": 302443,
+          "kind": "provider-close",
+          "id": 4,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791470915016,
+          "t": 303225,
+          "kind": "provider-destroy",
+          "id": 4,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470915161,
+          "t": 303369,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791470915161,
+          "t": 303370,
+          "kind": "provider-observed",
+          "id": 5,
+          "doc": 2
+        },
+        {
+          "at": 1791470915161,
+          "t": 303370,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470915161,
+          "t": 303370,
+          "kind": "ws-create",
+          "id": 4,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791470915161,
+          "t": 303370,
+          "kind": "provider-status",
+          "id": 5,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470915205,
+          "t": 303413,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470915206,
+          "t": 303414,
+          "kind": "ws-open",
+          "id": 4
+        },
+        {
+          "at": 1791470915206,
+          "t": 303414,
+          "kind": "provider-status",
+          "id": 5,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470915362,
+          "t": 303570,
+          "kind": "provider-status",
+          "id": 5,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470915362,
+          "t": 303570,
+          "kind": "provider-connect",
+          "id": 5,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470915440,
+          "t": 303648,
+          "kind": "provider-synced",
+          "id": 5,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470917006,
+          "t": 305215,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791470975170,
+          "t": 363379,
+          "kind": "provider-close",
+          "id": 5,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791470975228,
+          "t": 363436,
+          "kind": "ws-close",
+          "id": 4,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791470975228,
+          "t": 363436,
+          "kind": "provider-status",
+          "id": 5,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470975228,
+          "t": 363436,
+          "kind": "provider-disconnect",
+          "id": 5,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791470975228,
+          "t": 363436,
+          "kind": "provider-close",
+          "id": 5,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791470976026,
+          "t": 364235,
+          "kind": "provider-destroy",
+          "id": 5,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470976163,
+          "t": 364372,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791470976163,
+          "t": 364372,
+          "kind": "provider-observed",
+          "id": 6,
+          "doc": 2
+        },
+        {
+          "at": 1791470976163,
+          "t": 364372,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470976163,
+          "t": 364372,
+          "kind": "ws-create",
+          "id": 5,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791470976163,
+          "t": 364372,
+          "kind": "provider-status",
+          "id": 6,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470976225,
+          "t": 364434,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791470976226,
+          "t": 364435,
+          "kind": "ws-open",
+          "id": 5
+        },
+        {
+          "at": 1791470976226,
+          "t": 364435,
+          "kind": "provider-status",
+          "id": 6,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470976343,
+          "t": 364552,
+          "kind": "provider-status",
+          "id": 6,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470976343,
+          "t": 364552,
+          "kind": "provider-connect",
+          "id": 6,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470976431,
+          "t": 364640,
+          "kind": "provider-synced",
+          "id": 6,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791470976613,
+          "t": 364822,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791470979359,
+          "t": 367568,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791470996142,
+          "t": 384350,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791470998162,
+          "t": 386371,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471000159,
+          "t": 388368,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471003170,
+          "t": 391379,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471009473,
+          "t": 397682,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471036170,
+          "t": 424379,
+          "kind": "provider-close",
+          "id": 6,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471036244,
+          "t": 424453,
+          "kind": "ws-close",
+          "id": 5,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791471036244,
+          "t": 424453,
+          "kind": "provider-status",
+          "id": 6,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471036244,
+          "t": 424453,
+          "kind": "provider-disconnect",
+          "id": 6,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471036244,
+          "t": 424453,
+          "kind": "provider-close",
+          "id": 6,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471037017,
+          "t": 425226,
+          "kind": "provider-destroy",
+          "id": 6,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471037144,
+          "t": 425353,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791471037144,
+          "t": 425353,
+          "kind": "provider-observed",
+          "id": 7,
+          "doc": 2
+        },
+        {
+          "at": 1791471037144,
+          "t": 425353,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471037145,
+          "t": 425353,
+          "kind": "ws-create",
+          "id": 6,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791471037145,
+          "t": 425353,
+          "kind": "provider-status",
+          "id": 7,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471037204,
+          "t": 425413,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471037205,
+          "t": 425414,
+          "kind": "ws-open",
+          "id": 6
+        },
+        {
+          "at": 1791471037205,
+          "t": 425414,
+          "kind": "provider-status",
+          "id": 7,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471037314,
+          "t": 425523,
+          "kind": "provider-status",
+          "id": 7,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471037314,
+          "t": 425523,
+          "kind": "provider-connect",
+          "id": 7,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471037407,
+          "t": 425616,
+          "kind": "provider-synced",
+          "id": 7,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471038789,
+          "t": 426998,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471097156,
+          "t": 485365,
+          "kind": "provider-close",
+          "id": 7,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471097223,
+          "t": 485432,
+          "kind": "ws-close",
+          "id": 6,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791471097223,
+          "t": 485432,
+          "kind": "provider-status",
+          "id": 7,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471097223,
+          "t": 485432,
+          "kind": "provider-disconnect",
+          "id": 7,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471097223,
+          "t": 485432,
+          "kind": "provider-close",
+          "id": 7,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471098017,
+          "t": 486225,
+          "kind": "provider-destroy",
+          "id": 7,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471098150,
+          "t": 486359,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791471098150,
+          "t": 486359,
+          "kind": "provider-observed",
+          "id": 8,
+          "doc": 2
+        },
+        {
+          "at": 1791471098150,
+          "t": 486359,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471098151,
+          "t": 486360,
+          "kind": "ws-create",
+          "id": 7,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791471098151,
+          "t": 486360,
+          "kind": "provider-status",
+          "id": 8,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471098195,
+          "t": 486404,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471098196,
+          "t": 486405,
+          "kind": "ws-open",
+          "id": 7
+        },
+        {
+          "at": 1791471098196,
+          "t": 486405,
+          "kind": "provider-status",
+          "id": 8,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471098309,
+          "t": 486518,
+          "kind": "provider-status",
+          "id": 8,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471098309,
+          "t": 486518,
+          "kind": "provider-connect",
+          "id": 8,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471098396,
+          "t": 486605,
+          "kind": "provider-synced",
+          "id": 8,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471099797,
+          "t": 488006,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471158168,
+          "t": 546378,
+          "kind": "provider-close",
+          "id": 8,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471158342,
+          "t": 546551,
+          "kind": "ws-close",
+          "id": 7,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791471158343,
+          "t": 546552,
+          "kind": "provider-status",
+          "id": 8,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471158343,
+          "t": 546552,
+          "kind": "provider-disconnect",
+          "id": 8,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471158343,
+          "t": 546552,
+          "kind": "provider-close",
+          "id": 8,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471159013,
+          "t": 547222,
+          "kind": "provider-destroy",
+          "id": 8,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471159178,
+          "t": 547387,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791471159178,
+          "t": 547387,
+          "kind": "provider-observed",
+          "id": 9,
+          "doc": 2
+        },
+        {
+          "at": 1791471159178,
+          "t": 547387,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471159179,
+          "t": 547388,
+          "kind": "ws-create",
+          "id": 8,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791471159179,
+          "t": 547388,
+          "kind": "provider-status",
+          "id": 9,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471159223,
+          "t": 547432,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471159223,
+          "t": 547432,
+          "kind": "ws-open",
+          "id": 8
+        },
+        {
+          "at": 1791471159223,
+          "t": 547433,
+          "kind": "provider-status",
+          "id": 9,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471159333,
+          "t": 547542,
+          "kind": "provider-status",
+          "id": 9,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471159333,
+          "t": 547542,
+          "kind": "provider-connect",
+          "id": 9,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471159435,
+          "t": 547644,
+          "kind": "provider-synced",
+          "id": 9,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471160830,
+          "t": 549039,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471219191,
+          "t": 607397,
+          "kind": "provider-close",
+          "id": 9,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471219269,
+          "t": 607475,
+          "kind": "ws-close",
+          "id": 8,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791471219269,
+          "t": 607475,
+          "kind": "provider-status",
+          "id": 9,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471219269,
+          "t": 607475,
+          "kind": "provider-disconnect",
+          "id": 9,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471219269,
+          "t": 607475,
+          "kind": "provider-close",
+          "id": 9,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471220150,
+          "t": 608356,
+          "kind": "provider-destroy",
+          "id": 9,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471220345,
+          "t": 608551,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791471220347,
+          "t": 608553,
+          "kind": "provider-observed",
+          "id": 10,
+          "doc": 2
+        },
+        {
+          "at": 1791471220347,
+          "t": 608553,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471220348,
+          "t": 608554,
+          "kind": "ws-create",
+          "id": 9,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791471220348,
+          "t": 608554,
+          "kind": "provider-status",
+          "id": 10,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471220401,
+          "t": 608607,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471220403,
+          "t": 608609,
+          "kind": "ws-open",
+          "id": 9
+        },
+        {
+          "at": 1791471220403,
+          "t": 608609,
+          "kind": "provider-status",
+          "id": 10,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471220511,
+          "t": 608717,
+          "kind": "provider-status",
+          "id": 10,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471220511,
+          "t": 608717,
+          "kind": "provider-connect",
+          "id": 10,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471220602,
+          "t": 608808,
+          "kind": "provider-synced",
+          "id": 10,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471221984,
+          "t": 610190,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471280354,
+          "t": 668560,
+          "kind": "provider-close",
+          "id": 10,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471280426,
+          "t": 668632,
+          "kind": "ws-close",
+          "id": 9,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791471280426,
+          "t": 668632,
+          "kind": "provider-status",
+          "id": 10,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471280426,
+          "t": 668632,
+          "kind": "provider-disconnect",
+          "id": 10,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471280426,
+          "t": 668632,
+          "kind": "provider-close",
+          "id": 10,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471281148,
+          "t": 669354,
+          "kind": "provider-destroy",
+          "id": 10,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471281339,
+          "t": 669545,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791471281341,
+          "t": 669547,
+          "kind": "provider-observed",
+          "id": 11,
+          "doc": 2
+        },
+        {
+          "at": 1791471281341,
+          "t": 669547,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471281341,
+          "t": 669547,
+          "kind": "ws-create",
+          "id": 10,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791471281342,
+          "t": 669547,
+          "kind": "provider-status",
+          "id": 11,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471281399,
+          "t": 669604,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471281400,
+          "t": 669606,
+          "kind": "ws-open",
+          "id": 10
+        },
+        {
+          "at": 1791471281400,
+          "t": 669606,
+          "kind": "provider-status",
+          "id": 11,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471281531,
+          "t": 669737,
+          "kind": "provider-status",
+          "id": 11,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471281531,
+          "t": 669737,
+          "kind": "provider-connect",
+          "id": 11,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471281624,
+          "t": 669830,
+          "kind": "provider-synced",
+          "id": 11,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471283051,
+          "t": 671257,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471341354,
+          "t": 729560,
+          "kind": "provider-close",
+          "id": 11,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471341414,
+          "t": 729619,
+          "kind": "ws-close",
+          "id": 10,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791471341414,
+          "t": 729619,
+          "kind": "provider-status",
+          "id": 11,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471341414,
+          "t": 729619,
+          "kind": "provider-disconnect",
+          "id": 11,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471341414,
+          "t": 729619,
+          "kind": "provider-close",
+          "id": 11,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471342015,
+          "t": 730221,
+          "kind": "provider-destroy",
+          "id": 11,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471342156,
+          "t": 730362,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791471342157,
+          "t": 730363,
+          "kind": "provider-observed",
+          "id": 12,
+          "doc": 2
+        },
+        {
+          "at": 1791471342157,
+          "t": 730363,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471342157,
+          "t": 730363,
+          "kind": "ws-create",
+          "id": 11,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791471342157,
+          "t": 730363,
+          "kind": "provider-status",
+          "id": 12,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471342199,
+          "t": 730405,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471342201,
+          "t": 730407,
+          "kind": "ws-open",
+          "id": 11
+        },
+        {
+          "at": 1791471342201,
+          "t": 730407,
+          "kind": "provider-status",
+          "id": 12,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471342305,
+          "t": 730511,
+          "kind": "provider-status",
+          "id": 12,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471342305,
+          "t": 730511,
+          "kind": "provider-connect",
+          "id": 12,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471342391,
+          "t": 730597,
+          "kind": "provider-synced",
+          "id": 12,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471343780,
+          "t": 731986,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471402165,
+          "t": 790371,
+          "kind": "provider-close",
+          "id": 12,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471402244,
+          "t": 790450,
+          "kind": "ws-close",
+          "id": 11,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791471402244,
+          "t": 790450,
+          "kind": "provider-status",
+          "id": 12,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471402244,
+          "t": 790450,
+          "kind": "provider-disconnect",
+          "id": 12,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471402244,
+          "t": 790450,
+          "kind": "provider-close",
+          "id": 12,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471403016,
+          "t": 791222,
+          "kind": "provider-destroy",
+          "id": 12,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471403171,
+          "t": 791377,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791471403172,
+          "t": 791378,
+          "kind": "provider-observed",
+          "id": 13,
+          "doc": 2
+        },
+        {
+          "at": 1791471403172,
+          "t": 791378,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471403172,
+          "t": 791378,
+          "kind": "ws-create",
+          "id": 12,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791471403172,
+          "t": 791378,
+          "kind": "provider-status",
+          "id": 13,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471403212,
+          "t": 791418,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471403213,
+          "t": 791419,
+          "kind": "ws-open",
+          "id": 12
+        },
+        {
+          "at": 1791471403213,
+          "t": 791419,
+          "kind": "provider-status",
+          "id": 13,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471403316,
+          "t": 791522,
+          "kind": "provider-status",
+          "id": 13,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471403316,
+          "t": 791522,
+          "kind": "provider-connect",
+          "id": 13,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471403402,
+          "t": 791608,
+          "kind": "provider-synced",
+          "id": 13,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471404779,
+          "t": 792985,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471463179,
+          "t": 851385,
+          "kind": "provider-close",
+          "id": 13,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471463228,
+          "t": 851434,
+          "kind": "ws-close",
+          "id": 12,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791471463228,
+          "t": 851434,
+          "kind": "provider-status",
+          "id": 13,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471463228,
+          "t": 851434,
+          "kind": "provider-disconnect",
+          "id": 13,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471463228,
+          "t": 851434,
+          "kind": "provider-close",
+          "id": 13,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471464140,
+          "t": 852346,
+          "kind": "provider-destroy",
+          "id": 13,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471464290,
+          "t": 852495,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791471464291,
+          "t": 852497,
+          "kind": "provider-observed",
+          "id": 14,
+          "doc": 2
+        },
+        {
+          "at": 1791471464291,
+          "t": 852497,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471464291,
+          "t": 852497,
+          "kind": "ws-create",
+          "id": 13,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791471464291,
+          "t": 852497,
+          "kind": "provider-status",
+          "id": 14,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471464352,
+          "t": 852558,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471464353,
+          "t": 852559,
+          "kind": "ws-open",
+          "id": 13
+        },
+        {
+          "at": 1791471464353,
+          "t": 852559,
+          "kind": "provider-status",
+          "id": 14,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471464508,
+          "t": 852714,
+          "kind": "provider-status",
+          "id": 14,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471464508,
+          "t": 852714,
+          "kind": "provider-connect",
+          "id": 14,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471464614,
+          "t": 852820,
+          "kind": "provider-synced",
+          "id": 14,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471466065,
+          "t": 854271,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        },
+        {
+          "at": 1791471524295,
+          "t": 912501,
+          "kind": "provider-close",
+          "id": 14,
+          "state": null,
+          "status": null,
+          "code": 1000,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471524362,
+          "t": 912568,
+          "kind": "ws-close",
+          "id": 13,
+          "code": 4408,
+          "reason": "redacted-non-code",
+          "wasClean": true
+        },
+        {
+          "at": 1791471524362,
+          "t": 912568,
+          "kind": "provider-status",
+          "id": 14,
+          "state": null,
+          "status": "disconnected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471524362,
+          "t": 912568,
+          "kind": "provider-disconnect",
+          "id": 14,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471524362,
+          "t": 912568,
+          "kind": "provider-close",
+          "id": 14,
+          "state": null,
+          "status": null,
+          "code": 4408,
+          "reason": "redacted-non-code"
+        },
+        {
+          "at": 1791471525018,
+          "t": 913224,
+          "kind": "provider-destroy",
+          "id": 14,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471525174,
+          "t": 913380,
+          "kind": "http-result",
+          "class": "startup-status",
+          "status": 200
+        },
+        {
+          "at": 1791471525175,
+          "t": 913381,
+          "kind": "provider-observed",
+          "id": 15,
+          "doc": 2
+        },
+        {
+          "at": 1791471525175,
+          "t": 913381,
+          "kind": "startup",
+          "state": "connecting",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471525175,
+          "t": 913381,
+          "kind": "ws-create",
+          "id": 14,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "generation": "g1"
+        },
+        {
+          "at": 1791471525175,
+          "t": 913381,
+          "kind": "provider-status",
+          "id": 15,
+          "state": null,
+          "status": "connecting",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471525221,
+          "t": 913426,
+          "kind": "startup",
+          "state": "missing-doc-and-seeded",
+          "load": "missing",
+          "error": null,
+          "generation": "g1"
+        },
+        {
+          "at": 1791471525222,
+          "t": 913428,
+          "kind": "ws-open",
+          "id": 14
+        },
+        {
+          "at": 1791471525222,
+          "t": 913428,
+          "kind": "provider-status",
+          "id": 15,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471525325,
+          "t": 913531,
+          "kind": "provider-status",
+          "id": 15,
+          "state": null,
+          "status": "connected",
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471525325,
+          "t": 913531,
+          "kind": "provider-connect",
+          "id": 15,
+          "state": null,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471525417,
+          "t": 913623,
+          "kind": "provider-synced",
+          "id": 15,
+          "state": true,
+          "status": null,
+          "code": null,
+          "reason": null
+        },
+        {
+          "at": 1791471526793,
+          "t": 914999,
+          "kind": "http-result",
+          "class": "durability",
+          "status": 200
+        }
+      ],
+      "visibility": [
+        {
+          "at": 1791470611799,
+          "t": 7,
+          "state": "visible",
+          "hidden": false
+        },
+        {
+          "at": 1791470649646,
+          "t": 37854,
+          "state": "hidden",
+          "hidden": true
+        },
+        {
+          "at": 1791470650209,
+          "t": 38418,
+          "state": "visible",
+          "hidden": false
+        },
+        {
+          "at": 1791470692369,
+          "t": 80577,
+          "state": "hidden",
+          "hidden": true
+        }
+      ],
+      "sockets": [
+        {
+          "id": 1,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791470612280,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791470792354,
+            "t": 180563,
+            "kind": "ws-close",
+            "id": 1,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 2,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791470793179,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791470853253,
+            "t": 241462,
+            "kind": "ws-close",
+            "id": 2,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 3,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791470854147,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791470914234,
+            "t": 302443,
+            "kind": "ws-close",
+            "id": 3,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 4,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791470915161,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791470975228,
+            "t": 363436,
+            "kind": "ws-close",
+            "id": 4,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 5,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791470976163,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791471036244,
+            "t": 424453,
+            "kind": "ws-close",
+            "id": 5,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 6,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791471037145,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791471097223,
+            "t": 485432,
+            "kind": "ws-close",
+            "id": 6,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 7,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791471098151,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791471158342,
+            "t": 546551,
+            "kind": "ws-close",
+            "id": 7,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 8,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791471159179,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791471219269,
+            "t": 607475,
+            "kind": "ws-close",
+            "id": 8,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 9,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791471220348,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791471280426,
+            "t": 668632,
+            "kind": "ws-close",
+            "id": 9,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 10,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791471281341,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791471341414,
+            "t": 729619,
+            "kind": "ws-close",
+            "id": 10,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 11,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791471342157,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791471402244,
+            "t": 790450,
+            "kind": "ws-close",
+            "id": 11,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 12,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791471403172,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791471463228,
+            "t": 851434,
+            "kind": "ws-close",
+            "id": 12,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 13,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791471464291,
+          "stateAtMeasurementEnd": "closed",
+          "opens": 1,
+          "closes": 1,
+          "errors": 0,
+          "lastClose": {
+            "at": 1791471524362,
+            "t": 912568,
+            "kind": "ws-close",
+            "id": 13,
+            "code": 4408,
+            "reason": "redacted-non-code",
+            "wasClean": true
+          }
+        },
+        {
+          "id": 14,
+          "origin": "ws://localhost:1234",
+          "path": "/",
+          "createdAt": 1791471525175,
+          "stateAtMeasurementEnd": "open",
+          "opens": 1,
+          "closes": 0,
+          "errors": 0,
+          "lastClose": null
+        }
+      ],
+      "providerSeen": 15,
+      "docSeen": 1,
+      "httpCounts": {
+        "startup-status": 15,
+        "durability": 21
+      },
+      "errorCounts": {
+        "error": 0,
+        "rejection": 0
+      },
+      "consoleCounts": {
+        "error": 0,
+        "warn": 0
+      },
+      "longTasks": {
+        "count": 5,
+        "total": 18292,
+        "max": 15262
+      },
+      "eventCapReached": false
+    }
+  },
+  "foregroundEndpointFrameBurst": {
+    "frames": 20,
+    "p50": 8.4,
+    "p95": 9.3,
+    "max": 16.8
+  },
+  "pendingProviderQueues": {
+    "backgroundClose": {
+      "pending": {
+        "unsyncedChanges": 0,
+        "pendingUpdates": 0,
+        "awarenessClients": 0
+      },
+      "at": 1791471585248,
+      "code": 4408,
+      "knownReason": "Connection Timeout",
+      "wasClean": true
+    },
+    "foregroundPending": {
+      "unsyncedChanges": 0,
+      "pendingUpdates": 0,
+      "awarenessClients": 0
+    },
+    "observationScope": "supplementary post-window close-reason/queue observation; not counted in713125ms primary window"
+  },
+  "closeCodeDefinition": {
+    "module": "installed @hocuspocus/common in disposable hocuspocus container",
+    "symbol": "ConnectionTimeout",
+    "code": 4408,
+    "reason": "Connection Timeout"
+  },
+  "limitations": [
+    "browser.run ignored requested720000ms deadline and terminated at300000ms. Sessions remained genuinely live and idle; native WS/provider/visibility/error listeners continued. Ten-minute runtime is actual wall time, not a shortened synthetic baseline.",
+    "Thirty-second host snapshots cover initial sampling period then one final endpoint; maximum snapshot gap is473125ms. Continuous lifecycle/visibility events bridge that gap, but do not prove every intermediate graph render or persistence state.",
+    "Only endpoint20-frame rAF cadence burst was recoverable; prior host burst results were lost with the tool timeout. rAF cadence is not end-to-end input latency.",
+    "Background rendered full graph but was not a healthy uninterrupted connection: recurring4408 Connection Timeout closes/reconnects were observed. Hidden-tab throttling is a possible explanation, not a proved cause.",
+    "Existing React context/debug globals were passively read. Provider/doc/generation IDs are local pseudonyms per tab, not cross-tab equivalence.",
+    "Startup login page predates probe. JS errors captured from graph setup; console error/warn counters begin at initial idle sampler start.",
+    "No graph edits were performed; provider queues and persistence-confirmed are observed idle states, not an unsaved-edit durability test.",
+    "Passive WebSocket metadata wrapper/provider listeners/longtask observer/DOM-count sampling add bounded overhead; no full trace, payload recording, screenshots, tokens or graph dumps."
+  ],
+  "summary": {
+    "foreground": {
+      "snapshotCount": 10,
+      "visibility": [
+        "visible"
+      ],
+      "nodes": [
+        475
+      ],
+      "edges": [
+        873
+      ],
+      "entities": [
+        475
+      ],
+      "wikis": [
+        475
+      ],
+      "providersObservedInIdle": [],
+      "sampleProviderIds": [
+        3
+      ],
+      "sampleDocIds": [
+        2
+      ],
+      "sampleGenerations": [
+        "g1"
+      ],
+      "sampleDurability": [
+        "confirmed",
+        "confirming"
+      ],
+      "samplePending": [
+        false,
+        true
+      ],
+      "sampleStartupErrors": [
+        null
+      ],
+      "wsCreates": 0,
+      "wsOpens": 0,
+      "wsCloses": 0,
+      "wsErrors": 0,
+      "closeCodes": [],
+      "providerCreates": 0,
+      "providerDestroys": 0,
+      "pageErrors": {
+        "error": 0,
+        "rejection": 0
+      },
+      "console": {
+        "error": 0,
+        "warn": 0
+      },
+      "idleLongTasksAtLeast250ms": [],
+      "finalState": {
+        "at": 1791471535508,
+        "t": 843084,
+        "visibility": "visible",
+        "hidden": false,
+        "path": "/kb/demand-research",
+        "provider": 3,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 2,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:50:04.503Z"
+        },
+        "heap": 57225425
+      }
+    },
+    "background": {
+      "snapshotCount": 10,
+      "visibility": [
+        "hidden"
+      ],
+      "nodes": [
+        475
+      ],
+      "edges": [
+        873
+      ],
+      "entities": [
+        475
+      ],
+      "wikis": [
+        475
+      ],
+      "providersObservedInIdle": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "sampleProviderIds": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        15
+      ],
+      "sampleDocIds": [
+        2
+      ],
+      "sampleGenerations": [
+        "g1"
+      ],
+      "sampleDurability": [
+        "confirmed",
+        "failed"
+      ],
+      "samplePending": [
+        false
+      ],
+      "sampleStartupErrors": [
+        null
+      ],
+      "wsCreates": 12,
+      "wsOpens": 12,
+      "wsCloses": 12,
+      "wsErrors": 0,
+      "closeCodes": [
+        4408
+      ],
+      "providerCreates": 12,
+      "providerDestroys": 12,
+      "pageErrors": {
+        "error": 0,
+        "rejection": 0
+      },
+      "console": {
+        "error": 0,
+        "warn": 0
+      },
+      "idleLongTasksAtLeast250ms": [],
+      "finalState": {
+        "at": 1791471535508,
+        "t": 923714,
+        "visibility": "hidden",
+        "hidden": true,
+        "path": "/kb/demand-research",
+        "provider": 15,
+        "doc": 2,
+        "providerStatus": "connected",
+        "synced": true,
+        "generation": "g1",
+        "startup": "missing-doc-and-seeded",
+        "startupError": null,
+        "counts": {
+          "entities": 475,
+          "edges": 873,
+          "wikis": 475,
+          "positions": null
+        },
+        "renderedNodes": 475,
+        "renderedEdges": 873,
+        "durability": {
+          "connection": "connected",
+          "editing": "enabled",
+          "persistence": "confirmed",
+          "documentVersion": 2,
+          "confirmationPending": false,
+          "discardedUnconfirmedChanges": false,
+          "lastDurablyConfirmedAt": "2026-10-08T14:58:46.188Z"
+        },
+        "heap": 52358828
+      }
+    }
+  },
+  "environment": {
+    "backendRestartOverlap": false,
+    "note": "Parent reports backend restart around14:38 for production origin; recorded idle starts14:47:02.382, so no overlap."
+  }
+}

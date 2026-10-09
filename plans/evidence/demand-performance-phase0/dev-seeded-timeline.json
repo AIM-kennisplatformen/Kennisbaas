@@ -1,0 +1,168 @@
+{
+  "events": [
+    {
+      "t": 30.1,
+      "slug": "/login",
+      "nodes": 0,
+      "edges": 0,
+      "doc": null,
+      "provider": null
+    },
+    {
+      "t": 390.30000000074506,
+      "click": "login-submit-button"
+    },
+    {
+      "t": 671.8,
+      "slug": "/",
+      "nodes": 0,
+      "edges": 0,
+      "doc": null,
+      "provider": null
+    },
+    {
+      "t": 10398.800000000745,
+      "click": "kb-team-option-__admin__-demand-research"
+    },
+    {
+      "t": 10588.5,
+      "slug": "/kb/demand-research",
+      "nodes": 0,
+      "edges": 0,
+      "doc": null,
+      "provider": null
+    },
+    {
+      "t": 11255.1,
+      "slug": "/kb/demand-research",
+      "nodes": 0,
+      "edges": 0,
+      "doc": 1,
+      "provider": null,
+      "client": 2701433089,
+      "entities": 0,
+      "startup": "checking",
+      "generation": null
+    },
+    {
+      "t": 11771.7,
+      "slug": "/kb/demand-research",
+      "nodes": 0,
+      "edges": 0,
+      "doc": 2,
+      "provider": 3,
+      "client": 1961134558,
+      "entities": 0,
+      "startup": "connecting",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD"
+    },
+    {
+      "t": 11905.1,
+      "slug": "/kb/demand-research",
+      "nodes": 0,
+      "edges": 0,
+      "doc": 2,
+      "provider": 3,
+      "client": 1961134558,
+      "entities": 475,
+      "startup": "connecting",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD"
+    },
+    {
+      "t": 11930.1,
+      "slug": "/kb/demand-research",
+      "nodes": 475,
+      "edges": 0,
+      "doc": 2,
+      "provider": 3,
+      "client": 1961134558,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    },
+    {
+      "t": 14671.7,
+      "slug": "/kb/demand-research",
+      "nodes": 475,
+      "edges": 873,
+      "doc": 2,
+      "provider": 3,
+      "client": 1961134558,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": "auto-seeded",
+      "layoutStart": 1791470018597
+    }
+  ],
+  "longTasks": [
+    {
+      "t": 11937.300000000745,
+      "duration": 434
+    },
+    {
+      "t": 12371.800000000745,
+      "duration": 2323
+    },
+    {
+      "t": 14697.900000002235,
+      "duration": 2761
+    },
+    {
+      "t": 17464.300000000745,
+      "duration": 52
+    },
+    {
+      "t": 17526.800000000745,
+      "duration": 91
+    },
+    {
+      "t": 29773.699999999255,
+      "duration": 97
+    }
+  ],
+  "frames": [
+    {
+      "t": 363.5,
+      "gap": 75
+    },
+    {
+      "t": 796.8,
+      "gap": 75
+    },
+    {
+      "t": 896.8,
+      "gap": 66.69999999999993
+    },
+    {
+      "t": 10763.4,
+      "gap": 158.29999999999927
+    },
+    {
+      "t": 11255.1,
+      "gap": 475
+    },
+    {
+      "t": 14671.7,
+      "gap": 2741.6000000000004
+    },
+    {
+      "t": 17455.1,
+      "gap": 2783.399999999998
+    },
+    {
+      "t": 17513.4,
+      "gap": 58.30000000000291
+    },
+    {
+      "t": 17605,
+      "gap": 91.59999999999854
+    },
+    {
+      "t": 29880,
+      "gap": 91.59999999999854
+    }
+  ]
+}

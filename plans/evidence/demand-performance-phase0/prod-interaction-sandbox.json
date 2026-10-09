@@ -1,0 +1,201 @@
+{
+  "probe": {
+    "events": [
+      {
+        "t": 182096.1000000015,
+        "click": "identity-switch-option-__admin__-demand-sandbox"
+      },
+      {
+        "t": 182258.5,
+        "slug": "/kb/demand-sandbox",
+        "nodes": 475,
+        "edges": 251,
+        "doc": 8,
+        "provider": null,
+        "client": 2973172529,
+        "entities": 475,
+        "startup": "missing-doc-and-seeded",
+        "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+        "layout": null,
+        "layoutStart": null
+      },
+      {
+        "t": 182608.4,
+        "slug": "/kb/demand-sandbox",
+        "nodes": 475,
+        "edges": 873,
+        "doc": 8,
+        "provider": null,
+        "client": 2973172529,
+        "entities": 475,
+        "startup": "missing-doc-and-seeded",
+        "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+        "layout": null,
+        "layoutStart": null
+      },
+      {
+        "t": 189421,
+        "slug": "/kb/demand-sandbox",
+        "nodes": 0,
+        "edges": 0,
+        "doc": 12,
+        "provider": 13,
+        "client": 3499190833,
+        "entities": 0,
+        "startup": "connecting",
+        "generation": "VwEN3QT7DC80y9FP7O-GJaroMnOBpxge",
+        "layout": null,
+        "layoutStart": null
+      },
+      {
+        "t": 189579.3,
+        "slug": "/kb/demand-sandbox",
+        "nodes": 0,
+        "edges": 0,
+        "doc": 12,
+        "provider": 13,
+        "client": 3499190833,
+        "entities": 475,
+        "startup": "connecting",
+        "generation": "VwEN3QT7DC80y9FP7O-GJaroMnOBpxge",
+        "layout": null,
+        "layoutStart": null
+      },
+      {
+        "t": 189595.9,
+        "slug": "/kb/demand-sandbox",
+        "nodes": 475,
+        "edges": 0,
+        "doc": 12,
+        "provider": 13,
+        "client": 3499190833,
+        "entities": 475,
+        "startup": "ready",
+        "generation": "VwEN3QT7DC80y9FP7O-GJaroMnOBpxge",
+        "layout": null,
+        "layoutStart": null
+      },
+      {
+        "t": 189954.3,
+        "slug": "/kb/demand-sandbox",
+        "nodes": 475,
+        "edges": 873,
+        "doc": 12,
+        "provider": 13,
+        "client": 3499190833,
+        "entities": 475,
+        "startup": "ready",
+        "generation": "VwEN3QT7DC80y9FP7O-GJaroMnOBpxge",
+        "layout": null,
+        "layoutStart": null
+      }
+    ],
+    "longTasks": [
+      {
+        "t": 182250.80000000075,
+        "duration": 117
+      },
+      {
+        "t": 182368.3999999985,
+        "duration": 234
+      },
+      {
+        "t": 182603.8999999985,
+        "duration": 84
+      },
+      {
+        "t": 182688.30000000075,
+        "duration": 6682
+      },
+      {
+        "t": 189605.69999999925,
+        "duration": 96
+      },
+      {
+        "t": 189702.19999999925,
+        "duration": 255
+      },
+      {
+        "t": 189958.30000000075,
+        "duration": 2416
+      }
+    ],
+    "frames": [
+      {
+        "t": 182608.4,
+        "gap": 349.8999999999942
+      },
+      {
+        "t": 189362.6,
+        "gap": 6754.200000000012
+      },
+      {
+        "t": 189954.3,
+        "gap": 358.3999999999942
+      },
+      {
+        "t": 192370.9,
+        "gap": 2416.600000000006
+      }
+    ]
+  },
+  "network": [
+    {
+      "ts": 1791471093319,
+      "method": "POST",
+      "url": "http://localhost:8000/auth/kb-login",
+      "status": 200,
+      "durationMs": 143
+    },
+    {
+      "ts": 1791471093475,
+      "method": "OPTIONS",
+      "url": "http://localhost:1235/startup-status/kb-demand-sandbox",
+      "status": 204,
+      "durationMs": 4
+    },
+    {
+      "ts": 1791471093492,
+      "method": "GET",
+      "url": "http://localhost:1235/startup-status/kb-demand-sandbox",
+      "status": 401,
+      "durationMs": 330
+    },
+    {
+      "ts": 1791471093492,
+      "method": "POST",
+      "url": "http://localhost:8000/auth/kb-login",
+      "status": 200,
+      "durationMs": 330
+    },
+    {
+      "ts": 1791471093857,
+      "method": "GET",
+      "url": "http://localhost:1235/startup-status/kb-demand-sandbox",
+      "status": 200,
+      "durationMs": 6775
+    },
+    {
+      "ts": 1791471093872,
+      "method": "GET",
+      "url": "http://localhost:8000/schema/knowledgebases/demand-sandbox/concept-types",
+      "status": 200,
+      "durationMs": 6760
+    },
+    {
+      "ts": 1791471100824,
+      "method": "POST",
+      "url": "http://localhost:1235/confirm-persistence/kb-demand-sandbox",
+      "status": 200,
+      "durationMs": 2772
+    },
+    {
+      "ts": 1791471100825,
+      "method": "OPTIONS",
+      "url": "http://localhost:1235/confirm-persistence/kb-demand-sandbox",
+      "status": 204,
+      "durationMs": 0
+    }
+  ],
+  "trace": "prod-interaction-sandbox-trace.json.gz"
+}

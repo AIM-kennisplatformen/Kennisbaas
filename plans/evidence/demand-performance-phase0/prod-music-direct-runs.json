@@ -1,0 +1,253 @@
+[
+  {
+    "probe": {
+      "events": [
+        {
+          "t": 38.6,
+          "slug": "/kb/jazz-archive",
+          "nodes": 0,
+          "edges": 0,
+          "doc": null,
+          "provider": null
+        },
+        {
+          "t": 605.2,
+          "slug": "/kb/jazz-archive",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 1,
+          "provider": null,
+          "client": 2279188495,
+          "entities": 0,
+          "startup": "checking",
+          "generation": null
+        },
+        {
+          "t": 821.8,
+          "slug": "/kb/jazz-archive",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 1399210500,
+          "entities": 0,
+          "startup": "connecting",
+          "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra"
+        },
+        {
+          "t": 1071.9,
+          "slug": "/kb/jazz-archive",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 1399210500,
+          "entities": 34,
+          "startup": "connecting",
+          "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra"
+        },
+        {
+          "t": 1088.5,
+          "slug": "/kb/jazz-archive",
+          "nodes": 34,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 1399210500,
+          "entities": 34,
+          "startup": "missing-doc-and-seeded",
+          "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra",
+          "layout": null,
+          "layoutStart": null
+        },
+        {
+          "t": 1121.9,
+          "slug": "/kb/jazz-archive",
+          "nodes": 34,
+          "edges": 53,
+          "doc": 2,
+          "provider": 3,
+          "client": 1399210500,
+          "entities": 34,
+          "startup": "missing-doc-and-seeded",
+          "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra",
+          "layout": null,
+          "layoutStart": null
+        }
+      ],
+      "longTasks": [
+        {
+          "t": 1371.8999999985099,
+          "duration": 51
+        }
+      ],
+      "frames": []
+    },
+    "trace": "production-music-direct-trace.json.gz"
+  },
+  {
+    "probe": {
+      "events": [
+        {
+          "t": 8.7,
+          "slug": "/kb/jazz-archive",
+          "nodes": 0,
+          "edges": 0,
+          "doc": null,
+          "provider": null
+        },
+        {
+          "t": 225.3,
+          "slug": "/kb/jazz-archive",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 1,
+          "provider": null,
+          "client": 1878370076,
+          "entities": 0,
+          "startup": "checking",
+          "generation": null
+        },
+        {
+          "t": 425.4,
+          "slug": "/kb/jazz-archive",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 573070716,
+          "entities": 0,
+          "startup": "connecting",
+          "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra"
+        },
+        {
+          "t": 675.4,
+          "slug": "/kb/jazz-archive",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 573070716,
+          "entities": 34,
+          "startup": "connecting",
+          "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra"
+        },
+        {
+          "t": 692.1,
+          "slug": "/kb/jazz-archive",
+          "nodes": 34,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 573070716,
+          "entities": 34,
+          "startup": "missing-doc-and-seeded",
+          "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra",
+          "layout": null,
+          "layoutStart": null
+        },
+        {
+          "t": 725.4,
+          "slug": "/kb/jazz-archive",
+          "nodes": 34,
+          "edges": 53,
+          "doc": 2,
+          "provider": 3,
+          "client": 573070716,
+          "entities": 34,
+          "startup": "missing-doc-and-seeded",
+          "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra",
+          "layout": null,
+          "layoutStart": null
+        }
+      ],
+      "longTasks": [
+        {
+          "t": 975.3999999985099,
+          "duration": 55
+        }
+      ],
+      "frames": [
+        {
+          "t": 1025.4,
+          "gap": 50.000000000000114
+        }
+      ]
+    },
+    "trace": "prod-music-direct-runs-159e4c83214be711-trace.json.gz"
+  },
+  {
+    "probe": {
+      "events": [
+        {
+          "t": 9.3,
+          "slug": "/kb/jazz-archive",
+          "nodes": 0,
+          "edges": 0,
+          "doc": null,
+          "provider": null
+        },
+        {
+          "t": 192.6,
+          "slug": "/kb/jazz-archive",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 1,
+          "provider": null,
+          "client": 2642965141,
+          "entities": 0,
+          "startup": "checking",
+          "generation": null
+        },
+        {
+          "t": 509.3,
+          "slug": "/kb/jazz-archive",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 3206238493,
+          "entities": 0,
+          "startup": "connecting",
+          "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra"
+        },
+        {
+          "t": 809.2,
+          "slug": "/kb/jazz-archive",
+          "nodes": 34,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 3206238493,
+          "entities": 34,
+          "startup": "missing-doc-and-seeded",
+          "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra",
+          "layout": null,
+          "layoutStart": null
+        },
+        {
+          "t": 850.9,
+          "slug": "/kb/jazz-archive",
+          "nodes": 34,
+          "edges": 53,
+          "doc": 2,
+          "provider": 3,
+          "client": 3206238493,
+          "entities": 34,
+          "startup": "missing-doc-and-seeded",
+          "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra",
+          "layout": null,
+          "layoutStart": null
+        }
+      ],
+      "longTasks": [
+        {
+          "t": 942.6999999992549,
+          "duration": 55
+        }
+      ],
+      "frames": []
+    },
+    "trace": "prod-music-direct-runs-159e4c858e8be712-trace.json.gz"
+  }
+]

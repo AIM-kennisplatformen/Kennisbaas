@@ -1,0 +1,90 @@
+{
+  "events": [
+    {
+      "t": 25898.10000000149,
+      "click": "identity-switch-option-01a11bed-e35f-7b58-a1db-be08ba33cfa7-demand-research"
+    },
+    {
+      "t": 26078.6,
+      "slug": "/kb/demand-research",
+      "nodes": 475,
+      "edges": 873,
+      "doc": 2,
+      "provider": null,
+      "client": 714775148,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    },
+    {
+      "t": 39628.5,
+      "slug": "/kb/demand-research",
+      "nodes": 268,
+      "edges": 435,
+      "doc": 2,
+      "provider": null,
+      "client": 714775148,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    },
+    {
+      "t": 44037,
+      "slug": "/kb/demand-research",
+      "nodes": 268,
+      "edges": 435,
+      "doc": 2,
+      "provider": 4,
+      "client": 714775148,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    }
+  ],
+  "longTasks": [
+    {
+      "t": 26068,
+      "duration": 127
+    },
+    {
+      "t": 26231.5,
+      "duration": 13346
+    },
+    {
+      "t": 39618.5,
+      "duration": 107
+    },
+    {
+      "t": 39745.800000000745,
+      "duration": 3941
+    }
+  ],
+  "frames": [
+    {
+      "t": 25870.3,
+      "gap": 58.29999999999927
+    },
+    {
+      "t": 26228.6,
+      "gap": 150
+    },
+    {
+      "t": 39570.2,
+      "gap": 13341.599999999999
+    },
+    {
+      "t": 39745.2,
+      "gap": 116.69999999999709
+    },
+    {
+      "t": 43686.9,
+      "gap": 3941.7000000000044
+    }
+  ]
+}

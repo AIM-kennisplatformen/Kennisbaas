@@ -1,0 +1,179 @@
+[
+  {
+    "ts": 1791469982725,
+    "method": "GET",
+    "url": "http://localhost:8000/auth/dev-users",
+    "status": 200,
+    "durationMs": 85
+  },
+  {
+    "ts": 1791469982725,
+    "method": "GET",
+    "url": "http://localhost:8000/auth/dev-users",
+    "status": 200,
+    "durationMs": 192
+  },
+  {
+    "ts": 1791470006086,
+    "method": "GET",
+    "url": "http://localhost:8000/auth/dev-users",
+    "status": 200,
+    "durationMs": 123
+  },
+  {
+    "ts": 1791470006086,
+    "method": "GET",
+    "url": "http://localhost:8000/auth/dev-users",
+    "status": 200,
+    "durationMs": 227
+  },
+  {
+    "ts": 1791470006345,
+    "method": "POST",
+    "url": "http://localhost:8000/auth/login",
+    "status": 200,
+    "durationMs": 269
+  },
+  {
+    "ts": 1791470006345,
+    "method": "OPTIONS",
+    "url": "http://localhost:8000/auth/login",
+    "status": 200,
+    "durationMs": 0
+  },
+  {
+    "ts": 1791470006637,
+    "method": "GET",
+    "url": "http://localhost:8000/schema/catalog",
+    "status": 200,
+    "durationMs": 28
+  },
+  {
+    "ts": 1791470006637,
+    "method": "GET",
+    "url": "http://localhost:8000/auth/me",
+    "status": 200,
+    "durationMs": 85
+  },
+  {
+    "ts": 1791470006637,
+    "method": "GET",
+    "url": "http://localhost:8000/registry/knowledgebases/my-access",
+    "status": 200,
+    "durationMs": 242
+  },
+  {
+    "ts": 1791470006637,
+    "method": "GET",
+    "url": "http://localhost:8000/registry/knowledgebases/my-access",
+    "status": 200,
+    "durationMs": 369
+  },
+  {
+    "ts": 1791470006644,
+    "method": "OPTIONS",
+    "url": "http://localhost:8000/auth/me",
+    "status": 200,
+    "durationMs": 0
+  },
+  {
+    "ts": 1791470006644,
+    "method": "OPTIONS",
+    "url": "http://localhost:8000/registry/knowledgebases/my-access",
+    "status": 200,
+    "durationMs": 0
+  },
+  {
+    "ts": 1791470006644,
+    "method": "OPTIONS",
+    "url": "http://localhost:8000/registry/knowledgebases/my-access",
+    "status": 200,
+    "durationMs": 0
+  },
+  {
+    "ts": 1791470016348,
+    "method": "OPTIONS",
+    "url": "http://localhost:8000/auth/kb-login",
+    "status": 200,
+    "durationMs": 5
+  },
+  {
+    "ts": 1791470016349,
+    "method": "POST",
+    "url": "http://localhost:8000/auth/kb-login",
+    "status": 200,
+    "durationMs": 173
+  },
+  {
+    "ts": 1791470016526,
+    "method": "POST",
+    "url": "http://localhost:8000/auth/kb-login",
+    "status": 200,
+    "durationMs": 195
+  },
+  {
+    "ts": 1791470016526,
+    "method": "POST",
+    "url": "http://localhost:8000/auth/kb-login",
+    "status": 200,
+    "durationMs": 202
+  },
+  {
+    "ts": 1791470016729,
+    "method": "OPTIONS",
+    "url": "http://localhost:8000/schema/knowledgebases/demand-research/concept-types",
+    "status": 200,
+    "durationMs": 1
+  },
+  {
+    "ts": 1791470016730,
+    "method": "GET",
+    "url": "http://localhost:8000/schema/knowledgebases/demand-research/concept-types",
+    "status": 200,
+    "durationMs": 382
+  },
+  {
+    "ts": 1791470016732,
+    "method": "OPTIONS",
+    "url": "http://localhost:1235/startup-status/kb-demand-research"
+  },
+  {
+    "ts": 1791470016732,
+    "method": "GET",
+    "url": "http://localhost:1235/startup-status/kb-demand-research",
+    "durationMs": 3
+  },
+  {
+    "ts": 1791470016733,
+    "method": "GET",
+    "url": "http://localhost:8000/schema/knowledgebases/demand-research/concept-types",
+    "status": 200,
+    "durationMs": 708
+  },
+  {
+    "ts": 1791470016734,
+    "method": "GET",
+    "url": "http://localhost:1235/startup-status/kb-demand-research",
+    "status": 200,
+    "durationMs": 984
+  },
+  {
+    "ts": 1791470016734,
+    "method": "OPTIONS",
+    "url": "http://localhost:1235/startup-status/kb-demand-research",
+    "status": 204,
+    "durationMs": 2
+  },
+  {
+    "ts": 1791470017886,
+    "method": "POST",
+    "url": "http://localhost:1235/confirm-persistence/kb-demand-research"
+  },
+  {
+    "ts": 1791470017886,
+    "method": "OPTIONS",
+    "url": "http://localhost:1235/confirm-persistence/kb-demand-research",
+    "status": 204,
+    "durationMs": 1
+  }
+]

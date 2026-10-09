@@ -1,0 +1,2013 @@
+{
+  "date": "2026-10-09",
+  "scope": "Journal-first semantic persistence cutover, focused durability proof and production Demand transition replay; whole-transition target remains open.",
+  "build": {
+    "bundle": "index-DdjbjbUp.js",
+    "sha256": "70e902a3ed0a938703831a1980d380adf97ef06795610185df19772828d2d118",
+    "vite": "7.1.12",
+    "archive": "production-dist.tar.gz",
+    "sourcemap": "production-dist.tar.gz:assets/index-DdjbjbUp.js.map"
+  },
+  "environment": {
+    "composeProject": "demand-phase6",
+    "frontendDevelopment": 5273,
+    "frontendStatic": 5274,
+    "backend": 8100,
+    "hocuspocus": 1334,
+    "control": 1335,
+    "typedb": 1829,
+    "typedbVersion": "3.11.5",
+    "nodeContainer": "22.23.3",
+    "nodeHost": "24.4.0",
+    "browser": {
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/150.0.0.0 Safari/537.36",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      }
+    },
+    "fixture": "Full Demand Research and Sandbox, 475 concepts/873 arrows/475 wikis, exact copied stored positions and markdown. Bootstrap admin added to Data Governance and AI Engineering Guild in the disposable project."
+  },
+  "method": {
+    "completion": "Authenticated exact destination room and KB/team token, exact projected node/edge counts, every dimension and all eight handles measured, current subtitle signature, no wait modal, two subsequent animation frames.",
+    "observer": "PerformanceObserver longtasks, rAF gaps, sanitized fetch path/header timings, actual outgoing provider stateless-message counts; 350ms observation tail excluded from readiness.",
+    "start": "Before trusted destination button click. Chooser opening/data-fetch time excluded, matching previous records.",
+    "save": "One Y.Doc coordinate update followed immediately by ordered WebSocket acceptance. Service flush then awaits exactly that accepted checkpoint. This technical smoke is not a pointer-input latency claim.",
+    "queue": "Server queue_ms uses the append transaction timestamp, so it includes journal commit time. Projection duration includes backend HTTP and SQLite applied-marker acknowledgement. affected_records_ms combines lookup and mutation; physical engine query and driver round-trip counts remain unmeasured."
+  },
+  "distributions": [
+    {
+      "journey": "Data Governance → AI Engineering",
+      "indices": [
+        2,
+        4,
+        6
+      ],
+      "runs": 3,
+      "ready_ms": {
+        "median": 1243.6000000014901,
+        "min": 1179.6000000014901,
+        "max": 1281.7999999970198
+      },
+      "longest_task_ms": {
+        "median": 134,
+        "min": 113,
+        "max": 169
+      },
+      "outgoing_accept_barriers": 0
+    },
+    {
+      "journey": "AI Engineering → Data Governance",
+      "indices": [
+        3,
+        5,
+        21
+      ],
+      "runs": 3,
+      "ready_ms": {
+        "median": 1369.5999999940395,
+        "min": 1309.7000000029802,
+        "max": 1413.6999999955297
+      },
+      "longest_task_ms": {
+        "median": 179,
+        "min": 164,
+        "max": 204
+      },
+      "outgoing_accept_barriers": 0
+    },
+    {
+      "journey": "Admin → Data Governance",
+      "indices": [
+        8,
+        10,
+        12
+      ],
+      "runs": 3,
+      "ready_ms": {
+        "median": 1335.6000000014901,
+        "min": 1313.2999999970198,
+        "max": 1360.3000000044703
+      },
+      "longest_task_ms": {
+        "median": 163,
+        "min": 153,
+        "max": 163
+      },
+      "outgoing_accept_barriers": 0
+    },
+    {
+      "journey": "Data Governance → admin",
+      "indices": [
+        9,
+        11,
+        13
+      ],
+      "runs": 3,
+      "ready_ms": {
+        "median": 1418.7000000029802,
+        "min": 1392.7999999970198,
+        "max": 1419.7000000029802
+      },
+      "longest_task_ms": {
+        "median": 358,
+        "min": 341,
+        "max": 377
+      },
+      "outgoing_accept_barriers": 0
+    },
+    {
+      "journey": "Research → Sandbox admin",
+      "indices": [
+        14,
+        16,
+        18
+      ],
+      "runs": 3,
+      "ready_ms": {
+        "median": 1702.2999999970198,
+        "min": 1626.0999999940395,
+        "max": 1719
+      },
+      "longest_task_ms": {
+        "median": 317,
+        "min": 294,
+        "max": 424
+      },
+      "outgoing_accept_barriers": 0
+    },
+    {
+      "journey": "Sandbox → Research admin",
+      "indices": [
+        15,
+        17,
+        19
+      ],
+      "runs": 3,
+      "ready_ms": {
+        "median": 1658.6999999955297,
+        "min": 1589.1000000014901,
+        "max": 1816.6000000014901
+      },
+      "longest_task_ms": {
+        "median": 314,
+        "min": 306,
+        "max": 339
+      },
+      "outgoing_accept_barriers": 0
+    }
+  ],
+  "runs": [
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:56 and applied to TypeDB (sequence 3).",
+      "total_ready_ms": 1730,
+      "modal_at_ms": 17.199999994045356,
+      "first_nodes_at_ms": 992.0999999940395,
+      "longest_task_ms": 357,
+      "long_tasks": [
+        {
+          "start_ms": 931.7999999970198,
+          "duration_ms": 51
+        },
+        {
+          "start_ms": 987.8999999985099,
+          "duration_ms": 141
+        },
+        {
+          "start_ms": 1129,
+          "duration_ms": 357
+        },
+        {
+          "start_ms": 1528,
+          "duration_ms": 174
+        }
+      ],
+      "max_raf_gap_ms": 479.20000000001164,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 61.29999999701977,
+          "headers_ms": 246.19999999552965,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 276.09999999403954,
+          "headers_ms": 380,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 423.59999999403954,
+          "headers_ms": 716.6999999955297,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 425,
+          "headers_ms": 876.5,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": true,
+        "generation_changed": true,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "01a11d71-2357-7e93-b397-b7c2254b889e",
+        "nodes": 268,
+        "edges": 435
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1409.6000000014901,
+      "modal_at_ms": 50.99999999551801,
+      "first_nodes_at_ms": 1000.8999999955413,
+      "longest_task_ms": 204,
+      "long_tasks": [
+        {
+          "start_ms": 999.3999999985099,
+          "duration_ms": 84
+        },
+        {
+          "start_ms": 1083.7999999970198,
+          "duration_ms": 204
+        },
+        {
+          "start_ms": 1288.6999999955297,
+          "duration_ms": 91
+        }
+      ],
+      "max_raf_gap_ms": 275,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 87.39999999850988,
+          "headers_ms": 370,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 371.5,
+          "headers_ms": 777.1999999955297,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 372,
+          "headers_ms": 787.1999999955297,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 268,
+        "edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "01a11d71-2488-7311-8c41-169cfa17c09a",
+        "nodes": 210,
+        "edges": 251
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1281.7999999970198,
+      "modal_at_ms": 23.299999995535472,
+      "first_nodes_at_ms": 939.8999999955413,
+      "longest_task_ms": 169,
+      "long_tasks": [
+        {
+          "start_ms": 935.5,
+          "duration_ms": 50
+        },
+        {
+          "start_ms": 986.1999999955297,
+          "duration_ms": 169
+        },
+        {
+          "start_ms": 1155.6999999955297,
+          "duration_ms": 101
+        }
+      ],
+      "max_raf_gap_ms": 200.09999999997672,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 40.29999999701977,
+          "headers_ms": 341.19999999552965,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 342.5,
+          "headers_ms": 723.1000000014901,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 343.1000000014901,
+          "headers_ms": 723.1999999955297,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 210,
+        "edges": 251,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "01a11d71-2357-7e93-b397-b7c2254b889e",
+        "nodes": 268,
+        "edges": 435
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1309.7000000029802,
+      "modal_at_ms": 21.89999999702559,
+      "first_nodes_at_ms": 921.7999999970198,
+      "longest_task_ms": 164,
+      "long_tasks": [
+        {
+          "start_ms": 914.2999999970198,
+          "duration_ms": 67
+        },
+        {
+          "start_ms": 982.1000000014901,
+          "duration_ms": 164
+        },
+        {
+          "start_ms": 1146.5,
+          "duration_ms": 122
+        }
+      ],
+      "max_raf_gap_ms": 208.29999999998836,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 39.100000001490116,
+          "headers_ms": 335.29999999701977,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 336.6000000014901,
+          "headers_ms": 590.7999999970198,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 337,
+          "headers_ms": 869.6000000014901,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 268,
+        "edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "01a11d71-2488-7311-8c41-169cfa17c09a",
+        "nodes": 210,
+        "edges": 251
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1179.6000000014901,
+      "modal_at_ms": 12.49999999551801,
+      "first_nodes_at_ms": 929.1999999955297,
+      "longest_task_ms": 113,
+      "long_tasks": [
+        {
+          "start_ms": 915.7999999970198,
+          "duration_ms": 51
+        },
+        {
+          "start_ms": 967.1999999955297,
+          "duration_ms": 113
+        },
+        {
+          "start_ms": 1081.1999999955297,
+          "duration_ms": 51
+        }
+      ],
+      "max_raf_gap_ms": 141.70000000001164,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 29.69999999552965,
+          "headers_ms": 269.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 271.3999999985099,
+          "headers_ms": 702.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 271.8999999985099,
+          "headers_ms": 710.2999999970198,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 210,
+        "edges": 251,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "01a11d71-2357-7e93-b397-b7c2254b889e",
+        "nodes": 268,
+        "edges": 435
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1413.6999999955297,
+      "modal_at_ms": 13.299999994051177,
+      "first_nodes_at_ms": 1013.2999999940512,
+      "longest_task_ms": 204,
+      "long_tasks": [
+        {
+          "start_ms": 1007.7999999970198,
+          "duration_ms": 74
+        },
+        {
+          "start_ms": 1082.5999999940395,
+          "duration_ms": 204
+        },
+        {
+          "start_ms": 1287,
+          "duration_ms": 96
+        }
+      ],
+      "max_raf_gap_ms": 258.29999999998836,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 30.5,
+          "headers_ms": 304.29999999701977,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 305.3999999985099,
+          "headers_ms": 782.5999999940395,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 305.69999999552965,
+          "headers_ms": 892.5,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 268,
+        "edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "01a11d71-2488-7311-8c41-169cfa17c09a",
+        "nodes": 210,
+        "edges": 251
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1243.6000000014901,
+      "modal_at_ms": 15.099999997008126,
+      "first_nodes_at_ms": 915.199999997014,
+      "longest_task_ms": 134,
+      "long_tasks": [
+        {
+          "start_ms": 949.5,
+          "duration_ms": 134
+        },
+        {
+          "start_ms": 1084.2000000029802,
+          "duration_ms": 102
+        }
+      ],
+      "max_raf_gap_ms": 158.30000000001746,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 32.29999999701977,
+          "headers_ms": 329.70000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 338.29999999701977,
+          "headers_ms": 596.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 339.3999999985099,
+          "headers_ms": 863.2000000029802,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 210,
+        "edges": 251,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1566.2000000029802,
+      "modal_at_ms": 24.199999998498242,
+      "first_nodes_at_ms": 757.4999999985157,
+      "longest_task_ms": 400,
+      "long_tasks": [
+        {
+          "start_ms": 757.6000000014901,
+          "duration_ms": 157
+        },
+        {
+          "start_ms": 915.5,
+          "duration_ms": 400
+        },
+        {
+          "start_ms": 1315.7000000029802,
+          "duration_ms": 231
+        }
+      ],
+      "max_raf_gap_ms": 533.3999999999942,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 45.600000001490116,
+          "headers_ms": 240.39999999850988,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 241.60000000149012,
+          "headers_ms": 558.6000000014901,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 241.89999999850988,
+          "headers_ms": 705.1000000014901,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "01a11d71-2357-7e93-b397-b7c2254b889e",
+        "nodes": 268,
+        "edges": 435
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1335.6000000014901,
+      "modal_at_ms": 10.299999999988358,
+      "first_nodes_at_ms": 952,
+      "longest_task_ms": 153,
+      "long_tasks": [
+        {
+          "start_ms": 943,
+          "duration_ms": 63
+        },
+        {
+          "start_ms": 1006.4000000059605,
+          "duration_ms": 153
+        },
+        {
+          "start_ms": 1160,
+          "duration_ms": 113
+        }
+      ],
+      "max_raf_gap_ms": 191.60000000000582,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 38.80000000447035,
+          "headers_ms": 287.30000000447035,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 288.40000000596046,
+          "headers_ms": 724.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 288.70000000298023,
+          "headers_ms": 726.4000000059605,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 268,
+        "edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1419.7000000029802,
+      "modal_at_ms": 19.299999998504063,
+      "first_nodes_at_ms": 752.5999999985215,
+      "longest_task_ms": 377,
+      "long_tasks": [
+        {
+          "start_ms": 739.3999999985099,
+          "duration_ms": 98
+        },
+        {
+          "start_ms": 838,
+          "duration_ms": 377
+        },
+        {
+          "start_ms": 1226,
+          "duration_ms": 172
+        }
+      ],
+      "max_raf_gap_ms": 441.69999999998254,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 36.399999998509884,
+          "headers_ms": 230.20000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 231.30000000447035,
+          "headers_ms": 520.2000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 231.60000000149012,
+          "headers_ms": 699.8999999985099,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "01a11d71-2357-7e93-b397-b7c2254b889e",
+        "nodes": 268,
+        "edges": 435
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1313.2999999970198,
+      "modal_at_ms": 13.899999997025589,
+      "first_nodes_at_ms": 922.199999997014,
+      "longest_task_ms": 163,
+      "long_tasks": [
+        {
+          "start_ms": 915.7000000029802,
+          "duration_ms": 59
+        },
+        {
+          "start_ms": 974.7000000029802,
+          "duration_ms": 163
+        },
+        {
+          "start_ms": 1138.7999999970198,
+          "duration_ms": 133
+        }
+      ],
+      "max_raf_gap_ms": 200,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 40.20000000298023,
+          "headers_ms": 307.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 309,
+          "headers_ms": 692.8999999985099,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 309.8999999985099,
+          "headers_ms": 704.6000000014901,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 268,
+        "edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1392.7999999970198,
+      "modal_at_ms": 17.399999995541293,
+      "first_nodes_at_ms": 717.499999995518,
+      "longest_task_ms": 358,
+      "long_tasks": [
+        {
+          "start_ms": 707.6000000014901,
+          "duration_ms": 101
+        },
+        {
+          "start_ms": 809.5,
+          "duration_ms": 358
+        },
+        {
+          "start_ms": 1167.7999999970198,
+          "duration_ms": 199
+        }
+      ],
+      "max_raf_gap_ms": 424.9000000000233,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 34.600000001490116,
+          "headers_ms": 274.5,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 275.29999999701977,
+          "headers_ms": 480.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 275.6000000014901,
+          "headers_ms": 707,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "01a11d71-2357-7e93-b397-b7c2254b889e",
+        "nodes": 268,
+        "edges": 435
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1360.3000000044703,
+      "modal_at_ms": 10.89999999999418,
+      "first_nodes_at_ms": 919.2999999999884,
+      "longest_task_ms": 163,
+      "long_tasks": [
+        {
+          "start_ms": 913,
+          "duration_ms": 55
+        },
+        {
+          "start_ms": 968.8000000044703,
+          "duration_ms": 163
+        },
+        {
+          "start_ms": 1132.7000000029802,
+          "duration_ms": 142
+        }
+      ],
+      "max_raf_gap_ms": 199.90000000002328,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 38.100000001490116,
+          "headers_ms": 280,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 281,
+          "headers_ms": 589.3000000044703,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 281.40000000596046,
+          "headers_ms": 865.3000000044703,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 268,
+        "edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1418.7000000029802,
+      "modal_at_ms": 14.10000000000582,
+      "first_nodes_at_ms": 759.8999999999942,
+      "longest_task_ms": 341,
+      "long_tasks": [
+        {
+          "start_ms": 747.7000000029802,
+          "duration_ms": 104
+        },
+        {
+          "start_ms": 852.5,
+          "duration_ms": 341
+        },
+        {
+          "start_ms": 1194.6000000014901,
+          "duration_ms": 203
+        }
+      ],
+      "max_raf_gap_ms": 408.30000000001746,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 31.100000001490116,
+          "headers_ms": 229.70000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 230.80000000447035,
+          "headers_ms": 480.40000000596046,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 231.20000000298023,
+          "headers_ms": 699.7000000029802,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1719,
+      "modal_at_ms": 12.89999999999418,
+      "first_nodes_at_ms": 979.6000000000058,
+      "longest_task_ms": 424,
+      "long_tasks": [
+        {
+          "start_ms": 967.9000000059605,
+          "duration_ms": 99
+        },
+        {
+          "start_ms": 1067.4000000059605,
+          "duration_ms": 424
+        },
+        {
+          "start_ms": 1492.4000000059605,
+          "duration_ms": 201
+        },
+        {
+          "start_ms": 1718.8000000044703,
+          "duration_ms": 57
+        }
+      ],
+      "max_raf_gap_ms": 491.6000000000058,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 40.80000000447035,
+          "headers_ms": 269.80000000447035,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 288.40000000596046,
+          "headers_ms": 391.1000000014901,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "start_ms": 435.5,
+          "headers_ms": 711.8000000044703,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "start_ms": 436.70000000298023,
+          "headers_ms": 862.6000000014901,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": true,
+        "generation_changed": true,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:56 and applied to TypeDB (sequence 3).",
+      "total_ready_ms": 1589.1000000014901,
+      "modal_at_ms": 13.699999995529652,
+      "first_nodes_at_ms": 938.7999999955355,
+      "longest_task_ms": 314,
+      "long_tasks": [
+        {
+          "start_ms": 928.5,
+          "duration_ms": 96
+        },
+        {
+          "start_ms": 1025.2999999970198,
+          "duration_ms": 314
+        },
+        {
+          "start_ms": 1339.7999999970198,
+          "duration_ms": 227
+        }
+      ],
+      "max_raf_gap_ms": 374.8999999999942,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 47.5,
+          "headers_ms": 222.19999999552965,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 247.5,
+          "headers_ms": 375.1000000014901,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 423.29999999701977,
+          "headers_ms": 625.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 425.5,
+          "headers_ms": 832,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": true,
+        "generation_changed": true,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1626.0999999940395,
+      "modal_at_ms": 13.299999994051177,
+      "first_nodes_at_ms": 967.3999999940279,
+      "longest_task_ms": 294,
+      "long_tasks": [
+        {
+          "start_ms": 958.3999999985099,
+          "duration_ms": 103
+        },
+        {
+          "start_ms": 1061.6999999955297,
+          "duration_ms": 294
+        },
+        {
+          "start_ms": 1356.2999999970198,
+          "duration_ms": 244
+        }
+      ],
+      "max_raf_gap_ms": 366.80000000001746,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 47.19999999552965,
+          "headers_ms": 268.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 297.29999999701977,
+          "headers_ms": 395.09999999403954,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "start_ms": 439.09999999403954,
+          "headers_ms": 641,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "start_ms": 441,
+          "headers_ms": 858.7999999970198,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": true,
+        "generation_changed": true,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:56 and applied to TypeDB (sequence 3).",
+      "total_ready_ms": 1658.6999999955297,
+      "modal_at_ms": 18.999999994033715,
+      "first_nodes_at_ms": 939.7999999940512,
+      "longest_task_ms": 306,
+      "long_tasks": [
+        {
+          "start_ms": 927.5999999940395,
+          "duration_ms": 101
+        },
+        {
+          "start_ms": 1028.8999999985099,
+          "duration_ms": 306
+        },
+        {
+          "start_ms": 1335.6999999955297,
+          "duration_ms": 71
+        },
+        {
+          "start_ms": 1407.1999999955297,
+          "duration_ms": 233
+        }
+      ],
+      "max_raf_gap_ms": 366.69999999998254,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 52.899999998509884,
+          "headers_ms": 256.59999999403954,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 286.09999999403954,
+          "headers_ms": 384.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 430.09999999403954,
+          "headers_ms": 573.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 432.19999999552965,
+          "headers_ms": 843.7999999970198,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": true,
+        "generation_changed": true,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1702.2999999970198,
+      "modal_at_ms": 10.299999995535472,
+      "first_nodes_at_ms": 935.1999999955297,
+      "longest_task_ms": 317,
+      "long_tasks": [
+        {
+          "start_ms": 931.2999999970198,
+          "duration_ms": 107
+        },
+        {
+          "start_ms": 1038.6999999955297,
+          "duration_ms": 317
+        },
+        {
+          "start_ms": 1356.8999999985099,
+          "duration_ms": 69
+        },
+        {
+          "start_ms": 1427,
+          "duration_ms": 259
+        }
+      ],
+      "max_raf_gap_ms": 400,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 40.19999999552965,
+          "headers_ms": 255.5,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 285.79999999701977,
+          "headers_ms": 382.1000000014901,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "start_ms": 425.19999999552965,
+          "headers_ms": 619.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "start_ms": 425.8999999985099,
+          "headers_ms": 833.1000000014901,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": true,
+        "generation_changed": true,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:56 and applied to TypeDB (sequence 3).",
+      "total_ready_ms": 1816.6000000014901,
+      "modal_at_ms": 24.099999997008126,
+      "first_nodes_at_ms": 1007.4999999970314,
+      "longest_task_ms": 339,
+      "long_tasks": [
+        {
+          "start_ms": 1000,
+          "duration_ms": 101
+        },
+        {
+          "start_ms": 1101,
+          "duration_ms": 339
+        },
+        {
+          "start_ms": 1441.2000000029802,
+          "duration_ms": 81
+        },
+        {
+          "start_ms": 1523.2999999970198,
+          "duration_ms": 270
+        }
+      ],
+      "max_raf_gap_ms": 408.29999999998836,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 51.899999998509884,
+          "headers_ms": 274.70000000298023,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 299.6000000014901,
+          "headers_ms": 413.70000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 457.5,
+          "headers_ms": 675.2999999970198,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 458.29999999701977,
+          "headers_ms": 899.5,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": true,
+        "generation_changed": true,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "01a11d71-2488-7311-8c41-169cfa17c09a",
+        "nodes": 210,
+        "edges": 251
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1357,
+      "modal_at_ms": 31.799999997019768,
+      "first_nodes_at_ms": 1015.199999997043,
+      "longest_task_ms": 149,
+      "long_tasks": [
+        {
+          "start_ms": 1005.1000000014901,
+          "duration_ms": 67
+        },
+        {
+          "start_ms": 1073,
+          "duration_ms": 149
+        },
+        {
+          "start_ms": 1222.6000000014901,
+          "duration_ms": 92
+        }
+      ],
+      "max_raf_gap_ms": 191.59999999997672,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 67.5,
+          "headers_ms": 397.70000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 398.70000000298023,
+          "headers_ms": 787.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 399.1000000014901,
+          "headers_ms": 850.2000000029802,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 210,
+        "edges": 251,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "01a11d71-2357-7e93-b397-b7c2254b889e",
+        "nodes": 268,
+        "edges": 435
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1369.5999999940395,
+      "modal_at_ms": 25.699999994016252,
+      "first_nodes_at_ms": 959.0999999940395,
+      "longest_task_ms": 179,
+      "long_tasks": [
+        {
+          "start_ms": 953.5999999940395,
+          "duration_ms": 66
+        },
+        {
+          "start_ms": 1019.8999999985099,
+          "duration_ms": 179
+        },
+        {
+          "start_ms": 1199,
+          "duration_ms": 122
+        }
+      ],
+      "max_raf_gap_ms": 225,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 42.899999998509884,
+          "headers_ms": 295,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 296.59999999403954,
+          "headers_ms": 679.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 298,
+          "headers_ms": 834.2999999970198,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 268,
+        "edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:54 and applied to TypeDB (sequence 2).",
+      "total_ready_ms": 1442,
+      "modal_at_ms": 24.899999996996485,
+      "first_nodes_at_ms": 758.2999999970198,
+      "longest_task_ms": 346,
+      "long_tasks": [
+        {
+          "start_ms": 758.2999999970198,
+          "duration_ms": 96
+        },
+        {
+          "start_ms": 855,
+          "duration_ms": 346
+        },
+        {
+          "start_ms": 1201.3999999985099,
+          "duration_ms": 216
+        }
+      ],
+      "max_raf_gap_ms": 416.70000000001164,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 42.100000001490116,
+          "headers_ms": 225.20000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 237.39999999850988,
+          "headers_ms": 539.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 237.79999999701977,
+          "headers_ms": 709.3999999985099,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": false,
+        "generation_changed": false,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    },
+    {
+      "target": {
+        "slug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "startState": "Changes durably accepted at 23:56 and applied to TypeDB (sequence 3).",
+      "total_ready_ms": 2330.7000000029802,
+      "modal_at_ms": 34.399999998509884,
+      "first_nodes_at_ms": 1330.2999999984168,
+      "longest_task_ms": 467,
+      "long_tasks": [
+        {
+          "start_ms": 36.899999998509884,
+          "duration_ms": 72
+        },
+        {
+          "start_ms": 1193.2000000029802,
+          "duration_ms": 123
+        },
+        {
+          "start_ms": 1320.8999999985099,
+          "duration_ms": 175
+        },
+        {
+          "start_ms": 1496.3999999985099,
+          "duration_ms": 467
+        },
+        {
+          "start_ms": 1964.5,
+          "duration_ms": 54
+        },
+        {
+          "start_ms": 2019.5,
+          "duration_ms": 294
+        }
+      ],
+      "max_raf_gap_ms": 616.7000000001863,
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 118.5,
+          "headers_ms": 506.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 530.8999999985099,
+          "headers_ms": 638.8000000044703,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 683.3000000044703,
+          "headers_ms": 901.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 684.3000000044703,
+          "headers_ms": 1128.6000000014901,
+          "status": 200
+        }
+      ],
+      "outgoing_messages": [],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_fresh": true,
+        "document_changed": true,
+        "generation_changed": true,
+        "wiki_roots": 475,
+        "auto_layout_started": null
+      }
+    }
+  ],
+  "editedDeparture": {
+    "target": {
+      "slug": "demand-sandbox",
+      "teamId": "",
+      "nodes": 475,
+      "edges": 873
+    },
+    "startState": "Changes durably accepted at 00:12 and applied to TypeDB (sequence 5).",
+    "total_ready_ms": 1972.8000000044703,
+    "modal_at_ms": 9.899999998509884,
+    "first_nodes_at_ms": 1264.0999999984633,
+    "longest_task_ms": 419,
+    "long_tasks": [
+      {
+        "start_ms": 11.800000004470348,
+        "duration_ms": 273
+      },
+      {
+        "start_ms": 1257.5,
+        "duration_ms": 95
+      },
+      {
+        "start_ms": 1353.3000000044703,
+        "duration_ms": 419
+      },
+      {
+        "start_ms": 1772.7000000029802,
+        "duration_ms": 173
+      }
+    ],
+    "max_raf_gap_ms": 491.60000000009313,
+    "requests": [
+      {
+        "path": "/auth/kb-login",
+        "start_ms": 299.80000000447035,
+        "headers_ms": 409.6000000014901,
+        "status": 200
+      },
+      {
+        "path": "/auth/kb-login",
+        "start_ms": 476.8999999985099,
+        "headers_ms": 576.8999999985099,
+        "status": 200
+      },
+      {
+        "path": "/startup-status/kb-demand-sandbox",
+        "start_ms": 623.1000000014901,
+        "headers_ms": 958.3999999985099,
+        "status": 200
+      },
+      {
+        "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+        "start_ms": 624,
+        "headers_ms": 1141.3000000044703,
+        "status": 200
+      }
+    ],
+    "outgoing_messages": [
+      {
+        "type": "accept",
+        "at_ms": 296.6000000014901
+      }
+    ],
+    "invariants": {
+      "nodes": 475,
+      "edges": 873,
+      "all_nodes_measured": true,
+      "all_handles_measured": true,
+      "all_fresh": true,
+      "document_changed": true,
+      "generation_changed": true,
+      "wiki_roots": 475,
+      "auto_layout_started": null
+    },
+    "method": "Real destination click; capture-phase Y.Doc coordinate restoration immediately before the navigation handler"
+  },
+  "coordinateSaves": [
+    {
+      "receipt": {
+        "kb_id": "01a11d71-2ab8-78e8-973b-10091fa54d22",
+        "data_epoch": "655665be-22fb-4844-94c9-e6ebdf3cdfb2",
+        "accepted_sequence": 3,
+        "applied_sequence": 2,
+        "batch_id": "cd7e0eee-aed0-40f7-bd5d-84023f48db3e",
+        "accepted_at": "2026-10-08T22:12:39.698Z",
+        "append_ms": 16.708998999994947,
+        "serialization_ms": 0.15987599999061786,
+        "commit_ms": 9.616987999994308,
+        "type": "acceptance",
+        "request_id": "coordinate-1791497559670",
+        "room_generation": "aQt7UYKiUej3lYsjtoqALrFm8vIP-L2w",
+        "status": "ok"
+      },
+      "acceptance_ms": 211.79999999701977,
+      "application_wait_after_receipt_ms": 41.30058400006965,
+      "applied_status": 200
+    },
+    {
+      "receipt": {
+        "kb_id": "01a11d71-2ab8-78e8-973b-10091fa54d22",
+        "data_epoch": "655665be-22fb-4844-94c9-e6ebdf3cdfb2",
+        "accepted_sequence": 4,
+        "applied_sequence": 3,
+        "batch_id": "92c4645c-b886-4f5f-9fac-e2735a03593a",
+        "accepted_at": "2026-10-08T22:12:39.931Z",
+        "append_ms": 5.3379969999950845,
+        "serialization_ms": 0.02524999999150168,
+        "commit_ms": 5.06278699998802,
+        "type": "acceptance",
+        "request_id": "coordinate-1791497559928",
+        "room_generation": "aQt7UYKiUej3lYsjtoqALrFm8vIP-L2w",
+        "status": "ok"
+      },
+      "acceptance_ms": 218,
+      "application_wait_after_receipt_ms": 2.189875000156462,
+      "applied_status": 200
+    },
+    {
+      "receipt": {
+        "kb_id": "01a11d71-2ab8-78e8-973b-10091fa54d22",
+        "data_epoch": "655665be-22fb-4844-94c9-e6ebdf3cdfb2",
+        "accepted_sequence": 5,
+        "applied_sequence": 4,
+        "batch_id": "5f5eaabd-2acd-48c0-af7e-c91b665275fe",
+        "accepted_at": "2026-10-08T22:12:40.179Z",
+        "append_ms": 2.7368120000028284,
+        "serialization_ms": 0.04291699999885168,
+        "commit_ms": 2.527644000001601,
+        "type": "acceptance",
+        "request_id": "coordinate-1791497560177",
+        "room_generation": "aQt7UYKiUej3lYsjtoqALrFm8vIP-L2w",
+        "status": "ok"
+      },
+      "acceptance_ms": 120.10000000149012,
+      "application_wait_after_receipt_ms": 31.078416999895126,
+      "applied_status": 200
+    }
+  ],
+  "coordinateProjectionSpans": [
+    {
+      "event": "projection",
+      "kb_id": "01a11d71-2ab8-78e8-973b-10091fa54d22",
+      "data_epoch": "655665be-22fb-4844-94c9-e6ebdf3cdfb2",
+      "sequence": 3,
+      "queue_ms": 17,
+      "duration_ms": 207.52536499999405,
+      "applied_checkpoint_ack_ms": 4.172988999998779,
+      "timings": {
+        "affected_records_ms": 29.368007999437395,
+        "commit_ms": 24.69022400327958,
+        "total_ms": 61.69020500237821
+      }
+    },
+    {
+      "event": "projection",
+      "kb_id": "01a11d71-2ab8-78e8-973b-10091fa54d22",
+      "data_epoch": "655665be-22fb-4844-94c9-e6ebdf3cdfb2",
+      "sequence": 4,
+      "queue_ms": 6,
+      "duration_ms": 194.3251009999949,
+      "applied_checkpoint_ack_ms": 1.845180000003893,
+      "timings": {
+        "affected_records_ms": 35.6415959977312,
+        "commit_ms": 10.175074996368494,
+        "total_ms": 52.666471994598396
+      }
+    },
+    {
+      "event": "projection",
+      "kb_id": "01a11d71-2ab8-78e8-973b-10091fa54d22",
+      "data_epoch": "655665be-22fb-4844-94c9-e6ebdf3cdfb2",
+      "sequence": 5,
+      "queue_ms": 4,
+      "duration_ms": 144.970902999994,
+      "applied_checkpoint_ack_ms": 2.540101999999024,
+      "timings": {
+        "affected_records_ms": 33.44782999920426,
+        "commit_ms": 6.176962997415103,
+        "total_ms": 43.9952840024489
+      }
+    }
+  ],
+  "coordinateInvariants": {
+    "unrelatedRecordsAndTimestampsUnchanged": true,
+    "arrowsUnchanged": true
+  },
+  "finalFixture": {
+    "research_counts": [
+      475,
+      873
+    ],
+    "sandbox_counts": [
+      475,
+      873
+    ],
+    "research_positions_restored": true,
+    "research_wikis_unchanged": true,
+    "research_arrows_unchanged": true
+  },
+  "crashRecovery": {
+    "receipt": {
+      "kb_id": "01a11d71-2783-7394-8aa6-96122c829846",
+      "data_epoch": "66718f49-b88d-4dd7-98fb-8054ff4aa23e",
+      "accepted_sequence": 10,
+      "applied_sequence": 9,
+      "batch_id": "630be5f9-3f22-4795-ab26-63675811101a",
+      "accepted_at": "2026-10-08T21:51:53.620Z",
+      "append_ms": 15.491295000014361,
+      "serialization_ms": 0.19637499999953434,
+      "commit_ms": 10.728002000018023,
+      "type": "acceptance",
+      "request_id": "second-crash-1791496313606",
+      "room_generation": "pnjGLlW74YiYGBIqnKODtiER9VmtevG-",
+      "status": "ok"
+    },
+    "acceptance_ms": 28.5,
+    "method": "Real wiki replacement via keyboard; exact pre-crash canonical markdown captured through the real headless serializer; TypeDB stopped before receipt; HP SIGKILL and force-recreated with same named volume; TypeDB restored; browser reloaded reconstructed room.",
+    "expected": {
+      "label": "Journal Crash Proof",
+      "position_x": 877.4278016784282,
+      "position_y": -192.1743802422689,
+      "wiki_content": "## Exact latest crash wiki."
+    },
+    "observed": {
+      "label": "Journal Crash Proof",
+      "position_x": 877.4278016784282,
+      "position_y": -192.1743802422689,
+      "wiki_content": "## Exact latest crash wiki."
+    },
+    "newGeneration": true,
+    "checkpoint": {
+      "kb_id": "01a11d71-2783-7394-8aa6-96122c829846",
+      "data_epoch": "66718f49-b88d-4dd7-98fb-8054ff4aa23e",
+      "applied_sequence": 11,
+      "applied_batch_id": "4fbf44ad-71c6-4665-ba6f-5bd27b40bdbd"
+    },
+    "counts": [
+      34,
+      53
+    ],
+    "fixtureRestored": true
+  },
+  "maintenanceRestart": {
+    "fenced_status": 503,
+    "fenced_error": "GRAPH_LOAD_FAILED",
+    "release_status": 200,
+    "reopened_status": 200
+  },
+  "additionalFailureProof": "failure-smoke.json",
+  "finalContractProof": "final-contract-smoke.json",
+  "verification": {
+    "files": [
+      {
+        "file": "hocuspocus-server/test/journal.test.js",
+        "passed": 13
+      },
+      {
+        "file": "hocuspocus-server/test/journal-sync.test.js",
+        "passed": 7
+      },
+      {
+        "file": "hocuspocus-server/test/serializer.test.js",
+        "passed": 9
+      },
+      {
+        "file": "hocuspocus-server/test/runtime.test.js",
+        "passed": 14
+      },
+      {
+        "file": "hocuspocus-server/test/runtime-acceptance.test.js",
+        "passed": 4
+      },
+      {
+        "file": "hocuspocus-server/test/control-server.test.js",
+        "passed": 8
+      },
+      {
+        "file": "hocuspocus-server/test/acceptance-operation.test.js",
+        "passed": 2
+      },
+      {
+        "file": "hocuspocus-server/test/room-registry.test.js",
+        "passed": 6
+      },
+      {
+        "file": "hocuspocus-server/test/backend-sync.test.js",
+        "passed": 6
+      },
+      {
+        "file": "backend/tests/test_graph_service_delta.py",
+        "passed": 21
+      },
+      {
+        "file": "backend/tests/bdd/steps/test_graph_delta_api.py",
+        "passed": 3
+      },
+      {
+        "file": "backend/tests/test_stream_maintenance.py",
+        "passed": 2
+      },
+      {
+        "file": "my-react-flow-app/tests/unit/collaborationSession.test.js",
+        "passed": 19
+      },
+      {
+        "file": "my-react-flow-app/tests/component/yjs-provider-ownership.browser.test.jsx",
+        "passed": 26
+      },
+      {
+        "file": "my-react-flow-app/tests/component/features/collaboration-safety.browser.test.jsx",
+        "passed": 8
+      },
+      {
+        "file": "my-react-flow-app/tests/component/features/knowledgebase-transition.browser.test.jsx",
+        "passed": 2
+      }
+    ],
+    "passed": 150,
+    "productionBuildPassed": true,
+    "wholeSuitesRun": false,
+    "owningPlaywrightRecoveryScenarioRun": false
+  },
+  "limits": [
+    "Local single-browser recordings; another older disposable stack remained running on the host. No concurrent test runs on the measured TypeDB during transition/save timings. No deployment or user-device acceptance claim.",
+    "No matched old/new executable control. The old frontend HTTP acknowledgement protocol is removed; archived former timings are historical context, not a paired causal speedup claim.",
+    "Under-one-second total transitions not achieved. Authentication/schema requests and rendering remain separate work. Traced replay has extra capture overhead and is excluded from the six distributions.",
+    "Initial crash probe built the wrong wiki expectation because browser.fill prepended to the existing heading. Exact title/position recovery passed; wiki proof repeated with real select-all typing and authoritative semantic serialization. The repeated exact graph/wiki proof passed.",
+    "One early fixture-copy attempt read outgoing room state before destination ownership; it made a no-op outgoing write and the wrong checkpoint flush failed. Copy was performed after destination room readiness. Subsequent application waiting hit its 30s deadline during seed/layout catch-up; all ordered batches later committed.",
+    "Demand Sandbox initial seed projection took 32.204s in TypeDB and 32.409s for the complete HP projection request/marker. Final layouts/copy of all 475 coordinates took about 11s each; this is not ordinary one-coordinate save performance.",
+    "Original Yjs history is not preserved. The final schema retires applied payloads behind committed checkpoints and recovery pins, retaining immutable retry metadata; see final-contract-smoke.json. Real full-filesystem rollback/reopen and lost real TypeDB commit-response retries passed. The owning Playwright recovery scenario and broader user-owned suites remain unrun.",
+    "The new owning Playwright container-recovery scenario was not launched because the stack owner hardcodes default ports occupied by the existing demand-phase0 project. Those services were not stopped or repurposed; manual isolated browser/container smoke did execute.",
+    "rAF gaps and Long Tasks are not compositor presentation timestamps or certified INP. Client receipt latency can include browser main-thread work after the server journal commit.",
+    "The primary distributions preceded final retirement and initialized-empty-stream corrections. An additional final-version cross-KB replay and crash after an unapplied tail behind retired payloads passed with the same frontend bundle; see final-contract-smoke.json."
+  ]
+}

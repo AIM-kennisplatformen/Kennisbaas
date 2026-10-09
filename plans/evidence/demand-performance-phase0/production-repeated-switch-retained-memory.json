@@ -1,0 +1,1817 @@
+{
+  "run": "production repeated same-KB team switch memory stress",
+  "origin": "http://localhost:5174",
+  "knowledgebase": "demand-research",
+  "browser": {
+    "automation": "agent-browser isolated session demand-retained-memory",
+    "version": "Chrome/150.0.7871.24",
+    "isolation": "separate browser process/profile; normal UI admin login, no imported storage"
+  },
+  "method": {
+    "checkpoints": "baseline, 6 switches, 12 switches all end in B; additional minimum 60 seconds idle",
+    "forcedGC": "two successful HeapProfiler.collectGarbage CDP calls separated by 200ms at every checkpoint; Runtime.getHeapUsage immediately afterwards",
+    "heapSnapshots": "HeapProfiler.takeHeapSnapshot in memory only; constructor counts/current object IDs and short retaining path summarized, raw chunks discarded and never saved",
+    "identity": "WeakMap integer IDs, WeakRef tracking without retaining old instances; page globals window.ydoc/window.yjsProvider",
+    "projection": "requestAnimationFrame samples .react-flow__node/.react-flow__edge; compact state stored only when changed",
+    "settled": "expected node/edge projection and non-null replacement provider, same Y.Doc/generation stable for at least 2 seconds",
+    "sockets": "CDP Network.webSocketCreated/Closed counts, no payloads or auth headers captured",
+    "longTasks": "PerformanceObserver longtask start and duration only"
+  },
+  "setup": {
+    "teamIdsObtainedFromUI": {
+      "A": {
+        "label": "Data Governance",
+        "id": "01a11bed-e35f-7b58-a1db-be08ba33cfa7",
+        "nodes": 268,
+        "edges": 435
+      },
+      "B": {
+        "label": "AI Engineering Guild",
+        "id": "01a11bed-e479-7050-bde6-f5f3d15bbcdc",
+        "nodes": 210,
+        "edges": 251
+      }
+    },
+    "warmup": "One A\u2192B pilot switch before stress baseline. Initial click recorder matched child span rather than option button and did not capture its exact click timestamp; that pilot was excluded from all 12 measured switch timings. Fixed browser-only selector, no product code change.",
+    "preWarmupCheckpoint": {
+      "label": "pre-warmup-A",
+      "gc": {
+        "method": "HeapProfiler.collectGarbage",
+        "successfulCalls": 2,
+        "responseKeys": [
+          [],
+          []
+        ],
+        "elapsedMs": 485
+      },
+      "heap": {
+        "usedSize": 32567100,
+        "totalSize": 35110912,
+        "embedderHeapUsedSize": 27164888,
+        "backingStorageSize": 2417639
+      },
+      "state": {
+        "t": 158443.2,
+        "path": "/kb/demand-research",
+        "team": "TeamData Governance",
+        "nodes": 268,
+        "edges": 435,
+        "doc": 1,
+        "provider": 2,
+        "client": 4196252892,
+        "entities": 475,
+        "docEdges": 873,
+        "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+        "startup": "missing-doc-and-seeded",
+        "layoutSource": null,
+        "layoutCompletedSource": null,
+        "autoFcoseStartedAt": null
+      },
+      "weakRetention": {
+        "docs": {
+          "seen": 1,
+          "live": [
+            1
+          ]
+        },
+        "providers": {
+          "seen": 1,
+          "live": [
+            2
+          ]
+        }
+      },
+      "webSockets": {
+        "created": 0,
+        "closed": 0
+      }
+    },
+    "initialGraphEntry": "Normal chooser Data Governance Demand Research option; graph already settled before observer attached. No initial-entry timing claimed."
+  },
+  "summary": {
+    "heapCheckpoints": [
+      {
+        "label": "baseline-B-after-one-warmup-switch",
+        "v8UsedBytes": 28487060,
+        "v8UsedMiB": 27.167,
+        "v8DeltaBytes": 0,
+        "v8DeltaPercent": 0,
+        "embedderUsedBytes": 21760136,
+        "providersLive": 2,
+        "providersSeen": 2
+      },
+      {
+        "label": "after-6-switches-B",
+        "v8UsedBytes": 29680236,
+        "v8UsedMiB": 28.305,
+        "v8DeltaBytes": 1193176,
+        "v8DeltaPercent": 4.19,
+        "embedderUsedBytes": 27832584,
+        "providersLive": 5,
+        "providersSeen": 8
+      },
+      {
+        "label": "after-12-switches-B",
+        "v8UsedBytes": 31226568,
+        "v8UsedMiB": 29.78,
+        "v8DeltaBytes": 2739508,
+        "v8DeltaPercent": 9.62,
+        "embedderUsedBytes": 33795536,
+        "providersLive": 9,
+        "providersSeen": 14
+      },
+      {
+        "label": "after-12-switches-plus-60s-idle-B",
+        "v8UsedBytes": 31152220,
+        "v8UsedMiB": 29.709,
+        "v8DeltaBytes": 2665160,
+        "v8DeltaPercent": 9.36,
+        "embedderUsedBytes": 33784112,
+        "providersLive": 9,
+        "providersSeen": 14
+      }
+    ],
+    "actualProjectionCounts": {
+      "A": {
+        "nodes": 268,
+        "edges": 435
+      },
+      "B": {
+        "nodes": 210,
+        "edges": 251
+      },
+      "durableDoc": {
+        "nodes": 475,
+        "edges": 873
+      }
+    },
+    "allSwitchesObservedTransient475": true,
+    "projectionFirstMs": {
+      "min": 13964.8,
+      "median": 16765.15,
+      "max": 19769.4
+    },
+    "settledMs": {
+      "min": 19976.3,
+      "median": 22684.699999999997,
+      "max": 26373
+    },
+    "sumSwitchSettledMs": 272898.5,
+    "maxLongTaskMs": 18579,
+    "socketCreated": 12,
+    "socketClosed": 12,
+    "docIdentityPreserved": true,
+    "generationPreserved": true
+  },
+  "checkpoints": [
+    {
+      "label": "baseline-B-after-one-warmup-switch",
+      "gc": {
+        "method": "HeapProfiler.collectGarbage",
+        "successfulCalls": 2,
+        "responseKeys": [
+          [],
+          []
+        ],
+        "elapsedMs": 629
+      },
+      "heap": {
+        "usedSize": 28487060,
+        "totalSize": 30654464,
+        "embedderHeapUsedSize": 21760136,
+        "backingStorageSize": 2418664
+      },
+      "state": {
+        "t": 242641,
+        "path": "/kb/demand-research",
+        "team": "TeamAI Engineering Guild",
+        "nodes": 210,
+        "edges": 251,
+        "doc": 1,
+        "provider": 3,
+        "client": 4196252892,
+        "entities": 475,
+        "docEdges": 873,
+        "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+        "startup": "missing-doc-and-seeded",
+        "layoutSource": null,
+        "layoutCompletedSource": null,
+        "autoFcoseStartedAt": null
+      },
+      "weakRetention": {
+        "docs": {
+          "seen": 1,
+          "live": [
+            1
+          ]
+        },
+        "providers": {
+          "seen": 2,
+          "live": [
+            2,
+            3
+          ]
+        }
+      },
+      "webSockets": {
+        "created": 1,
+        "closed": 1
+      }
+    },
+    {
+      "label": "after-6-switches-B",
+      "gc": {
+        "method": "HeapProfiler.collectGarbage",
+        "successfulCalls": 2,
+        "responseKeys": [
+          [],
+          []
+        ],
+        "elapsedMs": 587
+      },
+      "heap": {
+        "usedSize": 29680236,
+        "totalSize": 31703040,
+        "embedderHeapUsedSize": 27832584,
+        "backingStorageSize": 2419069
+      },
+      "state": {
+        "t": 399776.1,
+        "path": "/kb/demand-research",
+        "team": "TeamAI Engineering Guild",
+        "nodes": 210,
+        "edges": 251,
+        "doc": 1,
+        "provider": 9,
+        "client": 4196252892,
+        "entities": 475,
+        "docEdges": 873,
+        "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+        "startup": "missing-doc-and-seeded",
+        "layoutSource": null,
+        "layoutCompletedSource": null,
+        "autoFcoseStartedAt": null
+      },
+      "weakRetention": {
+        "docs": {
+          "seen": 1,
+          "live": [
+            1
+          ]
+        },
+        "providers": {
+          "seen": 8,
+          "live": [
+            2,
+            3,
+            4,
+            8,
+            9
+          ]
+        }
+      },
+      "webSockets": {
+        "created": 7,
+        "closed": 7
+      }
+    },
+    {
+      "label": "after-12-switches-B",
+      "gc": {
+        "method": "HeapProfiler.collectGarbage",
+        "successfulCalls": 2,
+        "responseKeys": [
+          [],
+          []
+        ],
+        "elapsedMs": 591
+      },
+      "heap": {
+        "usedSize": 31226568,
+        "totalSize": 33275904,
+        "embedderHeapUsedSize": 33795536,
+        "backingStorageSize": 2420940
+      },
+      "state": {
+        "t": 582921.3,
+        "path": "/kb/demand-research",
+        "team": "TeamAI Engineering Guild",
+        "nodes": 210,
+        "edges": 251,
+        "doc": 1,
+        "provider": 15,
+        "client": 4196252892,
+        "entities": 475,
+        "docEdges": 873,
+        "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+        "startup": "missing-doc-and-seeded",
+        "layoutSource": null,
+        "layoutCompletedSource": null,
+        "autoFcoseStartedAt": null
+      },
+      "weakRetention": {
+        "docs": {
+          "seen": 1,
+          "live": [
+            1
+          ]
+        },
+        "providers": {
+          "seen": 14,
+          "live": [
+            2,
+            3,
+            4,
+            9,
+            10,
+            11,
+            13,
+            14,
+            15
+          ]
+        }
+      },
+      "webSockets": {
+        "created": 13,
+        "closed": 13
+      }
+    },
+    {
+      "label": "after-12-switches-plus-60s-idle-B",
+      "gc": {
+        "method": "HeapProfiler.collectGarbage",
+        "successfulCalls": 2,
+        "responseKeys": [
+          [],
+          []
+        ],
+        "elapsedMs": 560
+      },
+      "heap": {
+        "usedSize": 31152220,
+        "totalSize": 33275904,
+        "embedderHeapUsedSize": 33784112,
+        "backingStorageSize": 2420893
+      },
+      "state": {
+        "t": 678373.9,
+        "path": "/kb/demand-research",
+        "team": "TeamAI Engineering Guild",
+        "nodes": 210,
+        "edges": 251,
+        "doc": 1,
+        "provider": 15,
+        "client": 4196252892,
+        "entities": 475,
+        "docEdges": 873,
+        "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+        "startup": "missing-doc-and-seeded",
+        "layoutSource": null,
+        "layoutCompletedSource": null,
+        "autoFcoseStartedAt": null
+      },
+      "weakRetention": {
+        "docs": {
+          "seen": 1,
+          "live": [
+            1
+          ]
+        },
+        "providers": {
+          "seen": 14,
+          "live": [
+            2,
+            3,
+            4,
+            9,
+            10,
+            11,
+            13,
+            14,
+            15
+          ]
+        }
+      },
+      "webSockets": {
+        "created": 13,
+        "closed": 13
+      }
+    }
+  ],
+  "switches": [
+    {
+      "switch": 1,
+      "direction": "B\u2192A",
+      "targetTeamId": "01a11bed-e35f-7b58-a1db-be08ba33cfa7",
+      "clickedAt": 264501.4,
+      "wallElapsedToSettledMs": 21022,
+      "projectionFirstMs": 14935.6,
+      "providerFirstMs": 14935.6,
+      "settledMs": 20978.4,
+      "observedNodeCounts": [
+        475,
+        268
+      ],
+      "settledNodes": 268,
+      "settledEdges": 435,
+      "docId": 1,
+      "providerId": 4,
+      "longTasks": [
+        {
+          "relativeStartMs": 314.8,
+          "durationMs": 240
+        },
+        {
+          "relativeStartMs": 555.4,
+          "durationMs": 280
+        },
+        {
+          "relativeStartMs": 839.1,
+          "durationMs": 13829
+        },
+        {
+          "relativeStartMs": 14668.7,
+          "durationMs": 85
+        },
+        {
+          "relativeStartMs": 14770,
+          "durationMs": 159
+        },
+        {
+          "relativeStartMs": 14955.9,
+          "durationMs": 6010
+        }
+      ],
+      "states": [
+        {
+          "relativeMs": 560.8,
+          "nodes": 475,
+          "edges": 251,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 873.4,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 14935.6,
+          "nodes": 268,
+          "edges": 435,
+          "doc": 1,
+          "provider": 4
+        }
+      ],
+      "sockets": {
+        "created": 1,
+        "closed": 1
+      }
+    },
+    {
+      "switch": 2,
+      "direction": "A\u2192B",
+      "targetTeamId": "01a11bed-e479-7050-bde6-f5f3d15bbcdc",
+      "clickedAt": 285577,
+      "wallElapsedToSettledMs": 22965,
+      "projectionFirstMs": 17854,
+      "providerFirstMs": 20848.4,
+      "settledMs": 22951.5,
+      "observedNodeCounts": [
+        475,
+        210
+      ],
+      "settledNodes": 210,
+      "settledEdges": 251,
+      "docId": 1,
+      "providerId": 5,
+      "longTasks": [
+        {
+          "relativeStartMs": 565.9,
+          "durationMs": 123
+        },
+        {
+          "relativeStartMs": 689.8,
+          "durationMs": 242
+        },
+        {
+          "relativeStartMs": 935.9,
+          "durationMs": 16631
+        },
+        {
+          "relativeStartMs": 17615.1,
+          "durationMs": 98
+        },
+        {
+          "relativeStartMs": 17731,
+          "durationMs": 117
+        },
+        {
+          "relativeStartMs": 17874.1,
+          "durationMs": 2947
+        }
+      ],
+      "states": [
+        {
+          "relativeMs": 694.4,
+          "nodes": 475,
+          "edges": 435,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 967,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 17854,
+          "nodes": 210,
+          "edges": 251,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 20848.4,
+          "nodes": 210,
+          "edges": 251,
+          "doc": 1,
+          "provider": 5
+        }
+      ],
+      "sockets": {
+        "created": 1,
+        "closed": 1
+      }
+    },
+    {
+      "switch": 3,
+      "direction": "B\u2192A",
+      "targetTeamId": "01a11bed-e35f-7b58-a1db-be08ba33cfa7",
+      "clickedAt": 308583.8,
+      "wallElapsedToSettledMs": 23407,
+      "projectionFirstMs": 14463.3,
+      "providerFirstMs": 21287.8,
+      "settledMs": 23391.9,
+      "observedNodeCounts": [
+        475,
+        268
+      ],
+      "settledNodes": 268,
+      "settledEdges": 435,
+      "docId": 1,
+      "providerId": 6,
+      "longTasks": [
+        {
+          "relativeStartMs": 321.7,
+          "durationMs": 119
+        },
+        {
+          "relativeStartMs": 442.1,
+          "durationMs": 380
+        },
+        {
+          "relativeStartMs": 825.1,
+          "durationMs": 13348
+        },
+        {
+          "relativeStartMs": 14174.6,
+          "durationMs": 76
+        },
+        {
+          "relativeStartMs": 14318.6,
+          "durationMs": 139
+        },
+        {
+          "relativeStartMs": 14476.8,
+          "durationMs": 6368
+        },
+        {
+          "relativeStartMs": 21575.5,
+          "durationMs": 55
+        }
+      ],
+      "states": [
+        {
+          "relativeMs": 448.2,
+          "nodes": 475,
+          "edges": 251,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 859,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 14463.3,
+          "nodes": 268,
+          "edges": 435,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 21287.8,
+          "nodes": 268,
+          "edges": 435,
+          "doc": 1,
+          "provider": 6
+        }
+      ],
+      "sockets": {
+        "created": 1,
+        "closed": 1
+      }
+    },
+    {
+      "switch": 4,
+      "direction": "A\u2192B",
+      "targetTeamId": "01a11bed-e479-7050-bde6-f5f3d15bbcdc",
+      "clickedAt": 332034.7,
+      "wallElapsedToSettledMs": 22442,
+      "projectionFirstMs": 17232.9,
+      "providerFirstMs": 20357.1,
+      "settledMs": 22429.5,
+      "observedNodeCounts": [
+        475,
+        210
+      ],
+      "settledNodes": 210,
+      "settledEdges": 251,
+      "docId": 1,
+      "providerId": 7,
+      "longTasks": [
+        {
+          "relativeStartMs": 365.5,
+          "durationMs": 120
+        },
+        {
+          "relativeStartMs": 485.9,
+          "durationMs": 251
+        },
+        {
+          "relativeStartMs": 739.4,
+          "durationMs": 16244
+        },
+        {
+          "relativeStartMs": 17027.1,
+          "durationMs": 77
+        },
+        {
+          "relativeStartMs": 17119.1,
+          "durationMs": 108
+        },
+        {
+          "relativeStartMs": 17242.3,
+          "durationMs": 2631
+        }
+      ],
+      "states": [
+        {
+          "relativeMs": 491.5,
+          "nodes": 475,
+          "edges": 435,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 769.8,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 17232.9,
+          "nodes": 210,
+          "edges": 251,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 20357.1,
+          "nodes": 210,
+          "edges": 251,
+          "doc": 1,
+          "provider": 7
+        }
+      ],
+      "sockets": {
+        "created": 1,
+        "closed": 1
+      }
+    },
+    {
+      "switch": 5,
+      "direction": "B\u2192A",
+      "targetTeamId": "01a11bed-e35f-7b58-a1db-be08ba33cfa7",
+      "clickedAt": 354513,
+      "wallElapsedToSettledMs": 22751,
+      "projectionFirstMs": 14312.7,
+      "providerFirstMs": 20668.4,
+      "settledMs": 22732.3,
+      "observedNodeCounts": [
+        475,
+        268
+      ],
+      "settledNodes": 268,
+      "settledEdges": 435,
+      "docId": 1,
+      "providerId": 8,
+      "longTasks": [
+        {
+          "relativeStartMs": 272.9,
+          "durationMs": 93
+        },
+        {
+          "relativeStartMs": 367.4,
+          "durationMs": 342
+        },
+        {
+          "relativeStartMs": 712.6,
+          "durationMs": 13323
+        },
+        {
+          "relativeStartMs": 14081.6,
+          "durationMs": 84
+        },
+        {
+          "relativeStartMs": 14181.3,
+          "durationMs": 126
+        },
+        {
+          "relativeStartMs": 14326.2,
+          "durationMs": 6059
+        },
+        {
+          "relativeStartMs": 20404.5,
+          "durationMs": 54
+        }
+      ],
+      "states": [
+        {
+          "relativeMs": 372.4,
+          "nodes": 475,
+          "edges": 251,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 746.9,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 14312.7,
+          "nodes": 268,
+          "edges": 435,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 20668.4,
+          "nodes": 268,
+          "edges": 435,
+          "doc": 1,
+          "provider": 8
+        }
+      ],
+      "sockets": {
+        "created": 1,
+        "closed": 1
+      }
+    },
+    {
+      "switch": 6,
+      "direction": "A\u2192B",
+      "targetTeamId": "01a11bed-e479-7050-bde6-f5f3d15bbcdc",
+      "clickedAt": 377300.8,
+      "wallElapsedToSettledMs": 21908,
+      "projectionFirstMs": 16820.5,
+      "providerFirstMs": 19805,
+      "settledMs": 21887.5,
+      "observedNodeCounts": [
+        475,
+        210
+      ],
+      "settledNodes": 210,
+      "settledEdges": 251,
+      "docId": 1,
+      "providerId": 9,
+      "longTasks": [
+        {
+          "relativeStartMs": 277.1,
+          "durationMs": 126
+        },
+        {
+          "relativeStartMs": 403.8,
+          "durationMs": 240
+        },
+        {
+          "relativeStartMs": 645.9,
+          "durationMs": 15893
+        },
+        {
+          "relativeStartMs": 16539.2,
+          "durationMs": 80
+        },
+        {
+          "relativeStartMs": 16681.6,
+          "durationMs": 133
+        },
+        {
+          "relativeStartMs": 16830.1,
+          "durationMs": 2691
+        }
+      ],
+      "states": [
+        {
+          "relativeMs": 408.7,
+          "nodes": 475,
+          "edges": 435,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 674.9,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 16820.5,
+          "nodes": 210,
+          "edges": 251,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 19805,
+          "nodes": 210,
+          "edges": 251,
+          "doc": 1,
+          "provider": 9
+        }
+      ],
+      "sockets": {
+        "created": 1,
+        "closed": 1
+      }
+    },
+    {
+      "switch": 7,
+      "direction": "B\u2192A",
+      "targetTeamId": "01a11bed-e35f-7b58-a1db-be08ba33cfa7",
+      "clickedAt": 443284.2,
+      "wallElapsedToSettledMs": 26466,
+      "projectionFirstMs": 18666,
+      "providerFirstMs": 18666,
+      "settledMs": 26373,
+      "observedNodeCounts": [
+        475,
+        268
+      ],
+      "settledNodes": 268,
+      "settledEdges": 435,
+      "docId": 1,
+      "providerId": 10,
+      "longTasks": [
+        {
+          "relativeStartMs": 439,
+          "durationMs": 287
+        },
+        {
+          "relativeStartMs": 726.6,
+          "durationMs": 271
+        },
+        {
+          "relativeStartMs": 1000.7,
+          "durationMs": 17343
+        },
+        {
+          "relativeStartMs": 18406.3,
+          "durationMs": 254
+        },
+        {
+          "relativeStartMs": 18680.2,
+          "durationMs": 7636
+        },
+        {
+          "relativeStartMs": 26316.8,
+          "durationMs": 55
+        }
+      ],
+      "states": [
+        {
+          "relativeMs": 734.8,
+          "nodes": 475,
+          "edges": 251,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 1035.8,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 18666,
+          "nodes": 268,
+          "edges": 435,
+          "doc": 1,
+          "provider": 10
+        }
+      ],
+      "sockets": {
+        "created": 1,
+        "closed": 1
+      }
+    },
+    {
+      "switch": 8,
+      "direction": "A\u2192B",
+      "targetTeamId": "01a11bed-e479-7050-bde6-f5f3d15bbcdc",
+      "clickedAt": 469817.6,
+      "wallElapsedToSettledMs": 22791,
+      "projectionFirstMs": 19769.4,
+      "providerFirstMs": 19572.2,
+      "settledMs": 22757.1,
+      "observedNodeCounts": [
+        475,
+        210
+      ],
+      "settledNodes": 210,
+      "settledEdges": 251,
+      "docId": 1,
+      "providerId": 11,
+      "longTasks": [
+        {
+          "relativeStartMs": 470.6,
+          "durationMs": 133
+        },
+        {
+          "relativeStartMs": 603.6,
+          "durationMs": 260
+        },
+        {
+          "relativeStartMs": 866.7,
+          "durationMs": 18579
+        },
+        {
+          "relativeStartMs": 19447,
+          "durationMs": 84
+        },
+        {
+          "relativeStartMs": 19582.3,
+          "durationMs": 182
+        },
+        {
+          "relativeStartMs": 19779.4,
+          "durationMs": 2969
+        }
+      ],
+      "states": [
+        {
+          "relativeMs": 608.9,
+          "nodes": 475,
+          "edges": 435,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 894.8,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 19572.2,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": 11
+        },
+        {
+          "relativeMs": 19769.4,
+          "nodes": 210,
+          "edges": 251,
+          "doc": 1,
+          "provider": 11
+        }
+      ],
+      "sockets": {
+        "created": 1,
+        "closed": 1
+      }
+    },
+    {
+      "switch": 9,
+      "direction": "B\u2192A",
+      "targetTeamId": "01a11bed-e35f-7b58-a1db-be08ba33cfa7",
+      "clickedAt": 492716.2,
+      "wallElapsedToSettledMs": 24557,
+      "projectionFirstMs": 15502.4,
+      "providerFirstMs": 22436.4,
+      "settledMs": 24546.3,
+      "observedNodeCounts": [
+        475,
+        268
+      ],
+      "settledNodes": 268,
+      "settledEdges": 435,
+      "docId": 1,
+      "providerId": 12,
+      "longTasks": [
+        {
+          "relativeStartMs": 473.3,
+          "durationMs": 103
+        },
+        {
+          "relativeStartMs": 577.2,
+          "durationMs": 387
+        },
+        {
+          "relativeStartMs": 966.7,
+          "durationMs": 14211
+        },
+        {
+          "relativeStartMs": 15178.3,
+          "durationMs": 87
+        },
+        {
+          "relativeStartMs": 15281.8,
+          "durationMs": 214
+        },
+        {
+          "relativeStartMs": 15520.9,
+          "durationMs": 6664
+        }
+      ],
+      "states": [
+        {
+          "relativeMs": 582.8,
+          "nodes": 475,
+          "edges": 251,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 1000.2,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 15502.4,
+          "nodes": 268,
+          "edges": 435,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 22436.4,
+          "nodes": 268,
+          "edges": 435,
+          "doc": 1,
+          "provider": 12
+        }
+      ],
+      "sockets": {
+        "created": 1,
+        "closed": 1
+      }
+    },
+    {
+      "switch": 10,
+      "direction": "A\u2192B",
+      "targetTeamId": "01a11bed-e479-7050-bde6-f5f3d15bbcdc",
+      "clickedAt": 517304.4,
+      "wallElapsedToSettledMs": 22649,
+      "projectionFirstMs": 17696.8,
+      "providerFirstMs": 20617.4,
+      "settledMs": 22637.1,
+      "observedNodeCounts": [
+        475,
+        210
+      ],
+      "settledNodes": 210,
+      "settledEdges": 251,
+      "docId": 1,
+      "providerId": 13,
+      "longTasks": [
+        {
+          "relativeStartMs": 335.8,
+          "durationMs": 188
+        },
+        {
+          "relativeStartMs": 524.2,
+          "durationMs": 252
+        },
+        {
+          "relativeStartMs": 779,
+          "durationMs": 16637
+        },
+        {
+          "relativeStartMs": 17416.5,
+          "durationMs": 85
+        },
+        {
+          "relativeStartMs": 17557.7,
+          "durationMs": 134
+        },
+        {
+          "relativeStartMs": 17738,
+          "durationMs": 2658
+        }
+      ],
+      "states": [
+        {
+          "relativeMs": 529.8,
+          "nodes": 475,
+          "edges": 435,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 808.2,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 17696.8,
+          "nodes": 210,
+          "edges": 251,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 20617.4,
+          "nodes": 210,
+          "edges": 251,
+          "doc": 1,
+          "provider": 13
+        }
+      ],
+      "sockets": {
+        "created": 1,
+        "closed": 1
+      }
+    },
+    {
+      "switch": 11,
+      "direction": "B\u2192A",
+      "targetTeamId": "01a11bed-e35f-7b58-a1db-be08ba33cfa7",
+      "clickedAt": 539982.4,
+      "wallElapsedToSettledMs": 20010,
+      "projectionFirstMs": 13964.8,
+      "providerFirstMs": 13813,
+      "settledMs": 19976.3,
+      "observedNodeCounts": [
+        475,
+        268
+      ],
+      "settledNodes": 268,
+      "settledEdges": 435,
+      "docId": 1,
+      "providerId": 14,
+      "longTasks": [
+        {
+          "relativeStartMs": 338.7,
+          "durationMs": 118
+        },
+        {
+          "relativeStartMs": 457.6,
+          "durationMs": 264
+        },
+        {
+          "relativeStartMs": 725,
+          "durationMs": 12964
+        },
+        {
+          "relativeStartMs": 13690.1,
+          "durationMs": 80
+        },
+        {
+          "relativeStartMs": 13824.2,
+          "durationMs": 135
+        },
+        {
+          "relativeStartMs": 14016,
+          "durationMs": 5914
+        }
+      ],
+      "states": [
+        {
+          "relativeMs": 462.8,
+          "nodes": 475,
+          "edges": 251,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 758.9,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 13813,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": 14
+        },
+        {
+          "relativeMs": 13964.8,
+          "nodes": 268,
+          "edges": 435,
+          "doc": 1,
+          "provider": 14
+        }
+      ],
+      "sockets": {
+        "created": 1,
+        "closed": 1
+      }
+    },
+    {
+      "switch": 12,
+      "direction": "A\u2192B",
+      "targetTeamId": "01a11bed-e479-7050-bde6-f5f3d15bbcdc",
+      "clickedAt": 560091.7,
+      "wallElapsedToSettledMs": 22251,
+      "projectionFirstMs": 16709.8,
+      "providerFirstMs": 20121.4,
+      "settledMs": 22237.6,
+      "observedNodeCounts": [
+        475,
+        210
+      ],
+      "settledNodes": 210,
+      "settledEdges": 251,
+      "docId": 1,
+      "providerId": 15,
+      "longTasks": [
+        {
+          "relativeStartMs": 386.5,
+          "durationMs": 115
+        },
+        {
+          "relativeStartMs": 502.6,
+          "durationMs": 224
+        },
+        {
+          "relativeStartMs": 728.7,
+          "durationMs": 15753
+        },
+        {
+          "relativeStartMs": 16581.9,
+          "durationMs": 123
+        },
+        {
+          "relativeStartMs": 16755,
+          "durationMs": 3026
+        }
+      ],
+      "states": [
+        {
+          "relativeMs": 507,
+          "nodes": 475,
+          "edges": 435,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 757.6,
+          "nodes": 475,
+          "edges": 873,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 16709.8,
+          "nodes": 210,
+          "edges": 251,
+          "doc": 1,
+          "provider": null
+        },
+        {
+          "relativeMs": 20121.4,
+          "nodes": 210,
+          "edges": 251,
+          "doc": 1,
+          "provider": 15
+        }
+      ],
+      "sockets": {
+        "created": 1,
+        "closed": 1
+      }
+    }
+  ],
+  "heapSnapshots": [
+    {
+      "label": "pre-warmup-A",
+      "elapsedMs": 3024,
+      "snapshotNodes": 1325632,
+      "snapshotEdges": 6197260,
+      "classes": {
+        "Ua": {
+          "role": "Y.Doc",
+          "count": 2,
+          "selfBytes": 248,
+          "heapIds": [
+            "230107",
+            "1957959"
+          ]
+        },
+        "Z5e": {
+          "role": "HocuspocusProvider",
+          "count": 1,
+          "selfBytes": 136,
+          "heapIds": [
+            "279051"
+          ]
+        }
+      },
+      "currentHeapIds": {
+        "doc": "230107",
+        "provider": "279051"
+      },
+      "rawSnapshotSaved": false
+    },
+    {
+      "label": "baseline-B-after-one-warmup-switch",
+      "elapsedMs": 2427,
+      "snapshotNodes": 1106698,
+      "snapshotEdges": 5076687,
+      "classes": {
+        "Ua": {
+          "role": "Y.Doc",
+          "count": 2,
+          "selfBytes": 248,
+          "heapIds": [
+            "230107",
+            "1957959"
+          ]
+        },
+        "Z5e": {
+          "role": "HocuspocusProvider",
+          "count": 2,
+          "selfBytes": 272,
+          "heapIds": [
+            "2171465",
+            "279051"
+          ]
+        }
+      },
+      "currentHeapIds": {
+        "doc": "230107",
+        "provider": "2171465"
+      },
+      "rawSnapshotSaved": false
+    },
+    {
+      "label": "after-6-switches-B",
+      "elapsedMs": 2446,
+      "snapshotNodes": 1229873,
+      "snapshotEdges": 5434440,
+      "classes": {
+        "Ua": {
+          "role": "Y.Doc",
+          "count": 2,
+          "selfBytes": 248,
+          "heapIds": [
+            "230107",
+            "1957959"
+          ]
+        },
+        "Z5e": {
+          "role": "HocuspocusProvider",
+          "count": 5,
+          "selfBytes": 520,
+          "heapIds": [
+            "3242923",
+            "3253565",
+            "279051",
+            "2171465",
+            "3707661"
+          ]
+        }
+      },
+      "currentHeapIds": {
+        "doc": "230107",
+        "provider": "3242923"
+      },
+      "rawSnapshotSaved": false
+    },
+    {
+      "label": "after-12-switches-B",
+      "elapsedMs": 5631,
+      "snapshotNodes": 1358323,
+      "snapshotEdges": 5822396,
+      "classes": {
+        "Ua": {
+          "role": "Y.Doc",
+          "count": 2,
+          "selfBytes": 248,
+          "heapIds": [
+            "230107",
+            "1957959"
+          ]
+        },
+        "Z5e": {
+          "role": "HocuspocusProvider",
+          "count": 9,
+          "selfBytes": 936,
+          "heapIds": [
+            "2171465",
+            "279051",
+            "4427521",
+            "3253565",
+            "3242923",
+            "4427535",
+            "4427537",
+            "4427543",
+            "4427549"
+          ]
+        }
+      },
+      "currentHeapIds": {
+        "doc": "230107",
+        "provider": "4427521"
+      },
+      "rawSnapshotSaved": false,
+      "retainers": {
+        "oldestRetiredProviderHeapId": "279051",
+        "currentDocToOldestRetiredProviderPath": [
+          {
+            "sourceHeapId": "230107",
+            "sourceType": "object",
+            "sourceName": "Ua",
+            "edgeType": "property",
+            "edgeName": "_observers"
+          },
+          {
+            "sourceHeapId": "567747",
+            "sourceType": "object",
+            "sourceName": "Map",
+            "edgeType": "internal",
+            "edgeName": "table"
+          },
+          {
+            "sourceHeapId": "1959381",
+            "sourceType": "array",
+            "sourceName": "<other>",
+            "edgeType": "internal",
+            "edgeName": "<other>"
+          },
+          {
+            "sourceHeapId": "1959403",
+            "sourceType": "object",
+            "sourceName": "Set",
+            "edgeType": "internal",
+            "edgeName": "table"
+          },
+          {
+            "sourceHeapId": "4740927",
+            "sourceType": "array",
+            "sourceName": "<other>",
+            "edgeType": "internal",
+            "edgeName": "<other>"
+          },
+          {
+            "sourceHeapId": "1958947",
+            "sourceType": "closure",
+            "sourceName": "J",
+            "edgeType": "internal",
+            "edgeName": "context"
+          },
+          {
+            "sourceHeapId": "1958939",
+            "sourceType": "object",
+            "sourceName": "<other>",
+            "edgeType": "internal",
+            "edgeName": "previous"
+          },
+          {
+            "sourceHeapId": "1958949",
+            "sourceType": "object",
+            "sourceName": "<other>",
+            "edgeType": "context",
+            "edgeName": "o"
+          }
+        ],
+        "providerIncomingEdgeCounts": {
+          "279051": {
+            "strong": 11,
+            "weak": 1
+          },
+          "2171465": {
+            "strong": 8,
+            "weak": 1
+          },
+          "3242923": {
+            "strong": 8,
+            "weak": 1
+          },
+          "3253565": {
+            "strong": 8,
+            "weak": 1
+          },
+          "4427521": {
+            "strong": 26,
+            "weak": 1
+          },
+          "4427535": {
+            "strong": 9,
+            "weak": 1
+          },
+          "4427537": {
+            "strong": 8,
+            "weak": 1
+          },
+          "4427543": {
+            "strong": 9,
+            "weak": 1
+          },
+          "4427549": {
+            "strong": 9,
+            "weak": 1
+          }
+        },
+        "maxPathSearchDepth": 8,
+        "pathSearchLimited": false
+      }
+    },
+    {
+      "label": "after-12-switches-plus-60s-idle-B",
+      "elapsedMs": 4727,
+      "snapshotNodes": 1355844,
+      "snapshotEdges": 5816918,
+      "classes": {
+        "Ua": {
+          "role": "Y.Doc",
+          "count": 2,
+          "selfBytes": 248,
+          "heapIds": [
+            "230107",
+            "1957959"
+          ]
+        },
+        "Z5e": {
+          "role": "HocuspocusProvider",
+          "count": 9,
+          "selfBytes": 936,
+          "heapIds": [
+            "4427549",
+            "3242923",
+            "4427521",
+            "4427543",
+            "4427537",
+            "2171465",
+            "279051",
+            "4427535",
+            "3253565"
+          ]
+        }
+      },
+      "currentHeapIds": {
+        "doc": "230107",
+        "provider": "4427521"
+      },
+      "rawSnapshotSaved": false,
+      "retainers": {
+        "oldestRetiredProviderHeapId": "279051",
+        "currentDocToOldestRetiredProviderPath": [
+          {
+            "sourceHeapId": "230107",
+            "sourceType": "object",
+            "sourceName": "Ua",
+            "edgeType": "property",
+            "edgeName": "_observers"
+          },
+          {
+            "sourceHeapId": "567747",
+            "sourceType": "object",
+            "sourceName": "Map",
+            "edgeType": "internal",
+            "edgeName": "table"
+          },
+          {
+            "sourceHeapId": "1959381",
+            "sourceType": "array",
+            "sourceName": "<other>",
+            "edgeType": "internal",
+            "edgeName": "<other>"
+          },
+          {
+            "sourceHeapId": "1959403",
+            "sourceType": "object",
+            "sourceName": "Set",
+            "edgeType": "internal",
+            "edgeName": "table"
+          },
+          {
+            "sourceHeapId": "4740927",
+            "sourceType": "array",
+            "sourceName": "<other>",
+            "edgeType": "internal",
+            "edgeName": "<other>"
+          },
+          {
+            "sourceHeapId": "1958947",
+            "sourceType": "closure",
+            "sourceName": "J",
+            "edgeType": "internal",
+            "edgeName": "context"
+          },
+          {
+            "sourceHeapId": "1958939",
+            "sourceType": "object",
+            "sourceName": "<other>",
+            "edgeType": "internal",
+            "edgeName": "previous"
+          },
+          {
+            "sourceHeapId": "1958949",
+            "sourceType": "object",
+            "sourceName": "<other>",
+            "edgeType": "context",
+            "edgeName": "o"
+          }
+        ],
+        "providerIncomingEdgeCounts": {
+          "279051": {
+            "strong": 11,
+            "weak": 1
+          },
+          "2171465": {
+            "strong": 8,
+            "weak": 1
+          },
+          "3242923": {
+            "strong": 8,
+            "weak": 1
+          },
+          "3253565": {
+            "strong": 8,
+            "weak": 1
+          },
+          "4427521": {
+            "strong": 26,
+            "weak": 1
+          },
+          "4427535": {
+            "strong": 9,
+            "weak": 1
+          },
+          "4427537": {
+            "strong": 8,
+            "weak": 1
+          },
+          "4427543": {
+            "strong": 9,
+            "weak": 1
+          },
+          "4427549": {
+            "strong": 9,
+            "weak": 1
+          }
+        },
+        "maxPathSearchDepth": 8,
+        "pathSearchLimited": false
+      }
+    }
+  ],
+  "retainedProviderConnectionInspection": [
+    {
+      "heapId": "4427549",
+      "current": false,
+      "sameDoc": true,
+      "docClientId": 4196252892,
+      "isSynced": true,
+      "isDestroyed": null,
+      "websocketStatus": "connected",
+      "websocketReadyState": null
+    },
+    {
+      "heapId": "3242923",
+      "current": false,
+      "sameDoc": true,
+      "docClientId": 4196252892,
+      "isSynced": true,
+      "isDestroyed": null,
+      "websocketStatus": "connected",
+      "websocketReadyState": null
+    },
+    {
+      "heapId": "4427521",
+      "current": true,
+      "sameDoc": true,
+      "docClientId": 4196252892,
+      "isSynced": true,
+      "isDestroyed": null,
+      "websocketStatus": "connected",
+      "websocketReadyState": 1
+    },
+    {
+      "heapId": "4427543",
+      "current": false,
+      "sameDoc": true,
+      "docClientId": 4196252892,
+      "isSynced": true,
+      "isDestroyed": null,
+      "websocketStatus": "connected",
+      "websocketReadyState": null
+    },
+    {
+      "heapId": "4427537",
+      "current": false,
+      "sameDoc": true,
+      "docClientId": 4196252892,
+      "isSynced": true,
+      "isDestroyed": null,
+      "websocketStatus": "connected",
+      "websocketReadyState": null
+    },
+    {
+      "heapId": "2171465",
+      "current": false,
+      "sameDoc": true,
+      "docClientId": 4196252892,
+      "isSynced": true,
+      "isDestroyed": null,
+      "websocketStatus": "connected",
+      "websocketReadyState": null
+    },
+    {
+      "heapId": "279051",
+      "current": false,
+      "sameDoc": true,
+      "docClientId": 4196252892,
+      "isSynced": true,
+      "isDestroyed": null,
+      "websocketStatus": "connected",
+      "websocketReadyState": null
+    },
+    {
+      "heapId": "4427535",
+      "current": false,
+      "sameDoc": true,
+      "docClientId": 4196252892,
+      "isSynced": true,
+      "isDestroyed": null,
+      "websocketStatus": "connected",
+      "websocketReadyState": null
+    },
+    {
+      "heapId": "3253565",
+      "current": false,
+      "sameDoc": true,
+      "docClientId": 4196252892,
+      "isSynced": true,
+      "isDestroyed": null,
+      "websocketStatus": "connected",
+      "websocketReadyState": null
+    }
+  ],
+  "findings": [
+    "All 12 switches briefly rendered all 475 nodes before returning to the correct A 268/435 or B 210/251 projection. No auto-layout start/source was observed.",
+    "The same Y.Doc, clientID 4196252892 and room generation were preserved while provider identity changed at every switch. Heap snapshots had two Ua Y.Doc instances at every point; the second instance was not attributed.",
+    "Post-GC V8 used heap grew 2,739,508 bytes, 9.62 percent, from warmed baseline to 12 switches and remained 2,665,160 bytes above baseline after at least 60 seconds idle. This is retained heap growth, not proof of unbounded leakage.",
+    "HocuspocusProvider Z5e live instances were 2 at baseline, 5 after 6 and 9 after 12; the count was still 9 after idle and forced GC. Nine include the active provider and eight older provider identities. Five of fourteen observed provider objects had been collected, so not every replacement remained live.",
+    "A strong heap retaining path from current Y.Doc _observers Map/Set through a J closure and closure contexts to the oldest replaced provider was found after 12 and after idle. This proves that provider remained reachable from the current document at those observations; it does not establish indefinite retention or retained byte size.",
+    "All nine inspected providers referenced the same current document. Older websocket providers had a stale connected status string but no webSocket object; only the active provider had readyState 1. Socket events showed exactly one close and one create per measured switch, 12 each. Do not interpret old status strings as open socket counts."
+  ],
+  "limitations": [
+    "Single isolated browser stress run, not repeated independent experiments or a long-run plateau/leak proof. Same KB/generation and same B projection at compared checkpoints reduce graph-size confounding.",
+    "No heap dominator/retained-size attribution was computed. Constructor selfBytes are shallow instance sizes and do not explain whole heap delta. Retainer search was limited to depth 8 and found a current-doc path only for the oldest provider.",
+    "The browser-only rAF DOM probe, WeakRef metadata, retained compact measurements and longtask observer add measurement overhead. Browser automation/CDP and other concurrent local investigation workloads were not CPU-isolated, so timings are not directly comparable to parent baseline.",
+    "Initial full graph accessibility snapshot was taken before stress baseline; no further whole-graph snapshots occurred during the 12 switches. No graph/wiki/token content or auth state was written into this evidence.",
+    "Runtime.getHeapUsage V8 and embedder heap figures are not process RSS or total machine RAM. No OOM threshold, OOM event, or crash is established."
+  ],
+  "cleanup": {
+    "sessionClosed": true,
+    "temporaryScriptFilesCreated": 0,
+    "productEdits": 0,
+    "testsBuildsLintersRun": 0
+  }
+}

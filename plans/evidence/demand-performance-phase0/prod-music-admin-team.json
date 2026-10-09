@@ -1,0 +1,104 @@
+{
+  "probe": {
+    "events": [
+      {
+        "t": 23438.800000000745,
+        "click": "identity-switch-option-01a11bed-e178-7d3c-bf11-5893dec591a9-jazz-archive"
+      },
+      {
+        "t": 23609.1,
+        "slug": "/kb/jazz-archive",
+        "nodes": 34,
+        "edges": 53,
+        "doc": 2,
+        "provider": null,
+        "client": 3206238493,
+        "entities": 34,
+        "startup": "missing-doc-and-seeded",
+        "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra",
+        "layout": null,
+        "layoutStart": null
+      },
+      {
+        "t": 24017.5,
+        "slug": "/kb/jazz-archive",
+        "nodes": 34,
+        "edges": 53,
+        "doc": 2,
+        "provider": 4,
+        "client": 3206238493,
+        "entities": 34,
+        "startup": "missing-doc-and-seeded",
+        "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra",
+        "layout": null,
+        "layoutStart": null
+      }
+    ],
+    "longTasks": [
+      {
+        "t": 23631,
+        "duration": 55
+      },
+      {
+        "t": 24017.60000000149,
+        "duration": 50
+      }
+    ],
+    "frames": [
+      {
+        "t": 23684.2,
+        "gap": 58.400000000001455
+      }
+    ]
+  },
+  "network": [
+    {
+      "ts": 1791470934660,
+      "method": "POST",
+      "url": "http://localhost:8000/auth/kb-login",
+      "status": 200,
+      "durationMs": 162
+    },
+    {
+      "ts": 1791470934826,
+      "method": "OPTIONS",
+      "url": "http://localhost:1235/startup-status/kb-jazz-archive",
+      "status": 204,
+      "durationMs": 2
+    },
+    {
+      "ts": 1791470934826,
+      "method": "OPTIONS",
+      "url": "http://localhost:8000/schema/knowledgebases/jazz-archive/concept-types?team_id=01a11bed-e178-7d3c-bf11-5893dec591a9",
+      "status": 200,
+      "durationMs": 1
+    },
+    {
+      "ts": 1791470934833,
+      "method": "GET",
+      "url": "http://localhost:1235/startup-status/kb-jazz-archive",
+      "status": 200,
+      "durationMs": 396
+    },
+    {
+      "ts": 1791470934833,
+      "method": "GET",
+      "url": "http://localhost:8000/schema/knowledgebases/jazz-archive/concept-types?team_id=01a11bed-e178-7d3c-bf11-5893dec591a9",
+      "status": 200,
+      "durationMs": 378
+    },
+    {
+      "ts": 1791470935450,
+      "method": "POST",
+      "url": "http://localhost:1235/confirm-persistence/kb-jazz-archive"
+    },
+    {
+      "ts": 1791470935451,
+      "method": "OPTIONS",
+      "url": "http://localhost:1235/confirm-persistence/kb-jazz-archive",
+      "status": 204,
+      "durationMs": 0
+    }
+  ],
+  "trace": "prod-music-admin-team-trace.json.gz"
+}

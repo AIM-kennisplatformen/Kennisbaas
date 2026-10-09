@@ -1,0 +1,91 @@
+{
+  "executable_prefix_identical": true,
+  "original_sha256": "ab5ac36b011a83fcea461e7c2385ea18a45cb1f5cae9fb451ca906c1faaa2646",
+  "mapping_convention": "Profiler positions zero based; reported source lines/columns one based; nearest preceding segment",
+  "mappings": [
+    {
+      "profile_function": "b",
+      "generated_zero_based": [
+        75,
+        438
+      ],
+      "source": "../../../app/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.production.js",
+      "source_line": 37,
+      "source_column": 16,
+      "mapped_name": "memoizedSelector",
+      "context": "34:   } else inst = instRef.current;\n35:   instRef = useMemo(\n36:     function () {\n37:       function memoizedSelector(nextSnapshot) {\n38:         if (!hasMemo) {\n39:           hasMemo = !0;\n40:           memoizedSnapshot = nextSnapshot;"
+    },
+    {
+      "profile_function": "hr",
+      "generated_zero_based": [
+        75,
+        1839
+      ],
+      "source": "../../../app/node_modules/zustand/esm/shallow.mjs",
+      "source_line": 1,
+      "source_column": 10,
+      "mapped_name": "shallow$1",
+      "context": "1: function shallow$1(objA, objB) {\n2:   if (Object.is(objA, objB)) {\n3:     return true;\n4:   }"
+    },
+    {
+      "profile_function": "oge",
+      "generated_zero_based": [
+        80,
+        16179
+      ],
+      "source": "../../../app/node_modules/@xyflow/react/dist/esm/index.js",
+      "source_line": 1697,
+      "source_column": 21,
+      "mapped_name": "s",
+      "context": "1694:     return nodeId;\n1695: };\n1696: \n1697: const selector$g = (s) => ({\n1698:     connectOnClick: s.connectOnClick,\n1699:     noPanClassName: s.noPanClassName,\n1700:     rfId: s.rfId,"
+    },
+    {
+      "profile_function": "anonymous",
+      "generated_zero_based": [
+        80,
+        38327
+      ],
+      "source": "../../../app/node_modules/@xyflow/react/dist/esm/index.js",
+      "source_line": 2796,
+      "source_column": 114,
+      "mapped_name": "store",
+      "context": "2793:     const [updateHover, setUpdateHover] = useState(false);\n2794:     const [reconnecting, setReconnecting] = useState(false);\n2795:     const store = useStoreApi();\n2796:     const { zIndex, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = useStore(useCallback((store) => {\n2797:         const sourceNode = store.nodeLookup.get(edge.source);\n2798:         const targetNode = store.nodeLookup.get(edge.target);\n2799:         if (!sourceNode || !targetNode) {"
+    },
+    {
+      "profile_function": "Uae",
+      "generated_zero_based": [
+        48,
+        7977
+      ],
+      "source": "../../../app/node_modules/react-dom/cjs/react-dom-client.production.js",
+      "source_line": 13123,
+      "source_column": 10,
+      "mapped_name": "updateProperties",
+      "context": "13120:       null != hasSrc &&\n13121:         setProp(domElement, tag, defaultValue, hasSrc, props, null));\n13122: }\n13123: function updateProperties(domElement, tag, lastProps, nextProps) {\n13124:   switch (tag) {\n13125:     case \"div\":\n13126:     case \"span\":"
+    },
+    {
+      "profile_function": "anonymous",
+      "generated_zero_based": [
+        80,
+        16275
+      ],
+      "source": "../../../app/node_modules/@xyflow/react/dist/esm/index.js",
+      "source_line": 1702,
+      "source_column": 57,
+      "mapped_name": "state",
+      "context": "1699:     noPanClassName: s.noPanClassName,\n1700:     rfId: s.rfId,\n1701: });\n1702: const connectingSelector = (nodeId, handleId, type) => (state) => {\n1703:     const { connectionClickStartHandle: clickHandle, connectionMode, connection } = state;\n1704:     const { fromHandle, toHandle, isValid } = connection;\n1705:     const connectingTo = toHandle?.nodeId === nodeId && toHandle?.id === handleId && toHandle?.type === type;"
+    },
+    {
+      "profile_function": "m8",
+      "generated_zero_based": [
+        59,
+        98444
+      ],
+      "source": "../../../app/node_modules/@xyflow/system/dist/esm/index.js",
+      "source_line": 1875,
+      "source_column": 10,
+      "mapped_name": "updateConnectionLookup",
+      "context": "1872:         connectionLookup.set(key, handleMap.set(connectionKey, connection));\n1873:     }\n1874: }\n1875: function updateConnectionLookup(connectionLookup, edgeLookup, edges) {\n1876:     connectionLookup.clear();\n1877:     edgeLookup.clear();\n1878:     for (const edge of edges) {"
+    }
+  ]
+}

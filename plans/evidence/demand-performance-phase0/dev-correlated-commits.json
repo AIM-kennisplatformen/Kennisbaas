@@ -1,0 +1,6487 @@
+{
+  "events": [
+    {
+      "t": 1366804.3999999985,
+      "click": "identity-switch-option-01a11bed-e35f-7b58-a1db-be08ba33cfa7-demand-research"
+    },
+    {
+      "t": 1366806.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1366845,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1367073.6000000015,
+      "reactCommit": true,
+      "actualDuration": 17.600000005215406
+    },
+    {
+      "t": 1367075.5,
+      "context": null,
+      "schemaState": "loading"
+    },
+    {
+      "t": 1367076.6999999993,
+      "context": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11bed-e35f-7b58-a1db-be08ba33cfa7"
+      },
+      "schemaState": "loading"
+    },
+    {
+      "t": 1367106.3999999985,
+      "reactCommit": true,
+      "actualDuration": 21.99999998882413
+    },
+    {
+      "t": 1367162.6000000015,
+      "reactCommit": true,
+      "actualDuration": 31
+    },
+    {
+      "t": 1367300.1999999993,
+      "reactCommit": true,
+      "actualDuration": 114.6000000089407
+    },
+    {
+      "t": 1367353,
+      "reactCommit": true,
+      "actualDuration": 1.8999999985098839
+    },
+    {
+      "t": 1367356,
+      "reactCommit": true,
+      "actualDuration": 0.5000000037252903
+    },
+    {
+      "t": 1367357.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1367059.3,
+      "slug": "/kb/demand-research",
+      "nodes": 475,
+      "edges": 251,
+      "doc": 2,
+      "provider": null,
+      "client": 4047806943,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    },
+    {
+      "t": 1367500,
+      "reactCommit": true,
+      "actualDuration": 98.6000000052154
+    },
+    {
+      "t": 1367815.6000000015,
+      "reactCommit": true,
+      "actualDuration": 150.40000000596046
+    },
+    {
+      "t": 1367819.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1367842.6,
+      "slug": "/kb/demand-research",
+      "nodes": 475,
+      "edges": 873,
+      "doc": 2,
+      "provider": null,
+      "client": 4047806943,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    },
+    {
+      "t": 1367937.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1367940.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1367942.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1367962.5,
+      "reactCommit": true,
+      "actualDuration": 10.799999997019768
+    },
+    {
+      "t": 1368023.5,
+      "reactCommit": true,
+      "actualDuration": 26.99999999254942
+    },
+    {
+      "t": 1368047.1999999993,
+      "reactCommit": true,
+      "actualDuration": 12.699999991804361
+    },
+    {
+      "t": 1368107.3000000007,
+      "reactCommit": true,
+      "actualDuration": 32.50000000372529
+    },
+    {
+      "t": 1368131.6000000015,
+      "reactCommit": true,
+      "actualDuration": 13.50000000745058
+    },
+    {
+      "t": 1368182.5,
+      "reactCommit": true,
+      "actualDuration": 21.399999994784594
+    },
+    {
+      "t": 1368186.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1368212.3999999985,
+      "reactCommit": true,
+      "actualDuration": 16.199999999254942
+    },
+    {
+      "t": 1368272.8000000007,
+      "reactCommit": true,
+      "actualDuration": 33.50000000745058
+    },
+    {
+      "t": 1368291,
+      "reactCommit": true,
+      "actualDuration": 7.800000004470348
+    },
+    {
+      "t": 1368350.6999999993,
+      "reactCommit": true,
+      "actualDuration": 31.19999999552965
+    },
+    {
+      "t": 1368354.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1368371.8999999985,
+      "reactCommit": true,
+      "actualDuration": 8.199999991804361
+    },
+    {
+      "t": 1368432.1999999993,
+      "reactCommit": true,
+      "actualDuration": 21.200000006705523
+    },
+    {
+      "t": 1368461.8999999985,
+      "reactCommit": true,
+      "actualDuration": 19.50000000745058
+    },
+    {
+      "t": 1368520.3000000007,
+      "reactCommit": true,
+      "actualDuration": 32.19999999925494
+    },
+    {
+      "t": 1368538.8000000007,
+      "reactCommit": true,
+      "actualDuration": 8
+    },
+    {
+      "t": 1368622.5,
+      "reactCommit": true,
+      "actualDuration": 52.70000001043081
+    },
+    {
+      "t": 1368659.1000000015,
+      "reactCommit": true,
+      "actualDuration": 22
+    },
+    {
+      "t": 1368834.3000000007,
+      "reactCommit": true,
+      "actualDuration": 129.5000000037253
+    },
+    {
+      "t": 1368866.1999999993,
+      "reactCommit": true,
+      "actualDuration": 17.80000000447035
+    },
+    {
+      "t": 1368953.5,
+      "reactCommit": true,
+      "actualDuration": 41.99999998509884
+    },
+    {
+      "t": 1368995.3999999985,
+      "reactCommit": true,
+      "actualDuration": 11.600000001490116
+    },
+    {
+      "t": 1369063.5,
+      "reactCommit": true,
+      "actualDuration": 29.200000006705523
+    },
+    {
+      "t": 1369085.8999999985,
+      "reactCommit": true,
+      "actualDuration": 11.400000002235174
+    },
+    {
+      "t": 1369151.6999999993,
+      "reactCommit": true,
+      "actualDuration": 27.399999994784594
+    },
+    {
+      "t": 1369170.6999999993,
+      "reactCommit": true,
+      "actualDuration": 8.50000000372529
+    },
+    {
+      "t": 1369235.1999999993,
+      "reactCommit": true,
+      "actualDuration": 27.49999999627471
+    },
+    {
+      "t": 1369254.3000000007,
+      "reactCommit": true,
+      "actualDuration": 8.699999995529652
+    },
+    {
+      "t": 1369311.8999999985,
+      "reactCommit": true,
+      "actualDuration": 30.100000008940697
+    },
+    {
+      "t": 1369331,
+      "reactCommit": true,
+      "actualDuration": 8.799999997019768
+    },
+    {
+      "t": 1369390.8000000007,
+      "reactCommit": true,
+      "actualDuration": 21.099999994039536
+    },
+    {
+      "t": 1369420.1000000015,
+      "reactCommit": true,
+      "actualDuration": 18.699999999254942
+    },
+    {
+      "t": 1369478.8999999985,
+      "reactCommit": true,
+      "actualDuration": 31.799999997019768
+    },
+    {
+      "t": 1369497.3999999985,
+      "reactCommit": true,
+      "actualDuration": 8.299999997019768
+    },
+    {
+      "t": 1369554.6999999993,
+      "reactCommit": true,
+      "actualDuration": 31.299999997019768
+    },
+    {
+      "t": 1369573.6999999993,
+      "reactCommit": true,
+      "actualDuration": 8.199999995529652
+    },
+    {
+      "t": 1369632.1999999993,
+      "reactCommit": true,
+      "actualDuration": 20.699999999254942
+    },
+    {
+      "t": 1369661.5,
+      "reactCommit": true,
+      "actualDuration": 19
+    },
+    {
+      "t": 1369720.3000000007,
+      "reactCommit": true,
+      "actualDuration": 31.899999998509884
+    },
+    {
+      "t": 1369761.1000000015,
+      "reactCommit": true,
+      "actualDuration": 30.19999999552965
+    },
+    {
+      "t": 1369875.3000000007,
+      "reactCommit": true,
+      "actualDuration": 71.50000000745058
+    },
+    {
+      "t": 1369917,
+      "reactCommit": true,
+      "actualDuration": 25.5
+    },
+    {
+      "t": 1370021.6999999993,
+      "reactCommit": true,
+      "actualDuration": 47.900000002235174
+    },
+    {
+      "t": 1370057,
+      "reactCommit": true,
+      "actualDuration": 19.69999999552965
+    },
+    {
+      "t": 1370142.8000000007,
+      "reactCommit": true,
+      "actualDuration": 42.19999999925494
+    },
+    {
+      "t": 1370175.6999999993,
+      "reactCommit": true,
+      "actualDuration": 17.699999999254942
+    },
+    {
+      "t": 1370274.8000000007,
+      "reactCommit": true,
+      "actualDuration": 41.80000000074506
+    },
+    {
+      "t": 1370298.8999999985,
+      "reactCommit": true,
+      "actualDuration": 12.699999999254942
+    },
+    {
+      "t": 1370366.8999999985,
+      "reactCommit": true,
+      "actualDuration": 29.30000000447035
+    },
+    {
+      "t": 1370388.6000000015,
+      "reactCommit": true,
+      "actualDuration": 11.199999995529652
+    },
+    {
+      "t": 1370450.8999999985,
+      "reactCommit": true,
+      "actualDuration": 27.30000000447035
+    },
+    {
+      "t": 1370469.5,
+      "reactCommit": true,
+      "actualDuration": 8.199999999254942
+    },
+    {
+      "t": 1370529.8000000007,
+      "reactCommit": true,
+      "actualDuration": 26.199999999254942
+    },
+    {
+      "t": 1370548.5,
+      "reactCommit": true,
+      "actualDuration": 8.599999997764826
+    },
+    {
+      "t": 1370606.8000000007,
+      "reactCommit": true,
+      "actualDuration": 29.599999994039536
+    },
+    {
+      "t": 1370639.6000000015,
+      "reactCommit": true,
+      "actualDuration": 21.899999998509884
+    },
+    {
+      "t": 1370686.5,
+      "reactCommit": true,
+      "actualDuration": 20.400000009685755
+    },
+    {
+      "t": 1370716.3000000007,
+      "reactCommit": true,
+      "actualDuration": 8.400000002235174
+    },
+    {
+      "t": 1370836.6999999993,
+      "reactCommit": true,
+      "actualDuration": 82.00000001117587
+    },
+    {
+      "t": 1370840.5,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1370857.6000000015,
+      "reactCommit": true,
+      "actualDuration": 8.100000005215406
+    },
+    {
+      "t": 1370915.6000000015,
+      "reactCommit": true,
+      "actualDuration": 31.100000005215406
+    },
+    {
+      "t": 1370934,
+      "reactCommit": true,
+      "actualDuration": 8.299999997019768
+    },
+    {
+      "t": 1370991.6999999993,
+      "reactCommit": true,
+      "actualDuration": 30.700000006705523
+    },
+    {
+      "t": 1371021,
+      "reactCommit": true,
+      "actualDuration": 18.900000002235174
+    },
+    {
+      "t": 1371078.5,
+      "reactCommit": true,
+      "actualDuration": 19.600000005215406
+    },
+    {
+      "t": 1371097.3000000007,
+      "reactCommit": true,
+      "actualDuration": 8.900000002235174
+    },
+    {
+      "t": 1371154.3000000007,
+      "reactCommit": true,
+      "actualDuration": 30.50000000372529
+    },
+    {
+      "t": 1371172.3999999985,
+      "reactCommit": true,
+      "actualDuration": 7.999999992549419
+    },
+    {
+      "t": 1371228.5,
+      "reactCommit": true,
+      "actualDuration": 30.00000000745058
+    },
+    {
+      "t": 1371247,
+      "reactCommit": true,
+      "actualDuration": 8.100000005215406
+    },
+    {
+      "t": 1371305.3999999985,
+      "reactCommit": true,
+      "actualDuration": 20.50000000372529
+    },
+    {
+      "t": 1371335.1000000015,
+      "reactCommit": true,
+      "actualDuration": 7.499999992549419
+    },
+    {
+      "t": 1371406,
+      "reactCommit": true,
+      "actualDuration": 38.69999999552965
+    },
+    {
+      "t": 1371443.1000000015,
+      "reactCommit": true,
+      "actualDuration": 21.800000000745058
+    },
+    {
+      "t": 1371532.5,
+      "reactCommit": true,
+      "actualDuration": 46.599999997764826
+    },
+    {
+      "t": 1371566.3000000007,
+      "reactCommit": true,
+      "actualDuration": 18.799999997019768
+    },
+    {
+      "t": 1371668,
+      "reactCommit": true,
+      "actualDuration": 48.30000000074506
+    },
+    {
+      "t": 1371706.8999999985,
+      "reactCommit": true,
+      "actualDuration": 21.300000000745058
+    },
+    {
+      "t": 1371885.3999999985,
+      "reactCommit": true,
+      "actualDuration": 127.09999999403954
+    },
+    {
+      "t": 1371909.6000000015,
+      "reactCommit": true,
+      "actualDuration": 11.499999988824129
+    },
+    {
+      "t": 1371974.6000000015,
+      "reactCommit": true,
+      "actualDuration": 27.700000002980232
+    },
+    {
+      "t": 1372002.6999999993,
+      "reactCommit": true,
+      "actualDuration": 15.99999999627471
+    },
+    {
+      "t": 1372074.1000000015,
+      "reactCommit": true,
+      "actualDuration": 28.799999997019768
+    },
+    {
+      "t": 1372101.3000000007,
+      "reactCommit": true,
+      "actualDuration": 15.700000002980232
+    },
+    {
+      "t": 1372154.8000000007,
+      "reactCommit": true,
+      "actualDuration": 20.899999998509884
+    },
+    {
+      "t": 1372184.3000000007,
+      "reactCommit": true,
+      "actualDuration": 7.899999998509884
+    },
+    {
+      "t": 1372251.3999999985,
+      "reactCommit": true,
+      "actualDuration": 34.80000000819564
+    },
+    {
+      "t": 1372271.5,
+      "reactCommit": true,
+      "actualDuration": 8.800000000745058
+    },
+    {
+      "t": 1372333,
+      "reactCommit": true,
+      "actualDuration": 29.899999998509884
+    },
+    {
+      "t": 1372351.3000000007,
+      "reactCommit": true,
+      "actualDuration": 7.99999999627471
+    },
+    {
+      "t": 1372411.1000000015,
+      "reactCommit": true,
+      "actualDuration": 20.49999999627471
+    },
+    {
+      "t": 1372441.1000000015,
+      "reactCommit": true,
+      "actualDuration": 19.400000002235174
+    },
+    {
+      "t": 1372500.5,
+      "reactCommit": true,
+      "actualDuration": 30.30000000447035
+    },
+    {
+      "t": 1372518.6000000015,
+      "reactCommit": true,
+      "actualDuration": 7.5
+    },
+    {
+      "t": 1372580.8999999985,
+      "reactCommit": true,
+      "actualDuration": 30.299999993294477
+    },
+    {
+      "t": 1372600.3999999985,
+      "reactCommit": true,
+      "actualDuration": 8.50000000372529
+    },
+    {
+      "t": 1372668.6999999993,
+      "reactCommit": true,
+      "actualDuration": 20.900000002235174
+    },
+    {
+      "t": 1372699.1000000015,
+      "reactCommit": true,
+      "actualDuration": 19
+    },
+    {
+      "t": 1372767.8999999985,
+      "reactCommit": true,
+      "actualDuration": 32.60000001266599
+    },
+    {
+      "t": 1372772,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1372814.1999999993,
+      "reactCommit": true,
+      "actualDuration": 31.599999997764826
+    },
+    {
+      "t": 1372920.8999999985,
+      "reactCommit": true,
+      "actualDuration": 61.19999999925494
+    },
+    {
+      "t": 1372924.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1372942.8999999985,
+      "reactCommit": true,
+      "actualDuration": 8.5
+    },
+    {
+      "t": 1373007,
+      "reactCommit": true,
+      "actualDuration": 30.49999999627471
+    },
+    {
+      "t": 1373026.8999999985,
+      "reactCommit": true,
+      "actualDuration": 8.299999993294477
+    },
+    {
+      "t": 1373136.8000000007,
+      "reactCommit": true,
+      "actualDuration": 47.70000000298023
+    },
+    {
+      "t": 1373178.6999999993,
+      "reactCommit": true,
+      "actualDuration": 25.100000008940697
+    },
+    {
+      "t": 1373279.8999999985,
+      "reactCommit": true,
+      "actualDuration": 46.900000002235174
+    },
+    {
+      "t": 1373315.3000000007,
+      "reactCommit": true,
+      "actualDuration": 19.49999999627471
+    },
+    {
+      "t": 1373415.3999999985,
+      "reactCommit": true,
+      "actualDuration": 49.399999994784594
+    },
+    {
+      "t": 1373451.6999999993,
+      "reactCommit": true,
+      "actualDuration": 19.50000001117587
+    },
+    {
+      "t": 1373548.6999999993,
+      "reactCommit": true,
+      "actualDuration": 34.10000001266599
+    },
+    {
+      "t": 1373572.8000000007,
+      "reactCommit": true,
+      "actualDuration": 11.599999997764826
+    },
+    {
+      "t": 1373641.6999999993,
+      "reactCommit": true,
+      "actualDuration": 25.399999998509884
+    },
+    {
+      "t": 1373668.8000000007,
+      "reactCommit": true,
+      "actualDuration": 15.800000000745058
+    },
+    {
+      "t": 1373739.5,
+      "reactCommit": true,
+      "actualDuration": 28.299999997019768
+    },
+    {
+      "t": 1373765.8000000007,
+      "reactCommit": true,
+      "actualDuration": 14.600000005215406
+    },
+    {
+      "t": 1373888.1999999993,
+      "reactCommit": true,
+      "actualDuration": 86.8999999910593
+    },
+    {
+      "t": 1373918.6000000015,
+      "reactCommit": true,
+      "actualDuration": 9.099999997764826
+    },
+    {
+      "t": 1373975.3000000007,
+      "reactCommit": true,
+      "actualDuration": 22.49999999627471
+    },
+    {
+      "t": 1374007.5,
+      "reactCommit": true,
+      "actualDuration": 9
+    },
+    {
+      "t": 1374074.6999999993,
+      "reactCommit": true,
+      "actualDuration": 33.10000002011657
+    },
+    {
+      "t": 1374095.8000000007,
+      "reactCommit": true,
+      "actualDuration": 9.100000001490116
+    },
+    {
+      "t": 1374169.8000000007,
+      "reactCommit": true,
+      "actualDuration": 33.99999999627471
+    },
+    {
+      "t": 1374204.6999999993,
+      "reactCommit": true,
+      "actualDuration": 21.599999997764826
+    },
+    {
+      "t": 1374277.5,
+      "reactCommit": true,
+      "actualDuration": 21.400000002235174
+    },
+    {
+      "t": 1374297.6999999993,
+      "reactCommit": true,
+      "actualDuration": 8.299999989569187
+    },
+    {
+      "t": 1374369.1999999993,
+      "reactCommit": true,
+      "actualDuration": 32.50000000372529
+    },
+    {
+      "t": 1374390.5,
+      "reactCommit": true,
+      "actualDuration": 9.199999999254942
+    },
+    {
+      "t": 1374460.8999999985,
+      "reactCommit": true,
+      "actualDuration": 33.399999998509884
+    },
+    {
+      "t": 1374495.1000000015,
+      "reactCommit": true,
+      "actualDuration": 21.699999999254942
+    },
+    {
+      "t": 1374562.8000000007,
+      "reactCommit": true,
+      "actualDuration": 21.100000001490116
+    },
+    {
+      "t": 1374583.1999999993,
+      "reactCommit": true,
+      "actualDuration": 8.599999997764826
+    },
+    {
+      "t": 1374652.1999999993,
+      "reactCommit": true,
+      "actualDuration": 32.900000002235174
+    },
+    {
+      "t": 1374672.3999999985,
+      "reactCommit": true,
+      "actualDuration": 8.199999995529652
+    },
+    {
+      "t": 1374740.1999999993,
+      "reactCommit": true,
+      "actualDuration": 31.800000000745058
+    },
+    {
+      "t": 1374760.6000000015,
+      "reactCommit": true,
+      "actualDuration": 8.599999997764826
+    },
+    {
+      "t": 1374954.8000000007,
+      "reactCommit": true,
+      "actualDuration": 132.70000000670552
+    },
+    {
+      "t": 1374992.1000000015,
+      "reactCommit": true,
+      "actualDuration": 21.699999999254942
+    },
+    {
+      "t": 1375079.8999999985,
+      "reactCommit": true,
+      "actualDuration": 40.900000005960464
+    },
+    {
+      "t": 1375111.3999999985,
+      "reactCommit": true,
+      "actualDuration": 17.600000005215406
+    },
+    {
+      "t": 1375201.8000000007,
+      "reactCommit": true,
+      "actualDuration": 49.900000005960464
+    },
+    {
+      "t": 1375229.1999999993,
+      "reactCommit": true,
+      "actualDuration": 12.699999999254942
+    },
+    {
+      "t": 1375296.3999999985,
+      "reactCommit": true,
+      "actualDuration": 27.899999994784594
+    },
+    {
+      "t": 1375319.6999999993,
+      "reactCommit": true,
+      "actualDuration": 8.699999995529652
+    },
+    {
+      "t": 1375388.5,
+      "reactCommit": true,
+      "actualDuration": 28.699999999254942
+    },
+    {
+      "t": 1375414.6000000015,
+      "reactCommit": true,
+      "actualDuration": 14.99999999627471
+    },
+    {
+      "t": 1375472.6999999993,
+      "reactCommit": true,
+      "actualDuration": 27.19999999552965
+    },
+    {
+      "t": 1375494.3000000007,
+      "reactCommit": true,
+      "actualDuration": 9.599999990314245
+    },
+    {
+      "t": 1375562.6000000015,
+      "reactCommit": true,
+      "actualDuration": 23.099999997764826
+    },
+    {
+      "t": 1375594.3999999985,
+      "reactCommit": true,
+      "actualDuration": 20.49999999627471
+    },
+    {
+      "t": 1375663.3000000007,
+      "reactCommit": true,
+      "actualDuration": 33.599999990314245
+    },
+    {
+      "t": 1375683.1000000015,
+      "reactCommit": true,
+      "actualDuration": 8.5
+    },
+    {
+      "t": 1375747.1999999993,
+      "reactCommit": true,
+      "actualDuration": 31.399999987334013
+    },
+    {
+      "t": 1375767.1999999993,
+      "reactCommit": true,
+      "actualDuration": 9.00000000372529
+    },
+    {
+      "t": 1375835.1999999993,
+      "reactCommit": true,
+      "actualDuration": 21.69999999552965
+    },
+    {
+      "t": 1375890,
+      "reactCommit": true,
+      "actualDuration": 42.900000005960464
+    },
+    {
+      "t": 1375985.3999999985,
+      "reactCommit": true,
+      "actualDuration": 63.900000002235174
+    },
+    {
+      "t": 1376015.1999999993,
+      "reactCommit": true,
+      "actualDuration": 17.899999994784594
+    },
+    {
+      "t": 1376079.3000000007,
+      "reactCommit": true,
+      "actualDuration": 33.099999994039536
+    },
+    {
+      "t": 1376098.6000000015,
+      "reactCommit": true,
+      "actualDuration": 8.199999999254942
+    },
+    {
+      "t": 1376174.1000000015,
+      "reactCommit": true,
+      "actualDuration": 40.80000000819564
+    },
+    {
+      "t": 1376193.6999999993,
+      "reactCommit": true,
+      "actualDuration": 8.099999997764826
+    },
+    {
+      "t": 1376259.8000000007,
+      "reactCommit": true,
+      "actualDuration": 20.299999993294477
+    },
+    {
+      "t": 1376289.3000000007,
+      "reactCommit": true,
+      "actualDuration": 18.00000000745058
+    },
+    {
+      "t": 1376358,
+      "reactCommit": true,
+      "actualDuration": 21.399999991059303
+    },
+    {
+      "t": 1376397.1999999993,
+      "reactCommit": true,
+      "actualDuration": 23.200000002980232
+    },
+    {
+      "t": 1376487.3999999985,
+      "reactCommit": true,
+      "actualDuration": 44.30000000447035
+    },
+    {
+      "t": 1376522.8999999985,
+      "reactCommit": true,
+      "actualDuration": 19.99999999627471
+    },
+    {
+      "t": 1376610.8999999985,
+      "reactCommit": true,
+      "actualDuration": 42.29999999701977
+    },
+    {
+      "t": 1376642.3999999985,
+      "reactCommit": true,
+      "actualDuration": 17.400000002235174
+    },
+    {
+      "t": 1376742.1000000015,
+      "reactCommit": true,
+      "actualDuration": 39.99999999254942
+    },
+    {
+      "t": 1376767.3000000007,
+      "reactCommit": true,
+      "actualDuration": 12.599999994039536
+    },
+    {
+      "t": 1376833.8000000007,
+      "reactCommit": true,
+      "actualDuration": 28.600000001490116
+    },
+    {
+      "t": 1376883.6999999993,
+      "reactCommit": true,
+      "actualDuration": 34
+    },
+    {
+      "t": 1376984.8999999985,
+      "reactCommit": true,
+      "actualDuration": 64.99999999254942
+    },
+    {
+      "t": 1377010.8000000007,
+      "reactCommit": true,
+      "actualDuration": 14.300000000745058
+    },
+    {
+      "t": 1377064.1000000015,
+      "reactCommit": true,
+      "actualDuration": 21.699999999254942
+    },
+    {
+      "t": 1377093.3999999985,
+      "reactCommit": true,
+      "actualDuration": 18.199999999254942
+    },
+    {
+      "t": 1377157.3000000007,
+      "reactCommit": true,
+      "actualDuration": 34.00000000372529
+    },
+    {
+      "t": 1377175.8999999985,
+      "reactCommit": true,
+      "actualDuration": 8.699999995529652
+    },
+    {
+      "t": 1377235.8999999985,
+      "reactCommit": true,
+      "actualDuration": 30.400000002235174
+    },
+    {
+      "t": 1377254.8000000007,
+      "reactCommit": true,
+      "actualDuration": 7.800000004470348
+    },
+    {
+      "t": 1377317.6000000015,
+      "reactCommit": true,
+      "actualDuration": 20.69999999180436
+    },
+    {
+      "t": 1377350.5,
+      "reactCommit": true,
+      "actualDuration": 21.00000000372529
+    },
+    {
+      "t": 1377412.6999999993,
+      "reactCommit": true,
+      "actualDuration": 32.899999998509884
+    },
+    {
+      "t": 1377431.1999999993,
+      "reactCommit": true,
+      "actualDuration": 7.899999998509884
+    },
+    {
+      "t": 1377492.3000000007,
+      "reactCommit": true,
+      "actualDuration": 30.600000005215406
+    },
+    {
+      "t": 1377511,
+      "reactCommit": true,
+      "actualDuration": 7.800000004470348
+    },
+    {
+      "t": 1377576.8000000007,
+      "reactCommit": true,
+      "actualDuration": 21.19999999552965
+    },
+    {
+      "t": 1377608,
+      "reactCommit": true,
+      "actualDuration": 19.599999997764826
+    },
+    {
+      "t": 1377672.1000000015,
+      "reactCommit": true,
+      "actualDuration": 31.69999999552965
+    },
+    {
+      "t": 1377691.1000000015,
+      "reactCommit": true,
+      "actualDuration": 8.5
+    },
+    {
+      "t": 1377753.6000000015,
+      "reactCommit": true,
+      "actualDuration": 31.80000001192093
+    },
+    {
+      "t": 1377772.6999999993,
+      "reactCommit": true,
+      "actualDuration": 8.5
+    },
+    {
+      "t": 1377836.3000000007,
+      "reactCommit": true,
+      "actualDuration": 21.200000002980232
+    },
+    {
+      "t": 1377866.3000000007,
+      "reactCommit": true,
+      "actualDuration": 19
+    },
+    {
+      "t": 1378027.6000000015,
+      "reactCommit": true,
+      "actualDuration": 123.80000000074506
+    },
+    {
+      "t": 1378064.8999999985,
+      "reactCommit": true,
+      "actualDuration": 22.200000010430813
+    },
+    {
+      "t": 1378157.3000000007,
+      "reactCommit": true,
+      "actualDuration": 44.19999999925494
+    },
+    {
+      "t": 1378192,
+      "reactCommit": true,
+      "actualDuration": 19.69999999552965
+    },
+    {
+      "t": 1378291.3000000007,
+      "reactCommit": true,
+      "actualDuration": 45.70000000298023
+    },
+    {
+      "t": 1378296,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1378326.6999999993,
+      "reactCommit": true,
+      "actualDuration": 17.100000012665987
+    },
+    {
+      "t": 1378414.1999999993,
+      "reactCommit": true,
+      "actualDuration": 30.900000009685755
+    },
+    {
+      "t": 1378438.6000000015,
+      "reactCommit": true,
+      "actualDuration": 11.899999998509884
+    },
+    {
+      "t": 1378500.8000000007,
+      "reactCommit": true,
+      "actualDuration": 28.69999999552965
+    },
+    {
+      "t": 1378526.5,
+      "reactCommit": true,
+      "actualDuration": 14.700000002980232
+    },
+    {
+      "t": 1378590.3000000007,
+      "reactCommit": true,
+      "actualDuration": 27.900000002235174
+    },
+    {
+      "t": 1378615.8000000007,
+      "reactCommit": true,
+      "actualDuration": 14.600000008940697
+    },
+    {
+      "t": 1378665.3000000007,
+      "reactCommit": true,
+      "actualDuration": 20.700000002980232
+    },
+    {
+      "t": 1378694,
+      "reactCommit": true,
+      "actualDuration": 7.899999998509884
+    },
+    {
+      "t": 1378760.5,
+      "reactCommit": true,
+      "actualDuration": 35.69999999180436
+    },
+    {
+      "t": 1378779.3000000007,
+      "reactCommit": true,
+      "actualDuration": 8.399999998509884
+    },
+    {
+      "t": 1378840.1000000015,
+      "reactCommit": true,
+      "actualDuration": 30.899999994784594
+    },
+    {
+      "t": 1378871.1999999993,
+      "reactCommit": true,
+      "actualDuration": 8.49999999627471
+    },
+    {
+      "t": 1378920.1999999993,
+      "reactCommit": true,
+      "actualDuration": 21.00000000372529
+    },
+    {
+      "t": 1378974.6999999993,
+      "reactCommit": true,
+      "actualDuration": 32.100000005215406
+    },
+    {
+      "t": 1379085.1999999993,
+      "reactCommit": true,
+      "actualDuration": 62.70000001043081
+    },
+    {
+      "t": 1379104.5,
+      "reactCommit": true,
+      "actualDuration": 8.299999993294477
+    },
+    {
+      "t": 1379166,
+      "reactCommit": true,
+      "actualDuration": 31.49999999627471
+    },
+    {
+      "t": 1379185.1000000015,
+      "reactCommit": true,
+      "actualDuration": 8.700000002980232
+    },
+    {
+      "t": 1379246.6999999993,
+      "reactCommit": true,
+      "actualDuration": 30.69999999552965
+    },
+    {
+      "t": 1379250.5,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1379279.5,
+      "reactCommit": true,
+      "actualDuration": 19.300000000745058
+    },
+    {
+      "t": 1379328.3999999985,
+      "reactCommit": true,
+      "actualDuration": 20.599999994039536
+    },
+    {
+      "t": 1379358.1000000015,
+      "reactCommit": true,
+      "actualDuration": 8.699999995529652
+    },
+    {
+      "t": 1379417.8000000007,
+      "reactCommit": true,
+      "actualDuration": 31.599999997764826
+    },
+    {
+      "t": 1379436.1999999993,
+      "reactCommit": true,
+      "actualDuration": 8.399999998509884
+    },
+    {
+      "t": 1379494.8000000007,
+      "reactCommit": true,
+      "actualDuration": 29.899999994784594
+    },
+    {
+      "t": 1379514,
+      "reactCommit": true,
+      "actualDuration": 8.099999994039536
+    },
+    {
+      "t": 1379616.8999999985,
+      "reactCommit": true,
+      "actualDuration": 43.10000001266599
+    },
+    {
+      "t": 1379654.6000000015,
+      "reactCommit": true,
+      "actualDuration": 22.49999999627471
+    },
+    {
+      "t": 1379747.1999999993,
+      "reactCommit": true,
+      "actualDuration": 43.20000000670552
+    },
+    {
+      "t": 1379779.1999999993,
+      "reactCommit": true,
+      "actualDuration": 18.299999997019768
+    },
+    {
+      "t": 1379859.5,
+      "reactCommit": true,
+      "actualDuration": 38.70000000298023
+    },
+    {
+      "t": 1379891,
+      "reactCommit": true,
+      "actualDuration": 17.399999994784594
+    },
+    {
+      "t": 1379975.8000000007,
+      "reactCommit": true,
+      "actualDuration": 32.80000000074506
+    },
+    {
+      "t": 1380028.5,
+      "reactCommit": true,
+      "actualDuration": 41
+    },
+    {
+      "t": 1380128.3000000007,
+      "reactCommit": true,
+      "actualDuration": 58.100000005215406
+    },
+    {
+      "t": 1380154.1000000015,
+      "reactCommit": true,
+      "actualDuration": 9.00000000372529
+    },
+    {
+      "t": 1380207.8000000007,
+      "reactCommit": true,
+      "actualDuration": 26.49999999254942
+    },
+    {
+      "t": 1380227.8999999985,
+      "reactCommit": true,
+      "actualDuration": 9.699999999254942
+    },
+    {
+      "t": 1380287.5,
+      "reactCommit": true,
+      "actualDuration": 30.799999997019768
+    },
+    {
+      "t": 1380320.8000000007,
+      "reactCommit": true,
+      "actualDuration": 21.600000008940697
+    },
+    {
+      "t": 1380370.5,
+      "reactCommit": true,
+      "actualDuration": 20.799999993294477
+    },
+    {
+      "t": 1380400.1999999993,
+      "reactCommit": true,
+      "actualDuration": 8.099999997764826
+    },
+    {
+      "t": 1380460.8000000007,
+      "reactCommit": true,
+      "actualDuration": 31.200000006705523
+    },
+    {
+      "t": 1380479.1000000015,
+      "reactCommit": true,
+      "actualDuration": 7.99999999627471
+    },
+    {
+      "t": 1380537.6000000015,
+      "reactCommit": true,
+      "actualDuration": 30.200000006705523
+    },
+    {
+      "t": 1380556.3999999985,
+      "reactCommit": true,
+      "actualDuration": 8.299999997019768
+    },
+    {
+      "t": 1380617,
+      "reactCommit": true,
+      "actualDuration": 20.599999997764826
+    },
+    {
+      "t": 1380646.8000000007,
+      "reactCommit": true,
+      "actualDuration": 8.49999999627471
+    },
+    {
+      "t": 1380707.1999999993,
+      "reactCommit": true,
+      "actualDuration": 31.800000000745058
+    },
+    {
+      "t": 1380725.8999999985,
+      "reactCommit": true,
+      "actualDuration": 8.099999990314245
+    },
+    {
+      "t": 1380786.5,
+      "reactCommit": true,
+      "actualDuration": 31.899999994784594
+    },
+    {
+      "t": 1380805.1000000015,
+      "reactCommit": true,
+      "actualDuration": 8.199999995529652
+    },
+    {
+      "t": 1380866.5,
+      "reactCommit": true,
+      "actualDuration": 19.99999999627471
+    },
+    {
+      "t": 1380896.3999999985,
+      "reactCommit": true,
+      "actualDuration": 18.99999999254942
+    },
+    {
+      "t": 1380960.8000000007,
+      "reactCommit": true,
+      "actualDuration": 32.900000005960464
+    },
+    {
+      "t": 1380979.1999999993,
+      "reactCommit": true,
+      "actualDuration": 8.100000001490116
+    },
+    {
+      "t": 1381113.3999999985,
+      "reactCommit": true,
+      "actualDuration": 101.59999999776483
+    },
+    {
+      "t": 1381149.8999999985,
+      "reactCommit": true,
+      "actualDuration": 21.099999997764826
+    },
+    {
+      "t": 1381243.6000000015,
+      "reactCommit": true,
+      "actualDuration": 46.19999999925494
+    },
+    {
+      "t": 1381276.8999999985,
+      "reactCommit": true,
+      "actualDuration": 18.80000000447035
+    },
+    {
+      "t": 1381362,
+      "reactCommit": true,
+      "actualDuration": 40.900000020861626
+    },
+    {
+      "t": 1381367,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1381397.3000000007,
+      "reactCommit": true,
+      "actualDuration": 17.50000000372529
+    },
+    {
+      "t": 1381498.1999999993,
+      "reactCommit": true,
+      "actualDuration": 39.19999999552965
+    },
+    {
+      "t": 1381522.6999999993,
+      "reactCommit": true,
+      "actualDuration": 11.99999999627471
+    },
+    {
+      "t": 1381592.8000000007,
+      "reactCommit": true,
+      "actualDuration": 28.599999990314245
+    },
+    {
+      "t": 1381615.8999999985,
+      "reactCommit": true,
+      "actualDuration": 11.49999999627471
+    },
+    {
+      "t": 1381682,
+      "reactCommit": true,
+      "actualDuration": 26.69999999552965
+    },
+    {
+      "t": 1381707.6000000015,
+      "reactCommit": true,
+      "actualDuration": 14.900000005960464
+    },
+    {
+      "t": 1381763.6999999993,
+      "reactCommit": true,
+      "actualDuration": 27.100000008940697
+    },
+    {
+      "t": 1381783.3000000007,
+      "reactCommit": true,
+      "actualDuration": 9.099999997764826
+    },
+    {
+      "t": 1381846.6000000015,
+      "reactCommit": true,
+      "actualDuration": 31.19999999552965
+    },
+    {
+      "t": 1381879.5,
+      "reactCommit": true,
+      "actualDuration": 8.899999991059303
+    },
+    {
+      "t": 1381940.5,
+      "reactCommit": true,
+      "actualDuration": 20.900000005960464
+    },
+    {
+      "t": 1381959.1000000015,
+      "reactCommit": true,
+      "actualDuration": 7.99999999627471
+    },
+    {
+      "t": 1382021.8000000007,
+      "reactCommit": true,
+      "actualDuration": 31.900000005960464
+    },
+    {
+      "t": 1382075.1000000015,
+      "reactCommit": true,
+      "actualDuration": 42.50000000372529
+    },
+    {
+      "t": 1382164.8999999985,
+      "reactCommit": true,
+      "actualDuration": 60.69999999180436
+    },
+    {
+      "t": 1382183.8000000007,
+      "reactCommit": true,
+      "actualDuration": 8.200000002980232
+    },
+    {
+      "t": 1382243.6000000015,
+      "reactCommit": true,
+      "actualDuration": 19.99999999254942
+    },
+    {
+      "t": 1382273.8999999985,
+      "reactCommit": true,
+      "actualDuration": 19.69999999552965
+    },
+    {
+      "t": 1382335.3000000007,
+      "reactCommit": true,
+      "actualDuration": 20.099999997764826
+    },
+    {
+      "t": 1382339.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1382358.1000000015,
+      "reactCommit": true,
+      "actualDuration": 8.50000000745058
+    },
+    {
+      "t": 1382418.3000000007,
+      "reactCommit": true,
+      "actualDuration": 31.19999999180436
+    },
+    {
+      "t": 1382437.1000000015,
+      "reactCommit": true,
+      "actualDuration": 7.699999999254942
+    },
+    {
+      "t": 1382497.3000000007,
+      "reactCommit": true,
+      "actualDuration": 21.00000000745058
+    },
+    {
+      "t": 1382501.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1382529.8000000007,
+      "reactCommit": true,
+      "actualDuration": 18.99999999627471
+    },
+    {
+      "t": 1382590.1999999993,
+      "reactCommit": true,
+      "actualDuration": 20.400000009685755
+    },
+    {
+      "t": 1382609.1999999993,
+      "reactCommit": true,
+      "actualDuration": 8.200000006705523
+    },
+    {
+      "t": 1382669.3000000007,
+      "reactCommit": true,
+      "actualDuration": 30.800000000745058
+    },
+    {
+      "t": 1382688.1999999993,
+      "reactCommit": true,
+      "actualDuration": 8.399999998509884
+    },
+    {
+      "t": 1382774.3000000007,
+      "reactCommit": true,
+      "actualDuration": 54.20000000670552
+    },
+    {
+      "t": 1382811.3999999985,
+      "reactCommit": true,
+      "actualDuration": 22.100000005215406
+    },
+    {
+      "t": 1382904,
+      "reactCommit": true,
+      "actualDuration": 44.30000000074506
+    },
+    {
+      "t": 1382937.8999999985,
+      "reactCommit": true,
+      "actualDuration": 19.900000005960464
+    },
+    {
+      "t": 1383020.8000000007,
+      "reactCommit": true,
+      "actualDuration": 39.20000000670552
+    },
+    {
+      "t": 1383025.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1383088,
+      "reactCommit": true,
+      "actualDuration": 49.5
+    },
+    {
+      "t": 1383204.8000000007,
+      "reactCommit": true,
+      "actualDuration": 62.30000000074506
+    },
+    {
+      "t": 1383228.3000000007,
+      "reactCommit": true,
+      "actualDuration": 12.5
+    },
+    {
+      "t": 1383293.5,
+      "reactCommit": true,
+      "actualDuration": 25.799999997019768
+    },
+    {
+      "t": 1383321.8000000007,
+      "reactCommit": true,
+      "actualDuration": 9.799999997019768
+    },
+    {
+      "t": 1383379.1999999993,
+      "reactCommit": true,
+      "actualDuration": 27.50000000745058
+    },
+    {
+      "t": 1383404.5,
+      "reactCommit": true,
+      "actualDuration": 14.399999994784594
+    },
+    {
+      "t": 1383464.3000000007,
+      "reactCommit": true,
+      "actualDuration": 32.6000000089407
+    },
+    {
+      "t": 1383483.5,
+      "reactCommit": true,
+      "actualDuration": 8.699999995529652
+    },
+    {
+      "t": 1383546.6000000015,
+      "reactCommit": true,
+      "actualDuration": 33.29999999701977
+    },
+    {
+      "t": 1383565.3999999985,
+      "reactCommit": true,
+      "actualDuration": 8.599999997764826
+    },
+    {
+      "t": 1383628,
+      "reactCommit": true,
+      "actualDuration": 20.599999994039536
+    },
+    {
+      "t": 1383632,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1383660.5,
+      "reactCommit": true,
+      "actualDuration": 19.200000002980232
+    },
+    {
+      "t": 1383722.6999999993,
+      "reactCommit": true,
+      "actualDuration": 33.400000002235174
+    },
+    {
+      "t": 1383741.6999999993,
+      "reactCommit": true,
+      "actualDuration": 8.699999995529652
+    },
+    {
+      "t": 1383802.3000000007,
+      "reactCommit": true,
+      "actualDuration": 31.199999999254942
+    },
+    {
+      "t": 1383822,
+      "reactCommit": true,
+      "actualDuration": 8.899999998509884
+    },
+    {
+      "t": 1383888,
+      "reactCommit": true,
+      "actualDuration": 21.399999994784594
+    },
+    {
+      "t": 1383917.8999999985,
+      "reactCommit": true,
+      "actualDuration": 19.100000001490116
+    },
+    {
+      "t": 1383982.1999999993,
+      "reactCommit": true,
+      "actualDuration": 22.100000001490116
+    },
+    {
+      "t": 1384001.3999999985,
+      "reactCommit": true,
+      "actualDuration": 8.900000002235174
+    },
+    {
+      "t": 1384067.1000000015,
+      "reactCommit": true,
+      "actualDuration": 32.599999994039536
+    },
+    {
+      "t": 1384121.5,
+      "reactCommit": true,
+      "actualDuration": 42.79999998956919
+    },
+    {
+      "t": 1384213.3000000007,
+      "reactCommit": true,
+      "actualDuration": 61.400000013411045
+    },
+    {
+      "t": 1384232.6000000015,
+      "reactCommit": true,
+      "actualDuration": 8.399999998509884
+    },
+    {
+      "t": 1384294.3000000007,
+      "reactCommit": true,
+      "actualDuration": 20.800000000745058
+    },
+    {
+      "t": 1384333.8999999985,
+      "reactCommit": true,
+      "actualDuration": 26.700000002980232
+    },
+    {
+      "t": 1384424.8000000007,
+      "reactCommit": true,
+      "actualDuration": 43.5
+    },
+    {
+      "t": 1384461.3000000007,
+      "reactCommit": true,
+      "actualDuration": 21.899999998509884
+    },
+    {
+      "t": 1384558.8999999985,
+      "reactCommit": true,
+      "actualDuration": 46.5
+    },
+    {
+      "t": 1384591.6000000015,
+      "reactCommit": true,
+      "actualDuration": 17.80000000447035
+    },
+    {
+      "t": 1384676.5,
+      "reactCommit": true,
+      "actualDuration": 41
+    },
+    {
+      "t": 1384708.8999999985,
+      "reactCommit": true,
+      "actualDuration": 17.300000000745058
+    },
+    {
+      "t": 1384794.6000000015,
+      "reactCommit": true,
+      "actualDuration": 30.100000005215406
+    },
+    {
+      "t": 1384821.8000000007,
+      "reactCommit": true,
+      "actualDuration": 15.799999997019768
+    },
+    {
+      "t": 1384880.8000000007,
+      "reactCommit": true,
+      "actualDuration": 24.399999991059303
+    },
+    {
+      "t": 1384907,
+      "reactCommit": true,
+      "actualDuration": 15.299999993294477
+    },
+    {
+      "t": 1384982.6999999993,
+      "reactCommit": true,
+      "actualDuration": 34.79999999701977
+    },
+    {
+      "t": 1385012.6000000015,
+      "reactCommit": true,
+      "actualDuration": 17.099999997764826
+    },
+    {
+      "t": 1385082.3999999985,
+      "reactCommit": true,
+      "actualDuration": 22.600000001490116
+    },
+    {
+      "t": 1385086.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1385128.6999999993,
+      "reactCommit": true,
+      "actualDuration": 32.19999999552965
+    },
+    {
+      "t": 1385240.6000000015,
+      "reactCommit": true,
+      "actualDuration": 53.20000000298023
+    },
+    {
+      "t": 1385260.8000000007,
+      "reactCommit": true,
+      "actualDuration": 8.799999993294477
+    },
+    {
+      "t": 1385322.6000000015,
+      "reactCommit": true,
+      "actualDuration": 31.800000000745058
+    },
+    {
+      "t": 1385342.3000000007,
+      "reactCommit": true,
+      "actualDuration": 8.899999998509884
+    },
+    {
+      "t": 1385407.6999999993,
+      "reactCommit": true,
+      "actualDuration": 21.00000000372529
+    },
+    {
+      "t": 1385411.5,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1385441.3999999985,
+      "reactCommit": true,
+      "actualDuration": 19.400000002235174
+    },
+    {
+      "t": 1385505.1000000015,
+      "reactCommit": true,
+      "actualDuration": 21.300000000745058
+    },
+    {
+      "t": 1385525,
+      "reactCommit": true,
+      "actualDuration": 9.100000005215406
+    },
+    {
+      "t": 1385590.6000000015,
+      "reactCommit": true,
+      "actualDuration": 31.799999997019768
+    },
+    {
+      "t": 1385610.3999999985,
+      "reactCommit": true,
+      "actualDuration": 8.600000005215406
+    },
+    {
+      "t": 1385675.5,
+      "reactCommit": true,
+      "actualDuration": 21.100000008940697
+    },
+    {
+      "t": 1385707.6999999993,
+      "reactCommit": true,
+      "actualDuration": 20.700000006705523
+    },
+    {
+      "t": 1385773.5,
+      "reactCommit": true,
+      "actualDuration": 21.00000001490116
+    },
+    {
+      "t": 1385777.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1385794.8999999985,
+      "reactCommit": true,
+      "actualDuration": 8.400000002235174
+    },
+    {
+      "t": 1385855.6000000015,
+      "reactCommit": true,
+      "actualDuration": 32.49999999627471
+    },
+    {
+      "t": 1385859.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1385877.1999999993,
+      "reactCommit": true,
+      "actualDuration": 8.900000002235174
+    },
+    {
+      "t": 1385939.1999999993,
+      "reactCommit": true,
+      "actualDuration": 20.50000000372529
+    },
+    {
+      "t": 1385969.3000000007,
+      "reactCommit": true,
+      "actualDuration": 8.200000002980232
+    },
+    {
+      "t": 1386037.3000000007,
+      "reactCommit": true,
+      "actualDuration": 34.399999994784594
+    },
+    {
+      "t": 1386075.3000000007,
+      "reactCommit": true,
+      "actualDuration": 21.600000001490116
+    },
+    {
+      "t": 1386248.8999999985,
+      "reactCommit": true,
+      "actualDuration": 125.09999999403954
+    },
+    {
+      "t": 1386280.8000000007,
+      "reactCommit": true,
+      "actualDuration": 17.200000002980232
+    },
+    {
+      "t": 1386366.8000000007,
+      "reactCommit": true,
+      "actualDuration": 41.400000002235174
+    },
+    {
+      "t": 1386409.8000000007,
+      "reactCommit": true,
+      "actualDuration": 29.30000001192093
+    },
+    {
+      "t": 1386475.6999999993,
+      "reactCommit": true,
+      "actualDuration": 28
+    },
+    {
+      "t": 1386502.6999999993,
+      "reactCommit": true,
+      "actualDuration": 11.800000004470348
+    },
+    {
+      "t": 1386560.5,
+      "reactCommit": true,
+      "actualDuration": 28.100000001490116
+    },
+    {
+      "t": 1386587,
+      "reactCommit": true,
+      "actualDuration": 8.300000004470348
+    },
+    {
+      "t": 1386652.8999999985,
+      "reactCommit": true,
+      "actualDuration": 26.600000008940697
+    },
+    {
+      "t": 1386673,
+      "reactCommit": true,
+      "actualDuration": 9.599999997764826
+    },
+    {
+      "t": 1386734,
+      "reactCommit": true,
+      "actualDuration": 30.00000000372529
+    },
+    {
+      "t": 1386754.1999999993,
+      "reactCommit": true,
+      "actualDuration": 8.900000002235174
+    },
+    {
+      "t": 1386818.5,
+      "reactCommit": true,
+      "actualDuration": 21.200000002980232
+    },
+    {
+      "t": 1386849.6999999993,
+      "reactCommit": true,
+      "actualDuration": 20.099999997764826
+    },
+    {
+      "t": 1386911.6999999993,
+      "reactCommit": true,
+      "actualDuration": 32.599999994039536
+    },
+    {
+      "t": 1386930,
+      "reactCommit": true,
+      "actualDuration": 8.199999999254942
+    },
+    {
+      "t": 1386996,
+      "reactCommit": true,
+      "actualDuration": 31.100000001490116
+    },
+    {
+      "t": 1387015.6000000015,
+      "reactCommit": true,
+      "actualDuration": 8.600000001490116
+    },
+    {
+      "t": 1387081.1999999993,
+      "reactCommit": true,
+      "actualDuration": 19.899999994784594
+    },
+    {
+      "t": 1387111.1000000015,
+      "reactCommit": true,
+      "actualDuration": 18.699999999254942
+    },
+    {
+      "t": 1387226.1999999993,
+      "reactCommit": true,
+      "actualDuration": 84.90000000223517
+    },
+    {
+      "t": 1387254.8999999985,
+      "reactCommit": true,
+      "actualDuration": 17.00000000745058
+    },
+    {
+      "t": 1387317,
+      "reactCommit": true,
+      "actualDuration": 21.899999998509884
+    },
+    {
+      "t": 1387336.1000000015,
+      "reactCommit": true,
+      "actualDuration": 8.399999998509884
+    },
+    {
+      "t": 1387396.1000000015,
+      "reactCommit": true,
+      "actualDuration": 30.99999999254942
+    },
+    {
+      "t": 1387415,
+      "reactCommit": true,
+      "actualDuration": 8.199999999254942
+    },
+    {
+      "t": 1387475.1999999993,
+      "reactCommit": true,
+      "actualDuration": 20.200000002980232
+    },
+    {
+      "t": 1387505.1999999993,
+      "reactCommit": true,
+      "actualDuration": 18.899999987334013
+    },
+    {
+      "t": 1387573.8000000007,
+      "reactCommit": true,
+      "actualDuration": 19.99999999254942
+    },
+    {
+      "t": 1387612.1000000015,
+      "reactCommit": true,
+      "actualDuration": 22.299999997019768
+    },
+    {
+      "t": 1387709.5,
+      "reactCommit": true,
+      "actualDuration": 46.80000000074506
+    },
+    {
+      "t": 1387745.6999999993,
+      "reactCommit": true,
+      "actualDuration": 20.400000013411045
+    },
+    {
+      "t": 1387835.8999999985,
+      "reactCommit": true,
+      "actualDuration": 43.29999999701977
+    },
+    {
+      "t": 1387867.8999999985,
+      "reactCommit": true,
+      "actualDuration": 17.399999987334013
+    },
+    {
+      "t": 1387952.1000000015,
+      "reactCommit": true,
+      "actualDuration": 40.70000001788139
+    },
+    {
+      "t": 1387993.8999999985,
+      "reactCommit": true,
+      "actualDuration": 12.700000002980232
+    },
+    {
+      "t": 1388065.8000000007,
+      "reactCommit": true,
+      "actualDuration": 29.19999999552965
+    },
+    {
+      "t": 1388089.3000000007,
+      "reactCommit": true,
+      "actualDuration": 12.199999999254942
+    },
+    {
+      "t": 1388155.1999999993,
+      "reactCommit": true,
+      "actualDuration": 27.300000000745058
+    },
+    {
+      "t": 1388202.6999999993,
+      "reactCommit": true,
+      "actualDuration": 36.50000000372529
+    },
+    {
+      "t": 1388303.6000000015,
+      "reactCommit": true,
+      "actualDuration": 55.79999999701977
+    },
+    {
+      "t": 1388323,
+      "reactCommit": true,
+      "actualDuration": 8.699999995529652
+    },
+    {
+      "t": 1388386.8999999985,
+      "reactCommit": true,
+      "actualDuration": 32.899999994784594
+    },
+    {
+      "t": 1388405.8999999985,
+      "reactCommit": true,
+      "actualDuration": 8.700000002980232
+    },
+    {
+      "t": 1388468.8000000007,
+      "reactCommit": true,
+      "actualDuration": 31.699999999254942
+    },
+    {
+      "t": 1388500,
+      "reactCommit": true,
+      "actualDuration": 8.300000004470348
+    },
+    {
+      "t": 1388560.5,
+      "reactCommit": true,
+      "actualDuration": 20.30000001192093
+    },
+    {
+      "t": 1388579.5,
+      "reactCommit": true,
+      "actualDuration": 8.800000000745058
+    },
+    {
+      "t": 1388641.6000000015,
+      "reactCommit": true,
+      "actualDuration": 31.30000000447035
+    },
+    {
+      "t": 1388660.6000000015,
+      "reactCommit": true,
+      "actualDuration": 8.300000000745058
+    },
+    {
+      "t": 1388720.3999999985,
+      "reactCommit": true,
+      "actualDuration": 30.19999999180436
+    },
+    {
+      "t": 1388752.1000000015,
+      "reactCommit": true,
+      "actualDuration": 20.399999991059303
+    },
+    {
+      "t": 1388814.3000000007,
+      "reactCommit": true,
+      "actualDuration": 20.700000006705523
+    },
+    {
+      "t": 1388833.3000000007,
+      "reactCommit": true,
+      "actualDuration": 8.899999998509884
+    },
+    {
+      "t": 1388893.8999999985,
+      "reactCommit": true,
+      "actualDuration": 31.799999993294477
+    },
+    {
+      "t": 1388912.6000000015,
+      "reactCommit": true,
+      "actualDuration": 8.399999998509884
+    },
+    {
+      "t": 1388972.3000000007,
+      "reactCommit": true,
+      "actualDuration": 30.49999999627471
+    },
+    {
+      "t": 1389002.6999999993,
+      "reactCommit": true,
+      "actualDuration": 8.700000002980232
+    },
+    {
+      "t": 1389051.6000000015,
+      "reactCommit": true,
+      "actualDuration": 20.799999997019768
+    },
+    {
+      "t": 1389082.3000000007,
+      "reactCommit": true,
+      "actualDuration": 8.200000014156103
+    },
+    {
+      "t": 1389145,
+      "reactCommit": true,
+      "actualDuration": 32.80000000074506
+    },
+    {
+      "t": 1389170.3000000007,
+      "reactCommit": true,
+      "actualDuration": 12.699999999254942
+    },
+    {
+      "t": 1389342.8000000007,
+      "reactCommit": true,
+      "actualDuration": 124.90000000596046
+    },
+    {
+      "t": 1389354.5,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1389365.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389375.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999552965164
+    },
+    {
+      "t": 1389386,
+      "reactCommit": true,
+      "actualDuration": 0.3999999947845936
+    },
+    {
+      "t": 1389396.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1389407,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1389417.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389428.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389438.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.4999999962747097
+    },
+    {
+      "t": 1389449.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389459.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1389469.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1389479.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1389489.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389499.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1389510,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1389520.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389530.5,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1389540.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.30000000447034836
+    },
+    {
+      "t": 1389550,
+      "reactCommit": true,
+      "actualDuration": 0.3999999947845936
+    },
+    {
+      "t": 1389559.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389570.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1389579,
+      "reactCommit": true,
+      "actualDuration": 0.19999999552965164
+    },
+    {
+      "t": 1389600.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389609.5,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1389618,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389625.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389634.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1389643.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389651.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1389660.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1389669.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389675.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389683.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.19999999552965164
+    },
+    {
+      "t": 1389692.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1389701.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389709.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389716.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389725,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389733.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1389742.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1389749.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1389757.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389766.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389774.5,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1389782.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1389789.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1389797.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389806.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1389812.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1389820.5,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1389828.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389835.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389844.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1389851.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.30000000447034836
+    },
+    {
+      "t": 1389859.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1389867.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1389874.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1389882.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1389889.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1389897.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389904.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389911.5,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1389919.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1389927.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1389936.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389943.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389950,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1389957.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1389965.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999552965164
+    },
+    {
+      "t": 1389974.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1389981.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1389990.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1389999.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1390007.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1390015.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390023.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390031.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1390038.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1390044.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390053.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390060.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1390068.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390076.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1390083.5,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390092,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1390099.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1390107.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390114.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1390120.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1390128.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1390136,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1390143.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1390151.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390157.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1390166.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390173,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1390180.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390187.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1390195.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390204.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1390212.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390220,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390227.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390235.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.19999999552965164
+    },
+    {
+      "t": 1390243.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1390252,
+      "reactCommit": true,
+      "actualDuration": 0.6000000014901161
+    },
+    {
+      "t": 1390259.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390266.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390273.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390282.5,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390290.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390297.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000447034836
+    },
+    {
+      "t": 1390304.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390312,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1390321.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1390329.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1390337.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1390344.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390352.5,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390362,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390369.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1390376.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390384.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1390391.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1390398.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.3999999947845936
+    },
+    {
+      "t": 1390405.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390413.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000447034836
+    },
+    {
+      "t": 1390421.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.19999999552965164
+    },
+    {
+      "t": 1390429,
+      "reactCommit": true,
+      "actualDuration": 0.5
+    },
+    {
+      "t": 1390438.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390446.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390454.5,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390462.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1390469.5,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1390477,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390485,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390492.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.4000000059604645
+    },
+    {
+      "t": 1390500.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390508.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390519.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.30000000447034836
+    },
+    {
+      "t": 1390527.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000447034836
+    },
+    {
+      "t": 1390535.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390543.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390551.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000447034836
+    },
+    {
+      "t": 1390559.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390567.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390576.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.4999999962747097
+    },
+    {
+      "t": 1390584.5,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390595,
+      "reactCommit": true,
+      "actualDuration": 3.099999997764826
+    },
+    {
+      "t": 1390602.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390610.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.5
+    },
+    {
+      "t": 1390618.5,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390626.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1390633.5,
+      "reactCommit": true,
+      "actualDuration": 0.5
+    },
+    {
+      "t": 1390641.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390648.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390655.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390663.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390672.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1390680.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1390688.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390695.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390702.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390710.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390718.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390725.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390733,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390740.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1390751.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.3999999947845936
+    },
+    {
+      "t": 1390759.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1390766.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1390772.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1390781.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.5
+    },
+    {
+      "t": 1390788.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390795.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390803.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390811.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390819.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390829.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.4999999962747097
+    },
+    {
+      "t": 1390837.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390845.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390853.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1390860.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1390867.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.19999999552965164
+    },
+    {
+      "t": 1390875.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1390883,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390890,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1390897.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390907.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1390915.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1390922.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1390930.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1390937.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.19999999552965164
+    },
+    {
+      "t": 1390945.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1390953.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.19999999552965164
+    },
+    {
+      "t": 1390962.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1390969.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1390977.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1390988.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1390996.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391003.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1391011.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.09999999776482582
+    },
+    {
+      "t": 1391018.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.5999999977648258
+    },
+    {
+      "t": 1391026.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1391034,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1391041,
+      "reactCommit": true,
+      "actualDuration": 0.5
+    },
+    {
+      "t": 1391048.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.5000000037252903
+    },
+    {
+      "t": 1391058.5,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391066.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.6000000014901161
+    },
+    {
+      "t": 1391074.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391082.5,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391090.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1391098.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.30000000447034836
+    },
+    {
+      "t": 1391106.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.5999999977648258
+    },
+    {
+      "t": 1391114.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.4999999962747097
+    },
+    {
+      "t": 1391121.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391129.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.4000000059604645
+    },
+    {
+      "t": 1391139.5,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391147.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.5000000037252903
+    },
+    {
+      "t": 1391155.5,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1391163.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1391170.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1391178.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.30000000447034836
+    },
+    {
+      "t": 1391186.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1391193.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1391201.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.3999999947845936
+    },
+    {
+      "t": 1391208.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1391219.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.5000000037252903
+    },
+    {
+      "t": 1391227.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.5
+    },
+    {
+      "t": 1391235.3000000007,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1391243.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391251.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391259.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1391267.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.5
+    },
+    {
+      "t": 1391275.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391283.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391291.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1391298,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391306.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1391313.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.29999999701976776
+    },
+    {
+      "t": 1391321.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1391329,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1391337.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.6000000014901161
+    },
+    {
+      "t": 1391344.8999999985,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1391353,
+      "reactCommit": true,
+      "actualDuration": 0.19999999552965164
+    },
+    {
+      "t": 1391360.5,
+      "reactCommit": true,
+      "actualDuration": 0.5
+    },
+    {
+      "t": 1391368.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1391379.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391387.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.4999999962747097
+    },
+    {
+      "t": 1391394.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.30000000074505806
+    },
+    {
+      "t": 1391402.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1391410.5,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1391418.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.5000000037252903
+    },
+    {
+      "t": 1391426.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391433.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1391441.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.5000000037252903
+    },
+    {
+      "t": 1391448.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.6000000014901161
+    },
+    {
+      "t": 1391456.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.4000000022351742
+    },
+    {
+      "t": 1391463.5,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1391471.5,
+      "reactCommit": true,
+      "actualDuration": 0.20000000298023224
+    },
+    {
+      "t": 1391480.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.4000000059604645
+    },
+    {
+      "t": 1391488.6000000015,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1391496.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.3999999985098839
+    },
+    {
+      "t": 1391527.6999999993,
+      "context": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11bed-e35f-7b58-a1db-be08ba33cfa7"
+      },
+      "schemaState": "hasData",
+      "assigned": 4
+    },
+    {
+      "t": 1391671.3999999985,
+      "reactCommit": true,
+      "actualDuration": 131.50000001490116
+    },
+    {
+      "t": 1391744.8000000007,
+      "reactCommit": true,
+      "actualDuration": 30.899999994784594
+    },
+    {
+      "t": 1391835.6000000015,
+      "reactCommit": true,
+      "actualDuration": 35.00000001490116
+    },
+    {
+      "t": 1391842.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1391525.8,
+      "slug": "/kb/demand-research",
+      "nodes": 268,
+      "edges": 435,
+      "doc": 2,
+      "provider": 7,
+      "client": 4047806943,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    },
+    {
+      "t": 1391864.3999999985,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1391875.1000000015,
+      "reactCommit": true,
+      "actualDuration": 5.00000000372529
+    },
+    {
+      "t": 1391911.1000000015,
+      "reactCommit": true,
+      "actualDuration": 21.599999997764826
+    },
+    {
+      "t": 1391922.3999999985,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1391946.8999999985,
+      "reactCommit": true,
+      "actualDuration": 10.800000000745058
+    },
+    {
+      "t": 1391969,
+      "reactCommit": true,
+      "actualDuration": 16.00000000372529
+    },
+    {
+      "t": 1391994.3999999985,
+      "reactCommit": true,
+      "actualDuration": 11.200000002980232
+    },
+    {
+      "t": 1392005.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1392040.5,
+      "reactCommit": true,
+      "actualDuration": 20.599999997764826
+    },
+    {
+      "t": 1392052.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.5
+    },
+    {
+      "t": 1392076.6999999993,
+      "reactCommit": true,
+      "actualDuration": 9.599999997764826
+    },
+    {
+      "t": 1392096.6000000015,
+      "reactCommit": true,
+      "actualDuration": 14.100000001490116
+    },
+    {
+      "t": 1392120.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.399999994784594
+    },
+    {
+      "t": 1392131.8999999985,
+      "reactCommit": true,
+      "actualDuration": 5.100000005215406
+    },
+    {
+      "t": 1392165,
+      "reactCommit": true,
+      "actualDuration": 19.5
+    },
+    {
+      "t": 1392176.5,
+      "reactCommit": true,
+      "actualDuration": 5.600000001490116
+    },
+    {
+      "t": 1392201,
+      "reactCommit": true,
+      "actualDuration": 10.199999999254942
+    },
+    {
+      "t": 1392234.3000000007,
+      "reactCommit": true,
+      "actualDuration": 18.699999999254942
+    },
+    {
+      "t": 1392309.8999999985,
+      "reactCommit": true,
+      "actualDuration": 61.19999999552965
+    },
+    {
+      "t": 1392321.8999999985,
+      "reactCommit": true,
+      "actualDuration": 5.400000002235174
+    },
+    {
+      "t": 1392356,
+      "reactCommit": true,
+      "actualDuration": 20.399999994784594
+    },
+    {
+      "t": 1392367,
+      "reactCommit": true,
+      "actualDuration": 4.899999998509884
+    },
+    {
+      "t": 1392390.3000000007,
+      "reactCommit": true,
+      "actualDuration": 9.49999999254942
+    },
+    {
+      "t": 1392401,
+      "reactCommit": true,
+      "actualDuration": 4.400000002235174
+    },
+    {
+      "t": 1392454.1000000015,
+      "reactCommit": true,
+      "actualDuration": 22.299999997019768
+    },
+    {
+      "t": 1392475.6999999993,
+      "reactCommit": true,
+      "actualDuration": 12.699999999254942
+    },
+    {
+      "t": 1392519.5,
+      "reactCommit": true,
+      "actualDuration": 21.100000001490116
+    },
+    {
+      "t": 1392539.1000000015,
+      "reactCommit": true,
+      "actualDuration": 11.700000002980232
+    },
+    {
+      "t": 1392580.3999999985,
+      "reactCommit": true,
+      "actualDuration": 20.100000001490116
+    },
+    {
+      "t": 1392598.1000000015,
+      "reactCommit": true,
+      "actualDuration": 9.599999997764826
+    },
+    {
+      "t": 1392637.8000000007,
+      "reactCommit": true,
+      "actualDuration": 19.399999994784594
+    },
+    {
+      "t": 1392656,
+      "reactCommit": true,
+      "actualDuration": 10.800000000745058
+    },
+    {
+      "t": 1392708.8999999985,
+      "reactCommit": true,
+      "actualDuration": 33.20000000298023
+    },
+    {
+      "t": 1392724.1999999993,
+      "reactCommit": true,
+      "actualDuration": 8.699999999254942
+    },
+    {
+      "t": 1392757.1000000015,
+      "reactCommit": true,
+      "actualDuration": 13.100000001490116
+    },
+    {
+      "t": 1392771.5,
+      "reactCommit": true,
+      "actualDuration": 5.700000002980232
+    },
+    {
+      "t": 1392802.6000000015,
+      "reactCommit": true,
+      "actualDuration": 13.00000000745058
+    },
+    {
+      "t": 1392816.8999999985,
+      "reactCommit": true,
+      "actualDuration": 7.899999998509884
+    },
+    {
+      "t": 1392847.3999999985,
+      "reactCommit": true,
+      "actualDuration": 16.200000006705523
+    },
+    {
+      "t": 1392859.3000000007,
+      "reactCommit": true,
+      "actualDuration": 5.800000000745058
+    },
+    {
+      "t": 1392889.5,
+      "reactCommit": true,
+      "actualDuration": 16.30000000447035
+    },
+    {
+      "t": 1392906.5,
+      "reactCommit": true,
+      "actualDuration": 5
+    },
+    {
+      "t": 1392930.3999999985,
+      "reactCommit": true,
+      "actualDuration": 10.699999995529652
+    },
+    {
+      "t": 1392947.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.100000001490116
+    },
+    {
+      "t": 1392972.5,
+      "reactCommit": true,
+      "actualDuration": 10.699999999254942
+    },
+    {
+      "t": 1392984.1000000015,
+      "reactCommit": true,
+      "actualDuration": 5.49999999627471
+    },
+    {
+      "t": 1393017.3999999985,
+      "reactCommit": true,
+      "actualDuration": 19.299999997019768
+    },
+    {
+      "t": 1393028.3999999985,
+      "reactCommit": true,
+      "actualDuration": 5.300000000745058
+    },
+    {
+      "t": 1393054.5,
+      "reactCommit": true,
+      "actualDuration": 10.899999998509884
+    },
+    {
+      "t": 1393075.1000000015,
+      "reactCommit": true,
+      "actualDuration": 5.2000000067055225
+    },
+    {
+      "t": 1393100.6999999993,
+      "reactCommit": true,
+      "actualDuration": 10.400000005960464
+    },
+    {
+      "t": 1393112.3000000007,
+      "reactCommit": true,
+      "actualDuration": 5.300000004470348
+    },
+    {
+      "t": 1393147.3999999985,
+      "reactCommit": true,
+      "actualDuration": 10.50000000372529
+    },
+    {
+      "t": 1393158.5,
+      "reactCommit": true,
+      "actualDuration": 4.99999999627471
+    },
+    {
+      "t": 1393202.5,
+      "reactCommit": true,
+      "actualDuration": 10.099999994039536
+    },
+    {
+      "t": 1393229.6000000015,
+      "reactCommit": true,
+      "actualDuration": 16.399999998509884
+    },
+    {
+      "t": 1393366,
+      "reactCommit": true,
+      "actualDuration": 103.30000000819564
+    },
+    {
+      "t": 1393406.1999999993,
+      "reactCommit": true,
+      "actualDuration": 29.799999997019768
+    },
+    {
+      "t": 1393458.1000000015,
+      "reactCommit": true,
+      "actualDuration": 22.600000001490116
+    },
+    {
+      "t": 1393478.5,
+      "reactCommit": true,
+      "actualDuration": 11.400000002235174
+    },
+    {
+      "t": 1393540.3000000007,
+      "reactCommit": true,
+      "actualDuration": 34.399999998509884
+    },
+    {
+      "t": 1393556,
+      "reactCommit": true,
+      "actualDuration": 7.900000002235174
+    },
+    {
+      "t": 1393587.1000000015,
+      "reactCommit": true,
+      "actualDuration": 14.199999999254942
+    },
+    {
+      "t": 1393600.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.699999995529652
+    },
+    {
+      "t": 1393630.1999999993,
+      "reactCommit": true,
+      "actualDuration": 13.699999995529652
+    },
+    {
+      "t": 1393644,
+      "reactCommit": true,
+      "actualDuration": 7.900000009685755
+    },
+    {
+      "t": 1393672.1000000015,
+      "reactCommit": true,
+      "actualDuration": 10.599999997764826
+    },
+    {
+      "t": 1393688.8000000007,
+      "reactCommit": true,
+      "actualDuration": 10.49999999627471
+    },
+    {
+      "t": 1393721,
+      "reactCommit": true,
+      "actualDuration": 11.300000008195639
+    },
+    {
+      "t": 1393732.8999999985,
+      "reactCommit": true,
+      "actualDuration": 5.399999994784594
+    },
+    {
+      "t": 1393765.1000000015,
+      "reactCommit": true,
+      "actualDuration": 16.199999999254942
+    },
+    {
+      "t": 1393776.6999999993,
+      "reactCommit": true,
+      "actualDuration": 5.5
+    },
+    {
+      "t": 1393809.3000000007,
+      "reactCommit": true,
+      "actualDuration": 11.300000000745058
+    },
+    {
+      "t": 1393820.8999999985,
+      "reactCommit": true,
+      "actualDuration": 5.5
+    },
+    {
+      "t": 1393854.8000000007,
+      "reactCommit": true,
+      "actualDuration": 10.599999997764826
+    },
+    {
+      "t": 1393866,
+      "reactCommit": true,
+      "actualDuration": 5.100000001490116
+    },
+    {
+      "t": 1393891,
+      "reactCommit": true,
+      "actualDuration": 11.300000000745058
+    },
+    {
+      "t": 1393902.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.199999991804361
+    },
+    {
+      "t": 1393937.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.299999997019768
+    },
+    {
+      "t": 1393948.5,
+      "reactCommit": true,
+      "actualDuration": 4.800000000745058
+    },
+    {
+      "t": 1393983.3999999985,
+      "reactCommit": true,
+      "actualDuration": 19.599999997764826
+    },
+    {
+      "t": 1393994.6999999993,
+      "reactCommit": true,
+      "actualDuration": 5.300000004470348
+    },
+    {
+      "t": 1394020.1999999993,
+      "reactCommit": true,
+      "actualDuration": 11.099999997764826
+    },
+    {
+      "t": 1394040.1999999993,
+      "reactCommit": true,
+      "actualDuration": 13.699999999254942
+    },
+    {
+      "t": 1394065.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.699999999254942
+    },
+    {
+      "t": 1394076.5,
+      "reactCommit": true,
+      "actualDuration": 5.099999997764826
+    },
+    {
+      "t": 1394109.8000000007,
+      "reactCommit": true,
+      "actualDuration": 18.900000002235174
+    },
+    {
+      "t": 1394120.8999999985,
+      "reactCommit": true,
+      "actualDuration": 5.399999998509884
+    },
+    {
+      "t": 1394144.6999999993,
+      "reactCommit": true,
+      "actualDuration": 10.299999997019768
+    },
+    {
+      "t": 1394165,
+      "reactCommit": true,
+      "actualDuration": 13.599999997764826
+    },
+    {
+      "t": 1394189.1999999993,
+      "reactCommit": true,
+      "actualDuration": 10.5
+    },
+    {
+      "t": 1394200.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.200000002980232
+    },
+    {
+      "t": 1394232.3000000007,
+      "reactCommit": true,
+      "actualDuration": 18.900000002235174
+    },
+    {
+      "t": 1394234.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1394244.1000000015,
+      "reactCommit": true,
+      "actualDuration": 5.299999997019768
+    },
+    {
+      "t": 1394268.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.400000002235174
+    },
+    {
+      "t": 1394270.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1394301.8999999985,
+      "reactCommit": true,
+      "actualDuration": 26.599999994039536
+    },
+    {
+      "t": 1394373.6999999993,
+      "reactCommit": true,
+      "actualDuration": 57.899999994784594
+    },
+    {
+      "t": 1394384.3999999985,
+      "reactCommit": true,
+      "actualDuration": 5
+    },
+    {
+      "t": 1394408.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.300000004470348
+    },
+    {
+      "t": 1394427.8000000007,
+      "reactCommit": true,
+      "actualDuration": 4.900000002235174
+    },
+    {
+      "t": 1394451.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.399999998509884
+    },
+    {
+      "t": 1394462.1000000015,
+      "reactCommit": true,
+      "actualDuration": 4.99999999627471
+    },
+    {
+      "t": 1394494.3000000007,
+      "reactCommit": true,
+      "actualDuration": 9.899999991059303
+    },
+    {
+      "t": 1394504.6999999993,
+      "reactCommit": true,
+      "actualDuration": 4.599999997764826
+    },
+    {
+      "t": 1394537.1999999993,
+      "reactCommit": true,
+      "actualDuration": 10.200000002980232
+    },
+    {
+      "t": 1394548,
+      "reactCommit": true,
+      "actualDuration": 4.900000002235174
+    },
+    {
+      "t": 1394571.3999999985,
+      "reactCommit": true,
+      "actualDuration": 9.799999997019768
+    },
+    {
+      "t": 1394591.1999999993,
+      "reactCommit": true,
+      "actualDuration": 12.599999990314245
+    },
+    {
+      "t": 1394634.6999999993,
+      "reactCommit": true,
+      "actualDuration": 21.899999994784594
+    },
+    {
+      "t": 1394655,
+      "reactCommit": true,
+      "actualDuration": 11.600000005215406
+    },
+    {
+      "t": 1394699.3999999985,
+      "reactCommit": true,
+      "actualDuration": 22.299999997019768
+    },
+    {
+      "t": 1394702,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1394720.1000000015,
+      "reactCommit": true,
+      "actualDuration": 10.899999994784594
+    },
+    {
+      "t": 1394760.8000000007,
+      "reactCommit": true,
+      "actualDuration": 19.80000000819564
+    },
+    {
+      "t": 1394779.3999999985,
+      "reactCommit": true,
+      "actualDuration": 10.600000001490116
+    },
+    {
+      "t": 1394820.3999999985,
+      "reactCommit": true,
+      "actualDuration": 19.599999994039536
+    },
+    {
+      "t": 1394838.1000000015,
+      "reactCommit": true,
+      "actualDuration": 9.899999994784594
+    },
+    {
+      "t": 1394885,
+      "reactCommit": true,
+      "actualDuration": 14
+    },
+    {
+      "t": 1394898.1000000015,
+      "reactCommit": true,
+      "actualDuration": 6.699999995529652
+    },
+    {
+      "t": 1394929.6000000015,
+      "reactCommit": true,
+      "actualDuration": 13.900000002235174
+    },
+    {
+      "t": 1394944.3000000007,
+      "reactCommit": true,
+      "actualDuration": 8.699999999254942
+    },
+    {
+      "t": 1394974.3999999985,
+      "reactCommit": true,
+      "actualDuration": 13.199999995529652
+    },
+    {
+      "t": 1394985.6000000015,
+      "reactCommit": true,
+      "actualDuration": 4.800000000745058
+    },
+    {
+      "t": 1395015.3000000007,
+      "reactCommit": true,
+      "actualDuration": 15.399999998509884
+    },
+    {
+      "t": 1395027,
+      "reactCommit": true,
+      "actualDuration": 5.899999998509884
+    },
+    {
+      "t": 1395057.8999999985,
+      "reactCommit": true,
+      "actualDuration": 10.400000002235174
+    },
+    {
+      "t": 1395074.1000000015,
+      "reactCommit": true,
+      "actualDuration": 10.599999997764826
+    },
+    {
+      "t": 1395105.1999999993,
+      "reactCommit": true,
+      "actualDuration": 17.599999997764826
+    },
+    {
+      "t": 1395116.3999999985,
+      "reactCommit": true,
+      "actualDuration": 5.300000000745058
+    },
+    {
+      "t": 1395142.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.600000005215406
+    },
+    {
+      "t": 1395154.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1395188.3999999985,
+      "reactCommit": true,
+      "actualDuration": 10.199999999254942
+    },
+    {
+      "t": 1395199.6999999993,
+      "reactCommit": true,
+      "actualDuration": 5.50000000372529
+    },
+    {
+      "t": 1395234.8999999985,
+      "reactCommit": true,
+      "actualDuration": 10.700000002980232
+    },
+    {
+      "t": 1395245.5,
+      "reactCommit": true,
+      "actualDuration": 4.799999997019768
+    },
+    {
+      "t": 1395269.5,
+      "reactCommit": true,
+      "actualDuration": 10.199999995529652
+    },
+    {
+      "t": 1395303,
+      "reactCommit": true,
+      "actualDuration": 27.699999999254942
+    },
+    {
+      "t": 1395375.8000000007,
+      "reactCommit": true,
+      "actualDuration": 59.69999999925494
+    },
+    {
+      "t": 1395386.3000000007,
+      "reactCommit": true,
+      "actualDuration": 4.9000000059604645
+    },
+    {
+      "t": 1395409.3999999985,
+      "reactCommit": true,
+      "actualDuration": 9.699999991804361
+    },
+    {
+      "t": 1395428.8000000007,
+      "reactCommit": true,
+      "actualDuration": 4.899999998509884
+    },
+    {
+      "t": 1395451.8999999985,
+      "reactCommit": true,
+      "actualDuration": 9.799999993294477
+    },
+    {
+      "t": 1395463,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1395495.3999999985,
+      "reactCommit": true,
+      "actualDuration": 18.700000006705523
+    },
+    {
+      "t": 1395506.5,
+      "reactCommit": true,
+      "actualDuration": 5
+    },
+    {
+      "t": 1395529.5,
+      "reactCommit": true,
+      "actualDuration": 10.400000002235174
+    },
+    {
+      "t": 1395549,
+      "reactCommit": true,
+      "actualDuration": 13.200000010430813
+    },
+    {
+      "t": 1395573.3000000007,
+      "reactCommit": true,
+      "actualDuration": 9.899999998509884
+    },
+    {
+      "t": 1395584.8999999985,
+      "reactCommit": true,
+      "actualDuration": 5.399999998509884
+    },
+    {
+      "t": 1395617.8000000007,
+      "reactCommit": true,
+      "actualDuration": 18.600000001490116
+    },
+    {
+      "t": 1395628.8999999985,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1395655.1000000015,
+      "reactCommit": true,
+      "actualDuration": 10.900000002235174
+    },
+    {
+      "t": 1395673.8999999985,
+      "reactCommit": true,
+      "actualDuration": 12.400000002235174
+    },
+    {
+      "t": 1395697.8000000007,
+      "reactCommit": true,
+      "actualDuration": 10.400000002235174
+    },
+    {
+      "t": 1395708.8000000007,
+      "reactCommit": true,
+      "actualDuration": 4.800000000745058
+    },
+    {
+      "t": 1395741.3999999985,
+      "reactCommit": true,
+      "actualDuration": 18.599999994039536
+    },
+    {
+      "t": 1395752.6000000015,
+      "reactCommit": true,
+      "actualDuration": 4.900000002235174
+    },
+    {
+      "t": 1395777.8999999985,
+      "reactCommit": true,
+      "actualDuration": 10.5
+    },
+    {
+      "t": 1395797,
+      "reactCommit": true,
+      "actualDuration": 13.300000000745058
+    },
+    {
+      "t": 1395821.5,
+      "reactCommit": true,
+      "actualDuration": 10.099999997764826
+    },
+    {
+      "t": 1395832.8999999985,
+      "reactCommit": true,
+      "actualDuration": 5.50000000372529
+    },
+    {
+      "t": 1395866.3000000007,
+      "reactCommit": true,
+      "actualDuration": 18.69999999552965
+    },
+    {
+      "t": 1395877.3000000007,
+      "reactCommit": true,
+      "actualDuration": 5.2000000067055225
+    },
+    {
+      "t": 1395901.8999999985,
+      "reactCommit": true,
+      "actualDuration": 9.699999995529652
+    },
+    {
+      "t": 1395920.8999999985,
+      "reactCommit": true,
+      "actualDuration": 5.00000000372529
+    },
+    {
+      "t": 1395955.1000000015,
+      "reactCommit": true,
+      "actualDuration": 18.699999999254942
+    },
+    {
+      "t": 1395977.1999999993,
+      "reactCommit": true,
+      "actualDuration": 13.199999991804361
+    },
+    {
+      "t": 1396024.1999999993,
+      "reactCommit": true,
+      "actualDuration": 23.30000000447035
+    },
+    {
+      "t": 1396043.6000000015,
+      "reactCommit": true,
+      "actualDuration": 11.300000000745058
+    },
+    {
+      "t": 1396085.6000000015,
+      "reactCommit": true,
+      "actualDuration": 20.099999997764826
+    },
+    {
+      "t": 1396103.3999999985,
+      "reactCommit": true,
+      "actualDuration": 10.199999995529652
+    },
+    {
+      "t": 1396142.3999999985,
+      "reactCommit": true,
+      "actualDuration": 19.30000000819564
+    },
+    {
+      "t": 1396161.5,
+      "reactCommit": true,
+      "actualDuration": 11.099999997764826
+    },
+    {
+      "t": 1396212.3999999985,
+      "reactCommit": true,
+      "actualDuration": 30.600000001490116
+    },
+    {
+      "t": 1396227.3000000007,
+      "reactCommit": true,
+      "actualDuration": 6.799999997019768
+    },
+    {
+      "t": 1396258.8999999985,
+      "reactCommit": true,
+      "actualDuration": 14.899999994784594
+    },
+    {
+      "t": 1396273.1999999993,
+      "reactCommit": true,
+      "actualDuration": 7.199999999254942
+    },
+    {
+      "t": 1396361.6000000015,
+      "reactCommit": true,
+      "actualDuration": 66.80000000447035
+    },
+    {
+      "t": 1396387.6000000015,
+      "reactCommit": true,
+      "actualDuration": 19.099999997764826
+    },
+    {
+      "t": 1396417.1999999993,
+      "reactCommit": true,
+      "actualDuration": 15.399999998509884
+    },
+    {
+      "t": 1396429.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.400000002235174
+    },
+    {
+      "t": 1396460.8000000007,
+      "reactCommit": true,
+      "actualDuration": 10.799999993294477
+    },
+    {
+      "t": 1396477.3999999985,
+      "reactCommit": true,
+      "actualDuration": 10.300000004470348
+    },
+    {
+      "t": 1396507.3000000007,
+      "reactCommit": true,
+      "actualDuration": 16.400000002235174
+    },
+    {
+      "t": 1396518.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.099999997764826
+    },
+    {
+      "t": 1396542.8000000007,
+      "reactCommit": true,
+      "actualDuration": 11.49999999627471
+    },
+    {
+      "t": 1396545,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1396555.3000000007,
+      "reactCommit": true,
+      "actualDuration": 5.300000000745058
+    },
+    {
+      "t": 1396590.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.699999999254942
+    },
+    {
+      "t": 1396602.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1396638.1999999993,
+      "reactCommit": true,
+      "actualDuration": 20.199999999254942
+    },
+    {
+      "t": 1396649.5,
+      "reactCommit": true,
+      "actualDuration": 5.200000002980232
+    },
+    {
+      "t": 1396674.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.699999999254942
+    },
+    {
+      "t": 1396694.5,
+      "reactCommit": true,
+      "actualDuration": 14.5
+    },
+    {
+      "t": 1396718.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.400000005960464
+    },
+    {
+      "t": 1396728.8000000007,
+      "reactCommit": true,
+      "actualDuration": 4.900000002235174
+    },
+    {
+      "t": 1396761.3999999985,
+      "reactCommit": true,
+      "actualDuration": 18.899999991059303
+    },
+    {
+      "t": 1396772.3999999985,
+      "reactCommit": true,
+      "actualDuration": 5
+    },
+    {
+      "t": 1396795.5,
+      "reactCommit": true,
+      "actualDuration": 10.199999995529652
+    },
+    {
+      "t": 1396815,
+      "reactCommit": true,
+      "actualDuration": 13.100000012665987
+    },
+    {
+      "t": 1396839.1000000015,
+      "reactCommit": true,
+      "actualDuration": 9.899999998509884
+    },
+    {
+      "t": 1396849.8000000007,
+      "reactCommit": true,
+      "actualDuration": 4.800000000745058
+    },
+    {
+      "t": 1396883.6999999993,
+      "reactCommit": true,
+      "actualDuration": 18.900000002235174
+    },
+    {
+      "t": 1396894.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.100000001490116
+    },
+    {
+      "t": 1396918.8999999985,
+      "reactCommit": true,
+      "actualDuration": 9.900000002235174
+    },
+    {
+      "t": 1396938.3999999985,
+      "reactCommit": true,
+      "actualDuration": 13.700000002980232
+    },
+    {
+      "t": 1396962.1999999993,
+      "reactCommit": true,
+      "actualDuration": 10.399999998509884
+    },
+    {
+      "t": 1396973.1999999993,
+      "reactCommit": true,
+      "actualDuration": 4.700000002980232
+    },
+    {
+      "t": 1397005.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.699999999254942
+    },
+    {
+      "t": 1397016.3000000007,
+      "reactCommit": true,
+      "actualDuration": 5
+    },
+    {
+      "t": 1397048.5,
+      "reactCommit": true,
+      "actualDuration": 9.700000006705523
+    },
+    {
+      "t": 1397059.3000000007,
+      "reactCommit": true,
+      "actualDuration": 5
+    },
+    {
+      "t": 1397083.5,
+      "reactCommit": true,
+      "actualDuration": 10.200000006705523
+    },
+    {
+      "t": 1397094.3000000007,
+      "reactCommit": true,
+      "actualDuration": 5.099999997764826
+    },
+    {
+      "t": 1397128.1000000015,
+      "reactCommit": true,
+      "actualDuration": 10.5
+    },
+    {
+      "t": 1397139.3000000007,
+      "reactCommit": true,
+      "actualDuration": 4.9000000059604645
+    },
+    {
+      "t": 1397171.1000000015,
+      "reactCommit": true,
+      "actualDuration": 19.300000000745058
+    },
+    {
+      "t": 1397181.8000000007,
+      "reactCommit": true,
+      "actualDuration": 4.99999999627471
+    },
+    {
+      "t": 1397205.3000000007,
+      "reactCommit": true,
+      "actualDuration": 9.899999998509884
+    },
+    {
+      "t": 1397216.1999999993,
+      "reactCommit": true,
+      "actualDuration": 4.700000002980232
+    },
+    {
+      "t": 1397248.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.299999997019768
+    },
+    {
+      "t": 1397259.3000000007,
+      "reactCommit": true,
+      "actualDuration": 5
+    },
+    {
+      "t": 1397291.1999999993,
+      "reactCommit": true,
+      "actualDuration": 18.50000000372529
+    },
+    {
+      "t": 1397316,
+      "reactCommit": true,
+      "actualDuration": 19.300000000745058
+    },
+    {
+      "t": 1397388.1999999993,
+      "reactCommit": true,
+      "actualDuration": 58.599999997764826
+    },
+    {
+      "t": 1397399.1999999993,
+      "reactCommit": true,
+      "actualDuration": 4.899999998509884
+    },
+    {
+      "t": 1397444.3999999985,
+      "reactCommit": true,
+      "actualDuration": 29.600000001490116
+    },
+    {
+      "t": 1397466.8999999985,
+      "reactCommit": true,
+      "actualDuration": 13.200000002980232
+    },
+    {
+      "t": 1397511.8999999985,
+      "reactCommit": true,
+      "actualDuration": 22.30000000819564
+    },
+    {
+      "t": 1397530.6999999993,
+      "reactCommit": true,
+      "actualDuration": 10.600000001490116
+    },
+    {
+      "t": 1397573.3999999985,
+      "reactCommit": true,
+      "actualDuration": 21.199999999254942
+    },
+    {
+      "t": 1397591.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.199999995529652
+    },
+    {
+      "t": 1397631.8000000007,
+      "reactCommit": true,
+      "actualDuration": 19.99999999627471
+    },
+    {
+      "t": 1397650.6999999993,
+      "reactCommit": true,
+      "actualDuration": 11
+    },
+    {
+      "t": 1397706.6000000015,
+      "reactCommit": true,
+      "actualDuration": 19.899999998509884
+    },
+    {
+      "t": 1397721.6999999993,
+      "reactCommit": true,
+      "actualDuration": 8.299999997019768
+    },
+    {
+      "t": 1397752.3999999985,
+      "reactCommit": true,
+      "actualDuration": 13.700000002980232
+    },
+    {
+      "t": 1397766,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1397798.5,
+      "reactCommit": true,
+      "actualDuration": 14.900000002235174
+    },
+    {
+      "t": 1397812.6999999993,
+      "reactCommit": true,
+      "actualDuration": 7.899999994784594
+    },
+    {
+      "t": 1397841.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.899999998509884
+    },
+    {
+      "t": 1397843.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1397859.8000000007,
+      "reactCommit": true,
+      "actualDuration": 10.399999998509884
+    },
+    {
+      "t": 1397891.3999999985,
+      "reactCommit": true,
+      "actualDuration": 10.899999998509884
+    },
+    {
+      "t": 1397893.1999999993,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    },
+    {
+      "t": 1397903.1000000015,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1397933.1000000015,
+      "reactCommit": true,
+      "actualDuration": 16.19999999552965
+    },
+    {
+      "t": 1397944.1000000015,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1397976.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.300000004470348
+    },
+    {
+      "t": 1397988,
+      "reactCommit": true,
+      "actualDuration": 5.700000002980232
+    },
+    {
+      "t": 1398022.6999999993,
+      "reactCommit": true,
+      "actualDuration": 11.300000000745058
+    },
+    {
+      "t": 1398033.8000000007,
+      "reactCommit": true,
+      "actualDuration": 4.899999998509884
+    },
+    {
+      "t": 1398059.1000000015,
+      "reactCommit": true,
+      "actualDuration": 10.49999999627471
+    },
+    {
+      "t": 1398070.8000000007,
+      "reactCommit": true,
+      "actualDuration": 4.800000008195639
+    },
+    {
+      "t": 1398105.1999999993,
+      "reactCommit": true,
+      "actualDuration": 9.899999998509884
+    },
+    {
+      "t": 1398116.3000000007,
+      "reactCommit": true,
+      "actualDuration": 5.099999997764826
+    },
+    {
+      "t": 1398149.6999999993,
+      "reactCommit": true,
+      "actualDuration": 20.100000001490116
+    },
+    {
+      "t": 1398160.6999999993,
+      "reactCommit": true,
+      "actualDuration": 5.49999999627471
+    },
+    {
+      "t": 1398184.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.00000000745058
+    },
+    {
+      "t": 1398195.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5
+    },
+    {
+      "t": 1398227.8999999985,
+      "reactCommit": true,
+      "actualDuration": 10.100000012665987
+    },
+    {
+      "t": 1398238.6999999993,
+      "reactCommit": true,
+      "actualDuration": 4.900000002235174
+    },
+    {
+      "t": 1398270.5,
+      "reactCommit": true,
+      "actualDuration": 18.49999999627471
+    },
+    {
+      "t": 1398281.8000000007,
+      "reactCommit": true,
+      "actualDuration": 5.099999997764826
+    },
+    {
+      "t": 1398306.5,
+      "reactCommit": true,
+      "actualDuration": 10.100000001490116
+    },
+    {
+      "t": 1398339.8999999985,
+      "reactCommit": true,
+      "actualDuration": 27.200000002980232
+    },
+    {
+      "t": 1398411.5,
+      "reactCommit": true,
+      "actualDuration": 57.100000001490116
+    },
+    {
+      "t": 1398422.6000000015,
+      "reactCommit": true,
+      "actualDuration": 4.799999997019768
+    },
+    {
+      "t": 1398445.8999999985,
+      "reactCommit": true,
+      "actualDuration": 10.49999999627471
+    },
+    {
+      "t": 1398464.8999999985,
+      "reactCommit": true,
+      "actualDuration": 13
+    },
+    {
+      "t": 1398489.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.5
+    },
+    {
+      "t": 1398499.8999999985,
+      "reactCommit": true,
+      "actualDuration": 4.699999999254942
+    },
+    {
+      "t": 1398532.3000000007,
+      "reactCommit": true,
+      "actualDuration": 18.399999998509884
+    },
+    {
+      "t": 1398543,
+      "reactCommit": true,
+      "actualDuration": 4.700000002980232
+    },
+    {
+      "t": 1398566.1000000015,
+      "reactCommit": true,
+      "actualDuration": 9.49999999627471
+    },
+    {
+      "t": 1398585.3999999985,
+      "reactCommit": true,
+      "actualDuration": 13.5
+    },
+    {
+      "t": 1398608.6999999993,
+      "reactCommit": true,
+      "actualDuration": 10.49999999627471
+    },
+    {
+      "t": 1398619.6999999993,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1398651.1999999993,
+      "reactCommit": true,
+      "actualDuration": 18.599999997764826
+    },
+    {
+      "t": 1398661.8000000007,
+      "reactCommit": true,
+      "actualDuration": 4.5
+    },
+    {
+      "t": 1398685.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.300000004470348
+    },
+    {
+      "t": 1398704.3999999985,
+      "reactCommit": true,
+      "actualDuration": 4.9000000059604645
+    },
+    {
+      "t": 1398727.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.200000002980232
+    },
+    {
+      "t": 1398738.3999999985,
+      "reactCommit": true,
+      "actualDuration": 5.00000000372529
+    },
+    {
+      "t": 1398772.3999999985,
+      "reactCommit": true,
+      "actualDuration": 9.99999999254942
+    },
+    {
+      "t": 1398784,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1398819.8000000007,
+      "reactCommit": true,
+      "actualDuration": 10.200000006705523
+    },
+    {
+      "t": 1398841.3000000007,
+      "reactCommit": true,
+      "actualDuration": 13.200000010430813
+    },
+    {
+      "t": 1398885.1000000015,
+      "reactCommit": true,
+      "actualDuration": 21.599999990314245
+    },
+    {
+      "t": 1398904,
+      "reactCommit": true,
+      "actualDuration": 11.199999999254942
+    },
+    {
+      "t": 1398947.1000000015,
+      "reactCommit": true,
+      "actualDuration": 20.80000000447035
+    },
+    {
+      "t": 1398966.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.599999997764826
+    },
+    {
+      "t": 1399006.5,
+      "reactCommit": true,
+      "actualDuration": 19.69999999552965
+    },
+    {
+      "t": 1399024.6999999993,
+      "reactCommit": true,
+      "actualDuration": 10.099999994039536
+    },
+    {
+      "t": 1399065.3000000007,
+      "reactCommit": true,
+      "actualDuration": 20.099999997764826
+    },
+    {
+      "t": 1399092.1000000015,
+      "reactCommit": true,
+      "actualDuration": 19.69999999552965
+    },
+    {
+      "t": 1399125.5,
+      "reactCommit": true,
+      "actualDuration": 14.49999999627471
+    },
+    {
+      "t": 1399138.3000000007,
+      "reactCommit": true,
+      "actualDuration": 6.0999999940395355
+    },
+    {
+      "t": 1399170.6999999993,
+      "reactCommit": true,
+      "actualDuration": 18.099999997764826
+    },
+    {
+      "t": 1399185.5,
+      "reactCommit": true,
+      "actualDuration": 8.900000002235174
+    },
+    {
+      "t": 1399212.6000000015,
+      "reactCommit": true,
+      "actualDuration": 13.400000005960464
+    },
+    {
+      "t": 1399224.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.299999997019768
+    },
+    {
+      "t": 1399255.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.799999997019768
+    },
+    {
+      "t": 1399273,
+      "reactCommit": true,
+      "actualDuration": 10.600000001490116
+    },
+    {
+      "t": 1399305.8999999985,
+      "reactCommit": true,
+      "actualDuration": 17.799999997019768
+    },
+    {
+      "t": 1399318.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.900000002235174
+    },
+    {
+      "t": 1399393.8999999985,
+      "reactCommit": true,
+      "actualDuration": 59.19999999925494
+    },
+    {
+      "t": 1399425.1000000015,
+      "reactCommit": true,
+      "actualDuration": 24.899999998509884
+    },
+    {
+      "t": 1399455.3999999985,
+      "reactCommit": true,
+      "actualDuration": 12.49999999627471
+    },
+    {
+      "t": 1399469.1999999993,
+      "reactCommit": true,
+      "actualDuration": 6.399999994784594
+    },
+    {
+      "t": 1399513.1999999993,
+      "reactCommit": true,
+      "actualDuration": 23.099999997764826
+    },
+    {
+      "t": 1399526,
+      "reactCommit": true,
+      "actualDuration": 5.800000000745058
+    },
+    {
+      "t": 1399558.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.600000001490116
+    },
+    {
+      "t": 1399578.1000000015,
+      "reactCommit": true,
+      "actualDuration": 13.5
+    },
+    {
+      "t": 1399602.8000000007,
+      "reactCommit": true,
+      "actualDuration": 10.199999999254942
+    },
+    {
+      "t": 1399613.6000000015,
+      "reactCommit": true,
+      "actualDuration": 4.600000001490116
+    },
+    {
+      "t": 1399647.1999999993,
+      "reactCommit": true,
+      "actualDuration": 18.800000000745058
+    },
+    {
+      "t": 1399658.6999999993,
+      "reactCommit": true,
+      "actualDuration": 4.900000002235174
+    },
+    {
+      "t": 1399684,
+      "reactCommit": true,
+      "actualDuration": 10.099999997764826
+    },
+    {
+      "t": 1399703.3999999985,
+      "reactCommit": true,
+      "actualDuration": 5.100000005215406
+    },
+    {
+      "t": 1399728,
+      "reactCommit": true,
+      "actualDuration": 9.800000008195639
+    },
+    {
+      "t": 1399738.6999999993,
+      "reactCommit": true,
+      "actualDuration": 4.299999997019768
+    },
+    {
+      "t": 1399772.1999999993,
+      "reactCommit": true,
+      "actualDuration": 10.199999999254942
+    },
+    {
+      "t": 1399783.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.099999997764826
+    },
+    {
+      "t": 1399814.6000000015,
+      "reactCommit": true,
+      "actualDuration": 9.800000008195639
+    },
+    {
+      "t": 1399825.8999999985,
+      "reactCommit": true,
+      "actualDuration": 5.2000000067055225
+    },
+    {
+      "t": 1399849.8999999985,
+      "reactCommit": true,
+      "actualDuration": 9.899999994784594
+    },
+    {
+      "t": 1399860.8999999985,
+      "reactCommit": true,
+      "actualDuration": 4.899999998509884
+    },
+    {
+      "t": 1399894.1000000015,
+      "reactCommit": true,
+      "actualDuration": 10.099999994039536
+    },
+    {
+      "t": 1399904.8000000007,
+      "reactCommit": true,
+      "actualDuration": 4.9000000059604645
+    },
+    {
+      "t": 1399936.1999999993,
+      "reactCommit": true,
+      "actualDuration": 18.399999991059303
+    },
+    {
+      "t": 1399946.3999999985,
+      "reactCommit": true,
+      "actualDuration": 4.49999999627471
+    },
+    {
+      "t": 1399969.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.100000001490116
+    },
+    {
+      "t": 1399980.1000000015,
+      "reactCommit": true,
+      "actualDuration": 4.699999999254942
+    },
+    {
+      "t": 1400012.3000000007,
+      "reactCommit": true,
+      "actualDuration": 9.99999999627471
+    },
+    {
+      "t": 1400022.8999999985,
+      "reactCommit": true,
+      "actualDuration": 4.599999997764826
+    },
+    {
+      "t": 1400054.8999999985,
+      "reactCommit": true,
+      "actualDuration": 18.299999997019768
+    },
+    {
+      "t": 1400065.6999999993,
+      "reactCommit": true,
+      "actualDuration": 5.00000000372529
+    },
+    {
+      "t": 1400089.1999999993,
+      "reactCommit": true,
+      "actualDuration": 9.700000002980232
+    },
+    {
+      "t": 1400108.6999999993,
+      "reactCommit": true,
+      "actualDuration": 13.399999998509884
+    },
+    {
+      "t": 1400131.8000000007,
+      "reactCommit": true,
+      "actualDuration": 10.299999993294477
+    },
+    {
+      "t": 1400142.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1400174.3999999985,
+      "reactCommit": true,
+      "actualDuration": 18.49999999254942
+    },
+    {
+      "t": 1400184.8000000007,
+      "reactCommit": true,
+      "actualDuration": 4.49999999627471
+    },
+    {
+      "t": 1400208.1999999993,
+      "reactCommit": true,
+      "actualDuration": 9.599999994039536
+    },
+    {
+      "t": 1400234.6000000015,
+      "reactCommit": true,
+      "actualDuration": 19.400000002235174
+    },
+    {
+      "t": 1400278,
+      "reactCommit": true,
+      "actualDuration": 21.5
+    },
+    {
+      "t": 1400298,
+      "reactCommit": true,
+      "actualDuration": 12.300000000745058
+    },
+    {
+      "t": 1400341.8000000007,
+      "reactCommit": true,
+      "actualDuration": 21.400000005960464
+    },
+    {
+      "t": 1400381.6999999993,
+      "reactCommit": true,
+      "actualDuration": 31.899999994784594
+    },
+    {
+      "t": 1400490.1999999993,
+      "reactCommit": true,
+      "actualDuration": 76.59999999776483
+    },
+    {
+      "t": 1400506,
+      "reactCommit": true,
+      "actualDuration": 7.300000000745058
+    },
+    {
+      "t": 1400535.3999999985,
+      "reactCommit": true,
+      "actualDuration": 14.099999997764826
+    },
+    {
+      "t": 1400550.1999999993,
+      "reactCommit": true,
+      "actualDuration": 6.099999997764826
+    },
+    {
+      "t": 1400584.8999999985,
+      "reactCommit": true,
+      "actualDuration": 14.800000004470348
+    },
+    {
+      "t": 1400599.3999999985,
+      "reactCommit": true,
+      "actualDuration": 8.699999995529652
+    },
+    {
+      "t": 1400627,
+      "reactCommit": true,
+      "actualDuration": 10.300000004470348
+    },
+    {
+      "t": 1400644.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.600000001490116
+    },
+    {
+      "t": 1400675.6999999993,
+      "reactCommit": true,
+      "actualDuration": 11
+    },
+    {
+      "t": 1400686.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.200000002980232
+    },
+    {
+      "t": 1400716.8000000007,
+      "reactCommit": true,
+      "actualDuration": 16.399999994784594
+    },
+    {
+      "t": 1400727.8000000007,
+      "reactCommit": true,
+      "actualDuration": 5.199999999254942
+    },
+    {
+      "t": 1400758.5,
+      "reactCommit": true,
+      "actualDuration": 10.100000001490116
+    },
+    {
+      "t": 1400769.6999999993,
+      "reactCommit": true,
+      "actualDuration": 5.400000002235174
+    },
+    {
+      "t": 1400794,
+      "reactCommit": true,
+      "actualDuration": 10.599999997764826
+    },
+    {
+      "t": 1400813.3999999985,
+      "reactCommit": true,
+      "actualDuration": 5.00000000372529
+    },
+    {
+      "t": 1400836.8000000007,
+      "reactCommit": true,
+      "actualDuration": 10.699999995529652
+    },
+    {
+      "t": 1400847.8000000007,
+      "reactCommit": true,
+      "actualDuration": 5.199999995529652
+    },
+    {
+      "t": 1400881.6000000015,
+      "reactCommit": true,
+      "actualDuration": 9.900000009685755
+    },
+    {
+      "t": 1400892,
+      "reactCommit": true,
+      "actualDuration": 4.899999998509884
+    },
+    {
+      "t": 1400925.1000000015,
+      "reactCommit": true,
+      "actualDuration": 19.30000000447035
+    },
+    {
+      "t": 1400936.1000000015,
+      "reactCommit": true,
+      "actualDuration": 4.899999994784594
+    },
+    {
+      "t": 1400958.8999999985,
+      "reactCommit": true,
+      "actualDuration": 9.900000005960464
+    },
+    {
+      "t": 1400978.6999999993,
+      "reactCommit": true,
+      "actualDuration": 4.699999999254942
+    },
+    {
+      "t": 1401004.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.700000002980232
+    },
+    {
+      "t": 1401015.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.2000000067055225
+    },
+    {
+      "t": 1401048,
+      "reactCommit": true,
+      "actualDuration": 18.99999999254942
+    },
+    {
+      "t": 1401058.8999999985,
+      "reactCommit": true,
+      "actualDuration": 5.2000000067055225
+    },
+    {
+      "t": 1401082.5,
+      "reactCommit": true,
+      "actualDuration": 10.000000014901161
+    },
+    {
+      "t": 1401102.6999999993,
+      "reactCommit": true,
+      "actualDuration": 13.799999997019768
+    },
+    {
+      "t": 1401126.1999999993,
+      "reactCommit": true,
+      "actualDuration": 9.800000004470348
+    },
+    {
+      "t": 1401137.3000000007,
+      "reactCommit": true,
+      "actualDuration": 5.100000001490116
+    },
+    {
+      "t": 1401171.5,
+      "reactCommit": true,
+      "actualDuration": 20.00000000372529
+    },
+    {
+      "t": 1401182.5,
+      "reactCommit": true,
+      "actualDuration": 5
+    },
+    {
+      "t": 1401206.3000000007,
+      "reactCommit": true,
+      "actualDuration": 9.699999999254942
+    },
+    {
+      "t": 1401225.5,
+      "reactCommit": true,
+      "actualDuration": 13.400000002235174
+    },
+    {
+      "t": 1401248.8999999985,
+      "reactCommit": true,
+      "actualDuration": 10.199999999254942
+    },
+    {
+      "t": 1401260.1000000015,
+      "reactCommit": true,
+      "actualDuration": 5.599999997764826
+    },
+    {
+      "t": 1401293,
+      "reactCommit": true,
+      "actualDuration": 18.80000000819564
+    },
+    {
+      "t": 1401303.8000000007,
+      "reactCommit": true,
+      "actualDuration": 4.900000002235174
+    },
+    {
+      "t": 1401327.3000000007,
+      "reactCommit": true,
+      "actualDuration": 9.699999991804361
+    },
+    {
+      "t": 1401346.3999999985,
+      "reactCommit": true,
+      "actualDuration": 4.700000002980232
+    },
+    {
+      "t": 1401420.6000000015,
+      "reactCommit": true,
+      "actualDuration": 60.20000000670552
+    },
+    {
+      "t": 1401443.1999999993,
+      "reactCommit": true,
+      "actualDuration": 16.49999999627471
+    },
+    {
+      "t": 1401475.8000000007,
+      "reactCommit": true,
+      "actualDuration": 20.100000001490116
+    },
+    {
+      "t": 1401486.8000000007,
+      "reactCommit": true,
+      "actualDuration": 5.400000002235174
+    },
+    {
+      "t": 1401510.8999999985,
+      "reactCommit": true,
+      "actualDuration": 10.300000000745058
+    },
+    {
+      "t": 1401521.3999999985,
+      "reactCommit": true,
+      "actualDuration": 4.399999998509884
+    },
+    {
+      "t": 1401554.6000000015,
+      "reactCommit": true,
+      "actualDuration": 9.99999999627471
+    },
+    {
+      "t": 1401575.1000000015,
+      "reactCommit": true,
+      "actualDuration": 13.700000010430813
+    },
+    {
+      "t": 1401617.3999999985,
+      "reactCommit": true,
+      "actualDuration": 21.099999990314245
+    },
+    {
+      "t": 1401638,
+      "reactCommit": true,
+      "actualDuration": 11.799999997019768
+    },
+    {
+      "t": 1401681.8999999985,
+      "reactCommit": true,
+      "actualDuration": 21.899999994784594
+    },
+    {
+      "t": 1401701.6000000015,
+      "reactCommit": true,
+      "actualDuration": 11.399999998509884
+    },
+    {
+      "t": 1401744.8999999985,
+      "reactCommit": true,
+      "actualDuration": 21.5
+    },
+    {
+      "t": 1401763.1000000015,
+      "reactCommit": true,
+      "actualDuration": 10.699999999254942
+    },
+    {
+      "t": 1401803.8999999985,
+      "reactCommit": true,
+      "actualDuration": 20.19999999552965
+    },
+    {
+      "t": 1401821.8000000007,
+      "reactCommit": true,
+      "actualDuration": 10.300000004470348
+    },
+    {
+      "t": 1401870.6999999993,
+      "reactCommit": true,
+      "actualDuration": 13.400000005960464
+    },
+    {
+      "t": 1401885.3999999985,
+      "reactCommit": true,
+      "actualDuration": 7.100000001490116
+    },
+    {
+      "t": 1401915.1000000015,
+      "reactCommit": true,
+      "actualDuration": 13.599999997764826
+    },
+    {
+      "t": 1401929.8000000007,
+      "reactCommit": true,
+      "actualDuration": 8.900000002235174
+    },
+    {
+      "t": 1401959.5,
+      "reactCommit": true,
+      "actualDuration": 12.299999997019768
+    },
+    {
+      "t": 1401970.8000000007,
+      "reactCommit": true,
+      "actualDuration": 5.300000000745058
+    },
+    {
+      "t": 1402001.1999999993,
+      "reactCommit": true,
+      "actualDuration": 15.50000000372529
+    },
+    {
+      "t": 1402013,
+      "reactCommit": true,
+      "actualDuration": 5.600000001490116
+    },
+    {
+      "t": 1402044.1999999993,
+      "reactCommit": true,
+      "actualDuration": 10.699999995529652
+    },
+    {
+      "t": 1402060.8999999985,
+      "reactCommit": true,
+      "actualDuration": 10.900000002235174
+    },
+    {
+      "t": 1402091,
+      "reactCommit": true,
+      "actualDuration": 16.30000000447035
+    },
+    {
+      "t": 1402102,
+      "reactCommit": true,
+      "actualDuration": 5.199999995529652
+    },
+    {
+      "t": 1402127.5,
+      "reactCommit": true,
+      "actualDuration": 10.600000001490116
+    },
+    {
+      "t": 1402139,
+      "reactCommit": true,
+      "actualDuration": 5.700000002980232
+    },
+    {
+      "t": 1402174,
+      "reactCommit": true,
+      "actualDuration": 10.300000008195639
+    },
+    {
+      "t": 1402185.8000000007,
+      "reactCommit": true,
+      "actualDuration": 5.899999998509884
+    },
+    {
+      "t": 1402220.5,
+      "reactCommit": true,
+      "actualDuration": 20.5
+    },
+    {
+      "t": 1402231.3000000007,
+      "reactCommit": true,
+      "actualDuration": 4.899999998509884
+    },
+    {
+      "t": 1402258.5,
+      "reactCommit": true,
+      "actualDuration": 10.399999994784594
+    },
+    {
+      "t": 1402278.3999999985,
+      "reactCommit": true,
+      "actualDuration": 4.699999995529652
+    },
+    {
+      "t": 1402301.3999999985,
+      "reactCommit": true,
+      "actualDuration": 10.099999997764826
+    },
+    {
+      "t": 1402312.3999999985,
+      "reactCommit": true,
+      "actualDuration": 4.900000002235174
+    },
+    {
+      "t": 1402348.5,
+      "reactCommit": true,
+      "actualDuration": 20.5
+    },
+    {
+      "t": 1402361.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.399999994784594
+    },
+    {
+      "t": 1402449.1999999993,
+      "reactCommit": true,
+      "actualDuration": 70.09999999776483
+    },
+    {
+      "t": 1402476.1000000015,
+      "reactCommit": true,
+      "actualDuration": 18.800000000745058
+    },
+    {
+      "t": 1402515.6000000015,
+      "reactCommit": true,
+      "actualDuration": 19.19999999552965
+    },
+    {
+      "t": 1402526.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.100000001490116
+    },
+    {
+      "t": 1402551.8999999985,
+      "reactCommit": true,
+      "actualDuration": 10.199999999254942
+    },
+    {
+      "t": 1402572.5,
+      "reactCommit": true,
+      "actualDuration": 13.800000000745058
+    },
+    {
+      "t": 1402601.3000000007,
+      "reactCommit": true,
+      "actualDuration": 11.099999997764826
+    },
+    {
+      "t": 1402614.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.399999998509884
+    },
+    {
+      "t": 1402651.6999999993,
+      "reactCommit": true,
+      "actualDuration": 19
+    },
+    {
+      "t": 1402663.6000000015,
+      "reactCommit": true,
+      "actualDuration": 4.899999994784594
+    },
+    {
+      "t": 1402690.8999999985,
+      "reactCommit": true,
+      "actualDuration": 9.799999997019768
+    },
+    {
+      "t": 1402711.5,
+      "reactCommit": true,
+      "actualDuration": 14.200000002980232
+    },
+    {
+      "t": 1402736.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.199999999254942
+    },
+    {
+      "t": 1402747.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.099999997764826
+    },
+    {
+      "t": 1402780.6000000015,
+      "reactCommit": true,
+      "actualDuration": 19.099999997764826
+    },
+    {
+      "t": 1402791.8999999985,
+      "reactCommit": true,
+      "actualDuration": 4.899999998509884
+    },
+    {
+      "t": 1402816.6999999993,
+      "reactCommit": true,
+      "actualDuration": 9.800000000745058
+    },
+    {
+      "t": 1402836.5,
+      "reactCommit": true,
+      "actualDuration": 4.900000002235174
+    },
+    {
+      "t": 1402860.6000000015,
+      "reactCommit": true,
+      "actualDuration": 9.99999999254942
+    },
+    {
+      "t": 1402871.1999999993,
+      "reactCommit": true,
+      "actualDuration": 4.800000000745058
+    },
+    {
+      "t": 1402904,
+      "reactCommit": true,
+      "actualDuration": 10
+    },
+    {
+      "t": 1402914.6999999993,
+      "reactCommit": true,
+      "actualDuration": 5.100000001490116
+    },
+    {
+      "t": 1402945.3999999985,
+      "reactCommit": true,
+      "actualDuration": 9.900000002235174
+    },
+    {
+      "t": 1402956.1999999993,
+      "reactCommit": true,
+      "actualDuration": 4.799999997019768
+    },
+    {
+      "t": 1402979.1000000015,
+      "reactCommit": true,
+      "actualDuration": 9.699999995529652
+    },
+    {
+      "t": 1402989.8999999985,
+      "reactCommit": true,
+      "actualDuration": 4.99999999627471
+    },
+    {
+      "t": 1403043,
+      "reactCommit": true,
+      "actualDuration": 21.799999993294477
+    },
+    {
+      "t": 1403065.3999999985,
+      "reactCommit": true,
+      "actualDuration": 13.300000004470348
+    },
+    {
+      "t": 1403111.8000000007,
+      "reactCommit": true,
+      "actualDuration": 21.799999997019768
+    },
+    {
+      "t": 1403132,
+      "reactCommit": true,
+      "actualDuration": 12.00000000745058
+    },
+    {
+      "t": 1403174.5,
+      "reactCommit": true,
+      "actualDuration": 19.49999999627471
+    },
+    {
+      "t": 1403193.1999999993,
+      "reactCommit": true,
+      "actualDuration": 10.899999994784594
+    },
+    {
+      "t": 1403234.5,
+      "reactCommit": true,
+      "actualDuration": 20.099999997764826
+    },
+    {
+      "t": 1403253.1999999993,
+      "reactCommit": true,
+      "actualDuration": 10.600000001490116
+    },
+    {
+      "t": 1403298.5,
+      "reactCommit": true,
+      "actualDuration": 14.100000001490116
+    },
+    {
+      "t": 1403311.6999999993,
+      "reactCommit": true,
+      "actualDuration": 6.7000000067055225
+    },
+    {
+      "t": 1403343.5,
+      "reactCommit": true,
+      "actualDuration": 12.099999997764826
+    },
+    {
+      "t": 1403358.8999999985,
+      "reactCommit": true,
+      "actualDuration": 9.400000002235174
+    },
+    {
+      "t": 1403385.3000000007,
+      "reactCommit": true,
+      "actualDuration": 13.199999999254942
+    },
+    {
+      "t": 1403414.1000000015,
+      "reactCommit": true,
+      "actualDuration": 19.100000001490116
+    },
+    {
+      "t": 1403488.6000000015,
+      "reactCommit": true,
+      "actualDuration": 59.50000000745058
+    },
+    {
+      "t": 1403504,
+      "reactCommit": true,
+      "actualDuration": 9.399999998509884
+    },
+    {
+      "t": 1403533,
+      "reactCommit": true,
+      "actualDuration": 10.199999999254942
+    },
+    {
+      "t": 1403543.6999999993,
+      "reactCommit": true,
+      "actualDuration": 5.399999998509884
+    },
+    {
+      "t": 1403573.1999999993,
+      "reactCommit": true,
+      "actualDuration": 15.49999999627471
+    },
+    {
+      "t": 1403584.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.299999997019768
+    },
+    {
+      "t": 1403609,
+      "reactCommit": true,
+      "actualDuration": 10.49999999254942
+    },
+    {
+      "t": 1403620.5,
+      "reactCommit": true,
+      "actualDuration": 5.300000008195639
+    },
+    {
+      "t": 1403653.8000000007,
+      "reactCommit": true,
+      "actualDuration": 11.100000005215406
+    },
+    {
+      "t": 1403665.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.600000001490116
+    },
+    {
+      "t": 1403700.1999999993,
+      "reactCommit": true,
+      "actualDuration": 20.299999997019768
+    },
+    {
+      "t": 1403711.1000000015,
+      "reactCommit": true,
+      "actualDuration": 5.200000002980232
+    },
+    {
+      "t": 1403735.1999999993,
+      "reactCommit": true,
+      "actualDuration": 10.099999997764826
+    },
+    {
+      "t": 1403755.3000000007,
+      "reactCommit": true,
+      "actualDuration": 13.799999997019768
+    },
+    {
+      "t": 1403779.1999999993,
+      "reactCommit": true,
+      "actualDuration": 10.200000006705523
+    },
+    {
+      "t": 1403790.1000000015,
+      "reactCommit": true,
+      "actualDuration": 4.5999999940395355
+    },
+    {
+      "t": 1403822.3000000007,
+      "reactCommit": true,
+      "actualDuration": 18.899999998509884
+    },
+    {
+      "t": 1403833.1000000015,
+      "reactCommit": true,
+      "actualDuration": 5.099999997764826
+    },
+    {
+      "t": 1403856.8000000007,
+      "reactCommit": true,
+      "actualDuration": 9.799999993294477
+    },
+    {
+      "t": 1403876.1000000015,
+      "reactCommit": true,
+      "actualDuration": 13.100000001490116
+    },
+    {
+      "t": 1403899.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.50000000372529
+    },
+    {
+      "t": 1403910.3000000007,
+      "reactCommit": true,
+      "actualDuration": 4.900000002235174
+    },
+    {
+      "t": 1403941.8999999985,
+      "reactCommit": true,
+      "actualDuration": 18.30000000447035
+    },
+    {
+      "t": 1403952.6999999993,
+      "reactCommit": true,
+      "actualDuration": 5
+    },
+    {
+      "t": 1403977.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.799999997019768
+    },
+    {
+      "t": 1403997.3000000007,
+      "reactCommit": true,
+      "actualDuration": 13.399999998509884
+    },
+    {
+      "t": 1404020.1999999993,
+      "reactCommit": true,
+      "actualDuration": 10.299999993294477
+    },
+    {
+      "t": 1404031,
+      "reactCommit": true,
+      "actualDuration": 4.899999998509884
+    },
+    {
+      "t": 1404063.6000000015,
+      "reactCommit": true,
+      "actualDuration": 18.99999999254942
+    },
+    {
+      "t": 1404074.3000000007,
+      "reactCommit": true,
+      "actualDuration": 4.99999999627471
+    },
+    {
+      "t": 1404106.3000000007,
+      "reactCommit": true,
+      "actualDuration": 10.300000004470348
+    },
+    {
+      "t": 1404117.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.399999998509884
+    },
+    {
+      "t": 1404140.6999999993,
+      "reactCommit": true,
+      "actualDuration": 10.200000002980232
+    },
+    {
+      "t": 1404151.6999999993,
+      "reactCommit": true,
+      "actualDuration": 4.899999998509884
+    },
+    {
+      "t": 1404185.5,
+      "reactCommit": true,
+      "actualDuration": 9.900000005960464
+    },
+    {
+      "t": 1404196.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.100000001490116
+    },
+    {
+      "t": 1404228.3000000007,
+      "reactCommit": true,
+      "actualDuration": 18.900000002235174
+    },
+    {
+      "t": 1404238.8999999985,
+      "reactCommit": true,
+      "actualDuration": 4.899999998509884
+    },
+    {
+      "t": 1404262.1000000015,
+      "reactCommit": true,
+      "actualDuration": 10.099999994039536
+    },
+    {
+      "t": 1404272.8999999985,
+      "reactCommit": true,
+      "actualDuration": 5.100000001490116
+    },
+    {
+      "t": 1404306.6999999993,
+      "reactCommit": true,
+      "actualDuration": 10.399999998509884
+    },
+    {
+      "t": 1404317.6000000015,
+      "reactCommit": true,
+      "actualDuration": 5.099999997764826
+    },
+    {
+      "t": 1404350.1000000015,
+      "reactCommit": true,
+      "actualDuration": 18.899999998509884
+    },
+    {
+      "t": 1404360.8999999985,
+      "reactCommit": true,
+      "actualDuration": 4.899999998509884
+    },
+    {
+      "t": 1404405.3999999985,
+      "reactCommit": true,
+      "actualDuration": 21.5
+    },
+    {
+      "t": 1404448.6000000015,
+      "reactCommit": true,
+      "actualDuration": 34.899999998509884
+    },
+    {
+      "t": 1404550.1000000015,
+      "reactCommit": true,
+      "actualDuration": 79.00000000372529
+    },
+    {
+      "t": 1404568.3999999985,
+      "reactCommit": true,
+      "actualDuration": 10.199999999254942
+    },
+    {
+      "t": 1404609.1999999993,
+      "reactCommit": true,
+      "actualDuration": 19.599999997764826
+    },
+    {
+      "t": 1404636.1999999993,
+      "reactCommit": true,
+      "actualDuration": 20.19999999552965
+    },
+    {
+      "t": 1404669.3000000007,
+      "reactCommit": true,
+      "actualDuration": 15.099999997764826
+    },
+    {
+      "t": 1404681.8000000007,
+      "reactCommit": true,
+      "actualDuration": 6.100000005215406
+    },
+    {
+      "t": 1404713.1999999993,
+      "reactCommit": true,
+      "actualDuration": 16.699999999254942
+    },
+    {
+      "t": 1404728,
+      "reactCommit": true,
+      "actualDuration": 8.600000001490116
+    },
+    {
+      "t": 1404755.3999999985,
+      "reactCommit": true,
+      "actualDuration": 13.300000000745058
+    },
+    {
+      "t": 1404767.1999999993,
+      "reactCommit": true,
+      "actualDuration": 5.899999998509884
+    },
+    {
+      "t": 1404798.6999999993,
+      "reactCommit": true,
+      "actualDuration": 11.400000002235174
+    },
+    {
+      "t": 1404816,
+      "reactCommit": true,
+      "actualDuration": 11.199999999254942
+    },
+    {
+      "t": 1404845.6999999993,
+      "reactCommit": true,
+      "actualDuration": 15.899999994784594
+    },
+    {
+      "t": 1404856.6999999993,
+      "reactCommit": true,
+      "actualDuration": 5.100000001490116
+    },
+    {
+      "t": 1404885.6000000015,
+      "reactCommit": true,
+      "actualDuration": 15.699999999254942
+    },
+    {
+      "t": 1404896.6999999993,
+      "reactCommit": true,
+      "actualDuration": 5.00000000372529
+    },
+    {
+      "t": 1404921.6000000015,
+      "reactCommit": true,
+      "actualDuration": 10.799999993294477
+    },
+    {
+      "t": 1404941.1999999993,
+      "reactCommit": true,
+      "actualDuration": 13.300000000745058
+    },
+    {
+      "t": 1404965.5,
+      "reactCommit": true,
+      "actualDuration": 10.699999991804361
+    },
+    {
+      "t": 1404977,
+      "reactCommit": true,
+      "actualDuration": 5.399999994784594
+    },
+    {
+      "t": 1405010.3000000007,
+      "reactCommit": true,
+      "actualDuration": 19.399999998509884
+    },
+    {
+      "t": 1405026.3000000007,
+      "reactCommit": true,
+      "actualDuration": 5.300000000745058
+    },
+    {
+      "t": 1405052.6999999993,
+      "reactCommit": true,
+      "actualDuration": 10.599999994039536
+    },
+    {
+      "t": 1405090.3999999985,
+      "reactCommit": true,
+      "actualDuration": 24.400000005960464
+    },
+    {
+      "t": 1405120.5,
+      "reactCommit": true,
+      "actualDuration": 14.400000002235174
+    },
+    {
+      "t": 1405123,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1405162.8000000007,
+      "reactCommit": true,
+      "actualDuration": 24.799999997019768
+    },
+    {
+      "t": 1405173.6999999993,
+      "reactCommit": true,
+      "actualDuration": 0
+    },
+    {
+      "t": 1405204.8000000007,
+      "reactCommit": true,
+      "actualDuration": 17.100000012665987
+    },
+    {
+      "t": 1405224.1000000015,
+      "reactCommit": true,
+      "actualDuration": 0.10000000149011612
+    },
+    {
+      "t": 1406672.1999999993,
+      "reactCommit": true,
+      "actualDuration": 72.79999998956919
+    },
+    {
+      "t": 1406681.8000000007,
+      "reactCommit": true,
+      "actualDuration": 0.19999999925494194
+    }
+  ],
+  "longTasks": [
+    {
+      "t": 1367050,
+      "duration": 309
+    },
+    {
+      "t": 1367359,
+      "duration": 490
+    },
+    {
+      "t": 1367849.8000000007,
+      "duration": 23667
+    },
+    {
+      "t": 1391528.1000000015,
+      "duration": 315
+    },
+    {
+      "t": 1391859.1999999993,
+      "duration": 13160
+    },
+    {
+      "t": 1405060.6999999993,
+      "duration": 63
+    },
+    {
+      "t": 1406594.8000000007,
+      "duration": 88
+    }
+  ],
+  "frames": [
+    {
+      "t": 1367842.6,
+      "gap": 783.3000000000466
+    },
+    {
+      "t": 1391509.2,
+      "gap": 23666.59999999986
+    },
+    {
+      "t": 1391859.2,
+      "gap": 333.39999999990687
+    },
+    {
+      "t": 1405025.8,
+      "gap": 13166.600000000093
+    },
+    {
+      "t": 1405125.7,
+      "gap": 66.5999999998603
+    },
+    {
+      "t": 1405175.8,
+      "gap": 50.10000000009313
+    },
+    {
+      "t": 1406684.1,
+      "gap": 75
+    }
+  ]
+}

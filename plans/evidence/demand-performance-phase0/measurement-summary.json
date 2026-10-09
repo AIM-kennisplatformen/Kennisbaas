@@ -1,0 +1,94 @@
+{
+  "Demand direct": {
+    "n": 3,
+    "longest_task_ms": [
+      2361,
+      1817,
+      2370
+    ],
+    "median_ms": 2361,
+    "max_frame_gaps_ms": [
+      2358.3,
+      1816.6,
+      2375
+    ]
+  },
+  "Music direct": {
+    "n": 3,
+    "longest_task_ms": [
+      51,
+      55,
+      55
+    ],
+    "median_ms": 55,
+    "max_frame_gaps_ms": [
+      0,
+      50.000000000000114,
+      0
+    ]
+  },
+  "A\u2192B": {
+    "n": 3,
+    "longest_task_ms": [
+      8059,
+      8936,
+      7032
+    ],
+    "median_ms": 8059,
+    "max_frame_gaps_ms": [
+      8058.299999999988,
+      8941.700000000004,
+      7033.399999999994
+    ]
+  },
+  "B\u2192A": {
+    "n": 3,
+    "longest_task_ms": [
+      5907,
+      6542,
+      5974
+    ],
+    "median_ms": 5974,
+    "max_frame_gaps_ms": [
+      5900,
+      6537.5,
+      5975
+    ]
+  },
+  "Admin\u2192A": {
+    "n": 2,
+    "longest_task_ms": [
+      13346,
+      14774
+    ],
+    "median_ms": 14060.0,
+    "max_frame_gaps_ms": [
+      13341.599999999999,
+      14774.799999999996
+    ]
+  },
+  "A\u2192Admin": {
+    "n": 2,
+    "longest_task_ms": [
+      13241,
+      13579
+    ],
+    "median_ms": 13410.0,
+    "max_frame_gaps_ms": [
+      13245.699999999983,
+      13616.5
+    ]
+  },
+  "Demand\u2192Demand": {
+    "n": 2,
+    "longest_task_ms": [
+      13668,
+      14162
+    ],
+    "median_ms": 13915.0,
+    "max_frame_gaps_ms": [
+      13724.900000000023,
+      14216.599999999977
+    ]
+  }
+}

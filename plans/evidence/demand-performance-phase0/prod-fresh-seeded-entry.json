@@ -1,0 +1,138 @@
+{
+  "freshProbe": {
+    "probe": {
+      "events": [
+        {
+          "t": 4.3,
+          "slug": "/",
+          "nodes": 0,
+          "edges": 0,
+          "doc": null,
+          "provider": null
+        },
+        {
+          "t": 383.70000000298023,
+          "click": "kb-team-option-__admin__-demand-fresh-probe"
+        },
+        {
+          "t": 495.9,
+          "slug": "/kb/demand-fresh-probe",
+          "nodes": 0,
+          "edges": 0,
+          "doc": null,
+          "provider": null
+        },
+        {
+          "t": 662.5,
+          "slug": "/kb/demand-fresh-probe",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 1,
+          "provider": null,
+          "client": 3944476452,
+          "entities": 0,
+          "startup": "checking",
+          "generation": null
+        },
+        {
+          "t": 1579.2,
+          "slug": "/kb/demand-fresh-probe",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 32840503,
+          "entities": 0,
+          "startup": "connecting",
+          "generation": "gpGvRedKMQwBO2BEH7WRAqF4-MN9jQSN"
+        },
+        {
+          "t": 1695.9,
+          "slug": "/kb/demand-fresh-probe",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 32840503,
+          "entities": 475,
+          "startup": "connecting",
+          "generation": "gpGvRedKMQwBO2BEH7WRAqF4-MN9jQSN"
+        },
+        {
+          "t": 1720.9,
+          "slug": "/kb/demand-fresh-probe",
+          "nodes": 475,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 32840503,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "gpGvRedKMQwBO2BEH7WRAqF4-MN9jQSN",
+          "layout": null,
+          "layoutStart": null
+        },
+        {
+          "t": 3920.9,
+          "slug": "/kb/demand-fresh-probe",
+          "nodes": 475,
+          "edges": 873,
+          "doc": 2,
+          "provider": 3,
+          "client": 32840503,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "gpGvRedKMQwBO2BEH7WRAqF4-MN9jQSN",
+          "layout": "auto-seeded",
+          "layoutStart": 1791471458700
+        }
+      ],
+      "longTasks": [
+        {
+          "t": 1728.800000000745,
+          "duration": 89
+        },
+        {
+          "t": 1818.800000000745,
+          "duration": 2111
+        },
+        {
+          "t": 3932,
+          "duration": 1459
+        },
+        {
+          "t": 5395.900000002235,
+          "duration": 95
+        }
+      ],
+      "frames": [
+        {
+          "t": 3920.9,
+          "gap": 2200
+        },
+        {
+          "t": 5387.5,
+          "gap": 1466.6
+        },
+        {
+          "t": 5487.5,
+          "gap": 100
+        }
+      ]
+    },
+    "metrics": {
+      "teamSlug": "demand-fresh-probe",
+      "loadState": "missing",
+      "startupState": "missing-doc-and-seeded",
+      "isSynced": true,
+      "isSeededWorkspace": true,
+      "isAnimating": false,
+      "nodeCount": 475,
+      "lastLayoutSource": "auto-seeded",
+      "lastLayoutCompletedSource": "auto-seeded",
+      "autoFcoseStartedAt": 1791471458700,
+      "autoFcoseCompletedAt": 1791471461898
+    }
+  },
+  "trace": "prod-fresh-seeded-trace.json.gz"
+}

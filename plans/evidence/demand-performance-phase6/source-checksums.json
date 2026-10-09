@@ -1,0 +1,126 @@
+{
+  "date": "2026-10-09",
+  "note": "Final implementation after retirement and empty-stream corrections; frontend bundle identity is separately recorded.",
+  "files": [
+    {
+      "path": "backend/app/services/graph_service.py",
+      "bytes": 44338,
+      "sha256": "9d50def438699850b88410427b92b139ada812e87ae1d36bd4f7a31841e46d92"
+    },
+    {
+      "path": "backend/app/models/graph_stream.py",
+      "bytes": 726,
+      "sha256": "244576bc860e9925922a61e7fcede8b04bcff715100e26593b064c4272f7e18d"
+    },
+    {
+      "path": "backend/app/services/stream_maintenance.py",
+      "bytes": 1670,
+      "sha256": "39db6685d1fa3992306f514d5d48eda50e83d7a1597a65eb8bf771b1cf2a151b"
+    },
+    {
+      "path": "backend/app/routers/graph_v2.py",
+      "bytes": 11316,
+      "sha256": "f14e43264cd0cadedc7baa5661e0d3027beed3be3447b7755735eb9b3e7f8227"
+    },
+    {
+      "path": "backend/app/models/registry.py",
+      "bytes": 10677,
+      "sha256": "3cd45a7ac4f2e01112ec1c2d12638ecc3de479d2e43f72a6c009a4efcbb6b4e3"
+    },
+    {
+      "path": "backend/app/services/knowledgebase.py",
+      "bytes": 29791,
+      "sha256": "c740e11c63a95f29540cf21cf6a4df2f0cd89c1dc8f382162eb8727272229729"
+    },
+    {
+      "path": "backend/app/routers/auth.py",
+      "bytes": 25730,
+      "sha256": "3d3fcfa7598eee9598c387fa09e171bee93b5e2f824abd9495aa91435974cd1a"
+    },
+    {
+      "path": "hocuspocus-server/src/journal-worker.js",
+      "bytes": 11303,
+      "sha256": "ace59be490d02fc73a5fba7f601fedc9b57c24667941610c8fda0ea9c7b2dfab"
+    },
+    {
+      "path": "hocuspocus-server/src/journal-coordinator.js",
+      "bytes": 10695,
+      "sha256": "bbae17ca3722a69332ca746834acd127db815c1c4012bf4384ef628c2cd05299"
+    },
+    {
+      "path": "hocuspocus-server/src/extensions/typedb-sync.js",
+      "bytes": 27781,
+      "sha256": "f594c7c9f0e04774f1f345229fdd1761c8dd6370abdfde2cacbcdcea4b79f24e"
+    },
+    {
+      "path": "hocuspocus-server/src/runtime.js",
+      "bytes": 16871,
+      "sha256": "b0d28e4ed913344f3f6dde63330af9b1feb0941f887c516f490919272474aba1"
+    },
+    {
+      "path": "hocuspocus-server/src/control-server.js",
+      "bytes": 10338,
+      "sha256": "becbc58eee0fb27c544e20ac429c247eb3160400450a427a1fc09efcdf1579c5"
+    },
+    {
+      "path": "hocuspocus-server/src/acceptance-operation.js",
+      "bytes": 1042,
+      "sha256": "bb79a454fa74318da21b7eb4e3d7fef5eed71a6d8e13335d6900ead1a714ac8d"
+    },
+    {
+      "path": "hocuspocus-server/src/room-registry.js",
+      "bytes": 14584,
+      "sha256": "2abce0323fd93090e22adfa28ed3a8810bf51bbcbe7aa1c310602fc247a420c3"
+    },
+    {
+      "path": "hocuspocus-server/src/backend-client.js",
+      "bytes": 2893,
+      "sha256": "7e80b1c9e4d9e2ecaf4c143cd03d36802eea0756c8f75123c687d48c896fa23e"
+    },
+    {
+      "path": "hocuspocus-server/src/lexical/wiki-serializer.js",
+      "bytes": 11864,
+      "sha256": "fcf50481d1fb6af2af4ce068b7410bbdf05f992d23368b3d9bb4c5ea3f52ef1e"
+    },
+    {
+      "path": "my-react-flow-app/src/hooks/useYjsProvider.js",
+      "bytes": 29983,
+      "sha256": "98fbbbfdeb9fab16f2fbbacaf6e449850541351bdaf32c40fecd05c298e694dd"
+    },
+    {
+      "path": "my-react-flow-app/src/collaboration/collaborationSession.js",
+      "bytes": 7451,
+      "sha256": "2920ba1fc6318512acf43aa965192ac8452fee9a0b8868ddf7c9264518487e60"
+    },
+    {
+      "path": "my-react-flow-app/src/components/CollaborationStatus.jsx",
+      "bytes": 5373,
+      "sha256": "59e51b1e0118a25e2c0615e49549c73a4c6d3fda9e95efb33a24d7fad7dd99a2"
+    },
+    {
+      "path": "my-react-flow-app/src/components/MarkdownEditor.jsx",
+      "bytes": 28223,
+      "sha256": "1337c63e124908c95ca82eb17e94675ebdb95769d085e83336df1acdf0ab41d8"
+    },
+    {
+      "path": "my-react-flow-app/src/App.jsx",
+      "bytes": 142544,
+      "sha256": "42c2052b6cc4bf28c4e726ad7a80a831bc7d92da4816afb2b8c111f36200eb97"
+    },
+    {
+      "path": "docker-compose.yml",
+      "bytes": 7510,
+      "sha256": "6dd993f9a4dc03a06111fa9fcee0ea675edc0c82b7264afcd84fe7f4e711de65"
+    },
+    {
+      "path": "hocuspocus-server/package.json",
+      "bytes": 738,
+      "sha256": "f9d42c49e8584bf7e27fcdd856e3444df80df2426d3c69b99e35c6ca8c5340dd"
+    },
+    {
+      "path": "hocuspocus-server/package-lock.json",
+      "bytes": 19099,
+      "sha256": "d4c33f2a6ba7615b00865b8ea91e0c2600f78e6ad454deea7c98fe81557316fb"
+    }
+  ]
+}

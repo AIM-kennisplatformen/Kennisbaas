@@ -1,0 +1,139 @@
+{
+  "date": "2026-10-09",
+  "hash_algorithm": "SHA256",
+  "paths_relative_to": ".",
+  "self_excluded": "manifest.json",
+  "builds": {
+    "baseline": {
+      "image": "sha256:d855a3a9b31b3908cb85f97364156628e577fdbb934faa6f53a72f21b1f25da2",
+      "bundle": "index-D0vVAgm3.js",
+      "sha256": "5dbff1a8c3c92b73ba9f845f70ee925be43e7157c66416143b7f7f89cb568090",
+      "archive": "../demand-performance-phase2/production-dist.tar.gz"
+    },
+    "shipping": {
+      "image": "sha256:ef7425b7c608b1d1dd979fe9b6bc1f559b68c7894050c29658a0bc8058e372cb",
+      "bundle": "index-Dnox_0QE.js",
+      "sha256": "3d470748b67cbff46025b9510e02efa6caadfa8c4b39fd05cbece3c5a44bfa7b"
+    }
+  },
+  "files": [
+    {
+      "path": "measurements.json",
+      "bytes": 495003,
+      "sha256": "92891ca07224373cb51d0c5577fffe94ab6f9a7575a024598996f3c33ee16975"
+    },
+    {
+      "path": "viewport-trial.json",
+      "bytes": 17188,
+      "sha256": "12605ff0dd099de217120ab23e82ac5de6ea9836e8e3d32d53971cb773d49a97"
+    },
+    {
+      "path": "cpu-attribution.json",
+      "bytes": 113449,
+      "sha256": "d8d1be23d5b89f2bbca3ce216e9d724eeb6384896ed83db2af5ab2db9f6dfcb6"
+    },
+    {
+      "path": "historical-replays.json.gz",
+      "bytes": 35837,
+      "sha256": "f1f91287cd186458c6233aa15efe2f2a5cd2d309821f638b2cffd23117be23cb"
+    },
+    {
+      "path": "baseline-selected-drag.trace.json.gz",
+      "bytes": 264683,
+      "sha256": "9d8f061d115db2cefcaf0e7a8ec76e6a00217c4a14bb7d9ec4a10b3f65cca5de"
+    },
+    {
+      "path": "baseline-remote.trace.json.gz",
+      "bytes": 154876,
+      "sha256": "f46757ebc598f1cd414342341376309680f805e53e7ac116de32e90e3add85bc"
+    },
+    {
+      "path": "shipping-selected-drag.trace.json.gz",
+      "bytes": 180850,
+      "sha256": "35742fcdc0dab4198adf7de8997e890f88fbda39bade7a35896426a27e263f73"
+    },
+    {
+      "path": "shipping-remote.trace.json.gz",
+      "bytes": 115343,
+      "sha256": "acbc93556d3116e26547da8082a3192c71140754fabed71045408a8cc8e3a0d2"
+    },
+    {
+      "path": "historical-baseline-transition.trace.json.gz",
+      "bytes": 2051582,
+      "sha256": "41fe6a0f226aa82a2b3c072e9dbe489781c6ea10243dc72438d0242112246e9a"
+    },
+    {
+      "path": "historical-selection-transition.trace.json.gz",
+      "bytes": 2180558,
+      "sha256": "d903af1aa4a5b44722717dfa011b6c96ed56977a18c1961466b704a37117ad7e"
+    },
+    {
+      "path": "historical-weak-cache-transition.trace.json.gz",
+      "bytes": 2484943,
+      "sha256": "da225b3cf47f0ea16f72458885a4880d4149e4080090e37d0d998ab8e25e0d0d"
+    },
+    {
+      "path": "historical-initialization-allocations.json.gz",
+      "bytes": 79476,
+      "sha256": "fa3c2bd5b3a3ddb854bc64c7c099ad9ae42a97d094bd6bf8176f202e2cd9b9c5"
+    },
+    {
+      "path": "browser-probes.json.gz",
+      "bytes": 8096,
+      "sha256": "e076104a6965b2e977041f337c6d93cf77a27d547800562994b04219eba2ab3c"
+    },
+    {
+      "path": "baseline-demand-wiki.webp",
+      "bytes": 141312,
+      "sha256": "25e210ba309bcd49e065fa4ecaa7dd700a2516964468b20c8a41408cd40f9cd7"
+    },
+    {
+      "path": "shipping-demand-wiki.webp",
+      "bytes": 142450,
+      "sha256": "58dc4fedf41a742c0a214167c15aa073feae2a5ebeeda8c84b407f84e1da03e1"
+    },
+    {
+      "path": "shipping-fresh-layout.webp",
+      "bytes": 162950,
+      "sha256": "7cf3efed6c9aea1a22d13ac7b99cf83e5f21f451fe3ef7ad0865191c14f4e6f2"
+    },
+    {
+      "path": "trial-culling-demand.webp",
+      "bytes": 165216,
+      "sha256": "4485e05a7f358bb1ea93f2c18597de3f1a1bca587acd04426c90bf8680e93219"
+    },
+    {
+      "path": "trial-subtitle-remount.webp",
+      "bytes": 94836,
+      "sha256": "c6366cf85cb09c613f4174af1ac50023c0b62942ccb83d7e1dda3492b8c9470d"
+    },
+    {
+      "path": "production-dist.tar.gz",
+      "bytes": 17568229,
+      "sha256": "7ba7382ecaff89ce45ea51367958fbf72bbe4083ced0a83177e5cd6822778d91"
+    },
+    {
+      "path": "intermediate-projection-dist.tar.gz",
+      "bytes": 17566476,
+      "sha256": "8a79c0edf941c6b3b7ddec2f056f33e2c837c266e90806da4e6c1cf3340a98c7"
+    },
+    {
+      "path": "intermediate-context-dist.tar.gz",
+      "bytes": 17567521,
+      "sha256": "89ca326d9d08ae331c4055e569f84e6150179a532d99ad9fbb063f31c6f377dc"
+    },
+    {
+      "path": "intermediate-selection-dist.tar.gz",
+      "bytes": 17567452,
+      "sha256": "15081f6cafac0313040c1c764f08e642962d2d35194026948dd84e7ac17e0b84"
+    },
+    {
+      "path": "verification.json",
+      "bytes": 3218,
+      "sha256": "4a99fe8fdc2d8e2df064f6b77297658a6671256f47cc1353dd41bcc4e7d28aef"
+    }
+  ],
+  "fixture_integrity": "Alloriginaleditablefields/positions/wikis restoredexactly; automaticupdated_at changedonlynamedtouchedrecords; unrelatedaudits unchanged. FreshKBnewdisposable475/873layoutaccepted/applied.",
+  "privacy": "No JWTs/passwords,rawwiki markdown,backendgraph-sized data snapshots,orrequestbodies retained. ActualUIcaptures contain authorizedlocalfixture text; profilingcontainslocalcodeURLs and diagnostic snippets.",
+  "check_owner": "Parentranfocusedcontracts; worker ranonlyassignedbrowser/protocolreplays, no builds/suites/lint/tests/formatters."
+}

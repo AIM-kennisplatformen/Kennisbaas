@@ -1,0 +1,5188 @@
+{
+  "date": "2026-10-09",
+  "scope": "Phase2 local current-code development vs production matched browser journey smoke; no production rollout or whole-transition target acceptance.",
+  "build": {
+    "production_image": "sha256:d855a3a9b31b3908cb85f97364156628e577fdbb934faa6f53a72f21b1f25da2",
+    "production_bundle": "index-D0vVAgm3.js",
+    "production_bundle_sha256": "5dbff1a8c3c92b73ba9f845f70ee925be43e7157c66416143b7f7f89cb568090",
+    "build_archive": "production-dist.tar.gz",
+    "development": "Current source served by Vite development target; production built from same current source."
+  },
+  "environment": {
+    "development": "http://localhost:5175",
+    "production": "http://localhost:5174",
+    "backend": "http://localhost:8001",
+    "websocket": "ws://localhost:1236",
+    "status": "http://localhost:1237",
+    "original_disposable_stack": "demand-phase0 localhost5173/8000/1234/1235 left running and unchanged",
+    "isolation": "Parent created separate API listener and current-code Hocuspocus listener with a new journal volume on original disposable TypeDB network. BOTH measured frontends use SAME new API process, Hocuspocus process and databases.",
+    "app_mode": "demo",
+    "device": "Same host and managed Chromium150 browser, headless; no CPU/network throttling",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1.25
+    },
+    "fixture": "Existing full Demand Research/Sandbox preserved. Existing Jazz Archive was empty and was not seeded. New Phase2 Music Replay was created using real registry API, assigned Music Curators, then authentically seeded/layout completed and durably accepted/applied before any music timing."
+  },
+  "method": {
+    "total_readiness": "UI journeys: performance.now immediately before trusted login/destination click; chooser wait/auto-selection latency included in normal login, and separated as a segment. Switcher opening/fetch excluded from switch timings. Direct entries: navigation performance.timeOrigin (0) through full direct route load/refresh. Completion includes two following animation frames and small browser-automation evaluation overhead.",
+    "completion": "Exact token KB/team and authenticated/synced destination provider room; expected mounted and React Flow node/edge counts; every dimension positive, all8 handles measured, current composite subtitle signature; no transition modal; two following rAFs. Room/document equality checks on UI switches.",
+    "longest_task": "PerformanceObserver longtask durations during measurement boundary. 0 means no task>=50ms observed, NOT a zero-cost main thread. Neither task length nor total readiness is INP.",
+    "fixture_integrity": "Backend sorted concept/arrow snapshots hashed before and after. Separate exact position/is_unplaced and wiki markdown checksums; no markdown stored. Each measured Demand switch independently checked live provider document positions against complete backend fixture and ownership of every wiki root.",
+    "task_and_dom_probe": "Browser-only longtask and sanitized fetch observer; MutationObserver compact mounted-node timeline for login/UI switches. Direct-navigation probes retain final readiness counts but not a modal/node timeline. This observer instrumentation adds overhead.",
+    "repetitions": "3 per direction/direct journey/build; normal email/password login+chooser1 per build. No clock threshold assertions or whole suites."
+  },
+  "fixture_integrity": {
+    "before": {
+      "demand-research": {
+        "concepts": 475,
+        "arrows": 873,
+        "nonempty_wikis": 475,
+        "stored_positions": 475,
+        "unplaced": 0,
+        "positions_sha256": "706efb906b78b180a8157a152ef92a3ece2962c69bc12fed8cae71dc67a34855",
+        "wiki_sha256": "2f91c9502ad123fb53bec389faf73a745159b7783431df896803d42b03a87a23",
+        "graph_sha256": "9a676918db7a02211b27efc628be873dc5a745f49a946a264ce2f3c026f16a97"
+      },
+      "demand-sandbox": {
+        "concepts": 475,
+        "arrows": 873,
+        "nonempty_wikis": 475,
+        "stored_positions": 475,
+        "unplaced": 0,
+        "positions_sha256": "706efb906b78b180a8157a152ef92a3ece2962c69bc12fed8cae71dc67a34855",
+        "wiki_sha256": "2f91c9502ad123fb53bec389faf73a745159b7783431df896803d42b03a87a23",
+        "graph_sha256": "c6936cd6f0ed360e79856af529f0c9207325df7c44301b3829800ff904361edf"
+      },
+      "jazz-archive": {
+        "concepts": 0,
+        "arrows": 0,
+        "nonempty_wikis": 0,
+        "stored_positions": 0,
+        "unplaced": 0,
+        "positions_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "wiki_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "graph_sha256": "0bb9b8c1c64d88ce0307f18e49161abcd7876d8c2d0891919e8a6683ddd3f264"
+      },
+      "phase2-music-replay": {
+        "concepts": 34,
+        "arrows": 53,
+        "nonempty_wikis": 34,
+        "stored_positions": 34,
+        "unplaced": 0,
+        "positions_sha256": "229f869553c1ce6ea968032f09004dae2dcce6bbc7af0372a100a78128003526",
+        "wiki_sha256": "abc527d791c6fcc1d196a6d2e34da387d107413448e563b6aae6031486f5a2f3",
+        "graph_sha256": "d03671887e72bc40f43c1df0ea599006249093950cae08ccccb76f142c908c56"
+      }
+    },
+    "after": {
+      "demand-research": {
+        "concepts": 475,
+        "arrows": 873,
+        "nonempty_wikis": 475,
+        "stored_positions": 475,
+        "unplaced": 0,
+        "positions_sha256": "706efb906b78b180a8157a152ef92a3ece2962c69bc12fed8cae71dc67a34855",
+        "wiki_sha256": "2f91c9502ad123fb53bec389faf73a745159b7783431df896803d42b03a87a23",
+        "graph_sha256": "9a676918db7a02211b27efc628be873dc5a745f49a946a264ce2f3c026f16a97"
+      },
+      "demand-sandbox": {
+        "concepts": 475,
+        "arrows": 873,
+        "nonempty_wikis": 475,
+        "stored_positions": 475,
+        "unplaced": 0,
+        "positions_sha256": "706efb906b78b180a8157a152ef92a3ece2962c69bc12fed8cae71dc67a34855",
+        "wiki_sha256": "2f91c9502ad123fb53bec389faf73a745159b7783431df896803d42b03a87a23",
+        "graph_sha256": "c6936cd6f0ed360e79856af529f0c9207325df7c44301b3829800ff904361edf"
+      },
+      "jazz-archive": {
+        "concepts": 0,
+        "arrows": 0,
+        "nonempty_wikis": 0,
+        "stored_positions": 0,
+        "unplaced": 0,
+        "positions_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "wiki_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "graph_sha256": "0bb9b8c1c64d88ce0307f18e49161abcd7876d8c2d0891919e8a6683ddd3f264"
+      },
+      "phase2-music-replay": {
+        "concepts": 34,
+        "arrows": 53,
+        "nonempty_wikis": 34,
+        "stored_positions": 34,
+        "unplaced": 0,
+        "positions_sha256": "229f869553c1ce6ea968032f09004dae2dcce6bbc7af0372a100a78128003526",
+        "wiki_sha256": "abc527d791c6fcc1d196a6d2e34da387d107413448e563b6aae6031486f5a2f3",
+        "graph_sha256": "d03671887e72bc40f43c1df0ea599006249093950cae08ccccb76f142c908c56"
+      }
+    },
+    "unchanged": {
+      "demand-research": true,
+      "demand-sandbox": true,
+      "jazz-archive": true,
+      "phase2-music-replay": true
+    },
+    "final_document": {
+      "development": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "58cfc8b9-b6d1-46b4-82aa-ae3c0de3c293"
+      },
+      "production": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "151f9b3b-53e0-4869-bdac-6b7def9804d7"
+      }
+    }
+  },
+  "connectivity_smoke": {
+    "development": {
+      "url": "http://localhost:5175/kb/demand-research",
+      "title": "Demand Research | DEMO Kennisbaas",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "websocket_url": "ws://localhost:1236",
+      "websocket_status": "connected",
+      "authenticated": true,
+      "synced": true,
+      "startup_status_responses": [
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        }
+      ],
+      "api_origins": [
+        "http://localhost:8001",
+        "http://localhost:1237"
+      ],
+      "durability": {
+        "startupState": "ready",
+        "loadState": "loaded",
+        "errorKind": null,
+        "acceptedSequence": 0,
+        "appliedSequence": 0,
+        "persistence": "accepted",
+        "room_generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      }
+    },
+    "production": {
+      "url": "http://localhost:5174/kb/demand-research",
+      "title": "Demand Research | DEMO Kennisbaas",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "websocket_url": "ws://localhost:1236",
+      "websocket_status": "connected",
+      "authenticated": true,
+      "synced": true,
+      "startup_status_responses": [
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "status": 200
+        }
+      ],
+      "api_origins": [
+        "http://localhost:8001",
+        "http://localhost:1237"
+      ],
+      "durability": {
+        "startupState": "ready",
+        "loadState": "loaded",
+        "errorKind": null,
+        "acceptedSequence": 0,
+        "appliedSequence": 0,
+        "persistence": "accepted",
+        "room_generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      }
+    }
+  },
+  "distributions": [
+    {
+      "build": "development",
+      "journey": "Normal admin login + chooser existing Demand entry",
+      "runs": 1,
+      "total_ready_ms": {
+        "median": 3991.5999999940395,
+        "min": 3991.5999999940395,
+        "max": 3991.5999999940395
+      },
+      "longest_task_ms": {
+        "median": 620,
+        "min": 620,
+        "max": 620
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Authenticated direct music entry + refresh",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1292.5,
+        "min": 1256.9000000059605,
+        "max": 1351.2000000029802
+      },
+      "longest_task_ms": {
+        "median": 119,
+        "min": 107,
+        "max": 124
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Authenticated direct Demand entry + refresh",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 2271.0999999940395,
+        "min": 2144.9000000059605,
+        "max": 2324.5999999940395
+      },
+      "longest_task_ms": {
+        "median": 605,
+        "min": 548,
+        "max": 606
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Admin-wide → Data Governance",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1695.4000000059605,
+        "min": 1507.7999999970198,
+        "max": 1776.5
+      },
+      "longest_task_ms": {
+        "median": 288,
+        "min": 286,
+        "max": 319
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Data Governance → AI Engineering",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1523.300000011921,
+        "min": 1489.0999999940395,
+        "max": 1535.7000000029802
+      },
+      "longest_task_ms": {
+        "median": 201,
+        "min": 185,
+        "max": 219
+      }
+    },
+    {
+      "build": "development",
+      "journey": "AI Engineering → Data Governance",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1728,
+        "min": 1700.0999999940395,
+        "max": 1778.9000000059605
+      },
+      "longest_task_ms": {
+        "median": 294,
+        "min": 283,
+        "max": 312
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Data Governance → admin-wide",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1961.4000000059605,
+        "min": 1939.6000000089407,
+        "max": 1970.3999999910593
+      },
+      "longest_task_ms": {
+        "median": 599,
+        "min": 582,
+        "max": 609
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Demand Research → Demand Sandbox admin-wide",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 2363.3999999910593,
+        "min": 2252,
+        "max": 3241
+      },
+      "longest_task_ms": {
+        "median": 600,
+        "min": 593,
+        "max": 646
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Demand Sandbox → Demand Research admin-wide",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 2268.7999999970198,
+        "min": 2176.5999999940395,
+        "max": 2501.5
+      },
+      "longest_task_ms": {
+        "median": 592,
+        "min": 587,
+        "max": 777
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Normal admin login + chooser existing Demand entry",
+      "runs": 1,
+      "total_ready_ms": {
+        "median": 2113.5,
+        "min": 2113.5,
+        "max": 2113.5
+      },
+      "longest_task_ms": {
+        "median": 325,
+        "min": 325,
+        "max": 325
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Authenticated direct music entry + refresh",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1058.2000000029802,
+        "min": 1021.0999999940395,
+        "max": 1061.4000000059605
+      },
+      "longest_task_ms": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Authenticated direct Demand entry + refresh",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1350.0999999940395,
+        "min": 1327,
+        "max": 1424.2000000029802
+      },
+      "longest_task_ms": {
+        "median": 245,
+        "min": 245,
+        "max": 246
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Admin-wide → Data Governance",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1147.5,
+        "min": 1126.199999988079,
+        "max": 1203.6000000089407
+      },
+      "longest_task_ms": {
+        "median": 131,
+        "min": 124,
+        "max": 149
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Data Governance → AI Engineering",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1170.2000000029802,
+        "min": 1124.1000000089407,
+        "max": 1181
+      },
+      "longest_task_ms": {
+        "median": 93,
+        "min": 93,
+        "max": 95
+      }
+    },
+    {
+      "build": "production",
+      "journey": "AI Engineering → Data Governance",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1185.7999999970198,
+        "min": 1155.0999999940395,
+        "max": 1188.5999999940395
+      },
+      "longest_task_ms": {
+        "median": 125,
+        "min": 123,
+        "max": 130
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Data Governance → admin-wide",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1184.7999999970198,
+        "min": 1173.4000000059605,
+        "max": 1185.9000000059605
+      },
+      "longest_task_ms": {
+        "median": 246,
+        "min": 241,
+        "max": 261
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Demand Research → Demand Sandbox admin-wide",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1381.3999999910593,
+        "min": 1332.199999988079,
+        "max": 1465.5
+      },
+      "longest_task_ms": {
+        "median": 281,
+        "min": 256,
+        "max": 320
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Demand Sandbox → Demand Research admin-wide",
+      "runs": 3,
+      "total_ready_ms": {
+        "median": 1368.300000011921,
+        "min": 1315.9000000059605,
+        "max": 1394.699999988079
+      },
+      "longest_task_ms": {
+        "median": 268,
+        "min": 245,
+        "max": 284
+      }
+    }
+  ],
+  "runs": [
+    {
+      "build": "development",
+      "journey": "Normal admin login + chooser existing Demand entry",
+      "repeat": 1,
+      "total_ready_ms": 3991.5999999940395,
+      "longest_task_ms": 620,
+      "long_tasks": [
+        {
+          "start_ms": 2523.5,
+          "duration_ms": 65
+        },
+        {
+          "start_ms": 2594.0999999940395,
+          "duration_ms": 453
+        },
+        {
+          "start_ms": 3048,
+          "duration_ms": 620
+        },
+        {
+          "start_ms": 3669.2999999970198,
+          "duration_ms": 69
+        },
+        {
+          "start_ms": 3738.5,
+          "duration_ms": 227
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/login",
+          "start_ms": 18.69999998807907,
+          "headers_ms": 272.69999998807907,
+          "status": 200
+        },
+        {
+          "path": "/schema/catalog",
+          "start_ms": 275.19999998807907,
+          "headers_ms": 277.19999998807907,
+          "status": 200
+        },
+        {
+          "path": "/auth/me",
+          "start_ms": 276,
+          "headers_ms": 381,
+          "status": 200
+        },
+        {
+          "path": "/registry/knowledgebases/my-access",
+          "start_ms": 276.19999998807907,
+          "headers_ms": 502.69999998807907,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 545.7999999970198,
+          "headers_ms": 734.2999999970198,
+          "status": 200
+        },
+        {
+          "path": "/registry/knowledgebases/my-access",
+          "start_ms": 276.3999999910593,
+          "headers_ms": 829.1999999880791,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 761.8999999910593,
+          "headers_ms": 880.5999999940395,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 881.6999999880791,
+          "headers_ms": 1212,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 888.2999999970198,
+          "headers_ms": 1613.699999988079,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 889,
+          "headers_ms": 2360,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 533.8999999910593,
+      "first_nodes_at_ms": 3047.8999999910593,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 133.79999999701977,
+          "nodes": 0
+        },
+        {
+          "at": 3047.8999999910593,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "login_to_chooser_ms": 509.70000000298023,
+      "chooser_click_to_ready_ms": 3481.8999999910593,
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "0ce031e3-286f-45db-9704-17f57a57fd44",
+        "client_id": 3067679115,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Normal admin login + chooser existing Demand entry",
+      "repeat": 1,
+      "total_ready_ms": 2113.5,
+      "longest_task_ms": 325,
+      "long_tasks": [
+        {
+          "start_ms": 1485,
+          "duration_ms": 106
+        },
+        {
+          "start_ms": 1591.7000000029802,
+          "duration_ms": 325
+        },
+        {
+          "start_ms": 1918.3999999910593,
+          "duration_ms": 177
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/login",
+          "start_ms": 16.700000002980232,
+          "headers_ms": 288,
+          "status": 200
+        },
+        {
+          "path": "/schema/catalog",
+          "start_ms": 290,
+          "headers_ms": 292,
+          "status": 200
+        },
+        {
+          "path": "/auth/me",
+          "start_ms": 290.59999999403954,
+          "headers_ms": 399.20000000298023,
+          "status": 200
+        },
+        {
+          "path": "/registry/knowledgebases/my-access",
+          "start_ms": 290.79999999701977,
+          "headers_ms": 520.3999999910593,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 563.0999999940395,
+          "headers_ms": 662.2999999970198,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 696.2999999970198,
+          "headers_ms": 801.5,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 804.8999999910593,
+          "headers_ms": 1009.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 802.2999999970198,
+          "headers_ms": 1249.0999999940395,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 806.2000000029802,
+          "headers_ms": 1484.2000000029802,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 543.2000000029802,
+      "first_nodes_at_ms": 1591.7000000029802,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 288.8999999910593,
+          "nodes": 0
+        },
+        {
+          "at": 1591.7000000029802,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "login_to_chooser_ms": 524.5999999940395,
+      "chooser_click_to_ready_ms": 1588.9000000059605,
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "1a8026f0-96b1-47ee-af53-22cff5f0897e",
+        "client_id": 19167944,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Authenticated direct music entry + refresh",
+      "repeat": 1,
+      "total_ready_ms": 1351.2000000029802,
+      "longest_task_ms": 119,
+      "long_tasks": [
+        {
+          "start_ms": 1065.7999999970198,
+          "duration_ms": 101
+        },
+        {
+          "start_ms": 1167.5999999940395,
+          "duration_ms": 119
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/me",
+          "start_ms": 101.3999999910593,
+          "headers_ms": 248.70000000298023,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 120.8999999910593,
+          "headers_ms": 312.8999999910593,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-phase2-music-replay",
+          "start_ms": 320.79999999701977,
+          "headers_ms": 678.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/phase2-music-replay/concept-types",
+          "start_ms": 314.09999999403954,
+          "headers_ms": 845.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/phase2-music-replay/concept-types",
+          "start_ms": 319.70000000298023,
+          "headers_ms": 1064.5,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "phase2-music-replay",
+        "team_id": "",
+        "room": "kb-phase2-music-replay",
+        "authenticated": true,
+        "synced": true,
+        "startup": "missing-doc-and-seeded",
+        "document_guid": "a4aa9371-c316-4aae-94db-fa5a64fd37d8",
+        "client_id": 1333025730,
+        "nodes": 34,
+        "edges": 53,
+        "mounted_nodes": 34,
+        "mounted_edges": 53,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 34,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 2,
+        "applied_sequence": 2,
+        "ready": true,
+        "generation_sha256": "3a673133f82506521c76197ab2df1224705dcf7ad74dae87d3e8fbe18ed620c8"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Authenticated direct music entry + refresh",
+      "repeat": 2,
+      "total_ready_ms": 1292.5,
+      "longest_task_ms": 124,
+      "long_tasks": [
+        {
+          "start_ms": 996.2999999970198,
+          "duration_ms": 101
+        },
+        {
+          "start_ms": 1097.8999999910593,
+          "duration_ms": 124
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/me",
+          "start_ms": 81.3999999910593,
+          "headers_ms": 188.79999999701977,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 100.3999999910593,
+          "headers_ms": 247.69999998807907,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-phase2-music-replay",
+          "start_ms": 254.5,
+          "headers_ms": 566.8999999910593,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/phase2-music-replay/concept-types",
+          "start_ms": 248.59999999403954,
+          "headers_ms": 784.1999999880791,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/phase2-music-replay/concept-types",
+          "start_ms": 253.29999999701977,
+          "headers_ms": 994.8999999910593,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "phase2-music-replay",
+        "team_id": "",
+        "room": "kb-phase2-music-replay",
+        "authenticated": true,
+        "synced": true,
+        "startup": "missing-doc-and-seeded",
+        "document_guid": "e654664c-f190-4813-be2b-aa4a7ccb534f",
+        "client_id": 2120417598,
+        "nodes": 34,
+        "edges": 53,
+        "mounted_nodes": 34,
+        "mounted_edges": 53,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 34,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 2,
+        "applied_sequence": 2,
+        "ready": true,
+        "generation_sha256": "3a673133f82506521c76197ab2df1224705dcf7ad74dae87d3e8fbe18ed620c8"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Authenticated direct music entry + refresh",
+      "repeat": 3,
+      "total_ready_ms": 1256.9000000059605,
+      "longest_task_ms": 107,
+      "long_tasks": [
+        {
+          "start_ms": 959.9000000059605,
+          "duration_ms": 107
+        },
+        {
+          "start_ms": 1067,
+          "duration_ms": 99
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/me",
+          "start_ms": 62.70000000298023,
+          "headers_ms": 118,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 87,
+          "headers_ms": 217.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/phase2-music-replay/concept-types",
+          "start_ms": 218.29999999701977,
+          "headers_ms": 654.4000000059605,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-phase2-music-replay",
+          "start_ms": 224.29999999701977,
+          "headers_ms": 654.7999999970198,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/phase2-music-replay/concept-types",
+          "start_ms": 223.1000000089407,
+          "headers_ms": 956.9000000059605,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "phase2-music-replay",
+        "team_id": "",
+        "room": "kb-phase2-music-replay",
+        "authenticated": true,
+        "synced": true,
+        "startup": "missing-doc-and-seeded",
+        "document_guid": "1f7d13f4-366f-43e6-8b40-298356df1eaf",
+        "client_id": 3090764828,
+        "nodes": 34,
+        "edges": 53,
+        "mounted_nodes": 34,
+        "mounted_edges": 53,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 34,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 2,
+        "applied_sequence": 2,
+        "ready": true,
+        "generation_sha256": "3a673133f82506521c76197ab2df1224705dcf7ad74dae87d3e8fbe18ed620c8"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Authenticated direct Demand entry + refresh",
+      "repeat": 1,
+      "total_ready_ms": 2271.0999999940395,
+      "longest_task_ms": 606,
+      "long_tasks": [
+        {
+          "start_ms": 1003,
+          "duration_ms": 367
+        },
+        {
+          "start_ms": 1370.0999999940395,
+          "duration_ms": 606
+        },
+        {
+          "start_ms": 1981.2999999970198,
+          "duration_ms": 257
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/me",
+          "start_ms": 83.5,
+          "headers_ms": 194.79999999701977,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 104.09999999403954,
+          "headers_ms": 244.70000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 250.90000000596046,
+          "headers_ms": 545.9000000059605,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 245.70000000298023,
+          "headers_ms": 784.2999999970198,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 250,
+          "headers_ms": 999.2000000029802,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "9eafee76-0d62-4d3c-a2bb-5e58b3f546e7",
+        "client_id": 3164219926,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Authenticated direct Demand entry + refresh",
+      "repeat": 2,
+      "total_ready_ms": 2144.9000000059605,
+      "longest_task_ms": 548,
+      "long_tasks": [
+        {
+          "start_ms": 993.7000000029802,
+          "duration_ms": 362
+        },
+        {
+          "start_ms": 1356.0999999940395,
+          "duration_ms": 548
+        },
+        {
+          "start_ms": 1913.7999999970198,
+          "duration_ms": 204
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/me",
+          "start_ms": 87.40000000596046,
+          "headers_ms": 189.09999999403954,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 103,
+          "headers_ms": 247.90000000596046,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 254.40000000596046,
+          "headers_ms": 550.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 248.90000000596046,
+          "headers_ms": 768.5999999940395,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 253.40000000596046,
+          "headers_ms": 992.2999999970198,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "1762278b-e0b3-4d07-99bb-2f679636b926",
+        "client_id": 1131187386,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Authenticated direct Demand entry + refresh",
+      "repeat": 3,
+      "total_ready_ms": 2324.5999999940395,
+      "longest_task_ms": 605,
+      "long_tasks": [
+        {
+          "start_ms": 983.2999999970198,
+          "duration_ms": 353
+        },
+        {
+          "start_ms": 1336.2999999970198,
+          "duration_ms": 605
+        },
+        {
+          "start_ms": 1946,
+          "duration_ms": 350
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/me",
+          "start_ms": 70.20000000298023,
+          "headers_ms": 240,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 90.29999999701977,
+          "headers_ms": 240,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 246.29999999701977,
+          "headers_ms": 532.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 241.09999999403954,
+          "headers_ms": 759.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 245.40000000596046,
+          "headers_ms": 981.9000000059605,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Authenticated direct music entry + refresh",
+      "repeat": 1,
+      "total_ready_ms": 1058.2000000029802,
+      "longest_task_ms": 0,
+      "long_tasks": [],
+      "requests": [
+        {
+          "path": "/auth/me",
+          "start_ms": 24.599999994039536,
+          "headers_ms": 95.79999999701977,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 44.79999999701977,
+          "headers_ms": 196.59999999403954,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-phase2-music-replay",
+          "start_ms": 198.09999999403954,
+          "headers_ms": 398.3999999910593,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/phase2-music-replay/concept-types",
+          "start_ms": 197.09999999403954,
+          "headers_ms": 593.7999999970198,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/phase2-music-replay/concept-types",
+          "start_ms": 198.8999999910593,
+          "headers_ms": 797.2000000029802,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "phase2-music-replay",
+        "team_id": "",
+        "room": "kb-phase2-music-replay",
+        "authenticated": true,
+        "synced": true,
+        "startup": "missing-doc-and-seeded",
+        "document_guid": "01982082-635e-4670-83c8-4607ba2671af",
+        "client_id": 3040141324,
+        "nodes": 34,
+        "edges": 53,
+        "mounted_nodes": 34,
+        "mounted_edges": 53,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 34,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 2,
+        "applied_sequence": 2,
+        "ready": true,
+        "generation_sha256": "3a673133f82506521c76197ab2df1224705dcf7ad74dae87d3e8fbe18ed620c8"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Authenticated direct music entry + refresh",
+      "repeat": 2,
+      "total_ready_ms": 1061.4000000059605,
+      "longest_task_ms": 0,
+      "long_tasks": [],
+      "requests": [
+        {
+          "path": "/auth/me",
+          "start_ms": 22.80000001192093,
+          "headers_ms": 130.80000001192093,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 43.900000005960464,
+          "headers_ms": 178.30000001192093,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-phase2-music-replay",
+          "start_ms": 179.80000001192093,
+          "headers_ms": 417.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/phase2-music-replay/concept-types",
+          "start_ms": 178.70000000298023,
+          "headers_ms": 575.4000000059605,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/phase2-music-replay/concept-types",
+          "start_ms": 180.70000000298023,
+          "headers_ms": 786.1000000089407,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "phase2-music-replay",
+        "team_id": "",
+        "room": "kb-phase2-music-replay",
+        "authenticated": true,
+        "synced": true,
+        "startup": "missing-doc-and-seeded",
+        "document_guid": "59778ce9-5e21-4fd2-b20e-f76d17bb5a8e",
+        "client_id": 1661511349,
+        "nodes": 34,
+        "edges": 53,
+        "mounted_nodes": 34,
+        "mounted_edges": 53,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 34,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 2,
+        "applied_sequence": 2,
+        "ready": true,
+        "generation_sha256": "3a673133f82506521c76197ab2df1224705dcf7ad74dae87d3e8fbe18ed620c8"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Authenticated direct music entry + refresh",
+      "repeat": 3,
+      "total_ready_ms": 1021.0999999940395,
+      "longest_task_ms": 0,
+      "long_tasks": [],
+      "requests": [
+        {
+          "path": "/auth/me",
+          "start_ms": 18.200000002980232,
+          "headers_ms": 124.79999999701977,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 36.79999999701977,
+          "headers_ms": 175.90000000596046,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-phase2-music-replay",
+          "start_ms": 177.29999999701977,
+          "headers_ms": 369.20000000298023,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/phase2-music-replay/concept-types",
+          "start_ms": 176.29999999701977,
+          "headers_ms": 568.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/phase2-music-replay/concept-types",
+          "start_ms": 178.09999999403954,
+          "headers_ms": 768.2999999970198,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "phase2-music-replay",
+        "team_id": "",
+        "room": "kb-phase2-music-replay",
+        "authenticated": true,
+        "synced": true,
+        "startup": "missing-doc-and-seeded",
+        "document_guid": "d21cab06-e6bb-4995-9b60-e47280b7191a",
+        "client_id": 3977981353,
+        "nodes": 34,
+        "edges": 53,
+        "mounted_nodes": 34,
+        "mounted_edges": 53,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 34,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 2,
+        "applied_sequence": 2,
+        "ready": true,
+        "generation_sha256": "3a673133f82506521c76197ab2df1224705dcf7ad74dae87d3e8fbe18ed620c8"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Authenticated direct Demand entry + refresh",
+      "repeat": 1,
+      "total_ready_ms": 1327,
+      "longest_task_ms": 245,
+      "long_tasks": [
+        {
+          "start_ms": 836.5,
+          "duration_ms": 70
+        },
+        {
+          "start_ms": 906.7000000029802,
+          "duration_ms": 245
+        },
+        {
+          "start_ms": 1153.8999999910593,
+          "duration_ms": 144
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/me",
+          "start_ms": 30.200000002980232,
+          "headers_ms": 148,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 51.79999999701977,
+          "headers_ms": 193.70000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 195.20000000298023,
+          "headers_ms": 451.20000000298023,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 194.20000000298023,
+          "headers_ms": 556.5999999940395,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 195.8999999910593,
+          "headers_ms": 835.8999999910593,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "ba5e73cc-3e9c-48fa-8d3c-b297a6eaea51",
+        "client_id": 3693533191,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Authenticated direct Demand entry + refresh",
+      "repeat": 2,
+      "total_ready_ms": 1424.2000000029802,
+      "longest_task_ms": 246,
+      "long_tasks": [
+        {
+          "start_ms": 826,
+          "duration_ms": 69
+        },
+        {
+          "start_ms": 895,
+          "duration_ms": 245
+        },
+        {
+          "start_ms": 1142.2000000029802,
+          "duration_ms": 246
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/me",
+          "start_ms": 23.5,
+          "headers_ms": 148,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 45.79999999701977,
+          "headers_ms": 202.79999999701977,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 204.29999999701977,
+          "headers_ms": 396.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 203.29999999701977,
+          "headers_ms": 599.8999999910593,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 205.20000000298023,
+          "headers_ms": 825.5,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "1d4f9c8b-2b14-4cb0-877a-cce15b0e16fe",
+        "client_id": 1722115523,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Authenticated direct Demand entry + refresh",
+      "repeat": 3,
+      "total_ready_ms": 1350.0999999940395,
+      "longest_task_ms": 245,
+      "long_tasks": [
+        {
+          "start_ms": 861.5999999940395,
+          "duration_ms": 66
+        },
+        {
+          "start_ms": 928.4000000059605,
+          "duration_ms": 245
+        },
+        {
+          "start_ms": 1175.0999999940395,
+          "duration_ms": 147
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/me",
+          "start_ms": 23.099999994039536,
+          "headers_ms": 149.59999999403954,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 41.5,
+          "headers_ms": 206.79999999701977,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 208.40000000596046,
+          "headers_ms": 423.29999999701977,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 207.29999999701977,
+          "headers_ms": 638.9000000059605,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 209.20000000298023,
+          "headers_ms": 861,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Admin-wide → Data Governance",
+      "repeat": 1,
+      "total_ready_ms": 1507.7999999970198,
+      "longest_task_ms": 286,
+      "long_tasks": [
+        {
+          "start_ms": 771.2999999970198,
+          "duration_ms": 286
+        },
+        {
+          "start_ms": 1057.7999999970198,
+          "duration_ms": 269
+        },
+        {
+          "start_ms": 1327.2999999970198,
+          "duration_ms": 155
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 57.20000000298023,
+          "headers_ms": 217.59999999403954,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 219.8999999910593,
+          "headers_ms": 598.0999999940395,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 220.29999999701977,
+          "headers_ms": 604.7000000029802,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 55.099999994039536,
+      "first_nodes_at_ms": 1057.7999999970198,
+      "max_mounted_nodes": 268,
+      "mounted_node_changes": [
+        {
+          "at": 55.099999994039536,
+          "nodes": 0
+        },
+        {
+          "at": 1057.7999999970198,
+          "nodes": 268
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 268,
+        "edges": 435,
+        "mounted_nodes": 268,
+        "mounted_edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Data Governance → AI Engineering",
+      "repeat": 1,
+      "total_ready_ms": 1523.300000011921,
+      "longest_task_ms": 201,
+      "long_tasks": [
+        {
+          "start_ms": 1045.1000000089407,
+          "duration_ms": 201
+        },
+        {
+          "start_ms": 1246.4000000059605,
+          "duration_ms": 163
+        },
+        {
+          "start_ms": 1410.2000000029802,
+          "duration_ms": 82
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 33.6000000089407,
+          "headers_ms": 285.80000001192093,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 288.1000000089407,
+          "headers_ms": 699.6000000089407,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 288.70000000298023,
+          "headers_ms": 978.4000000059605,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 32.30000001192093,
+      "first_nodes_at_ms": 1246.300000011921,
+      "max_mounted_nodes": 210,
+      "mounted_node_changes": [
+        {
+          "at": 32.30000001192093,
+          "nodes": 0
+        },
+        {
+          "at": 1246.300000011921,
+          "nodes": 210
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-df59-7448-af8f-824b75a97aad",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 210,
+        "edges": 251,
+        "mounted_nodes": 210,
+        "mounted_edges": 251,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "AI Engineering → Data Governance",
+      "repeat": 1,
+      "total_ready_ms": 1778.9000000059605,
+      "longest_task_ms": 312,
+      "long_tasks": [
+        {
+          "start_ms": 1060.9000000059605,
+          "duration_ms": 245
+        },
+        {
+          "start_ms": 1306.2000000029802,
+          "duration_ms": 312
+        },
+        {
+          "start_ms": 1619.300000011921,
+          "duration_ms": 129
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 42.5,
+          "headers_ms": 335.90000000596046,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 339,
+          "headers_ms": 786.2000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 339.5,
+          "headers_ms": 1037.7000000029802,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 35.70000000298023,
+      "first_nodes_at_ms": 1306.2000000029802,
+      "max_mounted_nodes": 268,
+      "mounted_node_changes": [
+        {
+          "at": 35.70000000298023,
+          "nodes": 0
+        },
+        {
+          "at": 1306.2000000029802,
+          "nodes": 268
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 268,
+        "edges": 435,
+        "mounted_nodes": 268,
+        "mounted_edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Data Governance → AI Engineering",
+      "repeat": 2,
+      "total_ready_ms": 1535.7000000029802,
+      "longest_task_ms": 219,
+      "long_tasks": [
+        {
+          "start_ms": 995.4000000059605,
+          "duration_ms": 211
+        },
+        {
+          "start_ms": 1207.4000000059605,
+          "duration_ms": 219
+        },
+        {
+          "start_ms": 1427.6000000089407,
+          "duration_ms": 83
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 34.80000001192093,
+          "headers_ms": 282.1000000089407,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 284.80000001192093,
+          "headers_ms": 646.6000000089407,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 285.30000001192093,
+          "headers_ms": 964,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 32.80000001192093,
+      "first_nodes_at_ms": 1207.300000011921,
+      "max_mounted_nodes": 210,
+      "mounted_node_changes": [
+        {
+          "at": 32.80000001192093,
+          "nodes": 0
+        },
+        {
+          "at": 1207.300000011921,
+          "nodes": 210
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-df59-7448-af8f-824b75a97aad",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 210,
+        "edges": 251,
+        "mounted_nodes": 210,
+        "mounted_edges": 251,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "AI Engineering → Data Governance",
+      "repeat": 2,
+      "total_ready_ms": 1728,
+      "longest_task_ms": 283,
+      "long_tasks": [
+        {
+          "start_ms": 1050.9000000059605,
+          "duration_ms": 206
+        },
+        {
+          "start_ms": 1257.9000000059605,
+          "duration_ms": 283
+        },
+        {
+          "start_ms": 1541.7000000029802,
+          "duration_ms": 156
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 27.5,
+          "headers_ms": 300.1000000089407,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 304.6000000089407,
+          "headers_ms": 720.8000000119209,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 305.5,
+          "headers_ms": 990.3000000119209,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 19.900000005960464,
+      "first_nodes_at_ms": 1257.800000011921,
+      "max_mounted_nodes": 268,
+      "mounted_node_changes": [
+        {
+          "at": 19.900000005960464,
+          "nodes": 0
+        },
+        {
+          "at": 1257.800000011921,
+          "nodes": 268
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 268,
+        "edges": 435,
+        "mounted_nodes": 268,
+        "mounted_edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Data Governance → AI Engineering",
+      "repeat": 3,
+      "total_ready_ms": 1489.0999999940395,
+      "longest_task_ms": 185,
+      "long_tasks": [
+        {
+          "start_ms": 1036.5,
+          "duration_ms": 185
+        },
+        {
+          "start_ms": 1222.3999999910593,
+          "duration_ms": 158
+        },
+        {
+          "start_ms": 1381,
+          "duration_ms": 77
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 39,
+          "headers_ms": 281.3999999910593,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 283.59999999403954,
+          "headers_ms": 702.0999999940395,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 284.09999999403954,
+          "headers_ms": 881,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 36.5,
+      "first_nodes_at_ms": 1222.2999999970198,
+      "max_mounted_nodes": 210,
+      "mounted_node_changes": [
+        {
+          "at": 36.5,
+          "nodes": 0
+        },
+        {
+          "at": 1222.3999999910593,
+          "nodes": 210
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-df59-7448-af8f-824b75a97aad",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 210,
+        "edges": 251,
+        "mounted_nodes": 210,
+        "mounted_edges": 251,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "AI Engineering → Data Governance",
+      "repeat": 3,
+      "total_ready_ms": 1700.0999999940395,
+      "longest_task_ms": 294,
+      "long_tasks": [
+        {
+          "start_ms": 1031.9000000059605,
+          "duration_ms": 217
+        },
+        {
+          "start_ms": 1249.5999999940395,
+          "duration_ms": 294
+        },
+        {
+          "start_ms": 1544.0999999940395,
+          "duration_ms": 128
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 33.099999994039536,
+          "headers_ms": 333.5,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 335,
+          "headers_ms": 701.2000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 335.40000000596046,
+          "headers_ms": 1027.2999999970198,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 30.400000005960464,
+      "first_nodes_at_ms": 1249.5999999940395,
+      "max_mounted_nodes": 268,
+      "mounted_node_changes": [
+        {
+          "at": 30.400000005960464,
+          "nodes": 0
+        },
+        {
+          "at": 1249.5999999940395,
+          "nodes": 268
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 268,
+        "edges": 435,
+        "mounted_nodes": 268,
+        "mounted_edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Data Governance → admin-wide",
+      "repeat": 1,
+      "total_ready_ms": 1970.3999999910593,
+      "longest_task_ms": 609,
+      "long_tasks": [
+        {
+          "start_ms": 819.5999999940395,
+          "duration_ms": 285
+        },
+        {
+          "start_ms": 1104.5999999940395,
+          "duration_ms": 609
+        },
+        {
+          "start_ms": 1714.699999988079,
+          "duration_ms": 232
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 36.599999994039536,
+          "headers_ms": 225,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 227.09999999403954,
+          "headers_ms": 472.3999999910593,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 227.59999999403954,
+          "headers_ms": 817.1999999880791,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 35.19999998807907,
+      "first_nodes_at_ms": 1104.5999999940395,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 35.19999998807907,
+          "nodes": 0
+        },
+        {
+          "at": 1104.5999999940395,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Admin-wide → Data Governance",
+      "repeat": 2,
+      "total_ready_ms": 1776.5,
+      "longest_task_ms": 319,
+      "long_tasks": [
+        {
+          "start_ms": 1085.2999999970198,
+          "duration_ms": 223
+        },
+        {
+          "start_ms": 1309.2000000029802,
+          "duration_ms": 319
+        },
+        {
+          "start_ms": 1629.0999999940395,
+          "duration_ms": 120
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 43.3999999910593,
+          "headers_ms": 347.3999999910593,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 350.20000000298023,
+          "headers_ms": 695.2000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 350.70000000298023,
+          "headers_ms": 1034.2000000029802,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 41.29999999701977,
+      "first_nodes_at_ms": 1309.2000000029802,
+      "max_mounted_nodes": 268,
+      "mounted_node_changes": [
+        {
+          "at": 41.29999999701977,
+          "nodes": 0
+        },
+        {
+          "at": 1309.2000000029802,
+          "nodes": 268
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 268,
+        "edges": 435,
+        "mounted_nodes": 268,
+        "mounted_edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Data Governance → admin-wide",
+      "repeat": 2,
+      "total_ready_ms": 1961.4000000059605,
+      "longest_task_ms": 582,
+      "long_tasks": [
+        {
+          "start_ms": 874.7000000029802,
+          "duration_ms": 274
+        },
+        {
+          "start_ms": 1149.4000000059605,
+          "duration_ms": 582
+        },
+        {
+          "start_ms": 1731.7999999970198,
+          "duration_ms": 207
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 40.5,
+          "headers_ms": 238.79999999701977,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 284.6000000089407,
+          "headers_ms": 644.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 285,
+          "headers_ms": 864.9000000059605,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 37.5,
+      "first_nodes_at_ms": 1149.2999999970198,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 37.5,
+          "nodes": 0
+        },
+        {
+          "at": 1149.2999999970198,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Admin-wide → Data Governance",
+      "repeat": 3,
+      "total_ready_ms": 1695.4000000059605,
+      "longest_task_ms": 288,
+      "long_tasks": [
+        {
+          "start_ms": 1016.5,
+          "duration_ms": 206
+        },
+        {
+          "start_ms": 1222.7000000029802,
+          "duration_ms": 288
+        },
+        {
+          "start_ms": 1511.5,
+          "duration_ms": 159
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 48.900000005960464,
+          "headers_ms": 339.20000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 340.5,
+          "headers_ms": 737.7999999970198,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 340.90000000596046,
+          "headers_ms": 990.5,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 47.20000000298023,
+      "first_nodes_at_ms": 1222.6000000089407,
+      "max_mounted_nodes": 268,
+      "mounted_node_changes": [
+        {
+          "at": 47.20000000298023,
+          "nodes": 0
+        },
+        {
+          "at": 1222.6000000089407,
+          "nodes": 268
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 268,
+        "edges": 435,
+        "mounted_nodes": 268,
+        "mounted_edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Data Governance → admin-wide",
+      "repeat": 3,
+      "total_ready_ms": 1939.6000000089407,
+      "longest_task_ms": 599,
+      "long_tasks": [
+        {
+          "start_ms": 795.7999999970198,
+          "duration_ms": 278
+        },
+        {
+          "start_ms": 1074.2999999970198,
+          "duration_ms": 599
+        },
+        {
+          "start_ms": 1674.5,
+          "duration_ms": 243
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 40.1000000089407,
+          "headers_ms": 226.5,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 228.6000000089407,
+          "headers_ms": 479,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 229.20000000298023,
+          "headers_ms": 792.4000000059605,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 38.70000000298023,
+      "first_nodes_at_ms": 1074.2999999970198,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 38.70000000298023,
+          "nodes": 0
+        },
+        {
+          "at": 1074.2999999970198,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a",
+        "client_id": 890959141,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "77b0847c-4741-4f97-a774-45ca3fa04b9a"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Demand Research → Demand Sandbox admin-wide",
+      "repeat": 1,
+      "total_ready_ms": 3241,
+      "longest_task_ms": 593,
+      "long_tasks": [
+        {
+          "start_ms": 1949.1000000089407,
+          "duration_ms": 273
+        },
+        {
+          "start_ms": 2223,
+          "duration_ms": 593
+        },
+        {
+          "start_ms": 2817.1000000089407,
+          "duration_ms": 170
+        },
+        {
+          "start_ms": 2987.2999999970198,
+          "duration_ms": 226
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 52.900000005960464,
+          "headers_ms": 230.6000000089407,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 253.20000000298023,
+          "headers_ms": 485.40000000596046,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "start_ms": 489.79999999701977,
+          "headers_ms": 1012,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "start_ms": 490.29999999701977,
+          "headers_ms": 1782.9000000059605,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 50.6000000089407,
+      "first_nodes_at_ms": 2223,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 50.6000000089407,
+          "nodes": 0
+        },
+        {
+          "at": 2223,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-sandbox",
+        "team_id": "",
+        "room": "kb-demand-sandbox",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "0179fb14-9718-46f8-8e49-7675811f9b70",
+        "client_id": 2390248444,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "921a47c77445752c3e4ab06e4136b332a4b0465d3ad8fae2f1be9c1d3527b84e"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "0179fb14-9718-46f8-8e49-7675811f9b70"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Demand Sandbox → Demand Research admin-wide",
+      "repeat": 1,
+      "total_ready_ms": 2268.7999999970198,
+      "longest_task_ms": 592,
+      "long_tasks": [
+        {
+          "start_ms": 1083.5999999940395,
+          "duration_ms": 272
+        },
+        {
+          "start_ms": 1356,
+          "duration_ms": 592
+        },
+        {
+          "start_ms": 1949.2999999970198,
+          "duration_ms": 63
+        },
+        {
+          "start_ms": 2012.9000000059605,
+          "duration_ms": 222
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 48.79999999701977,
+          "headers_ms": 223.79999999701977,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 243.5,
+          "headers_ms": 425.59999999403954,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 432.59999999403954,
+          "headers_ms": 875.7999999970198,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 432.09999999403954,
+          "headers_ms": 1032.7000000029802,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 46.5,
+      "first_nodes_at_ms": 1356,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 46.5,
+          "nodes": 0
+        },
+        {
+          "at": 1356,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "53d27bb7-b0c1-42aa-80f9-f06802f96ed2",
+        "client_id": 375237339,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "53d27bb7-b0c1-42aa-80f9-f06802f96ed2"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Demand Research → Demand Sandbox admin-wide",
+      "repeat": 2,
+      "total_ready_ms": 2252,
+      "longest_task_ms": 600,
+      "long_tasks": [
+        {
+          "start_ms": 1078.6000000089407,
+          "duration_ms": 283
+        },
+        {
+          "start_ms": 1362.5,
+          "duration_ms": 600
+        },
+        {
+          "start_ms": 1963.300000011921,
+          "duration_ms": 60
+        },
+        {
+          "start_ms": 2023.7000000029802,
+          "duration_ms": 203
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 56.400000005960464,
+          "headers_ms": 225.30000001192093,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 251.80000001192093,
+          "headers_ms": 423.6000000089407,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "start_ms": 429.30000001192093,
+          "headers_ms": 819.6000000089407,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "start_ms": 428.80000001192093,
+          "headers_ms": 1032.7000000029802,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 54.70000000298023,
+      "first_nodes_at_ms": 1362.5,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 54.70000000298023,
+          "nodes": 0
+        },
+        {
+          "at": 1362.5,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-sandbox",
+        "team_id": "",
+        "room": "kb-demand-sandbox",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "a682b29c-2a7c-4eef-8dc1-5d9c93555a77",
+        "client_id": 234254459,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "921a47c77445752c3e4ab06e4136b332a4b0465d3ad8fae2f1be9c1d3527b84e"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "a682b29c-2a7c-4eef-8dc1-5d9c93555a77"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Demand Sandbox → Demand Research admin-wide",
+      "repeat": 2,
+      "total_ready_ms": 2176.5999999940395,
+      "longest_task_ms": 587,
+      "long_tasks": [
+        {
+          "start_ms": 1066.2999999970198,
+          "duration_ms": 283
+        },
+        {
+          "start_ms": 1349.5,
+          "duration_ms": 587
+        },
+        {
+          "start_ms": 1937.2000000029802,
+          "duration_ms": 211
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 41.79999999701977,
+          "headers_ms": 221.29999999701977,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 254.20000000298023,
+          "headers_ms": 416.20000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 424.59999999403954,
+          "headers_ms": 810.0999999940395,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 424.09999999403954,
+          "headers_ms": 1016.0999999940395,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 39.70000000298023,
+      "first_nodes_at_ms": 1349.4000000059605,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 39.70000000298023,
+          "nodes": 0
+        },
+        {
+          "at": 1349.4000000059605,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "0f961639-3ee1-4c7a-bba8-aa788a5ce2ae",
+        "client_id": 1196293081,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "0f961639-3ee1-4c7a-bba8-aa788a5ce2ae"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Demand Research → Demand Sandbox admin-wide",
+      "repeat": 3,
+      "total_ready_ms": 2363.3999999910593,
+      "longest_task_ms": 646,
+      "long_tasks": [
+        {
+          "start_ms": 1096.7000000029802,
+          "duration_ms": 268
+        },
+        {
+          "start_ms": 1365,
+          "duration_ms": 646
+        },
+        {
+          "start_ms": 2012.2000000029802,
+          "duration_ms": 68
+        },
+        {
+          "start_ms": 2081.2000000029802,
+          "duration_ms": 249
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 47.29999999701977,
+          "headers_ms": 223,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 243.70000000298023,
+          "headers_ms": 420.79999999701977,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "start_ms": 428.3999999910593,
+          "headers_ms": 771.2999999970198,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "start_ms": 427.70000000298023,
+          "headers_ms": 1051.3999999910593,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 45.5,
+      "first_nodes_at_ms": 1364.8999999910593,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 45.5,
+          "nodes": 0
+        },
+        {
+          "at": 1364.8999999910593,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-sandbox",
+        "team_id": "",
+        "room": "kb-demand-sandbox",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "cde96032-6781-450c-9be3-c81775b2ff7f",
+        "client_id": 4081109649,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "921a47c77445752c3e4ab06e4136b332a4b0465d3ad8fae2f1be9c1d3527b84e"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "cde96032-6781-450c-9be3-c81775b2ff7f"
+      }
+    },
+    {
+      "build": "development",
+      "journey": "Demand Sandbox → Demand Research admin-wide",
+      "repeat": 3,
+      "total_ready_ms": 2501.5,
+      "longest_task_ms": 777,
+      "long_tasks": [
+        {
+          "start_ms": 1134.2000000029802,
+          "duration_ms": 271
+        },
+        {
+          "start_ms": 1405.7999999970198,
+          "duration_ms": 777
+        },
+        {
+          "start_ms": 2183.5999999940395,
+          "duration_ms": 64
+        },
+        {
+          "start_ms": 2248.5,
+          "duration_ms": 220
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 62.70000000298023,
+          "headers_ms": 267.29999999701977,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 292.79999999701977,
+          "headers_ms": 531.0999999940395,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 535.0999999940395,
+          "headers_ms": 969.3999999910593,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 535.5,
+          "headers_ms": 971.2000000029802,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 60.099999994039536,
+      "first_nodes_at_ms": 1405.7000000029802,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 60.099999994039536,
+          "nodes": 0
+        },
+        {
+          "at": 1405.7000000029802,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "58cfc8b9-b6d1-46b4-82aa-ae3c0de3c293",
+        "client_id": 520267995,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "58cfc8b9-b6d1-46b4-82aa-ae3c0de3c293"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Admin-wide → Data Governance",
+      "repeat": 1,
+      "total_ready_ms": 1126.199999988079,
+      "longest_task_ms": 149,
+      "long_tasks": [
+        {
+          "start_ms": 760.7999999970198,
+          "duration_ms": 56
+        },
+        {
+          "start_ms": 817.2999999970198,
+          "duration_ms": 149
+        },
+        {
+          "start_ms": 967.3999999910593,
+          "duration_ms": 110
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 46.19999998807907,
+          "headers_ms": 206.8999999910593,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 209,
+          "headers_ms": 590.7999999970198,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 208.3999999910593,
+          "headers_ms": 590.8999999910593,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 44.3999999910593,
+      "first_nodes_at_ms": 817.1999999880791,
+      "max_mounted_nodes": 268,
+      "mounted_node_changes": [
+        {
+          "at": 44.3999999910593,
+          "nodes": 0
+        },
+        {
+          "at": 817.1999999880791,
+          "nodes": 268
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 268,
+        "edges": 435,
+        "mounted_nodes": 268,
+        "mounted_edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Data Governance → AI Engineering",
+      "repeat": 1,
+      "total_ready_ms": 1170.2000000029802,
+      "longest_task_ms": 95,
+      "long_tasks": [
+        {
+          "start_ms": 933.5999999940395,
+          "duration_ms": 95
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 28.099999994039536,
+          "headers_ms": 300.29999999701977,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 346.8999999910593,
+          "headers_ms": 660.3999999910593,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 347.59999999403954,
+          "headers_ms": 888.3999999910593,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 20.799999997019768,
+      "first_nodes_at_ms": 933.3999999910593,
+      "max_mounted_nodes": 210,
+      "mounted_node_changes": [
+        {
+          "at": 20.799999997019768,
+          "nodes": 0
+        },
+        {
+          "at": 933.3999999910593,
+          "nodes": 210
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-df59-7448-af8f-824b75a97aad",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 210,
+        "edges": 251,
+        "mounted_nodes": 210,
+        "mounted_edges": 251,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "AI Engineering → Data Governance",
+      "repeat": 1,
+      "total_ready_ms": 1188.5999999940395,
+      "longest_task_ms": 123,
+      "long_tasks": [
+        {
+          "start_ms": 915.7999999970198,
+          "duration_ms": 123
+        },
+        {
+          "start_ms": 1039.3999999910593,
+          "duration_ms": 99
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 29.899999991059303,
+          "headers_ms": 333.8999999910593,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 335.79999999701977,
+          "headers_ms": 639.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 336.59999999403954,
+          "headers_ms": 804,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 18.599999994039536,
+      "first_nodes_at_ms": 915.7000000029802,
+      "max_mounted_nodes": 268,
+      "mounted_node_changes": [
+        {
+          "at": 18.599999994039536,
+          "nodes": 0
+        },
+        {
+          "at": 915.7000000029802,
+          "nodes": 268
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 268,
+        "edges": 435,
+        "mounted_nodes": 268,
+        "mounted_edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Data Governance → AI Engineering",
+      "repeat": 2,
+      "total_ready_ms": 1124.1000000089407,
+      "longest_task_ms": 93,
+      "long_tasks": [
+        {
+          "start_ms": 893.4000000059605,
+          "duration_ms": 93
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 40.400000005960464,
+          "headers_ms": 277.20000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 278.20000000298023,
+          "headers_ms": 638.7999999970198,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 278.6000000089407,
+          "headers_ms": 855.2999999970198,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 17.700000002980232,
+      "first_nodes_at_ms": 893.2000000029802,
+      "max_mounted_nodes": 210,
+      "mounted_node_changes": [
+        {
+          "at": 17.700000002980232,
+          "nodes": 0
+        },
+        {
+          "at": 893.2999999970198,
+          "nodes": 210
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-df59-7448-af8f-824b75a97aad",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 210,
+        "edges": 251,
+        "mounted_nodes": 210,
+        "mounted_edges": 251,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "AI Engineering → Data Governance",
+      "repeat": 2,
+      "total_ready_ms": 1155.0999999940395,
+      "longest_task_ms": 125,
+      "long_tasks": [
+        {
+          "start_ms": 906.2999999970198,
+          "duration_ms": 125
+        },
+        {
+          "start_ms": 1032.0999999940395,
+          "duration_ms": 65
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 28.899999991059303,
+          "headers_ms": 285.59999999403954,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 286.3999999910593,
+          "headers_ms": 645.0999999940395,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 286.8999999910593,
+          "headers_ms": 867.3999999910593,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 17.19999998807907,
+      "first_nodes_at_ms": 906.1999999880791,
+      "max_mounted_nodes": 268,
+      "mounted_node_changes": [
+        {
+          "at": 17.19999998807907,
+          "nodes": 0
+        },
+        {
+          "at": 906.1999999880791,
+          "nodes": 268
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 268,
+        "edges": 435,
+        "mounted_nodes": 268,
+        "mounted_edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Data Governance → AI Engineering",
+      "repeat": 3,
+      "total_ready_ms": 1181,
+      "longest_task_ms": 93,
+      "long_tasks": [
+        {
+          "start_ms": 936.1000000089407,
+          "duration_ms": 93
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 30.700000002980232,
+          "headers_ms": 359.20000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 360.1000000089407,
+          "headers_ms": 742.4000000059605,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 360.5,
+          "headers_ms": 748.2999999970198,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 21.5,
+      "first_nodes_at_ms": 936,
+      "max_mounted_nodes": 210,
+      "mounted_node_changes": [
+        {
+          "at": 21.5,
+          "nodes": 0
+        },
+        {
+          "at": 936,
+          "nodes": 210
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-df59-7448-af8f-824b75a97aad",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 210,
+        "edges": 251,
+        "mounted_nodes": 210,
+        "mounted_edges": 251,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "AI Engineering → Data Governance",
+      "repeat": 3,
+      "total_ready_ms": 1185.7999999970198,
+      "longest_task_ms": 130,
+      "long_tasks": [
+        {
+          "start_ms": 914.1000000089407,
+          "duration_ms": 130
+        },
+        {
+          "start_ms": 1045.1000000089407,
+          "duration_ms": 61
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 31.400000005960464,
+          "headers_ms": 287.29999999701977,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 288.1000000089407,
+          "headers_ms": 698.9000000059605,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 288.5,
+          "headers_ms": 715.9000000059605,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 18.400000005960464,
+      "first_nodes_at_ms": 914,
+      "max_mounted_nodes": 268,
+      "mounted_node_changes": [
+        {
+          "at": 18.400000005960464,
+          "nodes": 0
+        },
+        {
+          "at": 914.1000000089407,
+          "nodes": 268
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 268,
+        "edges": 435,
+        "mounted_nodes": 268,
+        "mounted_edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Data Governance → admin-wide",
+      "repeat": 1,
+      "total_ready_ms": 1185.9000000059605,
+      "longest_task_ms": 241,
+      "long_tasks": [
+        {
+          "start_ms": 694,
+          "duration_ms": 65
+        },
+        {
+          "start_ms": 759.5,
+          "duration_ms": 241
+        },
+        {
+          "start_ms": 1001.1000000089407,
+          "duration_ms": 158
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 39.400000005960464,
+          "headers_ms": 237.20000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 238.1000000089407,
+          "headers_ms": 480,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 238.6000000089407,
+          "headers_ms": 693.3000000119209,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 29.80000001192093,
+      "first_nodes_at_ms": 759.4000000059605,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 29.80000001192093,
+          "nodes": 0
+        },
+        {
+          "at": 759.4000000059605,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Admin-wide → Data Governance",
+      "repeat": 2,
+      "total_ready_ms": 1147.5,
+      "longest_task_ms": 124,
+      "long_tasks": [
+        {
+          "start_ms": 908.5,
+          "duration_ms": 124
+        },
+        {
+          "start_ms": 1033.3999999910593,
+          "duration_ms": 59
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 35,
+          "headers_ms": 335.3999999910593,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 339.79999999701977,
+          "headers_ms": 699,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 340.59999999403954,
+          "headers_ms": 759.2999999970198,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 33.5,
+      "first_nodes_at_ms": 908.3999999910593,
+      "max_mounted_nodes": 268,
+      "mounted_node_changes": [
+        {
+          "at": 33.5,
+          "nodes": 0
+        },
+        {
+          "at": 908.3999999910593,
+          "nodes": 268
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 268,
+        "edges": 435,
+        "mounted_nodes": 268,
+        "mounted_edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Data Governance → admin-wide",
+      "repeat": 2,
+      "total_ready_ms": 1184.7999999970198,
+      "longest_task_ms": 261,
+      "long_tasks": [
+        {
+          "start_ms": 667,
+          "duration_ms": 75
+        },
+        {
+          "start_ms": 742.2999999970198,
+          "duration_ms": 261
+        },
+        {
+          "start_ms": 1003.7000000029802,
+          "duration_ms": 154
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 42.599999994039536,
+          "headers_ms": 230,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 230.70000000298023,
+          "headers_ms": 515.2999999970198,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 231.09999999403954,
+          "headers_ms": 661.2999999970198,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 34.599999994039536,
+      "first_nodes_at_ms": 742.2000000029802,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 34.599999994039536,
+          "nodes": 0
+        },
+        {
+          "at": 742.2000000029802,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Admin-wide → Data Governance",
+      "repeat": 3,
+      "total_ready_ms": 1203.6000000089407,
+      "longest_task_ms": 131,
+      "long_tasks": [
+        {
+          "start_ms": 924.5,
+          "duration_ms": 131
+        },
+        {
+          "start_ms": 1056.5,
+          "duration_ms": 97
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 45.20000000298023,
+          "headers_ms": 337.5,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 339.40000000596046,
+          "headers_ms": 696.9000000059605,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 340.30000001192093,
+          "headers_ms": 769.9000000059605,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 43.400000005960464,
+      "first_nodes_at_ms": 924.4000000059605,
+      "max_mounted_nodes": 268,
+      "mounted_node_changes": [
+        {
+          "at": 43.400000005960464,
+          "nodes": 0
+        },
+        {
+          "at": 924.4000000059605,
+          "nodes": 268
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 268,
+        "edges": 435,
+        "mounted_nodes": 268,
+        "mounted_edges": 435,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Data Governance → admin-wide",
+      "repeat": 3,
+      "total_ready_ms": 1173.4000000059605,
+      "longest_task_ms": 246,
+      "long_tasks": [
+        {
+          "start_ms": 682.9000000059605,
+          "duration_ms": 64
+        },
+        {
+          "start_ms": 747.7000000029802,
+          "duration_ms": 246
+        },
+        {
+          "start_ms": 994.5999999940395,
+          "duration_ms": 156
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 39.5,
+          "headers_ms": 228.5,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 229.40000000596046,
+          "headers_ms": 471.29999999701977,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 229.70000000298023,
+          "headers_ms": 681.9000000059605,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 30.900000005960464,
+      "first_nodes_at_ms": 747.5,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 30.900000005960464,
+          "nodes": 0
+        },
+        {
+          "at": 747.5,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": false,
+        "generation_changed": false
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319",
+        "client_id": 1619229079,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "f8556be7-ee03-4da5-9952-e7a167a5c319"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Demand Research → Demand Sandbox admin-wide",
+      "repeat": 1,
+      "total_ready_ms": 1465.5,
+      "longest_task_ms": 320,
+      "long_tasks": [
+        {
+          "start_ms": 881.6000000089407,
+          "duration_ms": 70
+        },
+        {
+          "start_ms": 952.4000000059605,
+          "duration_ms": 320
+        },
+        {
+          "start_ms": 1272.800000011921,
+          "duration_ms": 158
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 47.6000000089407,
+          "headers_ms": 228.40000000596046,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 258.90000000596046,
+          "headers_ms": 375.1000000089407,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "start_ms": 376.20000000298023,
+          "headers_ms": 627.4000000059605,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "start_ms": 377,
+          "headers_ms": 813.8000000119209,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 45.400000005960464,
+      "first_nodes_at_ms": 952.1000000089407,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 45.400000005960464,
+          "nodes": 0
+        },
+        {
+          "at": 952.1000000089407,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-sandbox",
+        "team_id": "",
+        "room": "kb-demand-sandbox",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "03b1de37-f23e-47ca-b958-696ef2920900",
+        "client_id": 4095452767,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "921a47c77445752c3e4ab06e4136b332a4b0465d3ad8fae2f1be9c1d3527b84e"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "03b1de37-f23e-47ca-b958-696ef2920900"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Demand Sandbox → Demand Research admin-wide",
+      "repeat": 1,
+      "total_ready_ms": 1315.9000000059605,
+      "longest_task_ms": 245,
+      "long_tasks": [
+        {
+          "start_ms": 818.6000000089407,
+          "duration_ms": 66
+        },
+        {
+          "start_ms": 885.1000000089407,
+          "duration_ms": 245
+        },
+        {
+          "start_ms": 1130.5,
+          "duration_ms": 160
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 41.20000000298023,
+          "headers_ms": 247.90000000596046,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 269.80000001192093,
+          "headers_ms": 364.80000001192093,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 366.40000000596046,
+          "headers_ms": 621.1000000089407,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 367.6000000089407,
+          "headers_ms": 766.5,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 38.80000001192093,
+      "first_nodes_at_ms": 885,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 38.80000001192093,
+          "nodes": 0
+        },
+        {
+          "at": 885,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "bfc3433d-b0af-49bd-b0a6-deb53097ebb6",
+        "client_id": 1351070120,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "bfc3433d-b0af-49bd-b0a6-deb53097ebb6"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Demand Research → Demand Sandbox admin-wide",
+      "repeat": 2,
+      "total_ready_ms": 1381.3999999910593,
+      "longest_task_ms": 281,
+      "long_tasks": [
+        {
+          "start_ms": 840.5,
+          "duration_ms": 70
+        },
+        {
+          "start_ms": 911.1999999880791,
+          "duration_ms": 281
+        },
+        {
+          "start_ms": 1192.5999999940395,
+          "duration_ms": 162
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 48.3999999910593,
+          "headers_ms": 232.3999999910593,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 264.3999999910593,
+          "headers_ms": 377.29999999701977,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "start_ms": 378.29999999701977,
+          "headers_ms": 574.8999999910593,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "start_ms": 379.3999999910593,
+          "headers_ms": 789.5,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 45.29999999701977,
+      "first_nodes_at_ms": 911,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 45.29999999701977,
+          "nodes": 0
+        },
+        {
+          "at": 911,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-sandbox",
+        "team_id": "",
+        "room": "kb-demand-sandbox",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "8356a39d-790e-45b5-9940-15f91f7cb3d7",
+        "client_id": 426213225,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "921a47c77445752c3e4ab06e4136b332a4b0465d3ad8fae2f1be9c1d3527b84e"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "8356a39d-790e-45b5-9940-15f91f7cb3d7"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Demand Sandbox → Demand Research admin-wide",
+      "repeat": 2,
+      "total_ready_ms": 1368.300000011921,
+      "longest_task_ms": 284,
+      "long_tasks": [
+        {
+          "start_ms": 834.5,
+          "duration_ms": 61
+        },
+        {
+          "start_ms": 896.4000000059605,
+          "duration_ms": 284
+        },
+        {
+          "start_ms": 1180.6000000089407,
+          "duration_ms": 158
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 42.400000005960464,
+          "headers_ms": 228.30000001192093,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 252.90000000596046,
+          "headers_ms": 374.6000000089407,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 375.40000000596046,
+          "headers_ms": 633.8000000119209,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 376.30000001192093,
+          "headers_ms": 799.1000000089407,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 39.20000000298023,
+      "first_nodes_at_ms": 896.4000000059605,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 39.20000000298023,
+          "nodes": 0
+        },
+        {
+          "at": 896.4000000059605,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "32bf0d47-2f16-4cb5-9a00-69fe74738830",
+        "client_id": 3352566967,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "32bf0d47-2f16-4cb5-9a00-69fe74738830"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Demand Research → Demand Sandbox admin-wide",
+      "repeat": 3,
+      "total_ready_ms": 1332.199999988079,
+      "longest_task_ms": 256,
+      "long_tasks": [
+        {
+          "start_ms": 827.7999999970198,
+          "duration_ms": 62
+        },
+        {
+          "start_ms": 890.5999999940395,
+          "duration_ms": 256
+        },
+        {
+          "start_ms": 1147,
+          "duration_ms": 159
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 34.79999999701977,
+          "headers_ms": 225,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 248.19999998807907,
+          "headers_ms": 382.79999999701977,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "start_ms": 383.69999998807907,
+          "headers_ms": 585.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "start_ms": 384.5,
+          "headers_ms": 793.5999999940395,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 33.099999994039536,
+      "first_nodes_at_ms": 890.3999999910593,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 33.099999994039536,
+          "nodes": 0
+        },
+        {
+          "at": 890.3999999910593,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-sandbox",
+        "team_id": "",
+        "room": "kb-demand-sandbox",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "66122497-3995-4fb7-849c-4174f10e9641",
+        "client_id": 4166174645,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "921a47c77445752c3e4ab06e4136b332a4b0465d3ad8fae2f1be9c1d3527b84e"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "66122497-3995-4fb7-849c-4174f10e9641"
+      }
+    },
+    {
+      "build": "production",
+      "journey": "Demand Sandbox → Demand Research admin-wide",
+      "repeat": 3,
+      "total_ready_ms": 1394.699999988079,
+      "longest_task_ms": 268,
+      "long_tasks": [
+        {
+          "start_ms": 876.0999999940395,
+          "duration_ms": 66
+        },
+        {
+          "start_ms": 942.3999999910593,
+          "duration_ms": 268
+        },
+        {
+          "start_ms": 1211.3999999910593,
+          "duration_ms": 165
+        }
+      ],
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 50.19999998807907,
+          "headers_ms": 285.19999998807907,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 310.79999999701977,
+          "headers_ms": 412,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "start_ms": 413.3999999910593,
+          "headers_ms": 660.8999999910593,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "start_ms": 414.8999999910593,
+          "headers_ms": 833.5999999940395,
+          "status": 200
+        }
+      ],
+      "modal_at_ms": 47.8999999910593,
+      "first_nodes_at_ms": 942.0999999940395,
+      "max_mounted_nodes": 475,
+      "mounted_node_changes": [
+        {
+          "at": 47.8999999910593,
+          "nodes": 0
+        },
+        {
+          "at": 942.0999999940395,
+          "nodes": 475
+        }
+      ],
+      "invariants": {
+        "document_changed": true,
+        "generation_changed": true
+      },
+      "final_state": {
+        "slug": "demand-research",
+        "team_id": "",
+        "room": "kb-demand-research",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "151f9b3b-53e0-4869-bdac-6b7def9804d7",
+        "client_id": 1588626247,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "any_modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "b6b29db30867e84799f8685bdb7f23fdebe27c1d199f5837d2f65f048041db81"
+      },
+      "document_integrity": {
+        "entities": 475,
+        "arrows": 873,
+        "positions_exact_backend_fixture": true,
+        "wiki_roots_owned_by_document": true,
+        "provider_document_guid": "151f9b3b-53e0-4869-bdac-6b7def9804d7"
+      }
+    }
+  ],
+  "unavailable_journeys": [
+    {
+      "requested": "Authenticated direct entry to original Jazz Archive music KB",
+      "reason": "Original KB contained0 concepts/0 arrows. Preserved untouched; corresponding34-node/53-arrow existing music journey exercised using NEW disposable Phase2 Music Replay after full durable seeding/layout."
+    }
+  ],
+  "excluded_attempts": [
+    {
+      "description": "Old development5173/HP1234 fixture inspection discovered loaded current-client persistence failed with no accepted sequence. Not counted as a current-code defect or performance run. Parent prepared matched current-code HP1236/API8001/dev5175 instead without restarting original stack."
+    },
+    {
+      "description": "First dev normal-login instrumentation used an incorrect administrator data-testid and timed out at chooser. Correct selector was observed, then matched login run repeated and counted. This was an automation selector failure, not an app-login failure."
+    },
+    {
+      "description": "Fresh music initial automatic layout and preparation hops between music/Demand are excluded from existing-graph performance distributions."
+    }
+  ],
+  "limitations": [
+    "Not a matched rerun of archived Phase0/Phase6 executables. Same current implementation on development and production; other phases already ship coherent transitions, refresh batching and journal-first persistence. Do not attribute their accumulated improvements to Phase2.",
+    "Measurements were sequential development then production rather than randomized/interleaved. Demand Sandbox initial server-room warming occurred in development. Cache/module/room state differs for some first entries; host/backend activity and observer/automation overhead affect absolute values.",
+    "Only one normal login+chooser run per build; repeated journeys3 per build are compact local samples, not population estimates or user-device acceptance.",
+    "No CPU-attribution trace, compositor/paint timing, certified INP, peak per-operation memory, background-session proof, or unsaved-edit recovery proof collected. Pointer drag/wiki mutations were not part of this read-only journey smoke.",
+    "All destination readiness totals remain above1s in these local samples; Phase2 serving hygiene does not close under-one-second whole-transition target.",
+    "The original localhost5173 stack could not supply current journal-first durability. Final matched measurements therefore used dev5175/prod5174 and isolated current services. This is a controlled disposable environment, not production deployment."
+  ],
+  "evidence": {
+    "production_ui": "production-demand.webp",
+    "parent_serving_checks": "serving-smoke.json",
+    "parent_deployment_checks": "deployment-checks.json"
+  },
+  "privacy": "No authentication credentials, JWTs, request bodies, wiki contents, or graph-sized snapshots retained. Room generations are checksums; request evidence contains path/status/timing only."
+}
