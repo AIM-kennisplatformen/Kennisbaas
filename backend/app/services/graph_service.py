@@ -298,15 +298,38 @@ class GraphService:
                         raise GraphStreamConflict("SEQUENCE_GAP" if sequence > stream.applied_sequence.value else "SEQUENCE_CONFLICT")
                     for arrow_uuid in batch.get("deleted_arrows", []):
                         self.delete_arrow(arrow_uuid)
-                    for payload in batch.get("concepts", []):
-                        self._upsert_delta_concept(payload)
-                    for payload in batch.get("arrows", []):
-                        self._upsert_delta_arrow(payload)
-                    for entry in batch.get("wikis", []):
-                        concept = self._get_concept_entity(entry["concept_uuid"])
+                    concepts_by_uuid: dict[str, Concept] = {}
+                    new_concepts: dict[type[Concept], list[Concept]] = {}
+                    wiki_values = {entry["concept_uuid"]: entry["wiki_content"] for entry in batch.get("wikis", [])}
+                    concept_payloads = batch.get("concepts", [])
+                    existing_concepts = self._existing_ids("concept", [payload["concept_uuid"] for payload in concept_payloads]) if len(concept_payloads) > 1 else None
+                    for payload in concept_payloads:
+                        identity = payload["concept_uuid"]
+                        existing = self._get_concept_entity(identity) if existing_concepts is None or identity in existing_concepts else None
+                        if existing is None:
+                            if identity in wiki_values:
+                                payload = {**payload, "wiki_content": wiki_values.pop(identity)}
+                            concept = self._build_concept_instance(payload)
+                            new_concepts.setdefault(type(concept), []).append(concept)
+                        else:
+                            concept = self._update_delta_concept(payload, existing)
+                        concepts_by_uuid[identity] = concept
+                    for concept_cls, concepts in new_concepts.items():
+                        self._manager(concept_cls).insert_many(concepts)
+                    new_arrows: dict[type[Arrow], list[Arrow]] = {}
+                    arrow_payloads = batch.get("arrows", [])
+                    existing_arrows = self._existing_ids("arrow", [payload["arrow_uuid"] for payload in arrow_payloads]) if len(arrow_payloads) > 1 else None
+                    for payload in arrow_payloads:
+                        self._upsert_delta_arrow(payload, concepts_by_uuid, new_arrows, existing_arrows)
+                    for arrow_cls, arrows in new_arrows.items():
+                        self._manager(arrow_cls).insert_many(arrows)
+                    for identity, wiki_content in wiki_values.items():
+                        concept = concepts_by_uuid.get(identity)
                         if concept is None:
-                            raise LookupError(f"Wiki concept '{entry['concept_uuid']}' was not found")
-                        self._replace_attributes(concept, {"wiki_content": entry["wiki_content"]}, touch=True)
+                            concept = self._get_concept_entity(identity)
+                        if concept is None:
+                            raise LookupError(f"Wiki concept '{identity}' was not found")
+                        self._replace_attributes(concept, {"wiki_content": wiki_content}, touch=True)
                     for concept_uuid in batch.get("deleted_concepts", []):
                         self.delete_concept(concept_uuid)
                     self._replace_attributes(stream, {"applied_sequence": sequence, "applied_batch_id": batch["batch_id"]})
@@ -343,15 +366,35 @@ class GraphService:
         key_field = next(name for name, info in type(instance).get_all_attributes().items() if info.flags.is_key)
         key = getattr(instance, key_field)
         match = f"$record isa {type(instance).flags.name}, has {type(key).get_attribute_name()} {format_value(key)};"
-        for field, wrapped in replacements.items():
+        delete_matches: list[str] = []
+        deletions: list[str] = []
+        insertions: list[str] = []
+        for index, (field, wrapped) in enumerate(replacements.items()):
             attribute = _get_attribute_info(type(instance), field)[0].get_attribute_name()
-            self._conn.execute(f"match {match} $record has {attribute} $old; delete has $old of $record;")
+            current = getattr(instance, field, None)
+            if current is not None and current != []:
+                delete_matches.append(f"$record has {attribute} $old_{index};")
+                deletions.append(f"has $old_{index} of $record;")
             items = wrapped if isinstance(wrapped, list) else ([] if wrapped is None else [wrapped])
-            if items:
-                owns = ", ".join(f"has {attribute} {format_value(item)}" for item in items)
-                self._conn.execute(f"match {match} insert $record {owns};")
+            insertions.extend(f"has {attribute} {format_value(item)}" for item in items)
+        if deletions:
+            self._conn.execute(f"match {match} {' '.join(delete_matches)} delete {' '.join(deletions)}")
+        if insertions:
+            self._conn.execute(f"match {match} insert $record {', '.join(insertions)};")
+        for field, wrapped in replacements.items():
             setattr(instance, field, wrapped)
         return True
+
+    def _existing_ids(self, type_name: str, identities: list[str]) -> set[str]:
+        attribute = Id.get_attribute_name()
+        alternatives = " or ".join(
+            f"{{ $record has {attribute} {format_value(Id(identity))}; }}" for identity in identities
+        )
+        rows = self._conn.execute(
+            f"match $record isa {type_name}; {alternatives}; "
+            f'fetch {{"identity": $record.{attribute}}};'
+        )
+        return {row["identity"] for row in rows}
 
     def _connected_arrows(self, concept: Concept) -> list[Arrow]:
         identity_attribute = Id.get_attribute_name()
@@ -368,11 +411,7 @@ class GraphService:
                 arrows.append(arrow)
         return arrows
 
-    def _upsert_delta_concept(self, payload: dict[str, Any]) -> None:
-        existing = self._get_concept_entity(payload["concept_uuid"])
-        if existing is None:
-            self._manager(type(concept := self._build_concept_instance(payload))).insert(concept)
-            return
+    def _update_delta_concept(self, payload: dict[str, Any], existing: Concept) -> Concept:
         type_name = payload.get("type_name", type(existing).flags.name)
         concept_cls = get_concept_class_by_name(type_name, self.schema_name)
         if concept_cls is None:
@@ -381,7 +420,7 @@ class GraphService:
         fields.update(self._payload_attributes(payload))
         if concept_cls is type(existing):
             self._replace_attributes(existing, fields, touch=True)
-            return
+            return existing
         old = _concept_to_response(existing)
         allowed = concept_cls.get_all_attributes()
         merged = {key: value for key, value in old.items() if key in allowed}
@@ -397,18 +436,30 @@ class GraphService:
         self._manager(concept_cls).insert(replacement)
         for arrow in arrow_payloads:
             self._upsert_delta_arrow(arrow)
+        return replacement
 
-    def _upsert_delta_arrow(self, payload: dict[str, Any]) -> None:
-        existing = self._get_arrow_entity(payload["arrow_uuid"])
+    def _upsert_delta_arrow(
+        self,
+        payload: dict[str, Any],
+        concepts_by_uuid: dict[str, Concept] | None = None,
+        new_arrows: dict[type[Arrow], list[Arrow]] | None = None,
+        existing_ids: set[str] | None = None,
+    ) -> None:
+        identity = payload["arrow_uuid"]
+        existing = self._get_arrow_entity(identity) if existing_ids is None or identity in existing_ids else None
         merged = _arrow_to_response(existing) if existing else {}
         merged.update(payload)
         endpoints = {}
         for role in ("source", "target"):
             identity = merged[f"{role}_concept_uuid"]
-            endpoint = self._get_concept_entity(identity)
+            endpoint = concepts_by_uuid.get(identity) if concepts_by_uuid is not None else None
+            if endpoint is None:
+                endpoint = self._get_concept_entity(identity)
             if endpoint is None:
                 raise LookupError(f"Arrow references missing {role} concept '{identity}'")
             endpoints[identity] = endpoint
+            if concepts_by_uuid is not None:
+                concepts_by_uuid[identity] = endpoint
         arrow_cls = get_arrow_class_by_name(merged.get("type_name", get_all_arrow_classes(self.schema_name)[0].flags.name), self.schema_name)
         if arrow_cls is None:
             raise ValueError(f"Invalid arrow type '{merged.get('type_name')}'")
@@ -419,7 +470,10 @@ class GraphService:
                 merged = {key: value for key, value in merged.items() if key in allowed or key in {"type_name", "source_concept_uuid", "target_concept_uuid", "attributes"}}
                 merged["updated_at"] = _utc_now()
             replacement = self._build_arrow_instance(merged, endpoints)
-            self._manager(type(replacement)).insert(replacement)
+            if existing is None and new_arrows is not None:
+                new_arrows.setdefault(type(replacement), []).append(replacement)
+            else:
+                self._manager(type(replacement)).insert(replacement)
             return
         changed_roles = []
         for role in ("source", "target"):

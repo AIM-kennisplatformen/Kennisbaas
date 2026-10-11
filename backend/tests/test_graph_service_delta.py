@@ -75,9 +75,11 @@ def test_noop_and_ambiguous_retries_preserve_values_and_timestamps(delta_service
     assert delta_service.get_full_graph() == {"concepts": before["concepts"], "arrows": before["arrows"]}
     newer = batch(delta_service, 3, concepts=[{"concept_uuid": "one", "label": "Newer"}])
     delta_service.apply_delta(newer)
+    committed = delta_service.get_snapshot()
     delta_service.apply_delta(noop)
     assert delta_service.get_concept_by_uuid("one")["label"] == "Newer"
     assert delta_service.get_snapshot()["checkpoint"]["applied_sequence"] == 3
+    assert delta_service.get_snapshot() == committed
 
 
 @pytest.mark.integration
@@ -130,15 +132,21 @@ def test_type_change_preserves_incident_arrows_and_endpoint_change_is_in_place(d
 @pytest.mark.integration
 def test_deletion_is_idempotent_and_only_reads_connected_arrows(delta_service: GraphService, monkeypatch: pytest.MonkeyPatch) -> None:
     seed(delta_service)
+    before = delta_service.get_snapshot()
     deletion = batch(delta_service, 2, deleted_concepts=["one", "absent"], deleted_arrows=["absent"])
     def forbid_scan() -> None:
         pytest.fail("deletion must not scan unrelated arrows")
     with monkeypatch.context() as patch:
         patch.setattr(delta_service, "_all_arrow_entities", forbid_scan)
         delta_service.apply_delta(deletion)
+    after = delta_service.get_snapshot()
+    with monkeypatch.context() as patch:
+        patch.setattr(delta_service, "_all_arrow_entities", forbid_scan)
         delta_service.apply_delta(deletion)
-    assert delta_service.get_concept_by_uuid("one") is None
-    assert delta_service.get_full_graph()["arrows"] == []
+    assert after["concepts"] == [record for record in before["concepts"] if record["concept_uuid"] != "one"]
+    assert after["arrows"] == []
+    assert after["checkpoint"]["applied_sequence"] == 2
+    assert delta_service.get_snapshot() == after
 
 
 @pytest.mark.integration
@@ -270,3 +278,42 @@ def test_snapshot_and_checkpoint_share_one_read_transaction_during_projection(de
     assert snapshot == before
     assert delta_service.get_snapshot()["checkpoint"]["applied_sequence"] == 2
     assert delta_service.get_concept_by_uuid("one")["label"] == "Concurrent"
+
+
+@pytest.mark.integration
+def test_mixed_delta_preserves_existing_records_and_connects_new_records(delta_service: GraphService) -> None:
+    seed(delta_service)
+    before = delta_service.get_snapshot()
+    delta_service.apply_delta(batch(delta_service, 2,
+        concepts=[
+            {"concept_uuid": "one", "label": "Updated", "code": None, "domain": []},
+            {"concept_uuid": "four", "type_name": "solution", "label": "New solution", "code": "S4"},
+        ],
+        arrows=[
+            {"arrow_uuid": "edge", "target_concept_uuid": "four"},
+            {"arrow_uuid": "new-edge", "type_name": "demand_arrow", "source_concept_uuid": "four", "target_concept_uuid": "three"},
+        ],
+        wikis=[
+            {"concept_uuid": "one", "wiki_content": ""},
+            {"concept_uuid": "four", "wiki_content": "# New solution"},
+        ],
+    ))
+    after = delta_service.get_snapshot()
+    concepts = {record["concept_uuid"]: record for record in after["concepts"]}
+    arrows = {record["arrow_uuid"]: record for record in after["arrows"]}
+    original = {record["concept_uuid"]: record for record in before["concepts"]}
+    assert set(concepts) == {"one", "two", "three", "four"}
+    assert concepts["one"]["label"] == "Updated"
+    assert concepts["one"]["code"] is None
+    assert concepts["one"]["domain"] == []
+    assert concepts["one"]["wiki_content"] == ""
+    assert concepts["one"]["created_at"] == original["one"]["created_at"]
+    assert concepts["four"]["type_name"] == "solution"
+    assert concepts["four"]["code"] == "S4"
+    assert concepts["four"]["wiki_content"] == "# New solution"
+    assert concepts["two"] == original["two"]
+    assert concepts["three"] == original["three"]
+    assert arrows["edge"]["target_concept_uuid"] == "four"
+    assert arrows["new-edge"]["source_concept_uuid"] == "four"
+    assert arrows["new-edge"]["target_concept_uuid"] == "three"
+    assert after["checkpoint"]["applied_sequence"] == 2
