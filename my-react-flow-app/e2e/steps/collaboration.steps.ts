@@ -296,7 +296,8 @@ When('{string} reconnects', async ({ userSessions }, userName: string) => {
 
 async function goOffline(session: UserSession): Promise<void> {
   await session.context.setOffline(true);
-  await session.page.evaluate(() => window.yjsProvider?.configuration?.websocketProvider?.disconnect());
+  // Close the socket, not the transport: disconnect() opts out of automatic retry.
+  await session.page.evaluate(() => window.yjsProvider?.configuration?.websocketProvider?.webSocket?.close(4000, 'Test network interruption'));
   await session.page.waitForFunction(
     () => window.yjsProvider?.configuration?.websocketProvider?.status === 'disconnected',
     undefined,

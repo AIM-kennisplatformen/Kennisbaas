@@ -117,6 +117,11 @@ pooled socket reset leaves a non-idempotent account-creation outcome ambiguous.
 Use fresh connections, not automatic POST retries. Request errors and response
 diagnostics are redacted before propagation, without retaining unsafe causes.
 
+Ordinary collaboration outage fixtures set the browser context offline and close
+the active WebSocket, then restore network access and await authenticated sync.
+Do not call the transport's `disconnect()` to simulate network loss: it disables
+automatic retries, so bringing the browser online cannot reconnect it.
+
 Session recovery keeps the first protected return destination until a valid
 signed-in session replaces it. Closing the dialog does not reset that recovery;
 late notifications cannot reopen it or replace the return address with `/login`.
