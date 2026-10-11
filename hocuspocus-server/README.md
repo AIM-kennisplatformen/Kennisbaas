@@ -89,6 +89,12 @@ Complete features and suites are user-owned runs. The focused scenario stops Typ
 | `JOURNAL_PATH` | `./data/journal.sqlite` | SQLite file on a persistent local filesystem; Compose uses `/app/data/journal.sqlite` |
 | `VITE_OFFLINE_EDIT_GRACE_MS` | `120000` | Frontend-only user editing grace after connection loss |
 
+The local Compose override honors an explicit `HOCUSPOCUS_SERVICE_TOKEN` for
+both backend and Hocuspocus. The test stack runner passes the same value to
+the containers and Playwright workers; its token must not be replaced by a
+hard-coded local credential. HTTP graph reads, flushes, room unloads and
+maintenance require this shared service credential, not an account token.
+
 ## Persistence ownership
 
 `typedb-sync.js` captures touched concept/arrow map keys and changed wiki roots. It strips derived `has_wiki` metadata, retains explicit deletions and clears, and clears captured dirty versions only when they still match. Seeds and final layout positions use the same coordinator as ordinary edits.

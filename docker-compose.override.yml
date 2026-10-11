@@ -70,7 +70,7 @@ services:
       E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}
       ALLOWED_ORIGINS: http://localhost:5173
       JWT_SECRET: local-dev-jwt-secret
-      HOCUSPOCUS_SERVICE_TOKEN: local-dev-hocuspocus-service-token
+      HOCUSPOCUS_SERVICE_TOKEN: ${HOCUSPOCUS_SERVICE_TOKEN:-local-dev-hocuspocus-service-token}
       ALLOW_TEST_RESET: "true"
       # Local/dev only: enable the guarded passwordless dev-login endpoints
       # (GET /auth/dev-users, POST /auth/dev-login) that back the "log in as
@@ -98,7 +98,7 @@ services:
 
   hocuspocus:
     environment:
-      HOCUSPOCUS_SERVICE_TOKEN: local-dev-hocuspocus-service-token
+      HOCUSPOCUS_SERVICE_TOKEN: ${HOCUSPOCUS_SERVICE_TOKEN:-local-dev-hocuspocus-service-token}
       E2E_STACK_FINGERPRINT: ${E2E_STACK_FINGERPRINT:-development}
       E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}
       ROOM_IDLE_MAX_WARM_DOCUMENTS: ${ROOM_IDLE_MAX_WARM_DOCUMENTS:-8}

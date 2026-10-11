@@ -320,6 +320,15 @@ The API will be available at `http://localhost:8000`.
 - `uv run pytest` - Run tests (after `uv sync --dev`)
 - `uv lock` - Update the lock file after changing dependencies
 
+TypeDB 3.11.5 stores its databases at `/var/lib/typedb/data`; Compose mounts
+`typedb-data` there so database files survive container replacement alongside
+the collaboration journal. The former `/opt/typedb-server-linux-arm64/server/data`
+mount did not cover the image's active database directory. Before recreating an
+older deployment, identify its current data volume with `docker inspect`, stop
+TypeDB, and copy that volume into the empty named volume. Keep the source volume
+as a backup. Do not discard the journal or run `docker compose down -v` as a
+shortcut for this migration.
+
 #### TypeBridge dependency
 
 The backend uses [TypeBridge](https://github.com/ds1sqe/type-bridge), a Pythonic ORM for TypeDB. We use our own fork ([AIM-kennisplatformen/type-bridge-fork](https://github.com/AIM-kennisplatformen/type-bridge-fork)) which contains bug fixes on top of the upstream. This is configured in [`backend/pyproject.toml`](backend/pyproject.toml) via the `[tool.uv.sources]` section, which tells `uv` to fetch `type-bridge` from our fork's `master` branch instead of PyPI.
