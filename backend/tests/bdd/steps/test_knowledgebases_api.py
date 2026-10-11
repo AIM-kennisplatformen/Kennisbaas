@@ -4,6 +4,7 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
+from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 from pytest_bdd import parsers, scenarios, then
 from type_bridge import Database
@@ -332,7 +333,7 @@ def _legacy_migration(client: TestClient, state: Any, admin: dict[str, str]) -> 
             description="Existing legacy graph", position_x=12.0, position_y=34.0, attributes={},
         )
         assert graph.update_wiki_content(concept_uuid, "# Preserved legacy wiki")
-        before = graph.get_full_graph()
+        before = jsonable_encoder(graph.get_full_graph())
         assert len(before["concepts"]) == 1
     assert state.knowledgebases.get_kb_by_slug(slug) is None
     assert state.team_registry.storage_path.is_file()

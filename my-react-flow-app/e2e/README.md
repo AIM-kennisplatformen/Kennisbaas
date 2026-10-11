@@ -270,6 +270,9 @@ These rules also apply to the native and component test owners above:
   accounts with the same password. Setup must never assign the expected hash.
 - Legacy-field fixtures assert physical attribute absence before checking API
   defaults; delta persistence is verified through a fresh storage connection.
+- Compare storage snapshots with HTTP JSON in the same representation. Encode
+  datetime values with `jsonable_encoder` before full-payload equality checks;
+  retain timestamps and every field rather than excluding them.
 - Stale-generation safety requires an actual authentication rejection before
   synchronization, retired stale transports, and accepted/applied processing
   barriers before comparing the authoritative graph with its pre-edit baseline.
