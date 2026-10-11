@@ -248,8 +248,12 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     When('I type and select "phase one plain text"', () => typeAndSelect('phase one plain text'));
     And('I press the platform modifier U shortcut', () => modifierKey('u'));
     Then('exact text "phase one plain text" remains present and not underlined', () => {
-      expect(exactTextNode('phase one plain text')).toBeTruthy();
-      expect(closestForText('phase one plain text', 'u')).toBeNull();
+      const textNode = exactTextNode('phase one plain text');
+      expect(textNode.parentElement.closest('u')).toBeNull();
+      for (let element = textNode.parentElement; element; element = element.parentElement) {
+        expect(getComputedStyle(element).textDecorationLine.split(' ')).not.toContain('underline');
+        if (element === editorElement()) break;
+      }
     });
   });
 });

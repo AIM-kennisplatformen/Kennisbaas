@@ -20,6 +20,8 @@ type SameKnowledgebaseSwitchState = {
   entries: Record<ProjectionTeam, WorkspaceEntry>;
   nodeIds: Record<ProjectionTeam, string>;
   subsetValues: Record<ProjectionTeam, string>;
+  expectedVisibleIds: Record<ProjectionTeam, string[]>;
+  schemaResponseBaseline: number;
   schemaResponses: Array<{ teamId: string; assignedValues: string[] }>;
   schemaRoute: { pattern: string; handler: (route: Route) => Promise<void> };
   roomName: string;
@@ -30,6 +32,7 @@ type SameKnowledgebaseSwitchState = {
 
 type KnowledgebaseSwitchingState = {
   staleKnowledgebaseToken?: string;
+  demandEntry?: WorkspaceEntry;
   sameKnowledgebase?: SameKnowledgebaseSwitchState;
 };
 const states = new WeakMap<object, KnowledgebaseSwitchingState>();
@@ -91,6 +94,7 @@ async function switchToProjectionTeam(
   const entry = state.entries[teamKey];
   if (!entry.team) throw new Error(`Projection team ${teamKey} is unavailable`);
   state.preservationBeforeSwitch = await capturePreservationSnapshot(page);
+  state.schemaResponseBaseline = state.schemaResponses.length;
   await page.getByTestId('identity-kb-name').click();
   const option = page.getByTestId(
     `identity-switch-option-${entry.team.teamId}-${entry.knowledgebase.slug}`,
@@ -133,11 +137,9 @@ async function expectProjection(
   state: SameKnowledgebaseSwitchState,
   visibleTeam: ProjectionTeam,
 ): Promise<void> {
-  const hiddenTeam = visibleTeam === 'A' ? 'B' : 'A';
-  await expect(page.locator(`.react-flow__node[data-id="${state.nodeIds[visibleTeam]}"]`))
-    .toBeVisible({ timeout: 15_000 });
-  await expect(page.locator(`.react-flow__node[data-id="${state.nodeIds[hiddenTeam]}"]`))
-    .toHaveCount(0);
+  await expect.poll(() => page.locator('.react-flow__node').evaluateAll(
+    (nodes) => nodes.map((node) => node.getAttribute('data-id')).sort(),
+  ), { timeout: 15_000 }).toEqual(state.expectedVisibleIds[visibleTeam]);
 }
 
 async function expectSchemaForTeam(
@@ -146,7 +148,7 @@ async function expectSchemaForTeam(
 ): Promise<void> {
   const team = state.entries[teamKey].team;
   if (!team) throw new Error(`Projection team ${teamKey} is unavailable`);
-  await expect.poll(() => state.schemaResponses.findLast(
+  await expect.poll(() => state.schemaResponses.slice(state.schemaResponseBaseline).findLast(
     (response) => response.teamId === team.teamId,
   ) ?? null).toEqual({
     teamId: team.teamId,
@@ -181,7 +183,7 @@ async function expectCollaborationForTeam(
 
 Given(
   'I am authenticated and authorized for the Demand Research knowledgebase',
-  async ({ graphPage, page, request, workspaceFactory }) => {
+  async ({ graphPage, page, request, workspaceFactory, scenarioKey }) => {
     const admin = await workspaceFactory.getAdminAccount();
     const readKnowledgebases = async () => {
       const response = await request.get(`${BACKEND_URL}/registry/knowledgebases`, {
@@ -217,6 +219,7 @@ Given(
       kbToken: token,
       adminContext: true,
     };
+    getState(scenarioKey).demandEntry = entry;
 
     await workspaceFactory.installEntry(page, entry);
     graphPage.setWorkspace(entry);
@@ -231,13 +234,17 @@ Given('the Demand graph is connected', async ({ graphPage, page }) => {
       const startupState = window.yjsStartup?.startupState ?? null;
       return {
         startupReady: startupState === 'ready' || startupState === 'missing-doc-and-seeded',
+        providerSynced: window.yjsProvider?.synced === true,
+        roomName: window.yjsProvider?.configuration?.name ?? null,
+        hasDemandIdentity: Array.from(window.ydoc?.getMap('entities').values() ?? [])
+          .some((entity) => entity?.label === 'Responsible Data Framework'),
         hasDemandSeed: (window.ydoc?.getMap('entities').size ?? 0) > 400,
       };
     }), {
       timeout: 30_000,
       message: 'The Demand graph did not finish hydrating its seeded entities',
     })
-    .toEqual({ startupReady: true, hasDemandSeed: true });
+    .toEqual({ startupReady: true, providerSynced: true, roomName: 'kb-demand-research', hasDemandIdentity: true, hasDemandSeed: true });
 });
 
 When('I open the knowledgebase switcher', async ({ page }) => {
@@ -283,14 +290,22 @@ Then('the Demand graph should load again', async ({ page }) => {
   test.setTimeout(120_000);
   await expect
     .poll(
-      () => page.evaluate(() => ({
-        graphMounted: document.querySelector('.react-flow') !== null,
-      })),
+      () => page.evaluate(() => {
+        const startupState = window.yjsStartup?.startupState;
+        return {
+          startupReady: startupState === 'ready' || startupState === 'missing-doc-and-seeded',
+          providerSynced: window.yjsProvider?.synced === true,
+          roomName: window.yjsProvider?.configuration?.name ?? null,
+          hasDemandIdentity: Array.from(window.ydoc?.getMap('entities').values() ?? [])
+            .some((entity) => entity?.label === 'Responsible Data Framework'),
+          hasDemandSeed: (window.ydoc?.getMap('entities').size ?? 0) > 400,
+        };
+      }),
       {
         timeout: 90_000,
       },
     )
-    .toEqual({ graphMounted: true });
+    .toEqual({ startupReady: true, providerSynced: true, roomName: 'kb-demand-research', hasDemandIdentity: true, hasDemandSeed: true });
 });
 
 Then('the Demand schema should load without a network error', async ({ page }) => {
@@ -299,28 +314,43 @@ Then('the Demand schema should load without a network error', async ({ page }) =
       const startup = window.yjsStartup;
       return startup?.startupState ?? null;
     }), { timeout: 20_000 })
-    .not.toBe('error');
+    .toMatch(/^(ready|missing-doc-and-seeded)$/);
   await expect(page.getByTestId('collaboration-error-state')).toHaveCount(0);
 });
 
 Then('structured sync startup should succeed', async ({ page }) => {
   await expect
-    .poll(() => page.evaluate(() => window.yjsStartup?.errorKind ?? null), {
-      timeout: 20_000,
-    })
-    .toBeNull();
+    .poll(() => page.evaluate(() => ({
+      state: window.yjsStartup?.startupState ?? null,
+      errorKind: window.yjsStartup?.errorKind ?? null,
+      synced: window.yjsProvider?.synced === true,
+    })), { timeout: 20_000 })
+    .toMatchObject({ state: expect.stringMatching(/^(ready|missing-doc-and-seeded)$/), errorKind: null, synced: true });
 });
 
-Then('the stored knowledgebase token should be renewed', async ({ page, scenarioKey }) => {
+Then('the stored knowledgebase token should be renewed', async ({ page, request, graphPage, scenarioKey }) => {
   const staleKnowledgebaseToken = getState(scenarioKey).staleKnowledgebaseToken;
   if (!staleKnowledgebaseToken) throw new Error('No stale knowledgebase token was recorded');
+  const entry = getState(scenarioKey).demandEntry;
+  if (!entry) throw new Error('No expected Demand entry context was recorded');
   await expect
     .poll(() => page.evaluate(() => window.sessionStorage.getItem('kg.auth.token')), {
       timeout: 15_000,
     })
     .not.toBe(staleKnowledgebaseToken);
   const token = await page.evaluate(() => window.sessionStorage.getItem('kg.auth.token'));
-  expect(token?.split('.')).toHaveLength(3);
+  expect(token).toBeTruthy();
+  const response = await request.post(`${BACKEND_URL}/auth/verify`, {
+    data: { token, document_name: 'kb-demand-research' },
+  });
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({
+    kb_slug: graphPage.kbSlug,
+    schema_name: entry.knowledgebase.schemaName,
+    username: entry.account.name || entry.account.email,
+    team_id: null,
+    is_admin_context: true,
+  });
 });
 
 When(
@@ -378,19 +408,22 @@ Then('the World Cuisine graph should be laid out', async ({ page }) => {
   await expect
     .poll(
       async () => page.evaluate(() => {
-        const entities = Array.from(window.ydoc?.getMap('entities').values() ?? [])
-          .filter((entity) => entity?.type_name === 'chef' || entity?.type_name === 'restaurant');
-        const positions = new Set(
-          entities.map((entity) => `${entity.position_x},${entity.position_y}`),
-        );
-        return positions.size;
+        const entities = Array.from(window.ydoc?.getMap('entities').values() ?? []);
+        return {
+          entityCount: entities.length,
+          allPositioned: entities.every((entity) => Number.isFinite(entity.position_x)
+            && Number.isFinite(entity.position_y)),
+          distinctPositions: new Set(entities.map(
+            (entity) => `${entity.position_x},${entity.position_y}`,
+          )).size,
+        };
       }),
       {
         timeout: 30_000,
         message: 'World Cuisine nodes remained stacked at one position after switching',
       },
     )
-    .toBeGreaterThan(1);
+    .toEqual({ entityCount: 34, allPositioned: true, distinctPositions: 34 });
 });
 
 Given(
@@ -497,10 +530,20 @@ Given(
     expect(preservationBeforeSwitch.preservedEdit).toBe('This edit must survive both team switches');
     expect(preservationBeforeSwitch.wikiRootName).not.toBe('');
     expect(preservationBeforeSwitch.wikiState).not.toBe('null');
+    const expectedVisibleIds = await page.evaluate((values) => {
+      const entities = Array.from(window.ydoc!.getMap('entities').values());
+      const idsFor = (subset: string) => entities.filter((entity) => {
+        const domains = Array.isArray(entity.domain) ? entity.domain : entity.domain ? [entity.domain] : [];
+        return domains.length === 0 || domains.includes(subset);
+      }).map((entity) => String(entity.concept_uuid)).sort();
+      return { A: idsFor(values.A), B: idsFor(values.B) };
+    }, subsetValues);
     const sameKnowledgebase: SameKnowledgebaseSwitchState = {
       entries: { A: entryA, B: entryB },
       nodeIds,
       subsetValues,
+      expectedVisibleIds,
+      schemaResponseBaseline: 0,
       schemaResponses,
       schemaRoute: { pattern: schemaPattern, handler: schemaHandler },
       roomName: `kb-${entryA.knowledgebase.slug}`,

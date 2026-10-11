@@ -9,8 +9,8 @@ import { GraphWorkspace } from '../renderers/render-graph-workspace';
 
 const feature = await loadFeature('./node-deletion.feature');
 
-async function setup() {
-  const screen = await render(<GraphWorkspace confirmDeletes />);
+async function setup(onDocumentReady) {
+  const screen = await render(<GraphWorkspace confirmDeletes onDocumentReady={onDocumentReady} />);
   await expect.element(screen.getByTestId('rf__node-entity-a')).toBeVisible();
   return screen;
 }
@@ -24,10 +24,14 @@ describeFeature(feature, ({ Scenario }) => {
   Scenario('Cancelling the confirmation keeps the node', ({ Then }) => {
     Then('cancelling a focused-node deletion keeps exact UUID "entity-a"', async () => {
       writeSkipDeleteConfirm(false);
-      const screen = await setup();
+      let ydoc;
+      const screen = await setup((document) => { ydoc = document; });
+      const before = structuredClone(ydoc.getMap('entities').get('entity-a'));
       await requestFocusedDelete(screen);
       await expect.element(screen.getByTestId('delete-confirm-dialog')).toBeVisible();
       await screen.getByTestId('delete-cancel-button').click();
+      await expect.element(screen.getByTestId('delete-confirm-dialog')).not.toBeInTheDocument();
+      expect(ydoc.getMap('entities').get('entity-a')).toEqual(before);
       await expect.element(screen.getByTestId('rf__node-entity-a')).toBeVisible();
     });
   });
@@ -52,6 +56,7 @@ describeFeature(feature, ({ Scenario }) => {
       await screen.getByTestId('delete-confirm-button').click();
       expect(readSkipDeleteConfirm()).toBe(true);
       await screen.getByTestId('rf__node-entity-b').click();
+      await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-b');
       await requestFocusedDelete(screen, 'entity-b');
       await expect.element(screen.getByTestId('delete-confirm-dialog')).not.toBeInTheDocument();
       await expect.element(screen.getByTestId('rf__node-entity-b')).not.toBeInTheDocument();

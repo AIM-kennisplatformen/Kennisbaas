@@ -11,11 +11,12 @@ describe('isYjsConnectionReady', () => {
     })).toBe(false);
   });
 
-  it('accepts only a present, connected, synchronized provider', () => {
-    expect(isYjsConnectionReady({
-      providerPresent: true,
-      status: 'connected',
-      synced: true,
-    })).toBe(true);
+  it.each([
+    { providerPresent: true, status: 'connected', synced: true, expected: true },
+    { providerPresent: false, status: 'connected', synced: true, expected: false },
+    { providerPresent: true, status: 'connected', synced: false, expected: false },
+    { providerPresent: true, status: null, synced: true, expected: false },
+  ])('accepts only a present, connected, synchronized provider: $providerPresent/$status/$synced', ({ expected, ...state }) => {
+    expect(isYjsConnectionReady(state)).toBe(expected);
   });
 });

@@ -28,6 +28,7 @@ const POLL = { timeout: 15_000 } as const;
 type SelectionModelState = {
   collaborationBaselines: Map<string, { x: number; y: number }>;
   groupDragBaselines: { id: string; x: number; y: number }[];
+  marqueeIds?: string[];
 };
 
 const selectionModelStates = new WeakMap<object, SelectionModelState>();
@@ -173,10 +174,11 @@ When('I rename the focused node to {string}', async ({ page }, newName: string) 
   await waitForYjsEntityByLabel(page, newName, 15_000);
 });
 
-When('I marquee-select across the canvas', async ({ graphPage }) => {
+When('I marquee-select across the canvas', async ({ graphPage, scenarioKey }) => {
   // Place two known nodes at separated on-screen points and move the rest off
   // screen, so a single selection box deterministically encloses exactly them.
-  await graphPage.spreadTwoNodesForDrag();
+  const { firstId, secondId } = await graphPage.spreadTwoNodesForDrag();
+  getSelectionModelState(scenarioKey).marqueeIds = [firstId, secondId].sort();
   await graphPage.dragSelectionBox(0.15, 0.18, 0.85, 0.72);
 });
 
@@ -262,8 +264,13 @@ Then('no nodes should be selected', async ({ graphPage }) => {
   await expect.poll(() => graphPage.getSelectedNodeCount(), POLL).toBe(0);
 });
 
-Then('at least {int} nodes should be selected', async ({ graphPage }, count: number) => {
-  await expect.poll(() => graphPage.getSelectedNodeCount(), POLL).toBeGreaterThanOrEqual(count);
+Then('at least {int} nodes should be selected', async ({ page, scenarioKey }, count: number) => {
+  const expectedIds = getSelectionModelState(scenarioKey).marqueeIds;
+  if (!expectedIds) throw new Error('No enclosed marquee node identities were recorded');
+  expect(expectedIds.length).toBeGreaterThanOrEqual(count);
+  await expect.poll(() => page.locator('.react-flow__node.selected').evaluateAll(
+    (nodes) => nodes.map((node) => node.getAttribute('data-id')).sort(),
+  ), POLL).toEqual(expectedIds);
 });
 
 Then('the node titled {string} should not be selected', async ({ graphPage }, title: string) => {
@@ -281,7 +288,7 @@ Then('a node should be in rename mode', async ({ page }) => {
 Then('the context menu offers to deselect {int} concepts', async ({ page }, count: number) => {
   const item = page.getByTestId('context-menu-deselect-all');
   await expect(item).toBeVisible();
-  await expect(item).toContainText(`${count}`);
+  await expect(item).toHaveText(`Deselect ${count} ${count === 1 ? 'concept' : 'concepts'}`);
 });
 
 Then('the context menu does not offer to deselect', async ({ page }) => {

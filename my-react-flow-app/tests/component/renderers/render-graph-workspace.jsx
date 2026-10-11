@@ -77,6 +77,8 @@ export function GraphWorkspace({
   const [deleteRequest, setDeleteRequest] = useState({ open: false, ids: [] });
   const [tsmOpen, setTsmOpen] = useState(false);
   const pendingWikiNodeRef = useRef(null);
+  const pendingNavigationRef = useRef(null);
+  useEffect(() => () => clearTimeout(pendingNavigationRef.current), []);
   const [dontAskAgain, setDontAskAgain] = useState(false);
   const collaborationSession = useMemo(() => ({
     editing: editingState,
@@ -311,6 +313,8 @@ export function GraphWorkspace({
               edges={edges}
               nodeTypes={{ concept: CustomNode }}
               onNodeClick={(event, node) => {
+                clearTimeout(pendingNavigationRef.current);
+                pendingNavigationRef.current = null;
                 if (event.shiftKey) {
                   setSelectedIds((current) => {
                     const next = new Set(current);
@@ -319,11 +323,18 @@ export function GraphWorkspace({
                   });
                   return;
                 }
-                setSelectedId(node.id);
-                setSelectedIds((current) => current.size === 0 ? current : new Set());
-                onNavigate(node.id);
+                // Match App's deferred CCN activation so a real double-click can
+                // rename without the preceding click opening the wiki.
+                pendingNavigationRef.current = setTimeout(() => {
+                  pendingNavigationRef.current = null;
+                  setSelectedId(node.id);
+                  setSelectedIds((current) => current.size === 0 ? current : new Set());
+                  onNavigate(node.id);
+                }, 250);
               }}
               onNodeDoubleClick={(_event, node) => {
+                clearTimeout(pendingNavigationRef.current);
+                pendingNavigationRef.current = null;
                 setSelectedIds(new Set());
                 window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId: node.id } }));
               }}

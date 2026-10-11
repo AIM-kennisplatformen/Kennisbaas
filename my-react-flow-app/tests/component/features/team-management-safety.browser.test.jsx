@@ -122,7 +122,7 @@ describeFeature(feature, ({ Scenario }) => {
 
       await screen.getByTestId('team-remove-member-confirm').click();
       await expect.poll(() => calls).toHaveLength(1);
-      expect(calls[0].userId).toBe('user-bob');
+      expect(calls[0]).toEqual({ teamId: TEAM_A.team_id, userId: 'user-bob' });
     });
   });
 

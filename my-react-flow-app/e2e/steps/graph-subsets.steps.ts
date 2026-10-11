@@ -1,9 +1,11 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
 import type { WorkspaceEntry } from '../support/test-workspace';
+import { flushKnowledgebaseDocument, resolveHocuspocusServiceToken } from '../support/api-helpers';
 import { getYjsEntityByLabel } from '../support/yjs-helpers';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
+const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
 
 type SubsetSchema = {
   graph_subset_field?: string;
@@ -107,11 +109,14 @@ async function addRelatedConcepts(
     const sourceY = 0;
 
     ydoc.transact(() => {
-      // Reuse a backend-persisted concept so opening its collaborative wiki
-      // exercises the normal loader instead of waiting on a synthetic UUID.
+      // Preserve the persisted UUID and wiki association while giving the
+      // fixture source its scenario-named identity.
       entitiesMap.set(sourceId, {
         ...sourceEntity,
+        label: sourceLabel,
         domain: [domain],
+        position_x: sourceX,
+        position_y: sourceY,
       });
       entitiesMap.set(targetId, {
         concept_uuid: targetId,
@@ -127,7 +132,7 @@ async function addRelatedConcepts(
       entityIds.push([targetId]);
       edgesMap.set(edgeId, {
         arrow_uuid: edgeId,
-        type_name: 'generic_arrow',
+        type_name: 'demand_arrow',
         source_concept_uuid: sourceId,
         target_concept_uuid: targetId,
         label_forward: 'relates to',
@@ -238,8 +243,17 @@ When(
   'I add related concepts {string} and {string} in subset {string}',
   async ({ graphPage, page, scenarioKey }, sourceTitle: string, targetTitle: string, subset: string) => {
     const { sourceId, targetId } = await addRelatedConcepts(page, sourceTitle, targetTitle, subset);
-    getGraphSubsetState(scenarioKey).conceptIdsByAlias.set(sourceTitle, sourceId);
+    const state = getGraphSubsetState(scenarioKey);
+    state.conceptIdsByAlias.set(sourceTitle, sourceId);
+    await flushKnowledgebaseDocument(
+      page,
+      HOCUSPOCUS_CONTROL_URL,
+      requireEntry(state).knowledgebase.slug,
+      resolveHocuspocusServiceToken(),
+      { waitForLabel: targetTitle },
+    );
     await expect(graphPage.getNodeById(sourceId)).toBeVisible({ timeout: WIKI_TIMEOUT_MS });
+    await expect(graphPage.getNodeById(sourceId)).toContainText(sourceTitle);
     await page.getByRole('button', { name: /fit map/i }).click();
     await graphPage.waitForViewportStable();
     await expect(graphPage.getNodeById(targetId)).toBeVisible({ timeout: WIKI_TIMEOUT_MS });
@@ -477,13 +491,25 @@ Then('the new concept subset values should be empty', async ({ page, scenarioKey
 
 Then('the subset control should be below the concept title', async ({ page }) => {
   const panel = page.getByTestId('detail-panel');
-  const title = panel.locator('h1');
+  await expect(panel.locator('h1')).toBeVisible();
   const control = page.getByTestId('subset-control');
   await expect(control).toBeVisible();
-  const [titleBox, controlBox] = await Promise.all([title.boundingBox(), control.boundingBox()]);
-  expect(titleBox).not.toBeNull();
-  expect(controlBox).not.toBeNull();
-  expect(controlBox!.y + controlBox!.height / 2).toBeGreaterThan(titleBox!.y + titleBox!.height / 2);
+  await expect(async () => {
+    const { titleCenterY, controlCenterY } = await panel.evaluate((element) => {
+      const title = element.querySelector('h1');
+      const subsetControl = element.querySelector('[data-testid="subset-control"]');
+      if (!title || !subsetControl) {
+        throw new Error('The concept title and subset control must both be present');
+      }
+      const titleBox = title.getBoundingClientRect();
+      const controlBox = subsetControl.getBoundingClientRect();
+      return {
+        titleCenterY: titleBox.y + titleBox.height / 2,
+        controlCenterY: controlBox.y + controlBox.height / 2,
+      };
+    });
+    expect(controlCenterY).toBeGreaterThan(titleCenterY);
+  }).toPass({ timeout: WIKI_TIMEOUT_MS });
 });
 
 Then('the subset control should be read-only', async ({ page }) => {
@@ -521,12 +547,11 @@ Then('the Data panel should not contain the subset field', async ({ page }) => {
   await expect(page.locator('#properties-body').getByText('Domain', { exact: false })).toHaveCount(0);
 });
 
-Then(
-  'the new concept should be unfinished because {string} is needed',
-  async ({ page }, label: string) => {
-    await expect(page.getByTestId('detail-panel')).toContainText(`${label}' needs to be filled out`);
-  },
-);
+Then('the subset control should allow an explicit choice', async ({ page }) => {
+  const control = page.getByTestId('subset-control');
+  await expect(control).toHaveAttribute('aria-readonly', 'false');
+  await expect(control.getByRole('button', { name: 'Add', exact: true })).toBeEnabled();
+});
 
 Then(
   'the active team should be assigned only subset {string}',

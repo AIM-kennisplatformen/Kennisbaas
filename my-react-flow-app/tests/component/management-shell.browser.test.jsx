@@ -7,6 +7,7 @@ import { mswWorker } from './setup';
 import { LoginPage } from '@/pages/LoginPage';
 import { IdentityPanel } from '@/components/IdentityPanel';
 import { FloatingButtonBar } from '@/components/FloatingButtonBar';
+import { CMD_NAV_DESELECT_ALL, CMD_NAV_CLOSE_DETAIL_PANEL } from '@/commands';
 import {
   installComponentSession,
   ManagementShell,
@@ -128,8 +129,10 @@ test('the single Clean-up layout control dispatches prep commands and runs fcose
   await expect.element(cleanup).toBeVisible();
   expect(document.querySelectorAll('[data-testid="cleanup-layout-button"]')).toHaveLength(1);
   await cleanup.click();
-  expect(dispatch).toHaveBeenCalledTimes(2);
+  expect(dispatch.mock.calls).toEqual([[CMD_NAV_DESELECT_ALL], [CMD_NAV_CLOSE_DETAIL_PANEL]]);
   expect(onFcoseLayout).toHaveBeenCalledTimes(1);
+  expect(dispatch.mock.invocationCallOrder[0]).toBeLessThan(dispatch.mock.invocationCallOrder[1]);
+  expect(dispatch.mock.invocationCallOrder[1]).toBeLessThan(onFcoseLayout.mock.invocationCallOrder[0]);
 });
 
 test('knowledgebase drawer opens and closes exact team assignment dialog', async () => {

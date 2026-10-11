@@ -27,8 +27,8 @@ test('real graph workspace renders nodes and changes UUID-bound navigation', asy
   await expect.element(neonNode.getByTestId('node-title')).toHaveTextContent('The Neon Collective');
   await neonNode.click();
 
-  expect(onNavigate).toHaveBeenCalledWith('entity-b');
-  await expect.element(screen.getByTestId('component-detail-panel')).toBeVisible();
+  await expect.poll(() => onNavigate.mock.calls).toContainEqual(['entity-b']);
+  await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-b');
 });
 
 

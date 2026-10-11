@@ -1,11 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import { expect, request as playwrightRequest } from '@playwright/test';
 
 import { Given, When, Then } from '../fixtures/test';
 import { BACKEND_URL, BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD } from './user-authentication.steps';
 import {
-  postInternalKnowledgebaseGraph,
+  getInternalKnowledgebaseGraph,
+  postInternalKnowledgebaseDelta,
   resolveHocuspocusServiceToken,
 } from '../support/api-helpers';
+import { waitForYjsConnection } from '../support/yjs-helpers';
 
 const PUBLIC_CONCEPT_UUID = '01a06666-0000-7000-8000-00000000c001';
 const PUBLIC_NEIGHBOUR_UUID = '01a06666-0000-7000-8000-00000000c002';
@@ -21,6 +24,7 @@ const PUBLIC_NEIGHBOUR_UUID = '01a06666-0000-7000-8000-00000000c002';
 interface PublicScenarioState {
   slugByName: Map<string, string>;
   lastPublicGraphStatus?: number;
+  collaborativeSlug?: string;
 }
 
 const STATE = new WeakMap<object, PublicScenarioState>();
@@ -122,57 +126,80 @@ Given(
     // persistence routes without authenticating the visitor.
     const slug = await slugFor(scenarioKey, name);
     const serviceToken = resolveHocuspocusServiceToken();
-    await postInternalKnowledgebaseGraph(
-      BACKEND_URL,
-      slug,
-      serviceToken,
+    const kb = await findKb(name);
+    const snapshot = await getInternalKnowledgebaseGraph(BACKEND_URL, slug, serviceToken);
+    expect(snapshot.status, 'reading public fixture checkpoint').toBe(200);
+    const checkpoint = snapshot.json.checkpoint;
+    expect(checkpoint, 'internal graph checkpoint').toBeDefined();
+    if (!checkpoint) throw new Error('Internal graph checkpoint is missing');
+    expect(checkpoint.kb_id).toBe(kb.kb_id);
+    expect(checkpoint.data_epoch).toEqual(expect.any(String));
+    expect(checkpoint.data_epoch.length).toBeGreaterThan(0);
+    expect(Number.isSafeInteger(checkpoint.applied_sequence)).toBe(true);
+    expect(checkpoint.applied_sequence).toBeGreaterThanOrEqual(0);
+    expect(checkpoint.applied_batch_id === null
+      || (typeof checkpoint.applied_batch_id === 'string' && checkpoint.applied_batch_id.length > 0)).toBe(true);
+
+    const sequence = checkpoint.applied_sequence + 1;
+    const batchId = randomUUID();
+    const concepts = [
       {
-        concepts: [
-          {
-            concept_uuid: PUBLIC_CONCEPT_UUID,
-            type_name: 'problem',
-            label: 'Missing lineage',
-            position_x: 120,
-            position_y: 120,
-            domain,
-          },
-          {
-            concept_uuid: PUBLIC_NEIGHBOUR_UUID,
-            type_name: 'problem',
-            label: 'Trusted lineage',
-            position_x: 420,
-            position_y: 120,
-            domain,
-          },
-        ],
-        arrows: [{
-          arrow_uuid: '01a06666-0000-7000-8000-00000000a001',
-          source_concept_uuid: PUBLIC_CONCEPT_UUID,
-          target_concept_uuid: PUBLIC_NEIGHBOUR_UUID,
-          label_forward: 'resolved by',
-          label_backward: 'resolves',
-          description: 'Public neighbour fixture',
-        }],
+        concept_uuid: PUBLIC_CONCEPT_UUID,
+        type_name: 'problem',
+        label: 'Missing lineage',
+        position_x: 120,
+        position_y: 120,
+        domain: [domain],
       },
-    );
-    const request = await playwrightRequest.newContext();
-    try {
-      const response = await request.post(
-        `${BACKEND_URL}/internal/knowledgebases/${encodeURIComponent(slug)}/wiki/bulk`,
-        {
-          headers: { Authorization: `Bearer ${serviceToken}` },
-          data: {
-            wikis: [
-              { concept_uuid: PUBLIC_CONCEPT_UUID, wiki_content: '# Missing lineage\n\nPublic article one.' },
-              { concept_uuid: PUBLIC_NEIGHBOUR_UUID, wiki_content: '# Trusted lineage\n\nPublic article two.' },
-            ],
-          },
-        },
-      );
-      expect(response.status(), 'seeding public wiki fixtures').toBe(200);
-    } finally {
-      await request.dispose();
-    }
+      {
+        concept_uuid: PUBLIC_NEIGHBOUR_UUID,
+        type_name: 'problem',
+        label: 'Trusted lineage',
+        position_x: 420,
+        position_y: 120,
+        domain: [domain],
+      },
+    ];
+    const arrow = {
+      arrow_uuid: '01a06666-0000-7000-8000-00000000a001',
+      type_name: 'demand_arrow',
+      source_concept_uuid: PUBLIC_CONCEPT_UUID,
+      target_concept_uuid: PUBLIC_NEIGHBOUR_UUID,
+      label_forward: 'resolved by',
+      label_backward: 'resolves',
+      description: 'Public neighbour fixture',
+    };
+    const wikis = [
+      { concept_uuid: PUBLIC_CONCEPT_UUID, wiki_content: '# Missing lineage\n\nPublic article one.' },
+      { concept_uuid: PUBLIC_NEIGHBOUR_UUID, wiki_content: '# Trusted lineage\n\nPublic article two.' },
+    ];
+    const applied = await postInternalKnowledgebaseDelta(BACKEND_URL, slug, serviceToken, {
+      format_version: 1,
+      kb_id: checkpoint.kb_id,
+      data_epoch: checkpoint.data_epoch,
+      sequence,
+      batch_id: batchId,
+      concepts,
+      arrows: [arrow],
+      wikis,
+    });
+    expect(applied.status, 'seeding public graph and wiki fixtures').toBe(200);
+    const expectedCheckpoint = {
+      kb_id: kb.kb_id,
+      data_epoch: checkpoint.data_epoch,
+      applied_sequence: sequence,
+      applied_batch_id: batchId,
+    };
+    expect(applied.json.checkpoint).toEqual(expectedCheckpoint);
+
+    const readback = await getInternalKnowledgebaseGraph(BACKEND_URL, slug, serviceToken);
+    expect(readback.status, 'reading persisted public fixtures before publication').toBe(200);
+    expect(readback.json.checkpoint).toEqual(expectedCheckpoint);
+    expect(readback.json.concepts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ ...concepts[0], wiki_content: wikis[0].wiki_content }),
+      expect.objectContaining({ ...concepts[1], wiki_content: wikis[1].wiki_content }),
+    ]));
+    expect(readback.json.arrows).toEqual(expect.arrayContaining([expect.objectContaining(arrow)]));
   },
 );
 
@@ -199,11 +226,12 @@ Then('the visitor sees the public graph', async ({ page }) => {
 });
 
 Then('opening the first concept shows its stored wiki and linked neighbour', async ({ page }) => {
-  const concepts = page.locator('[data-testid^="public-concept-"]');
-  await expect(concepts.first()).toBeVisible({ timeout: 20000 });
-  await concepts.first().click();
+  const concept = page.getByTestId(`public-concept-${PUBLIC_CONCEPT_UUID}`);
+  await expect(concept).toBeVisible({ timeout: 20000 });
+  await concept.click();
 
   await expect(page.getByTestId('public-wiki-panel')).toBeVisible({ timeout: 20000 });
+  await expect(page.getByTestId('public-wiki-panel')).toHaveAttribute('data-concept-uuid', PUBLIC_CONCEPT_UUID);
   await expect(page.getByTestId('public-wiki-content')).toContainText('Public article one.');
   await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
   await expect(page.locator('textarea')).toHaveCount(0);
@@ -238,13 +266,33 @@ Then(
 
 When('the user enters the knowledgebase {string}', async ({ page, scenarioKey }, name: string) => {
   const slug = await slugFor(scenarioKey, name);
+  state(scenarioKey).collaborativeSlug = slug;
   await page.goto(`/kb/${slug}`);
 });
 
-Then('the graph should be rendered from the collaborative document', async ({ page }) => {
+Then('the graph should be rendered from the collaborative document', async ({ page, scenarioKey }) => {
   // Publishing must not change anything for a signed-in user: they still get
   // the collaborative room, not the public reader.
   await expect(page.getByTestId('rf__wrapper')).toBeVisible({ timeout: 30000 });
+  const slug = state(scenarioKey).collaborativeSlug;
+  if (!slug) throw new Error('No collaborative knowledgebase was entered.');
+  const connection = await waitForYjsConnection(page, 30000);
+  expect(connection.roomName).toBe(`kb-${slug}`);
+  const snapshot = await getInternalKnowledgebaseGraph(BACKEND_URL, slug, resolveHocuspocusServiceToken());
+  expect(snapshot.status).toBe(200);
+  expect(snapshot.json.concepts.length).toBeGreaterThan(0);
+  for (const concept of snapshot.json.concepts) {
+    if (typeof concept.concept_uuid !== 'string' || typeof concept.label !== 'string') {
+      throw new Error('Persisted collaborative concept lacks its UUID or label.');
+    }
+    await expect.poll(() => page.evaluate((uuid) => {
+      const entity = window.ydoc?.getMap('entities').get(uuid);
+      return typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+    }, concept.concept_uuid)).toEqual(expect.objectContaining({
+      concept_uuid: concept.concept_uuid, label: concept.label, type_name: concept.type_name,
+    }));
+    await expect(page.locator(`.react-flow__node[data-id="${concept.concept_uuid}"]`)).toContainText(concept.label);
+  }
   await expect(page.getByTestId('public-graph-view')).toHaveCount(0);
   await expect(page.getByTestId('public-domain-chooser')).toHaveCount(0);
 });

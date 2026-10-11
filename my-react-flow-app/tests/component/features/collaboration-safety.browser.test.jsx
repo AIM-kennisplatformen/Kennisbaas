@@ -79,6 +79,7 @@ describeFeature(feature, ({ Scenario }) => {
       expect(ydoc.getMap('entities').get('entity-a').label).toBe(originalTitle);
 
       await screen.getByTestId('rf__node-entity-a').click();
+      await expect.poll(() => screen.getByTestId('rf__node-entity-a').element().classList.contains('selected')).toBe(true);
       await userEvent.keyboard('{Backspace}');
       expect(ydoc.getMap('entities').has('entity-a')).toBe(true);
       expect(document.querySelector('[contenteditable="true"]')).toBeNull();
@@ -92,15 +93,27 @@ describeFeature(feature, ({ Scenario }) => {
         <GraphWorkspace editingState={CollaborationEditing.BLOCKED} onNavigate={onNavigate} />,
       );
       await screen.getByTestId('rf__node-entity-b').click();
-      expect(onNavigate).toHaveBeenCalledWith('entity-b');
+      await expect.poll(() => onNavigate.mock.calls).toContainEqual(['entity-b']);
 
       await screen.getByTestId('rf__node-entity-a').click();
+      await expect.poll(() => document.querySelector('[contenteditable="false"]')?.textContent).toBe('Luna Rivers');
       const wiki = document.querySelector('[contenteditable="false"]');
-      expect(wiki).toBeInstanceOf(HTMLElement);
       const selection = window.getSelection();
-      selection.selectAllChildren(wiki);
-      await userEvent.keyboard('{Control>}c{/Control}');
-      expect(selection.toString().length).toBeGreaterThan(0);
+      // The Playwright browser provider uses native keyboard copy/paste.
+      // Pasting into an independent receiver proves the system clipboard too,
+      // without requiring clipboard-read permission or a mocked clipboard API.
+      const receiver = document.createElement('textarea');
+      document.body.append(receiver);
+      try {
+        selection.selectAllChildren(wiki);
+        await userEvent.copy();
+        receiver.focus();
+        await userEvent.paste();
+        await expect.poll(() => receiver.value).toBe('Luna Rivers');
+      } finally {
+        receiver.remove();
+        selection.removeAllRanges();
+      }
     });
   });
 

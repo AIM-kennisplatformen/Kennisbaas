@@ -95,7 +95,18 @@ describe('command registry', () => {
     registerBuiltinCommands();
     const commands = ['node', 'edge', 'navigation', 'view']
       .flatMap((category) => commandRegistry.getByCategory(category));
-    expect(commands.length).toBeGreaterThan(0);
-    expect(new Set(commands.map((command) => command.id)).size).toBe(commands.length);
+    expect(commands.map((command) => command.id).sort()).toEqual([
+      'node.delete',
+      'node.startRename',
+      'edge.delete',
+      'edge.flipDirection',
+      'edge.startEditLabel',
+      'navigation.closeDetailPanel',
+      'navigation.closeContextMenu',
+      'navigation.closeTypeSelector',
+      'navigation.deselectAll',
+      'view.fitMap',
+      'view.zoomTo100',
+    ].sort());
   });
 });

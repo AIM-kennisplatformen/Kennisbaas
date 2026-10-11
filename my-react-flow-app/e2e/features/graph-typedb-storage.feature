@@ -1,4 +1,4 @@
-@api_bdd @migrated_api @integration @typedb @api
+@integration @typedb @persistence
 Feature: TypeDB Structured Storage
 
   Background:

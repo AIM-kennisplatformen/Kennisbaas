@@ -57,6 +57,29 @@ When('I wait for {int} seconds', async ({ page }, seconds: number) => {
 When('I wait for the graph to stabilize', async ({ graphPage, page }) => {
   await graphPage.waitForGraphLoaded();
   await waitForYjsReady(page, { timeout: 15000, minEntities: 1 });
+  await graphPage.waitForAutoLayoutSettled();
+  let previous: string | null = null;
+  let stableReads = 0;
+  await expect.poll(async () => {
+    const snapshot = await page.evaluate(() => {
+      if (window.__layoutMetrics?.isAnimating) return null;
+      const nodes = [...document.querySelectorAll('.react-flow__node')].map((node) => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [node.getAttribute('data-id'), x, y, width, height];
+      }).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+      if (nodes.length === 0) return null;
+      const viewport = document.querySelector('.react-flow__viewport');
+      if (!viewport) return null;
+      return JSON.stringify([getComputedStyle(viewport).transform, nodes]);
+    });
+    stableReads = snapshot !== null && snapshot === previous ? stableReads + 1 : 0;
+    previous = snapshot;
+    return stableReads;
+  }, {
+    timeout: 15_000,
+    intervals: [100],
+    message: 'Graph node geometry and viewport did not stabilize',
+  }).toBeGreaterThanOrEqual(3);
 });
 
 // ─────────────────────────────────────────────────

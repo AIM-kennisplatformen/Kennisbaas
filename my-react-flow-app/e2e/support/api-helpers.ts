@@ -1,6 +1,7 @@
 import { request as playwrightRequest, type Page } from '@playwright/test';
 
 import { SEED_SCHEMA_NAME } from './seed-data';
+import { redactCredentials, redactDiagnosticUrl } from './logging';
 
 export type ApiResponse = {
   status: number;
@@ -61,7 +62,7 @@ async function apiJsonRequest<T>(options: {
 }): Promise<JsonApiResponse<T>> {
   const request = await playwrightRequest.newContext();
   try {
-    const headers: Record<string, string> = { Accept: 'application/json' };
+    const headers: Record<string, string> = { Accept: 'application/json', Connection: 'close' };
     if (options.bearerToken) {
       headers.Authorization = `Bearer ${options.bearerToken}`;
     }
@@ -86,6 +87,9 @@ async function apiJsonRequest<T>(options: {
       body,
       json,
     };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(redactCredentials(`${options.method} ${redactDiagnosticUrl(options.url)} failed: ${message}`));
   } finally {
     await request.dispose();
   }
@@ -130,15 +134,25 @@ export async function getInternalKnowledgebaseGraph(
   });
 }
 
-export async function postInternalKnowledgebaseGraph(
+
+export async function postInternalKnowledgebaseDelta(
   baseUrl: string,
   kbSlug: string,
   serviceToken: string,
-  payload: StructuredGraphPayload,
-): Promise<JsonApiResponse<StructuredGraphPayload>> {
-  return await apiJsonRequest<StructuredGraphPayload>({
+  payload: {
+    format_version: 1;
+    kb_id: string;
+    data_epoch: string;
+    sequence: number;
+    batch_id: string;
+    concepts: StructuredGraphPayload['concepts'];
+    arrows: StructuredGraphPayload['arrows'];
+    wikis: Array<{ concept_uuid: string; wiki_content: string }>;
+  },
+): Promise<JsonApiResponse<{ checkpoint: NonNullable<StructuredGraphPayload['checkpoint']> }>> {
+  return await apiJsonRequest<{ checkpoint: NonNullable<StructuredGraphPayload['checkpoint']> }>({
     method: 'POST',
-    url: `${baseUrl}/internal/knowledgebases/${encodeURIComponent(kbSlug)}/graph`,
+    url: `${baseUrl}/internal/knowledgebases/${encodeURIComponent(kbSlug)}/delta`,
     bearerToken: requireBearerToken(serviceToken, 'Hocuspocus service token'),
     payload,
   });
@@ -228,8 +242,10 @@ export async function flushKnowledgebaseDocument(
       kb_id: receipt.kb_id, data_epoch: receipt.data_epoch, accepted_sequence: receipt.accepted_sequence,
     } },
   });
-  if (response.status < 200 || response.status >= 300
-    || response.json.kb_id !== receipt.kb_id || response.json.data_epoch !== receipt.data_epoch
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(`Collaboration flush failed for ${kbSlug}: HTTP ${response.status}`);
+  }
+  if (response.json.kb_id !== receipt.kb_id || response.json.data_epoch !== receipt.data_epoch
     || response.json.applied_sequence < receipt.accepted_sequence) {
     throw new Error(`TypeDB did not apply accepted sequence ${receipt.accepted_sequence} for ${kbSlug}`);
   }
