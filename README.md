@@ -317,8 +317,22 @@ The API will be available at `http://localhost:8000`.
 - `uv sync` - Install/update dependencies from lock file
 - `uv sync --dev` - Install with dev dependencies (pytest, etc.)
 - `uv run uvicorn app.main:app --reload` - Run development server
-- `uv run pytest` - Run tests (after `uv sync --dev`)
+- `uv run pytest` - Run non-integration tests (after `uv sync --dev`)
 - `uv lock` - Update the lock file after changing dependencies
+
+Run backend integration tests from the repository root with
+`node scripts/run-test-stack.mjs api-integration`. The runner provisions the
+required services and selects tests marked `integration`, including real credential
+storage, knowledgebase lifecycle/catalogs and token revocation, relation-role
+inheritance, legacy graph-field persistence, and the three real-TypeDB
+`has_any_concept()` checks. Those contracts use production services with isolated
+scenario-owned databases. Ordinary pytest deselects them; an unavailable database
+fails the integration run instead of skipping the checks.
+
+Cross-service document flush and persistence contracts are owned by Playwright's
+`graph-typedb-storage.feature` and `persistence-api.feature` under
+`my-react-flow-app/e2e/features/`. Run those through `npm run test:e2e`; they are
+not duplicated by backend BDD features.
 
 TypeDB 3.11.5 stores its databases at `/var/lib/typedb/data`; Compose mounts
 `typedb-data` there so database files survive container replacement alongside

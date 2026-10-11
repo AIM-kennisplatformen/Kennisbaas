@@ -380,7 +380,7 @@ def invitation_not_actionable(api_client: TestClient, api_scenario_state: dict[s
         "/registry/teams/invitations/accept",
         json={"token": api_scenario_state["invite_token"], "new_password": "unused-password"},
     )
-    assert response.status_code in {404, 409}
+    assert response.status_code == 409
 
 
 @then(parsers.parse('"{email}" can log in with password "{password}"'))

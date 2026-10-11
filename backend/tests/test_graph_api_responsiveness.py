@@ -45,7 +45,7 @@ def test_slow_graph_delta_does_not_block_other_requests() -> None:
                 json={"format_version": 1, "kb_id": "kb-test", "data_epoch": "epoch", "sequence": 1, "batch_id": "batch", "concepts": [], "arrows": []},
             )
 
-        await callback_fired.wait()
+        await asyncio.wait_for(callback_fired.wait(), timeout=1.0)
         return response.status_code, callback_delay
 
     status_code, callback_delay = asyncio.run(exercise_api())
@@ -80,7 +80,7 @@ def test_slow_authorized_wiki_read_does_not_block_other_requests() -> None:
                 "/knowledgebases/music/concepts/concept-1/wiki"
             )
 
-        await callback_fired.wait()
+        await asyncio.wait_for(callback_fired.wait(), timeout=1.0)
         return response.status_code, response.json()["wiki_content"], callback_delay
 
     status_code, wiki_content, callback_delay = asyncio.run(exercise_api())

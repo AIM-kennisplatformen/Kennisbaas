@@ -65,6 +65,8 @@ Een batch controleert bestaande concept- en pijl-ID's alleen voor de betrokken r
 
 `GET /internal/knowledgebases/{slug}/graph` leest concepten, pijlen, wiki-inhoud en checkpoint uit één read-transactie. De deltarespons bevat uitsluitend het checkpoint en timings. De oude collaboration-POST voor volledige grafieken en `/wiki/bulk` bestaan niet meer. Seeds en imports gaan via de Hocuspocus-journalcoördinator, niet via een tweede snapshotschrijver.
 
+De [API-scenario's voor schemamigraties](../backend/tests/bdd/features/schema-migrations-api.feature) controleren `flipped_direction` en `is_unplaced` via een gedeeltelijke delta. Na toepassing lezen ze de grafiek opnieuw met GET en controleren ze zowel het opgeslagen veld als het toegepaste checkpoint.
+
 Voor destructief onderhoud en schemawijzigingen moet de backend eerst exclusief eigenaarschap verkrijgen via de service-geauthenticeerde Hocuspocus-controlroute `POST /maintenance/kb-{slug}/acquire`, met de onveranderlijke `kb_id`. Hocuspocus blokkeert nieuwe acceptatie, bewaart de laatste roomwijzigingen, werkt alle eerder geaccepteerde batches bij en verwijdert de geladen room voordat hij een `ownership_id` afgeeft. Dit omvat ook geaccepteerde batches voor rooms die niet geladen zijn. Alleen een room unloaden is onvoldoende.
 
 De backend wacht op dit eigenaarschap zonder een TypeDB-transactie of streamlock vast te houden. Daarna gebruikt hij dezelfde lock per `kb_id` als de deltawriter. Onderhoud eindigt met `POST /maintenance/kb-{slug}/release`, met `kb_id` en `ownership_id`. Als Hocuspocus geen eigenaarschap kan verlenen, begint de backend niet met verwijderen of resetten.

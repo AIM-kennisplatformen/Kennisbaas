@@ -69,13 +69,27 @@ def seeded_knowledgebase(
 @given(parsers.parse('"{alias}" is authorized for the knowledgebase "{requested_slug}"'))
 def authorized_user(
     api_client: TestClient,
+    backend_state: Any,
     api_scenario_state: dict[str, object],
     alias: str,
     requested_slug: str,
 ) -> None:
     assert alias
-    assert requested_slug
-    api_scenario_state["account_token"] = _login_admin(api_client)
+    slug = _physical_slug(api_scenario_state, requested_slug)
+    knowledgebase = backend_state.knowledgebases.get_kb_by_slug(slug)
+    assert knowledgebase is not None
+    team = backend_state.team_memberships.create_team("Graph readers", "admin")
+    backend_state.team_memberships.add_member(team.team_id, "member")
+    backend_state.knowledgebases.teams[team.team_id] = team
+    backend_state.knowledgebases.eligible[("member", knowledgebase.kb_id)] = {team.team_id}
+    response = api_client.post(
+        "/auth/login",
+        json={"email": "member@example.com", "password": "member-password"},
+    )
+    assert response.status_code == 200
+    assert response.json()["is_admin"] is False
+    api_scenario_state["account_token"] = response.json()["token"]
+    api_scenario_state["account_alias"] = alias
 
 
 @given(parsers.re(r"the Hocuspocus service captured the full graph from GET /internal/knowledgebases/(?P<requested_slug>[^/]+)/graph"))
@@ -117,9 +131,9 @@ def get_authorized_graph(
     alias: str,
     requested_slug: str,
 ) -> None:
-    assert alias
+    assert alias == api_scenario_state["account_alias"]
     slug = _physical_slug(api_scenario_state, requested_slug)
-    token = str(api_scenario_state.get("account_token") or _login_admin(api_client))
+    token = str(api_scenario_state["account_token"])
     api_scenario_state["route_response"] = api_client.get(
         f"/knowledgebases/{slug}/graph",
         headers={"Authorization": f"Bearer {token}"},

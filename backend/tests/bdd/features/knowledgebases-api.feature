@@ -1,4 +1,4 @@
-@api_bdd @migrated_api @api
+@api_bdd @migrated_api @integration @api
 Feature: Knowledgebases and team assignment API
 
   Scenario: An admin creates a knowledgebase
@@ -31,7 +31,6 @@ Feature: Knowledgebases and team assignment API
   Scenario: A knowledgebase token is revoked when its team is unassigned
     Then the knowledgebase API contract "revoked-token" is enforced
 
-  @integration
   Scenario: Hocuspocus rejects an unauthenticated room-unload request
     Then the knowledgebase API contract "unload-auth" is enforced
 

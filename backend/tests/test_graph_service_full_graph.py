@@ -38,6 +38,14 @@ def test_representative_music_seed_applies_through_ordered_delta() -> None:
         "label_backward": relation.get("label_backward", ""),
         "description": relation.get("description", ""),
     } for relation in seed["relationships"]]
+    expected_concepts = {
+        concept["concept_uuid"]: {
+            **{key: value for key, value in concept.items() if key != "attributes"},
+            **concept["attributes"],
+        }
+        for concept in concepts
+    }
+    expected_arrows = {arrow["arrow_uuid"]: dict(arrow) for arrow in arrows}
     name = f"test_music_delta_{uuid.uuid4().hex}"
     typedb_service.ensure_named_database(name)
     try:
@@ -55,6 +63,18 @@ def test_representative_music_seed_applies_through_ordered_delta() -> None:
             assert len(graph["arrows"]) == 53
             assert graph["checkpoint"] == receipt["checkpoint"]
             assert {record["type_name"] for record in graph["concepts"]} >= {"musician", "band", "song", "genre", "instrument"}
+            actual_concepts = {record["concept_uuid"]: record for record in graph["concepts"]}
+            actual_arrows = {record["arrow_uuid"]: record for record in graph["arrows"]}
+            assert set(actual_concepts) == set(expected_concepts)
+            assert set(actual_arrows) == set(expected_arrows)
+            assert {
+                identity: {field: actual_concepts[identity][field] for field in expected}
+                for identity, expected in expected_concepts.items()
+            } == expected_concepts
+            assert {
+                identity: {field: actual_arrows[identity][field] for field in expected}
+                for identity, expected in expected_arrows.items()
+            } == expected_arrows
             print(f"graph_delta_music_seed_ms={elapsed_ms:.3f}")
     finally:
         typedb_service.drop_database(name)

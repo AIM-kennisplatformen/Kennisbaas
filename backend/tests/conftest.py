@@ -40,7 +40,7 @@ from app.services.team_membership import (
     TeamNotFoundError,
     TeamRecord,
 )
-from app.services.user_registry import UserRecord
+from app.services.user_registry import UserRecord, UserSpec
 from app.utils import auth as auth_utils
 from app.utils import deps
 from app.utils.auth import normalize_team_slug
@@ -95,6 +95,13 @@ class FakeUserRegistry:
         self.passwords[user.email] = password
         self.password_hashes[user.email] = f"hashed:{password}"
         return user
+
+    def ensure_users(self, specs: list[UserSpec]) -> list[UserRecord]:
+        return [
+            self.create_user(spec.email, spec.password, spec.name, spec.is_admin)
+            for spec in specs
+            if self.get_user_by_email(spec.email) is None
+        ]
 
 
     def list_users(self) -> list[UserRecord]:
@@ -160,6 +167,9 @@ class FakeUserRegistry:
     def reset_to_bootstrap_admin(self) -> None:
         admin = self.users["admin"]
         self.users = {admin.user_id: admin}
+        self.passwords = {admin.email: self.passwords[admin.email]}
+        self.password_hashes = {admin.email: self.password_hashes[admin.email]}
+        self.credential_tokens.clear()
         self.reset_count += 1
 
     def peek_password_hash(self, email: str) -> str | None:
@@ -207,6 +217,10 @@ class FakeTypeDBService:
             name
             for name in self.databases
             if not name.startswith(database_prefix) or name in excluded_names
+        }
+        self.graph_payloads = {
+            name: payload for name, payload in self.graph_payloads.items()
+            if name in self.databases
         }
 
 

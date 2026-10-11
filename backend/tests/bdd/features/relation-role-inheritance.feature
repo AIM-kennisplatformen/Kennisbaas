@@ -12,7 +12,7 @@ Feature: Relation role-player inheritance round-trip
   # back to valid concept UUIDs that reference real concepts.
 
   Background:
-    Given docker-compose services are running
+    Given the isolated TypeDB-backed API is available
     And a knowledgebase "test-role-inherit" with schema "music" and seeded graph data exists
 
   Scenario: An arrow across two distinct concrete concept subtypes hydrates both role players
