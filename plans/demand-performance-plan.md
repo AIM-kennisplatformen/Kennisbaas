@@ -1,8 +1,8 @@
 # Demand performance investigation and implementation plan
 
-Status: Phase 0 reproduction/trace/environment gate satisfied locally. Phase 1 coherent transitions and the wait modal, plus Phase 3 refresh batching, reference-preserving projection, incident-edge geometry, incremental bounds and card subscription isolation, are implemented and exercised locally. Phase 3 viewport culling was rejected after an offscreen freshness/geometry failure. Phase 2 production static serving, build-time public endpoints and local Vite separation are implemented with matched local dev/production journey proof; hosted rollout remains unverified. Phase 6 journal-first semantic capture, durable SQLite acceptance, ordered TypeDB deltas, restart replay, recovery-pinned payload retirement and client acknowledgement cutover are implemented and exercised locally. Its owning Playwright recovery run, physical query/round-trip attribution, backup operational validation and human data-model review remain open. The current whole-transition target is at most 4 seconds for every run and an arithmetic mean below 2 seconds per journey. All six Phase 3 shipping switch journeys pass those revised limits locally; normal admin login on the current build and hosted/user-device acceptance remain unverified. Initial rendering and Phase 4–7 work remain open. The Phase 3 mutation-guard dependency change also requires Robert Holwerda's human review.
+Status: Phase 0 reproduction/trace/environment gate satisfied locally. Phase 1 coherent transitions and the wait modal, plus Phase 3 refresh batching, reference-preserving projection, incident-edge geometry, incremental bounds and card subscription isolation, are implemented and exercised locally. Phase 3 viewport culling was rejected after an offscreen freshness/geometry failure. Phase 2 production static serving, build-time public endpoints and local Vite separation are implemented with matched local dev/production journey proof; hosted rollout remains unverified. Phase 6 journal-first semantic capture, durable SQLite acceptance, ordered TypeDB deltas, restart replay, recovery-pinned payload retirement and client acknowledgement cutover are implemented and exercised locally. Its owning Playwright recovery run, physical query/round-trip attribution, backup operational validation and human data-model review remain open. The current whole-transition target is at most 4 seconds for every run and an arithmetic mean below 2 seconds per journey. All six Phase 3 shipping switch journeys pass those revised limits locally; normal admin login on the current build and hosted/user-device acceptance remain unverified. Phase 4 retained-layout safety, enriched Demand seed geometry and profiling are implemented and exercised locally; residual manual overlaps were explicitly accepted, and layout responsiveness remains unresolved. Phase 5 reason-aware transport recovery and provider/Awareness lifetime fixes are implemented and exercised locally. Background socket timeouts are explained but not eliminated; human security review and hosted acceptance remain open. Initial rendering and Phase 7 work remain open. The Phase 3 mutation-guard dependency change also requires Robert Holwerda's human review.
 
-Date: 2026-10-09
+Date: 2026-10-11
 
 Phase identifiers remain stable for existing references. Execution priority follows the table below, not ascending phase numbers. Phase 6 now follows the completed refresh batching and precedes the main Phase 4 layout implementation.
 
@@ -503,49 +503,111 @@ Large initial application is still slow: the Sandbox seed took 32.204 s inside T
 Remaining gates are broader user-owned lanes, physical query/round-trip attribution, coordinated backup/restore operational validation, and Robert Holwerda's human review of backend/data-model, journal migration and maintenance changes. The owning Playwright container-recovery scenario now passes; this is not a claim that the complete cross-service test matrix or deployment acceptance has passed. Storage-full, post-commit response-loss, retirement and empty-graph proof remain real focused checks/manual fault smoke. The primary repeated distributions preceded the final retirement/empty-stream corrections; an additional final-version cross-KB transition completed in 2.183 s with the same production frontend bundle and exact measurement/handle/freshness invariants. That single observation did not close the original subsecond target and cannot establish a per-journey mean against the revised target. Current-build repeated switch evidence comes from Phase 3.
 
 
-## Phase 4: layout scheduling and animation decision spike
+## Phase 4: retain current layout execution and validate completion
 
-Dependencies: Phase 0 established separate fresh/manual-layout blocking, but did not isolate all solver subphases. The main layout implementation follows Phase 6 persistence and the remaining transition replay. A read-only layout spike may proceed independently with separate geometry ownership. Layout is not the cause of the measured existing-graph switches, so it is not a prerequisite for removing persistence waits. No time-slicing, worker, or viewport strategy is accepted by this plan update.
+Dependencies: Phase 0 established separate fresh/manual-layout blocking, but did not isolate all solver subphases. Layout profiling and any evidence-backed implementation follow Phase 6 persistence and the remaining transition replay. Read-only profiling may proceed independently with separate geometry ownership. Layout is not the cause of the measured existing-graph switches, so it is not a prerequisite for removing persistence waits.
+
+Decision from the 2026-10-11 discussion: retain synchronous fCoSE calculation, followed by the existing local interpolation and one final shared position publication. Do not introduce time-sliced execution, worker execution, solver-progress snapshots, or a new collaborator animation protocol. The installed solver already terminates its iteration loop when `tick()` returns `true`; this decision does not require a solver code change and does not resolve the measured synchronous browser freeze.
 
 ### 4.1 Split the current layout into measurable phases
 
-Record conversion and dimension preparation, spectral initialization, iterative solver work, component relocation/packing, finalization, and React Flow interpolation. Record time to first movement, longest blocked task, responsiveness during calculation, rendering frame cost, and total completion time.
+Record conversion and dimension preparation, spectral initialization, iterative solver work, component relocation/packing, finalization, and React Flow interpolation. Record time to first movement, longest blocked task, responsiveness during calculation, rendering frame cost, and total completion time. Attribute calculation and animation separately; early solver termination is not proof of responsive execution.
 
-### 4.2 Prototype time-sliced fCoSE
+- [x] Profile the retained solver on actual measured Demand geometry, and exercise browser calculation, first movement, interpolation and final publication separately. Measurements and their environment boundaries are recorded in section 4.6.
 
-- [ ] Initialize one solver once and retain its cooling, constraints, tree-reduction, and convergence state.
-- [ ] Drive tick batches with a small measured per-frame computation budget, leaving time for React Flow and paint.
-- [ ] Publish at most one intermediate position batch per display frame.
-- [ ] Replace the separate one-second interpolation in this variant with solver-progress display.
-- [ ] Perform the proper finalization, including bounds, tiling, and any component relocation/packing.
-- [ ] Retain center-to-top-left conversion and measured card dimensions.
+### 4.2 Retain solver-driven termination and current animation
 
-The existing fCoSE adapter needs adaptation; setting animate to true is not sufficient. Restarting layout.run with smaller iteration counts is not continuous execution. A CoSE-Bilkent during-mode experiment can test the UI concept but cannot establish equivalent fCoSE output.
+- [x] Confirm the installed CoSE solver's synchronous loop uses `while (!layoutEnded) { layoutEnded = this.tick(); }`. Source inspection established the existing behavior; subsequent instrumented runs recorded termination before 5,000 ticks. This is not a new early-termination optimization.
+- Keep `numIter: 5000` as the existing iteration-limit parameter, not a requirement to execute exactly 5,000 ticks. The solver can finish earlier through convergence; tree regrowth can require further work before `tick()` returns `true`.
+- Let the existing adapter finish actual finalization, tiling and component relocation before extracting final coordinates. Iterative termination alone is not the final-position publication boundary. Optional component packing requires the `layoutUtilities` extension, which is not registered in the current application despite `packComponents: true`.
+- Retain measured card dimensions and center-to-top-left conversion.
+- Retain the current local interpolation toward the calculated final positions. Its configured duration is one second, with early completion when every node's remaining movement is below 0.5 flow-coordinate units. On completion it calls the final position writer and completion callback; frame scheduling can delay actual completion beyond the configured duration.
+- Use the user-approved wider spacing, `nodeSeparation: 600` and `idealEdgeLength: 900`, for retained synchronous layout. It enlarges the fitted graph and reduces overlap; it does not guarantee collision-free solver output. The user explicitly chose to allow residual manual-layout overlaps rather than add a final rectangle-separation pass.
 
-### 4.3 Prototype worker execution if time-slicing leaves long tasks
+### 4.3 Retain derived edge attachments; defer scheduling alternatives
 
-If preparation, spectral work, a single tick, or finalization remains expensive, run the headless layout in a dedicated worker. Compare final-position-only delivery with throttled progress snapshots. Measure transfer/serialization and React Flow work as well as worker computation.
+Keep the Phase 3 incident-edge geometry path during local interpolation: derive attachment choices from displayed node positions, recalculate affected incident edges, and preserve rendered-edge references when handle choices do not change. Attachment IDs remain derived presentation state, not persisted layout data. Moving a card does not require remeasuring its card-relative handles; retain the existing measurement-freshness path for actual card or handle geometry changes.
 
-### 4.4 Evaluate fixed-seed precomputation
+Do not add separate attachment throttling, frozen attachment choices, or hysteresis as part of this decision. Time-sliced fCoSE and dedicated-worker prototypes are deferred, not remaining implementation tasks in this phase. Reopening either requires a separate explicit decision based on measured blocking and the additional presentation, cancellation and collaboration complexity.
 
-For immutable seed graphs, compare stored initial positions against current measured card sizes. This can remove first-open layout but does not fix manual layout. Do not accept overlapping approximations to improve a timing number.
+### 4.4 Validate the enriched seed positions
 
-### 4.5 Define cancellation and ownership before implementation
+The seed data has already been enriched with positions. Precomputing initial positions is no longer an open task; this section now covers validation rather than a precomputation experiment.
 
-- [ ] Discard results for an obsolete graph, room generation, or layout request.
-- [ ] Define behavior when a user drags or edits topology during layout. Cancel rather than overwrite a newer edit unless an explicit policy says otherwise.
-- [ ] Keep one collaborative layout owner.
-- [ ] Revisit the current 15-second stale running-claim rule. A slower time-sliced run must not let a second client claim the same work while the original run is valid.
-- [ ] Publish final positions once in one Y.Doc transaction. Intermediate frames remain local presentation.
-- [ ] Respect reduced-motion behavior.
+- [x] Verify that a freshly seeded graph uses its stored positions without triggering unnecessary automatic layout.
+- [x] Compare stored positions with current measured card sizes and handle geometry. The original Demand seed had 151 measured overlaps; coordinate-only re-enrichment removed them in the fresh corrected seed, with every canonical coordinate and handle retained. Music had no overlaps and was not changed.
 
-Decision gate: compare current execution, time-sliced execution, and any worker/precomputed variant using the same measured nodes and graphs. Choose based on input responsiveness, completion time, final overlap/quality, intermediate visual stability, cancellation correctness, and dependency-maintenance cost. Record the significant architecture choice in the existing ADR convention if implementation requires one.
+The enriched Demand seed is corrected and exercised, not merely assumed valid from coordinate presence. Seed positions do not remove the manual-layout path or its synchronous blocking. Existing knowledgebase positions are not migrated or overwritten by the seed correction.
 
-Implementation exit gate: fresh and manual Demand layouts remain usable during work, end with correct positions, cannot overwrite newer edits, and converge to the same shared final result after reload or a second-client join. Profile React Flow animation separately; moving computation off-thread does not eliminate per-frame rendering cost.
+### 4.5 Validate existing publication, cancellation and ownership
+
+Retain the current collaboration behavior: intermediate animation frames are local to the initiating client; other collaborators receive the final shared coordinates, not solver-progress snapshots. The final position writer updates coordinates in one Y.Doc transaction after exact final local nodes commit. The completion callback subsequently marks the shared claim complete in a separate update. Layout completion remains distinct from durable-save acknowledgement. Manual layout now reuses the existing `auto-seeded-layout` claim key, record shape and stale rule, so manual and automatic layout respect the same owner; no server lease or new progress protocol is introduced.
+
+- [x] Reject obsolete document/request results and check live knowledgebase/team, schema readiness and room generation before calculation, every frame and final publication. Technical boundary contracts cover supersession/document replacement; real navigation published no outgoing layout coordinates and preserved the destination's stored positions.
+- [x] Cancel on active dragging, newer authoritative coordinates, membership/endpoints and measured-footprint/freshness changes. Native pointer input and real peer coordinate/endpoint edits preserved newer edits and prevented final layout publication; unaffected local positions restore by node ID.
+- [x] Verify shared claim ownership, simultaneous-claim convergence, obsolete-owner release/completion rejection, the exact 15-second boundary and real expired-claim takeover. A second real client did not start layout while the first client's synchronized claim was running. The owning two-client initially unpositioned-seed scenario passed. This is not a globally exclusive lock under network partition.
+- [x] Verify one final coordinate transaction, no intermediate-frame persistence, and collaborator/TypeDB/reload agreement on all final positions.
+- [x] Verify reduced motion bypasses node/viewport interpolation while preserving one exact final coordinate transaction and collaborator/reload agreement.
+
+Verification gate: profile the retained execution and animation on the same measured nodes and graphs, and exercise the enriched seed, manual-layout completion, edge geometry and existing collaboration behavior. Do not report the existing `tick()` termination loop as a newly implemented optimization or a measured timing improvement.
+
+Exit gate: stored seed positions avoid unnecessary first-open calculation, manual layout ends with valid shared positions and correctly attached edges, newer edits are not overwritten, and collaborators and reloads agree on the final result. The local selected behavior is exercised. The user-approved exception permits residual manual card overlaps, so collision-free manual geometry is not claimed. The broader goal of remaining responsive during layout is still unresolved; retaining synchronous execution does not close that performance gate.
+
+### 4.6 Exercised implementation and accepted limitations
+
+The [solver phase measurements](evidence/demand-performance-phase4/solver-phases-600-900.json), [initial seed/dimension investigation](evidence/demand-performance-phase4/seed-geometry.json), [corrected first-open seed smoke](evidence/demand-performance-phase4/fixed-seed-smoke.json), [collaborative layout smoke](evidence/demand-performance-phase4/collaborative-layout-smoke.json), [cancellation smoke](evidence/demand-performance-phase4/cancellation-smoke.json), [ownership/reduced-motion proof](evidence/demand-performance-phase4/ownership-reduced-motion-smoke.json), [verification record](evidence/demand-performance-phase4/verification.json) and [integrity manifest](evidence/demand-performance-phase4/manifest.json) retain the actual results and surface captures. All fixture mutations used the isolated `demand-phase4` stack and disposable knowledgebases; no existing user/production graph was repositioned.
+
+Three instrumented Node 24.4.0 runs used the actual 475 measured Demand cards and 873 edges with the shipping proof-quality/5,000-limit/600–900 spacing configuration. Preparation, spectral initialization, iteration, post-layout/tiling, component relocation and coordinate extraction were timed independently. These are Node timings, not browser tasks; nested preparation/solver categories must not be added together. The following medians are milliseconds except tick count.
+
+| Boundary | Median |
+| --- | ---: |
+| Conversion, included in preparation | 0.191 ms |
+| Cytoscape/dimension preparation | 8.201 ms |
+| Spectral initialization | 32.102 ms |
+| Iterative solver, including tree regrowth/bounds | 883.446 ms |
+| Post-layout | 0.021 ms |
+| Tiling finalization | 0.017 ms |
+| Component relocation | 0.163 ms |
+| Coordinate extraction | 0.182 ms |
+| Whole calculation | 946.721 ms |
+| Ticks before the termination signal | 987 |
+
+Recorded tick counts were 888, 987 and 1,089, each with one termination signal and a 5,000 iteration parameter. Optional component packing was inactive because the application has no registered `layoutUtilities`. The measured dimension transfer was correct for every card, including the existing 48-unit collision-footprint inflation; missing dimensions did not explain the original overlaps.
+
+The real development-browser manual run completed its claim in 2.534 seconds, with a 1.134-second longest task and subsequent interpolation/update tasks of 107–127 ms. Its first recorded moved frame followed the blocked calculation; all intermediate samples still had zero shared coordinate publications. Final publication changed all 475 coordinates once, and the peer agreed exactly. All 3,800 handles matched card boundaries and all 1,746 SVG endpoints matched the outward handle perimeters within 0.002 flow units. These browser recordings use Chrome 154 with a separate Chromium peer and development serving, not the archived Phase 0 production executable, a matched speedup comparison, or certified INP/compositor proof.
+
+The corrected committed seed has zero measured card overlaps on fresh first opening, all 475 canonical coordinates, 475 wiki roots and no automatic claim/calculation. Its non-position payload SHA256 remains `581c59f023d599e8545a47a7d7aee7ff864d4c0cda27cabb8e3c45bc82d0f6f1`. The wider arrangement occupies more space at whole-map fit, as explicitly accepted. Manual output still had two overlapping pairs in the ordinary browser proof and one with reduced motion; the shipping-option Node recordings had 0–3. A wider 600–1500 experiment also left residual overlaps and was not shipped. The user selected **Allow residual overlaps**, so no deterministic collision-separation pass or solver retry was added.
+
+Cancellation proof includes real remote coordinates, a real remote endpoint edit, native dragging and navigation to a different document. Cancelled runs did not publish layout positions; unaffected positions restored and newer changes survived. A hard navigation can leave the outgoing claim running at the peer until the retained stale rule allows takeover, because disconnect may precede transmission of claim release. That does not authorize an obsolete result to publish. The 15-second rule is retained; no heartbeat, lease, or background-session responsiveness guarantee is claimed.
+
+Verification: 25 technical component boundary contracts, four native claim contracts, one native seed-geometry regression and the single named two-client seeded-layout Playwright scenario passed in focused runs. The initial animation contract run had 21 failures out of 22 cases; the seed regression failed on the real 151 overlaps before correction. The production build and targeted lint passed; the existing large-chunk warning remains. The stack owner stopped its isolated services afterward, and browser probes released their tabs. No whole feature/suite, hosted rollout, user-device acceptance or elimination of synchronous/rendering blocking is claimed. Review category: graph UI and seed geometry; existing authentication, data model, persistence acknowledgement and journal contracts are unchanged.
+
+### 4.7 Small measured improvements with animation retained
+
+The user selected two behavior-preserving changes after browser attribution: batch entity atom propagation and narrow the memoized card's props. Node and camera animation remain unchanged, as do solver execution/options, incident-edge choices, shared layout claims, final coordinate publication and durable-save acknowledgement. No worker, scheduler, cache, dependency or generic batching framework was added.
+
+[applyEntityChangesAtom](../my-react-flow-app/src/store/knowledgeGraphAtoms.js) applies only the changed UUID/raw-record pairs in one write action, using the existing record normalizer and null for deletion. It never changes the entity ID index. The [Yjs bridge](../my-react-flow-app/src/hooks/useGraphYjsBinding.js) uses it once per entity-map notification and for initial valid-record hydration; ID and edge observers keep their existing behavior. Partial changes preserve untouched records and IDs, unlike the investigation's full-initialization shortcut.
+
+[CustomNode](../my-react-flow-app/src/components/CustomNode.jsx) is now a thin renderer forwarding only `id`, `data` and `selected` to its memoized card. The card's entity/context subscriptions and editing behavior remain inside that boundary. Changing unused React Flow absolute-position props no longer invalidates the card; no custom comparator or ignored-prop list is maintained.
+
+The [measurement and correctness record](evidence/demand-performance-phase4-improvements/measurements.json) and [source/evidence manifest](evidence/demand-performance-phase4-improvements/manifest.json) retain one before and two after development-browser recordings on the same disposable full-Demand knowledgebase, browser, viewport, canonical starting coordinates and seeded calculation. All node order, geometry and edge-order signatures matched, and all 475 calculated final positions matched exactly.
+
+| Browser boundary | Before | After run 1 | After run 2 |
+| --- | ---: | ---: | ---: |
+| Mean ordinary animation/update task | 133.4 ms | 106.6 ms | 99.9 ms |
+| Final update task | 304.4 ms | 200.8 ms | 203.2 ms |
+
+The validated live-store probe observed one 475-entity snapshot notification, one unfinished-list notification and one 475-coordinate transaction whose synchronous duration was 4 ms. Visible intermediate animation frames remained; the synchronous initial task still ranged from 992 to 1,161 ms in these recordings. These limited development/profile recordings establish the exercised improvement, not a production timing distribution, hosted acceptance or an elimination of browser blocking.
+
+Verification: five native state contracts and three real-card component contracts passed. The state contracts cover partial updates, untouched-reference/index preservation, deletion, key/record normalization and complete derived-subscriber snapshots. The real card moved without rereading unchanged metadata; data/selection styling, entity updates and blocked editing still worked. Actual peer edits, an incremental addition/deletion, all 475 final coordinates, 873 edges, 3,800 handles, TypeDB projection and reload parity were exercised. The single named two-client initially unpositioned-seed scenario also passed after both changes. Production build passed with the existing large-chunk warning; focused lint retained only the already-recorded CustomNode helper-export error and measurement-effect dependency warning. No whole feature/suite was launched. Browser tabs were released and the owning test runner stopped the isolated services.
+
+
 
 ## Phase 5: diagnose periodic reconnects and listener retention
 
 Dependencies: Phase 0 socket captures and forced-GC retention evidence are available. Bring retention attribution and timeout diagnosis forward alongside Phase 1, under the same provider/auth integration owner; they need not wait for layout. Any recovery or listener fix still depends on identifying its specific cause and owning correctness contract.
+
+Status: local diagnosis, selected lifecycle fixes and focused acceptance proof are complete. The server timeout policy is unchanged. Periodic hidden-tab socket loss remains, but ordinary recovery no longer replaces the provider or document. Human security review and hosted/device acceptance are not complete.
 
 ### 5.1 Find the actual close initiator
 
@@ -566,6 +628,106 @@ The Phase 0 retaining path starts at the current Y.Doc observer Map/Set and reac
 For a confirmed Awareness lifetime defect, prefer a compatible upstream fix. Otherwise maintain a narrow dependency patch that unregisters the document destroy callback when the Awareness instance is destroyed. Do not manipulate Y.Doc private observer tables in application code. Check provider ownership before changing shared Awareness lifetime, and verify that the specific retaining path disappears after forced GC.
 
 Exit gate: healthy foreground idle sessions do not churn providers; the diagnosed background timeout/resume behavior meets the agreed recovery contract; pending edits survive ordinary loss; stale-generation/auth failures remain safe; repeated replacement cycles do not accumulate retained obsolete providers, Awareness instances, or bindings after GC. Verify team/token replacement separately from ordinary loss, with comparable ending projections and a sufficiently long run to distinguish retention from a plateau.
+
+### 5.4 Exercised implementation and remaining acceptance
+
+The [measurement record](evidence/demand-performance-phase5/measurements.json),
+[focused verification](evidence/demand-performance-phase5/verification.json), and
+[integrity manifest](evidence/demand-performance-phase5/manifest.json) retain the
+actual production executable comparison, sanitized retaining paths, browser
+captures and focused stack-owner outputs.
+
+The genuinely hidden Chrome 154 tab recorded nine socket losses over 600,518 ms.
+The visible tab recorded none. Repeated intervals were 61,886 to 62,016 ms. Each
+hidden loss received a server Hocuspocus CLOSE message with `Connection Timeout`,
+followed by the WebSocket `4408` close. The installed server's 30-second inbound
+message checker produces that sequence. A controlled debugger suspension also
+received the server close, with a provider-watchdog race on resume. The exact
+browser timer scheduling responsible for missing renewal traffic is not isolated.
+There was no reverse proxy on the local collaboration connection, and no evidence
+assigns the loss to authentication expiry. This is not hosted close-initiator proof.
+
+All nine hidden recoveries reused the same provider, document and generation;
+resynchronization followed the WebSocket close in 1,957 to 2,366 ms. Six separate
+short-interruption production runs recovered in 1,210 to 1,280 ms with the same
+identities and accepted checkpoint. These are synchronization intervals, not
+complete graph-readiness, INP or durable-write timings. No heartbeat,
+`forceSyncInterval`, timeout extension or retry-count workaround was added.
+
+[useYjsProvider](../my-react-flow-app/src/hooks/useYjsProvider.js) now delegates
+ordinary loss to the provider's authenticated transport retry. Fenced generations,
+unavailable graph data and the protocol-only room-eviction close return to startup
+preflight. Team/token changes still replace the authenticated provider. A rejected
+token, startup HTTP 401 or authentication failure blocks editing immediately;
+obsolete connect/sync callbacks cannot clear that failure. Ordinary loss retains
+the existing editing grace and journal-acceptance rules.
+Authentication rejection also disables the chooser's automatic single-choice entry.
+Previously that path reopened the rejected knowledgebase repeatedly. The dedicated
+real-server regression failed before the change and passed after it: the chooser
+remained usable, a manual retry authenticated, and a graph edit reached the peer.
+Rejected credentials cancel a pending acceptance without losing an older accepted
+checkpoint, and never receive the ordinary offline-deadline IME exception.
+
+Two retention causes were separated. Owned Awareness destruction left its
+anonymous document-destroy listener registered. Real standalone ESM/CJS probes
+retained 24 retired Awareness instances but zero retired providers. The
+[hash-checked dependency patch](../my-react-flow-app/patches/y-protocols-awareness.mjs)
+unregisters that exact callback through public `doc.off`, preserving live presence
+and document destruction. Both exports are patched, with no new installer package.
+A compatible upstream fix was unavailable in the published 1.0.7 release.
+
+The browser retained all replaced providers even after that patch. The current
+provider's `configuration.onAuthenticationFailed` callback reached its hook render
+context, which held the previous provider state and linked to earlier callbacks.
+Keeping owned providers/documents only in refs, with revision notifications for
+rendering, removed that chain. The isolated real-hook regression failed with 13
+retained providers and passed with one. Archived source maps associate a `J`
+closure with the old document-update handler, but the historical heap path lacks
+its source position; that name alone does not certify the exact Phase 0 callback.
+
+Matched Chrome 150 production groups alternated the actual 268/435 and 210/251
+team projections, always ending in the latter. Both provider and owned Awareness
+counts followed this table after two forced-GC calls at every checkpoint. The
+before build already had the Awareness patch and ordinary-recovery change, so
+this comparison isolates the remaining render-context retention repair.
+
+| Checkpoint | Live instances before, per type | After, per type |
+| --- | ---: | ---: |
+| Baseline | 1 | 1 |
+| After 12 team switches | 13 | 1 |
+| After 48 team switches | 49 | 1 |
+| After another 60 seconds idle | 49 | 1 |
+
+Twelve further Research/Sandbox switches replaced both document and provider,
+authenticated the correct room, and ended with one live tracked document,
+provider and Awareness after GC. Observer counts stayed constant. Twelve additional
+reauthentications with a real wiki open retained one provider, one Awareness and
+one BindingV2, with unchanged wiki text. An earlier wiki probe pinned DOM handles
+through DevTools; disposing them removed that apparent retention without a product
+change. These finite checks do not establish zero heap growth, retained-byte
+attribution, every possible binding lifetime, OOM safety or an indefinite plateau.
+
+Verification passed 21 native session/mutation contracts, 34 focused Chromium
+ownership/recovery contracts, three native Awareness contracts in each export
+format, and the isolated hook lifetime contract covering token and knowledgebase
+replacements. The owning same-generation
+Playwright scenario passed with offline graph and real wiki UI edits, the same
+provider/document/generation, journal acceptance, remote wiki visibility and TypeDB
+application. The evicted-generation scenario now observes the application's actual
+old provider rather than constructing an alternate transport; it passed explicit
+authentication rejection, new document/generation ownership and exact saved-graph
+preservation. The credential-rejection/manual-retry scenario also passed, and final
+production Nginx smoke independently confirmed the usable chooser and authenticated
+34-node/53-edge recovery. Each scenario ran separately through the serial stack owner.
+
+Fresh host/container installs applied identical patched bytes and repeat installation
+was idempotent. The production build and focused lifecycle lint passed. Existing
+dependency advisories and the TypeDB driver's Node engine warning remain; the
+discarded installer dependency's advisory chain was removed. Whole features/suites
+were not run. Review category: security-sensitive because authentication rejection
+now blocks editing; Robert Holwerda's human review is required. No deployment or
+universal background-network acceptance is claimed.
+
 
 ## Phase 7: memory and other affected journeys
 
@@ -597,8 +759,8 @@ Exit gate: no persistent post-GC growth attributable to the changed lifecycle, a
 | Implemented transition/rendering work; revised switch timing passed locally, review/coverage gates open | Phase 1 coherent transitions and Phase 3 refresh batching, projection/geometry and card subscription isolation | Exact identity/projection/geometry contracts and all six shipping switch groups pass the revised maximum/mean limits locally | Current-build normal admin login and hosted/user-device acceptance remain open; Phase 3 guard dependency changes require human review |
 | Persistence implementation, open acceptance gates | Phase 6 semantic deltas, durable SQLite journal, TypeDB projection, restart replay and safe payload retirement implemented locally | Focused proof, real crash/full-storage/response-loss/retirement smoke and the owning Playwright container-recovery scenario passed; broader lanes, query attribution, backup operations and human review remain open | Entry/auth/schema and initial-render profiling with separate contracts; hosted deployment hygiene |
 | Implemented locally; hosted rollout unverified | Phase 2 production static deployment | Routing/config/cache and matched dev/production entry/switch proof passed locally | Other phases; deployment alone does not close the switch target |
-| Independent early work | Phase 5 provider retention attribution and background timeout diagnosis; selected lifecycle fixes | Retaining-path/idle evidence; specific callback ownership and close initiator before fixes | Coordinate acceptance checkpoints with the persistence owner; no timeout fix prerequisite for journal work |
-| After persistence/transition replay | Phase 4 layout scheduling spike and selected implementation | Fresh/manual blocking and solver/render phase profiles; cancellation/ownership contract | Read-only layout profiling may start earlier with separate geometry ownership |
+| Implemented and exercised locally; human/hosted gates open | Phase 5 server timeout attribution, ordinary native transport recovery, owned Awareness patch and render-context retention repair | Real hidden/visible idle capture, matched 48-switch GC groups, 12 KB switches, offline graph/wiki acceptance and actual stale-generation rejection passed | Hidden sockets still time out; timeout policy is unchanged; broader binding/heap and hosted/device acceptance remain open |
+| Implemented and exercised locally; responsiveness remains open | Phase 4 retained synchronous layout safety, profiling and seed-position correction | Focused contracts and two-client seeded scenario passed; browser cancellation, final publication and reduced motion exercised | Time-slicing/workers are deferred; residual manual overlaps explicitly accepted |
 | Later evidence-dependent work | Phase 7 other memory, search and public-path changes | Specific retained objects or separately slow journeys; no broad search bottleneck established | Public-read consistency must account for Phase 6 projection lag |
 
 The team-transition and reconnect work shares provider/auth context. The journal, projection worker, backend transaction/checkpoint and restart replay share one persistence integration owner; that owner coordinates client acceptance checkpoints with provider recovery. Rendering and layout share node geometry and measurement. Define shared interfaces before parallel edits.
@@ -667,8 +829,8 @@ Remove temporary instrumentation and prototypes after the decision. Preserve the
 - [ ] Fresh and manual Demand layouts remain responsive, cancel safely, and publish one correct final shared layout.
 - [ ] Ordinary dragging, selection, and remote edits avoid unnecessary graph-wide work and meet the measured interaction target.
 - [ ] Production serves an optimized frontend without breaking local development or deployment-specific endpoints.
-- [ ] Idle reconnect behavior is explained and corrected where defective; identity/generation changes remain secure.
-- [ ] Repeated lifecycle changes do not cause unbounded retained browser objects after GC.
+- [ ] Idle reconnect behavior is explained and corrected where defective; identity/generation changes remain secure. Phase 5 local server-timeout attribution, provider reuse and recovery safety passed; hosted/background policy acceptance remains open.
+- [ ] Repeated lifecycle changes do not cause unbounded retained browser objects after GC. Phase 5 eliminated the measured provider/Awareness chains in 48 team and 12 KB switches; broader binding lifetimes, retained sizes and indefinite memory behavior remain unverified.
 - [x] Ordinary small saves send/read/mutate only affected records and return a small acknowledgement; unchanged values, unrelated arrows and timestamps are not rewritten.
 - [x] Journal acknowledgement covers the latest flushed edits, survives HP/container crashes with the persistent volume intact, and allows navigation without waiting for TypeDB application.
 - [x] Restart and room-reopen recovery restores exact latest accepted graph/wiki values by replaying the unapplied tail; raw CRDT-history preservation is not required.
