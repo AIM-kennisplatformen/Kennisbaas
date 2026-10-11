@@ -179,6 +179,81 @@ test('ordinary reconnect retains readiness, offline edit grace, and the accepted
   expect(await captures.at(-1).confirmPendingChanges()).toBe(true);
 });
 
+test('ordinary loss retries the existing transport across repeated outages and accepts offline wiki edits', async () => {
+  const { captures, first } = await readyProbe();
+  const document = captures.at(-1).ydoc;
+  vi.useFakeTimers();
+  try {
+    await act(async () => first.options.onClose({ event: { code: 4408, reason: 'Connection Timeout' } }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(transport.instances).toEqual([first]);
+    expect(first.destroyed).toBe(false);
+    writeWiki(document, 'Written during ordinary loss');
+    expect(await captures.at(-1).confirmPendingChanges()).toBe(false);
+    await act(async () => {
+      first.options.onConnect();
+      first.options.onSynced({ state: true });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(captures.at(-1).ydoc).toBe(document);
+    expect(readWiki(document)).toBe('Written during ordinary loss');
+    expect(await captures.at(-1).confirmPendingChanges()).toBe(true);
+    await act(async () => first.options.onClose({ event: { code: 1006, reason: '' } }));
+    expect(captures.at(-1).isSynced).toBe(false);
+    expect(captures.at(-1).editingState).toBe('grace');
+    await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
+    expect(captures.at(-1).editingState).toBe('blocked');
+    expect(transport.instances).toEqual([first]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test.each(['STALE_DOCUMENT', 'ROOM_GENERATION_CHANGED', 'GRAPH_DATA_UNAVAILABLE', 'STARTUP_STATUS_UNAVAILABLE'])('%s leaves native transport retry for generation-aware preflight', async (reason) => {
+  const { captures, first } = await readyProbe();
+  const outgoing = captures.at(-1).ydoc;
+  mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
+    room_generation: 'replacement-generation', loadState: 'existing',
+  })));
+  await act(async () => first.options.onClose({ event: { reason } }));
+  await expect.poll(() => transport.instances.length).toBe(2);
+  expect(first.destroyed).toBe(true);
+  await expect.poll(() => captures.at(-1).ydoc).not.toBe(outgoing);
+  expect(captures.at(-1).isSynced).toBe(false);
+});
+
+test('authentication failure blocks editing and never resumes the rejected transport', async () => {
+  const { captures, first } = await readyProbe();
+  await act(async () => first.options.onAuthenticationFailed({ reason: 'TOKEN_EXPIRED' }));
+  expect(captures.at(-1).readyForIdentity).toBe(false);
+  expect(captures.at(-1).editingState).toBe('blocked');
+  expect(captures.at(-1).errorKind).toBe('authentication-failed');
+  await act(async () => {
+    first.options.onConnect();
+    first.options.onSynced({ state: true });
+  });
+  expect(captures.at(-1).isSynced).toBe(false);
+  expect(captures.at(-1).errorKind).toBe('authentication-failed');
+});
+
+test('startup authentication denial never enters offline editing grace', async () => {
+  mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({}, { status: 401 })));
+  const captures = [];
+  await render(<Probe capture={(value) => captures.push(value)} />);
+  await expect.poll(() => captures.at(-1)?.startupState).toBe('error');
+  expect(captures.at(-1).errorKind).toBe('authentication-failed');
+  expect(captures.at(-1).editingState).toBe('blocked');
+  expect(transport.instances).toEqual([]);
+});
+
+test('a structurally invalid token blocks editing before any transport starts', async () => {
+  const captures = [];
+  await render(<Probe token="invalid" capture={(value) => captures.push(value)} />);
+  await expect.poll(() => captures.at(-1)?.startupState).toBe('error');
+  expect(captures.at(-1).editingState).toBe('blocked');
+  expect(transport.instances).toEqual([]);
+});
+
 test('ordered acceptance covers immediate delete-only navigation without waiting for projection', async () => {
   const { captures, first } = await readyProbe();
   const outgoing = captures.at(-1).ydoc;

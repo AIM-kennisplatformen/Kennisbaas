@@ -153,8 +153,10 @@ export function useYjsProvider({
     undefined,
     createCollaborationSession,
   );
-  const [document, setDocument] = useState(() => new Y.Doc());
-  const [provider, setProvider] = useState(null);
+  // Transport callbacks retain their render scope. Keep owned instances in
+  // refs, not render-local state that can link every replaced transport/doc.
+  const [documentRevision, setDocumentRevision] = useState(0);
+  const [providerRevision, setProviderRevision] = useState(0);
   const [connectionState, setConnectionState] = useState(ConnectionState.DISCONNECTED);
   const [startupState, setStartupState] = useState(StartupState.CHECKING);
   const [loadState, setLoadState] = useState(null);
@@ -170,7 +172,8 @@ export function useYjsProvider({
   const attemptOwnerRef = useRef(null);
   const documentKnowledgebaseRef = useRef(teamSlug);
 
-  const documentRef = useRef(document);
+  const documentRef = useRef(null);
+  if (documentRef.current === null) documentRef.current = new Y.Doc();
   const generationRef = useRef(null);
   const providerRef = useRef(null);
   const hasEverSyncedRef = useRef(false);
@@ -274,7 +277,7 @@ export function useYjsProvider({
       acceptedReceiptRef.current = null;
       observeDocument(selected.document);
       documentRef.current = selected.document;
-      setDocument(selected.document);
+      setDocumentRevision((revision) => revision + 1);
     }
     return selected;
   }, [observeDocument]);
@@ -285,7 +288,7 @@ export function useYjsProvider({
     target.destroy();
     if (providerRef.current === target) {
       providerRef.current = null;
-      setProvider(null);
+      setProviderRevision((revision) => revision + 1);
     }
   }, []);
 
@@ -462,6 +465,7 @@ export function useYjsProvider({
     let cancelled = false;
     let ownedGeneration = null;
     let lossHandled = false;
+    let recoveryPending = false;
     const roomName = `kb-${teamSlug}`;
 
     const isCurrent = (targetProvider = ownedProvider, targetDocument = documentRef.current) => (
@@ -483,22 +487,51 @@ export function useYjsProvider({
       )
     );
 
-    const connectionLost = (event) => {
-      if (!isCurrent() || lossHandled) return;
-      lossHandled = true;
+    const authenticationFailed = (reason) => {
+      if (cancelled || recoveryPending || attemptIdentityRef.current !== attemptIdentity
+        || !isCollaborationIdentityCurrent(owner, requestedIdentityRef.current)) return;
+      recoveryPending = true;
       ownedProvider?.disconnect();
       cancelStatelessRequests();
+      confirmationContextRef.current = null;
       syncedRef.current = false;
+      setReadyIdentity(null);
+      setError(createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, reason));
+      setStartupState(StartupState.ERROR);
       setConnectionState(ConnectionState.DISCONNECTED);
-      dispatchSession({
-        type: 'disconnected',
-        now: Date.now(),
-        graceMs: OFFLINE_EDIT_GRACE_MS,
-      });
-      if (!hasEverSyncedRef.current) {
-        setError(mapCloseReasonToStartupError(event?.reason));
+      dispatchSession({ type: 'authentication_failed' });
+    };
+
+    const connectionLost = (event) => {
+      if (!isCurrent() || recoveryPending) return;
+      const reason = event?.reason;
+      if (reason === 'AUTHENTICATION_FAILED' || event?.code === 4401 || event?.code === 4403) {
+        authenticationFailed(reason);
+        return;
       }
-      scheduleReconnect(attemptIdentity);
+      const requiresPreflight = reason === 'STALE_DOCUMENT'
+        || reason === 'ROOM_GENERATION_CHANGED'
+        || reason === 'STARTUP_STATUS_UNAVAILABLE'
+        || reason === 'GRAPH_DATA_UNAVAILABLE' || reason === 'GRAPH_LOAD_FAILED';
+      if (!lossHandled) {
+        lossHandled = true;
+        cancelStatelessRequests();
+        syncedRef.current = false;
+        setConnectionState(ConnectionState.DISCONNECTED);
+        dispatchSession({
+          type: 'disconnected',
+          now: Date.now(),
+          graceMs: OFFLINE_EDIT_GRACE_MS,
+        });
+        if (!hasEverSyncedRef.current) setError(mapCloseReasonToStartupError(reason));
+      }
+      // Ordinary socket loss uses the provider's authenticated sync handshake.
+      // A fenced/failed room must instead recheck its generation before syncing.
+      if (requiresPreflight) {
+        recoveryPending = true;
+        ownedProvider.disconnect();
+        scheduleReconnect(attemptIdentity);
+      }
     };
 
     const start = async () => {
@@ -513,8 +546,7 @@ export function useYjsProvider({
         return;
       }
       if (token && !isTokenStructurallyValid(token)) {
-        setError(createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, 'INVALID_TOKEN'));
-        setStartupState(StartupState.ERROR);
+        authenticationFailed('INVALID_TOKEN');
         return;
       }
 
@@ -527,8 +559,13 @@ export function useYjsProvider({
       let startupStatus;
       try {
         startupStatus = await fetchStartupStatus(roomName, token, abortController.signal);
-      } catch {
+      } catch (startupError) {
         if (cancelled || !isCollaborationIdentityCurrent(owner, requestedIdentityRef.current)) return;
+        if (startupError.kind === StartupErrorKind.AUTHENTICATION_FAILED) {
+          authenticationFailed(startupError.reason);
+          return;
+        }
+        setError(startupError);
         if (!hasEverSyncedRef.current) setStartupState(StartupState.ERROR);
         setConnectionState(ConnectionState.DISCONNECTED);
         dispatchSession({
@@ -581,13 +618,15 @@ export function useYjsProvider({
         sessionAwareness: false,
         flushDelay: false,
         onConnect: () => {
-          if (!isCurrent(ownedProvider, selectedDocument)) return;
+          if (recoveryPending || !isCurrent(ownedProvider, selectedDocument)) return;
           setConnectionState(ConnectionState.CONNECTED);
           dispatchSession({ type: 'connected' });
           setError(null);
         },
         onSynced: ({ state }) => {
           if (!state || !isCurrent(ownedProvider, selectedDocument)) return;
+          if (recoveryPending) return;
+          lossHandled = false;
           syncedRef.current = true;
           hasEverSyncedRef.current = true;
           setReadyIdentity(owner);
@@ -635,15 +674,7 @@ export function useYjsProvider({
             connectionLost({ reason });
             return;
           }
-          lossHandled = true;
-          ownedProvider.disconnect();
-          cancelStatelessRequests();
-          confirmationContextRef.current = null;
-          syncedRef.current = false;
-          setReadyIdentity(null);
-          setError(createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, reason));
-          setStartupState(StartupState.ERROR);
-          setConnectionState(ConnectionState.DISCONNECTED);
+          authenticationFailed(reason);
         },
         onAwarenessUpdate: ({ states }) => {
           if (!isCurrent(ownedProvider, selectedDocument)) return;
@@ -656,7 +687,7 @@ export function useYjsProvider({
         },
       });
       providerRef.current = ownedProvider;
-      setProvider(ownedProvider);
+      setProviderRevision((revision) => revision + 1);
       exposeDebugState(
         ownedProvider,
         { ...latestSessionRef.current, roomGeneration: startupStatus.room_generation },
@@ -690,10 +721,8 @@ export function useYjsProvider({
   ]);
 
   useEffect(() => {
-    if (document !== documentRef.current) return;
-    if (provider !== null && provider !== providerRef.current) return;
     exposeDebugState(providerRef.current, session, startupState, loadState, error);
-  }, [document, error, loadState, provider, session, startupState]);
+  }, [documentRevision, error, loadState, providerRevision, session, startupState]);
 
   useEffect(() => () => {
     if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current);
@@ -725,8 +754,8 @@ export function useYjsProvider({
   const ownedStartupState = ownsAttempt ? startupState : StartupState.CHECKING;
 
   return {
-    ydoc: documentKnowledgebase === teamSlug ? document : null,
-    provider: ownsAttempt ? provider : null,
+    ydoc: documentKnowledgebase === teamSlug ? documentRef.current : null,
+    provider: ownsAttempt ? providerRef.current : null,
     connectionState: ownedConnectionState,
     isConnected: ownsAttempt && (connectionState === ConnectionState.CONNECTED
       || connectionState === ConnectionState.SYNCED),

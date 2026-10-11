@@ -130,6 +130,32 @@ Every successfully loaded room receives a process-local generation. Startup, Web
 
 Old binary updates are rejected before Yjs applies them to reconstructed history. Unjournaled offline edits can still be lost when the generation changes; previously accepted semantic values survive through recovery.
 
+### Ordinary socket loss and hidden tabs
+
+The frontend keeps its provider and same-generation document during an ordinary
+socket interruption. The provider reconnects, authenticates with the current
+token, and synchronizes through its normal handshake. The offline-edit deadline
+and durable journal receipt remain separate from socket connectivity.
+
+`STALE_DOCUMENT`, `ROOM_GENERATION_CHANGED`, `GRAPH_DATA_UNAVAILABLE`,
+`GRAPH_LOAD_FAILED`, and the room-eviction reason `STARTUP_STATUS_UNAVAILABLE`
+return to application startup preflight. A team/token change always replaces the
+authenticated provider. Rejected credentials block editing rather than opening
+offline grace, including rejection during startup preflight.
+Authentication failure returns to a usable knowledgebase chooser. It disables
+automatic single-choice re-entry until the user explicitly chooses a knowledgebase
+again. A pending IME composition cannot use offline grace after credential rejection.
+
+The installed server checks for inbound client messages every 30 seconds. It
+does not send a periodic heartbeat. In the local production-build capture, a
+visible tab had no idle socket losses while a genuinely hidden tab repeatedly
+received server `4408 / Connection Timeout` closes. Hidden-tab recovery reused
+the provider, document and generation. This fixes provider churn, not the
+background socket timeout itself. Neither timeout nor `forceSyncInterval` was
+changed. See [Phase 5 evidence](../plans/evidence/demand-performance-phase5/measurements.json)
+for the measured intervals, retention results and limits of this local proof.
+
+
 ### `Knowledgebase '<slug>' was not found` shortly after a deploy
 
 TypeDB is usually still cold when the backend starts. The backend does not wait

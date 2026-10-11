@@ -92,6 +92,7 @@ async function stackFingerprint() {
     ...await collectFiles(path.join(REPOSITORY_ROOT, 'backend', 'app')),
     ...await collectFiles(path.join(REPOSITORY_ROOT, 'hocuspocus-server', 'src')),
     ...await collectFiles(path.join(FRONTEND_ROOT, 'src')),
+    ...await collectFiles(path.join(FRONTEND_ROOT, 'patches')),
   ];
 
   const uniqueFiles = [...new Set(selected)].sort((left, right) =>

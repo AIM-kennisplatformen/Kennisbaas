@@ -4,6 +4,7 @@ WORKDIR /app
 
 # Install dependencies first for better layer caching.
 COPY package.json package-lock.json* ./
+COPY patches ./patches
 RUN npm ci
 
 # Copy the app so the image can also run without bind mounts.

@@ -78,6 +78,26 @@ The app runs on `http://localhost:5173` by default.
 npm run lint
 ```
 
+### Collaboration dependency patch
+
+`npm ci` runs [the Awareness lifetime patch](patches/y-protocols-awareness.mjs).
+It removes the owned Awareness instance's document-destroy callback when that
+instance is destroyed. Both ESM and CommonJS exports are patched. The installer
+uses only Node built-ins and checks the package version and exact original or
+patched SHA256 bytes. An unsupported dependency change fails installation.
+Do not skip install scripts when building this app.
+
+After upgrading `y-protocols`, review whether the upstream release still needs
+the patch, then run `npm run test:awareness` and `npm run test:provider-retention`.
+The latter checks the real collaboration hook's retired providers and documents
+in an isolated browser, with transport I/O replaced only for the lifetime check.
+The full-stack recovery scenarios own authentication and durable-edit behavior.
+
+Docker copies `patches/` before installing dependencies. Local named dependency
+volumes still need refreshing after a dependency change; see
+[the volume instructions](../AGENTS.md#-gotcha-stale-frontend-node_modules-volume-after-dependency-changes).
+
+
 ## 📚 Key Technologies
 
 - **React 19.1.1** - UI framework

@@ -1,0 +1,43 @@
+{
+  "reauthentications": 12,
+  "disposal": "All DOM remote handles disposed explicitly; presence checks return only booleans",
+  "bindingDetection": "Heap objects with all ten exact BindingV2 own fields; raw snapshots discarded",
+  "checkpoints": [
+    {
+      "label": "wiki-open-baseline",
+      "bindings": 1,
+      "at": 1791728136414,
+      "providers": 1,
+      "awareness": 1,
+      "seen": 1,
+      "wikiUnchanged": true
+    },
+    {
+      "label": "after-6-reauthentications-with-wiki",
+      "bindings": 1,
+      "at": 1791728152313,
+      "providers": 1,
+      "awareness": 1,
+      "seen": 7,
+      "wikiUnchanged": true
+    },
+    {
+      "label": "after-12-reauthentications-with-wiki",
+      "bindings": 1,
+      "at": 1791728168167,
+      "providers": 1,
+      "awareness": 1,
+      "seen": 13,
+      "wikiUnchanged": true
+    },
+    {
+      "label": "after-12-plus-idle",
+      "bindings": 1,
+      "at": 1791728172111,
+      "providers": 1,
+      "awareness": 1,
+      "seen": 13,
+      "wikiUnchanged": true
+    }
+  ]
+}

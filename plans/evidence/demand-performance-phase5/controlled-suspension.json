@@ -1,0 +1,150 @@
+{
+  "start": 1791724810804,
+  "end": 1791724893822,
+  "pausedMs": 75000,
+  "frames": [
+    {
+      "direction": "received",
+      "timestamp": 270528.723708,
+      "bytes": 33,
+      "type": 1,
+      "closeReason": null
+    },
+    {
+      "direction": "received",
+      "timestamp": 270528.752526,
+      "bytes": 39,
+      "type": 7,
+      "closeReason": "Connection Timeout"
+    },
+    {
+      "direction": "sent",
+      "timestamp": 270529.819239,
+      "bytes": 453,
+      "type": 2,
+      "closeReason": null
+    },
+    {
+      "direction": "sent",
+      "timestamp": 270529.819427,
+      "bytes": 36,
+      "type": 0,
+      "closeReason": null
+    },
+    {
+      "direction": "sent",
+      "timestamp": 270529.819459,
+      "bytes": 82,
+      "type": 1,
+      "closeReason": null
+    },
+    {
+      "direction": "received",
+      "timestamp": 270530.112175,
+      "bytes": 32,
+      "type": 2,
+      "closeReason": null
+    },
+    {
+      "direction": "received",
+      "timestamp": 270530.129063,
+      "bytes": 36,
+      "type": 0,
+      "closeReason": null
+    },
+    {
+      "direction": "sent",
+      "timestamp": 270530.131076,
+      "bytes": 24,
+      "type": 0,
+      "closeReason": null
+    },
+    {
+      "direction": "received",
+      "timestamp": 270530.131229,
+      "bytes": 24,
+      "type": 0,
+      "closeReason": null
+    },
+    {
+      "direction": "received",
+      "timestamp": 270530.131829,
+      "bytes": 82,
+      "type": 1,
+      "closeReason": null
+    },
+    {
+      "direction": "received",
+      "timestamp": 270530.30682,
+      "bytes": 21,
+      "type": 8,
+      "closeReason": null
+    }
+  ],
+  "sameProvider": true,
+  "sameDocument": true,
+  "events": [
+    {
+      "time": 1791724885849,
+      "kind": "provider-close",
+      "code": 4408,
+      "reason": "Connection Timeout"
+    },
+    {
+      "time": 1791724885849,
+      "kind": "close",
+      "code": 4408,
+      "reason": "Connection Timeout"
+    },
+    {
+      "time": 1791724887224,
+      "kind": "synced"
+    },
+    {
+      "time": 1791724887224,
+      "kind": "synced"
+    }
+  ],
+  "closeCalls": [
+    {
+      "time": 1791724885813,
+      "args": [],
+      "stack": "Error\n    at WebSocket.close (pptr:evaluate;u%20(%2FUsers%2Frobert%2F.bun%2Finstall%2Fglobal%2Fnode_modules%2F%40oh-my-pi%2Fpi-coding-agent%2Fdist%2Fcli.js%3A12254%3A11790):7:67)\n    at _a.checkConnection (http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:794:23)"
+    },
+    {
+      "time": 1791724885814,
+      "args": [],
+      "stack": "Error\n    at WebSocket.close (pptr:evaluate;u%20(%2FUsers%2Frobert%2F.bun%2Finstall%2Fglobal%2Fnode_modules%2F%40oh-my-pi%2Fpi-coding-agent%2Fdist%2Fcli.js%3A12254%3A11790):7:67)\n    at WebSocket.close (pptr:evaluate;u%20(%2FUsers%2Frobert%2F.bun%2Finstall%2Fglobal%2Fnode_modules%2F%40oh-my-pi%2Fpi-coding-agent%2Fdist%2Fcli.js%3A12254%3A11790):8:20)\n    at _a.checkConnection (http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:794:23)"
+    },
+    {
+      "time": 1791724885816,
+      "args": [],
+      "stack": "Error\n    at WebSocket.close (pptr:evaluate;u%20(%2FUsers%2Frobert%2F.bun%2Finstall%2Fglobal%2Fnode_modules%2F%40oh-my-pi%2Fpi-coding-agent%2Fdist%2Fcli.js%3A12254%3A11790):7:67)\n    at _a.checkConnection (http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:794:23)"
+    },
+    {
+      "time": 1791724885816,
+      "args": [],
+      "stack": "Error\n    at WebSocket.close (pptr:evaluate;u%20(%2FUsers%2Frobert%2F.bun%2Finstall%2Fglobal%2Fnode_modules%2F%40oh-my-pi%2Fpi-coding-agent%2Fdist%2Fcli.js%3A12254%3A11790):7:67)\n    at WebSocket.close (pptr:evaluate;u%20(%2FUsers%2Frobert%2F.bun%2Finstall%2Fglobal%2Fnode_modules%2F%40oh-my-pi%2Fpi-coding-agent%2Fdist%2Fcli.js%3A12254%3A11790):8:20)\n    at _a.checkConnection (http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:794:23)"
+    },
+    {
+      "time": 1791724885848,
+      "args": [],
+      "stack": "Error\n    at WebSocket.close (pptr:evaluate;u%20(%2FUsers%2Frobert%2F.bun%2Finstall%2Fglobal%2Fnode_modules%2F%40oh-my-pi%2Fpi-coding-agent%2Fdist%2Fcli.js%3A12254%3A11790):7:67)\n    at _a.cleanupWebSocket (http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:721:20)\n    at _a.onClose (http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:846:10)\n    at http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:482:61\n    at Array.forEach (<anonymous>)\n    at _a.emit (http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:482:30)\n    at WebSocket.onCloseHandler (http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:697:46)"
+    },
+    {
+      "time": 1791724885848,
+      "args": [],
+      "stack": "Error\n    at WebSocket.close (pptr:evaluate;u%20(%2FUsers%2Frobert%2F.bun%2Finstall%2Fglobal%2Fnode_modules%2F%40oh-my-pi%2Fpi-coding-agent%2Fdist%2Fcli.js%3A12254%3A11790):7:67)\n    at WebSocket.close (pptr:evaluate;u%20(%2FUsers%2Frobert%2F.bun%2Finstall%2Fglobal%2Fnode_modules%2F%40oh-my-pi%2Fpi-coding-agent%2Fdist%2Fcli.js%3A12254%3A11790):8:20)\n    at _a.cleanupWebSocket (http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:721:20)\n    at _a.onClose (http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:846:10)\n    at http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:482:61\n    at Array.forEach (<anonymous>)\n    at _a.emit (http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:482:30)\n    at WebSocket.onCloseHandler (http://localhost:5173/node_modules/.vite/deps/@hocuspocus_provider.js?v=4079bff9:697:46)"
+    }
+  ],
+  "state": {
+    "startupState": "missing-doc-and-seeded",
+    "loadState": "missing",
+    "errorKind": null,
+    "roomGeneration": "L0OB5_IqBe9FWZtnIXgxnYfOEATpR3En",
+    "acceptedSequence": 1,
+    "appliedSequence": 1,
+    "persistence": "accepted"
+  },
+  "isSynced": true
+}

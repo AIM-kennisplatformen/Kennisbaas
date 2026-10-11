@@ -95,6 +95,17 @@ export function collaborationSessionReducer(state, event) {
         editBlockAt: event.now + event.graceMs,
       };
     }
+    case 'authentication_failed':
+      return {
+        ...state,
+        connection: CollaborationConnection.DISCONNECTED,
+        editing: CollaborationEditing.BLOCKED,
+        persistence: state.acceptedDocumentVersion === state.documentVersion
+          ? CollaborationPersistence.ACCEPTED
+          : CollaborationPersistence.UNCONFIRMED,
+        acceptanceAttemptId: null,
+        editBlockAt: null,
+      };
     case 'deadline':
       if (
         state.connection !== CollaborationConnection.DISCONNECTED

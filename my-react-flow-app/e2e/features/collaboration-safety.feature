@@ -15,20 +15,35 @@ Feature: Preventive collaboration safety
 
   Scenario: Same-generation reconnect durably accepts an offline edit before database application
     Given Alice remembers her collaboration document and room generation
+    And "Alice" and "Bob" have opened the wiki for node "Luna Rivers"
     When Alice loses her network connection
     And Alice renames "Luna Rivers" to "Luna Offline Confirmed" while disconnected
+    And "Alice" appends "Phase 5 offline wiki survives." to the wiki editor
+    And "Alice" blurs the wiki editor
     And Alice restores her network connection
     Then Alice reuses the same collaboration document and room generation
+    And Alice retains her collaboration provider during ordinary transport recovery
     And Alice sees durable acceptance followed by TypeDB application of "Luna Offline Confirmed"
+    And "Bob" should see "Phase 5 offline wiki survives." in the wiki editor within 3 seconds
+    And the offline wiki text "Phase 5 offline wiki survives." is stored with concept "Luna Offline Confirmed"
+
+  Scenario: Rejected collaboration credentials return to a usable knowledgebase chooser
+    When Alice's collaboration credential is rejected during route renewal
+    Then Alice returns to the knowledgebase chooser without a wait modal
+    When Alice restores her collaboration credential and reopens Music
+    Then Alice can edit the recovered Music graph
 
   Scenario: An evicted generation rejects the old offline document before sync
     Given "Bob" closes their browser tab
     And Alice remembers her collaboration document and room generation
+    And the saved Music graph contains the complete original concept "Luna Rivers"
     When Alice loses her network connection
     And Alice renames "Luna Rivers" to "Discarded Offline Edit" while disconnected
     And the Music collaboration room is explicitly evicted
+    And a fresh client opens the current Music collaboration generation
     And Alice restores her network connection
-    Then Alice receives a new collaboration document and room generation
+    Then the old offline document is rejected with "ROOM_GENERATION_CHANGED" before it can sync
+    And Alice receives a new collaboration document and room generation
     And the discarded offline title never reaches the current shared graph
 
   Scenario: Another connected user keeps the room generation active
@@ -36,6 +51,7 @@ Feature: Preventive collaboration safety
     When Alice loses her network connection
     And Alice restores her network connection
     Then Alice reuses the same collaboration document and room generation
+    And Alice retains her collaboration provider during ordinary transport recovery
     And Bob remains connected to the same shared graph
 
   Scenario: TypeDB failure delays projection without blocking durable acceptance

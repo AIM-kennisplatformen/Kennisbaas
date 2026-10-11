@@ -1,0 +1,200 @@
+[
+  {
+    "elapsedMs": 600519,
+    "visibility": "visible",
+    "sameProvider": true,
+    "sameDocument": true,
+    "sameGeneration": true,
+    "events": [
+      {
+        "kind": "visibility",
+        "time": 1791725089068,
+        "visibility": "visible"
+      }
+    ],
+    "sent": 47,
+    "received": 95,
+    "start": 1791725089065,
+    "end": 1791725689584,
+    "state": {
+      "startupState": "missing-doc-and-seeded",
+      "loadState": "missing",
+      "errorKind": null,
+      "roomGeneration": "L0OB5_IqBe9FWZtnIXgxnYfOEATpR3En",
+      "acceptedSequence": 1,
+      "appliedSequence": 1,
+      "persistence": "accepted"
+    }
+  },
+  {
+    "elapsedMs": 600518,
+    "visibility": "hidden",
+    "sameProvider": true,
+    "sameDocument": true,
+    "sameGeneration": true,
+    "events": [
+      {
+        "kind": "visibility",
+        "time": 1791725089071,
+        "visibility": "hidden"
+      },
+      {
+        "kind": "close",
+        "time": 1791725177231,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725177278,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725179235
+      },
+      {
+        "kind": "close",
+        "time": 1791725239107,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725239164,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725241530
+      },
+      {
+        "kind": "close",
+        "time": 1791725301103,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725301156,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725303290
+      },
+      {
+        "kind": "close",
+        "time": 1791725363118,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725363165,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725365313
+      },
+      {
+        "kind": "close",
+        "time": 1791725425116,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725425159,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725427333
+      },
+      {
+        "kind": "close",
+        "time": 1791725487129,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725487175,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725489255
+      },
+      {
+        "kind": "close",
+        "time": 1791725549113,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725549153,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725551299
+      },
+      {
+        "kind": "close",
+        "time": 1791725611115,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725611161,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725613283
+      },
+      {
+        "kind": "close",
+        "time": 1791725673115,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725673160,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725675265
+      }
+    ],
+    "sent": 3,
+    "received": 14,
+    "start": 1791725089066,
+    "end": 1791725689584,
+    "state": {
+      "startupState": "missing-doc-and-seeded",
+      "loadState": "missing",
+      "errorKind": null,
+      "roomGeneration": "L0OB5_IqBe9FWZtnIXgxnYfOEATpR3En",
+      "acceptedSequence": 1,
+      "appliedSequence": 1,
+      "persistence": "accepted"
+    }
+  }
+]

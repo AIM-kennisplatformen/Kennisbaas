@@ -2823,7 +2823,7 @@ function RootAuthPage() {
           The schema is only asked when creating a new knowledgebase. */}
       <KnowledgebaseTeamChooser
         canCreate={userSession?.isAdmin === true}
-        autoEnter={!searchParams.get('panel')}
+        autoEnter={location.state?.accessError !== true && !searchParams.get('panel')}
         onEntered={(kbSlug) => navigate(`/kb/${encodeURIComponent(kbSlug)}`)}
       />
     </div>

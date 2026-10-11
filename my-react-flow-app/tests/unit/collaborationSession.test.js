@@ -51,6 +51,23 @@ describe('collaboration session state', () => {
     expect(blocked.editing).toBe(CollaborationEditing.BLOCKED);
   });
 
+  it('authentication rejection cancels in-flight acceptance without erasing the older accepted checkpoint', () => {
+    const state = {
+      ...createCollaborationSession(),
+      documentVersion: 2, acceptedDocumentVersion: 1,
+      persistence: CollaborationPersistence.ACCEPTING, acceptanceAttemptId: 7,
+      acceptedSequence: 8, appliedSequence: 5,
+    };
+    const rejected = collaborationSessionReducer(state, { type: 'authentication_failed', now: 2_000 });
+
+    expect(rejected).toMatchObject({
+      editing: CollaborationEditing.BLOCKED,
+      persistence: CollaborationPersistence.UNCONFIRMED,
+      acceptanceAttemptId: null, acceptedSequence: 8, appliedSequence: 5,
+      acceptedDocumentVersion: 1, documentVersion: 2,
+    });
+  });
+
   it('accepts journal receipts only for the current generation and request', () => {
     let state = collaborationSessionReducer(createCollaborationSession(), {
       type: 'preflight_succeeded', generation: 'generation-one',
@@ -275,6 +292,24 @@ describe('user mutation guard', () => {
 
     expect(accepted).toBe(false);
     expect(wiki.get('concept')).toBe('Outgoing wiki');
+    document.destroy();
+  });
+
+  it('authentication rejection never grants the offline-deadline exception to a pending IME composition', () => {
+    const document = new Y.Doc();
+    const wiki = document.getMap('wikis');
+    wiki.set('concept', 'Original wiki');
+    const offline = collaborationSessionReducer(createCollaborationSession(), {
+      type: 'disconnected', now: 1_000, graceMs: 120_000,
+    });
+    const rejected = collaborationSessionReducer(offline, { type: 'authentication_failed', now: 2_000 });
+
+    const accepted = runUserMutation(rejected, () => wiki.set('concept', 'Rejected composition'), {
+      now: 2_500, compositionStartedAt: 1_500,
+    });
+
+    expect(accepted).toBe(false);
+    expect(wiki.get('concept')).toBe('Original wiki');
     document.destroy();
   });
 

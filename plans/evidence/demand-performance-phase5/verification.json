@@ -1,0 +1,170 @@
+{
+  "date": "2026-10-11",
+  "sessionBoundary": {
+    "runner": "Vitest unit",
+    "file": "tests/unit/collaborationSession.test.js",
+    "passed": 21,
+    "addedRedContracts": [
+      "authentication denial cancels accepting state without erasing the older checkpoint",
+      "authentication denial denies the pending IME offline-deadline exception"
+    ]
+  },
+  "recoveryBoundary": {
+    "runner": "Vitest component Chromium",
+    "file": "tests/component/yjs-provider-ownership.browser.test.jsx",
+    "passed": 34
+  },
+  "awareness": {
+    "runner": "node --expose-gc --test",
+    "file": "tests/native/awareness-lifecycle.test.mjs",
+    "formats": [
+      "ESM",
+      "CJS"
+    ],
+    "passedPerFormat": 3,
+    "before": {
+      "callbacksAfter24Replacements": 25,
+      "retainedRetiredAwareness": 24,
+      "retainedRetiredProviders": 0
+    },
+    "after": {
+      "callbacksAfter24Replacements": 1,
+      "retainedRetiredAwareness": 0,
+      "retainedRetiredProviders": 0
+    }
+  },
+  "hookRetention": {
+    "runner": "node --test",
+    "file": "tests/native/provider-retention.test.mjs",
+    "passed": 1,
+    "red": {
+      "providers": 13,
+      "awareness": 13
+    },
+    "green": {
+      "providers": 1,
+      "awareness": 1
+    },
+    "knowledgebaseChanges": {
+      "documents": 1,
+      "providers": 1,
+      "awareness": 1
+    }
+  },
+  "crossService": {
+    "runner": "stack-owner Playwright chromium-serial",
+    "scenarios": [
+      {
+        "name": "Same-generation reconnect durably accepts an offline edit before database application",
+        "passed": true,
+        "proof": [
+          "offline graph rename",
+          "offline real wiki UI edit",
+          "same provider/document/generation",
+          "journal acceptance",
+          "TypeDB graph/wiki application",
+          "remote wiki visibility"
+        ]
+      },
+      {
+        "name": "An evicted generation rejects the old offline document before sync",
+        "passed": true,
+        "proof": [
+          "actual old application provider authentication rejection",
+          "document/generation replacement",
+          "exact saved graph preserved"
+        ]
+      },
+      {
+        "name": "Rejected collaboration credentials return to a usable knowledgebase chooser",
+        "passed": true,
+        "proof": [
+          "real server rejects the injected invalid transport credential",
+          "no automatic re-entry after failure",
+          "usable chooser",
+          "manual authentication recovery",
+          "editing reaches peer"
+        ],
+        "redFailure": "The Music choice was unavailable because the chooser automatically re-entered after authentication rejection."
+      }
+    ]
+  },
+  "finalProduction": {
+    "bundle": "index-oZsj2-8z.js",
+    "deniedCredential": {
+      "chooserAvailable": true,
+      "waitModal": false,
+      "renderedNodes": 0,
+      "editableElements": 0
+    },
+    "manualRecovery": {
+      "authenticated": true,
+      "synced": true,
+      "nodes": 34,
+      "edges": 53,
+      "acceptedSequence": 2,
+      "appliedSequence": 2
+    },
+    "record": "production-authentication-recovery.json"
+  },
+  "install": {
+    "installer": "patches/y-protocols-awareness.mjs",
+    "newDependencies": 0,
+    "hostFreshInstall": true,
+    "containerFreshInstall": true,
+    "idempotent": true,
+    "originalAndPatchedHashes": [
+      {
+        "file": "awareness.js",
+        "before": "2a5f678df599bff6c6334c62d0854d2f78510b5bf22d58ed912fe7164f5852ff",
+        "after": "5869bd9cac5c36c1077f22465684c22d97073cda89b676c438874e05ec9f9471",
+        "replaced": true
+      },
+      {
+        "file": "dist/awareness.cjs",
+        "before": "1811df5cd8ed547a595ffa075c18cd710aeb04be60e472dd9678be9509536059",
+        "after": "8e7b528794d5dec28fc36646f1e4c3aee0773e85637f4e0adaece227bd972c2d",
+        "replaced": true
+      }
+    ],
+    "removedInstaller": "patch-package 8.0.1 was removed after its advisory chain was observed"
+  },
+  "build": {
+    "passed": true,
+    "warning": "Existing large-chunk warning"
+  },
+  "lint": {
+    "passed": true,
+    "scope": [
+      "src/App.jsx",
+      "src/hooks/useYjsProvider.js",
+      "src/collaboration/collaborationSession.js",
+      "patches/y-protocols-awareness.mjs",
+      "tests/unit/collaborationSession.test.js",
+      "tests/native/awareness-lifecycle.test.mjs",
+      "tests/native/provider-retention.test.mjs"
+    ]
+  },
+  "remainingDependencyAudit": {
+    "command": "npm audit --omit=dev --json",
+    "reported": {
+      "info": 0,
+      "low": 1,
+      "moderate": 1,
+      "high": 9,
+      "critical": 1,
+      "total": 12
+    },
+    "criticalAdvisory": "https://github.com/advisories/GHSA-23hp-3jrh-7fpw",
+    "exposure": "Not assessed as an application vulnerability in this lifecycle change"
+  },
+  "limitations": [
+    "The first stack-owner invocation did not start because inherited CI required an explicit local service credential.",
+    "Early isolated retention harness attempts had setup and runner API errors; only the exact 13-versus-1 failure is counted as regression red. The final runner uses an isolated ephemeral HTTP listener and cache.",
+    "The first authentication-recovery test used an unsupported provider once method; it is not counted as consumer-visible regression red.",
+    "The first wiki probe retained undisposed DOM handles through DevTools. The corrected probe disposed every handle and passed without a wiki product change.",
+    "A Page.setWebLifecycleState attempt did not suspend awareness timers. The controlled debugger pause received a server close and had a provider-watchdog race on resume.",
+    "A first heap-ID attempt returned zero IDs. Only later resolved snapshots support attribution.",
+    "No complete feature, suite, hosted deployment, certified INP or indefinite memory/OOM acceptance was run or claimed."
+  ]
+}
