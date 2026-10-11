@@ -93,6 +93,7 @@ import {
   hasCompleteStoredLayout,
 } from './utils/flowLayoutGeometry';
 import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from './utils/deleteConfirmationPreference';
+import { LAYOUT_CLAIM_KEY, LAYOUT_CLAIM_STALE_MS, claimLayout, ownsLayoutClaim, completeLayoutClaim, releaseLayoutClaim } from './utils/layoutClaim';
 
 // Register all built-in commands once, at module load time.
 registerBuiltinCommands();
@@ -282,6 +283,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const [detailPanelWidth, setDetailPanelWidth] = useState(null);
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const hasAutoSeededLayoutRunRef = useRef(false);
+  const [layoutClaimVersion, setLayoutClaimVersion] = useState(0);
 
   // #32: confirmation dialog before a node (concept) is deleted. `resolve` is
   // the pending promise resolver supplied by confirmNodeDeletion(); the dialog
@@ -381,6 +383,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     entitiesMap,
     syncAllPositions,
     isSynced,
+    roomGeneration,
     loadState,
     startupState,
     isSeededWorkspace,
@@ -638,7 +641,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   }, [nodeDistances, selectedNodeId, setNodes, updateNodeInternals, visibleEntityIds]);
 
   // Use the custom animation hook
-  const { applyFcosePositions, isAnimating } = useFlowAnimation(nodes, normalizedGraphEdges, setNodes);
+  const { applyFcosePositions, stopAnimation, isAnimating } = useFlowAnimation(nodes, normalizedGraphEdges, setNodes);
+  const layoutContextRef = useRef(null);
+  layoutContextRef.current = { ydoc, roomGeneration, teamSlug, teamId: entryContext?.teamId, schemaReady };
 
   useEffect(() => {
     updateLayoutMetrics({ isAnimating });
@@ -1413,10 +1418,11 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
   // Track when dragging starts
   const onNodeDragStart = useCallback((_event, node) => {
+    stopAnimation('drag-start');
     contextMenuOpenRef.current = false;
     setContextMenu(null);
     setDraggingNodeId(node.id);
-  }, []);
+  }, [stopAnimation]);
 
 
   // Track when dragging stops - sync position to Y.js
@@ -1494,8 +1500,41 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     };
   }, [dynamicMinZoom, graphViewportSize.width, graphViewportSize.height, graphBounds]);
 
+  // React to the existing shared claim, including an abandoned owner's expiry.
+  useEffect(() => {
+    if (!ydoc) return undefined;
+    const meta = ydoc.getMap('layoutMeta');
+    let expiryTimer;
+    const changed = () => {
+      clearTimeout(expiryTimer);
+      setLayoutClaimVersion((version) => version + 1);
+      const claim = meta.get(LAYOUT_CLAIM_KEY);
+      if (claim?.status === 'running') {
+        const remaining = LAYOUT_CLAIM_STALE_MS + 1 - (Date.now() - Number(claim.startedAt ?? 0));
+        if (remaining > 0) expiryTimer = setTimeout(() => setLayoutClaimVersion((version) => version + 1), remaining);
+      }
+    };
+    meta.observe(changed);
+    changed();
+    return () => {
+      clearTimeout(expiryTimer);
+      meta.unobserve(changed);
+    };
+  }, [ydoc]);
+
   const handleFcoseLayout = useCallback((options = {}) => {
     const source = options.source ?? 'manual';
+    const context = layoutContextRef.current;
+    if (!context?.schemaReady || nodes.length === 0 || draggingNodeId != null) return false;
+    const claim = claimLayout(ydoc);
+    if (!claim) return false;
+    if (source === 'auto-seeded') hasAutoSeededLayoutRunRef.current = true;
+    const isCurrent = () => {
+      const current = layoutContextRef.current;
+      return current.ydoc === context.ydoc && current.teamSlug === context.teamSlug
+        && current.roomGeneration === context.roomGeneration && current.teamId === context.teamId
+        && current.schemaReady && ownsLayoutClaim(ydoc, claim);
+    };
     const startUpdates = {
       lastLayoutSource: source,
     };
@@ -1510,7 +1549,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     applyFcosePositions({
       source,
       randomize: options.randomize,
+      isCurrent,
+      onCancel: ({ reason }) => {
+        releaseLayoutClaim(ydoc, claim);
+        if (source === 'auto-seeded' && layoutContextRef.current.ydoc === ydoc) hasAutoSeededLayoutRunRef.current = false;
+        updateLayoutMetrics({ lastLayoutCancelledSource: source, lastLayoutCancellationReason: reason });
+      },
       onComplete: ({ finalPositions }) => {
+        if (!completeLayoutClaim(ydoc, claim)) return;
         const completionUpdates = {
           lastLayoutCompletedSource: source,
           nodeCount: finalPositions.length,
@@ -1524,15 +1570,15 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         options.onComplete?.({ finalPositions, source });
       },
     });
-  }, [applyFcosePositions, updateLayoutMetrics]);
+    return true;
+  }, [applyFcosePositions, draggingNodeId, nodes.length, updateLayoutMetrics, ydoc]);
 
   const handleCleanupLayout = useCallback(() => {
     handleFcoseLayout({ source: 'cleanup-button' });
   }, [handleFcoseLayout]);
 
   useEffect(() => {
-    const claimKey = 'auto-seeded-layout';
-    const existingClaim = ydoc?.getMap('layoutMeta').get(claimKey);
+    const existingClaim = ydoc?.getMap('layoutMeta').get(LAYOUT_CLAIM_KEY);
     const hasStoredLayout = hasCompleteStoredLayout(entities, existingClaim);
     const allNodesMeasured = !schemaLoading && nodes.length > 0 && nodes.every((node) => (
       node.data?.subtitleSchemaKey === subtitleSchemaKey
@@ -1556,46 +1602,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       return undefined;
     }
 
-    const layoutMeta = ydoc.getMap('layoutMeta');
-    const now = Date.now();
-    const isStaleClaim = existingClaim?.status === 'running'
-      && now - Number(existingClaim?.startedAt ?? 0) > 15000;
-
-    if (existingClaim && !isStaleClaim) {
-      console.log('[FlowContent] auto-seeded layout skipped', {
-        ydocClientId: ydoc.clientID,
-        reason: 'layout-already-claimed',
-        claim: existingClaim,
-      });
-      return undefined;
-    }
-
-    layoutMeta.set(claimKey, {
-      status: 'running',
-      clientId: ydoc.clientID,
-      startedAt: now,
-    });
-
-    // Measurements are already current at this point. Start synchronously with
-    // the Y.js claim so a later freshness/render update cannot cancel the only
-    // scheduled run while leaving a permanent `running` claim behind.
-    hasAutoSeededLayoutRunRef.current = true;
-    handleFcoseLayout({
-      source: 'auto-seeded',
-      // Seeded entities all start at position (0,0). fcose needs randomized
-      // initial positions to break that symmetry — with randomize:false it
-      // cannot separate identical points and collapses every node onto the
-      // y=x diagonal (heavy overlap). There are no meaningful starting
-      // positions to preserve here, so randomizing is strictly better.
-      randomize: true,
-      onComplete: () => {
-        layoutMeta.set(claimKey, {
-          status: 'complete',
-          clientId: ydoc.clientID,
-          completedAt: Date.now(),
-        });
-      },
-    });
+    // Stored seeds keep their coordinates. Only origin-only legacy seeds need
+    // randomized calculation, and they use the same owner as manual layout.
+    handleFcoseLayout({ source: 'auto-seeded', randomize: true });
     return undefined;
   }, [
     entities,
@@ -1603,6 +1612,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     isAnimating,
     isSeededWorkspace,
     isSynced,
+    layoutClaimVersion,
     nodes,
     schemaLoading,
     subtitleMeasurementKeysById,

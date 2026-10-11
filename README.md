@@ -377,4 +377,12 @@ This updates `uv.lock` to point to the latest commit on the fork's `master` bran
 
 A collection of sample knowledge graph data in markdown format. Contains wiki-style pages for fictional musicians, bands, albums, instruments, and genres. This data serves as example content for the visualization app, demonstrating how entities and relationships can be structured and displayed. The schema and example data files provide templates for creating additional knowledge graph content.
 
+#### Seed graph positions
 
+Seed JSON may omit useful positions or contain the legacy all-`0,0` placeholder. To enrich a seed file with the same client-side layout the app uses, run:
+
+```bash
+node scripts/enrich-seed-positions.mjs knowledge-graph/music-seed-data.json
+```
+
+The script checks whether `position.x`/`position.y` are already useful. If not, it rebuilds/recreates the local Compose stack, opens a fresh knowledgebase with Playwright, waits for the React Flow auto-layout to finish, and writes the resulting coordinates back into the seed file. Use `--check-only` to validate without starting Compose, `--dry-run` to exercise layout without writing, and `--schema <music|culinary|demand>` when enriching a seed file outside `knowledge-graph/`.

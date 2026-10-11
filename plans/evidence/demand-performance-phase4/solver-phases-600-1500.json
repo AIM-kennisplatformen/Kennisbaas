@@ -1,0 +1,88 @@
+{
+  "environment": {
+    "node": "v24.4.0",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "fixture": {
+    "nodes": 475,
+    "edges": 873,
+    "dimensions": "Actual browser-measured unselected Demand cards"
+  },
+  "options": {
+    "quality": "proof",
+    "randomize": true,
+    "nodeSeparation": 600,
+    "idealEdgeLength": 1500,
+    "nodeRepulsion": 50000,
+    "gravity": 0.05,
+    "gravityRange": 5,
+    "numIter": 5000,
+    "initialEnergyOnIncremental": 0.3,
+    "tile": true,
+    "tilingPaddingVertical": 20,
+    "tilingPaddingHorizontal": 20
+  },
+  "runs": [
+    {
+      "run": 1,
+      "totalMs": 365.94879199999997,
+      "preparationMs": 17.125665999999995,
+      "extractionMs": 0.31979200000000674,
+      "conversion": 1.1481250000000074,
+      "spectral": 34.043582999999984,
+      "tilingPreLayout": 1.1009170000000097,
+      "ticks": 163,
+      "terminationSignals": 1,
+      "solverMaxIterations": 5000,
+      "runSpringEmbedder": 278.82391699999994,
+      "doPostLayout": 0.11720900000000256,
+      "tilingPostLayout": 0.08949999999998681,
+      "runLayout": 281.85283300000003,
+      "cosePreparationAndRun": 286.160417,
+      "relocation": 0.2969580000000178,
+      "cardOverlaps": 0
+    },
+    {
+      "run": 2,
+      "totalMs": 290.77799999999996,
+      "preparationMs": 6.831250000000011,
+      "extractionMs": 0.15220799999997325,
+      "conversion": 0.13791600000001836,
+      "spectral": 29.171416000000022,
+      "tilingPreLayout": 0.3064999999999145,
+      "ticks": 159,
+      "terminationSignals": 1,
+      "solverMaxIterations": 5000,
+      "runSpringEmbedder": 231.46341600000005,
+      "doPostLayout": 0.01887499999997999,
+      "tilingPostLayout": 0.02008299999999963,
+      "runLayout": 232.39741700000002,
+      "cosePreparationAndRun": 235.533834,
+      "relocation": 0.15991699999995035,
+      "cardOverlaps": 1
+    },
+    {
+      "run": 3,
+      "totalMs": 262.39374999999995,
+      "preparationMs": 5.428667000000019,
+      "extractionMs": 0.1350840000000062,
+      "conversion": 0.13770799999997507,
+      "spectral": 23.019249999999943,
+      "tilingPreLayout": 0.1977080000000342,
+      "ticks": 157,
+      "terminationSignals": 1,
+      "solverMaxIterations": 5000,
+      "runSpringEmbedder": 214.061959,
+      "doPostLayout": 0.014750000000049113,
+      "tilingPostLayout": 0.009709000000043488,
+      "runLayout": 214.72629200000006,
+      "cosePreparationAndRun": 217.31958299999997,
+      "relocation": 0.06024999999999636,
+      "cardOverlaps": 1
+    }
+  ],
+  "limitations": [
+    "Node timings are not browser main-thread timings. Wrappers add profiling overhead. Nested timing categories overlap; runSpringEmbedder includes tree regrowth and bounds. Optional component packing is not enabled without layoutUtilities. Source adapter instrumentation is throwaway only."
+  ]
+}

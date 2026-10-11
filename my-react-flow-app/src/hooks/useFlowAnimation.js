@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { applyAvsdfLayout, applyColaLayout, applyFcoseLayout } from '../utils/cytoscapeLayout';
 import { useYjs } from '../contexts/YjsContext';
+import { createFcoseAnimation } from '../utils/fcoseAnimation';
 
 const DEBUG_LAYOUT = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GRAPH_PROJECTION === 'true';
 
@@ -79,18 +80,28 @@ export function useFlowAnimation(nodes, edges, setNodes) {
   const { setViewport, getViewport } = useReactFlow();
   const animationFrameRef = useRef(null);
   const [isAnimating, setIsAnimating] = useState(false);
+  const fcoseAnimationRef = useRef(null);
+  const [completionSequence, setCompletionSequence] = useState(0);
   
   // Get syncAllPositions from Y.js context to sync layout results to collaborators
   const { syncAllPositions, ydoc } = useYjs();
+  const documentRef = useRef(ydoc);
+  documentRef.current = ydoc;
+
+  const stopAnimation = useCallback((reason = 'stopped') => {
+    fcoseAnimationRef.current?.cancel(reason);
+    if (animationFrameRef.current !== null) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+      setIsAnimating(false);
+    }
+  }, []);
 
   // Function to randomize node positions with smooth animation
   const randomizePositions = useCallback(() => {
     if (nodes.length === 0) return;
     
-    // Cancel any ongoing animation
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-    }
+    stopAnimation('replaced');
     
     setIsAnimating(true);
     
@@ -172,16 +183,13 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, setNodes, setViewport, getViewport, syncAllPositions]);
+  }, [nodes, setNodes, setViewport, getViewport, syncAllPositions, stopAnimation]);
 
   // Function to apply avsdf layout with smooth animation
   const applyAvsdfPositions = useCallback(() => {
     if (nodes.length === 0) return;
     
-    // Cancel any ongoing animation
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-    }
+    stopAnimation('replaced');
     
     setIsAnimating(true);
     
@@ -265,16 +273,13 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions]);
+  }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions, stopAnimation]);
 
   // Function to apply cola layout with smooth animation
   const applyColaPositions = useCallback(() => {
     if (nodes.length === 0) return;
     
-    // Cancel any ongoing animation
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-    }
+    stopAnimation('replaced');
     
     setIsAnimating(true);
     
@@ -363,10 +368,14 @@ export function useFlowAnimation(nodes, edges, setNodes) {
     
     // Start the animation
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions]);
+  }, [nodes, edges, setNodes, setViewport, getViewport, syncAllPositions, stopAnimation]);
 
   // Function to apply fcose layout with smooth animation
   const applyFcosePositions = useCallback((options = {}) => {
+    const previous = fcoseAnimationRef.current;
+    stopAnimation('replaced');
+    // A replacement calculation starts from the restored local presentation.
+    if (previous) graphRef.current = { ...graphRef.current, nodes: previous.restore(graphRef.current.nodes) };
     const { nodes, edges } = graphRef.current;
     if (nodes.length === 0) return;
     const source = options.source ?? 'fcose';
@@ -380,138 +389,80 @@ export function useFlowAnimation(nodes, edges, setNodes) {
       });
     }
     
-    // Cancel any ongoing animation
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-    }
-    
+    const request = createFcoseAnimation({
+      getGraph: () => graphRef.current,
+      getDocument: () => documentRef.current,
+      ydoc,
+      setNodes,
+      getViewport,
+      setViewport,
+      syncAllPositions,
+      options: {
+        ...options,
+        onComplete: ({ finalPositions, source }) => {
+          if (DEBUG_LAYOUT) {
+            console.debug('[FlowAnimation] layout complete', {
+              ydocClientId: ydoc?.clientID ?? null,
+              source,
+              nodeCount: finalPositions.length,
+            });
+          }
+          options.onComplete?.({ finalPositions, source });
+        },
+      },
+      onFinish: () => {
+        if (fcoseAnimationRef.current !== request) return;
+        fcoseAnimationRef.current = null;
+        setIsAnimating(false);
+      },
+      onFinalFrame: () => setCompletionSequence((sequence) => sequence + 1),
+    });
+    fcoseAnimationRef.current = request;
+    if (!request.check()) return;
     setIsAnimating(true);
-    
-    // Store start positions
-    const startPositions = nodes.map(node => ({ ...node.position }));
     
     // Get target positions from fcose layout using cytoscape
     const newPositions = applyFcoseLayout(nodes, edges, {
       quality: 'proof', // Highest quality for better node placement
       randomize: options.randomize ?? true,
-      nodeSeparation: 200, // Minimum separation between nodes
-      idealEdgeLength: 300, // Longer ideal edge length
+      nodeSeparation: 600, // Wider spacing keeps measured Demand cards apart
+      idealEdgeLength: 900,
       nodeRepulsion: 50000, // Much stronger repulsion to prevent overlaps
       gravity: 0.05, // Very low gravity to allow maximum spreading
       gravityRange: 5.0, // Larger gravity range
-      numIter: 5000, // Many more iterations for convergence
+      numIter: 5000, // Existing iteration limit; convergence can finish earlier
       initialEnergyOnIncremental: 0.3, // Lower initial energy
       tile: true, // Use tiling to prevent overlaps
       tilingPaddingVertical: 20,
       tilingPaddingHorizontal: 20
     });
     
-    // Convert to array format matching nodes order
     const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
     
-    // Store initial viewport and calculate target viewport for fitView
-    const initialViewport = getViewport();
+    // Calculate the target viewport from the same measured node footprints.
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
     const targetViewport = calculateFitViewport(nodes, targetPositions, viewportWidth, viewportHeight, 0.1);
     
-    const duration = 1000; // Animation duration in milliseconds
-    const startTime = Date.now();
-    
-    // Animation loop using requestAnimationFrame
-    const animate = () => {
-      const elapsed = Date.now() - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      
-      // Easing function (ease-out cubic for smooth deceleration)
-      const eased = 1 - Math.pow(1 - progress, 3);
-      
-      // Check if remaining movement is negligible (sub-pixel)
-      let maxRemainingMovement = 0;
-      for (let i = 0; i < startPositions.length; i++) {
-        if (startPositions[i] && targetPositions[i]) {
-          const remainingX = Math.abs((targetPositions[i].x - startPositions[i].x) * (1 - eased));
-          const remainingY = Math.abs((targetPositions[i].y - startPositions[i].y) * (1 - eased));
-          maxRemainingMovement = Math.max(maxRemainingMovement, remainingX, remainingY);
-        }
-      }
-      
-      // If all nodes have essentially stopped moving (< 0.5 pixels), end animation early
-      const isEffectivelyComplete = maxRemainingMovement < 0.5;
-      
-      // Update all node positions at once
-      setNodes((currentNodes) => {
-        const updatedNodes = currentNodes.map((node, index) => {
-          if (!startPositions[index] || !targetPositions[index]) return node;
-          
-          return {
-            ...node,
-            position: {
-              x: isEffectivelyComplete ? targetPositions[index].x : startPositions[index].x + (targetPositions[index].x - startPositions[index].x) * eased,
-              y: isEffectivelyComplete ? targetPositions[index].y : startPositions[index].y + (targetPositions[index].y - startPositions[index].y) * eased,
-            },
-          };
-        });
-        
-        return updatedNodes;
-      });
-      
-      // Animate viewport to fit all nodes
-      setViewport({
-        x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
-        y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
-        zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased
-      }, { duration: 0 });
-      
-      // Continue animation if not complete and still has visible movement
-      if (progress < 1 && !isEffectivelyComplete) {
-        animationFrameRef.current = requestAnimationFrame(animate);
-      } else {
-        animationFrameRef.current = null;
-        setIsAnimating(false);
-        // Sync final positions to Y.js for collaborative sync
-        const finalPositions = nodes.map((node, index) => ({
-          id: node.id,
-          position: targetPositions[index]
-        }));
-        if (DEBUG_LAYOUT) {
-          console.debug('[FlowAnimation] layout complete', {
-            ydocClientId: ydoc?.clientID ?? null,
-            source,
-            nodeCount: finalPositions.length,
-          });
-        }
-        syncAllPositions(finalPositions);
-        if (typeof options.onComplete === 'function') {
-          options.onComplete({
-            finalPositions,
-            source,
-          });
-        }
-      }
-    };
-    
-    // Start the animation
-    animationFrameRef.current = requestAnimationFrame(animate);
-  }, [setNodes, setViewport, getViewport, syncAllPositions, ydoc]);
+    request.start(newPositions, targetViewport, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }, [setNodes, setViewport, getViewport, syncAllPositions, ydoc, stopAnimation]);
+
+  // Publish only after the exact final nodes committed, so a newer queued edit
+  // cannot be overwritten or reported as a successful layout.
+  useEffect(() => {
+    fcoseAnimationRef.current?.afterCommit();
+  }, [nodes, edges, ydoc, isAnimating, completionSequence]);
 
   // Cleanup animation on unmount
   useEffect(() => {
     return () => {
+      fcoseAnimationRef.current?.cancel('unmounted', false);
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
       }
     };
   }, []);
 
-  // Function to stop any ongoing animation
-  const stopAnimation = useCallback(() => {
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-      setIsAnimating(false);
-    }
-  }, []);
 
   return {
     randomizePositions,

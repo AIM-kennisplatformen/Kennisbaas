@@ -1,0 +1,168 @@
+{
+  "environment": {
+    "build": "Vite development surface after safety/ownership and600/900 spacing changes",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1.25
+    },
+    "clients": "Two actual authenticated browser documents, same local admin, separate browser profiles",
+    "fixture": "phase4-layout-b2791115"
+  },
+  "manual": {
+    "metrics": {
+      "teamSlug": "phase4-layout-b2791115",
+      "loadState": "loaded",
+      "startupState": "ready",
+      "isSynced": true,
+      "isSeededWorkspace": false,
+      "isAnimating": false,
+      "nodeCount": 475,
+      "lastLayoutSource": "cleanup-button",
+      "lastLayoutCompletedSource": "cleanup-button",
+      "autoFcoseStartedAt": null,
+      "autoFcoseCompletedAt": null
+    },
+    "claim": {
+      "status": "complete",
+      "clientId": 2093104340,
+      "completedAt": 1791709301545
+    },
+    "publications": [
+      {
+        "at": 11879.40000000596,
+        "changed": 475,
+        "claim": {
+          "status": "running",
+          "clientId": 2093104340,
+          "startedAt": 1791709299011
+        }
+      }
+    ],
+    "frames": [
+      {
+        "at": 9339.7,
+        "moved": 0,
+        "sharedPublications": 0,
+        "claim": {
+          "status": "running",
+          "clientId": 2093104340,
+          "startedAt": 1791709299011
+        }
+      },
+      {
+        "at": 10467.3,
+        "moved": 475,
+        "sharedPublications": 0,
+        "claim": {
+          "status": "running",
+          "clientId": 2093104340,
+          "startedAt": 1791709299011
+        }
+      },
+      {
+        "at": 10600.9,
+        "moved": 475,
+        "sharedPublications": 0,
+        "claim": {
+          "status": "running",
+          "clientId": 2093104340,
+          "startedAt": 1791709299011
+        }
+      },
+      {
+        "at": 10725.5,
+        "moved": 475,
+        "sharedPublications": 0,
+        "claim": {
+          "status": "running",
+          "clientId": 2093104340,
+          "startedAt": 1791709299011
+        }
+      },
+      {
+        "at": 10843.1,
+        "moved": 475,
+        "sharedPublications": 0,
+        "claim": {
+          "status": "running",
+          "clientId": 2093104340,
+          "startedAt": 1791709299011
+        }
+      }
+    ],
+    "longTasks": [
+      {
+        "start": 9344.59999999404,
+        "duration": 1134
+      },
+      {
+        "start": 10479.800000011921,
+        "duration": 127
+      },
+      {
+        "start": 10608.199999988079,
+        "duration": 120
+      },
+      {
+        "start": 10733.90000000596,
+        "duration": 112
+      },
+      {
+        "start": 10846.800000011921,
+        "duration": 109
+      },
+      {
+        "start": 10960.5,
+        "duration": 107
+      },
+      {
+        "start": 11068.09999999404,
+        "duration": 110
+      },
+      {
+        "start": 11178.300000011921,
+        "duration": 108
+      },
+      {
+        "start": 11713.59999999404,
+        "duration": 318
+      }
+    ],
+    "maxRafGap": 1127.5999999999985,
+    "geometry": {
+      "nodes": 475,
+      "edges": 873,
+      "handles": 3800,
+      "localMismatches": 0,
+      "overlaps": 2,
+      "handleBoundaryError": 0.0006878936909146646,
+      "endpointCount": 1746,
+      "maxEndpointError": 0.001284372654849507,
+      "missing": 0,
+      "endpointConvention": "SVG endpoints match outward handle perimeters; handle centers match card boundaries."
+    },
+    "peer": {
+      "positionsAgree": true,
+      "publications": [
+        {
+          "at": 147202.89999997616,
+          "changed": 475,
+          "claim": {
+            "status": "running",
+            "clientId": 2093104340,
+            "startedAt": 1791709299011
+          }
+        }
+      ],
+      "claim": {
+        "status": "complete",
+        "clientId": 2093104340,
+        "completedAt": 1791709301545
+      }
+    }
+  },
+  "limitations": [
+    "Synchronous calculation and per-frame rendering remain blocking. Residual manual overlaps explicitly accepted by user. No exclusive server lease or globally serializable ownership is claimed."
+  ]
+}
