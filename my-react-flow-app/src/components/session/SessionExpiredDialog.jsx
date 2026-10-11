@@ -1,29 +1,44 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { SESSION_EXPIRED_EVENT } from '../../hooks/useUserSession';
+import { SESSION_EVENT, SESSION_EXPIRED_EVENT } from '../../hooks/useUserSession';
+import { getStoredUserSession } from '../../utils/authSession';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 
 export function SessionExpiredDialog() {
   const [open, setOpen] = useState(false);
-  const [destination, setDestination] = useState('/');
+  const destinationRef = useRef(null);
   const navigate = useNavigate();
 
   useEffect(() => {
     const show = (event) => {
-      setDestination(event.detail?.destination || '/');
+      const destination = event.detail?.destination || '/';
+      // Late failures belong to the same recovery, even after its dialog closes.
+      if (destinationRef.current !== null || /^\/login(?:[/?#]|$)/.test(destination)) return;
+      destinationRef.current = destination;
       setOpen(true);
     };
+    const resetRecovery = () => {
+      if (!getStoredUserSession()?.token) return;
+      destinationRef.current = null;
+      setOpen(false);
+    };
     window.addEventListener(SESSION_EXPIRED_EVENT, show);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, show);
+    window.addEventListener(SESSION_EVENT, resetRecovery);
+    window.addEventListener('storage', resetRecovery);
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, show);
+      window.removeEventListener(SESSION_EVENT, resetRecovery);
+      window.removeEventListener('storage', resetRecovery);
+    };
   }, []);
 
   const handleSignInAgain = () => {
     setOpen(false);
     navigate('/login', {
       replace: true,
-      state: { from: destination },
+      state: { from: destinationRef.current || '/' },
     });
   };
 

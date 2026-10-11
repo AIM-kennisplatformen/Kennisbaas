@@ -21,6 +21,34 @@ describe('authenticated API client', () => {
     expect(headers.get('X-Correlation')).toBe('one');
     await expect(authedJson('/broken')).rejects.toThrow('Request failed (503)');
   });
+
+  it.each([
+    { initialToken: 'expired-token', replacementToken: null, expectedToken: null, notifications: 1 },
+    { initialToken: 'old-token', replacementToken: 'fresh-token', expectedToken: 'fresh-token', notifications: 0 },
+    { initialToken: null, replacementToken: null, expectedToken: null, notifications: 0 },
+  ])('invalidates only the request identity: $initialToken -> $replacementToken', async ({ initialToken, replacementToken, expectedToken, notifications }) => {
+    const storage = new Map(initialToken ? [['kg.auth.userToken', initialToken]] : []);
+    const browser = new EventTarget();
+    browser.location = { pathname: '/', search: '?panel=teams' };
+    browser.localStorage = {
+      getItem: (key) => storage.get(key) ?? null,
+      removeItem: (key) => storage.delete(key),
+    };
+    const expired = vi.fn();
+    browser.addEventListener('kg:user-session-expired', expired);
+    vi.stubGlobal('window', browser);
+    let resolveResponse;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => { resolveResponse = resolve; })));
+    const { authedFetch } = await import('../../src/utils/apiClient');
+
+    const response = authedFetch('/resource');
+    if (replacementToken) storage.set('kg.auth.userToken', replacementToken);
+    resolveResponse(new Response('{}', { status: 401 }));
+
+    expect((await response).status).toBe(401);
+    expect(storage.get('kg.auth.userToken') ?? null).toBe(expectedToken);
+    expect(expired).toHaveBeenCalledTimes(notifications);
+  });
 });
 
 
