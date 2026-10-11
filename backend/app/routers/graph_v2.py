@@ -150,7 +150,7 @@ def get_internal_kb_graph_service(
 
 def _validation_error(exc: Exception) -> HTTPException:
     return HTTPException(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         detail=str(exc),
     )
 

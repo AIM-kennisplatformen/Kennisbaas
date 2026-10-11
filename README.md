@@ -329,6 +329,21 @@ TypeDB, and copy that volume into the empty named volume. Keep the source volume
 as a backup. Do not discard the journal or run `docker compose down -v` as a
 shortcut for this migration.
 
+Backend settings use Pydantic's `SettingsConfigDict` to load `.env`; environment
+variables override file values, and constructor arguments override both. The
+backend BDD runner uses `pytest-bdd` 9.0.0 with `gherkin-official` 42.0.1 locked
+in `backend/uv.lock`, which fixes the parser's Python 3.13 positional-`maxsplit`
+deprecation. Run `uv sync --dev --frozen` in `backend/` after pulling dependency
+changes; do not patch packages inside `.venv` or suppress the warnings.
+
+HTTP validation handlers use `HTTP_422_UNPROCESSABLE_CONTENT`, the current
+Starlette constant name. The deprecated `HTTP_422_UNPROCESSABLE_ENTITY` alias
+is not used; numeric HTTP 422 responses and their error details are unchanged.
+
+Graph timestamps are generated with `datetime.now(timezone.utc)` and stored as
+timezone-naive UTC values to match the existing TypeDB datetime convention.
+Timezone information is removed only after selecting or converting to UTC.
+
 #### TypeBridge dependency
 
 The backend uses [TypeBridge](https://github.com/ds1sqe/type-bridge), a Pythonic ORM for TypeDB. We use our own fork ([AIM-kennisplatformen/type-bridge-fork](https://github.com/AIM-kennisplatformen/type-bridge-fork)) which contains bug fixes on top of the upstream. This is configured in [`backend/pyproject.toml`](backend/pyproject.toml) via the `[tool.uv.sources]` section, which tells `uv` to fetch `type-bridge` from our fork's `master` branch instead of PyPI.

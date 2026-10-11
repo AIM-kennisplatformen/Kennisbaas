@@ -75,7 +75,8 @@ BASE_CONCEPT_FIELDS = {
 
 
 def _utc_now() -> datetime:
-    return datetime.utcnow()
+    """Return UTC without tzinfo, matching the graph's TypeDB datetime values."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def _normalize_datetime_for_typedb(value: datetime | str | None) -> datetime | None:
