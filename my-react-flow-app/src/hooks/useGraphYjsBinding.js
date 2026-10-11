@@ -3,7 +3,7 @@ import { useSetAtom } from 'jotai';
 import { jotaiStore } from '../main';
 import {
   entityIdsAtom,
-  entityAtomFamily,
+  applyEntityChangesAtom,
   edgesDataAtom,
   relationshipsAtom
 } from '../store/knowledgeGraphAtoms';
@@ -87,17 +87,15 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
         if (DEBUG_GRAPH_BINDING) {
           console.debug('[GraphYjsBinding] changed entities', { count: event.changes.keys.size });
         }
+        const changes = [];
         event.changes.keys.forEach((change, key) => {
-          const entityId = String(key);
           if (change.action === 'add' || change.action === 'update') {
-            const entityData = normalizeEntityRecord(key, entitiesMap.get(key));
-            // Update the specific entity atom directly via store
-            jotaiStore.set(entityAtomFamily(entityId), entityData);
+            changes.push({ id: key, entity: entitiesMap.get(key) });
           } else if (change.action === 'delete') {
-            // Clear the entity atom
-            jotaiStore.set(entityAtomFamily(entityId), null);
+            changes.push({ id: key, entity: null });
           }
         });
+        jotaiStore.set(applyEntityChangesAtom, changes);
       } finally {
         isSyncingFromYjs.current = false;
       }
@@ -125,13 +123,17 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
 
     // Initial sync from Y.js to Jotai (if Y.js already has data)
     observeEntityIds();
+    const initialChanges = [];
     entityIdsArray.toArray().forEach((id) => {
       const normalizedId = String(id);
-      const entityData = normalizeEntityRecord(normalizedId, entitiesMap.get(normalizedId));
-      if (entityData) {
-        jotaiStore.set(entityAtomFamily(normalizedId), entityData);
+      const entity = entitiesMap.get(normalizedId);
+      // Match the normalizer's validity check: missing/invalid records do not
+      // clear existing atoms during hydration. Normalize once in the action.
+      if (entity && typeof entity === 'object') {
+        initialChanges.push({ id: normalizedId, entity });
       }
     });
+    jotaiStore.set(applyEntityChangesAtom, initialChanges);
     observeEdges();
 
 

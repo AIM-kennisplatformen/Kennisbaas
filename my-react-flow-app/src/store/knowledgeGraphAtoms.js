@@ -1,6 +1,7 @@
 import { atom } from 'jotai';
 import { atomFamily } from 'jotai-family';
 import { validateNode } from '../utils/nodeValidation';
+import { normalizeEntityRecord } from '../utils/graphRecordNormalizers';
 import { getGraphSubsetFromSchema, schemaLoadableAtom, schemaReadinessAtom } from './schemaAtom';
 
 // ============================================
@@ -100,6 +101,16 @@ export const unfinishedCountAtom = atom((get) => get(unfinishedNodesAtom).length
 // ============================================
 // WRITE-ONLY ACTION ATOMS
 // ============================================
+
+/**
+ * Publish changed entity records together without changing the ID index.
+ * Each change contains an id and an entity record, or null for deletion.
+ */
+export const applyEntityChangesAtom = atom(null, (_get, set, changes) => {
+  for (const { id, entity } of changes) {
+    set(entityAtomFamily(String(id)), normalizeEntityRecord(id, entity));
+  }
+});
 
 /**
  * Action atom for bulk initialization from external data.

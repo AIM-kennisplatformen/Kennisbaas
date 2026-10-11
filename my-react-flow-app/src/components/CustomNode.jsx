@@ -49,7 +49,11 @@ export function getSubtitleLines(entity, attributeNames) {
   });
 }
 
-export const CustomNode = memo(function CustomNode({ id, data, selected }) {
+export function CustomNode({ id, data, selected }) {
+  return <NodeCard id={id} data={data} selected={selected} />;
+}
+
+const NodeCard = memo(function NodeCard({ id, data, selected }) {
   const updateEntityField = useEntityFieldMutation();
   const { schema, getSubtitleAttributes } = useSchemaDiscovery();
   const requestMeasurement = useNodeMeasurementRefresh();
