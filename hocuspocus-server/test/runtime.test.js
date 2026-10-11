@@ -271,8 +271,10 @@ test('Hocuspocus 4.6 validates generation before draining a queued pre-auth sync
       .toUint8Array(),
   );
   staleClient.handleMessage(authenticationMessage('kb-music', 'kb-token'));
-  await waitUntil(() => staleSocket.sent.length > 0);
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  const deniedFrame = new OutgoingMessage('kb-music')
+    .writePermissionDenied('ROOM_GENERATION_CHANGED')
+    .toUint8Array();
+  await waitUntil(() => staleSocket.sent.some((message) => Buffer.from(message).equals(Buffer.from(deniedFrame))));
   assert.equal(serverDocument.getMap('entities').has('queued-stale'), false);
 
   validClient.handleClose();

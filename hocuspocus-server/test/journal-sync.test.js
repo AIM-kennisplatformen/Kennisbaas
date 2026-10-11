@@ -103,6 +103,7 @@ test('changed and cleared wiki roots share the same accepted batch as related gr
 });
 
 test('append failure retains touched graph and wiki values for retry', async () => {
+  const { markdownToYDoc } = await import('../src/lexical/wiki-serializer.js');
   let attempts = 0;
   const journal = createJournal({ accept: () => {
     attempts += 1;
@@ -112,10 +113,14 @@ test('append failure retains touched graph and wiki values for retry', async () 
   const document = new Y.Doc();
   await extension.onLoadDocument({ document, documentName: 'kb-music' });
   document.getMap('entities').set('one', { concept_uuid: 'one', label: 'One' });
+  markdownToYDoc('# Retry wiki', document, 'wiki-root-one');
   await assert.rejects(extension.acceptDocumentChanges('kb-music', document), /Disk full/);
   const receipt = await extension.acceptDocumentChanges('kb-music', document);
   assert.equal(receipt.accepted_sequence, 1);
   assert.deepEqual(journal.batches[1].concepts, [{ concept_uuid: 'one', label: 'One' }]);
+  assert.deepEqual(journal.batches[0].concepts, [{ concept_uuid: 'one', label: 'One' }]);
+  assert.deepEqual(journal.batches[0].wikis, [{ concept_uuid: 'one', wiki_content: '# Retry wiki' }]);
+  assert.deepEqual(journal.batches[1].wikis, [{ concept_uuid: 'one', wiki_content: '# Retry wiki' }]);
   document.destroy();
 });
 

@@ -31,6 +31,7 @@ test('backend client preserves one-read checkpoints and posts only delta batches
   } });
   assert.deepEqual((await client.fetchGraph('music/live')).checkpoint, checkpoint);
   assert.equal((await client.applyDelta('music', batch)).checkpoint.applied_sequence, 1);
+  assert.equal(requests.length, 2);
   assert.equal(requests[0].url, 'http://backend.test/internal/knowledgebases/music%2Flive/graph');
   assert.equal(requests[1].url, 'http://backend.test/internal/knowledgebases/music/delta');
   assert.equal(requests[1].options.method, 'POST');
@@ -83,8 +84,10 @@ test('unreadable recovery never serves an empty graph or overwrites durable valu
 
 test('v4 store runner retains a failed room and retries its captured changes', async () => {
   let attempts = 0;
+  const capturedChanges = [];
   const extension = extensionFor({ concepts: [], arrows: [] }, { journalCoordinator: {
-    async accept() {
+    async accept(_slug, _checkpoint, changes) {
+      capturedChanges.push(structuredClone(changes));
       attempts += 1;
       if (attempts === 1) throw new Error('Journal unavailable');
       return { ...checkpoint, accepted_sequence: 1, batch_id: 'batch', accepted_at: '2026-10-08T12:00:00.000Z' };
@@ -102,8 +105,14 @@ test('v4 store runner retains a failed room and retries its captured changes', a
   try {
     await instance.storeDocumentHooks(document, payload, true);
     assert.equal(instance.documents.get(document.name), document);
+    assert.equal(document.__storeFailed, true);
+    assert.deepEqual(capturedChanges[0].concepts, [{ concept_uuid: 'one', label: 'One' }]);
     await instance.storeDocumentHooks(document, payload, true);
     assert.equal(attempts, 2);
+    assert.deepEqual(capturedChanges[1].concepts, [{ concept_uuid: 'one', label: 'One' }]);
+    assert.equal(document.__storeFailed, false);
+    await extension.acceptDocumentChanges(document.name, document);
+    assert.deepEqual(capturedChanges[2], { concepts: [], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [] });
   } finally {
     console.error = previousError;
     instance.documents.delete(document.name);

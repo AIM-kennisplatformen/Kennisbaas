@@ -29,6 +29,8 @@ test('control health retains readiness and CORS behavior', async (t) => {
   assert.equal((await control.request('/health')).status, 503);
   const options = await control.request('/anything', { method: 'OPTIONS' });
   assert.equal(options.status, 204);
+  assert.equal(options.headers.get('access-control-allow-origin'), '*');
+  assert.equal(options.headers.get('access-control-allow-methods'), 'GET,POST,OPTIONS');
   assert.equal(options.headers.get('access-control-allow-headers'), 'Authorization, Content-Type');
   control.state.ready = true;
   assert.deepEqual(await (await control.request('/health')).json(), { status: 'ok' });

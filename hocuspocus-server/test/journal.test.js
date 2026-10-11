@@ -57,6 +57,15 @@ test('stable batch retry deduplicates and a deletion survives reopening', async 
   assert.equal(receipt.accepted_sequence, 1);
   assert.equal(retry.accepted_sequence, 1);
   assert.deepEqual((await journal.recover('demand')).concepts, []);
+  await journal.close();
+  const restarted = open();
+  const restored = await restarted.recover('demand');
+  assert.deepEqual(restored.concepts, []);
+  assert.equal(restored.accepted_sequence, 1);
+  const restartedRetry = await restarted.accept('demand', checkpoint, changes);
+  assert.equal(restartedRetry.accepted_sequence, 1);
+  assert.equal(restartedRetry.batch_id, receipt.batch_id);
+  assert.deepEqual((await restarted.recover('demand')).concepts, []);
 });
 
 test('no-op acceptance allocates no sequence and immutable batch retry rejects conflicting values', async (t) => {
@@ -116,22 +125,39 @@ test('in-flight append capacity rejects rather than queuing unbounded work', asy
 test('maintenance drains acceptance before granting ownership and fences edits until release', async (t) => {
   let releaseProjection;
   const projection = new Promise((resolve) => { releaseProjection = resolve; });
+  let projectionStarted;
+  const started = new Promise((resolve) => { projectionStarted = resolve; });
+  const order = [];
   let appliedCheckpoint = checkpoint;
   const { open } = await fixture(t, { backendClient: {
     fetchGraph: async () => ({ concepts: [{ concept_uuid: 'a', label: 'Original', position_x: 42 }], arrows: [], checkpoint: appliedCheckpoint }),
     applyDelta: async (_slug, batch) => {
+      order.push('projection-started');
+      projectionStarted();
       await projection;
+      order.push('projection-completed');
       appliedCheckpoint = { ...checkpoint, applied_sequence: batch.sequence, applied_batch_id: batch.batch_id };
       return { checkpoint: appliedCheckpoint };
     },
   } });
   const journal = open();
   const append = journal.accept('demand', checkpoint, coordinate);
-  const leasePromise = journal.acquire('demand', 'kb-id');
+  let ownershipGranted = false;
+  const leasePromise = journal.acquire('demand', 'kb-id').then((lease) => {
+    ownershipGranted = true;
+    order.push('ownership-granted');
+    return lease;
+  });
   await assert.rejects(journal.accept('demand', checkpoint, coordinate), /maintenance/i);
   assert.equal((await append).accepted_sequence, 1);
+  await started;
+  // A worker round trip drains queued acquisition work while projection stays blocked.
+  assert.equal((await journal.status('kb-id', 'epoch-1')).applied_sequence, 0);
+  assert.equal(ownershipGranted, false);
+  assert.deepEqual(order, ['projection-started']);
   releaseProjection();
   const lease = await leasePromise;
+  assert.deepEqual(order, ['projection-started', 'projection-completed', 'ownership-granted']);
   assert.equal((await journal.status('kb-id', 'epoch-1')).applied_sequence, 1);
   await assert.rejects(journal.recover('demand'), /maintenance/i);
   await journal.release('kb-id', lease.ownership_id);
