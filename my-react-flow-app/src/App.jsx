@@ -38,7 +38,7 @@ import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
 import { applyNodeDistances, createGraphProjection } from './utils/graphProjection';
 import { applyFlowNodeChanges, applyNodeSelection } from './utils/flowNodeChanges';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
-import { activeKnowledgebaseContextAtom, getSchemaContextIdentity, schemaReadinessAtom } from './store/schemaAtom';
+import { activeKnowledgebaseContextAtom, getDefaultArrowTypeFromSchema, getSchemaContextIdentity, schemaReadinessAtom } from './store/schemaAtom';
 import { knowledgebaseTransitionAtom } from './store/knowledgebaseTransitionAtom';
 import { KnowledgebaseTransitionModal } from './components/KnowledgebaseTransitionModal';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
@@ -905,7 +905,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     // AC-1 (story 009): Create edge with '????' label
     createEdge({
       arrow_uuid: edgeId,
-      type_name: 'generic_arrow',
+      type_name: getDefaultArrowTypeFromSchema(schema),
       source_concept_uuid: sourceId,
       target_concept_uuid: targetId,
       label_forward: '????',
@@ -918,7 +918,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     setTimeout(() => {
       setEditingEdgeId(edgeId);
     }, 120);
-  }, [createEdge, edgesMap]);
+  }, [createEdge, edgesMap, schema]);
 
   // Double-click on an edge label → enter inline edge label editing (AC-1)
   const onEdgeDoubleClick = useCallback((_event, edge) => {
@@ -1329,7 +1329,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       // AC-1 (story 009): Create edge with '????' label
       createEdge({
         arrow_uuid: edgeId,
-        type_name: 'generic_arrow',
+        type_name: getDefaultArrowTypeFromSchema(schema),
         source_concept_uuid: sourceId,
         target_concept_uuid: targetId,
         label_forward: '????',
@@ -1373,7 +1373,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       },
       {
         arrow_uuid: edgeId,
-        type_name: 'generic_arrow',
+        type_name: getDefaultArrowTypeFromSchema(schema),
         source_concept_uuid: String(sourceNodeId),
         target_concept_uuid: nodeId,
         label_forward: '????',
@@ -1404,7 +1404,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       setTsmCurrentTypeName('unidentified_flying_concept');
       setTsmOpen(true);
     }, 80);
-  }, [screenToFlowPosition, createEntityAndEdge, createEdge, edgesMap]);
+  }, [screenToFlowPosition, createEntityAndEdge, createEdge, edgesMap, schema]);
 
   // Prevent self-connections (same source and target node).
   const isValidConnection = useCallback((connection) => {
@@ -2180,7 +2180,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       },
       {
         arrow_uuid: newEdgeId,
-        type_name: 'generic_arrow',
+        type_name: getDefaultArrowTypeFromSchema(schema),
         source_concept_uuid: ccnId,
         target_concept_uuid: newNodeId,
         label_forward: '????',
@@ -2218,6 +2218,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     detailPanelWidth,
     flowToScreenPosition,
     createEntityAndEdge,
+    schema,
   ]);
 
   // When a wiki link is created to an EXISTING concept, the wiki link and the
@@ -2262,7 +2263,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
     createEdge({
       arrow_uuid: newEdgeId,
-      type_name: 'generic_arrow',
+      type_name: getDefaultArrowTypeFromSchema(schema),
       source_concept_uuid: ccnId,
       target_concept_uuid: resolvedTargetId,
       label_forward: '????',
@@ -2270,7 +2271,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       flipped_direction: false,
       description: '',
     });
-  }, [selectedNode, getNodes, graphEdges, createEdge]);
+  }, [selectedNode, getNodes, graphEdges, createEdge, schema]);
 
   // Handle todo item clicks - select node and highlight field
   const handleTodoSelect = useCallback((nodeId, fieldName) => {

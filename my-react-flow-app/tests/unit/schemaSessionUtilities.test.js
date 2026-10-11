@@ -12,6 +12,7 @@ import {
   DEFAULT_SCHEMA_STYLE,
   activeKnowledgebaseContextAtom,
   getAttributesFromSchema,
+  getDefaultArrowTypeFromSchema,
   getGraphSubsetFromSchema,
   getSchemaContextIdentity,
   getStyleFromSchema,
@@ -89,6 +90,19 @@ async function resolvedSchema(store) {
   await vi.waitFor(() => expect(store.get(schemaLoadableAtom).state).toBe('hasData'));
   return store.get(schemaLoadableAtom).data;
 }
+
+describe('new relation types', () => {
+  it.each(['generic_arrow', 'demand_arrow'])('uses the active schema arrow %s', (typeName) => {
+    expect(getDefaultArrowTypeFromSchema({ arrow_types: [{ type_name: typeName }] })).toBe(typeName);
+  });
+
+  it.each([null, { arrow_types: [] }, { arrow_types: [{ type_name: 'a' }, { type_name: 'b' }] }])(
+    'rejects unavailable or ambiguous relation schemas rather than inventing an arrow type',
+    (schema) => {
+      expect(() => getDefaultArrowTypeFromSchema(schema)).toThrow();
+    },
+  );
+});
 
 
 describe('per-user access cache', () => {

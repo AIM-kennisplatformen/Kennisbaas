@@ -171,6 +171,14 @@ export function getAttributesFromSchema(schema, typeName) {
   const conceptType = schema.concept_types?.find((type) => type.type_name === typeName);
   return conceptType?.attributes || [];
 }
+export function getDefaultArrowTypeFromSchema(schema) {
+  const arrowTypes = schema?.arrow_types;
+  if (!Array.isArray(arrowTypes) || arrowTypes.length !== 1 || !arrowTypes[0]?.type_name) {
+    throw new Error('Creating a relation requires exactly one registered arrow type in the active schema');
+  }
+  return arrowTypes[0].type_name;
+}
+
 
 /**
  * Get the ordered node-card subtitle attributes declared by a concept type.
