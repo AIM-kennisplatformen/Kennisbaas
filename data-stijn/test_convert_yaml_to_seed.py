@@ -15,7 +15,6 @@ from convert_yaml_to_seed import (
     split_title_and_code,
 )
 from convert_yaml_to_simplified_typeql import (
-    concept_names,
     fallback_page_title,
     load_graph,
     markdown_link,
@@ -28,6 +27,26 @@ EXPECTED_REVERSE_LABELS = {
     "p-s-link": "addresses",
     "s-p-link": "is addressed by",
     "s-s-link": "is related to",
+}
+# The fixture's umbrella nodes use their published domain codes; numbered
+# DataOps/AI Engineering nodes expand the abbreviated ID family below.
+EXPECTED_UMBRELLA_CODES = {
+    "P_RDF_U0": "RDF P-U0",
+    "S_RDF": "RDF S0",
+    "P_DG_U0": "DG P-U0",
+    "S_DG": "DG S0",
+    "P_DSD_U0": "DSD P-U0",
+    "S_DSD": "DSD S0",
+    "P_DS_U0": "DS P-U0",
+    "S_DS": "DS S0",
+    "P_DO_U0": "DATAOPS P-U0",
+    "S_DO": "DATAOPS S0",
+    "P_AI_U0": "AIENG P-U0",
+    "S_AI": "AIENG S0",
+}
+EXPECTED_COLON_TITLES = {
+    "DOX_Framework_Chapter": "DataOps: The Missing Piece in the Data Management Puzzle",
+    "AIX_MLOpsDataOps_Instance": "From MLOps to DataOps: Data Engineering for AI-Based Systems",
 }
 
 
@@ -54,11 +73,27 @@ def _assert_full_seed_contract(graph: dict, seed: dict) -> None:
     )
 
     nugget_by_id = {nugget["id"]: nugget for nugget in nuggets}
-    source_titles, _ = concept_names(graph["nodes"])
-    expected_node_values = {
-        node_id: split_title_and_code(node_id, source_title)
-        for node_id, source_title in source_titles.items()
+    source_titles = {
+        node["id"]: _source_values(node, "name")[0] for node in graph["nodes"]
     }
+    assert {
+        title: count for title, count in Counter(source_titles.values()).items()
+        if count > 1
+    } == {"Collibra Business Glossary": 2}
+    expected_node_values = {}
+    expanded_families = {"DO": "DATAOPS", "AI": "AIENG"}
+    for node_id, source_title in source_titles.items():
+        # Only two fixture titles contain a colon that is not a code separator.
+        expected_title = EXPECTED_COLON_TITLES.get(
+            node_id, source_title.partition(": ")[2] or source_title
+        )
+        if source_title == "Collibra Business Glossary":
+            expected_title = f"{source_title} [{node_id}]"
+        family, _, suffix = node_id.partition("_")
+        expected_code = EXPECTED_UMBRELLA_CODES.get(node_id, node_id)
+        if family in expanded_families and suffix[1:2].isdigit():
+            expected_code = f"{expanded_families[family]} {suffix}"
+        expected_node_values[node_id] = expected_code, expected_title
     stripped_title_counts = Counter(
         title.casefold() for _, title in expected_node_values.values()
     )
@@ -102,6 +137,8 @@ def _assert_full_seed_contract(graph: dict, seed: dict) -> None:
                 + _source_values(source_node, "url-source")
             )
         )
+        # Literal helper tests cover link/title formatting; here their composition
+        # checks reference membership, ordering and deduplication for every node.
         expected_references = [
             f"- {markdown_link(url, fallback_page_title(url))}" for url in urls
         ]
