@@ -338,10 +338,14 @@ TypeDB 3.11.5 stores its databases at `/var/lib/typedb/data`; Compose mounts
 `typedb-data` there so database files survive container replacement alongside
 the collaboration journal. The former `/opt/typedb-server-linux-arm64/server/data`
 mount did not cover the image's active database directory. Before recreating an
-older deployment, identify its current data volume with `docker inspect`, stop
-TypeDB, and copy that volume into the empty named volume. Keep the source volume
-as a backup. Do not discard the journal or run `docker compose down -v` as a
-shortcut for this migration.
+older deployment, use `docker inspect` to identify the existing TypeDB container
+and its mounts, then stop TypeDB without removing or recreating that container.
+Copy `/var/lib/typedb/data` from the stopped container's writable layer into a
+separate backup, then populate the correctly mounted `typedb-data` volume from
+that backup. Do not copy the old mis-mounted volume as the database source.
+Verify the restored databases before deleting the old container or backup. Keep
+the collaboration journal intact; do not use `docker compose down -v` for this
+migration.
 
 Backend settings use Pydantic's `SettingsConfigDict` to load `.env`; environment
 variables override file values, and constructor arguments override both. The

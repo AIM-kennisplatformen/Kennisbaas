@@ -103,6 +103,11 @@ maintenance require this shared service credential, not an account token.
 
 The coordinator projects streams independently through `POST /internal/knowledgebases/{slug}/delta`. The backend checks immutable KB ID, persistent epoch, sequence and stable batch ID, applies only affected records, and commits the graph/wiki mutations and applied checkpoint together. There are no collaboration graph-snapshot or wiki-bulk POST writers.
 
+Malformed delta identities and supplied arrow endpoints return HTTP 422. New
+arrows require both endpoints; existing-arrow deltas may omit unchanged
+endpoints. Client-side accepted/applied watermarks never regress within the same
+knowledgebase and data epoch when an older acceptance receipt arrives later.
+
 The protected `/flush/kb-{slug}` control accepts the captured revision. To await application, send `wait_for_applied: true` or an exact `checkpoint` containing `kb_id`, `data_epoch`, and `accepted_sequence`. It does not wait for later edits or room inactivity. Client acceptance uses the authenticated WebSocket, not HTTP state vectors.
 
 Reset, deletion and schema replacement acquire service-authenticated `/maintenance/kb-{slug}/acquire` ownership. HP fences writes, accepts loaded changes, drains pending projection, and invalidates the room generation before granting ownership. The backend releases the exact lease through `/maintenance/kb-{slug}/release` when maintenance finishes. Failure to drain blocks maintenance rather than discarding accepted work.

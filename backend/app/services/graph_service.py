@@ -449,6 +449,9 @@ class GraphService:
         existing = self._get_arrow_entity(identity) if existing_ids is None or identity in existing_ids else None
         merged = _arrow_to_response(existing) if existing else {}
         merged.update(payload)
+        for field in ("source_concept_uuid", "target_concept_uuid"):
+            if not isinstance(merged.get(field), str) or not merged[field].strip():
+                raise ValueError(f"{field} must be a nonempty string")
         endpoints = {}
         for role in ("source", "target"):
             identity = merged[f"{role}_concept_uuid"]

@@ -35,7 +35,7 @@ import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
 import { PublicGraphView } from './public/PublicGraphView';
 import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
-import { applyNodeDistances, createGraphProjection } from './utils/graphProjection';
+import { applyNodeDistances, createGraphProjection, getVisibleGraphEntities } from './utils/graphProjection';
 import { applyFlowNodeChanges, applyNodeSelection } from './utils/flowNodeChanges';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
 import { activeKnowledgebaseContextAtom, getDefaultArrowTypeFromSchema, getSchemaContextIdentity, schemaReadinessAtom } from './store/schemaAtom';
@@ -1550,6 +1550,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       source,
       randomize: options.randomize,
       isCurrent,
+      expectedNodeIds: getVisibleGraphEntities([...ydoc.getMap('entities').values()], true, graphSubset)
+        .map((entity) => String(entity.concept_uuid)),
       onCancel: ({ reason }) => {
         releaseLayoutClaim(ydoc, claim);
         if (source === 'auto-seeded' && layoutContextRef.current.ydoc === ydoc) hasAutoSeededLayoutRunRef.current = false;
@@ -1571,7 +1573,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       },
     });
     return true;
-  }, [applyFcosePositions, draggingNodeId, nodes.length, updateLayoutMetrics, ydoc]);
+  }, [applyFcosePositions, draggingNodeId, graphSubset, nodes.length, updateLayoutMetrics, ydoc]);
 
   const handleCleanupLayout = useCallback(() => {
     handleFcoseLayout({ source: 'cleanup-button' });

@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from type_bridge import Database
 
 from app.models.registry import register_schema
@@ -44,6 +44,20 @@ class GraphDeltaRequest(BaseModel):
     wikis: list[WikiDeltaEntry] = Field(default_factory=list)
     deleted_concepts: list[str] = Field(default_factory=list)
     deleted_arrows: list[str] = Field(default_factory=list)
+
+    @field_validator("concepts", "arrows")
+    @classmethod
+    def validate_record_identities(cls, records: list[dict[str, Any]], info: ValidationInfo) -> list[dict[str, Any]]:
+        identity = "concept_uuid" if info.field_name == "concepts" else "arrow_uuid"
+        for record in records:
+            fields = [identity]
+            if info.field_name == "arrows":
+                fields.extend(field for field in ("source_concept_uuid", "target_concept_uuid") if field in record)
+            for field in fields:
+                value = record.get(field)
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"{field} must be a nonempty string")
+        return records
 
 
 

@@ -44,6 +44,7 @@ export function createFcoseAnimation({
   }]));
   const authoritativeEdges = new Map(Array.from(edgesMap ?? [], ([id, edge]) => [String(id), edgeEndpoints(edge)]));
   const authoritativeIds = new Set(entityIds?.toArray().map(String));
+  const expectedNodeIds = options.expectedNodeIds ? new Set(options.expectedNodeIds.map(String)) : authoritativeIds;
   const initialViewport = getViewport();
   let lastViewport = initialViewport;
   let lastPositions = new Map(Array.from(records, ([id, record]) => [id, record.start]));
@@ -59,6 +60,21 @@ export function createFcoseAnimation({
   function graphReason(currentNodes, currentEdges) {
     if (getDocument() !== ydoc || ydoc?.isDestroyed) return 'document-changed';
     if (options.isCurrent && !options.isCurrent()) return 'superseded';
+    if (ydoc && !targetPositions) {
+      if (records.size !== expectedNodeIds.size) return 'topology-changed';
+      for (const [id, record] of records) {
+        if (!expectedNodeIds.has(id) || !authoritativeIds.has(id) || !authoritativePositions.has(id)) return 'topology-changed';
+        if (!samePosition(record.start, authoritativePositions.get(id))) return 'coordinates-changed';
+      }
+      let edgeCount = 0;
+      for (const [id, endpoints] of authoritativeEdges) {
+        if (!expectedNodeIds.has(endpoints[0]) || !expectedNodeIds.has(endpoints[1])) continue;
+        const projected = topology.get(id);
+        if (!projected || projected[0] !== endpoints[0] || projected[1] !== endpoints[1]) return 'topology-changed';
+        edgeCount += 1;
+      }
+      if (edgeCount !== topology.size) return 'topology-changed';
+    }
     if (currentNodes.length !== records.size || currentEdges.length !== topology.size) return 'topology-changed';
     for (const node of currentNodes) {
       const id = String(node.id);
@@ -95,9 +111,8 @@ export function createFcoseAnimation({
       if (!record || node.dragging || (!samePosition(node.position, lastPositions.get(id))
         && !samePosition(node.position, previousPositions.get(id)))) return node;
       const entity = currentEntities?.get(id);
-      const baseline = authoritativePositions.get(id);
       const hasNewCoordinates = entity && (getDocument() !== ydoc
-        || entity.position_x !== baseline?.x || entity.position_y !== baseline?.y);
+        || entity.position_x !== record.start.x || entity.position_y !== record.start.y);
       const position = hasNewCoordinates && Number.isFinite(entity.position_x) && Number.isFinite(entity.position_y)
         ? { x: entity.position_x, y: entity.position_y } : record.start;
       if (samePosition(node.position, position)) return node;

@@ -11,6 +11,17 @@ const NODE_DATA_STYLE = {
   boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
 };
 
+export function getVisibleGraphEntities(entities, schemaReady, graphSubset) {
+  const allowed = new Set(graphSubset.assignedValues);
+  if (!schemaReady || (graphSubset.fieldName && allowed.size === 0)) return [];
+  if (!graphSubset.fieldName) return entities;
+  return entities.filter((entity) => {
+    const raw = entity[graphSubset.fieldName];
+    const values = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    return values.length === 0 || values.some((value) => allowed.has(value));
+  });
+}
+
 function sameArray(left, right) {
   return left?.length === right.length && right.every((value, index) => value === left[index]);
 }
@@ -113,14 +124,7 @@ export function createGraphProjection() {
     const schemaChanged = previousInputs?.[2] !== schema;
     if (styleChanged) styles = new Map();
     if (subtitlesChanged) subtitleAttributes = new Map();
-    const allowed = new Set(graphSubset.assignedValues);
-    const visible = !schemaReady || (graphSubset.fieldName && allowed.size === 0)
-      ? []
-      : !graphSubset.fieldName ? entities : entities.filter((entity) => {
-          const raw = entity[graphSubset.fieldName];
-          const values = Array.isArray(raw) ? raw : raw ? [raw] : [];
-          return values.length === 0 || values.some((value) => allowed.has(value));
-        });
+    const visible = getVisibleGraphEntities(entities, schemaReady, graphSubset);
     const visibleEntities = sameArray(snapshot?.visibleEntities, visible) ? snapshot.visibleEntities : visible;
     const membershipUnchanged = snapshot?.visibleEntityIds.size === visible.length
       && visible.every((entity) => snapshot.visibleEntityIds.has(String(entity.concept_uuid)));

@@ -147,6 +147,27 @@ describe('collaboration session state', () => {
     expect(applied.persistence).toBe(CollaborationPersistence.UNCONFIRMED);
     expect(obsolete).toBe(applied);
   });
+
+  it.each([
+    ['kb-one', 'epoch-one', 6, 6],
+    ['kb-two', 'epoch-one', 5, 3],
+    ['kb-one', 'epoch-two', 5, 3],
+  ])('keeps receipt watermarks scoped to %s / %s', (kbId, dataEpoch, acceptedSequence, appliedSequence) => {
+    let state = {
+      ...createCollaborationSession(), roomGeneration: 'generation-one',
+      kbId: 'kb-one', dataEpoch: 'epoch-one', acceptedSequence: 4, appliedSequence: 3,
+      acceptanceAttemptId: 7,
+    };
+    state = collaborationSessionReducer(state, {
+      type: 'projection_status', generation: 'generation-one',
+      kbId: 'kb-one', dataEpoch: 'epoch-one', acceptedSequence: 6, appliedSequence: 6,
+    });
+    state = collaborationSessionReducer(state, {
+      type: 'acceptance_succeeded', attemptId: 7, generation: 'generation-one',
+      kbId, dataEpoch, acceptedSequence: 5, appliedSequence: 3, acceptedDocumentVersion: 0,
+    });
+    expect(state).toMatchObject({ kbId, dataEpoch, acceptedSequence, appliedSequence });
+  });
   it('clears ordinary reconnect grace for an identity replacement without discarding same-KB changes', () => {
     let previous = collaborationSessionReducer(createCollaborationSession(), { type: 'local_mutation' });
     previous = collaborationSessionReducer(previous, { type: 'disconnected', now: 1_000, graceMs: 120_000 });

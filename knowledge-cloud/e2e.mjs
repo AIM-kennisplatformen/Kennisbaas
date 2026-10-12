@@ -198,6 +198,18 @@ check('views menu closes after choosing', (await page.getAttribute('#viewsMenu',
 check('home view expands only that domain', await page.evaluate(() => S.expanded.size === 1 && S.expanded.has('Data Governance')));
 check('home view uses P<->S layout', (await page.getAttribute('#layoutSeg [aria-pressed=true]', 'data-layout')) === 'bipartite');
 check('home view has no focus', await page.evaluate(() => !S.focus));
+{
+  const before = await page.evaluate(() => ({ rings: bipRings('Data Governance', 1), ids: vNodes.map(v => v.id) }));
+  for (const type of ['p', 's']) {
+    await page.click(`[data-type="${type}"]`);
+    check(`highlighting ${type} preserves both ring sizes and visible membership`, await page.evaluate(expected => {
+      const rings = bipRings('Data Governance', 1);
+      return rings.rIn === expected.rings.rIn && rings.rOut === expected.rings.rOut
+        && JSON.stringify(vNodes.map(v => v.id)) === JSON.stringify(expected.ids);
+    }, before));
+  }
+  await page.click('[data-type="both"]');
+}
 
 // 4b. domain rows: chevron/name expand, eye hides (user request)
 await page.click('#viewsBtn'); await page.click('[data-view="overview"]'); await wait(page, 800);
@@ -252,6 +264,25 @@ check('Esc closes the search palette', await page.evaluate(() => document.getEle
   await page.evaluate(() => applyView('everything-ps')); await page.waitForFunction(() => sim.alpha() < 0.03, null, { timeout: 15000 }).catch(() => {}); await wait(page, 300);
   const clash = await page.evaluate(() => { const ds = [...S.bipRings.keys()]; let c = 0; for (let i = 0; i < ds.length; i++) for (let j = i + 1; j < ds.length; j++) { const A = domainAnchor.get(ds[i]), B = domainAnchor.get(ds[j]); if (Math.hypot(A.x - B.x, A.y - B.y) < S.bipRings.get(ds[i]).rOut + S.bipRings.get(ds[j]).rOut) c++; } return c; });
   check('with every domain open, no two domain rings overlap', clash === 0, `${clash} pairs`);
+  for (const control of ['size', 'springs']) {
+    await page.evaluate(id => {
+      const input = document.getElementById(id);
+      input.value = input.max;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }, control);
+    check(`${control} changes keep expanded domain rings separated`, await page.evaluate(() => {
+      const names = [...S.bipRings.keys()];
+      return names.every((name, i) => names.slice(i + 1).every(other => {
+        const a = domainAnchor.get(name), b = domainAnchor.get(other);
+        return Math.hypot(a.x - b.x, a.y - b.y) >= S.bipRings.get(name).rOut + S.bipRings.get(other).rOut;
+      }));
+    }));
+    await page.evaluate(id => {
+      const input = document.getElementById(id);
+      input.value = '1';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }, control);
+  }
   await page.click('#homeBtn'); await wait(page, 700);
   await page.evaluate(() => openDomain('Data Governance')); await page.waitForFunction(() => sim.alpha() < 0.03, null, { timeout: 15000 }).catch(() => {}); await wait(page, 400);
   const cap = await page.evaluate(() => { const r = captionRectsDrawn.find(x => x.d === 'Data Governance'); if (!r) return null; const [sx, sy] = toScreen(r.x + r.w / 2, r.y + r.h / 2); return { sx, sy, ax: domainAnchor.get('Data Governance').x, nx: vNodes.find(v => v.d === 'Data Governance' && !v.super).x }; });

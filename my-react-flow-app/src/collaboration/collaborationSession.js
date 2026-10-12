@@ -145,8 +145,10 @@ export function collaborationSessionReducer(state, event) {
         acceptanceAttemptId: null,
         acceptedDocumentVersion: event.acceptedDocumentVersion,
         lastAcceptedAt: event.acceptedAt,
-        acceptedSequence: event.acceptedSequence,
-        appliedSequence: event.appliedSequence,
+        acceptedSequence: state.kbId === event.kbId && state.dataEpoch === event.dataEpoch
+          ? Math.max(state.acceptedSequence, event.acceptedSequence) : event.acceptedSequence,
+        appliedSequence: state.kbId === event.kbId && state.dataEpoch === event.dataEpoch
+          ? Math.max(state.appliedSequence, event.appliedSequence) : event.appliedSequence,
         kbId: event.kbId,
         dataEpoch: event.dataEpoch,
         acceptanceError: null,

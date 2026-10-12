@@ -24,7 +24,7 @@ cd my-react-flow-app && node ../knowledge-cloud/e2e.mjs > /tmp/cloud-e2e.log; cd
 python3 user-stories/voortgang/build.py --e2e-log /tmp/cloud-e2e.log --out /tmp/voortgang.html
 ```
 
-Daarna de pagina opnieuw publiceren op hetzelfde adres. Het script meldt criteria waarvan de genoemde test niet in de testrun voorkomt; dan klopt het bewijs in `register.json` niet meer.
+Daarna de pagina opnieuw publiceren op hetzelfde adres. Het script meldt elke genoemde check die niet in de testrun voorkomt, ook als een andere check voor hetzelfde criterium wel geslaagd of gefaald is. Dan is het bewijs in `register.json` niet volledig bevestigd door die run.
 
 ## Wanneer
 

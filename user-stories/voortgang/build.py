@@ -136,10 +136,11 @@ def main():
                 if e2e and row['bewijs'].startswith('test:'):
                     names = [x.strip() for x in row['bewijs'][5:].split(';')]
                     seen = [n for n in names if n in e2e['ok'] or n in e2e['fail']]
+                    for name in names:
+                        if name not in seen:
+                            warnings.append(f"{s['id']} {ac['id']}: named check '{name}' not found in the e2e log")
                     if any(n in e2e['fail'] for n in seen):
                         row['werkt'], row['bewijs'] = 'nee', 'test faalt in de laatste run: ' + '; '.join(n for n in seen if n in e2e['fail'])
-                    elif not seen:
-                        warnings.append(f"{s['id']} {ac['id']}: no named check found in the e2e log")
             acs.append(row)
         if meta.get('acs'):
             vals = [x.get('werkt') for x in acs]
