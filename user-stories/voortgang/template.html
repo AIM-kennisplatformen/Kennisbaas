@@ -1,0 +1,549 @@
+<title>Voortgang Kennisbaas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --ground:#f4f5f8;--surface:#ffffff;--surface-2:#f9fafc;--sunk:#eef0f4;
+  --ink:#111726;--ink-2:#3b4458;--ink-3:#5b6477;--hair:#e3e6ee;--hair-2:#d3d8e3;
+  --gold:#e0a526;--gold-ink:#8a5a06;--gold-soft:rgba(224,165,38,.14);
+  --shadow:0 1px 2px rgba(17,23,38,.04),0 10px 30px -14px rgba(17,23,38,.18);
+  --shadow-sm:0 1px 2px rgba(17,23,38,.05);
+  --st-werkt:#1f9d6b;--st-werkt-ink:#137a52;--st-werkt-bg:#e5f5ee;
+  --st-deels:#d08a1e;--st-deels-ink:#8f5a0c;--st-deels-bg:#fbf1df;
+  --st-review:#7b61e6;--st-review-ink:#553fc2;--st-review-bg:#efebfd;
+  --st-bouw:#2f7be5;--st-bouw-ink:#1d5cbd;--st-bouw-bg:#e6effd;
+  --st-gepland:#7a8499;--st-gepland-ink:#4a5367;--st-gepland-bg:#eceef3;
+  --st-idee:#c9cfdb;--st-idee-ink:#5b6477;--st-idee-bg:#f1f3f7;
+  --st-onbekend:#c9cfdb;--st-onbekend-ink:#5b6477;--st-onbekend-bg:#f1f3f7;
+  --r-gelukt:#137a52;--r-gelukt-bg:#e5f5ee;--r-hulp:#8f5a0c;--r-hulp-bg:#fbf1df;--r-niet:#b93a31;--r-niet-bg:#fbe9e7;
+  --display:"Schibsted Grotesk","IBM Plex Sans",system-ui,sans-serif;
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#0c111c;--surface:#131a28;--surface-2:#161e2e;--sunk:#1b2334;
+  --ink:#e9ecf4;--ink-2:#c1c8d7;--ink-3:#9aa3b8;--hair:#232b3e;--hair-2:#2f3950;
+  --gold:#f0b43c;--gold-ink:#f4c96b;--gold-soft:rgba(240,180,60,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px -14px rgba(0,0,0,.6);--shadow-sm:0 1px 2px rgba(0,0,0,.3);
+  --st-werkt:#3dcb8d;--st-werkt-ink:#86e3b9;--st-werkt-bg:rgba(61,203,141,.14);
+  --st-deels:#e8a43c;--st-deels-ink:#f3c67f;--st-deels-bg:rgba(232,164,60,.14);
+  --st-review:#9c86ff;--st-review-ink:#c6b8ff;--st-review-bg:rgba(156,134,255,.16);
+  --st-bouw:#5c9bff;--st-bouw-ink:#a3c6ff;--st-bouw-bg:rgba(92,155,255,.16);
+  --st-gepland:#8a93a8;--st-gepland-ink:#bcc3d3;--st-gepland-bg:rgba(138,147,168,.16);
+  --st-idee:#3a4358;--st-idee-ink:#9aa3b8;--st-idee-bg:rgba(154,163,184,.1);
+  --st-onbekend:#3a4358;--st-onbekend-ink:#9aa3b8;--st-onbekend-bg:rgba(154,163,184,.1);
+  --r-gelukt:#86e3b9;--r-gelukt-bg:rgba(61,203,141,.16);--r-hulp:#f3c67f;--r-hulp-bg:rgba(232,164,60,.16);--r-niet:#f39a91;--r-niet-bg:rgba(233,98,86,.16);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --ground:#0c111c;--surface:#131a28;--surface-2:#161e2e;--sunk:#1b2334;
+  --ink:#e9ecf4;--ink-2:#c1c8d7;--ink-3:#9aa3b8;--hair:#232b3e;--hair-2:#2f3950;
+  --gold:#f0b43c;--gold-ink:#f4c96b;--gold-soft:rgba(240,180,60,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px -14px rgba(0,0,0,.6);--shadow-sm:0 1px 2px rgba(0,0,0,.3);
+  --st-werkt:#3dcb8d;--st-werkt-ink:#86e3b9;--st-werkt-bg:rgba(61,203,141,.14);
+  --st-deels:#e8a43c;--st-deels-ink:#f3c67f;--st-deels-bg:rgba(232,164,60,.14);
+  --st-review:#9c86ff;--st-review-ink:#c6b8ff;--st-review-bg:rgba(156,134,255,.16);
+  --st-bouw:#5c9bff;--st-bouw-ink:#a3c6ff;--st-bouw-bg:rgba(92,155,255,.16);
+  --st-gepland:#8a93a8;--st-gepland-ink:#bcc3d3;--st-gepland-bg:rgba(138,147,168,.16);
+  --st-idee:#3a4358;--st-idee-ink:#9aa3b8;--st-idee-bg:rgba(154,163,184,.1);
+  --st-onbekend:#3a4358;--st-onbekend-ink:#9aa3b8;--st-onbekend-bg:rgba(154,163,184,.1);
+  --r-gelukt:#86e3b9;--r-gelukt-bg:rgba(61,203,141,.16);--r-hulp:#f3c67f;--r-hulp-bg:rgba(232,164,60,.16);--r-niet:#f39a91;--r-niet-bg:rgba(233,98,86,.16);
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--font);font-size:14.5px;line-height:1.55;padding-inline:20px;padding-block:36px 80px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;display:grid;gap:28px}
+a{color:inherit;text-decoration-color:var(--hair-2);text-underline-offset:3px}
+a:hover{text-decoration-color:currentColor}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:6px}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);display:flex;align-items:center;gap:10px}
+.eyebrow .mark{width:18px;height:18px;flex:none}
+.hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:center}
+.hero h1{font-family:var(--display);font-weight:700;font-size:46px;line-height:1.02;letter-spacing:-.025em;margin:12px 0 14px;text-wrap:balance}
+.hero p{margin:0;color:var(--ink-2);max-width:56ch;font-size:15px}
+.stat{background:var(--surface);border:1px solid var(--hair);border-radius:18px;padding:22px 24px;box-shadow:var(--shadow);display:grid;gap:14px}
+.stat .big{display:flex;align-items:baseline;gap:10px}
+.stat .big b{font-family:var(--display);font-weight:800;font-size:64px;line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.stat .big span{font-family:var(--display);font-size:22px;font-weight:600;color:var(--ink-3);letter-spacing:-.01em}
+.stat .cap{font-size:13.5px;color:var(--ink-2);margin-top:-6px}
+.stat .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-top:1px solid var(--hair);padding-top:14px}
+.stat .row div{display:grid;gap:2px;align-content:start}
+.stat .row b{font-family:var(--display);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.stat .row b small{font-size:14px;color:var(--ink-3);font-weight:600}
+.stat .row span{font-size:12px;color:var(--ink-3);line-height:1.35}
+.fresh{display:flex;flex-wrap:wrap;gap:6px 18px;font-family:var(--mono);font-size:11.5px;color:var(--ink-3);margin-top:-12px}
+.fresh .live{display:inline-flex;align-items:center;gap:7px}
+.fresh .live i{width:7px;height:7px;border-radius:50%;background:var(--st-werkt);box-shadow:0 0 0 3px var(--st-werkt-bg)}
+.fresh b{color:var(--ink-2);font-weight:500}
+.strip{background:var(--surface);border:1px solid var(--hair);border-radius:18px;padding:20px 22px 18px;display:grid;gap:16px;box-shadow:var(--shadow-sm)}
+.strip-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.strip-head h2{font-family:var(--display);font-size:17px;font-weight:600;margin:0;letter-spacing:-.01em}
+.strip-head p{margin:0;font-size:12.5px;color:var(--ink-3)}
+.lanes{display:flex;flex-wrap:wrap;gap:20px 36px}
+.lane{display:grid;gap:8px;align-content:start}
+.lane h3{margin:0;font-size:12.5px;font-weight:500;color:var(--ink-2);display:flex;gap:8px;align-items:baseline}
+.lane h3 span{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.tiles{display:grid;grid-template-columns:repeat(var(--tc,12),16px);gap:4px}
+.tile{width:16px;height:16px;border-radius:4px;border:0;padding:0;background:var(--c);cursor:pointer;position:relative;transition:transform .12s ease,box-shadow .12s ease;display:block}
+button.tile:hover,button.tile:focus-visible{transform:scale(1.25);box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--c);z-index:1;outline:none}
+.tile.t-done::after{content:"";position:absolute;inset:4.5px;border-radius:50%;background:var(--surface)}
+.tile.t-part::after{content:"";position:absolute;inset:4.5px;border-radius:50%;border:1.5px solid var(--surface)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none;background:var(--c)}
+.sw.ring{background:var(--ink-3);position:relative}
+.sw.ring::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--surface)}
+.tip{position:fixed;z-index:30;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12px;line-height:1.4;padding:7px 10px;border-radius:8px;max-width:300px;box-shadow:var(--shadow)}
+.tip small{display:block;opacity:.75}
+.toolbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;display:grid;gap:10px;padding:12px 0 10px;background:color-mix(in srgb,var(--ground) 88%,transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--hair)}
+.tabs{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--sunk);border-radius:12px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:9px;font-size:13.5px;color:var(--ink-2);cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.seg button[aria-selected="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:var(--shadow-sm)}
+.seg button .n{font-family:var(--mono);font-size:11px;color:var(--ink-3);font-weight:400}
+.tabsep{width:1px;height:22px;background:var(--hair-2);margin:0 8px}
+.bar1{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bar2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:32px}
+.search{position:relative;width:220px;max-width:100%}
+.search input{width:100%;font:inherit;font-size:13px;padding:7px 10px 7px 32px;border:1px solid var(--hair-2);border-radius:10px;background:var(--surface);color:var(--ink)}
+.dd{position:relative}
+.dd>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px 0 12px;border:1px solid var(--hair-2);border-radius:10px;background:var(--surface);font-size:13px;color:var(--ink-2);white-space:nowrap}
+.dd>summary::-webkit-details-marker{display:none}
+.dd>summary b{color:var(--ink);font-weight:600}
+.dd>summary .dots{display:inline-flex;gap:3px}
+.dd>summary .dots i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.dd>summary svg{width:12px;height:12px;color:var(--ink-3);transition:transform .15s}
+.dd[open]>summary svg{transform:rotate(180deg)}
+.dd.on>summary{border-color:var(--ink-3)}
+.menu{position:absolute;top:calc(100% + 6px);left:0;z-index:20;min-width:230px;background:var(--surface);border:1px solid var(--hair-2);border-radius:12px;box-shadow:var(--shadow);padding:6px;display:grid;gap:1px}
+.menu button{display:grid;grid-template-columns:18px 10px minmax(0,1fr) auto;align-items:center;gap:8px;border:0;background:none;border-radius:8px;padding:7px 8px;font-size:13px;color:var(--ink);cursor:pointer;text-align:left}
+.menu button:hover,.menu button:focus-visible{background:var(--sunk)}
+.menu button .ck{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--hair-2);display:grid;place-items:center}
+.menu button[aria-checked="true"] .ck{background:var(--ink);border-color:var(--ink)}
+.menu button[aria-checked="true"] .ck::after{content:"";width:7px;height:4px;border-left:2px solid var(--surface);border-bottom:2px solid var(--surface);transform:rotate(-45deg) translate(1px,-1px)}
+.menu button.radio .ck{border-radius:50%}
+.menu button.radio[aria-checked="true"] .ck::after{width:6px;height:6px;border:0;border-radius:50%;background:var(--surface);transform:none}
+.menu button .dot{width:8px;height:8px;border-radius:50%;background:var(--c,transparent)}
+.menu button .n{font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.menu hr{border:0;border-top:1px solid var(--hair);margin:4px 2px}
+.count{margin-left:auto;font-size:12.5px;color:var(--ink-3);display:inline-flex;gap:10px;align-items:center}
+.count b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.count button{border:0;background:none;padding:0;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:12.5px}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--ink-3)}
+.tog{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2);cursor:pointer;user-select:none}
+.tog input{appearance:none;-webkit-appearance:none;width:30px;height:18px;border-radius:999px;background:var(--hair-2);position:relative;cursor:pointer;margin:0;transition:background .15s}
+.tog input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--surface);box-shadow:var(--shadow-sm);transition:transform .15s}
+.tog input:checked{background:var(--ink)}
+.tog input:checked::after{transform:translateX(12px)}
+.tile.dim{opacity:.18}
+.legend button{border:0;background:none;padding:0;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);cursor:pointer}
+.legend button:hover{color:var(--ink)}
+.banner{border:1px dashed var(--hair-2);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--ink-2);background:var(--surface-2)}
+.part{display:grid;gap:12px}
+.part-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:10px}
+.part-head h2{font-family:var(--display);font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0}
+.part-head span{font-family:var(--mono);font-size:12px;color:var(--ink-3)}
+.stgroup{display:grid;gap:8px}
+.stgroup>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:10px;font-size:12.5px;color:var(--ink-2);padding:4px 2px;width:max-content}
+.stgroup>summary::-webkit-details-marker{display:none}
+.chev{width:14px;height:14px;color:var(--ink-3);transition:transform .15s;flex:none}
+.stgroup[open]>summary .chev,.fold[open]>summary .chev{transform:rotate(90deg)}
+.stgroup>summary .n{font-family:var(--mono);color:var(--ink-3)}
+.cards{display:grid;gap:8px}
+details.item{background:var(--surface);border:1px solid var(--hair);border-radius:14px;transition:box-shadow .15s,border-color .15s}
+details.item:hover{border-color:var(--hair-2)}
+details.item[open]{box-shadow:var(--shadow);border-color:var(--hair-2)}
+details.item.flash{box-shadow:0 0 0 3px var(--gold-soft),var(--shadow);border-color:var(--gold)}
+details.item>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:84px minmax(0,1fr) auto auto 16px;gap:14px;align-items:center;padding:13px 16px}
+details.item>summary::-webkit-details-marker{display:none}
+.sid{font-family:var(--mono);font-size:12px;color:var(--ink-3);white-space:nowrap}
+.stitle{min-width:0;display:grid;gap:4px}
+.stitle b{font-weight:600;font-size:14.5px;line-height:1.35}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:11px;color:var(--ink-3);background:var(--sunk);border-radius:6px;padding:1px 7px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;border-radius:999px;padding:3px 10px 3px 8px;white-space:nowrap;color:var(--pi);background:var(--pb)}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--pc)}
+.prog{display:grid;gap:5px;justify-items:end;min-width:128px}
+.prog .t{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pbar{display:flex;gap:2px;width:120px}
+.pbar i{flex:1;height:4px;border-radius:2px;background:var(--sunk)}
+.pbar i.ja{background:var(--st-werkt)}.pbar i.deels{background:var(--st-deels)}.pbar i.nee{background:var(--hair-2)}
+.chev2{width:16px;height:16px;color:var(--ink-3);transition:transform .15s}
+details.item[open] .chev2{transform:rotate(90deg)}
+.body{border-top:1px solid var(--hair);padding:16px 18px 18px;display:grid;gap:14px}
+.us{margin:0;color:var(--ink-2);max-width:80ch;font-size:14px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--ink-3)}
+.meta b{color:var(--ink-2);font-weight:500}
+.note{margin:0;font-size:12.5px;color:var(--ink-3)}
+.note b{color:var(--ink-2);font-weight:500}
+.crit{display:grid;border:1px solid var(--hair);border-radius:12px;overflow:hidden}
+.cr{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,300px);gap:12px;padding:11px 14px;align-items:start;border-top:1px solid var(--hair);background:var(--surface)}
+.cr:first-child{border-top:0}
+.cr:nth-child(even){background:var(--surface-2)}
+.ico{width:18px;height:18px;margin-top:1px}
+.cn{display:grid;gap:3px;min-width:0}
+.cn b{font-weight:500;font-size:13.5px}
+.cn b span{font-family:var(--mono);font-weight:400;color:var(--ink-3);font-size:12px;margin-right:6px}
+.cn small{color:var(--ink-3);font-size:12px;line-height:1.45}
+.rec{display:grid;gap:6px;justify-items:end}
+.rbtns{display:inline-flex;background:var(--sunk);border-radius:9px;padding:2px;gap:2px}
+.rbtns button{border:0;background:transparent;border-radius:7px;padding:4px 9px;font-size:12px;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.rbtns button:hover{color:var(--ink);background:var(--surface)}
+.rbtns button[aria-pressed="true"][data-r="gelukt"]{background:var(--r-gelukt-bg);color:var(--r-gelukt);font-weight:600}
+.rbtns button[aria-pressed="true"][data-r="hulp"]{background:var(--r-hulp-bg);color:var(--r-hulp);font-weight:600}
+.rbtns button[aria-pressed="true"][data-r="niet"]{background:var(--r-niet-bg);color:var(--r-niet);font-weight:600}
+.rbtns button:disabled{opacity:.5;cursor:default}
+.rnote{width:100%;max-width:300px;font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--hair-2);border-radius:8px;background:var(--surface);color:var(--ink)}
+.rmeta{font-size:11.5px;color:var(--ink-3)}
+.rmeta button{border:0;background:none;padding:0;color:var(--ink-3);text-decoration:underline;text-underline-offset:2px;cursor:pointer;font-size:11.5px}
+.res{font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px}
+.res.gelukt{color:var(--r-gelukt);background:var(--r-gelukt-bg)}.res.hulp{color:var(--r-hulp);background:var(--r-hulp-bg)}.res.niet{color:var(--r-niet);background:var(--r-niet-bg)}
+.later{font-size:12px;color:var(--ink-3);justify-self:end}
+.empty{color:var(--ink-3);font-size:14px;padding:20px 0}
+.list{background:var(--surface);border:1px solid var(--hair);border-radius:14px;overflow:hidden}
+.lrow{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:14px;align-items:center;padding:11px 16px;border-top:1px solid var(--hair)}
+.lrow:first-child{border-top:0}
+.comp{background:var(--surface);border:1px solid var(--hair);border-radius:18px;padding:20px 22px;display:grid;gap:16px;box-shadow:var(--shadow-sm)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.kpi{display:grid;gap:2px;border-left:3px solid var(--c);padding-left:12px}
+.kpi b{font-family:var(--display);font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.kpi span{font-size:12.5px;color:var(--ink-2)}
+.themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.theme{background:var(--surface);border:1px solid var(--hair);border-radius:14px;padding:16px 18px;display:grid;gap:10px;align-content:start}
+.theme h4{margin:0;font-family:var(--display);font-size:16px;font-weight:600;display:flex;justify-content:space-between;gap:10px;letter-spacing:-.01em}
+.theme h4 span{font-family:var(--mono);font-size:12px;color:var(--ink-3);font-weight:400}
+.theme ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.theme li{display:grid;grid-template-columns:38px minmax(0,1fr);gap:8px;font-size:13px}
+.theme li .sid{font-size:11.5px}
+.theme li small{display:block;color:var(--ink-3);font-size:12px;margin-top:2px}
+.badge{font-family:var(--mono);font-size:11px;color:var(--gold-ink);background:var(--gold-soft);border-radius:6px;padding:0 6px;margin-left:6px;white-space:nowrap}
+.decision{background:var(--gold-soft);border:1px solid color-mix(in srgb,var(--gold) 40%,transparent);border-radius:14px;padding:14px 18px;font-size:13.5px}
+.fold{background:var(--surface);border:1px solid var(--hair);border-radius:14px}
+.fold>summary{cursor:pointer;list-style:none;padding:13px 16px;font-weight:600;display:flex;align-items:center;gap:10px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold .list{border:0;border-top:1px solid var(--hair);border-radius:0}
+.frow{display:grid;grid-template-columns:48px minmax(0,1fr) 150px minmax(0,220px);gap:12px;padding:9px 16px;border-top:1px solid var(--hair);font-size:13px}
+.frow:first-child{border-top:0}
+.frow small{color:var(--ink-3)}
+.sec-title{font-family:var(--display);font-size:20px;font-weight:700;letter-spacing:-.02em;margin:8px 0 0}
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr}
+  .hero h1{font-size:36px}
+  .themes,.kpis{grid-template-columns:1fr 1fr}
+}
+@media (max-width:640px){
+  body{padding-inline:16px}
+  details.item>summary{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}
+  details.item>summary .sid{grid-column:1/-1}
+  details.item>summary .prog{justify-items:start;grid-column:1}
+  details.item>summary .chev2{display:none}
+  .cr{grid-template-columns:22px minmax(0,1fr)}
+  .rec{grid-column:2;justify-items:start}
+  .later{grid-column:2;justify-self:start}
+  .themes,.kpis{grid-template-columns:1fr}
+  .frow{grid-template-columns:44px minmax(0,1fr)}
+  .frow>:nth-child(n+3){grid-column:2}
+  .stat .big b{font-size:52px}
+  .tabsep{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <div class="eyebrow"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l7.8 4.5v9.4L12 21.2l-7.8-4.5V7.3z" fill="none" stroke="var(--gold)" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.2l3.3 1.9v3.8L12 15.8l-3.3-1.9v-3.8z" fill="var(--gold)"/></svg>Kennisbaas · productoverzicht</div>
+      <h1>Voortgang per user story</h1>
+      <p>Wat werkt, wat in de maak is en wat al met gebruikers is getest, per story en per acceptatiecriterium. De stand van editor en beheer komt van het GitHub-bord, die van de Knowledge Cloud uit de cloud-tests.</p>
+    </div>
+    <div class="stat" id="stat"></div>
+  </header>
+  <div class="fresh" id="fresh"></div>
+  <div class="banner" id="dbnote" hidden></div>
+  <section class="strip" id="strip" aria-label="Alle functionele stories in één oogopslag"></section>
+  <div class="toolbar" id="toolbar">
+    <div class="bar1">
+      <nav class="tabs" role="tablist" id="tabs">
+        <span class="seg">
+          <button role="tab" data-tab="overzicht" aria-selected="true">Overzicht <span class="n" id="nAll"></span></button>
+          <button role="tab" data-tab="test" aria-selected="false">Klaar voor gebruikerstest <span class="n" id="nTest"></span></button>
+        </span>
+        <span class="tabsep" aria-hidden="true"></span>
+        <span class="seg">
+          <button role="tab" data-tab="fouten" aria-selected="false">Bekende fouten <span class="n" id="nBugs"></span></button>
+          <button role="tab" data-tab="prd" aria-selected="false">Oud PRD</button>
+        </span>
+      </nav>
+      <label class="search" id="searchbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Zoeken" aria-label="Zoek op titel, nummer of criterium"></label>
+    </div>
+    <div class="bar2" id="bar2">
+      <details class="dd" id="ddOnd"><summary></summary><div class="menu" role="menu"></div></details>
+      <details class="dd" id="ddSt"><summary></summary><div class="menu" role="menu"></div></details>
+      <label class="tog"><input type="checkbox" id="tech"> Techniek</label>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+  <main id="view"></main>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+const DATA = __DATA__;
+const ORDER=['werkt','deels','review','bouw','gepland','idee','onbekend'];
+const SLABEL={werkt:'Werkt',deels:'Werkt deels',review:'Gebouwd, in review',bouw:'In bouw',gepland:'Gepland',idee:'Idee',onbekend:'Onbekend'};
+const RLABEL={gelukt:'Gelukt',hulp:'Met hulp',niet:'Niet gelukt'};
+const BUGLABEL={idee:'Open',gepland:'Ingepland',bouw:'Wordt opgelost',review:'Opgelost, in review',onbekend:'Onbekend'};
+const PARTS=['cloud','editor','beheer'];
+const GH='https://github.com/AIM-kennisplatformen/Kennisbaas';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const st=s=>`--pc:var(--st-${s});--pi:var(--st-${s}-ink);--pb:var(--st-${s}-bg)`;
+const pill=(s,label)=>`<span class="pill" style="${st(s)}"><i></i>${esc(label||SLABEL[s])}</span>`;
+const CHEV='<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg>';
+const ICO={
+  ja:'<svg class="ico" viewBox="0 0 20 20" role="img" aria-label="Werkt"><circle cx="10" cy="10" r="9" fill="var(--st-werkt-bg)"/><path d="m6 10.2 2.6 2.6L14.2 7" fill="none" stroke="var(--st-werkt)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  deels:'<svg class="ico" viewBox="0 0 20 20" role="img" aria-label="Werkt deels"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--st-deels)" stroke-width="2"/><path d="M10 2a8 8 0 0 1 0 16z" fill="var(--st-deels)"/></svg>',
+  nee:'<svg class="ico" viewBox="0 0 20 20" role="img" aria-label="Nog niet"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--hair-2)" stroke-width="2" stroke-dasharray="3 3"/></svg>',
+  story:'<svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="13" rx="3" fill="none" stroke="var(--hair-2)" stroke-width="1.6"/></svg>'};
+let S={tab:'overzicht',ond:'',q:'',tech:false,status:[]};
+try{const saved=JSON.parse(localStorage.getItem('voortgang-view')||'null');if(saved)S={...S,...saved};}catch(e){}
+if(!Array.isArray(S.status))S.status=[];
+function keep(){try{localStorage.setItem('voortgang-view',JSON.stringify(S));}catch(e){}}
+let RESULTS={},db=null,pending=false,focusKey=null;const closedGroups=new Set(); // groups a viewer folded; everything else stays open
+
+const items=DATA.items;
+const rid=(it,u)=>`${it.key}__${!u||u==='story'?'story':u}`;
+function testUnits(it){ // what can be tested with users: criteria that work, or the story as a whole
+  if(it.soort!=='functie') return [];
+  if(it.perAc) return it.acs.filter(a=>a.werkt==='ja').map(a=>a.id);
+  if(it.status==='werkt') return it.acs.length?it.acs.map(a=>a.id):['story'];
+  return [];
+}
+const tested=it=>testUnits(it).filter(u=>RESULTS[rid(it,u)]).length;
+function visible(it){
+  if(!S.tech&&it.soort!=='functie') return false;
+  if(S.ond&&it.onderdeel!==S.ond) return false;
+  if(S.status.length&&!S.status.includes(it.status)) return false;
+  if(S.q){const q=S.q.toLowerCase();const hay=(it.label+' '+it.title+' '+it.story+' '+it.acs.map(a=>a.id+' '+a.name).join(' ')).toLowerCase();if(!hay.includes(q))return false;}
+  return true;
+}
+const func=()=>items.filter(i=>i.soort==='functie');
+const sortItems=l=>l.slice().sort((a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||(a.key[0]===b.key[0]?a.label.localeCompare(b.label,'nl',{numeric:true}):(a.key[0]==='S'?-1:1)));
+
+function fresh(){
+  const m=DATA.meta,e=m.e2e;
+  document.getElementById('fresh').innerHTML=`<span class="live"><i></i>Bijgewerkt <b>${esc(m.gemaakt)}</b></span><span>development <b>${esc(m.commit)}</b></span>`+
+    (e?`<span>cloud-tests <b>${e.ok} geslaagd</b>${e.fail?`, <b>${e.fail} mislukt</b>`:''} · run ${esc(e.wanneer)}</span>`:'<span>cloud-tests: geen run</span>')+`<span>bord <b>${m.bord.items}</b> items</span>`;
+}
+function stat(){
+  const f=func(),w=f.filter(i=>i.status==='werkt').length,busy=f.filter(i=>i.status==='review'||i.status==='bouw').length;
+  let tu=0,td=0;f.forEach(i=>{const u=testUnits(i);tu+=u.length;td+=u.filter(x=>RESULTS[rid(i,x)]).length;});
+  const bugs=DATA.bugs.filter(b=>b.status!=='werkt').length;
+  document.getElementById('stat').innerHTML=`<div class="big"><b>${w}</b><span>van ${f.length}</span></div>
+    <div class="cap">functionele stories werken</div>
+    <div class="row"><div><b>${busy}</b><span>in bouw of review</span></div><div><b>${td}<small> / ${tu}</small></b><span>werkende criteria met gebruikers getest</span></div><div><b>${bugs}</b><span>bekende fouten open</span></div></div>`;
+}
+function tileClass(it){const u=testUnits(it);if(!u.length)return'';const t=tested(it);return t===u.length?' t-done':t?' t-part':'';}
+function strip(){
+  const f=func();
+  const lanes=PARTS.map(p=>{const l=sortItems(f.filter(i=>i.onderdeel===p));const tc=Math.min(Math.max(Math.ceil(Math.sqrt(l.length*2.2)),6),14);
+    return `<div class="lane"><h3>${esc(DATA.labels.onderdeel[p])} <span>${l.filter(i=>i.status==='werkt').length} van ${l.length} werkt</span></h3>
+      <div class="tiles" style="--tc:${tc}">${l.map(i=>`<button type="button" class="tile${tileClass(i)}${S.status.length&&!S.status.includes(i.status)?' dim':''}" style="--c:var(--st-${i.status})" data-go="${esc(i.key)}" aria-label="${esc(i.label)}: ${esc(i.title)}, ${esc(SLABEL[i.status])}"></button>`).join('')}</div></div>`;}).join('');
+  const cnt={};ORDER.forEach(s=>cnt[s]=f.filter(i=>i.status===s).length);
+  document.getElementById('strip').innerHTML=`<div class="strip-head"><h2>Alle ${f.length} functionele stories</h2><p>Eén tegel per story. Wijs aan voor de titel, klik om ernaartoe te gaan.</p></div>
+    <div class="lanes">${lanes}</div>
+    <div class="legend">${ORDER.filter(s=>cnt[s]).map(s=>`<button type="button" data-only="${s}" title="Toon alleen: ${esc(SLABEL[s])}"><i class="sw" style="--c:var(--st-${s})"></i>${esc(SLABEL[s])} ${cnt[s]}</button>`).join('')}<span><i class="sw ring"></i>met gebruikers getest</span></div>`;
+}
+
+const CHEVD='<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>';
+function base(){return items.filter(i=>(S.tech||i.soort==='functie'));}
+function filters(){
+  const b=base();
+  const ondCnt={};PARTS.forEach(p=>ondCnt[p]=b.filter(i=>i.onderdeel===p).length);
+  const dO=document.getElementById('ddOnd');dO.classList.toggle('on',!!S.ond);
+  dO.querySelector('summary').innerHTML=`Onderdeel <b>${esc(S.ond?DATA.labels.onderdeel[S.ond]:'Alles')}</b>${CHEVD}`;
+  dO.querySelector('.menu').innerHTML=`<button class="radio" role="menuitemradio" data-ond="" aria-checked="${!S.ond}"><span class="ck"></span><span></span><span>Alles</span><span class="n">${b.length}</span></button><hr>`+
+    PARTS.map(p=>`<button class="radio" role="menuitemradio" data-ond="${p}" aria-checked="${S.ond===p}"><span class="ck"></span><span></span><span>${esc(DATA.labels.onderdeel[p])}</span><span class="n">${ondCnt[p]}</span></button>`).join('');
+  const inOnd=b.filter(i=>!S.ond||i.onderdeel===S.ond);
+  const cnt={};ORDER.forEach(x=>cnt[x]=inOnd.filter(i=>i.status===x).length);
+  const dS=document.getElementById('ddSt');dS.classList.toggle('on',S.status.length>0);
+  const lab=!S.status.length?'<b>Alle</b>':S.status.length===1?`<b>${esc(SLABEL[S.status[0]])}</b>`:`<span class="dots">${S.status.map(x=>`<i style="--c:var(--st-${x})"></i>`).join('')}</span><b>${S.status.length} standen</b>`;
+  dS.querySelector('summary').innerHTML=`Stand ${lab}${CHEVD}`;
+  dS.querySelector('.menu').innerHTML=`<button role="menuitemcheckbox" data-st="" aria-checked="${!S.status.length}"><span class="ck"></span><span></span><span>Alle standen</span><span class="n">${inOnd.length}</span></button><hr>`+
+    ORDER.filter(x=>cnt[x]).map(x=>`<button role="menuitemcheckbox" data-st="${x}" aria-checked="${S.status.includes(x)}"><span class="ck"></span><span class="dot" style="--c:var(--st-${x})"></span><span>${esc(SLABEL[x])}</span><span class="n">${cnt[x]}</span></button>`).join('');
+  const shown=items.filter(visible).length,active=S.ond||S.status.length||S.q;
+  document.getElementById('count').innerHTML=active?`<span><b>${shown}</b> van ${b.length} stories</span><button type="button" id="clearAll">Wis filters</button>`:`<span>${b.length} stories</span>`;
+  const onList=S.tab==='overzicht'||S.tab==='test';
+  document.getElementById('bar2').hidden=!onList;document.getElementById('searchbox').hidden=!onList;
+}
+function recControl(it,u){
+  const id=rid(it,u),r=RESULTS[id],cur=r?r.result:'';
+  if(!db) return r?`<div class="rec"><span class="res ${esc(r.result)}">${esc(RLABEL[r.result]||r.result)}</span>${r.note?`<span class="rmeta">${esc(r.note)}</span>`:''}</div>`:'<div class="rec"><span class="later">Nog niet getest</span></div>';
+  return `<div class="rec" data-rec="${esc(id)}" data-key="${esc(it.key)}" data-ac="${esc(u)}">
+    <div class="rbtns" role="group" aria-label="Resultaat gebruikerstest ${esc(it.label)} ${esc(u)}">${['gelukt','hulp','niet'].map(k=>`<button type="button" data-r="${k}" aria-pressed="${cur===k}">${RLABEL[k]}</button>`).join('')}</div>
+    ${cur?`<input class="rnote" type="text" placeholder="Opmerking" value="${esc(r.note||'')}" aria-label="Opmerking bij het resultaat">
+    <span class="rmeta">${esc((r.at||'').slice(0,10))} · <button type="button" data-clear>wissen</button></span>`:''}</div>`;
+}
+
+function itemHTML(it,openIt){
+  const u=testUnits(it),t=tested(it);
+  let bar='',txt='';
+  if(it.perAc){const c={ja:0,deels:0,nee:0};it.acs.forEach(a=>c[a.werkt]=(c[a.werkt]||0)+1);
+    txt=c.ja===it.acs.length?`${c.ja} van ${c.ja} werken`:[c.ja&&`${c.ja} werkt`,c.deels&&`${c.deels} deels`,c.nee&&`${c.nee} nog niet`].filter(Boolean).join(' · ');
+    bar=`<span class="pbar" aria-hidden="true">${it.acs.map(a=>`<i class="${esc(a.werkt)}"></i>`).join('')}</span>`;}
+  else if(it.acs.length) txt=`${it.acs.length} criteria`;
+  else txt='criteria in het issue';
+  if(u.length) txt+=` · ${t}/${u.length} getest`;
+  const tags=[DATA.labels.persona[it.persona]||it.persona,it.soort!=='functie'?'techniek':'',it.epic?'epic '+it.epic:''].filter(Boolean);
+  const links=(it.issues||[]).map(n=>`<a href="${GH}/issues/${n}" target="_blank" rel="noopener">#${n}</a>`).join(', ');
+  let crit='';
+  if(it.acs.length){
+    crit=`${it.perAc?'':`<p class="note">Deze story is niet per criterium gemeten: hij staat als geheel op het bord als <b>${esc(it.boardStatus||'onbekend')}</b>.</p>`}
+      <div class="crit">${it.acs.map(a=>`<div class="cr">${it.perAc?(ICO[a.werkt]||ICO.nee):ICO.story}<div class="cn"><b><span>${esc(a.id)}</span>${esc(a.name)}</b>${it.perAc&&a.bewijs?`<small>${esc(a.bewijs)}</small>`:''}</div>
+        ${u.includes(a.id)?recControl(it,a.id):'<span class="later">Testen zodra het werkt</span>'}</div>`).join('')}</div>`;
+  } else if(it.soort==='functie'){
+    crit=`<p class="note">Geen acceptatiecriteria in de repo; de omschrijving staat in het issue.</p>${u.includes('story')?`<div class="crit"><div class="cr">${ICO.story}<div class="cn"><b>De story als geheel</b></div>${recControl(it,'story')}</div></div>`:''}`;
+  }
+  return `<details class="item" data-key="${esc(it.key)}"${openIt?' open':''}><summary>
+    <span class="sid">${esc(it.label)}</span>
+    <span class="stitle"><b>${esc(it.title)}</b><span class="tags">${tags.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</span></span>
+    <span class="prog">${bar}<span class="t">${txt}</span></span>
+    ${pill(it.status)}
+    <svg class="chev2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg></summary>
+    <div class="body">${it.story?`<p class="us">${esc(it.story)}</p>`:''}
+      <div class="meta"><span>Stand uit <b>${it.bron==='tests'?'de cloud-tests':it.bron==='bord'?'het GitHub-bord':'onbekend'}</b></span>${links?`<span>Issues ${links}</span>`:''}${it.file?`<span><a href="${GH}/blob/development/${esc(it.file)}" target="_blank" rel="noopener">${esc(it.file)}</a></span>`:''}</div>
+      ${crit}</div></details>`;
+}
+
+function rememberOpen(){
+  document.querySelectorAll('details.stgroup').forEach(g=>{if(g.open)closedGroups.delete(g.dataset.st);else closedGroups.add(g.dataset.st);});
+  return new Set([...document.querySelectorAll('details.item[open]')].map(d=>d.dataset.key));
+}
+function overzicht(){
+  const open=rememberOpen();
+  const html=(S.ond?[S.ond]:PARTS).map(p=>{
+    const its=sortItems(items.filter(i=>i.onderdeel===p&&visible(i)));
+    if(!its.length) return '';
+    const byS=ORDER.map(s=>[s,its.filter(i=>i.status===s)]).filter(([,l])=>l.length);
+    const inner=byS.map(([s,l])=>{const gid=p+'-'+s;const isOpen=!closedGroups.has(gid)||S.q||S.status.includes(s)||l.some(i=>i.key===focusKey);
+      return `<details class="stgroup" data-st="${gid}"${isOpen?' open':''}><summary>${CHEV}${pill(s)}<span class="n">${l.length}</span></summary><div class="cards">${l.map(i=>itemHTML(i,open.has(i.key)||i.key===focusKey)).join('')}</div></details>`;}).join('');
+    return `<section class="part"><div class="part-head"><h2>${esc(DATA.labels.onderdeel[p])}</h2><span>${its.length} stories</span></div>${inner}</section>`;
+  }).join('');
+  return html||'<p class="empty">Niets gevonden met deze filters.</p>';
+}
+function testTab(){
+  const open=rememberOpen();
+  const its=sortItems(items.filter(i=>visible(i)&&testUnits(i).some(u=>!RESULTS[rid(i,u)])));
+  if(!its.length) return '<p class="empty">Alles wat werkt is al met gebruikers getest, of niets werkt nog in deze selectie.</p>';
+  return `<div class="cards">${its.map(i=>itemHTML(i,open.has(i.key))).join('')}</div>`;
+}
+function foutenTab(){
+  const b=DATA.bugs.filter(x=>x.status!=='werkt').sort((a,c)=>ORDER.indexOf(c.status)-ORDER.indexOf(a.status)||a.n-c.n);
+  return `<div class="list">${b.map(x=>`<div class="lrow"><a class="sid" href="${GH}/issues/${x.n}" target="_blank" rel="noopener">#${x.n}</a><span>${esc(x.title)}</span>${pill(x.status,BUGLABEL[x.status])}</div>`).join('')}</div>`;
+}
+function prdTab(){
+  const P=DATA.prd,g=k=>P.filter(r=>r.groep===k);
+  const open=g('open'),ged=g('gedekt'),tech=g('techniek'),bes=g('beslissing');
+  const themes={};open.forEach(r=>{(themes[r.thema]=themes[r.thema]||[]).push(r);});
+  const COV={implemented:'gebouwd',partial:'deels gebouwd'};
+  const C={open:'var(--gold)',gedekt:'var(--st-werkt)',beslissing:'var(--st-review)',techniek:'var(--st-idee)'};
+  const ordered=[...open,...bes,...ged,...tech];
+  const nt=Object.keys(themes).length;
+  return `<section class="comp"><div class="strip-head"><h2>Van ${P.length} stories naar ${nt} thema's</h2><p>Eén tegel per story uit het oude PRD</p></div>
+    <div class="tiles" style="--tc:31">${ordered.map(r=>`<span class="tile" style="--c:${C[r.groep]};cursor:default" title="${esc(r.id+' '+r.title)}"></span>`).join('')}</div>
+    <div class="kpis">
+      <div class="kpi" style="--c:${C.open}"><b>${open.length}</b><span>nog nergens gebouwd, in ${nt} thema's hieronder</span></div>
+      <div class="kpi" style="--c:${C.gedekt}"><b>${ged.length}</b><span>geheel of deels gebouwd; nieuwere stories zijn de opvolger</span></div>
+      <div class="kpi" style="--c:${C.beslissing}"><b>${bes.length}</b><span>productkeuze, geen bouwklus</span></div>
+      <div class="kpi" style="--c:${C.techniek}"><b>${tech.length}</b><span>techniek of bewust vervangen</span></div></div></section>
+  <h3 class="sec-title">Ideeën die nog nergens gebouwd zijn</h3>
+  <div class="themes">${Object.entries(themes).sort((a,b)=>b[1].length-a[1].length).map(([t,rs])=>`<div class="theme"><h4>${esc(t)}<span>${rs.length}</span></h4><ul>${
+    rs.map(r=>`<li><span class="sid">${esc(r.id)}</span><span>${esc(r.title)}${r.issues?`<span class="badge">bord ${esc(r.issues)}</span>`:''}${r.opmerking?`<small>${esc(r.opmerking)}</small>`:''}</span></li>`).join('')}</ul></div>`).join('')}</div>
+  ${bes.map(r=>`<div class="decision"><b>Productkeuze · ${esc(r.id)} ${esc(r.title)}.</b> ${esc(r.opmerking)}</div>`).join('')}
+  <details class="fold"><summary>${CHEV}Geheel of deels gebouwd <span class="sid">${ged.length}</span></summary><div class="list">${
+    ged.map(r=>`<div class="frow"><span class="sid">${esc(r.id)}</span><span>${esc(r.title)}</span><small>${esc(COV[r.cov]||r.cov)} op 27 aug</small><small>${esc(r.zieOok)}</small></div>`).join('')}</div></details>
+  <details class="fold"><summary>${CHEV}Techniek en bewust vervangen <span class="sid">${tech.length}</span></summary><div class="list">${
+    tech.map(r=>`<div class="frow"><span class="sid">${esc(r.id)}</span><span>${esc(r.title)}</span></div>`).join('')}</div></details>`;
+}
+
+function render(){
+  fresh();stat();strip();filters();
+  const f=func(),ready=f.filter(i=>testUnits(i).some(u=>!RESULTS[rid(i,u)])).length,bugs=DATA.bugs.filter(b=>b.status!=='werkt').length;
+  document.getElementById('nAll').textContent=f.length;
+  document.getElementById('nTest').textContent=`${ready} van ${f.length}`;
+  document.getElementById('nBugs').textContent=bugs;
+  document.querySelectorAll('#tabs [role=tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===S.tab)));
+  document.getElementById('q').value=S.q;document.getElementById('tech').checked=S.tech;
+  const v=document.getElementById('view');
+  v.innerHTML=S.tab==='overzicht'?overzicht():S.tab==='test'?testTab():S.tab==='fouten'?foutenTab():prdTab();
+  if(focusKey){const el=v.querySelector(`details.item[data-key="${CSS.escape(focusKey)}"]`);focusKey=null;
+    if(el){el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600);}}
+}
+
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;S.tab=b.dataset.tab;keep();render();});
+document.getElementById('q').addEventListener('input',e=>{S.q=e.target.value;keep();render();document.getElementById('q').focus();});
+document.getElementById('tech').addEventListener('change',e=>{S.tech=e.target.checked;keep();render();});
+document.getElementById('bar2').addEventListener('click',e=>{
+  const o=e.target.closest('[data-ond]');if(o){S.ond=o.dataset.ond;document.getElementById('ddOnd').open=false;keep();render();return;}
+  const t=e.target.closest('[data-st]');if(t){const v=t.dataset.st;S.status=!v?[]:(S.status.includes(v)?S.status.filter(x=>x!==v):[...S.status,v]);keep();render();document.getElementById('ddSt').open=true;return;}
+  if(e.target.closest('#clearAll')){S.ond='';S.status=[];S.q='';keep();render();}
+});
+addEventListener('click',e=>{if(!e.target.isConnected)return; // a click inside a menu that was just rebuilt is still a click inside it
+  document.querySelectorAll('details.dd[open]').forEach(d=>{if(!d.contains(e.target))d.open=false;});});
+addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('details.dd[open]').forEach(d=>{d.open=false;d.querySelector('summary').focus();});});
+const tip=document.getElementById('tip'),stripEl=document.getElementById('strip');
+function showTip(el){const it=items.find(i=>i.key===el.dataset.go);if(!it)return;const u=testUnits(it);
+  tip.innerHTML=`<b>${esc(it.label)}</b> · ${esc(it.title)}<small>${esc(SLABEL[it.status])}${u.length?` · ${tested(it)}/${u.length} getest`:''}</small>`;tip.hidden=false;
+  const r=el.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight;
+  tip.style.left=Math.max(8,Math.min(innerWidth-tw-8,r.left+r.width/2-tw/2))+'px';tip.style.top=(r.top-th-10<8?r.bottom+10:r.top-th-10)+'px';}
+const hideTip=()=>{tip.hidden=true;};
+stripEl.addEventListener('mouseover',e=>{const t=e.target.closest('button.tile');if(t)showTip(t);});
+stripEl.addEventListener('mouseout',e=>{if(e.target.closest('button.tile'))hideTip();});
+stripEl.addEventListener('focusin',e=>{const t=e.target.closest('button.tile');if(t)showTip(t);});
+stripEl.addEventListener('focusout',hideTip);
+addEventListener('scroll',hideTip,{passive:true});
+stripEl.addEventListener('click',e=>{const o=e.target.closest('[data-only]');if(o){S.tab='overzicht';S.status=[o.dataset.only];keep();render();document.getElementById('toolbar').scrollIntoView({block:'start',behavior:'smooth'});return;}
+  const t=e.target.closest('button.tile');if(!t)return;const it=items.find(i=>i.key===t.dataset.go);if(!it)return;
+  hideTip();S.tab='overzicht';S.ond=it.onderdeel;S.q='';if(S.status.length&&!S.status.includes(it.status))S.status=[];if(it.soort!=='functie')S.tech=true;focusKey=it.key;keep();render();});
+
+async function save(box,result,note){
+  const id=box.dataset.rec,ref=db.collection('results').doc(id),prev=RESULTS[id];
+  box.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{
+    if(!result){await ref.delete();return;}
+    const hist=prev&&prev.result!==result?[...(prev.history||[]),{result:prev.result,note:prev.note||'',at:prev.at||''}].slice(-10):((prev&&prev.history)||[]);
+    await ref.set({key:box.dataset.key,ac:box.dataset.ac,result,note:note||'',at:new Date().toISOString(),history:hist});
+  }catch(err){
+    const m=document.getElementById('dbnote');m.hidden=false;
+    m.textContent=err&&err.code==='quota_exceeded'?'De opslag van deze pagina is vol; vraag Claude om oude resultaten op te ruimen.':'Opslaan lukte niet ('+(err&&err.code||'onbekende fout')+'). Probeer het zo nog eens.';
+    box.querySelectorAll('button').forEach(b=>b.disabled=false);
+  }
+}
+const view=document.getElementById('view');
+view.addEventListener('click',e=>{
+  if(!db) return;
+  const box=e.target.closest('.rec[data-rec]');if(!box) return;
+  const rb=e.target.closest('[data-r]');
+  if(rb){const cur=RESULTS[box.dataset.rec];if(cur&&cur.result===rb.dataset.r)return;const n=box.querySelector('.rnote');save(box,rb.dataset.r,n?n.value.trim():((cur&&cur.note)||''));return;}
+  if(e.target.closest('[data-clear]')) save(box,'','');
+});
+view.addEventListener('change',e=>{
+  const n=e.target.closest('.rnote');if(!n||!db)return;const box=n.closest('.rec');const cur=RESULTS[box.dataset.rec];
+  if(cur&&n.value.trim()!==(cur.note||''))save(box,cur.result,n.value.trim());
+});
+view.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('rnote'))e.target.blur();});
+view.addEventListener('focusout',e=>{if(!pending)return;const to=e.relatedTarget;if(to&&to.closest&&to.closest('.rnote'))return;pending=false;render();});
+
+render();
+(async()=>{
+  const m=document.getElementById('dbnote');
+  try{db=window.claude&&window.claude.use?await window.claude.use('db'):null;}catch(e){db=null;}
+  if(!db){m.hidden=false;m.textContent='Testresultaten vastleggen kan alleen in de claude.ai-weergave van deze pagina. Hier zie je de stand zonder invulknoppen.';render();return;}
+  render();
+  db.collection('results').onSnapshot(snap=>{
+    const next={};snap.docs.forEach(d=>{if(d.exists)next[d.id]=d.data();});RESULTS=next;
+    const a=document.activeElement;
+    if(a&&a.classList&&a.classList.contains('rnote')){pending=true;return;} // someone is typing a note: refresh once they leave the field
+    render();if(a&&a.id==='q')a.focus();
+  },err=>{m.hidden=false;m.textContent='De testresultaten kunnen nu niet worden geladen ('+(err&&err.code||'fout')+').';});
+})();
+</script>
