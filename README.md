@@ -114,26 +114,17 @@ frontend has an extra label, such as `app.test.example.nl`. Compose expands
 deployments do not require changes to `vite.config.js`; do not disable the
 allowlist on an internet-facing development server.
 
-### ⚠️ After changing frontend dependencies, you MUST recreate the node_modules volume
+### After changing frontend dependencies, rebuild the frontend
 
-The `frontend` service bind-mounts the host source into the container (`./my-react-flow-app:/app`) for hot-reload, and uses a **named volume** (`frontend-node_modules`) to hold `/app/node_modules` so container-native dependencies are isolated from the host.
-
-That named volume is **populated only once** and is **not** refreshed by `docker compose build` or `--force-recreate`. So whenever `my-react-flow-app/package.json` / `package-lock.json` changes (adding a package, upgrading a version, etc.), the running container keeps the **old** dependencies — which surfaces as a Vite 500 (`Failed to resolve import …`) and a blank app / failing E2E tests.
-
-**The fix is to drop the volume so it repopulates from the rebuilt image:**
+The `frontend` service bind-mounts only `src/`, `public/`, `index.html` and `vite.config.js` for hot-reload; `/app/node_modules` comes from the image. After changing `my-react-flow-app/package.json` / `package-lock.json` (or adding another top-level config file), rebuild:
 
 ```bash
-# Easiest: tear everything down including volumes, then bring it back up
-docker compose down -v
-docker compose up --build -d typedb backend hocuspocus frontend
-
-# Or, targeted (frontend only):
-docker compose rm -sf frontend
-docker volume rm poc-robert-react-flow_frontend-node_modules
 docker compose up --build -d frontend
 ```
 
-> Note: `docker compose down -v` also removes the `typedb-data` volume, wiping persisted graph data. That is usually fine for local dev / E2E (the stack re-seeds), but use the targeted commands if you need to keep TypeDB data.
+A skipped rebuild shows up as a Vite 500 (`Failed to resolve import …`) and a blank app / failing E2E tests.
+
+> Note: `docker compose down -v` removes the `typedb-data` volume, wiping persisted graph data. That is usually fine for local dev / E2E (the stack re-seeds on boot).
 
 ## Authentication & the users registry
 

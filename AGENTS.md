@@ -78,39 +78,20 @@ npm run test:e2e -- -- e2e/features/collaboration.feature --project=chromium-ser
 npm run test:e2e -- -- e2e/features/knowledgebase-isolation.feature --project=chromium-knowledgebase-isolation --no-deps --workers=1
 ```
 
+## Frontend dependencies in the dev container
 
-## ⚠️ Gotcha: stale `frontend-node_modules` volume after dependency changes
-
-The `frontend` service bind-mounts host source into `/app` and masks
-`/app/node_modules` with a **named volume** (`frontend-node_modules`). That volume
-is populated **once** and is **NOT** refreshed by `docker compose build` or
-`--force-recreate`. After changing `my-react-flow-app/package.json` /
-`package-lock.json` (new package, version bump, etc.), the running container keeps
-the **old** deps.
-
-Symptom: Vite 500 in the browser console (`[plugin:vite:import-analysis] Failed to
-resolve import "…"`), the app fails to render (`.react-flow` never appears), and
-E2E tests time out / fail in `beforeEach`. The backend and hocuspocus logs will be
-clean — because the failure is in the frontend dev server, not the API.
-
-Fix — drop the volume so it repopulates from the rebuilt image:
+The `frontend` service bind-mounts only `src/`, `public/`, `index.html` and
+`vite.config.js`; `/app/node_modules` comes from the image. After changing
+`my-react-flow-app/package.json` / `package-lock.json`, or adding another
+top-level config file, rebuild:
 
 ```bash
-# Full reset (also wipes typedb-data; fine for local/E2E, re-seeds on boot):
-docker compose down -v
-docker compose up --build -d typedb backend hocuspocus frontend
-
-# Targeted (keeps TypeDB data):
-docker compose rm -sf frontend
-docker volume rm "$(docker compose config --format json | jq -r '.volumes."frontend-node_modules".name')"
 docker compose up --build -d frontend
 ```
 
-Verify the fix:
-
-```bash
-docker compose exec -T frontend sh -c 'ls /app/node_modules/<pkg> && echo OK'
-```
+Symptom of a skipped rebuild: Vite 500 (`[plugin:vite:import-analysis] Failed to
+resolve import "…"`), `.react-flow` never appears, and E2E tests fail in
+`beforeEach` while backend and hocuspocus logs stay clean.
 
 ## Lexical / collaborative editing
 

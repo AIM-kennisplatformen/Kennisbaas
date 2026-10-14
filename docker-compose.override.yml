@@ -120,21 +120,20 @@ services:
       # Vite's file watcher misses host edits over some Docker bind mounts
       # (macOS/Windows). Polling makes HMR pick them up reliably.
       CHOKIDAR_USEPOLLING: "true"
-    # Bind-mount the host source so edits are live in the container (HMR) for
-    # local dev/E2E — no rebuild needed. The base (demo/Dokploy) file has NO
-    # volumes, so deployments run the self-contained baked image instead.
-    #
-    # The named `frontend-node_modules` volume MASKS /app/node_modules so the
-    # image's installed deps (correct for the container's platform) are NOT
-    # shadowed by the host's (which may be absent or built for a different OS).
-    # ⚠️ After changing package.json/package-lock.json you must refresh this
-    # volume — see AGENTS.md "stale frontend-node_modules volume".
+    # Bind-mount only what Vite serves (dev/E2E only) so edits are live via HMR
+    # without a rebuild. /app/node_modules is NOT mounted: it comes straight
+    # from the image, so `docker compose up --build` after a package.json /
+    # package-lock.json change always runs the new dependencies, and Docker
+    # never creates a root-owned `node_modules` mountpoint on the host.
+    # New top-level config files still need `--build`. index.html and
+    # vite.config.js are single-file mounts: an editor that saves atomically
+    # (write temp + rename) leaves the container on the old file until
+    # `docker compose restart frontend`. src/ and public/ are unaffected.
+    # The base (demo/Dokploy) file has NO volumes, so deployments run the
+    # self-contained baked image instead.
     restart: "no"
     volumes:
-      - ./my-react-flow-app:/app
-      - frontend-node_modules:/app/node_modules
-
-# Top-level volume declarations merge with the base file (which defines
-# typedb-data). This named volume backs the node_modules mask above.
-volumes:
-  frontend-node_modules:
+      - ./my-react-flow-app/src:/app/src
+      - ./my-react-flow-app/public:/app/public
+      - ./my-react-flow-app/index.html:/app/index.html
+      - ./my-react-flow-app/vite.config.js:/app/vite.config.js
