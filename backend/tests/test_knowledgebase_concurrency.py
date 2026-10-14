@@ -139,3 +139,20 @@ def test_provisioning_cannot_target_a_replacement_with_the_same_slug(lifecycle, 
     with pytest.raises(KnowledgebaseNotFoundError):
         service._provision_graph_db(record)
     assert databases == set()
+
+
+@pytest.mark.parametrize(('existed', 'expected'), [(False, set()), (True, {'music_kb'})])
+def test_failed_provisioning_drops_only_a_database_it_created(
+    lifecycle, monkeypatch: pytest.MonkeyPatch, existed: bool, expected: set[str]
+) -> None:
+    service, record, _rows, databases = lifecycle
+    if not existed:
+        databases.clear()
+
+    def fail_schema(*_args):
+        raise RuntimeError('schema registration failed')
+
+    monkeypatch.setattr(module, 'register_schema', fail_schema)
+    with pytest.raises(RuntimeError, match='schema registration failed'):
+        service._provision_graph_db(record)
+    assert databases == expected

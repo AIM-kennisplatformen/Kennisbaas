@@ -222,12 +222,22 @@ class KnowledgebaseService:
             if not existed and typedb_service.database_exists(typedb_service.config.database_name(slug)):
                 raise KnowledgebaseError("Backing database changed before provisioning; retry with maintenance ownership.")
             db_name = typedb_service.ensure_database(slug)
-            with Database(address=self._address(), database=db_name) as db:
-                register_schema(db, schema_name)
-                graph = GraphService(db, schema_name, kb_id=record.kb_id)
-                graph.ensure_stream()
-                if existed:
-                    graph.advance_epoch()
+            try:
+                with Database(address=self._address(), database=db_name) as db:
+                    register_schema(db, schema_name)
+                    graph = GraphService(db, schema_name, kb_id=record.kb_id)
+                    graph.ensure_stream()
+                    if existed:
+                        graph.advance_epoch()
+            except BaseException as exc:
+                # A database this call created would otherwise outlive its
+                # removed registry row and reserve the slug permanently.
+                if not existed:
+                    try:
+                        typedb_service.drop_database(db_name)
+                    except Exception as drop_error:
+                        exc.add_note(f"Could not drop partially provisioned database '{db_name}': {drop_error}")
+                raise
 
     # ── CRUD ─────────────────────────────────────────────────────
 
