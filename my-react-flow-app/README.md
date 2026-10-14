@@ -138,6 +138,23 @@ Docker copies `patches/` before installing dependencies. Local named dependency
 volumes still need refreshing after a dependency change; see
 [the volume instructions](../AGENTS.md#-gotcha-stale-frontend-node_modules-volume-after-dependency-changes).
 
+### Dependency install scripts
+
+npm 11 runs a dependency's install scripts only when `package.json` lists it in
+`allowScripts` (npm 12 turns the warning into a failure). Three dependencies are
+approved, each pinned to its installed version: `@tailwindcss/oxide` and
+`esbuild` fetch their platform binary, and `msw` refreshes its service worker.
+The project's own `postinstall` (the Awareness patch above) is not affected.
+
+When a dependency upgrade changes one of those versions, or adds a package with
+an install script, `npm ci` warns again. Review the script, then:
+
+```bash
+npm install-scripts ls                     # what is not yet approved
+npm install-scripts approve <pkg> [<pkg>…] # pin the reviewed version
+npm install-scripts prune                  # drop entries for removed versions
+```
+
 
 ## 📚 Key Technologies
 
