@@ -38,7 +38,12 @@ services:
       - "${HOST_BIND_ADDRESS:-127.0.0.1}:${TYPEDB_HOST_PORT:-1729}:1729"
       - "${HOST_BIND_ADDRESS:-127.0.0.1}:${TYPEDB_HTTP_HOST_PORT:-1728}:8000"
     volumes:
-      - typedb-data:/opt/typedb-server-linux-arm64/server/data
+      # Must match the image entrypoint's --storage.data-directory, which is
+      # /var/lib/typedb/data on both amd64 and arm64 images. The install path
+      # (/opt/typedb-server-linux-<arch>/...) is NOT where data is written;
+      # mounting there leaves the data in an anonymous volume that
+      # `docker compose down -v` / `rm -v` silently deletes.
+      - typedb-data:/var/lib/typedb/data
     restart: "unless-stopped"
     healthcheck:
       test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/127.0.0.1/1729' || exit 1"]
