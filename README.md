@@ -399,3 +399,17 @@ node scripts/enrich-seed-positions.mjs knowledge-graph/music-seed-data.json
 ```
 
 The script checks whether `position.x`/`position.y` are already useful. If not, it rebuilds/recreates the local Compose stack, opens a fresh knowledgebase with Playwright, waits for the React Flow auto-layout to finish, and writes the resulting coordinates back into the seed file. Use `--check-only` to validate without starting Compose, `--dry-run` to exercise layout without writing, and `--schema <music|culinary|demand>` when enriching a seed file outside `knowledge-graph/`.
+
+Layout input is staged in a temporary file and mounted read-only into Hocuspocus
+through a temporary Compose override. The tracked canonical seed is never
+overwritten to stage input, including when enriching a custom file. Only a
+successful, non-dry-run result writes the requested output file. Normal cleanup
+restores Hocuspocus's ordinary Compose configuration before removing the temporary
+mount source.
+
+If the script is killed, its temporary directory or mount may remain, but staging
+does not change the canonical seed. After confirming the script has stopped,
+recreate Hocuspocus with the normal configuration
+(`docker compose up -d --force-recreate hocuspocus`) before removing that run's
+temporary directory. Do not restore an old canonical seed over another process's
+edits.

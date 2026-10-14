@@ -15,6 +15,7 @@ import { constants as fsConstants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -154,14 +155,6 @@ function inferSchema(seedPath, explicitSchema) {
   throw new Error('Could not infer schema from seed filename; pass --schema <name>');
 }
 
-function canonicalSeedPath(schema) {
-  const filename = DEFAULT_SEED_FILES.get(schema);
-  if (!filename) {
-    throw new Error(`Schema "${schema}" is not one of the compose seed schemas: ${[...DEFAULT_SEED_FILES.keys()].join(', ')}`);
-  }
-  return path.join(ROOT, 'knowledge-graph', filename);
-}
-
 function uuidV5(name, namespace) {
   const namespaceBytes = uuidToBytes(namespace);
   const hash = createHash('sha1')
@@ -222,8 +215,10 @@ async function run(command, args, options = {}) {
   });
 }
 
-async function compose(args, options = {}) {
-  return await run('docker', ['compose', ...args], options);
+async function compose(args, options = {}, stagedFile = null) {
+  const files = stagedFile ? ['-f', path.join(ROOT, 'docker-compose.yml'),
+    '-f', path.join(ROOT, 'docker-compose.override.yml'), '-f', stagedFile] : [];
+  return await run('docker', ['compose', ...files, ...args], options);
 }
 
 function parseJsonRecords(output) {
@@ -233,12 +228,12 @@ function parseJsonRecords(output) {
   return trimmed.split('\n').filter(Boolean).map((line) => JSON.parse(line));
 }
 
-async function composeContainers() {
-  const result = await compose(['ps', '--format', 'json'], { capture: true });
+async function composeContainers(stagedFile = null) {
+  const result = await compose(['ps', '--format', 'json'], { capture: true }, stagedFile);
   return parseJsonRecords(result.stdout);
 }
 
-async function waitForHealth(timeoutMs = 180_000) {
+async function waitForHealth(stagedFile, timeoutMs = 180_000) {
   const deadline = Date.now() + timeoutMs;
   let lastError = null;
   while (Date.now() < deadline) {
@@ -247,7 +242,7 @@ async function waitForHealth(timeoutMs = 180_000) {
         const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
         if (!response.ok) throw new Error(`${name} returned HTTP ${response.status}`);
       }
-      const containers = await composeContainers();
+      const containers = await composeContainers(stagedFile);
       const byService = new Map(containers.map((container) => [container.Service, container]));
       for (const service of SERVICES) {
         const container = byService.get(service);
@@ -264,18 +259,21 @@ async function waitForHealth(timeoutMs = 180_000) {
   throw new Error(`Services did not become healthy within ${timeoutMs}ms: ${lastError?.message ?? lastError}`);
 }
 
-async function ensureStack() {
-  const hadContainers = (await composeContainers()).length > 0;
-  console.log('[seed-layout] Starting Compose stack with current images and reloading seed data...');
-  await compose(['up', '--build', '--force-recreate', '-d', '--remove-orphans', ...SERVICES]);
-  await waitForHealth();
-  return { startedByScript: !hadContainers };
+async function ensureStack(stagedFile) {
+  console.log('[seed-layout] Starting Compose stack with temporary read-only seed input...');
+  await compose(['up', '--build', '--force-recreate', '-d', '--remove-orphans', ...SERVICES], {}, stagedFile);
+  await waitForHealth(stagedFile);
 }
 
-async function cleanupStack(stackState, keepStack) {
-  if (!stackState?.startedByScript || keepStack) return;
-  console.log('[seed-layout] Stopping Compose stack started by this script...');
-  await compose(['down', '--remove-orphans']);
+async function cleanupStack(stackState, keepStack, stagedFile) {
+  if (!stackState) return;
+  if (stackState.startedByScript && !keepStack) {
+    console.log('[seed-layout] Stopping Compose stack started by this script...');
+    await compose(['down', '--remove-orphans'], {}, stagedFile);
+  } else {
+    console.log('[seed-layout] Restoring Hocuspocus to its canonical image seed input...');
+    await compose(['up', '-d', '--no-deps', '--force-recreate', 'hocuspocus']);
+  }
 }
 
 async function assertReadableFile(filePath) {
@@ -286,19 +284,23 @@ async function assertReadableFile(filePath) {
   }
 }
 
-async function stageSeedForSchema(seedPath, schema, layoutSeedJson) {
-  const canonicalPath = canonicalSeedPath(schema);
-  const original = await fs.readFile(canonicalPath, 'utf8');
-  if (path.resolve(seedPath) === path.resolve(canonicalPath) && original === layoutSeedJson) {
-    return async () => {};
+async function stageSeedForSchema(schema, layoutSeedJson) {
+  const filename = DEFAULT_SEED_FILES.get(schema);
+  if (!filename) throw new Error(`Schema "${schema}" is not one of the compose seed schemas`);
+  const directory = await fs.mkdtemp(path.join(tmpdir(), 'kb-seed-layout-'));
+  try {
+    const seedPath = path.join(directory, filename);
+    const composeFile = path.join(directory, 'compose.seed.json');
+    await fs.writeFile(seedPath, layoutSeedJson, 'utf8');
+    await fs.writeFile(composeFile, JSON.stringify({ services: { hocuspocus: {
+      volumes: [{ type: 'bind', source: seedPath, target: `/knowledge-graph/${filename}`, read_only: true }],
+    } } }), 'utf8');
+    console.log(`[seed-layout] Staged read-only layout input in ${directory}.`);
+    return { directory, composeFile };
+  } catch (error) {
+    await fs.rm(directory, { recursive: true, force: true });
+    throw error;
   }
-
-  await fs.writeFile(canonicalPath, layoutSeedJson, 'utf8');
-  console.log(`[seed-layout] Temporarily staged layout input as ${path.relative(ROOT, canonicalPath)} for schema "${schema}".`);
-  return async () => {
-    await fs.writeFile(canonicalPath, original, 'utf8');
-    console.log(`[seed-layout] Restored ${path.relative(ROOT, canonicalPath)}.`);
-  };
 }
 
 async function apiRequest(api, method, url, options = {}) {
@@ -548,12 +550,11 @@ async function main(argv = process.argv.slice(2)) {
   }
 
   let stackState = null;
-  let restoreStagedSeed = async () => {};
+  let stagedSeed = null;
   try {
-    restoreStagedSeed = await stageSeedForSchema(seedPath, schema, createLayoutSeedJson(seedData, collectionName));
-    stackState = await ensureStack();
-    await restoreStagedSeed();
-    restoreStagedSeed = async () => {};
+    stagedSeed = await stageSeedForSchema(schema, createLayoutSeedJson(seedData, collectionName));
+    stackState = { startedByScript: (await composeContainers()).length === 0 };
+    await ensureStack(stagedSeed.composeFile);
     const positionsByUuid = await layoutSeedInBrowser({ schema, entityCount: entities.length });
     const updated = applyPositions(seedData, collectionName, positionsByUuid, options.precision);
 
@@ -565,8 +566,8 @@ async function main(argv = process.argv.slice(2)) {
     await fs.writeFile(seedPath, `${JSON.stringify(seedData, null, 2)}\n`, 'utf8');
     console.log(`[seed-layout] Wrote positions for ${updated} entities to ${path.relative(ROOT, seedPath)}.`);
   } finally {
-    await restoreStagedSeed();
-    await cleanupStack(stackState, options.keepStack);
+    await cleanupStack(stackState, options.keepStack, stagedSeed?.composeFile);
+    if (stagedSeed) await fs.rm(stagedSeed.directory, { recursive: true, force: true });
   }
 }
 
