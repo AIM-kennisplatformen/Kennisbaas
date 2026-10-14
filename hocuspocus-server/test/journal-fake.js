@@ -1,6 +1,7 @@
 export function createJournalFake(backendClient, options = {}) {
   const batches = [];
   const streams = new Map();
+  const leases = new Map();
   const checkpoint = { kb_id: 'kb-id', data_epoch: 'epoch', applied_sequence: 0, applied_batch_id: null };
   return {
     batches,
@@ -20,8 +21,12 @@ export function createJournalFake(backendClient, options = {}) {
     },
     async status() { return { ...checkpoint, accepted_sequence: Math.max(0, ...streams.values()) }; },
     async waitForApplied() {},
-    async acquire() { return { ownership_id: 'owner' }; },
-    async release() {},
+    async leases() { return [...leases.values()]; },
+    async acquire(slug, kbId, ownershipId) {
+      leases.set(ownershipId, { ownership_id: ownershipId, kb_id: kbId, slug });
+      return { ownership_id: ownershipId };
+    },
+    async release(_kbId, ownershipId) { leases.delete(ownershipId); },
     async close() {},
   };
 }

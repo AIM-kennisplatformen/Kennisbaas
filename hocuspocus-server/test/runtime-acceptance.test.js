@@ -29,7 +29,7 @@ async function setup(options = {}) {
     let status;
     let result;
     const payload = Buffer.from(JSON.stringify(body ?? {}));
-    await control({ url, method: body ? 'POST' : 'GET', headers: { authorization: body ? 'Bearer service-token' : 'Bearer kb-token' },
+    await control({ url, method: body ? 'POST' : 'GET', headers: { authorization: url.startsWith('/maintenance') ? 'Bearer service-token' : 'Bearer kb-token' },
       async *[Symbol.asyncIterator]() { if (body) yield payload; },
     }, { writeHead(value) { status = value; }, end(value) { result = JSON.parse(value); } });
     return { status, result };
@@ -111,7 +111,7 @@ test('projection status remains distinct from durable journal acceptance', async
 test('maintenance accepts loaded changes before granting exclusive ownership and invalidates generation', async () => {
   const state = await setup();
   state.document.getMap('entities').set('one', { concept_uuid: 'one', label: 'Before reset' });
-  const acquired = await state.request('/maintenance/kb-music/acquire', { kb_id: 'kb-id' });
+  const acquired = await state.request('/maintenance/kb-music/acquire', { kb_id: 'kb-id', ownership_id: 'owner' });
   assert.equal(acquired.status, 200);
   assert.equal(acquired.result.ownership_id, 'owner');
   assert.equal(state.journal.batches[0].changes.concepts[0].label, 'Before reset');
@@ -123,4 +123,27 @@ test('maintenance accepts loaded changes before granting exclusive ownership and
   assert.notEqual(reopened.result.room_generation, state.generation);
   state.connection.close();
   await state.runtime.close();
+});
+
+test('maintenance cancellation waits for an in-flight capture and never reopens the outgoing generation', async () => {
+  const captured = Promise.withResolvers();
+  const unblock = Promise.withResolvers();
+  const state = await setup({ accept: async () => { captured.resolve(); await unblock.promise; } });
+  state.document.getMap('entities').set('one', { concept_uuid: 'one', label: 'Pending' });
+  const acquisition = state.request('/maintenance/kb-music/acquire', { kb_id: 'kb-id', ownership_id: 'cancel-owner' });
+  await captured.promise;
+  const inventoryWhileCapturing = await state.request('/maintenance');
+  const cancellation = state.request('/maintenance/kb-music/release', { kb_id: 'kb-id', ownership_id: 'cancel-owner' });
+  await nextTurn();
+  assert.equal((await state.request('/startup-status/kb-music')).status, 503);
+  unblock.resolve();
+  assert.equal((await acquisition).status, 200);
+  assert.equal((await cancellation).status, 200);
+  const reopened = await state.request('/startup-status/kb-music');
+  assert.equal(reopened.status, 200);
+  assert.notEqual(reopened.result.room_generation, state.generation);
+  assert.deepEqual(await state.journal.leases(), []);
+  state.connection.close();
+  await state.runtime.close();
+  assert.deepEqual(inventoryWhileCapturing.result.leases, [{ ownership_id: 'cancel-owner', kb_id: 'kb-id', slug: 'music' }]);
 });

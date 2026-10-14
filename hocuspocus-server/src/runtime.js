@@ -352,29 +352,45 @@ export function createRuntime({
     intervalMs: configuredMemoryInterval,
   });
 
-  async function acquireMaintenance(documentName, kbId) {
+  async function acquireMaintenance(documentName, kbId, ownershipId) {
+    for (const [otherKbId, ownership] of maintenanceOwnership) {
+      if (ownership.ownership_id === ownershipId && otherKbId !== kbId) {
+        throw acceptanceError('MAINTENANCE_OWNERSHIP_MISMATCH');
+      }
+    }
+    const existing = maintenanceOwnership.get(kbId);
+    if (existing) {
+      if (existing.documentName !== documentName || existing.ownership_id !== ownershipId) {
+        throw acceptanceError('MAINTENANCE_IN_PROGRESS');
+      }
+      return await existing.promise;
+    }
     if (maintenanceDocuments.has(documentName)) throw acceptanceError('MAINTENANCE_IN_PROGRESS');
+    const ownership = { documentName, ownership_id: ownershipId, promise: null };
     maintenanceDocuments.add(documentName);
-    let ownership;
-    try {
+    maintenanceOwnership.set(kbId, ownership);
+    ownership.promise = (async () => {
+      const leases = await journal.leases();
+      if (leases.some((lease) => (lease.slug === getKnowledgebaseSlug(documentName) || lease.kb_id === kbId || lease.ownership_id === ownershipId)
+        && (lease.ownership_id !== ownershipId || lease.kb_id !== kbId || lease.slug !== getKnowledgebaseSlug(documentName)))) {
+        maintenanceOwnership.delete(kbId);
+        maintenanceDocuments.delete(documentName);
+        throw acceptanceError('MAINTENANCE_IN_PROGRESS');
+      }
       await roomRegistry.finishLoading(documentName);
       const document = hocuspocus.documents.get(documentName);
       if (document && !document.__graphLoadFailed) {
         if (document.__journalCheckpoint.kb_id !== kbId) throw acceptanceError('KB_ID_MISMATCH');
         await acceptRevision({ documentName, document });
       }
-      ownership = await journal.acquire(getKnowledgebaseSlug(documentName), kbId);
+      const lease = await journal.acquire(getKnowledgebaseSlug(documentName), kbId, ownershipId);
       if (roomRegistry.rooms.has(documentName)) {
         const evicted = await roomRegistry.evict(documentName, { force: true, skipPersistence: true, reason: 'maintenance' });
         if (!evicted) throw acceptanceError('MAINTENANCE_FAILED');
       }
-      maintenanceOwnership.set(kbId, { documentName, ownership_id: ownership.ownership_id });
-      return ownership;
-    } catch (error) {
-      if (ownership) await journal.release(kbId, ownership.ownership_id);
-      maintenanceDocuments.delete(documentName);
-      throw error;
-    }
+      return lease;
+    })();
+    return await ownership.promise;
   }
 
   async function releaseMaintenance(documentName, kbId, ownershipId) {
@@ -382,6 +398,8 @@ export function createRuntime({
     if (ownership && (ownership.documentName !== documentName || ownership.ownership_id !== ownershipId)) {
       throw acceptanceError('MAINTENANCE_OWNERSHIP_MISMATCH');
     }
+    // Cancellation must wait for this request's capture/drain/eviction to stop.
+    if (ownership) await ownership.promise.catch(() => {});
     await journal.release(kbId, ownershipId, getKnowledgebaseSlug(documentName));
     maintenanceOwnership.delete(kbId);
     maintenanceDocuments.delete(documentName);
@@ -404,6 +422,7 @@ export function createRuntime({
     journalCoordinator: journal,
     acquireMaintenance,
     releaseMaintenance,
+    maintenanceOwnership,
     verifyToken,
     openRoom: async (documentName, auth) => {
       assertWritable(documentName);

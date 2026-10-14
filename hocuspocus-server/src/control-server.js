@@ -62,7 +62,7 @@ export function createControlRequestHandler({
   documents, isReady, serviceToken, backendClient, verifyToken,
   acceptDocumentChanges, journalCoordinator,
   flushDeadlineMs = 30_000, openRoom = null, evictRoom = null, roomRecords = null,
-  acquireMaintenance, releaseMaintenance,
+  acquireMaintenance, releaseMaintenance, maintenanceOwnership,
 }) {
   if (!documents || typeof documents.get !== 'function') throw new Error('documents map is required');
   if (typeof isReady !== 'function') throw new Error('isReady must be a function');
@@ -126,6 +126,21 @@ export function createControlRequestHandler({
       return;
     }
 
+    if (url.pathname === '/maintenance' && request.method === 'GET') {
+      if (!protectedControl(request, response, serviceToken)) return;
+      try {
+        const leases = await journalCoordinator.leases();
+        for (const [kbId, ownership] of maintenanceOwnership ?? []) {
+          const slug = getKnowledgebaseSlug(ownership.documentName);
+          if (!leases.some((lease) => lease.ownership_id === ownership.ownership_id && lease.kb_id === kbId && lease.slug === slug)) {
+            leases.push({ ownership_id: ownership.ownership_id, kb_id: kbId, slug });
+          }
+        }
+        writeJson(response, 200, { leases });
+      } catch (error) { operationFailure(response, error); }
+      return;
+    }
+
     const maintenanceMatch = url.pathname.match(/^\/maintenance\/([^/]+)\/(acquire|release)$/);
     if (maintenanceMatch && request.method === 'POST') {
       if (!protectedControl(request, response, serviceToken)) return;
@@ -135,13 +150,13 @@ export function createControlRequestHandler({
         getKnowledgebaseSlug(documentName);
         payload = await readJsonBody(request);
         if (typeof payload.kb_id !== 'string' || !payload.kb_id
-          || (maintenanceMatch[2] === 'release' && (typeof payload.ownership_id !== 'string' || !payload.ownership_id))) {
+          || typeof payload.ownership_id !== 'string' || !payload.ownership_id || payload.ownership_id.length > 128) {
           throw acceptanceError('INVALID_REQUEST');
         }
       } catch { writeJson(response, 400, { errorCode: 'INVALID_REQUEST' }); return; }
       try {
         if (maintenanceMatch[2] === 'acquire') {
-          writeJson(response, 200, await acquireMaintenance(documentName, payload.kb_id));
+          writeJson(response, 200, await acquireMaintenance(documentName, payload.kb_id, payload.ownership_id));
         } else {
           await releaseMaintenance(documentName, payload.kb_id, payload.ownership_id);
           writeJson(response, 200, { status: 'ok' });

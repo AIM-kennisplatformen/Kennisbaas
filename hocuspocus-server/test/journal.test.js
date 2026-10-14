@@ -143,7 +143,7 @@ test('maintenance drains acceptance before granting ownership and fences edits u
   const journal = open();
   const append = journal.accept('demand', checkpoint, coordinate);
   let ownershipGranted = false;
-  const leasePromise = journal.acquire('demand', 'kb-id').then((lease) => {
+  const leasePromise = journal.acquire('demand', 'kb-id', 'draining-owner').then((lease) => {
     ownershipGranted = true;
     order.push('ownership-granted');
     return lease;
@@ -160,7 +160,7 @@ test('maintenance drains acceptance before granting ownership and fences edits u
   assert.deepEqual(order, ['projection-started', 'projection-completed', 'ownership-granted']);
   assert.equal((await journal.status('kb-id', 'epoch-1')).applied_sequence, 1);
   await assert.rejects(journal.recover('demand'), /maintenance/i);
-  await journal.release('kb-id', lease.ownership_id);
+  await journal.release('kb-id', lease.ownership_id, 'demand');
   assert.equal((await journal.recover('demand')).accepted_sequence, 1);
 });
 
@@ -209,13 +209,13 @@ test('SIGKILL immediately after a receipt preserves the journal WAL and accepted
 test('maintenance ownership survives HP restart until the backend releases the exact lease', async (t) => {
   const { open } = await fixture(t);
   const first = open();
-  const lease = await first.acquire('demand', 'kb-id');
+  const lease = await first.acquire('demand', 'kb-id', 'restart-owner');
   await first.close();
   const restarted = open();
   await assert.rejects(restarted.accept('demand', checkpoint, coordinate), /maintenance/i);
   await assert.rejects(restarted.recover('demand'), /maintenance/i);
-  await assert.rejects(restarted.release('kb-id', 'wrong-lease'), /ownership/i);
-  await restarted.release('kb-id', lease.ownership_id);
+  await assert.rejects(restarted.release('kb-id', 'wrong-lease', 'demand'), /ownership/i);
+  await restarted.release('kb-id', lease.ownership_id, 'demand');
   assert.equal((await restarted.accept('demand', checkpoint, coordinate)).accepted_sequence, 1);
 });
 
@@ -301,4 +301,61 @@ test('version-one journals migrate without losing accepted values or immutable b
   assert.equal((await journal.recover('demand')).concepts[0].position_x, 42);
   assert.equal((await journal.accept('demand', checkpoint, { ...coordinate, batch_id: 'legacy' })).accepted_sequence, 1);
   assert.equal((await journal.status('kb-id', 'epoch-1')).retired_sequence, 0);
+});
+
+test('caller-owned acquisition can be retried after restart without unfencing the stream', async (t) => {
+  const { open } = await fixture(t);
+  const first = open();
+  assert.deepEqual(await first.acquire('demand', 'kb-id', 'recoverable-owner'), { ownership_id: 'recoverable-owner' });
+  await first.close();
+  const restarted = open();
+  assert.deepEqual(await restarted.leases(), [{ ownership_id: 'recoverable-owner', kb_id: 'kb-id', slug: 'demand' }]);
+  assert.deepEqual(await restarted.acquire('demand', 'kb-id', 'recoverable-owner'), { ownership_id: 'recoverable-owner' });
+  await assert.rejects(restarted.accept('demand', checkpoint, coordinate), /maintenance/i);
+  await restarted.release('kb-id', 'recoverable-owner', 'demand');
+  await restarted.release('kb-id', 'recoverable-owner', 'demand');
+  await assert.rejects(restarted.acquire('demand', 'kb-id', 'recoverable-owner'), /released|cancelled/i);
+  assert.equal((await restarted.accept('demand', checkpoint, coordinate)).accepted_sequence, 1);
+});
+
+test('cancelling a request before acquisition prevents a delayed request from leaving a lease', async (t) => {
+  const { open } = await fixture(t);
+  const first = open();
+  await first.release('kb-id', 'cancelled-owner', 'demand');
+  await first.close();
+  const restarted = open();
+  await assert.rejects(restarted.acquire('demand', 'kb-id', 'cancelled-owner'), /released|cancelled/i);
+  assert.deepEqual(await restarted.leases(), []);
+  assert.equal((await restarted.accept('demand', checkpoint, coordinate)).accepted_sequence, 1);
+});
+
+test('shutdown during acquisition preserves an inspectable lease instead of losing ownership', { timeout: 5_000 }, async (t) => {
+  const { open } = await fixture(t, { backendClient: { applyDelta: () => new Promise(() => {}) } });
+  const first = open();
+  await first.accept('demand', checkpoint, coordinate);
+  const acquisition = first.acquire('demand', 'kb-id', 'interrupted-owner');
+  const failure = assert.rejects(acquisition);
+  assert.deepEqual(await first.leases(), [{ ownership_id: 'interrupted-owner', kb_id: 'kb-id', slug: 'demand' }]);
+  const shutdown = first.close();
+  await assert.rejects(first.status('kb-id', 'epoch-1'));
+  await shutdown;
+  await failure;
+  const restarted = open();
+  assert.deepEqual(await restarted.leases(), [{ ownership_id: 'interrupted-owner', kb_id: 'kb-id', slug: 'demand' }]);
+  await assert.rejects(restarted.recover('demand'), /maintenance/i);
+  await restarted.release('kb-id', 'interrupted-owner', 'demand');
+  assert.equal((await restarted.recover('demand')).concepts[0].position_x, 42);
+});
+
+test('a delayed duplicate release cannot unfence a newer maintenance operation', async (t) => {
+  const { open } = await fixture(t);
+  const journal = open();
+  await journal.acquire('demand', 'kb-id', 'completed-owner');
+  await journal.release('kb-id', 'completed-owner', 'demand');
+  await journal.acquire('demand', 'kb-id', 'current-owner');
+  await journal.release('kb-id', 'completed-owner', 'demand');
+  assert.deepEqual(await journal.leases(), [{ ownership_id: 'current-owner', kb_id: 'kb-id', slug: 'demand' }]);
+  await assert.rejects(journal.accept('demand', checkpoint, coordinate), /maintenance/i);
+  await journal.release('kb-id', 'current-owner', 'demand');
+  assert.equal((await journal.accept('demand', checkpoint, coordinate)).accepted_sequence, 1);
 });

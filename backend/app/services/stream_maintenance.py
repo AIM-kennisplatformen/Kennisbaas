@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 import json
 import urllib.request
+from uuid import uuid4
 
 from app.config import get_settings
 
@@ -32,11 +33,19 @@ def _control(slug: str, action: str, payload: dict[str, str]) -> dict[str, objec
 @contextmanager
 def stream_maintenance(slug: str, kb_id: str) -> Iterator[None]:
     """Never hold a TypeDB transaction while waiting for projection to drain."""
-    result = _control(slug, "acquire", {"kb_id": kb_id})
-    ownership_id = result.get("ownership_id")
-    if not isinstance(ownership_id, str) or not ownership_id:
-        raise StreamMaintenanceError("Collaboration did not grant exclusive ownership")
+    ownership_id = str(uuid4())
+    payload = {"kb_id": kb_id, "ownership_id": ownership_id}
     try:
+        result = _control(slug, "acquire", payload)
+        if result.get("ownership_id") != ownership_id:
+            raise StreamMaintenanceError("Collaboration did not grant the requested ownership")
         yield
     finally:
-        _control(slug, "release", {"kb_id": kb_id, "ownership_id": ownership_id})
+        # Acquisition may have committed even when its response was lost.
+        try:
+            _control(slug, "release", payload)
+        except StreamMaintenanceError as exc:
+            raise StreamMaintenanceError(
+                f"Maintenance ownership remains uncertain for '{slug}': "
+                f"kb_id={kb_id}, ownership_id={ownership_id}. Reconcile through the service control API."
+            ) from exc

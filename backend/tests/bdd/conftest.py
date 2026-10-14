@@ -110,7 +110,7 @@ def real_backend_state(
     def maintenance_control(
         slug: str, action: str, payload: dict[str, str],
     ) -> dict[str, object]:
-        return {"ownership_id": f"{prefix}{slug}"} if action == "acquire" else {}
+        return {"ownership_id": payload["ownership_id"]} if action == "acquire" else {}
 
     monkeypatch.setattr(stream_maintenance, "_control", maintenance_control)
     monkeypatch.setattr(kbs, "_unload_room", lambda _slug: None)

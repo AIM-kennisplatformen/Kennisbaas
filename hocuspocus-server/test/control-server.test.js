@@ -107,13 +107,14 @@ test('maintenance transfers explicit immutable stream ownership and rejects malf
   let acquired;
   let released;
   const control = await mountControl(t, {
-    async acquireMaintenance(documentName, kbId) { acquired = { documentName, kbId }; return { ownership_id: 'owner' }; },
+    async acquireMaintenance(documentName, kbId, ownershipId) { acquired = { documentName, kbId, ownershipId }; return { ownership_id: ownershipId }; },
     async releaseMaintenance(documentName, kbId, ownershipId) { released = { documentName, kbId, ownershipId }; },
   });
   assert.equal((await control.request('/maintenance/kb-music/acquire', servicePost({}))).status, 400);
-  const response = await control.request('/maintenance/kb-music/acquire', servicePost({ kb_id: 'kb-id' }));
+  assert.equal((await control.request('/maintenance/kb-music/acquire', servicePost({ kb_id: 'kb-id' }))).status, 400);
+  const response = await control.request('/maintenance/kb-music/acquire', servicePost({ kb_id: 'kb-id', ownership_id: 'owner' }));
   assert.deepEqual(await response.json(), { ownership_id: 'owner' });
-  assert.deepEqual(acquired, { documentName: 'kb-music', kbId: 'kb-id' });
+  assert.deepEqual(acquired, { documentName: 'kb-music', kbId: 'kb-id', ownershipId: 'owner' });
   assert.equal((await control.request('/maintenance/kb-music/release', servicePost({ kb_id: 'kb-id', ownership_id: 'owner' }))).status, 200);
   assert.deepEqual(released, { documentName: 'kb-music', kbId: 'kb-id', ownershipId: 'owner' });
 });
@@ -128,4 +129,14 @@ test('service unload accepts dirty values before destroying an unregistered docu
   assert.equal(accepted, true);
   assert.equal(document.isDestroyed, true);
   assert.equal(documents.size, 0);
+});
+
+test('maintenance recovery inventory is restricted to service authentication', async (t) => {
+  const lease = { ownership_id: 'owner', kb_id: 'kb-id', slug: 'music' };
+  const control = await mountControl(t, { journalCoordinator: { async leases() { return [lease]; } } });
+  assert.equal((await control.request('/maintenance')).status, 401);
+  assert.equal((await control.request('/maintenance', { headers: { Authorization: 'Bearer kb-token' } })).status, 401);
+  const response = await control.request('/maintenance', { headers: { Authorization: 'Bearer service-token' } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { leases: [lease] });
 });

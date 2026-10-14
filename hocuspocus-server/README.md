@@ -103,6 +103,8 @@ maintenance require this shared service credential, not an account token.
 
 The coordinator projects streams independently through `POST /internal/knowledgebases/{slug}/delta`. The backend checks immutable KB ID, persistent epoch, sequence and stable batch ID, applies only affected records, and commits the graph/wiki mutations and applied checkpoint together. There are no collaboration graph-snapshot or wiki-bulk POST writers.
 
+Once journal shutdown begins, the coordinator rejects new worker requests, lets already-started durable appends settle, and then closes the worker. A maintenance acquisition interrupted by shutdown rejects instead of waiting for a reply from a terminated worker. Persisted ownership remains inspectable after restart until the caller explicitly releases it.
+
 Malformed delta identities and supplied arrow endpoints return HTTP 422. New
 arrows require both endpoints; existing-arrow deltas may omit unchanged
 endpoints. Client-side accepted/applied watermarks never regress within the same
@@ -110,7 +112,49 @@ knowledgebase and data epoch when an older acceptance receipt arrives later.
 
 The protected `/flush/kb-{slug}` control accepts the captured revision. To await application, send `wait_for_applied: true` or an exact `checkpoint` containing `kb_id`, `data_epoch`, and `accepted_sequence`. It does not wait for later edits or room inactivity. Client acceptance uses the authenticated WebSocket, not HTTP state vectors.
 
-Reset, deletion and schema replacement acquire service-authenticated `/maintenance/kb-{slug}/acquire` ownership. HP fences writes, accepts loaded changes, drains pending projection, and invalidates the room generation before granting ownership. The backend releases the exact lease through `/maintenance/kb-{slug}/release` when maintenance finishes. Failure to drain blocks maintenance rather than discarding accepted work.
+Reset, deletion and schema replacement acquire service-authenticated `/maintenance/kb-{slug}/acquire` ownership. Both acquire and release require `kb_id` and a caller-generated `ownership_id`; the backend generates the ID before making the request and cancels that exact operation even if the acquire response is lost. HP fences writes, accepts loaded changes, drains pending projection, and invalidates the room generation before granting ownership. The backend releases the exact lease through `/maintenance/kb-{slug}/release` when maintenance finishes. Failure to drain blocks maintenance rather than discarding accepted work.
+
+### Recovering interrupted maintenance
+
+Maintenance has no expiry. Durable leases survive server restart; a clock-based
+timeout must not reopen a stream while a backend mutation might still be running.
+Caller IDs support retrying an active acquisition. Released or cancelled IDs are
+retained as durable tombstones so a delayed acquisition cannot recreate a lease.
+Release retries never clear a different owner's lease.
+
+Service-authenticated `GET /maintenance` returns `{ "leases": [...] }` with
+`ownership_id`, immutable `kb_id`, and `slug` for durable leases and in-flight
+runtime reservations. Use it when the original caller crashed before recording
+the response. The endpoint is not available with a user or knowledgebase token.
+
+1. Inspect the inventory with the shared service credential:
+
+   ```bash
+   curl --fail-with-body \
+     -H "Authorization: Bearer ${HOCUSPOCUS_SERVICE_TOKEN}" \
+     "${HOCUSPOCUS_CONTROL_URL}/maintenance"
+   ```
+
+2. Identify the exact operation and verify its original backend process or job
+   has stopped. Check whether its graph mutation committed or needs recovery
+   before allowing new edits. Do not release an owner merely because it is old.
+3. Release only the reviewed tuple, substituting its slug and IDs:
+
+   ```bash
+   curl --fail-with-body \
+     -H "Authorization: Bearer ${HOCUSPOCUS_SERVICE_TOKEN}" \
+     -H "Content-Type: application/json" \
+     --data '{"kb_id":"<reviewed-kb-id>","ownership_id":"<reviewed-ownership-id>"}' \
+     "${HOCUSPOCUS_CONTROL_URL}/maintenance/kb-<reviewed-slug>/release"
+   ```
+
+4. Confirm the tuple is absent from the inventory, then reopen the knowledgebase.
+   Release waits for the original request's capture/drain/eviction to settle.
+   A failed response is not proof of release: inspect the inventory. If the owner
+   remains, fix the reported storage or projection problem and retry the same
+   release rather than deleting journal rows, changing the ID, or introducing a
+   lease timeout.
+
 
 
 ## Troubleshooting

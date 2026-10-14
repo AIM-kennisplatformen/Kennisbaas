@@ -23,6 +23,9 @@ db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5
   );
   CREATE TABLE IF NOT EXISTS maintenance (
     ownership_id TEXT PRIMARY KEY, kb_id TEXT NOT NULL UNIQUE, slug TEXT NOT NULL UNIQUE
+  );
+  CREATE TABLE IF NOT EXISTS released_maintenance (
+    ownership_id TEXT PRIMARY KEY, kb_id TEXT NOT NULL, slug TEXT NOT NULL
   );`);
 function rollbackAndThrow(error) {
   try {
@@ -194,15 +197,41 @@ function execute(op, args) {
     }
     case 'leases':
       return db.prepare('SELECT * FROM maintenance').all();
-    case 'acquire':
-      assertNotMaintained(args.slug, args.kb_id);
+    case 'acquire': {
+      const released = db.prepare('SELECT * FROM released_maintenance WHERE ownership_id=?').get(args.ownership_id);
+      if (released) throw Object.assign(new Error('Maintenance ownership was released or cancelled'), { code: 'OWNERSHIP_RELEASED' });
+      const lease = db.prepare('SELECT * FROM maintenance WHERE ownership_id=?').get(args.ownership_id);
+      if (lease) {
+        if (lease.kb_id !== args.kb_id || lease.slug !== args.slug) {
+          throw Object.assign(new Error('Invalid maintenance ownership'), { code: 'OWNERSHIP_CONFLICT' });
+        }
+        return { ownership_id: lease.ownership_id };
+      }
+      if (db.prepare('SELECT ownership_id FROM maintenance WHERE slug=? OR kb_id=?').get(args.slug, args.kb_id)) {
+        throw Object.assign(new Error('Knowledgebase maintenance owns this stream'), { code: 'OWNERSHIP_CONFLICT' });
+      }
       db.prepare('INSERT INTO maintenance VALUES (?,?,?)').run(args.ownership_id, args.kb_id, args.slug);
       return { ownership_id: args.ownership_id };
+    }
     case 'release': {
-      const lease = db.prepare('SELECT * FROM maintenance WHERE ownership_id=? AND kb_id=?').get(args.ownership_id, args.kb_id);
-      if (!lease || (args.slug && lease.slug !== args.slug)) throw new Error('Invalid maintenance ownership');
-      db.prepare('DELETE FROM maintenance WHERE ownership_id=?').run(args.ownership_id);
-      return null;
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const released = db.prepare('SELECT * FROM released_maintenance WHERE ownership_id=?').get(args.ownership_id);
+        if (released) {
+          if (released.kb_id !== args.kb_id || released.slug !== args.slug) throw new Error('Invalid maintenance ownership');
+          db.exec('COMMIT');
+          return null;
+        }
+        const lease = db.prepare('SELECT * FROM maintenance WHERE ownership_id=? OR kb_id=? OR slug=?')
+          .get(args.ownership_id, args.kb_id, args.slug);
+        if (lease && (lease.ownership_id !== args.ownership_id || lease.kb_id !== args.kb_id || lease.slug !== args.slug)) {
+          throw new Error('Invalid maintenance ownership');
+        }
+        db.prepare('INSERT OR IGNORE INTO released_maintenance VALUES (?,?,?)').run(args.ownership_id, args.kb_id, args.slug);
+        db.prepare('DELETE FROM maintenance WHERE ownership_id=?').run(args.ownership_id);
+        db.exec('COMMIT');
+        return null;
+      } catch (error) { rollbackAndThrow(error); }
     }
     case 'close': db.close(); return null;
     default: throw new Error(`Unknown journal operation: ${op}`);

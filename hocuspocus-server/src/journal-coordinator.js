@@ -71,6 +71,7 @@ export function createJournalCoordinator({
   function call(op, args = {}) {
     if (fatalError) return Promise.reject(fatalError);
     if (closed) return Promise.reject(new Error('Journal is closed'));
+    if (closing && op !== 'close') return Promise.reject(new Error('Journal is closing'));
     const id = ++nextId;
     return new Promise((resolveRequest, reject) => {
       pending.set(id, { resolve: resolveRequest, reject });
@@ -198,25 +199,39 @@ export function createJournalCoordinator({
     },
     status,
     waitForApplied,
-    async acquire(slug, kbId) {
-      assertWritable(slug, kbId);
-      const ownershipId = randomUUID();
-      maintenance.set(ownershipId, { slug, kbId });
+    async leases() {
+      await startup;
+      return await call('leases');
+    },
+    async acquire(slug, kbId, ownershipId) {
+      if (typeof ownershipId !== 'string' || !ownershipId) throw new Error('Maintenance ownership ID is required');
+      if (closing) throw new Error('Journal is closing');
+      const previous = maintenance.get(ownershipId);
+      if ((previous && (previous.slug !== slug || previous.kbId !== kbId))
+        || [...maintenance.entries()].some(([id, lease]) => id !== ownershipId && (lease.slug === slug || lease.kbId === kbId))) {
+        throw new Error('Knowledgebase maintenance owns this stream');
+      }
+      const reservation = previous ?? { slug, kbId };
+      maintenance.set(ownershipId, reservation);
       try {
+        await startup;
         await call('acquire', { slug, kb_id: kbId, ownership_id: ownershipId });
         await Promise.all([...(accepting.get(kbId) ?? [])]);
-        await startup;
         const streams = await call('pending');
         await Promise.all(streams.filter((stream) => stream.kb_id === kbId)
           .map((stream) => waitForApplied(kbId, stream.data_epoch, stream.accepted_sequence)));
-        return { ownership_id: ownershipId };
+        // A cancellation received while draining must not grant ownership.
+        return await call('acquire', { slug, kb_id: kbId, ownership_id: ownershipId });
       } catch (error) {
-        await call('release', { kb_id: kbId, ownership_id: ownershipId }).catch(() => {});
-        maintenance.delete(ownershipId);
+        if (['OWNERSHIP_CONFLICT', 'OWNERSHIP_RELEASED'].includes(error.code) && maintenance.get(ownershipId) === reservation) {
+          maintenance.delete(ownershipId);
+        }
+        // Ambiguous failures remain fenced until the caller releases its known ID.
         throw error;
       }
     },
-    async release(kbId, ownershipId, slug = null) {
+    async release(kbId, ownershipId, slug) {
+      if (!slug || !kbId || !ownershipId) throw new Error('Exact maintenance ownership is required');
       await startup;
       await call('release', { kb_id: kbId, ownership_id: ownershipId, slug });
       maintenance.delete(ownershipId);

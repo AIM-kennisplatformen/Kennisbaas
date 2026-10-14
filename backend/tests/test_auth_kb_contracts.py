@@ -435,6 +435,9 @@ async def test_guarded_test_endpoints_reject_non_admin_accounts(
 
 
 class _ControlResponse:
+    def __init__(self, payload: bytes) -> None:
+        self.payload = payload
+
     def __enter__(self) -> _ControlResponse:
         return self
 
@@ -442,7 +445,7 @@ class _ControlResponse:
         return None
 
     def read(self) -> bytes:
-        return b'{"ownership_id":"test-exclusive-owner"}'
+        return self.payload
 
 
 @pytest.mark.asyncio
@@ -458,7 +461,7 @@ async def test_guarded_test_reset_succeeds_for_admin_when_enabled(
     for name in (registry_name, removed_name, retained_name):
         backend_state.typedb.ensure_named_database(name)
         backend_state.typedb.graph_payloads[name] = {"concepts": [{"concept_uuid": name}], "arrows": []}
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *_args, **_kwargs: _ControlResponse())
+    monkeypatch.setattr(urllib.request, "urlopen", lambda request, *_args, **_kwargs: _ControlResponse(request.data or b'{}'))
 
     response = await client.post(
         "/auth/test-reset",
