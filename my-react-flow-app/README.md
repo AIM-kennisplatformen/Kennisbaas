@@ -164,6 +164,12 @@ Click the layout buttons in the top toolbar to apply different algorithms:
 - **Drag** nodes to manually adjust positions
 - **Click background** to deselect
 
+Drag completion commits all moved nodes in one guarded document transaction.
+If the mutation is rejected, every affected node returns to its current
+authoritative position without losing selection or measured dimensions.
+Entities deleted during the drag are removed rather than recreated, and a
+replacement document is never updated with the outgoing drag's positions.
+
 ### Visual Feedback
 
 **Node States:**

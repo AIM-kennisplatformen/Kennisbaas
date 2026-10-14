@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyNodeChanges } from '@xyflow/react';
 import { getStyleFromSchema, getSubtitleAttributesFromSchema } from '../../src/store/schemaAtom';
 import { applyNodeDistances, createGraphProjection, getEdgeHandles } from '../../src/utils/graphProjection';
-import { applyFlowNodeChanges, applyNodeSelection } from '../../src/utils/flowNodeChanges';
+import { applyFlowNodeChanges, applyNodeSelection, restoreNodePositions } from '../../src/utils/flowNodeChanges';
 
 const schema = {
   concept_types: [{
@@ -49,6 +49,27 @@ function localDrag(nodes, id, position) {
 }
 
 describe('canvas-scoped graph projection', () => {
+  it('rolls back only rejected movement to current authority without losing measurements or selection', () => {
+    const cache = createGraphProjection();
+    const a = entity('a', 0, 0), b = entity('b', 300, 0), c = entity('c', 600, 0);
+    const initial = sources(cache, [a, b, c], []);
+    const first = render(cache, initial);
+    const dragged = localDrag(localDrag(first.nodes, 'a', { x: 100, y: 100 }), 'b', { x: 400, y: 100 });
+    const unrelatedDrag = localDrag(dragged, 'c', { x: 700, y: 100 });
+    const authority = new Map([['a', { ...a, position_x: 90, position_y: 90 }], ['b', b], ['c', c]]);
+    const restored = restoreNodePositions(unrelatedDrag, new Set(['a', 'b']), authority);
+    expect(restored[0]).toMatchObject({ position: { x: 90, y: 90 }, dragging: false, selected: true, measured: { width: 200, height: 95 } });
+    expect(restored[0].data).toBe(unrelatedDrag[0].data);
+    expect(restored[1].position).toEqual({ x: 300, y: 0 });
+    expect(restored[1].dragging).toBe(false);
+    expect(restored[2]).toBe(unrelatedDrag[2]);
+    const metadataEdit = sources(cache, [authority.get('a'), { ...b, label: 'Remote metadata' }, c], []);
+    const next = render(cache, metadataEdit, restored);
+    expect(next.nodes[1].position).toEqual({ x: 300, y: 0 });
+    expect(next.nodes[1].data.label).toBe('Remote metadata');
+    expect(next.nodes[2]).toBe(unrelatedDrag[2]);
+  });
+
   it('preserves untouched local drag, selection, measurement and distance references on a remote field edit', () => {
     const cache = createGraphProjection();
     const a = entity('a', 0, 0);

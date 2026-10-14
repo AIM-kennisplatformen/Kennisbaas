@@ -31,3 +31,29 @@ export function applyNodeSelection(nodes, selectedId = null) {
   }
   return next;
 }
+
+// Rejected writes must restore the current document, not the drag-start snapshot.
+export function restoreNodePositions(nodes, rejectedIds, entitiesMap) {
+  let changed = false;
+  const restored = [];
+  for (const node of nodes) {
+    if (!rejectedIds.has(String(node.id))) {
+      restored.push(node);
+      continue;
+    }
+    const entity = entitiesMap.get(String(node.id));
+    if (!entity) {
+      changed = true;
+      continue;
+    }
+    const x = Number.isFinite(entity.position_x) ? entity.position_x : 0;
+    const y = Number.isFinite(entity.position_y) ? entity.position_y : 0;
+    if (!node.dragging && node.position.x === x && node.position.y === y) {
+      restored.push(node);
+      continue;
+    }
+    changed = true;
+    restored.push({ ...node, position: { x, y }, dragging: false });
+  }
+  return changed ? restored : nodes;
+}

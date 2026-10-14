@@ -36,7 +36,7 @@ import { buildKnowledgebasePageTitle } from './utils/pageTitle';
 import { PublicGraphView } from './public/PublicGraphView';
 import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
 import { applyNodeDistances, createGraphProjection, getVisibleGraphEntities } from './utils/graphProjection';
-import { applyFlowNodeChanges, applyNodeSelection } from './utils/flowNodeChanges';
+import { applyFlowNodeChanges, applyNodeSelection, restoreNodePositions } from './utils/flowNodeChanges';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
 import { activeKnowledgebaseContextAtom, getDefaultArrowTypeFromSchema, getSchemaContextIdentity, schemaReadinessAtom } from './store/schemaAtom';
 import { knowledgebaseTransitionAtom } from './store/knowledgebaseTransitionAtom';
@@ -1445,11 +1445,13 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       : [draggedLive ?? node];
     const nodesToPersist = movedNodes.length > 0 ? movedNodes : [draggedLive ?? node];
 
-    nodesToPersist.forEach((n) => {
-      if (n?.position) {
-        updateEntityPosition(n.id, n.position);
-      }
-    });
+    const positions = nodesToPersist.filter((n) => n?.position)
+      .map(({ id, position }) => ({ id, position }));
+    if (syncAllPositions(positions) === false) {
+      const rejectedIds = new Set(positions.map(({ id }) => String(id)));
+      setNodes((current) => layoutContextRef.current.ydoc === ydoc
+        ? restoreNodePositions(current, rejectedIds, entitiesMap) : current);
+    }
 
     // Expose for E2E verification (the node actually under the cursor).
     if (typeof window !== 'undefined') {
@@ -1460,7 +1462,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         at: Date.now(),
       };
     }
-  }, [getNodes, updateEntityPosition]);
+  }, [entitiesMap, getNodes, setNodes, syncAllPositions, ydoc]);
 
   // Track measured extrema incrementally. Pointer movement does not rescan
   // every footprint, and selection count is independent of geometry changes.
