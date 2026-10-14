@@ -42,7 +42,7 @@ function getState(scenarioKey: object): KnowledgebaseSwitchingState {
 }
 const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
 
-const BACKEND_URL = 'http://localhost:8000';
+const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 
 async function ensureDevWorkspaceSeeded(request: APIRequestContext): Promise<void> {
   const response = await request.get(`${BACKEND_URL}/auth/dev-users?reconcile=true`);

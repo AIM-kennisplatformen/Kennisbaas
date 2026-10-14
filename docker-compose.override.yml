@@ -15,9 +15,13 @@
 # NOTE: `environment` is map-style here and in the base file, so Compose merges
 # key-by-key — we only set the keys we change; other base keys are inherited.
 #
-# The frontend is also BIND-MOUNTED here (dev/E2E only) so source edits are live
-# via Vite HMR without rebuilding the image. The base (demo/Dokploy) file has no
-# frontend volumes, so deployments run the self-contained baked image instead.
+# Every localhost URL below is derived from the same host-port expression the
+# base file publishes (`${X_HOST_PORT:-${PORT_PREFIX:-}NNNN}`), so a second
+# instance with PORT_PREFIX=2 in its `.env` talks only to its own services.
+#
+# The frontend's source is also BIND-MOUNTED here (dev/E2E only) so edits are
+# live via Vite HMR without rebuilding the image. The base (demo/Dokploy) file
+# has no frontend volumes, so deployments run the self-contained baked image.
 
 services:
   # MailPit: local SMTP sink + web UI for inspecting outbound mail in dev/E2E.
@@ -27,8 +31,8 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "${MAILPIT_SMTP_HOST_PORT:-${PORT_PREFIX:-}1025}:1025"
+      - "${MAILPIT_HOST_PORT:-${PORT_PREFIX:-}8025}:8025"
     environment:
       MP_SMTP_AUTH_ALLOW_INSECURE: "true"
     restart: "no"
@@ -68,7 +72,7 @@ services:
       WATCHFILES_FORCE_POLLING: "true"
       E2E_STACK_FINGERPRINT: ${E2E_STACK_FINGERPRINT:-development}
       E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}
-      ALLOWED_ORIGINS: http://localhost:5173
+      ALLOWED_ORIGINS: http://localhost:${FRONTEND_HOST_PORT:-${PORT_PREFIX:-}5173}
       JWT_SECRET: local-dev-jwt-secret
       HOCUSPOCUS_SERVICE_TOKEN: local-dev-hocuspocus-service-token
       ALLOW_TEST_RESET: "true"
@@ -90,7 +94,7 @@ services:
       SMTP_PORT: "1025"
       SMTP_USE_TLS: "false"
       EMAIL_FROM: "Kennisbaas <no-reply@kennisbaas.local>"
-      FRONTEND_BASE_URL: http://localhost:5173
+      FRONTEND_BASE_URL: http://localhost:${FRONTEND_HOST_PORT:-${PORT_PREFIX:-}5173}
     restart: "no"
     depends_on:
       mailpit:
@@ -107,9 +111,9 @@ services:
   frontend:
     environment:
       VITE_APP_MODE: development
-      VITE_HOCUSPOCUS_URL: ws://localhost:1234
-      VITE_HOCUSPOCUS_STATUS_URL: http://localhost:1235
-      VITE_BACKEND_URL: http://localhost:8000
+      VITE_HOCUSPOCUS_URL: ws://localhost:${HOCUSPOCUS_HOST_PORT:-${PORT_PREFIX:-}1234}
+      VITE_HOCUSPOCUS_STATUS_URL: http://localhost:${HOCUSPOCUS_STATUS_HOST_PORT:-${PORT_PREFIX:-}1235}
+      VITE_BACKEND_URL: http://localhost:${BACKEND_HOST_PORT:-${PORT_PREFIX:-}8000}
       VITE_OFFLINE_EDIT_GRACE_MS: ${VITE_OFFLINE_EDIT_GRACE_MS:-120000}
       E2E_STACK_FINGERPRINT: ${E2E_STACK_FINGERPRINT:-development}
       E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}

@@ -33,6 +33,23 @@ points at the hosted `*.kennisbaas.demopreview.nl` services, and Dokploy reads
 > **key-by-key**. The override only sets the three URL keys; `CHOKIDAR_USEPOLLING`
 > and other base keys are inherited automatically.
 
+## Several instances on one machine
+
+Every host port is `${X_HOST_PORT:-${PORT_PREFIX:-}NNNN}`. Compose already
+isolates containers, networks and volumes per project (default project name =
+directory name), so only the host ports need an offset:
+
+```bash
+echo "PORT_PREFIX=2" > .env      # gitignored; valid prefixes 1–5
+docker compose up --build -d     # → http://localhost:25173, API :28000, mail UI :28025
+docker compose ls                # every running instance
+```
+
+Unset `PORT_PREFIX` keeps the default ports (5173, 8000, 1234, 1235, 1729,
+1728, 8025, 1025). `scripts/run-test-stack.mjs` reads the resolved ports from
+`docker compose config`, so `npm run test:e2e` targets the worktree's own
+instance. Container-side ports stay fixed on purpose.
+
 ## Full stack & E2E tests
 
 The E2E suite (`cd my-react-flow-app && npm run test:e2e`) uses Docker Compose as

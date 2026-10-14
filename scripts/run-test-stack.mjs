@@ -18,13 +18,6 @@ const LOCK_DIRECTORY = path.join(REPOSITORY_ROOT, '.test-stack.lock');
 const LOCK_OWNER_FILE = path.join(LOCK_DIRECTORY, 'owner.json');
 const SERVICES = ['mailpit', 'typedb', 'backend', 'hocuspocus', 'frontend'];
 const FINGERPRINT_SERVICES = ['backend', 'hocuspocus', 'frontend'];
-const HEALTH_URLS = [
-  ['Backend', 'http://localhost:8000/health'],
-  ['TypeDB through backend', 'http://localhost:8000/health/typedb'],
-  ['Hocuspocus', 'http://localhost:1235/health'],
-  ['Frontend', 'http://localhost:5173/'],
-  ['MailPit', 'http://localhost:8025/livez'],
-];
 const LOCAL_SERVICE_TOKEN = 'dev-hocuspocus-service-token';
 
 function commandError(command, args, code, stderr) {
@@ -62,6 +55,50 @@ async function run(command, args, options = {}) {
 
 async function compose(args, options = {}) {
   return await run('docker', ['compose', ...args], options);
+}
+
+/**
+ * Host URLs of this worktree's stack, read from the resolved Compose config so
+ * `.env`, PORT_PREFIX and explicit *_HOST_PORT overrides are honoured exactly
+ * as `docker compose up` applies them. Lets several stacks run side by side.
+ */
+async function resolveHostEndpoints() {
+  const config = JSON.parse((await compose(['config', '--format', 'json'], { capture: true })).stdout);
+  const hostPort = (service, target) => {
+    const published = config.services?.[service]?.ports?.find((port) => Number(port.target) === target)?.published;
+    if (!published) throw new Error(`Compose config publishes no host port for ${service}:${target}.`);
+    return published;
+  };
+  const backend = `http://localhost:${hostPort('backend', 8000)}`;
+  const hocuspocusControl = `http://localhost:${hostPort('hocuspocus', 1235)}`;
+  const frontend = `http://localhost:${hostPort('frontend', 5173)}`;
+  const mailpit = `http://localhost:${hostPort('mailpit', 8025)}`;
+  return {
+    healthUrls: [
+      ['Backend', `${backend}/health`],
+      ['TypeDB through backend', `${backend}/health/typedb`],
+      ['Hocuspocus', `${hocuspocusControl}/health`],
+      ['Frontend', `${frontend}/`],
+      ['MailPit', `${mailpit}/livez`],
+    ],
+    // Names already read by the Playwright steps and config.
+    e2eEnvironment: {
+      BACKEND_URL: backend,
+      HOCUSPOCUS_CONTROL_URL: hocuspocusControl,
+      HOCUSPOCUS_HEALTH_URL: hocuspocusControl,
+      FRONTEND_URL: frontend,
+      MAILPIT_URL: mailpit,
+    },
+    // HOCUSPOCUS_CONTROL_URL is deliberately absent: it is also a backend
+    // Settings field, and pytest runs parts of the backend in-process.
+    apiEnvironment: {
+      BACKEND_URL: backend,
+      HOCUSPOCUS_HEALTH_URL: hocuspocusControl,
+      MAILPIT_URL: mailpit,
+      TYPEDB_HOST: '127.0.0.1',
+      TYPEDB_PORT: hostPort('typedb', 1729),
+    },
+  };
 }
 
 async function collectFiles(directory) {
@@ -238,12 +275,12 @@ async function verifyComposeState(fingerprint) {
   }
 }
 
-async function waitForHealth(timeoutMs = 180_000) {
+async function waitForHealth(healthUrls, timeoutMs = 180_000) {
   const deadline = Date.now() + timeoutMs;
   let lastError;
   while (Date.now() < deadline) {
     try {
-      for (const [name, url] of HEALTH_URLS) {
+      for (const [name, url] of healthUrls) {
         const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
         if (!response.ok) throw new Error(`${name} returned HTTP ${response.status}`);
       }
@@ -311,13 +348,14 @@ function parseArguments(argv) {
   return { mode, smoke, commandArguments };
 }
 
-async function runTests(mode, commandArguments, smoke) {
+async function runTests(mode, commandArguments, smoke, endpoints) {
   if (mode === 'e2e') {
+    const e2eEnvironment = { ...process.env, ...endpoints.e2eEnvironment };
     await run('npx', ['bddgen'], { cwd: FRONTEND_ROOT });
     if (commandArguments.length > 0) {
       return await run('npx', ['playwright', 'test', ...commandArguments], {
         cwd: FRONTEND_ROOT,
-        env: { ...process.env, E2E_REPORT_LANE: 'focused' },
+        env: { ...e2eEnvironment, E2E_REPORT_LANE: 'focused' },
         check: false,
       });
     }
@@ -332,7 +370,7 @@ async function runTests(mode, commandArguments, smoke) {
     for (const [lane, args] of lanes) {
       const result = await run('npx', ['playwright', 'test', ...args], {
         cwd: FRONTEND_ROOT,
-        env: { ...process.env, E2E_REPORT_LANE: lane },
+        env: { ...e2eEnvironment, E2E_REPORT_LANE: lane },
         check: false,
       });
       if (result.code !== 0 && exitCode === 0) exitCode = result.code;
@@ -344,8 +382,7 @@ async function runTests(mode, commandArguments, smoke) {
     cwd: path.join(REPOSITORY_ROOT, 'backend'),
     env: {
       ...process.env,
-      TYPEDB_HOST: '127.0.0.1',
-      TYPEDB_PORT: '1729',
+      ...endpoints.apiEnvironment,
     },
     check: false,
   });
@@ -375,6 +412,7 @@ export async function main(argv = process.argv.slice(2)) {
     throw new Error('CI requires an explicit HOCUSPOCUS_SERVICE_TOKEN.');
   }
   const fingerprint = await stackFingerprint();
+  const endpoints = await resolveHostEndpoints();
   const environment = {
     ...process.env,
     E2E_DOCKER_RUN_ID: owner.runId,
@@ -392,16 +430,16 @@ export async function main(argv = process.argv.slice(2)) {
   await acquireLock(owner);
   try {
     if (process.env.E2E_REUSE_EXISTING_SERVER === 'true') {
-      await waitForHealth();
+      await waitForHealth(endpoints.healthUrls);
       await verifyComposeState(fingerprint);
     } else {
       ownsStack = true;
       await startOwnedStack();
-      await waitForHealth();
+      await waitForHealth(endpoints.healthUrls);
       await verifyComposeState(fingerprint);
     }
     testStartedAt = Date.now();
-    testResult = await runTests(mode, commandArguments, smoke);
+    testResult = await runTests(mode, commandArguments, smoke, endpoints);
     testEndedAt = Date.now();
     await writeTimingReport(mode, owner, lifecycleStartedAt, testStartedAt, testEndedAt);
   } catch (error) {

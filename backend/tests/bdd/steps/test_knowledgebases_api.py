@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import httpx
@@ -10,6 +11,10 @@ from app.models.schemas import require_graph_schema
 
 
 scenarios("../features/knowledgebases-api.feature")
+
+# Set by scripts/run-test-stack.mjs from the Compose config (PORT_PREFIX aware).
+# Not HOCUSPOCUS_CONTROL_URL: that name is a backend Settings field.
+HOCUSPOCUS_HEALTH_URL = os.environ.get("HOCUSPOCUS_HEALTH_URL", "http://127.0.0.1:1235")
 
 
 def _login(client: TestClient, email: str, password: str) -> str:
@@ -72,7 +77,7 @@ def knowledgebase_contract(
             knowledgebases.eligible[("member", record.kb_id)] = set()
             assert knowledgebases.eligible_teams_for_user_in_kb("member", record.kb_id) == []
     elif contract == "unload-auth":
-        response = httpx.post("http://127.0.0.1:1235/unload/kb-missing", timeout=5)
+        response = httpx.post(f"{HOCUSPOCUS_HEALTH_URL}/unload/kb-missing", timeout=5)
         assert response.status_code == 401
     elif contract == "accessible-set":
         allowed = knowledgebases.get_kb_by_slug("music")

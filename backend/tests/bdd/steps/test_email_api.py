@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import time
 
@@ -8,8 +9,9 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 
 scenarios("../features/email.feature")
-BACKEND_URL = "http://127.0.0.1:8000"
-MAILPIT_URL = "http://127.0.0.1:8025"
+# Set by scripts/run-test-stack.mjs from the Compose config (PORT_PREFIX aware).
+BACKEND_URL = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000")
+MAILPIT_URL = os.environ.get("MAILPIT_URL", "http://127.0.0.1:8025")
 
 
 def _login(email: str, password: str) -> httpx.Response:
