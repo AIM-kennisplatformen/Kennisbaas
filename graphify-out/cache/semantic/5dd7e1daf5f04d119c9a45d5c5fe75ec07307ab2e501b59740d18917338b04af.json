@@ -1,1 +1,0 @@
-{"nodes": [], "edges": [], "hyperedges": [{"id": "seed_data_consumers", "label": "Centralized seed-data module and its consumers", "nodes": ["support_seed_data", "steps_phase3_steps", "steps_phase2_steps", "support_api_helpers"], "relation": "participate_in", "confidence": "EXTRACTED", "confidence_score": 0.9, "source_file": "my-react-flow-app/e2e/support/seed-data.ts"}]}
