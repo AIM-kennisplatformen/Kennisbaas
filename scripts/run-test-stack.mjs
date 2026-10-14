@@ -19,9 +19,10 @@ const LOCK_OWNER_FILE = path.join(LOCK_DIRECTORY, 'owner.json');
 const SERVICES = ['mailpit', 'typedb', 'backend', 'hocuspocus', 'frontend'];
 const FINGERPRINT_SERVICES = ['backend', 'hocuspocus', 'frontend'];
 const LOCAL_SERVICE_TOKEN = 'dev-hocuspocus-service-token';
-// Compose files per frontend mode. Production (a `vite build` served by
-// `vite preview`) is the default; `--dev-server` keeps the Vite dev server of a
-// bare `docker compose up` for readable stacks and React's development warnings.
+// Compose files per frontend mode. Production (the Dockerfile's Nginx
+// `production` target) is the default; `--dev-server` keeps the Vite dev server
+// of a bare `docker compose up` for readable stacks and React's development
+// warnings.
 const COMPOSE_FILES = {
   production: ['docker-compose.yml', 'docker-compose.override.yml', 'docker-compose.e2e-production.yml'],
   'dev-server': ['docker-compose.yml', 'docker-compose.override.yml'],

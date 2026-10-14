@@ -48,10 +48,11 @@ Do not edit `e2e/.features-gen`.
 
 ### Frontend mode: production by default, dev server on request
 
-By default the stack serves a **production build** of the frontend (`vite build`
-served by `vite preview`, via `docker-compose.e2e-production.yml`). That is what
-ships, and it halves the per-test page start-up compared with the Vite dev
-server on a small machine.
+By default the stack serves the **production frontend image**: the Dockerfile's
+`production` target, a `vite build` served by Nginx, via
+`docker-compose.e2e-production.yml`. That is what ships, and it halves the
+per-test page start-up compared with the Vite dev server on a small machine.
+Source changes need an image rebuild, which the runner does on every owned run.
 
 When a test fails, rerun it against the **Vite dev server** with
 `test:e2e:dev-server` (or pass `--dev-server` to the runner). The dev server
