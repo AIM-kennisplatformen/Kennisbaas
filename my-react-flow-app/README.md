@@ -89,6 +89,32 @@ Chooser scenarios must provision every intended knowledgebase option before
 signing in. A single accessible option auto-enters and saves the knowledgebase
 session; opening `/` afterward restores that workspace instead of the chooser.
 
+Component tests load the production stylesheet in `tests/component/setup.js`.
+That file alone owns mock-worker startup, per-test handler reset, and shutdown.
+Tests import `mswWorker` from `tests/component/msw-worker.js`, not from the setup
+file, and declare their own API response fixtures.
+
+Manual React updates import `act` from `tests/component/react-act.js`. It enables
+the act environment only around the awaited update and restores the previous
+setting afterward. The browser renderer owns that setting during rendering and
+cleanup, so a one-time global assignment is not sufficient.
+Visual hover/focus checks wait for CSS transitions to finish before inspecting
+the settled styles.
+
+The graph fixture anchors its absolute detail panel inside the panel's grid
+column. The panel must not cover canvas controls during cross-surface scenarios.
+For keyboard actions, wait for the target node to be visible and verify actual
+DOM focus before sending the key. A changed central-node ID alone is not enough:
+card remeasurement can temporarily hide the node and move focus to the document
+body. While a confirmation is open, send subsequent keys within the modal's
+focus scope instead of trying to focus a background node.
+
+An unmocked API request rejects the request and fails its owning test even if
+the component handles the resulting HTTP error. Failure diagnostics omit request
+bodies, credentials, paths and query values. Common static assets retain the
+mock library's normal bypass behavior. Executable BDD steps each run test hooks;
+install handlers needed across multiple steps in a feature-local `beforeEach`.
+
 ### Collaboration dependency patch
 
 `npm ci` runs [the Awareness lifetime patch](patches/y-protocols-awareness.mjs).

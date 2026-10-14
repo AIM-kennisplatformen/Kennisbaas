@@ -393,7 +393,8 @@ export function GraphWorkspace({
             currentTypeName="unidentified_flying_concept"
             onSelect={selectWikiEntityType}
           />
-          <div data-testid="component-detail-panel" data-node-id={selectedId ?? undefined}>
+          {/* Keep the absolute detail panel inside its own grid column. */}
+          <div style={{ position: 'relative' }} data-testid="component-detail-panel" data-node-id={selectedId ?? undefined}>
             {selectedId && realDetailPanel ? (
               <DetailPanel
                 nodeId={selectedId}

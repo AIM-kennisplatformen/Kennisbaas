@@ -4,7 +4,7 @@ import { expect } from 'vitest';
 import { render } from 'vitest-browser-react';
 
 import { installComponentSession, ManagementShell } from '../renderers/render-management-shell';
-import { mswWorker } from '../setup';
+import { mswWorker } from '../msw-worker';
 
 const feature = await loadFeature('./team-management-safety.feature');
 

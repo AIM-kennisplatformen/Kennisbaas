@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 
-import { mswWorker } from './setup';
+import { mswWorker } from './msw-worker';
 import { LoginPage } from '@/pages/LoginPage';
 import { IdentityPanel } from '@/components/IdentityPanel';
 import { FloatingButtonBar } from '@/components/FloatingButtonBar';
@@ -25,7 +25,10 @@ test('management drawer exposes exact admin tabs and changes panels through visi
     http.get('*/auth/me', () => HttpResponse.json({
       user_id: 'user-admin', email: 'admin@example.com', name: 'Admin', is_admin: true,
     })),
-    http.get('*/registry/teams', () => HttpResponse.json({ teams: [] })),
+    http.get('*/registry/teams', () => HttpResponse.json([])),
+    http.get('*/admin/users', () => HttpResponse.json([
+      { user_id: 'user-admin', email: 'admin@example.com', name: 'Admin', is_admin: true },
+    ])),
   );
   const screen = await render(<ManagementShell initialPanel="account" />);
   await expect.element(screen.getByRole('tab', { name: 'Account', exact: true })).toHaveAttribute('aria-selected', 'true');
@@ -46,10 +49,16 @@ test('password mismatch performs no reset or invite submission', async () => {
 
 test('a rejected auth profile clears storage and emits one expiry notification', async () => {
   installComponentSession({ isAdmin: false });
-  mswWorker.use(http.get('*/auth/me', () => HttpResponse.json(
-    { detail: 'Expired session' },
-    { status: 401 },
-  )));
+  mswWorker.use(
+    http.get('*/auth/me', () => HttpResponse.json(
+      { detail: 'Expired session' },
+      { status: 401 },
+    )),
+    http.get('*/registry/teams', () => HttpResponse.json(
+      { detail: 'Expired session' },
+      { status: 401 },
+    )),
+  );
   const expired = vi.fn();
   window.addEventListener('kg:user-session-expired', expired);
   await render(<ManagementShell initialPanel="account" />);

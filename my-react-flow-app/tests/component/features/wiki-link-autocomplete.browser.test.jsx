@@ -5,7 +5,7 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
-import { mswWorker } from '../setup';
+import { mswWorker } from '../msw-worker';
 import { IS_MAC } from '@/utils/platform';
 
 const feature = await loadFeature('./wiki-link-autocomplete.feature');

@@ -1,7 +1,7 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { expect } from 'vitest';
+import { beforeEach, expect } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { SessionExpiredDialog } from '@/components/session/SessionExpiredDialog';
@@ -9,11 +9,15 @@ import { LoginPage } from '@/pages/LoginPage';
 import { clearStoredUserToken } from '@/utils/authSession';
 import { notifyUserSessionChanged, SESSION_EXPIRED_EVENT } from '@/hooks/useUserSession';
 import { installComponentSession } from '../renderers/render-management-shell';
-import { mswWorker } from '../setup';
+import { mswWorker } from '../msw-worker';
 
 const feature = await loadFeature('./session-recovery.feature');
 let screen;
 let loginToken;
+
+beforeEach(() => {
+  mswWorker.use(http.get('*/auth/dev-users', () => HttpResponse.json([])));
+});
 
 function RecoveryLocation() {
   const location = useLocation();
@@ -34,9 +38,6 @@ async function openLogin() {
   loginToken = window.localStorage.getItem('kg.auth.userToken');
   clearStoredUserToken();
   notifyUserSessionChanged();
-  mswWorker.use(
-    http.get('*/auth/dev-users', () => HttpResponse.json([])),
-  );
   screen = await render(
     <MemoryRouter initialEntries={['/login']}>
       <Routes>
@@ -51,7 +52,6 @@ async function openLogin() {
 }
 
 async function signInAgain() {
-  mswWorker.use(http.get('*/auth/dev-users', () => HttpResponse.json([])));
   await screen.getByRole('button', { name: 'Sign in again', exact: true }).click({ timeout: 3000 });
   await expect.element(screen.getByTestId('login-email-input')).toBeVisible();
 }

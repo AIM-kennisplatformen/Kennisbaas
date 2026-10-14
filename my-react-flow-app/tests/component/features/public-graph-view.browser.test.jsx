@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { render } from 'vitest-browser-react';
 import { http, HttpResponse } from 'msw';
 
-import { mswWorker } from '../setup';
+import { mswWorker } from '../msw-worker';
 
 import { PublicGraphView } from '@/public/PublicGraphView';
 

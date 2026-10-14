@@ -5,7 +5,7 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
-import { mswWorker } from '../setup';
+import { mswWorker } from '../msw-worker';
 
 const feature = await loadFeature('./wiki-broken-links.feature');
 let screen;

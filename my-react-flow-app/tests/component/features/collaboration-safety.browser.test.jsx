@@ -78,8 +78,12 @@ describeFeature(feature, ({ Scenario }) => {
       await renameInput.fill('Blocked title');
       expect(ydoc.getMap('entities').get('entity-a').label).toBe(originalTitle);
 
+      await userEvent.keyboard('{Escape}');
+      await userEvent.keyboard('{Shift>}');
       await screen.getByTestId('rf__node-entity-a').click();
+      await userEvent.keyboard('{/Shift}');
       await expect.poll(() => screen.getByTestId('rf__node-entity-a').element().classList.contains('selected')).toBe(true);
+      screen.getByTestId('rf__node-entity-a').element().focus();
       await userEvent.keyboard('{Backspace}');
       expect(ydoc.getMap('entities').has('entity-a')).toBe(true);
       expect(document.querySelector('[contenteditable="true"]')).toBeNull();

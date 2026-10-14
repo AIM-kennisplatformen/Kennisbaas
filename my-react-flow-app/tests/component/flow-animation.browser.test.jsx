@@ -1,4 +1,5 @@
-import { act, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { act } from './react-act';
 import { ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react';

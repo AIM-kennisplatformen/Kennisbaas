@@ -7,7 +7,7 @@ import { render } from 'vitest-browser-react';
 import { IdentityPanel } from '@/components/IdentityPanel';
 import { setCachedKnowledgebaseAccess } from '@/utils/knowledgebaseAccessCache';
 import { installComponentSession } from '../renderers/render-management-shell';
-import { mswWorker } from '../setup';
+import { mswWorker } from '../msw-worker';
 
 const feature = await loadFeature('./identity-switcher.feature');
 const oldGroups = [{ team_id: 'team-a', team_name: 'Curators', admin_context: false, knowledgebases: [
@@ -32,6 +32,7 @@ async function hoverHighlight(screen, testId) {
   const hoveredHalf = screen.getByTestId(testId);
   const baseline = getComputedStyle(trigger).backgroundColor;
   await hoveredHalf.hover();
+  await Promise.all(trigger.getAnimations().map((animation) => animation.finished));
   await expect.poll(() => getComputedStyle(trigger).backgroundColor).not.toBe(baseline);
   expect(getComputedStyle(trigger).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   expect(trigger.querySelectorAll('button')).toHaveLength(2);
@@ -60,6 +61,7 @@ describeFeature(feature, ({ Scenario }) => {
       team.focus();
       expect(document.activeElement).toBe(team);
       expect(trigger.matches(':focus-within')).toBe(true);
+      await Promise.all(trigger.getAnimations().map((animation) => animation.finished));
       await expect.poll(() => getComputedStyle(trigger).backgroundColor).not.toBe(baseline);
       expect(getComputedStyle(trigger).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
       await expect.poll(() => getComputedStyle(trigger).boxShadow).not.toBe(baselineShadow);

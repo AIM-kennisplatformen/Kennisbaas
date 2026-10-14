@@ -1,9 +1,9 @@
-import { act } from 'react';
+import { act } from './react-act';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { http, HttpResponse } from 'msw';
 
-import { mswWorker } from './setup';
+import { mswWorker } from './msw-worker';
 import { useYjsProvider } from '../../src/hooks/useYjsProvider';
 import * as Y from 'yjs';
 

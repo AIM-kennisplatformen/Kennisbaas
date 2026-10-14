@@ -8,7 +8,6 @@ import { NodeMeasurementProvider } from '@/contexts/NodeMeasurementContext';
 import { YjsProvider } from '@/contexts/YjsContext';
 import { entityAtomFamily } from '@/store/knowledgeGraphAtoms';
 import '@xyflow/react/dist/style.css';
-import '@/index.css';
 
 const nodes = [{ id: 'card', type: 'custom', position: { x: 0, y: 0 }, data: { label: 'Title' } }];
 const nodeTypes = { custom: CustomNode };
