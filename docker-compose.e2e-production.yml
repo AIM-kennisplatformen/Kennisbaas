@@ -1,0 +1,14 @@
+# E2E overlay: serve a production build of the frontend instead of the Vite
+# dev server. `scripts/run-test-stack.mjs e2e` applies it by default, on top of
+# docker-compose.yml + docker-compose.override.yml; `--dev-server` leaves it
+# out. Neither a bare `docker compose up` nor Dokploy reads this file.
+#
+# The build runs inside the container at start-up, so the VITE_* URLs from the
+# override (which follow PORT_PREFIX) are baked into this stack's bundle, and it
+# builds from the bind-mounted src/ like the dev server serves it.
+services:
+  frontend:
+    command: ["sh", "-c", "npm run build && exec npm run preview -- --host 0.0.0.0 --port 5173 --strictPort"]
+    healthcheck:
+      # The build takes tens of seconds before anything listens on 5173.
+      start_period: 120s

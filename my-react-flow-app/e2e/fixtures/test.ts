@@ -356,3 +356,13 @@ export const test = base.extend<{
 });
 
 export const { Given, When, Then, Before, After } = createBdd(test);
+
+// Scenarios that exercise dev-server-only UI (import.meta.env.DEV) run only
+// when the stack runner serves the Vite dev server (`--dev-server`). Elsewhere
+// they are reported as skipped, not silently dropped.
+Before({ tags: '@dev-server' }, async ({ $test }) => {
+  $test.skip(
+    process.env.E2E_FRONTEND_MODE !== 'dev-server',
+    'Needs the Vite dev server: rerun with `npm run test:e2e:dev-server`.',
+  );
+});

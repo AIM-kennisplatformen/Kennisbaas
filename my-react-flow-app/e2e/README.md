@@ -24,10 +24,11 @@ Step definitions are global. A phrase may have exactly one definition across
 Run these from `my-react-flow-app` with Node.js 20.19 or newer:
 
 ```bash
-npm run test:e2e
+npm run test:e2e              # production frontend (default)
+npm run test:e2e:dev-server   # Vite dev server, for investigating a failure
 npm run test:e2e:headed
-npm run test:e2e:ui
-npm run test:e2e:debug
+npm run test:e2e:ui           # dev server
+npm run test:e2e:debug        # dev server
 npm run test:e2e:demo
 npm run test:e2e:smoke
 ```
@@ -44,6 +45,28 @@ npm run test:e2e -- -- e2e/features/knowledgebase-isolation.feature \
 ```
 
 Do not edit `e2e/.features-gen`.
+
+### Frontend mode: production by default, dev server on request
+
+By default the stack serves a **production build** of the frontend (`vite build`
+served by `vite preview`, via `docker-compose.e2e-production.yml`). That is what
+ships, and it halves the per-test page start-up compared with the Vite dev
+server on a small machine.
+
+When a test fails, rerun it against the **Vite dev server** with
+`test:e2e:dev-server` (or pass `--dev-server` to the runner). The dev server
+gives readable stack traces and React's development warnings (missing `key`,
+unknown props, StrictMode double effects), which a production build strips.
+`test:e2e:ui` and `test:e2e:debug` always use the dev server.
+
+```bash
+npm run test:e2e:dev-server -- -- e2e/features/<file>.feature -g "scenario" \
+  --project=chromium --no-deps
+```
+
+Scenarios for dev-server-only UI (code behind `import.meta.env.DEV`, such as the
+development login) carry `@dev-server`. In production mode they are reported as
+skipped, not failed.
 
 ## Project routing and tags
 
@@ -63,6 +86,7 @@ without restarting the stack. Focused serial/isolation commands must pass
 | --- | --- |
 | `@serial` | Uses shared registry, Hocuspocus, or TypeDB state and must use the serial project. |
 | `@knowledgebase-isolation` | Routes only to the dedicated isolation project. |
+| `@dev-server` | Needs `import.meta.env.DEV`; runs only with `--dev-server`, skipped otherwise. |
 | `@multi-user` | Opens two or more browser contexts. Informational; it does not control routing. |
 | `@smoke` | Representative critical-path scenario. Smoke scenarios may belong to any project. |
 | `@critical` | Protects a core user or persistence guarantee. |
@@ -117,6 +141,7 @@ All Docker-backed test commands go through the repository-root owner:
 
 ```bash
 node scripts/run-test-stack.mjs e2e
+node scripts/run-test-stack.mjs e2e --dev-server
 node scripts/run-test-stack.mjs api-integration
 node scripts/run-test-stack.mjs e2e -- --headed --workers=1
 ```
@@ -132,9 +157,16 @@ never reaches teardown, so its stack keeps running and the next run fails with
 repository root and rerun; the runner then clears the lock itself.
 
 Set `E2E_REUSE_EXISTING_SERVER=true` only to reuse a stack created from the same
-source fingerprint and Compose configuration. Reuse also verifies the running
-images, service health, and the fingerprint inside backend, Hocuspocus, and
-frontend containers. Reused services are not torn down.
+source fingerprint, Compose configuration and frontend mode. Reuse also verifies
+the running images, service health, and the fingerprint inside backend,
+Hocuspocus, and frontend containers. Reused services are not torn down. A stack
+from `docker compose up` runs the dev server, so reuse it with `--dev-server`, or
+start the production frontend yourself:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.override.yml \
+  -f docker-compose.e2e-production.yml up --build -d
+```
 
 ## Repository-owned test commands
 

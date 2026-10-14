@@ -1,4 +1,4 @@
-@auth @dev-login @serial
+@auth @dev-login @dev-server @serial
 Feature: Fast development login
 
   Scenario: The development login control appears without waiting for its user list

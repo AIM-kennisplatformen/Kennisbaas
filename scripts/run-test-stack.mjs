@@ -19,6 +19,13 @@ const LOCK_OWNER_FILE = path.join(LOCK_DIRECTORY, 'owner.json');
 const SERVICES = ['mailpit', 'typedb', 'backend', 'hocuspocus', 'frontend'];
 const FINGERPRINT_SERVICES = ['backend', 'hocuspocus', 'frontend'];
 const LOCAL_SERVICE_TOKEN = 'dev-hocuspocus-service-token';
+// Compose files per frontend mode. Production (a `vite build` served by
+// `vite preview`) is the default; `--dev-server` keeps the Vite dev server of a
+// bare `docker compose up` for readable stacks and React's development warnings.
+const COMPOSE_FILES = {
+  production: ['docker-compose.yml', 'docker-compose.override.yml', 'docker-compose.e2e-production.yml'],
+  'dev-server': ['docker-compose.yml', 'docker-compose.override.yml'],
+};
 
 function commandError(command, args, code, stderr) {
   const detail = stderr.trim();
@@ -118,6 +125,7 @@ async function stackFingerprint() {
   const selected = [
     path.join(REPOSITORY_ROOT, 'docker-compose.yml'),
     path.join(REPOSITORY_ROOT, 'docker-compose.override.yml'),
+    path.join(REPOSITORY_ROOT, 'docker-compose.e2e-production.yml'),
     path.join(REPOSITORY_ROOT, 'backend', 'Dockerfile'),
     path.join(REPOSITORY_ROOT, 'backend', 'uv.lock'),
     path.join(REPOSITORY_ROOT, 'hocuspocus-server', 'Dockerfile'),
@@ -258,7 +266,10 @@ async function verifyComposeState(fingerprint) {
       '{{ index .Config.Labels "com.docker.compose.config-hash" }}',
     );
     if (configHash !== expectedHashes.get(service)) {
-      throw new Error(`${service} Compose config hash is stale.`);
+      throw new Error(
+        `${service} Compose config hash is stale; the running stack was started from other Compose files `
+        + `or settings (for example the other frontend mode than ${process.env.E2E_FRONTEND_MODE}).`,
+      );
     }
     const runningImageId = await containerInspection(container.ID, '{{.Image}}');
     const localImage = await run('docker', ['image', 'inspect', container.Image, '--format', '{{.Id}}'], {
@@ -342,15 +353,23 @@ function parseArguments(argv) {
   const separator = argv.indexOf('--');
   const commandArguments = separator === -1 ? [] : argv.slice(separator + 1);
   const runnerArguments = separator === -1 ? argv : argv.slice(0, separator);
-  const mode = runnerArguments[0];
-  const smoke = runnerArguments[1] === '--smoke';
+  const [mode, ...flags] = runnerArguments;
+  const knownFlags = new Set(['--smoke', '--dev-server']);
   if (
     !['e2e', 'api-integration'].includes(mode)
-    || runnerArguments.length > (smoke ? 2 : 1)
+    || flags.some((flag) => !knownFlags.has(flag))
+    || new Set(flags).size !== flags.length
   ) {
-    throw new Error('Usage: node scripts/run-test-stack.mjs <e2e|api-integration> [--smoke] [-- <runner arguments>]');
+    throw new Error(
+      'Usage: node scripts/run-test-stack.mjs <e2e|api-integration> [--smoke] [--dev-server] [-- <runner arguments>]',
+    );
   }
-  return { mode, smoke, commandArguments };
+  return {
+    mode,
+    smoke: flags.includes('--smoke'),
+    frontendMode: flags.includes('--dev-server') ? 'dev-server' : 'production',
+    commandArguments,
+  };
 }
 
 async function runTests(mode, commandArguments, smoke, endpoints) {
@@ -410,12 +429,18 @@ async function writeTimingReport(mode, owner, lifecycleStartedAt, testStartedAt,
 }
 
 export async function main(argv = process.argv.slice(2)) {
-  const { mode, smoke, commandArguments } = parseArguments(argv);
+  const { mode, smoke, frontendMode, commandArguments } = parseArguments(argv);
   const lifecycleStartedAt = Date.now();
   const owner = { runId: randomUUID(), pid: process.pid, startedAt: new Date().toISOString() };
   if (process.env.CI && !process.env.HOCUSPOCUS_SERVICE_TOKEN?.trim()) {
     throw new Error('CI requires an explicit HOCUSPOCUS_SERVICE_TOKEN.');
   }
+  // Every `docker compose` call below, including the endpoint lookup, reads the
+  // same file set through COMPOSE_FILE. E2E_FRONTEND_MODE lets scenarios that
+  // need the dev server (tagged @dev-server) skip visibly in production mode.
+  process.env.COMPOSE_FILE = COMPOSE_FILES[frontendMode].join(path.delimiter);
+  process.env.E2E_FRONTEND_MODE = frontendMode;
+  console.log(`[test-stack] frontend: ${frontendMode}`);
   const fingerprint = await stackFingerprint();
   const endpoints = await resolveHostEndpoints();
   const environment = {

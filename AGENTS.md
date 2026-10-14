@@ -13,6 +13,7 @@ link out to deeper docs rather than duplicating them.
 | `knowledge-graph/` | Sample schema + seed data. |
 | `docker-compose.yml` | Full stack: `typedb`, `backend`, `hocuspocus`, `frontend`. **Base = demo/Dokploy config** (frontend points at hosted `demopreview.nl`). |
 | `docker-compose.override.yml` | **Auto-merged by `docker compose up`** for local dev/tests; repoints the frontend at the local containers. Dokploy ignores it. |
+| `docker-compose.e2e-production.yml` | E2E-only overlay: serves a production build of the frontend. Applied by the stack runner by default; nothing else reads it. |
 
 ## Demo vs local configuration
 
@@ -53,11 +54,16 @@ instance. Container-side ports stay fixed on purpose.
 ## Full stack & E2E tests
 
 The E2E suite (`cd my-react-flow-app && npm run test:e2e`) uses Docker Compose as
-its single source of truth and brings the stack up itself. To iterate faster,
-bring it up once and let tests reuse it (`reuseExistingServer: true`):
+its single source of truth and brings the stack up itself. It serves a
+**production build** of the frontend by default. To investigate a failing
+scenario, rerun it against the **Vite dev server** (readable stacks, React
+development warnings) with `npm run test:e2e:dev-server`; scenarios tagged
+`@dev-server` only run there. See [`my-react-flow-app/e2e/README.md`](my-react-flow-app/e2e/README.md).
+To iterate faster, bring the stack up once and let tests reuse it
+(`E2E_REUSE_EXISTING_SERVER=true`, matching frontend mode required):
 
 ```bash
-docker compose up --build -d typedb backend hocuspocus frontend
+docker compose up --build -d typedb backend hocuspocus frontend   # dev server → --dev-server
 ```
 
 Agents may run small, targeted checks autonomously: one native/Vitest test file
@@ -76,6 +82,8 @@ npm run test:e2e -- -- e2e/features/<file>.feature -g "scenario" --project=chrom
 # Shared-state lanes remain one worker:
 npm run test:e2e -- -- e2e/features/collaboration.feature --project=chromium-serial --no-deps --workers=1
 npm run test:e2e -- -- e2e/features/knowledgebase-isolation.feature --project=chromium-knowledgebase-isolation --no-deps --workers=1
+# Rerun a failure against the Vite dev server:
+npm run test:e2e:dev-server -- -- e2e/features/<file>.feature -g "scenario" --project=chromium --no-deps
 ```
 
 ## Frontend dependencies in the dev container
