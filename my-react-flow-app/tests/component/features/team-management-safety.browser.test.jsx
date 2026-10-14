@@ -87,6 +87,8 @@ describeFeature(feature, ({ Scenario }) => {
       await expect.poll(() => calls).toHaveLength(1);
       expect(calls[0].teamId).toBe(TEAM_B.team_id);
       expect(calls[0].body.name).toBe('Culinary Editors Renamed');
+      // The rename reloads the team list; let it finish inside this scenario.
+      await expect.element(screen.getByTestId('team-rename-submit')).not.toHaveAttribute('aria-disabled');
     });
   });
 
@@ -123,6 +125,8 @@ describeFeature(feature, ({ Scenario }) => {
       await screen.getByTestId('team-remove-member-confirm').click();
       await expect.poll(() => calls).toHaveLength(1);
       expect(calls[0]).toEqual({ teamId: TEAM_A.team_id, userId: 'user-bob' });
+      // The dialog closes only after the member list has been reloaded.
+      await expect.element(dialog).not.toBeInTheDocument();
     });
   });
 
