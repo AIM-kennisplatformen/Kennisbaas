@@ -126,6 +126,11 @@ images, lockfiles, and service source, starts one stack, waits for every health
 boundary, runs the selected lane, and tears down only its own stack. A live owner
 or mismatched existing stack is rejected rather than reused.
 
+A runner that is killed (a tool timeout, a double Ctrl-C, a closed terminal)
+never reaches teardown, so its stack keeps running and the next run fails with
+`Test stack lock is stale`. Run `docker compose down --remove-orphans` in the
+repository root and rerun; the runner then clears the lock itself.
+
 Set `E2E_REUSE_EXISTING_SERVER=true` only to reuse a stack created from the same
 source fingerprint and Compose configuration. Reuse also verifies the running
 images, service health, and the fingerprint inside backend, Hocuspocus, and

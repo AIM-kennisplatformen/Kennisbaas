@@ -201,7 +201,12 @@ async function acquireLock(owner) {
       throw new Error(`Test stack is owned by live PID ${previousOwner.pid} (run ${previousOwner.runId ?? 'unknown'}).`);
     }
     if (await composeHasRun(previousOwner?.runId)) {
-      throw new Error(`Stale lock owner ${previousOwner?.runId ?? 'unknown'} still has Compose services; refusing to steal ownership.`);
+      throw new Error(
+        `Test stack lock is stale: its owner (PID ${previousOwner?.pid ?? 'unknown'}, run ${previousOwner?.runId ?? 'unknown'}) `
+        + 'exited without tearing down its Compose services, usually because it was killed. '
+        + `Recover with \`docker compose down --remove-orphans\` in ${REPOSITORY_ROOT}, then rerun; `
+        + 'the lock is cleared automatically once those services are gone.',
+      );
     }
     await rm(LOCK_DIRECTORY, { recursive: true, force: true });
     await mkdir(LOCK_DIRECTORY);
