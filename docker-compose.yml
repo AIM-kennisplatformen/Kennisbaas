@@ -101,7 +101,12 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      # First boot on an empty database seeds the registry and the example
+      # workspace before the app reports healthy: ~30 s measured, ~55 s while
+      # other services start in parallel. Failed checks inside start_period do
+      # not count, and the first passing check marks the service healthy, so a
+      # warm start is not slowed down.
+      start_period: 120s
 
   # Hocuspocus Y.js Collaboration Server (Phase 1)
   # Provides the single browser-facing Y.js document synchronization server.
