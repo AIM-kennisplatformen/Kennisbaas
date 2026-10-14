@@ -29,6 +29,23 @@ The application will start on `http://localhost:5173` (or the next available por
 - `npm run build` - Build for production
 - `npm run preview` - Preview the production build
 - `npm run lint` - ESLint check
+- `npm run test:all` - Run every test lane sequentially, ending with the full E2E suite
+
+Run `test:all` from `my-react-flow-app/`. It runs frontend unit/component tests,
+Awareness lifecycle checks in ESM and CJS, provider-retention checks, Hocuspocus
+tests, script tests, backend non-integration tests, backend integration tests,
+then all E2E lanes. It stops at the first failure and returns that exit status.
+Both integration and E2E use the existing stack owner to manage local Compose
+services. Use test data: these suites mutate the local databases.
+
+When capturing output, enable `pipefail` so `tee` does not hide a failed test
+command's exit status:
+
+```bash
+cd my-react-flow-app
+set -o pipefail
+npm run test:all 2>&1 | tee test-output.txt
+```
 
 ## Running the Full Stack with Docker Compose
 

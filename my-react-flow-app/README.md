@@ -85,6 +85,10 @@ npm run lint
 
 ### Tests
 
+`npm run test:all` runs every repository test lane, with the full E2E suite last.
+It stops at the first failure. See the [repository test command](../README.md#available-commands)
+for prerequisites and output capture.
+
 Chooser scenarios must provision every intended knowledgebase option before
 signing in. A single accessible option auto-enters and saves the knowledgebase
 session; opening `/` afterward restores that workspace instead of the chooser.
