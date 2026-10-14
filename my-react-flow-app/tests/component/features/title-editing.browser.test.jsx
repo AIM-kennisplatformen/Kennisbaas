@@ -4,7 +4,6 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
-import { IS_MAC } from '@/utils/platform';
 
 const feature = await loadFeature('./title-editing.feature');
 let screen;
@@ -47,8 +46,7 @@ async function startDetailRename(id) {
   await openNode(id);
   const heading = document.querySelector('[data-testid="detail-panel"] h1');
   expect(heading).toBeInstanceOf(HTMLHeadingElement);
-  heading.focus();
-  await userEvent.keyboard('{Enter}');
+  await userEvent.click(heading);
   const input = screen.getByLabelText('Edit concept title');
   await expect.element(input).toBeVisible();
   return input;
@@ -68,9 +66,11 @@ async function renameDetail(id, nextTitle, commit) {
 }
 
 async function expectCanvasAndYjs(id, title, zeroInputs = false) {
-  await expect.element(node(id).getByTestId('node-title')).toHaveTextContent(title);
+  await expect.poll(() => node(id).getByTestId('node-title').element().textContent).toBe(title);
   expect(stored(id).label).toBe(title);
-  if (zeroInputs) await expect.element(screen.getByLabelText(`Rename ${title}`)).not.toBeInTheDocument();
+  if (zeroInputs) {
+    await expect.poll(() => document.querySelectorAll('input[aria-label^="Rename "]').length).toBe(0);
+  }
 }
 
 async function expectPanelCanvasAndYjs(id, title) {
@@ -138,7 +138,11 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   Scenario('Clicking away from the canvas rename input commits the new value', ({ When, Then }) => {
     When('I rename UUID "entity-a" to "Luna Click Away" and click the real canvas', async () => {
       await renameCanvas('entity-a', 'Luna Rivers', 'Luna Click Away');
-      await node('entity-b').click();
+      const pane = document.querySelector('.react-flow__pane');
+      expect(pane).toBeInstanceOf(HTMLElement);
+      const bounds = pane.getBoundingClientRect();
+      expect(document.elementFromPoint(bounds.left + 250, bounds.top + 620)).toBe(pane);
+      await userEvent.click(pane, { position: { x: 250, y: 620 } });
     });
     Then('UUID "entity-a" has exact rendered and Y.js title "Luna Click Away" with zero rename inputs', () => (
       expectCanvasAndYjs('entity-a', 'Luna Click Away', true)
@@ -161,9 +165,15 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       before = {
         viewport: document.querySelector('.react-flow__viewport').style.transform,
         position: { x: stored('entity-a').position_x, y: stored('entity-a').position_y },
+        nodeTransform: node('entity-a').element().style.transform,
       };
-      await input.click();
-      await userEvent.keyboard(IS_MAC ? '{Meta>}a{/Meta}' : '{Control>}a{/Control}');
+      const bounds = input.element().getBoundingClientRect();
+      await input.click({ position: { x: 2, y: bounds.height / 2 } });
+      expect(input.element().selectionStart).toBe(input.element().selectionEnd);
+      await userEvent.dragAndDrop(input, input, {
+        sourcePosition: { x: 2, y: bounds.height / 2 },
+        targetPosition: { x: bounds.width - 2, y: bounds.height / 2 },
+      });
     });
     Then('its text is selected and the node and viewport transforms are unchanged', () => {
       const input = screen.getByLabelText('Rename Luna Rivers').element();
@@ -171,6 +181,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       expect(input.selectionEnd).toBe(input.value.length);
       expect(document.querySelector('.react-flow__viewport').style.transform).toBe(before.viewport);
       expect({ x: stored('entity-a').position_x, y: stored('entity-a').position_y }).toEqual(before.position);
+      expect(node('entity-a').element().style.transform).toBe(before.nodeTransform);
     });
   });
 

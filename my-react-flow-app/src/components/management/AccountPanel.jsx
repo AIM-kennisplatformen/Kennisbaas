@@ -19,6 +19,11 @@ export function AccountPanel({ session }) {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (status.busy) return;
+    if (!currentPassword) {
+      setStatus({ busy: false, error: 'Enter your current password.', success: '' });
+      return;
+    }
     if (newPassword.length < 8) {
       setStatus({ busy: false, error: 'New password must be at least 8 characters.', success: '' });
       return;
@@ -42,25 +47,25 @@ export function AccountPanel({ session }) {
   return (
     <div className="space-y-6 p-6" data-testid="account-settings">
       <section>
-        <h2 className="text-base font-semibold text-stone-800">Profile</h2>
+        <h3 className="text-base font-semibold text-stone-800">Profile</h3>
         <p className="mt-2 text-sm font-medium text-stone-700">{session?.name || 'User'}</p>
-        <p className="text-sm text-stone-500">{session?.email}</p>
+        <p className="text-sm text-stone-600">{session?.email}</p>
         <span className="mt-3 inline-flex rounded-full bg-stone-200 px-2 py-1 text-xs text-stone-700">
           {session?.isAdmin ? 'Administrator' : 'Member'}
         </span>
       </section>
       <section className="border-t border-stone-300 pt-5">
-        <h2 className="text-base font-semibold text-stone-800">Teams</h2>
+        <h3 className="text-base font-semibold text-stone-800">Teams</h3>
         {teams.length > 0 ? (
           <ul className="mt-2 space-y-1 text-sm text-stone-600">
             {teams.map((team) => <li key={team.team_id}>{team.name}</li>)}
           </ul>
         ) : (
-          <p className="mt-2 text-sm text-stone-500">No team memberships.</p>
+          <p className="mt-2 text-sm text-stone-600">No team memberships.</p>
         )}
       </section>
-      <form className="space-y-4 border-t border-stone-300 pt-5" onSubmit={submit}>
-        <h2 className="text-base font-semibold text-stone-800">Change password</h2>
+      <form noValidate className="space-y-4 border-t border-stone-300 pt-5" onSubmit={submit}>
+        <h3 className="text-base font-semibold text-stone-800">Change password</h3>
         <Input
           type="password"
           aria-label="Current password"
@@ -87,7 +92,7 @@ export function AccountPanel({ session }) {
         />
         {status.error ? <p role="alert" className="text-sm text-rose-700">{status.error}</p> : null}
         {status.success ? <p role="status" className="text-sm text-emerald-700">{status.success}</p> : null}
-        <Button type="submit" disabled={status.busy || !currentPassword || !newPassword}>
+        <Button type="submit" aria-disabled={status.busy || undefined}>
           {status.busy ? 'Changing…' : 'Change password'}
         </Button>
       </form>

@@ -1,6 +1,8 @@
 import { expect } from '@playwright/test';
 import { When, Then } from '../fixtures/test';
 
+const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
+
 /**
  * Step definitions for the knowledgebase chooser landing screen.
  *
@@ -42,12 +44,21 @@ Then(
   async ({ page }, groupName: string, knowledgebaseName: string) => {
     const groups = page.getByTestId(/^kb-team-group-/);
     await expect(groups.first()).toBeVisible({ timeout: 15000 });
-    const namedGroup = groups.filter({
-      has: page.getByRole('heading', { name: groupName, exact: true }),
+    // Single-group choosers deliberately omit the heading. Resolve its stable
+    // identity from the signed-in account's access map, never from group count.
+    const token = await page.evaluate(() => window.localStorage.getItem('kg.auth.userToken'));
+    if (!token) throw new Error('Chooser group assertion requires a signed-in account');
+    const response = await page.request.get(`${BACKEND_URL}/registry/knowledgebases/my-access`, {
+      headers: { Authorization: `Bearer ${token}` },
     });
-    const group = await namedGroup.count() === 1 ? namedGroup : groups;
-    if (await group.count() !== 1) {
-      throw new Error(`Chooser group "${groupName}" was not uniquely identifiable.`);
+    expect(response.status(), 'Knowledgebase access map request').toBe(200);
+    const access: Array<{ team_id: string; team_name: string }> = await response.json();
+    const matches = access.filter((entry) => entry.team_name === groupName);
+    expect(matches, `Chooser group "${groupName}" must identify one accessible team`).toHaveLength(1);
+    const group = page.getByTestId(`kb-team-group-${matches[0].team_id}`);
+    await expect(group).toHaveCount(1);
+    if (access.length > 1) {
+      await expect(group.getByRole('heading', { name: groupName, exact: true })).toBeVisible();
     }
     const option = group.locator('[data-testid^="kb-team-option-"]').filter({
       has: page.getByText(knowledgebaseName, { exact: true }),

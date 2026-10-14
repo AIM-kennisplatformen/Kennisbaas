@@ -1,0 +1,37 @@
+[
+  {
+    "name": "production-admin-to-team",
+    "path": "production-admin-to-team-trace.json.gz",
+    "events": 234054,
+    "jwtRedactions": 0,
+    "screenshotsRemoved": 0
+  },
+  {
+    "name": "production-team-A-to-B",
+    "path": "production-team-A-to-B-trace.json.gz",
+    "events": 209292,
+    "jwtRedactions": 0,
+    "screenshotsRemoved": 0
+  },
+  {
+    "name": "production-demand-direct",
+    "path": "production-demand-direct-trace.json.gz",
+    "events": 149076,
+    "jwtRedactions": 0,
+    "screenshotsRemoved": 0
+  },
+  {
+    "name": "production-music-direct",
+    "path": "production-music-direct-trace.json.gz",
+    "events": 57842,
+    "jwtRedactions": 0,
+    "screenshotsRemoved": 0
+  },
+  {
+    "name": "production-stale-schema",
+    "path": "production-stale-schema-trace.json.gz",
+    "events": 510108,
+    "jwtRedactions": 0,
+    "screenshotsRemoved": 0
+  }
+]

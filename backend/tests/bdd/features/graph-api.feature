@@ -35,12 +35,12 @@ Feature: Knowledgebase Structured Graph API
     And each concept in the route response has a concept_uuid, label, type_name, position_x, and position_y
 
   @upsert @internal
-  Scenario: Hocuspocus upserts and reads back a full knowledgebase graph
+  Scenario: Hocuspocus applies changes and reads back the knowledgebase graph
     Given a knowledgebase "test-api" with schema "music" and seeded graph data exists
     And the Hocuspocus service captured the full graph from GET /internal/knowledgebases/test-api/graph
     Then the initial graph response status is 200
     When the Hocuspocus service adds a concept with type_name "musician" and label "Test Artist" to the captured full graph
-    And the Hocuspocus service calls POST /internal/knowledgebases/test-api/graph with the captured full graph
+    And the Hocuspocus service calls POST /internal/knowledgebases/test-api/delta with the captured changes
     Then the upsert response status is 200
     When the Hocuspocus service calls GET /internal/knowledgebases/test-api/graph
     Then the final graph readback status is 200

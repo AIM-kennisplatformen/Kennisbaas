@@ -1,0 +1,4325 @@
+{
+  "date": "2026-10-08",
+  "status": "Coherence and wait modal implemented; whole-transition responsiveness exit gate remains open.",
+  "environment": {
+    "host": "Apple M4 Pro, macOS 27, arm64",
+    "browser": "Chromium 150",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1.25
+    },
+    "composeProject": "demand-phase0",
+    "origin": "http://localhost:5173",
+    "serving": "Temporary real static HTTP server, not Vite preview; repository deployment configuration unchanged.",
+    "backend": "http://localhost:8000",
+    "collaboration": "ws://localhost:1234",
+    "status": "http://localhost:1235"
+  },
+  "builds": {
+    "baseline": {
+      "bundle": "index-CRtoB-Of.js",
+      "sha256": "ab5ac36b011a83fcea461e7c2385ea18a45cb1f5cae9fb451ca906c1faaa2646",
+      "sourceArchive": "../demand-performance-phase0/production-dist.tar.gz"
+    },
+    "fixed": {
+      "bundle": "index-CiPj5y4r.js",
+      "sha256": "32075e0921b1ab19f957549528390778a3b0ea2aded001efcec0125ba5e02c0b",
+      "sourcemap": "production-dist.tar.gz:assets/index-CiPj5y4r.js.map"
+    }
+  },
+  "fixture": {
+    "concepts": 475,
+    "arrows": 873,
+    "nonemptyWikis": 475,
+    "storedPositions": 475,
+    "teamA": "Data Governance",
+    "teamANodes": 268,
+    "teamAEdges": 435,
+    "teamB": "AI Engineering Guild",
+    "teamBNodes": 210,
+    "teamBEdges": 251,
+    "crossRoomProjection": "Administrator context, 475 nodes/873 edges in both Research and Sandbox",
+    "sandboxCopy": {
+      "concepts": 475,
+      "arrows": 873,
+      "wikis": 475,
+      "allPositionsCopiedExactly": true,
+      "allWikiMarkdownCopiedExactly": true
+    },
+    "setup": "The stack-owner correctness test reset the disposable example fixtures. Admin memberships were re-added and the empty Sandbox was copied from Research. The archived baseline executable and fixed executable were then replayed on this same fixture and identical stored positions. Original Phase 0 absolute timings are not treated as a directly matched geometry comparison."
+  },
+  "method": {
+    "start": "Captured destination-choice click timestamp and User Timing mark.",
+    "completion": "Exact destination KB/team, exact expected rendered node count, mounted identity header, no transition modal, correct provider room and stored-token ownership, provider.synced=true, followed by two requestAnimationFrame callbacks.",
+    "longestTask": "PerformanceObserver longtask maximum within the recorded journey, in milliseconds, not total duration or INP.",
+    "modalDelay": "DOM insertion delay, not a paint or compositor presentation measurement.",
+    "frameGap": "Maximum observed requestAnimationFrame interval, not INP or certified compositor delay.",
+    "transientProjection": "MutationObserver records mounted counts and IDs added after click; archived baseline repeatedly reached 475 nodes during restricted team changes. Fixed team changes added no nodes outside the final target set.",
+    "trace": "CDP devtools.timeline, disabled-by-default-devtools.timeline, blink.user_timing, toplevel, disabled-by-default-v8.cpu_profiler; sampling-frequency=1000. Raw traces gzip-compressed."
+  },
+  "comparison": [
+    {
+      "journey": "A-to-B",
+      "baseline": {
+        "runs": 3,
+        "longestTaskMs": {
+          "median": 12344,
+          "min": 12281,
+          "max": 16468
+        },
+        "maxRafGapMs": {
+          "median": 12341.700000000012,
+          "min": 12283.300000000017,
+          "max": 16458.199999999997
+        },
+        "durationMs": {
+          "median": 16398.5,
+          "min": 15605.89999999851,
+          "max": 29499
+        },
+        "modalDomDelayMs": null
+      },
+      "fixed": {
+        "runs": 3,
+        "longestTaskMs": {
+          "median": 453,
+          "min": 445,
+          "max": 457
+        },
+        "maxRafGapMs": {
+          "median": 450.09999999999854,
+          "min": 449.90000000000146,
+          "max": 458.3000000000011
+        },
+        "durationMs": {
+          "median": 1573.0999999977648,
+          "min": 1557.1000000014901,
+          "max": 1573.6000000014901
+        },
+        "modalDomDelayMs": {
+          "median": 11.399999998509884,
+          "min": 11.300000000745058,
+          "max": 13.599999997764826
+        }
+      }
+    },
+    {
+      "journey": "B-to-A",
+      "baseline": {
+        "runs": 3,
+        "longestTaskMs": {
+          "median": 9815,
+          "min": 9526,
+          "max": 10164
+        },
+        "maxRafGapMs": {
+          "median": 9816.699999999997,
+          "min": 9524.900000000009,
+          "max": 10166.700000000012
+        },
+        "durationMs": {
+          "median": 15748.199999999255,
+          "min": 15534.599999997765,
+          "max": 15953.800000000745
+        },
+        "modalDomDelayMs": null
+      },
+      "fixed": {
+        "runs": 3,
+        "longestTaskMs": {
+          "median": 861,
+          "min": 819,
+          "max": 874
+        },
+        "maxRafGapMs": {
+          "median": 866.6000000000004,
+          "min": 825,
+          "max": 875
+        },
+        "durationMs": {
+          "median": 2015.2000000029802,
+          "min": 1973.5999999977648,
+          "max": 2040.199999999255
+        },
+        "modalDomDelayMs": {
+          "median": 9.599999997764826,
+          "min": 8.300000000745058,
+          "max": 9.699999999254942
+        }
+      }
+    },
+    {
+      "journey": "A-to-admin",
+      "baseline": {
+        "runs": 2,
+        "longestTaskMs": {
+          "median": 14721,
+          "min": 9327,
+          "max": 20115
+        },
+        "maxRafGapMs": {
+          "median": 14729.099999999991,
+          "min": 9333.299999999988,
+          "max": 20124.899999999994
+        },
+        "durationMs": {
+          "median": 22463.049999998882,
+          "min": 11653.89999999851,
+          "max": 33272.199999999255
+        },
+        "modalDomDelayMs": null
+      },
+      "fixed": {
+        "runs": 2,
+        "longestTaskMs": {
+          "median": 2707.5,
+          "min": 2616,
+          "max": 2799
+        },
+        "maxRafGapMs": {
+          "median": 2704.2000000000007,
+          "min": 2616.800000000003,
+          "max": 2791.5999999999985
+        },
+        "durationMs": {
+          "median": 3913,
+          "min": 3807.800000000745,
+          "max": 4018.199999999255
+        },
+        "modalDomDelayMs": {
+          "median": 11.199999999254942,
+          "min": 10.399999998509884,
+          "max": 12
+        }
+      }
+    },
+    {
+      "journey": "admin-to-A",
+      "baseline": {
+        "runs": 2,
+        "longestTaskMs": {
+          "median": 19854.5,
+          "min": 19692,
+          "max": 20017
+        },
+        "maxRafGapMs": {
+          "median": 19852,
+          "min": 19691.5,
+          "max": 20012.5
+        },
+        "durationMs": {
+          "median": 25988.800000000745,
+          "min": 25815.10000000149,
+          "max": 26162.5
+        },
+        "modalDomDelayMs": null
+      },
+      "fixed": {
+        "runs": 2,
+        "longestTaskMs": {
+          "median": 827.5,
+          "min": 773,
+          "max": 882
+        },
+        "maxRafGapMs": {
+          "median": 829.0999999999985,
+          "min": 774.8999999999942,
+          "max": 883.3000000000029
+        },
+        "durationMs": {
+          "median": 1943.5999999996275,
+          "min": 1889.699999999255,
+          "max": 1997.5
+        },
+        "modalDomDelayMs": {
+          "median": 20.699999999254942,
+          "min": 19.899999998509884,
+          "max": 21.5
+        }
+      }
+    },
+    {
+      "journey": "Sandbox-to-Research",
+      "baseline": {
+        "runs": 2,
+        "longestTaskMs": {
+          "median": 21432,
+          "min": 20871,
+          "max": 21993
+        },
+        "maxRafGapMs": {
+          "median": 21495.800000000017,
+          "min": 20933.29999999999,
+          "max": 22058.300000000047
+        },
+        "durationMs": {
+          "median": 25377.099999999627,
+          "min": 24877.60000000149,
+          "max": 25876.599999997765
+        },
+        "modalDomDelayMs": null
+      },
+      "fixed": {
+        "runs": 2,
+        "longestTaskMs": {
+          "median": 2771,
+          "min": 2665,
+          "max": 2877
+        },
+        "maxRafGapMs": {
+          "median": 2766.7000000000044,
+          "min": 2658.4000000000087,
+          "max": 2875
+        },
+        "durationMs": {
+          "median": 5492.250000001863,
+          "min": 5391.10000000149,
+          "max": 5593.400000002235
+        },
+        "modalDomDelayMs": {
+          "median": 19.600000001490116,
+          "min": 18.600000001490116,
+          "max": 20.600000001490116
+        }
+      }
+    },
+    {
+      "journey": "Research-to-Sandbox",
+      "baseline": {
+        "runs": 2,
+        "longestTaskMs": {
+          "median": 21180,
+          "min": 20622,
+          "max": 21738
+        },
+        "maxRafGapMs": {
+          "median": 21287.45000000004,
+          "min": 20725.00000000006,
+          "max": 21849.900000000023
+        },
+        "durationMs": {
+          "median": 25556.900000000373,
+          "min": 25333.5,
+          "max": 25780.300000000745
+        },
+        "modalDomDelayMs": null
+      },
+      "fixed": {
+        "runs": 2,
+        "longestTaskMs": {
+          "median": 2948.5,
+          "min": 2867,
+          "max": 3030
+        },
+        "maxRafGapMs": {
+          "median": 2943.7999999999956,
+          "min": 2866.7999999999884,
+          "max": 3020.800000000003
+        },
+        "durationMs": {
+          "median": 5627.550000000745,
+          "min": 5583.60000000149,
+          "max": 5671.5
+        },
+        "modalDomDelayMs": {
+          "median": 20.199999999254942,
+          "min": 19.399999998509884,
+          "max": 21
+        }
+      }
+    }
+  ],
+  "baselineRuns": [
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b491-7566-b0d9-98a1d895602f",
+        "nodes": 210
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 29499,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 6.099999999256397,
+      "longestTaskMs": 16468,
+      "longTasks": [
+        {
+          "startMs": 298.69999999925494,
+          "durationMs": 162
+        },
+        {
+          "startMs": 461,
+          "durationMs": 229
+        },
+        {
+          "startMs": 691.1000000014901,
+          "durationMs": 11507
+        },
+        {
+          "startMs": 12316.900000002235,
+          "durationMs": 85
+        },
+        {
+          "startMs": 12418.60000000149,
+          "durationMs": 16468
+        },
+        {
+          "startMs": 28886.699999999255,
+          "durationMs": 66
+        },
+        {
+          "startMs": 28965,
+          "durationMs": 56
+        }
+      ],
+      "maxRafGapMs": 16458.199999999997,
+      "domStates": [
+        {
+          "atMs": 460.5,
+          "nodes": 475,
+          "edges": 435
+        },
+        {
+          "atMs": 663.1999999992549,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 775.6999999992549,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 12304.10000000149,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 12401.900000002235,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 29461,
+          "nodes": 210,
+          "edges": 251
+        }
+      ],
+      "unexpectedAddedNodeCount": 50,
+      "finalNodes": 210,
+      "finalEdges": 251,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-A-to-B-1-trace.json.gz",
+      "traceEvents": 279349,
+      "journey": "A-to-B",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 15748.199999999255,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 5.799999997761915,
+      "longestTaskMs": 9526,
+      "longTasks": [
+        {
+          "startMs": 276.19999999925494,
+          "durationMs": 100
+        },
+        {
+          "startMs": 376.69999999925494,
+          "durationMs": 259
+        },
+        {
+          "startMs": 636.8000000007451,
+          "durationMs": 9526
+        },
+        {
+          "startMs": 10163.89999999851,
+          "durationMs": 121
+        },
+        {
+          "startMs": 10341.199999999255,
+          "durationMs": 408
+        },
+        {
+          "startMs": 10763.099999997765,
+          "durationMs": 55
+        },
+        {
+          "startMs": 10818.800000000745,
+          "durationMs": 4574
+        }
+      ],
+      "maxRafGapMs": 9524.900000000009,
+      "domStates": [
+        {
+          "atMs": 376.3999999985099,
+          "nodes": 475,
+          "edges": 251
+        },
+        {
+          "atMs": 608.1999999992549,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 752.3999999985099,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 10749,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 15685.89999999851,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 50,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-B-to-A-1-trace.json.gz",
+      "traceEvents": 228051,
+      "journey": "B-to-A",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b491-7566-b0d9-98a1d895602f",
+        "nodes": 210
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 15605.89999999851,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 5.8999999970255885,
+      "longestTaskMs": 12344,
+      "longTasks": [
+        {
+          "startMs": 274.8999999985099,
+          "durationMs": 123
+        },
+        {
+          "startMs": 398.0999999977648,
+          "durationMs": 222
+        },
+        {
+          "startMs": 621.5999999977648,
+          "durationMs": 12344
+        },
+        {
+          "startMs": 12966.89999999851,
+          "durationMs": 149
+        },
+        {
+          "startMs": 13116.099999997765,
+          "durationMs": 55
+        },
+        {
+          "startMs": 13234.39999999851,
+          "durationMs": 95
+        },
+        {
+          "startMs": 13347.599999997765,
+          "durationMs": 2174
+        }
+      ],
+      "maxRafGapMs": 12341.700000000012,
+      "domStates": [
+        {
+          "atMs": 397.69999999925494,
+          "nodes": 475,
+          "edges": 435
+        },
+        {
+          "atMs": 591.1999999992549,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 710.5999999977648,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 13329.79999999702,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 15566.699999999255,
+          "nodes": 210,
+          "edges": 251
+        }
+      ],
+      "unexpectedAddedNodeCount": 50,
+      "finalNodes": 210,
+      "finalEdges": 251,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-A-to-B-2-trace.json.gz",
+      "traceEvents": 203819,
+      "journey": "A-to-B",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 15534.599999997765,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 5.799999997019768,
+      "longestTaskMs": 9815,
+      "longTasks": [
+        {
+          "startMs": 220.89999999850988,
+          "durationMs": 105
+        },
+        {
+          "startMs": 326.79999999701977,
+          "durationMs": 267
+        },
+        {
+          "startMs": 594.6999999992549,
+          "durationMs": 9815
+        },
+        {
+          "startMs": 10410.599999997765,
+          "durationMs": 143
+        },
+        {
+          "startMs": 10554.5,
+          "durationMs": 55
+        },
+        {
+          "startMs": 10660.5,
+          "durationMs": 102
+        },
+        {
+          "startMs": 10780.89999999851,
+          "durationMs": 4647
+        }
+      ],
+      "maxRafGapMs": 9816.699999999997,
+      "domStates": [
+        {
+          "atMs": 326.3999999985099,
+          "nodes": 475,
+          "edges": 251
+        },
+        {
+          "atMs": 565.7999999970198,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 694,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 10762.699999999255,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 15474.599999997765,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 50,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-B-to-A-2-trace.json.gz",
+      "traceEvents": 224633,
+      "journey": "B-to-A",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b491-7566-b0d9-98a1d895602f",
+        "nodes": 210
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 16398.5,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 6.099999997764826,
+      "longestTaskMs": 12281,
+      "longTasks": [
+        {
+          "startMs": 283.19999999925494,
+          "durationMs": 124
+        },
+        {
+          "startMs": 407.30000000074506,
+          "durationMs": 212
+        },
+        {
+          "startMs": 620.0999999977648,
+          "durationMs": 12281
+        },
+        {
+          "startMs": 13009,
+          "durationMs": 219
+        },
+        {
+          "startMs": 13245.099999997765,
+          "durationMs": 474
+        },
+        {
+          "startMs": 13719.099999997765,
+          "durationMs": 50
+        },
+        {
+          "startMs": 13772.800000000745,
+          "durationMs": 60
+        },
+        {
+          "startMs": 13833.099999997765,
+          "durationMs": 2262
+        }
+      ],
+      "maxRafGapMs": 12283.300000000017,
+      "domStates": [
+        {
+          "atMs": 407,
+          "nodes": 475,
+          "edges": 435
+        },
+        {
+          "atMs": 590.3000000007451,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 710.5,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 13228.099999997765,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 13718,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 16359.5,
+          "nodes": 210,
+          "edges": 251
+        }
+      ],
+      "unexpectedAddedNodeCount": 50,
+      "finalNodes": 210,
+      "finalEdges": 251,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-A-to-B-3-trace.json.gz",
+      "traceEvents": 208533,
+      "journey": "A-to-B",
+      "run": 3
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 15953.800000000745,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 5.799999997776467,
+      "longestTaskMs": 10164,
+      "longTasks": [
+        {
+          "startMs": 245.69999999925494,
+          "durationMs": 95
+        },
+        {
+          "startMs": 341.0999999977648,
+          "durationMs": 263
+        },
+        {
+          "startMs": 605.3000000007451,
+          "durationMs": 10164
+        },
+        {
+          "startMs": 10770.5,
+          "durationMs": 154
+        },
+        {
+          "startMs": 11026.699999999255,
+          "durationMs": 95
+        },
+        {
+          "startMs": 11147.300000000745,
+          "durationMs": 4684
+        }
+      ],
+      "maxRafGapMs": 10166.700000000012,
+      "domStates": [
+        {
+          "atMs": 340.69999999925494,
+          "nodes": 475,
+          "edges": 251
+        },
+        {
+          "atMs": 569.8000000007451,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 725.3999999985099,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 11122.300000000745,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 15876.39999999851,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 50,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-B-to-A-3-trace.json.gz",
+      "traceEvents": 222803,
+      "journey": "B-to-A",
+      "run": 3
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 33272.199999999255,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 5.799999997019768,
+      "longestTaskMs": 20115,
+      "longTasks": [
+        {
+          "startMs": 203.39999999850988,
+          "durationMs": 164
+        },
+        {
+          "startMs": 368,
+          "durationMs": 222
+        },
+        {
+          "startMs": 591.0999999977648,
+          "durationMs": 11876
+        },
+        {
+          "startMs": 12469,
+          "durationMs": 163
+        },
+        {
+          "startMs": 12632,
+          "durationMs": 67
+        },
+        {
+          "startMs": 12709,
+          "durationMs": 111
+        },
+        {
+          "startMs": 12859.599999997765,
+          "durationMs": 20115
+        },
+        {
+          "startMs": 33097.89999999851,
+          "durationMs": 83
+        },
+        {
+          "startMs": 33197.89999999851,
+          "durationMs": 60
+        }
+      ],
+      "maxRafGapMs": 20124.899999999994,
+      "domStates": [
+        {
+          "atMs": 367.69999999925494,
+          "nodes": 475,
+          "edges": 435
+        },
+        {
+          "atMs": 563.6999999992549,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 673.2999999970198,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 33181.199999999255,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-A-to-admin-1-trace.json.gz",
+      "traceEvents": 401933,
+      "journey": "A-to-admin",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 26162.5,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 4.799999997019768,
+      "longestTaskMs": 20017,
+      "longTasks": [
+        {
+          "startMs": 245.5,
+          "durationMs": 153
+        },
+        {
+          "startMs": 434.69999999925494,
+          "durationMs": 20017
+        },
+        {
+          "startMs": 20561.29999999702,
+          "durationMs": 233
+        },
+        {
+          "startMs": 20817,
+          "durationMs": 477
+        },
+        {
+          "startMs": 21294.89999999851,
+          "durationMs": 73
+        },
+        {
+          "startMs": 21414.699999999255,
+          "durationMs": 4433
+        }
+      ],
+      "maxRafGapMs": 20012.5,
+      "domStates": [
+        {
+          "atMs": 398.5,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 441.29999999701977,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 20793.599999997765,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 21291.89999999851,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 26126.699999999255,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-admin-to-A-1-trace.json.gz",
+      "traceEvents": 219018,
+      "journey": "admin-to-A",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 11653.89999999851,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 2.6999999984982423,
+      "longestTaskMs": 9327,
+      "longTasks": [
+        {
+          "startMs": 144.10000000149012,
+          "durationMs": 119
+        },
+        {
+          "startMs": 263.19999999925494,
+          "durationMs": 233
+        },
+        {
+          "startMs": 499.3999999985099,
+          "durationMs": 147
+        },
+        {
+          "startMs": 646.6999999992549,
+          "durationMs": 1402
+        },
+        {
+          "startMs": 2052.39999999851,
+          "durationMs": 9327
+        }
+      ],
+      "maxRafGapMs": 9333.299999999988,
+      "domStates": [
+        {
+          "atMs": 262.69999999925494,
+          "nodes": 475,
+          "edges": 435
+        },
+        {
+          "atMs": 470.6000000014901,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 721,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 11555.199999999255,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-A-to-admin-2-trace.json.gz",
+      "traceEvents": 184629,
+      "journey": "A-to-admin",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 25815.10000000149,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 5.9999999992433,
+      "longestTaskMs": 19692,
+      "longTasks": [
+        {
+          "startMs": 208.19999999925494,
+          "durationMs": 183
+        },
+        {
+          "startMs": 428.9000000022352,
+          "durationMs": 19692
+        },
+        {
+          "startMs": 20217.300000000745,
+          "durationMs": 203
+        },
+        {
+          "startMs": 20439,
+          "durationMs": 537
+        },
+        {
+          "startMs": 20976.699999999255,
+          "durationMs": 82
+        },
+        {
+          "startMs": 21060.199999999255,
+          "durationMs": 66
+        },
+        {
+          "startMs": 21126.800000000745,
+          "durationMs": 4354
+        }
+      ],
+      "maxRafGapMs": 19691.5,
+      "domStates": [
+        {
+          "atMs": 391,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 439.30000000074506,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 20419.5,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 20975.10000000149,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 25775.10000000149,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-admin-to-A-2-trace.json.gz",
+      "traceEvents": 223641,
+      "journey": "admin-to-A",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 24877.60000000149,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 5.7000000000116415,
+      "longestTaskMs": 20871,
+      "longTasks": [
+        {
+          "startMs": 233.5,
+          "durationMs": 184
+        },
+        {
+          "startMs": 453,
+          "durationMs": 67
+        },
+        {
+          "startMs": 520.3000000007451,
+          "durationMs": 20871
+        },
+        {
+          "startMs": 21443.20000000298,
+          "durationMs": 67
+        },
+        {
+          "startMs": 21512.5,
+          "durationMs": 107
+        },
+        {
+          "startMs": 22123.400000002235,
+          "durationMs": 74
+        },
+        {
+          "startMs": 22198.300000000745,
+          "durationMs": 349
+        },
+        {
+          "startMs": 22548.400000002235,
+          "durationMs": 2316
+        }
+      ],
+      "maxRafGapMs": 20933.29999999999,
+      "domStates": [
+        {
+          "atMs": 525.5,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 21873.20000000298,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 22197.900000002235,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 22472.70000000298,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-Sandbox-to-Research-1-trace.json.gz",
+      "traceEvents": 400839,
+      "journey": "Sandbox-to-Research",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 25333.5,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 6.199999999254942,
+      "longestTaskMs": 20622,
+      "longTasks": [
+        {
+          "startMs": 170.69999999925494,
+          "durationMs": 212
+        },
+        {
+          "startMs": 419.5,
+          "durationMs": 102
+        },
+        {
+          "startMs": 522.4000000022352,
+          "durationMs": 20622
+        },
+        {
+          "startMs": 21173.900000002235,
+          "durationMs": 52
+        },
+        {
+          "startMs": 21228.300000000745,
+          "durationMs": 105
+        },
+        {
+          "startMs": 21613,
+          "durationMs": 379
+        },
+        {
+          "startMs": 21992.800000000745,
+          "durationMs": 121
+        },
+        {
+          "startMs": 22342.300000000745,
+          "durationMs": 84
+        },
+        {
+          "startMs": 22426.60000000149,
+          "durationMs": 421
+        },
+        {
+          "startMs": 22848.300000000745,
+          "durationMs": 2477
+        }
+      ],
+      "maxRafGapMs": 20725.00000000006,
+      "domStates": [
+        {
+          "atMs": 528,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 22155.400000002235,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 22426.10000000149,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 22791.900000002235,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "9B0xw-MFQ_yBAXPwlTRZ3halZHSM9gPz",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-Research-to-Sandbox-1-trace.json.gz",
+      "traceEvents": 383632,
+      "journey": "Research-to-Sandbox",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 25876.599999997765,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 5.599999997764826,
+      "longestTaskMs": 21993,
+      "longTasks": [
+        {
+          "startMs": 177.39999999850988,
+          "durationMs": 195
+        },
+        {
+          "startMs": 407.0999999977648,
+          "durationMs": 71
+        },
+        {
+          "startMs": 478.30000000074506,
+          "durationMs": 21993
+        },
+        {
+          "startMs": 22471.599999997765,
+          "durationMs": 61
+        },
+        {
+          "startMs": 22546.89999999851,
+          "durationMs": 153
+        },
+        {
+          "startMs": 23147.5,
+          "durationMs": 76
+        },
+        {
+          "startMs": 23224.199999999255,
+          "durationMs": 327
+        },
+        {
+          "startMs": 23552.39999999851,
+          "durationMs": 2315
+        }
+      ],
+      "maxRafGapMs": 22058.300000000047,
+      "domStates": [
+        {
+          "atMs": 486.30000000074506,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 22918,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 23223.800000000745,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 23487.39999999851,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-Sandbox-to-Research-2-trace.json.gz",
+      "traceEvents": 414798,
+      "journey": "Sandbox-to-Research",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 25780.300000000745,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 4.099999997764826,
+      "longestTaskMs": 21738,
+      "longTasks": [
+        {
+          "startMs": 165.09999999776483,
+          "durationMs": 141
+        },
+        {
+          "startMs": 346.19999999925494,
+          "durationMs": 106
+        },
+        {
+          "startMs": 453.0999999977648,
+          "durationMs": 21738
+        },
+        {
+          "startMs": 22192.300000000745,
+          "durationMs": 55
+        },
+        {
+          "startMs": 22254,
+          "durationMs": 62
+        },
+        {
+          "startMs": 22317.89999999851,
+          "durationMs": 153
+        },
+        {
+          "startMs": 22936.599999997765,
+          "durationMs": 78
+        },
+        {
+          "startMs": 23015.5,
+          "durationMs": 325
+        },
+        {
+          "startMs": 23341.699999999255,
+          "durationMs": 2430
+        }
+      ],
+      "maxRafGapMs": 21849.900000000023,
+      "domStates": [
+        {
+          "atMs": 463.0999999977648,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 22694.300000000745,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 23015.199999999255,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 23280,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "9B0xw-MFQ_yBAXPwlTRZ3halZHSM9gPz",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-Research-to-Sandbox-2-trace.json.gz",
+      "traceEvents": 390760,
+      "journey": "Research-to-Sandbox",
+      "run": 2
+    }
+  ],
+  "fixedRuns": [
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b491-7566-b0d9-98a1d895602f",
+        "nodes": 210
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1573.0999999977648,
+      "modalDomDelayMs": 13.599999997764826,
+      "firstRafAfterClickMs": 5.699999998509156,
+      "longestTaskMs": 457,
+      "longTasks": [
+        {
+          "startMs": 922.0999999977648,
+          "durationMs": 135
+        },
+        {
+          "startMs": 1057.5,
+          "durationMs": 457
+        }
+      ],
+      "maxRafGapMs": 458.3000000000011,
+      "domStates": [
+        {
+          "atMs": 13.599999997764826,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 251.5,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 880.6999999992549,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 921.8000000007451,
+          "nodes": 210,
+          "edges": 0
+        },
+        {
+          "atMs": 1034.3999999985099,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 1122.5999999977648,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 1550.3999999985099,
+          "nodes": 210,
+          "edges": 251
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 210,
+      "finalEdges": 251,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-A-to-B-1-trace.json.gz",
+      "traceEvents": 79202,
+      "journey": "A-to-B",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 2040.199999999255,
+      "modalDomDelayMs": 9.699999999254942,
+      "firstRafAfterClickMs": 5.999999999254214,
+      "longestTaskMs": 861,
+      "longTasks": [
+        {
+          "startMs": 921.8999999985099,
+          "durationMs": 225
+        },
+        {
+          "startMs": 1147.3999999985099,
+          "durationMs": 861
+        }
+      ],
+      "maxRafGapMs": 866.6000000000004,
+      "domStates": [
+        {
+          "atMs": 9.699999999254942,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 267.6000000014901,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 876.1999999992549,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 921.6000000014901,
+          "nodes": 268,
+          "edges": 0
+        },
+        {
+          "atMs": 1117.300000000745,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 1256.300000000745,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-B-to-A-1-trace.json.gz",
+      "traceEvents": 103055,
+      "journey": "B-to-A",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b491-7566-b0d9-98a1d895602f",
+        "nodes": 210
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1557.1000000014901,
+      "modalDomDelayMs": 11.399999998509884,
+      "firstRafAfterClickMs": 6.299999999255306,
+      "longestTaskMs": 445,
+      "longTasks": [
+        {
+          "startMs": 913.8999999985099,
+          "durationMs": 139
+        },
+        {
+          "startMs": 1053.1000000014901,
+          "durationMs": 445
+        }
+      ],
+      "maxRafGapMs": 449.90000000000146,
+      "domStates": [
+        {
+          "atMs": 11.399999998509884,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 261.30000000074506,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 875.6000000014901,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 913.6999999992549,
+          "nodes": 210,
+          "edges": 0
+        },
+        {
+          "atMs": 1032.3999999985099,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 1116,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 1531.699999999255,
+          "nodes": 210,
+          "edges": 251
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 210,
+      "finalEdges": 251,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-A-to-B-2-trace.json.gz",
+      "traceEvents": 78896,
+      "journey": "A-to-B",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1973.5999999977648,
+      "modalDomDelayMs": 9.599999997764826,
+      "firstRafAfterClickMs": 6.0999999985106115,
+      "longestTaskMs": 819,
+      "longTasks": [
+        {
+          "startMs": 876.6999999992549,
+          "durationMs": 57
+        },
+        {
+          "startMs": 933.6999999992549,
+          "durationMs": 188
+        },
+        {
+          "startMs": 1121.8999999985099,
+          "durationMs": 819
+        }
+      ],
+      "maxRafGapMs": 825,
+      "domStates": [
+        {
+          "atMs": 9.599999997764826,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 257.80000000074506,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 874.5999999977648,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 933.5,
+          "nodes": 268,
+          "edges": 0
+        },
+        {
+          "atMs": 1101.5999999977648,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 1207.800000000745,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-B-to-A-2-trace.json.gz",
+      "traceEvents": 102335,
+      "journey": "B-to-A",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b491-7566-b0d9-98a1d895602f",
+        "nodes": 210
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1573.6000000014901,
+      "modalDomDelayMs": 11.300000000745058,
+      "firstRafAfterClickMs": 6,
+      "longestTaskMs": 453,
+      "longTasks": [
+        {
+          "startMs": 911.4000000022352,
+          "durationMs": 147
+        },
+        {
+          "startMs": 1059.5,
+          "durationMs": 453
+        }
+      ],
+      "maxRafGapMs": 450.09999999999854,
+      "domStates": [
+        {
+          "atMs": 11.300000000745058,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 258.1000000014901,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 874.3000000007451,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 911.1000000014901,
+          "nodes": 210,
+          "edges": 0
+        },
+        {
+          "atMs": 1039.699999999255,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 1117.6000000014901,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 1547.300000000745,
+          "nodes": 210,
+          "edges": 251
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 210,
+      "finalEdges": 251,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-A-to-B-3-trace.json.gz",
+      "traceEvents": 83751,
+      "journey": "A-to-B",
+      "run": 3
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 2015.2000000029802,
+      "modalDomDelayMs": 8.300000000745058,
+      "firstRafAfterClickMs": 6.000000000745786,
+      "longestTaskMs": 874,
+      "longTasks": [
+        {
+          "startMs": 904.6000000014901,
+          "durationMs": 53
+        },
+        {
+          "startMs": 958.4000000022352,
+          "durationMs": 150
+        },
+        {
+          "startMs": 1109,
+          "durationMs": 874
+        }
+      ],
+      "maxRafGapMs": 875,
+      "domStates": [
+        {
+          "atMs": 8.300000000745058,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 284.30000000074506,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 902.8000000007451,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 958.2000000029802,
+          "nodes": 268,
+          "edges": 0
+        },
+        {
+          "atMs": 1088.6000000014901,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 1202.2000000029802,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-B-to-A-3-trace.json.gz",
+      "traceEvents": 102258,
+      "journey": "B-to-A",
+      "run": 3
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 4018.199999999255,
+      "modalDomDelayMs": 12,
+      "firstRafAfterClickMs": 6.099999997764826,
+      "longestTaskMs": 2799,
+      "longTasks": [
+        {
+          "startMs": 723.7999999970198,
+          "durationMs": 100
+        },
+        {
+          "startMs": 823.8999999985099,
+          "durationMs": 333
+        },
+        {
+          "startMs": 1157.5,
+          "durationMs": 2799
+        }
+      ],
+      "maxRafGapMs": 2791.5999999999985,
+      "domStates": [
+        {
+          "atMs": 12,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 262.5999999977648,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 703,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 823.6999999992549,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 1107.199999999255,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 1327,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-A-to-admin-1-trace.json.gz",
+      "traceEvents": 183930,
+      "journey": "A-to-admin",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1889.699999999255,
+      "modalDomDelayMs": 19.899999998509884,
+      "firstRafAfterClickMs": 5.499999999257852,
+      "longestTaskMs": 773,
+      "longTasks": [
+        {
+          "startMs": 879.6000000014901,
+          "durationMs": 207
+        },
+        {
+          "startMs": 1087,
+          "durationMs": 773
+        }
+      ],
+      "maxRafGapMs": 774.8999999999942,
+      "domStates": [
+        {
+          "atMs": 19.899999998509884,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 214.69999999925494,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 832.5,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 879.3999999985099,
+          "nodes": 268,
+          "edges": 0
+        },
+        {
+          "atMs": 1058.199999999255,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 1190.699999999255,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-admin-to-A-1-trace.json.gz",
+      "traceEvents": 103281,
+      "journey": "admin-to-A",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 3807.800000000745,
+      "modalDomDelayMs": 10.399999998509884,
+      "firstRafAfterClickMs": 6.099999999256397,
+      "longestTaskMs": 2616,
+      "longTasks": [
+        {
+          "startMs": 669.6000000014901,
+          "durationMs": 89
+        },
+        {
+          "startMs": 759.1000000014901,
+          "durationMs": 341
+        },
+        {
+          "startMs": 1101.1000000014901,
+          "durationMs": 2616
+        },
+        {
+          "startMs": 3721.89999999851,
+          "durationMs": 69
+        }
+      ],
+      "maxRafGapMs": 2616.800000000003,
+      "domStates": [
+        {
+          "atMs": 10.399999998509884,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 190.30000000074506,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 667.3000000007451,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 758.8000000007451,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 1064.5,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 1251.1000000014901,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-A-to-admin-2-trace.json.gz",
+      "traceEvents": 179703,
+      "journey": "A-to-admin",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1997.5,
+      "modalDomDelayMs": 21.5,
+      "firstRafAfterClickMs": 5.900000000743603,
+      "longestTaskMs": 882,
+      "longTasks": [
+        {
+          "startMs": 866.5,
+          "durationMs": 52
+        },
+        {
+          "startMs": 919.5,
+          "durationMs": 155
+        },
+        {
+          "startMs": 1075.1000000014901,
+          "durationMs": 882
+        }
+      ],
+      "maxRafGapMs": 883.3000000000029,
+      "domStates": [
+        {
+          "atMs": 21.5,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 249.5,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 862.4000000022352,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 919.3000000007451,
+          "nodes": 268,
+          "edges": 0
+        },
+        {
+          "atMs": 1058.1000000014901,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 1160.4000000022352,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-admin-to-A-2-trace.json.gz",
+      "traceEvents": 106983,
+      "journey": "admin-to-A",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 5583.60000000149,
+      "modalDomDelayMs": 21,
+      "firstRafAfterClickMs": 5.900000000750879,
+      "longestTaskMs": 2867,
+      "longTasks": [
+        {
+          "startMs": 2192.300000000745,
+          "durationMs": 115
+        },
+        {
+          "startMs": 2307.7000000029802,
+          "durationMs": 348
+        },
+        {
+          "startMs": 2656.800000000745,
+          "durationMs": 2867
+        }
+      ],
+      "maxRafGapMs": 2866.7999999999884,
+      "domStates": [
+        {
+          "atMs": 21,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1483.300000000745,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1647.5,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2127.60000000149,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2307.5,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 2602.800000000745,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 2842.800000000745,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "9B0xw-MFQ_yBAXPwlTRZ3halZHSM9gPz",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-Research-to-Sandbox-1-trace.json.gz",
+      "traceEvents": 193624,
+      "journey": "Research-to-Sandbox",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 5593.400000002235,
+      "modalDomDelayMs": 20.600000001490116,
+      "firstRafAfterClickMs": 5.800000000745058,
+      "longestTaskMs": 2877,
+      "longTasks": [
+        {
+          "startMs": 2201,
+          "durationMs": 79
+        },
+        {
+          "startMs": 2280.5,
+          "durationMs": 378
+        },
+        {
+          "startMs": 2658.900000002235,
+          "durationMs": 2877
+        }
+      ],
+      "maxRafGapMs": 2875,
+      "domStates": [
+        {
+          "atMs": 20.600000001490116,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1512,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1687.2000000029802,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2152.5,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2280.2000000029802,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 2609.400000002235,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 2841.300000000745,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-Sandbox-to-Research-1-trace.json.gz",
+      "traceEvents": 189999,
+      "journey": "Sandbox-to-Research",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 5671.5,
+      "modalDomDelayMs": 19.399999998509884,
+      "firstRafAfterClickMs": 5.699999998512794,
+      "longestTaskMs": 3030,
+      "longTasks": [
+        {
+          "startMs": 2175.699999999255,
+          "durationMs": 108
+        },
+        {
+          "startMs": 2283.800000000745,
+          "durationMs": 297
+        },
+        {
+          "startMs": 2581.89999999851,
+          "durationMs": 3030
+        }
+      ],
+      "maxRafGapMs": 3020.800000000003,
+      "domStates": [
+        {
+          "atMs": 19.399999998509884,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1471.8999999985099,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1639.300000000745,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2122.099999997765,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2283.599999997765,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 2544,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 2761.599999997765,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "9B0xw-MFQ_yBAXPwlTRZ3halZHSM9gPz",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-Research-to-Sandbox-2-trace.json.gz",
+      "traceEvents": 195225,
+      "journey": "Research-to-Sandbox",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 5391.10000000149,
+      "modalDomDelayMs": 18.600000001490116,
+      "firstRafAfterClickMs": 5.999999999257852,
+      "longestTaskMs": 2665,
+      "longTasks": [
+        {
+          "startMs": 2201.699999999255,
+          "durationMs": 83
+        },
+        {
+          "startMs": 2285.39999999851,
+          "durationMs": 371
+        },
+        {
+          "startMs": 2657.39999999851,
+          "durationMs": 2665
+        }
+      ],
+      "maxRafGapMs": 2658.4000000000087,
+      "domStates": [
+        {
+          "atMs": 18.600000001490116,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1491.300000000745,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1672.300000000745,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2152.800000000745,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2285.199999999255,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 2614.5,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 2810.5,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-Sandbox-to-Research-2-trace.json.gz",
+      "traceEvents": 188922,
+      "journey": "Sandbox-to-Research",
+      "run": 2
+    }
+  ],
+  "preliminaryFixedRuns": [
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b491-7566-b0d9-98a1d895602f",
+        "nodes": 210
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1556.800000000745,
+      "modalDomDelayMs": 17.400000002235174,
+      "firstRafAfterClickMs": 6.000000001484295,
+      "longestTaskMs": 395,
+      "longTasks": [
+        {
+          "startMs": 895.6000000014901,
+          "durationMs": 55
+        },
+        {
+          "startMs": 951.4000000022352,
+          "durationMs": 148
+        },
+        {
+          "startMs": 1099.699999999255,
+          "durationMs": 395
+        }
+      ],
+      "maxRafGapMs": 400,
+      "domStates": [
+        {
+          "atMs": 17.400000002235174,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 270.69999999925494,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 892.1000000014901,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 951.1999999992549,
+          "nodes": 210,
+          "edges": 0
+        },
+        {
+          "atMs": 1079,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 1162.9000000022352,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 1528,
+          "nodes": 210,
+          "edges": 251
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 210,
+      "finalEdges": 251,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-A-to-B-1-trace.json.gz",
+      "traceEvents": 80844,
+      "journey": "A-to-B",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1873.199999999255,
+      "modalDomDelayMs": 13.699999999254942,
+      "firstRafAfterClickMs": 5.600000000005821,
+      "longestTaskMs": 655,
+      "longTasks": [
+        {
+          "startMs": 912.0999999977648,
+          "durationMs": 71
+        },
+        {
+          "startMs": 984,
+          "durationMs": 209
+        },
+        {
+          "startMs": 1193.8999999985099,
+          "durationMs": 655
+        }
+      ],
+      "maxRafGapMs": 658.2999999999884,
+      "domStates": [
+        {
+          "atMs": 13.699999999254942,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 289.8999999985099,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 909.6999999992549,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 983.6999999992549,
+          "nodes": 268,
+          "edges": 0
+        },
+        {
+          "atMs": 1162.5999999977648,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 1288.0999999977648,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-B-to-A-1-trace.json.gz",
+      "traceEvents": 99541,
+      "journey": "B-to-A",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b491-7566-b0d9-98a1d895602f",
+        "nodes": 210
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1606.800000000745,
+      "modalDomDelayMs": 17.300000000745058,
+      "firstRafAfterClickMs": 5.800000002229353,
+      "longestTaskMs": 448,
+      "longTasks": [
+        {
+          "startMs": 913.1000000014901,
+          "durationMs": 52
+        },
+        {
+          "startMs": 966,
+          "durationMs": 119
+        },
+        {
+          "startMs": 1085.9000000022352,
+          "durationMs": 448
+        }
+      ],
+      "maxRafGapMs": 458.3999999999942,
+      "domStates": [
+        {
+          "atMs": 17.300000000745058,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 292.4000000022352,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 911,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 965.7000000029802,
+          "nodes": 210,
+          "edges": 0
+        },
+        {
+          "atMs": 1066,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 1567.9000000022352,
+          "nodes": 210,
+          "edges": 251
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 210,
+      "finalEdges": 251,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-A-to-B-2-trace.json.gz",
+      "traceEvents": 82909,
+      "journey": "A-to-B",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1935.8999999985099,
+      "modalDomDelayMs": 13.299999997019768,
+      "firstRafAfterClickMs": 5.699999999254942,
+      "longestTaskMs": 708,
+      "longTasks": [
+        {
+          "startMs": 952.7999999970198,
+          "durationMs": 245
+        },
+        {
+          "startMs": 1198,
+          "durationMs": 708
+        }
+      ],
+      "maxRafGapMs": 716.5999999999767,
+      "domStates": [
+        {
+          "atMs": 13.299999997019768,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 282.8999999985099,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 903.3999999985099,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 952.5,
+          "nodes": 268,
+          "edges": 0
+        },
+        {
+          "atMs": 1153,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 1309.3999999985099,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-B-to-A-2-trace.json.gz",
+      "traceEvents": 99185,
+      "journey": "B-to-A",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b491-7566-b0d9-98a1d895602f",
+        "nodes": 210
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1571.9000000022352,
+      "modalDomDelayMs": 17,
+      "firstRafAfterClickMs": 4.400000002235174,
+      "longestTaskMs": 432,
+      "longTasks": [
+        {
+          "startMs": 907.2000000029802,
+          "durationMs": 169
+        },
+        {
+          "startMs": 1076.9000000022352,
+          "durationMs": 432
+        }
+      ],
+      "maxRafGapMs": 441.70000000001164,
+      "domStates": [
+        {
+          "atMs": 17,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 261.5,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 865.1000000014901,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 906.9000000022352,
+          "nodes": 210,
+          "edges": 0
+        },
+        {
+          "atMs": 1050,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 1136.4000000022352,
+          "nodes": 210,
+          "edges": 251
+        },
+        {
+          "atMs": 1544.1000000014901,
+          "nodes": 210,
+          "edges": 251
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 210,
+      "finalEdges": 251,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-A-to-B-3-trace.json.gz",
+      "traceEvents": 79731,
+      "journey": "A-to-B",
+      "run": 3
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1865.5,
+      "modalDomDelayMs": 14.100000001490116,
+      "firstRafAfterClickMs": 6.300000002229353,
+      "longestTaskMs": 670,
+      "longTasks": [
+        {
+          "startMs": 941.8000000007451,
+          "durationMs": 228
+        },
+        {
+          "startMs": 1170.5,
+          "durationMs": 670
+        }
+      ],
+      "maxRafGapMs": 675,
+      "domStates": [
+        {
+          "atMs": 14.100000001490116,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 278.80000000074506,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 892.2000000029802,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 941.6000000014901,
+          "nodes": 268,
+          "edges": 0
+        },
+        {
+          "atMs": 1129.800000000745,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 1278.2000000029802,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-B-to-A-3-trace.json.gz",
+      "traceEvents": 99242,
+      "journey": "B-to-A",
+      "run": 3
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 3915.7000000029802,
+      "modalDomDelayMs": 17.800000000745058,
+      "firstRafAfterClickMs": 5.900000002235174,
+      "longestTaskMs": 2624,
+      "longTasks": [
+        {
+          "startMs": 703.7000000029802,
+          "durationMs": 120
+        },
+        {
+          "startMs": 824.3000000007451,
+          "durationMs": 375
+        },
+        {
+          "startMs": 1199.7000000029802,
+          "durationMs": 2624
+        },
+        {
+          "startMs": 3828.300000000745,
+          "durationMs": 67
+        }
+      ],
+      "maxRafGapMs": 2629.100000000006,
+      "domStates": [
+        {
+          "atMs": 17.800000000745058,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 219.30000000074506,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 702.2000000029802,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 824.1000000014901,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 1128.2000000029802,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 1385.4000000022352,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-A-to-admin-1-trace.json.gz",
+      "traceEvents": 179291,
+      "journey": "A-to-admin",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1890.300000000745,
+      "modalDomDelayMs": 31.900000002235174,
+      "firstRafAfterClickMs": 6.000000002240995,
+      "longestTaskMs": 753,
+      "longTasks": [
+        {
+          "startMs": 887.1000000014901,
+          "durationMs": 64
+        },
+        {
+          "startMs": 951.3000000007451,
+          "durationMs": 160
+        },
+        {
+          "startMs": 1112.1000000014901,
+          "durationMs": 753
+        }
+      ],
+      "maxRafGapMs": 758.2000000000116,
+      "domStates": [
+        {
+          "atMs": 31.900000002235174,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 254.30000000074506,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 884.5,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 951.1000000014901,
+          "nodes": 268,
+          "edges": 0
+        },
+        {
+          "atMs": 1085.9000000022352,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 1224.300000000745,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-admin-to-A-1-trace.json.gz",
+      "traceEvents": 99718,
+      "journey": "admin-to-A",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 3906.89999999851,
+      "modalDomDelayMs": 16.899999998509884,
+      "firstRafAfterClickMs": 6.200000000739237,
+      "longestTaskMs": 2642,
+      "longTasks": [
+        {
+          "startMs": 690.1000000014901,
+          "durationMs": 101
+        },
+        {
+          "startMs": 791.3000000007451,
+          "durationMs": 406
+        },
+        {
+          "startMs": 1197.8999999985099,
+          "durationMs": 2642
+        }
+      ],
+      "maxRafGapMs": 2650,
+      "domStates": [
+        {
+          "atMs": 16.899999998509884,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 204.5,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 689,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 791.1000000014901,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 1135.699999999255,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 1372.6000000014901,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-A-to-admin-2-trace.json.gz",
+      "traceEvents": 174904,
+      "journey": "A-to-admin",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1923.3999999985099,
+      "modalDomDelayMs": 28.5,
+      "firstRafAfterClickMs": 5.8999999992665835,
+      "longestTaskMs": 774,
+      "longTasks": [
+        {
+          "startMs": 841.6999999992549,
+          "durationMs": 68
+        },
+        {
+          "startMs": 909.8999999985099,
+          "durationMs": 216
+        },
+        {
+          "startMs": 1126,
+          "durationMs": 774
+        }
+      ],
+      "maxRafGapMs": 775,
+      "domStates": [
+        {
+          "atMs": 28.5,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 222.09999999776483,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 840.2999999970198,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 909.5999999977648,
+          "nodes": 268,
+          "edges": 0
+        },
+        {
+          "atMs": 1095.199999999255,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 1217.2999999970198,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-admin-to-A-2-trace.json.gz",
+      "traceEvents": 103437,
+      "journey": "admin-to-A",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 5431,
+      "modalDomDelayMs": 29.700000002980232,
+      "firstRafAfterClickMs": 6.1000000007443305,
+      "longestTaskMs": 2548,
+      "longTasks": [
+        {
+          "startMs": 2226.60000000149,
+          "durationMs": 54
+        },
+        {
+          "startMs": 2284.7000000029802,
+          "durationMs": 149
+        },
+        {
+          "startMs": 2434.400000002235,
+          "durationMs": 386
+        },
+        {
+          "startMs": 2821.10000000149,
+          "durationMs": 2548
+        }
+      ],
+      "maxRafGapMs": 2550.0999999999985,
+      "domStates": [
+        {
+          "atMs": 29.700000002980232,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1555.9000000022352,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1733.7000000029802,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2209.400000002235,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2433.900000002235,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 2766.2000000029802,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 2982.10000000149,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "9B0xw-MFQ_yBAXPwlTRZ3halZHSM9gPz",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-Research-to-Sandbox-1-trace.json.gz",
+      "traceEvents": 194208,
+      "journey": "Research-to-Sandbox",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 5566.60000000149,
+      "modalDomDelayMs": 30,
+      "firstRafAfterClickMs": 5.799999999253487,
+      "longestTaskMs": 2854,
+      "longTasks": [
+        {
+          "startMs": 2143.89999999851,
+          "durationMs": 90
+        },
+        {
+          "startMs": 2234.300000000745,
+          "durationMs": 415
+        },
+        {
+          "startMs": 2649.39999999851,
+          "durationMs": 2854
+        }
+      ],
+      "maxRafGapMs": 2858.300000000003,
+      "domStates": [
+        {
+          "atMs": 30,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1489.699999999255,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1664.800000000745,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2089.800000000745,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2234,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 2594.5,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 2808.39999999851,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-Sandbox-to-Research-1-trace.json.gz",
+      "traceEvents": 193784,
+      "journey": "Sandbox-to-Research",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 5597.800000000745,
+      "modalDomDelayMs": 29.5,
+      "firstRafAfterClickMs": 5.799999998511339,
+      "longestTaskMs": 2812,
+      "longTasks": [
+        {
+          "startMs": 2211,
+          "durationMs": 98
+        },
+        {
+          "startMs": 2309.599999997765,
+          "durationMs": 416
+        },
+        {
+          "startMs": 2725.800000000745,
+          "durationMs": 2812
+        }
+      ],
+      "maxRafGapMs": 2816.699999999997,
+      "domStates": [
+        {
+          "atMs": 29.5,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1499.5999999977648,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1688.5,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2160.199999999255,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2309.39999999851,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 2670.89999999851,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 2887.5,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "9B0xw-MFQ_yBAXPwlTRZ3halZHSM9gPz",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-Research-to-Sandbox-2-trace.json.gz",
+      "traceEvents": 192006,
+      "journey": "Research-to-Sandbox",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 5467.300000000745,
+      "modalDomDelayMs": 28.800000000745058,
+      "firstRafAfterClickMs": 5.899999998509884,
+      "longestTaskMs": 2737,
+      "longTasks": [
+        {
+          "startMs": 2182,
+          "durationMs": 111
+        },
+        {
+          "startMs": 2293.199999999255,
+          "durationMs": 376
+        },
+        {
+          "startMs": 2669.699999999255,
+          "durationMs": 2737
+        }
+      ],
+      "maxRafGapMs": 2750.0999999999985,
+      "domStates": [
+        {
+          "atMs": 28.800000000745058,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1475.3999999985099,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1647.800000000745,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2133.39999999851,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2293,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 2613.199999999255,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 2828.300000000745,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-Sandbox-to-Research-2-trace.json.gz",
+      "traceEvents": 191368,
+      "journey": "Sandbox-to-Research",
+      "run": 2
+    }
+  ],
+  "warmups": [
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 1822.5,
+      "modalDomDelayMs": 37.099999997764826,
+      "firstRafAfterClickMs": 4.799999999260763,
+      "longestTaskMs": 645,
+      "longTasks": [
+        {
+          "startMs": 849.2999999970198,
+          "durationMs": 80
+        },
+        {
+          "startMs": 929.5999999977648,
+          "durationMs": 218
+        },
+        {
+          "startMs": 1148,
+          "durationMs": 645
+        }
+      ],
+      "maxRafGapMs": 650,
+      "domStates": [
+        {
+          "atMs": 37.099999997764826,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 221.39999999850988,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 841.7999999970198,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 929.3999999985099,
+          "nodes": 268,
+          "edges": 0
+        },
+        {
+          "atMs": 1119.7999999970198,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 1238.2999999970198,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-admin-A-warmup-trace.json.gz",
+      "traceEvents": 121356
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 26052,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 5.59999999701904,
+      "longestTaskMs": 19878,
+      "longTasks": [
+        {
+          "startMs": 178.79999999701977,
+          "durationMs": 244
+        },
+        {
+          "startMs": 460.5999999977648,
+          "durationMs": 19878
+        },
+        {
+          "startMs": 20402.099999997765,
+          "durationMs": 217
+        },
+        {
+          "startMs": 20638.599999997765,
+          "durationMs": 558
+        },
+        {
+          "startMs": 21197,
+          "durationMs": 79
+        },
+        {
+          "startMs": 21277.5,
+          "durationMs": 75
+        },
+        {
+          "startMs": 21353.29999999702,
+          "durationMs": 4368
+        }
+      ],
+      "maxRafGapMs": 19874.9,
+      "domStates": [
+        {
+          "atMs": 423.0999999977648,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 470.79999999701977,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 20618.5,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 21195,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 26014.89999999851,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-admin-A-warmup-trace.json.gz",
+      "traceEvents": 233689
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 32753.89999999851,
+      "modalDomDelayMs": null,
+      "firstRafAfterClickMs": 5.699999997043051,
+      "longestTaskMs": 19728,
+      "longTasks": [
+        {
+          "startMs": 170.09999999776483,
+          "durationMs": 167
+        },
+        {
+          "startMs": 337.19999999925494,
+          "durationMs": 228
+        },
+        {
+          "startMs": 566.2999999970198,
+          "durationMs": 11848
+        },
+        {
+          "startMs": 12419.099999997765,
+          "durationMs": 162
+        },
+        {
+          "startMs": 12581.199999999255,
+          "durationMs": 55
+        },
+        {
+          "startMs": 12642.199999999255,
+          "durationMs": 107
+        },
+        {
+          "startMs": 12778.099999997765,
+          "durationMs": 19728
+        },
+        {
+          "startMs": 32636.5,
+          "durationMs": 51
+        }
+      ],
+      "maxRafGapMs": 19733.20000000001,
+      "domStates": [
+        {
+          "atMs": 336.79999999701977,
+          "nodes": 475,
+          "edges": 435
+        },
+        {
+          "atMs": 541,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 648,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 32687.39999999851,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/baseline-cross-admin-warmup-trace.json.gz",
+      "traceEvents": 397232
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11c36-b35f-7e0c-b237-a9969afbd948",
+        "nodes": 268
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 3623.39999999851,
+      "modalDomDelayMs": 23.599999997764826,
+      "firstRafAfterClickMs": 5.899999997765008,
+      "longestTaskMs": 925,
+      "longTasks": [
+        {
+          "startMs": 2447.89999999851,
+          "durationMs": 52
+        },
+        {
+          "startMs": 2500.699999999255,
+          "durationMs": 164
+        },
+        {
+          "startMs": 2664.89999999851,
+          "durationMs": 925
+        }
+      ],
+      "maxRafGapMs": 925,
+      "domStates": [
+        {
+          "atMs": 23.599999997764826,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1545.199999999255,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1787.3999999985099,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2391.699999999255,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2500.39999999851,
+          "nodes": 268,
+          "edges": 0
+        },
+        {
+          "atMs": 2646.699999999255,
+          "nodes": 268,
+          "edges": 435
+        },
+        {
+          "atMs": 2774.099999997765,
+          "nodes": 268,
+          "edges": 435
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 268,
+      "finalEdges": 435,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-A-warmup-trace.json.gz",
+      "traceEvents": 111879
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 4136.5,
+      "modalDomDelayMs": 12.199999999254942,
+      "firstRafAfterClickMs": 5.899999999252032,
+      "longestTaskMs": 2923,
+      "longTasks": [
+        {
+          "startMs": 697.3999999985099,
+          "durationMs": 76
+        },
+        {
+          "startMs": 774,
+          "durationMs": 374
+        },
+        {
+          "startMs": 1148.5,
+          "durationMs": 2923
+        }
+      ],
+      "maxRafGapMs": 2916.5999999999985,
+      "domStates": [
+        {
+          "atMs": 12.199999999254942,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 204.19999999925494,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 694.8000000007451,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 773.8000000007451,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 1092,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 1319,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": true,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "trace": "plans/evidence/demand-performance-phase1/fixed-matched-cross-admin-warmup-trace.json.gz",
+      "traceEvents": 180243
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1.25
+      },
+      "durationMs": 5981.60000000149,
+      "modalDomDelayMs": 31.399999998509884,
+      "firstRafAfterClickMs": 5.39999999925476,
+      "longestTaskMs": 3157,
+      "longTasks": [
+        {
+          "startMs": 2232.300000000745,
+          "durationMs": 117
+        },
+        {
+          "startMs": 2349.89999999851,
+          "durationMs": 403
+        },
+        {
+          "startMs": 2753.800000000745,
+          "durationMs": 3157
+        }
+      ],
+      "maxRafGapMs": 3162.6000000000004,
+      "domStates": [
+        {
+          "atMs": 31.399999998509884,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1553.300000000745,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 1741.3999999985099,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2162.89999999851,
+          "nodes": 0,
+          "edges": 0
+        },
+        {
+          "atMs": 2349.699999999255,
+          "nodes": 475,
+          "edges": 0
+        },
+        {
+          "atMs": 2679.10000000149,
+          "nodes": 475,
+          "edges": 873
+        },
+        {
+          "atMs": 2954.699999999255,
+          "nodes": 475,
+          "edges": 873
+        }
+      ],
+      "unexpectedAddedNodeCount": 0,
+      "finalNodes": 475,
+      "finalEdges": 873,
+      "sameDocument": false,
+      "wikiEntries": 475,
+      "outgoingWikiEntries": 475,
+      "allStoredPositionsUnchanged": true,
+      "generation": "WH2NPr0Js8Je1FW6_jx2bCx_bCZkuw_N",
+      "layoutMetrics": {},
+      "trace": "plans/evidence/demand-performance-phase1/fixed-cross-admin-warmup-trace.json.gz",
+      "traceEvents": 193472
+    }
+  ],
+  "correctness": {
+    "allMatchedFixedPositionsPreserved": true,
+    "allMatchedFixedWikiCounts475": true,
+    "sameKBPreservesDocument": true,
+    "crossKBReplacesDocument": true,
+    "noUnexpectedAddedTargetNodes": true,
+    "noRecordedAutomaticFcose": true
+  },
+  "residual": "Full graph remount/measurement still blocks for 2.6-3.0 seconds. Source-mapped JS self samples within the longest renderer task include updateNodeInternals, React Flow edge/store selectors, Zustand shallow comparisons, external-store memoized selectors and React DOM context propagation. Native/program and GC samples remain substantial; JS self samples are not CPU-time percentages. No additional rendering optimization was selected or implemented.",
+  "limitations": [
+    "No agreed responsiveness targets; no claim of closing the Phase 1 responsiveness gate.",
+    "Production timing is local, instrumented, with profiler overhead; current matched distributions are not the original Phase 0 environment replay with original geometry.",
+    "All baseline runs precede the final matched fixed runs; no randomized ABBA order or user-device measurement.",
+    "Observation ends two frames after authoritative ready projection; no certified INP/compositor presentation claim.",
+    "An initial cross-room probe incorrectly expected the Sandbox team projection to contain 210 nodes; its actual assigned subset permits all 475. It timed out and is excluded. An interrupted initial baseline cross-room recording is also excluded.",
+    "Initial fixed recordings used rendered-projection completion rather than the later explicit provider-ownership completion checks; retained as preliminary data only.",
+    "Production held-schema screenshot was captured, but combined release/retry automation timed out; later visible Try again recovered 268 nodes. Screenshot is UI evidence, not a passed combined smoke."
+  ]
+}

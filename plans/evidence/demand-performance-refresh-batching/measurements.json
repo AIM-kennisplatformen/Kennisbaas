@@ -1,0 +1,2707 @@
+{
+  "date": "2026-10-08",
+  "scope": "Permanent application-level per-canvas refresh batching; no changes to tokens, authentication, team authorization, transport recovery or persistence quiet periods.",
+  "fixture": {
+    "concepts": 475,
+    "arrows": 873,
+    "wikis": 475,
+    "copiedPositionsExact": true,
+    "copiedWikisExact": true
+  },
+  "environment": {
+    "origin": "http://localhost:5173",
+    "serving": "Temporary real static server; development configuration unchanged",
+    "browser": "Chromium 150",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1.25
+    },
+    "composeProject": "demand-phase0",
+    "setup": "Owning scenario reset disposable fixtures. Opened Research, let automatic initial layout complete and save, re-added admin memberships, then copied the empty Sandbox with exact stored positions and wiki contents before existing-graph recordings."
+  },
+  "build": {
+    "bundle": "index-De8Cdsmh.js",
+    "sha256": "b2521b15b6ba3f693eef6911422d29a11cc8b3b6d899d80593fe2bb72f669bc4",
+    "baselineBundle": "index-CiPj5y4r.js",
+    "baselineArchive": "../demand-performance-phase1/production-dist.tar.gz",
+    "sourceMap": "production-assets.tar.gz:assets/index-De8Cdsmh.js.map"
+  },
+  "comparison": {
+    "before": {
+      "runs": 3,
+      "longestTaskMs": {
+        "median": 2469,
+        "min": 2407,
+        "max": 2522
+      },
+      "totalReadyMs": {
+        "median": 5075.29999999702,
+        "min": 4996.5,
+        "max": 5179.70000000298
+      },
+      "explicitRefreshCalls": 475,
+      "layoutCount": 484
+    },
+    "afterInitial": {
+      "runs": 3,
+      "longestTaskMs": {
+        "median": 342,
+        "min": 320,
+        "max": 343
+      },
+      "totalReadyMs": {
+        "median": 2835.2999999970198,
+        "min": 2810.10000000149,
+        "max": 2876.2000000029802
+      },
+      "explicitRefreshCalls": 1,
+      "layoutCount": 12
+    },
+    "afterReversal": {
+      "runs": 3,
+      "longestTaskMs": {
+        "median": 341,
+        "min": 341,
+        "max": 355
+      },
+      "totalReadyMs": {
+        "median": 2770.199999999255,
+        "min": 2759.900000002235,
+        "max": 2822.699999999255
+      },
+      "explicitRefreshCalls": 1,
+      "layoutCount": 12
+    }
+  },
+  "subsetSummary": [
+    {
+      "journey": "admin-to-A",
+      "runs": 2,
+      "longestTaskMs": {
+        "median": 176.5,
+        "min": 172,
+        "max": 181
+      },
+      "totalReadyMs": {
+        "median": 1243.6500000022352,
+        "min": 1224.4000000022352,
+        "max": 1262.9000000022352
+      },
+      "explicitRefreshCalls": 1,
+      "layoutCount": 8.5
+    },
+    {
+      "journey": "A-to-B",
+      "runs": 2,
+      "longestTaskMs": {
+        "median": 113.5,
+        "min": 95,
+        "max": 132
+      },
+      "totalReadyMs": {
+        "median": 1145.1000000014901,
+        "min": 1139.7000000029802,
+        "max": 1150.5
+      },
+      "explicitRefreshCalls": 1,
+      "layoutCount": 9.5
+    },
+    {
+      "journey": "B-to-A",
+      "runs": 2,
+      "longestTaskMs": {
+        "median": 167.5,
+        "min": 130,
+        "max": 205
+      },
+      "totalReadyMs": {
+        "median": 1244.550000000745,
+        "min": 1208.800000000745,
+        "max": 1280.300000000745
+      },
+      "explicitRefreshCalls": 1,
+      "layoutCount": 8.5
+    },
+    {
+      "journey": "A-to-admin",
+      "runs": 2,
+      "longestTaskMs": {
+        "median": 331.5,
+        "min": 317,
+        "max": 346
+      },
+      "totalReadyMs": {
+        "median": 1291.7999999988824,
+        "min": 1285.5,
+        "max": 1298.0999999977648
+      },
+      "explicitRefreshCalls": 1,
+      "layoutCount": 8
+    }
+  ],
+  "beforeRuns": [
+    {
+      "target": {
+        "kbSlug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "totalReadyMs": 4996.5,
+      "observationEndMs": 5349.5,
+      "modalAtMs": 22,
+      "firstNodesAtMs": 2249.39999999851,
+      "firstEdgesAtMs": 2550.39999999851,
+      "longestTaskMs": 2407,
+      "longTasks": [
+        {
+          "startMs": 2162.800000000745,
+          "durationMs": 86
+        },
+        {
+          "startMs": 2249.699999999255,
+          "durationMs": 335
+        },
+        {
+          "startMs": 2585.5,
+          "durationMs": 2407
+        }
+      ],
+      "maxRafGapMs": 2408.4000000000005,
+      "measurement": {
+        "calls": 475,
+        "items": 475,
+        "singletonCalls": 475,
+        "totalMs": 1996.5999999381602,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 23.599999997764826,
+          "headersMs": 1339.699999999255,
+          "bodyReadMs": 1340.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1340.699999999255,
+          "headersMs": 1480.800000000745,
+          "bodyReadMs": 1481.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1506.3999999985099,
+          "headersMs": 1615.5,
+          "bodyReadMs": 1658.0999999977648,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "startMs": 1660,
+          "headersMs": 1904.699999999255,
+          "bodyReadMs": 1905.0999999977648,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "startMs": 1660.800000000745,
+          "headersMs": 2057.89999999851,
+          "bodyReadMs": 2058.5,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "startMs": 2161.800000000745,
+          "headersMs": 4995.300000000745,
+          "bodyReadMs": 4999.599999997765,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": true,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "pre-batching-control",
+      "metrics": {
+        "TaskDuration": 3.031113,
+        "ScriptDuration": 2.401116,
+        "LayoutDuration": 0.253598,
+        "RecalcStyleDuration": 0.233835,
+        "LayoutCount": 484,
+        "RecalcStyleCount": 506,
+        "JSHeapUsedSize": 6578392
+      },
+      "network": [
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 1315.066
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 138.604
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 107.921
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.936
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 242.572
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 396.367
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 1310.035
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.791
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "totalReadyMs": 5179.70000000298,
+      "observationEndMs": 5541.10000000149,
+      "modalAtMs": 21.800000000745058,
+      "firstNodesAtMs": 2277.800000000745,
+      "firstEdgesAtMs": 2599.10000000149,
+      "longestTaskMs": 2522,
+      "longTasks": [
+        {
+          "startMs": 2204.400000002235,
+          "durationMs": 73
+        },
+        {
+          "startMs": 2278.10000000149,
+          "durationMs": 373
+        },
+        {
+          "startMs": 2651.300000000745,
+          "durationMs": 2522
+        },
+        {
+          "startMs": 5180.20000000298,
+          "durationMs": 68
+        }
+      ],
+      "maxRafGapMs": 2516.5999999999985,
+      "measurement": {
+        "calls": 475,
+        "items": 475,
+        "singletonCalls": 475,
+        "totalMs": 2082.5000000186265,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "startMs": 23.600000001490116,
+          "headersMs": 1410.4000000022352,
+          "bodyReadMs": 1410.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1411.300000000745,
+          "headersMs": 1545.300000000745,
+          "bodyReadMs": 1545.5,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1572.6000000014901,
+          "headersMs": 1673.800000000745,
+          "bodyReadMs": 1717.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 1719.2000000029802,
+          "headersMs": 1907.6000000014901,
+          "bodyReadMs": 1907.800000000745,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 1720.2000000029802,
+          "headersMs": 2108.400000002235,
+          "bodyReadMs": 2108.800000000745,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 2203.400000002235,
+          "headersMs": 5176.400000002235,
+          "bodyReadMs": 5180.10000000149,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": true,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "pre-batching-control",
+      "metrics": {
+        "TaskDuration": 3.240949,
+        "ScriptDuration": 2.538176,
+        "LayoutDuration": 0.246513,
+        "RecalcStyleDuration": 0.241078,
+        "LayoutCount": 484,
+        "RecalcStyleCount": 506,
+        "JSHeapUsedSize": -26948836
+      },
+      "network": [
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 1385.834
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 132.87
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 100.624
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.862
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 186.383
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 387.525
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 1318.546
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.82
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "totalReadyMs": 5075.29999999702,
+      "observationEndMs": 5432.5,
+      "modalAtMs": 22.899999998509884,
+      "firstNodesAtMs": 2286.099999997765,
+      "firstEdgesAtMs": 2551.099999997765,
+      "longestTaskMs": 2469,
+      "longTasks": [
+        {
+          "startMs": 2197.5,
+          "durationMs": 88
+        },
+        {
+          "startMs": 2286.39999999851,
+          "durationMs": 313
+        },
+        {
+          "startMs": 2600.099999997765,
+          "durationMs": 2469
+        },
+        {
+          "startMs": 5075.699999999255,
+          "durationMs": 77
+        }
+      ],
+      "maxRafGapMs": 2466.7000000000007,
+      "measurement": {
+        "calls": 475,
+        "items": 475,
+        "singletonCalls": 475,
+        "totalMs": 2050.900000028312,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 24.699999999254942,
+          "headersMs": 1394.699999999255,
+          "bodyReadMs": 1395.0999999977648,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1395.3999999985099,
+          "headersMs": 1542.199999999255,
+          "bodyReadMs": 1542.2999999970198,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1573.0999999977648,
+          "headersMs": 1666.199999999255,
+          "bodyReadMs": 1709.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "startMs": 1712.5999999977648,
+          "headersMs": 1900.2999999970198,
+          "bodyReadMs": 1900.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "startMs": 1713.7999999970198,
+          "headersMs": 2105,
+          "bodyReadMs": 2105.5,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "startMs": 2196.199999999255,
+          "headersMs": 5072.199999999255,
+          "bodyReadMs": 5075.599999997765,
+          "status": 200
+        }
+      ],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": true,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "pre-batching-control",
+      "metrics": {
+        "TaskDuration": 3.168002,
+        "ScriptDuration": 2.466824,
+        "LayoutDuration": 0.237986,
+        "RecalcStyleDuration": 0.232817,
+        "LayoutCount": 484,
+        "RecalcStyleCount": 506,
+        "JSHeapUsedSize": -8805432
+      },
+      "network": [
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 1369.04
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 145.645
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 92.376
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.649
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 185.755
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 390.595
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 1309.719
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.845
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 3
+    }
+  ],
+  "afterRuns": [
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "totalReadyMs": 2876.2000000029802,
+      "observationEndMs": 3229.60000000149,
+      "modalAtMs": 30.200000002980232,
+      "firstNodesAtMs": 2390.900000002235,
+      "firstEdgesAtMs": 2663.800000000745,
+      "longestTaskMs": 320,
+      "longTasks": [
+        {
+          "startMs": 2204.10000000149,
+          "durationMs": 51
+        },
+        {
+          "startMs": 2260.300000000745,
+          "durationMs": 130
+        },
+        {
+          "startMs": 2391.2000000029802,
+          "durationMs": 320
+        },
+        {
+          "startMs": 2712.300000000745,
+          "durationMs": 160
+        }
+      ],
+      "maxRafGapMs": 424.8999999999651,
+      "measurement": {
+        "calls": 1,
+        "items": 475,
+        "singletonCalls": 0,
+        "totalMs": 10.300000000745058,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "startMs": 32,
+          "headersMs": 1438.1000000014901,
+          "bodyReadMs": 1438.5,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1438.9000000022352,
+          "headersMs": 1579.4000000022352,
+          "bodyReadMs": 1579.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1603.2000000029802,
+          "headersMs": 1694,
+          "bodyReadMs": 1738.4000000022352,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 1739.6000000014901,
+          "headersMs": 2040,
+          "bodyReadMs": 2040.2000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 1740.4000000022352,
+          "headersMs": 2046.300000000745,
+          "bodyReadMs": 2046.4000000022352,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 2259,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": true,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched",
+      "metrics": {
+        "TaskDuration": 0.778278,
+        "ScriptDuration": 0.379523,
+        "LayoutDuration": 0.043743,
+        "RecalcStyleDuration": 0.207345,
+        "LayoutCount": 12,
+        "RecalcStyleCount": 35,
+        "JSHeapUsedSize": 28784760
+      },
+      "network": [
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 1402.876
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 2.032
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 139.27
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 89.905
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.911
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 298.801
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 305.396
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST"
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.71
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "totalReadyMs": 2810.10000000149,
+      "observationEndMs": 3165,
+      "modalAtMs": 24.800000000745058,
+      "firstNodesAtMs": 2293.199999999255,
+      "firstEdgesAtMs": 2576.699999999255,
+      "longestTaskMs": 343,
+      "longTasks": [
+        {
+          "startMs": 2203.10000000149,
+          "durationMs": 90
+        },
+        {
+          "startMs": 2293.39999999851,
+          "durationMs": 343
+        },
+        {
+          "startMs": 2650.60000000149,
+          "durationMs": 155
+        }
+      ],
+      "maxRafGapMs": 400.1000000000349,
+      "measurement": {
+        "calls": 1,
+        "items": 475,
+        "singletonCalls": 0,
+        "totalMs": 8.899999998509884,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 26.5,
+          "headersMs": 1396,
+          "bodyReadMs": 1396.5,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1397,
+          "headersMs": 1538.8999999985099,
+          "bodyReadMs": 1539.199999999255,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1572.699999999255,
+          "headersMs": 1668.6000000014901,
+          "bodyReadMs": 1712.699999999255,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "startMs": 1714.199999999255,
+          "headersMs": 1898,
+          "bodyReadMs": 1898.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "startMs": 1715.1000000014901,
+          "headersMs": 2106.60000000149,
+          "bodyReadMs": 2107,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "startMs": 2202.199999999255,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": true,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched",
+      "metrics": {
+        "TaskDuration": 0.7795930000000001,
+        "ScriptDuration": 0.362277,
+        "LayoutDuration": 0.025428,
+        "RecalcStyleDuration": 0.206525,
+        "LayoutCount": 12,
+        "RecalcStyleCount": 35,
+        "JSHeapUsedSize": -4204948
+      },
+      "network": [
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 1368.291
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 140.62
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 95.096
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.678
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 181.809
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 390.271
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "POST"
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.754
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "totalReadyMs": 2835.2999999970198,
+      "observationEndMs": 3191.89999999851,
+      "modalAtMs": 23.099999997764826,
+      "firstNodesAtMs": 2296.89999999851,
+      "firstEdgesAtMs": 2573.5,
+      "longestTaskMs": 342,
+      "longTasks": [
+        {
+          "startMs": 2224.89999999851,
+          "durationMs": 72
+        },
+        {
+          "startMs": 2297.2999999970198,
+          "durationMs": 342
+        },
+        {
+          "startMs": 2640.199999999255,
+          "durationMs": 188
+        }
+      ],
+      "maxRafGapMs": 383.4000000000233,
+      "measurement": {
+        "calls": 1,
+        "items": 475,
+        "singletonCalls": 0,
+        "totalMs": 8.700000002980232,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "startMs": 25,
+          "headersMs": 1406.2999999970198,
+          "bodyReadMs": 1407.199999999255,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1407.3999999985099,
+          "headersMs": 1563.8999999985099,
+          "bodyReadMs": 1564,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1589.8999999985099,
+          "headersMs": 1695.2999999970198,
+          "bodyReadMs": 1735.5,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 1736.5999999977648,
+          "headersMs": 1975,
+          "bodyReadMs": 1975.2999999970198,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 1737.5,
+          "headersMs": 2131.099999997765,
+          "bodyReadMs": 2131.5,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 2223.89999999851,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": true,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched",
+      "metrics": {
+        "TaskDuration": 0.7942370000000001,
+        "ScriptDuration": 0.347128,
+        "LayoutDuration": 0.02329,
+        "RecalcStyleDuration": 0.206612,
+        "LayoutCount": 12,
+        "RecalcStyleCount": 36,
+        "JSHeapUsedSize": -13279100
+      },
+      "network": [
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 1380.102
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 155.312
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 104.802
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.876
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 236.613
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 392.949
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST"
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.863
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 3
+    }
+  ],
+  "afterReversalRuns": [
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "totalReadyMs": 2759.900000002235,
+      "observationEndMs": 3123.7000000029802,
+      "modalAtMs": 22.600000001490116,
+      "firstNodesAtMs": 2224.5,
+      "firstEdgesAtMs": 2535.900000002235,
+      "longestTaskMs": 355,
+      "longTasks": [
+        {
+          "startMs": 2148.900000002235,
+          "durationMs": 75
+        },
+        {
+          "startMs": 2224.800000000745,
+          "durationMs": 355
+        },
+        {
+          "startMs": 2580.7000000029802,
+          "durationMs": 175
+        }
+      ],
+      "maxRafGapMs": 416.59999999999945,
+      "measurement": {
+        "calls": 1,
+        "items": 475,
+        "singletonCalls": 0,
+        "totalMs": 11.600000001490116,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "startMs": 24.600000001490116,
+          "headersMs": 1344.4000000022352,
+          "bodyReadMs": 1344.6000000014901,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1344.800000000745,
+          "headersMs": 1474.9000000022352,
+          "bodyReadMs": 1475.1000000014901,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1506.300000000745,
+          "headersMs": 1600.5,
+          "bodyReadMs": 1641.5,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 1643.9000000022352,
+          "headersMs": 1838,
+          "bodyReadMs": 1838.4000000022352,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 1645.4000000022352,
+          "headersMs": 2050.7000000029802,
+          "bodyReadMs": 2051.2000000029802,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 2147.60000000149,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": true,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched-recheck",
+      "metrics": {
+        "TaskDuration": 0.776087,
+        "ScriptDuration": 0.396391,
+        "LayoutDuration": 0.022307,
+        "RecalcStyleDuration": 0.196068,
+        "LayoutCount": 12,
+        "RecalcStyleCount": 35,
+        "JSHeapUsedSize": -47623428
+      },
+      "network": [
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 1318.909
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 129.46
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 93.597
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.788
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 191.448
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 404.275
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST"
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.957
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 1
+    },
+    {
+      "target": {
+        "kbSlug": "demand-sandbox",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "totalReadyMs": 2770.199999999255,
+      "observationEndMs": 3132.89999999851,
+      "modalAtMs": 21.699999999254942,
+      "firstNodesAtMs": 2221.89999999851,
+      "firstEdgesAtMs": 2517.7999999970198,
+      "longestTaskMs": 341,
+      "longTasks": [
+        {
+          "startMs": 2155,
+          "durationMs": 67
+        },
+        {
+          "startMs": 2222.199999999255,
+          "durationMs": 341
+        },
+        {
+          "startMs": 2563.89999999851,
+          "durationMs": 203
+        }
+      ],
+      "maxRafGapMs": 391.60000000000036,
+      "measurement": {
+        "calls": 1,
+        "items": 475,
+        "singletonCalls": 0,
+        "totalMs": 30.599999997764826,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 23.699999999254942,
+          "headersMs": 1402.3999999985099,
+          "bodyReadMs": 1402.8999999985099,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1403.3999999985099,
+          "headersMs": 1538.5,
+          "bodyReadMs": 1538.5999999977648,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1573.0999999977648,
+          "headersMs": 1670.7999999970198,
+          "bodyReadMs": 1711.7999999970198,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "startMs": 1713.5999999977648,
+          "headersMs": 1858.3999999985099,
+          "bodyReadMs": 1858.5,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "startMs": 1715,
+          "headersMs": 2150.89999999851,
+          "bodyReadMs": 2154.5,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "startMs": 2153.199999999255,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": true,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched-recheck",
+      "metrics": {
+        "TaskDuration": 0.791367,
+        "ScriptDuration": 0.37543000000000004,
+        "LayoutDuration": 0.021566,
+        "RecalcStyleDuration": 0.208314,
+        "LayoutCount": 12,
+        "RecalcStyleCount": 37,
+        "JSHeapUsedSize": -6596496
+      },
+      "network": [
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 1377.726
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 134.11
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 96.901
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.676
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 143.099
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 408.548
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "POST"
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.85
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 2
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "totalReadyMs": 2822.699999999255,
+      "observationEndMs": 3183.699999999255,
+      "modalAtMs": 20.099999997764826,
+      "firstNodesAtMs": 2267.699999999255,
+      "firstEdgesAtMs": 2557,
+      "longestTaskMs": 341,
+      "longTasks": [
+        {
+          "startMs": 2202,
+          "durationMs": 65
+        },
+        {
+          "startMs": 2267.89999999851,
+          "durationMs": 341
+        },
+        {
+          "startMs": 2610,
+          "durationMs": 208
+        }
+      ],
+      "maxRafGapMs": 391.6999999999989,
+      "measurement": {
+        "calls": 1,
+        "items": 475,
+        "singletonCalls": 0,
+        "totalMs": 13.399999998509884,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "startMs": 24.300000000745058,
+          "headersMs": 1405.0999999977648,
+          "bodyReadMs": 1405.300000000745,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1405.5,
+          "headersMs": 1542.300000000745,
+          "bodyReadMs": 1542.5999999977648,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "startMs": 1573.0999999977648,
+          "headersMs": 1670.5999999977648,
+          "bodyReadMs": 1712.8999999985099,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 1713.5999999977648,
+          "headersMs": 1944.5999999977648,
+          "bodyReadMs": 1945.0999999977648,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 1714.3999999985099,
+          "headersMs": 2111.699999999255,
+          "bodyReadMs": 2111.89999999851,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 2200.800000000745,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": true,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched-recheck",
+      "metrics": {
+        "TaskDuration": 0.8750089999999999,
+        "ScriptDuration": 0.354737,
+        "LayoutDuration": 0.024946,
+        "RecalcStyleDuration": 0.213754,
+        "LayoutCount": 12,
+        "RecalcStyleCount": 35,
+        "JSHeapUsedSize": -3587008
+      },
+      "network": [
+        {
+          "path": "/confirm-persistence/kb-demand-sandbox",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 1379.846
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 135.916
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 96.745
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.915
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 229.104
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 396.744
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST"
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 1.087
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 3
+    }
+  ],
+  "subsetRuns": [
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "nodes": 268,
+        "edges": 435
+      },
+      "totalReadyMs": 1262.9000000022352,
+      "observationEndMs": 1626.9000000022352,
+      "modalAtMs": 28.800000000745058,
+      "firstNodesAtMs": 993.5,
+      "firstEdgesAtMs": 1158.300000000745,
+      "longestTaskMs": 181,
+      "longTasks": [
+        {
+          "startMs": 934.4000000022352,
+          "durationMs": 59
+        },
+        {
+          "startMs": 993.8000000007451,
+          "durationMs": 181
+        },
+        {
+          "startMs": 1175.1000000014901,
+          "durationMs": 85
+        }
+      ],
+      "maxRafGapMs": 216.70000000001164,
+      "measurement": {
+        "calls": 1,
+        "items": 268,
+        "singletonCalls": 0,
+        "totalMs": 5.299999997019768,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "startMs": 33.600000001490116,
+          "headersMs": 319.70000000298023,
+          "bodyReadMs": 361.1000000014901,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 362.20000000298023,
+          "headersMs": 716.6000000014901,
+          "bodyReadMs": 716.9000000022352,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 362.6000000014901,
+          "headersMs": 826.4000000022352,
+          "bodyReadMs": 826.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 933.7000000029802,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 268,
+        "edges": 435,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": false,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched-subset",
+      "metrics": {
+        "TaskDuration": 0.401633,
+        "ScriptDuration": 0.203513,
+        "LayoutDuration": 0.01677,
+        "RecalcStyleDuration": 0.110718,
+        "LayoutCount": 9,
+        "RecalcStyleCount": 33,
+        "JSHeapUsedSize": 77904
+      },
+      "network": [
+        {
+          "path": "/auth/kb-login",
+          "method": "OPTIONS",
+          "status": 200,
+          "networkHeadersMs": 3.73
+        },
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 281.447
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 9.667
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "OPTIONS",
+          "status": 200,
+          "networkHeadersMs": 0.989
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 343.92
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 462.216
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST"
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.467
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 1,
+      "journey": "admin-to-A"
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11cd1-df59-7448-af8f-824b75a97aad",
+        "nodes": 210,
+        "edges": 251
+      },
+      "totalReadyMs": 1150.5,
+      "observationEndMs": 1515.8999999985099,
+      "modalAtMs": 10.699999999254942,
+      "firstNodesAtMs": 907.6000000014901,
+      "firstEdgesAtMs": 1022.1999999992549,
+      "longestTaskMs": 132,
+      "longTasks": [
+        {
+          "startMs": 907.8000000007451,
+          "durationMs": 132
+        },
+        {
+          "startMs": 1040.300000000745,
+          "durationMs": 90
+        }
+      ],
+      "maxRafGapMs": 166.60000000000582,
+      "measurement": {
+        "calls": 1,
+        "items": 210,
+        "singletonCalls": 0,
+        "totalMs": 6.100000001490116,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "startMs": 22.899999998509884,
+          "headersMs": 312.3999999985099,
+          "bodyReadMs": 312.6000000014901,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 313.5,
+          "headersMs": 555.1000000014901,
+          "bodyReadMs": 555.3999999985099,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 313.80000000074506,
+          "headersMs": 820.1999999992549,
+          "bodyReadMs": 820.8000000007451,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 863.8999999985099,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 210,
+        "edges": 251,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": false,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched-subset",
+      "metrics": {
+        "TaskDuration": 0.365391,
+        "ScriptDuration": 0.149493,
+        "LayoutDuration": 0.009607,
+        "RecalcStyleDuration": 0.108924,
+        "LayoutCount": 9,
+        "RecalcStyleCount": 34,
+        "JSHeapUsedSize": -13961592
+      },
+      "network": [
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 288.793
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "OPTIONS",
+          "status": 200,
+          "networkHeadersMs": 0.661
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 240.802
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 504.407
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST"
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 1,
+      "journey": "A-to-B"
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "nodes": 268,
+        "edges": 435
+      },
+      "totalReadyMs": 1208.800000000745,
+      "observationEndMs": 1575.699999999255,
+      "modalAtMs": 8.5,
+      "firstNodesAtMs": 922,
+      "firstEdgesAtMs": 1035.699999999255,
+      "longestTaskMs": 130,
+      "longTasks": [
+        {
+          "startMs": 922.1999999992549,
+          "durationMs": 130
+        },
+        {
+          "startMs": 1052.199999999255,
+          "durationMs": 128
+        }
+      ],
+      "maxRafGapMs": 158.39999999999418,
+      "measurement": {
+        "calls": 1,
+        "items": 268,
+        "singletonCalls": 0,
+        "totalMs": 12.800000000745058,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "startMs": 23.100000001490116,
+          "headersMs": 320.5,
+          "bodyReadMs": 321,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 322.19999999925494,
+          "headersMs": 674.8999999985099,
+          "bodyReadMs": 675.3000000007451,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 322.5,
+          "headersMs": 724.6999999992549,
+          "bodyReadMs": 730.1999999992549,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 876.6999999992549,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 268,
+        "edges": 435,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": false,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched-subset",
+      "metrics": {
+        "TaskDuration": 0.457652,
+        "ScriptDuration": 0.1628,
+        "LayoutDuration": 0.00948,
+        "RecalcStyleDuration": 0.13258,
+        "LayoutCount": 9,
+        "RecalcStyleCount": 36,
+        "JSHeapUsedSize": -14853608
+      },
+      "network": [
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 296.013
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 352.018
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 401.401
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST"
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 1,
+      "journey": "B-to-A"
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "totalReadyMs": 1285.5,
+      "observationEndMs": 1646.8999999985099,
+      "modalAtMs": 11.899999998509884,
+      "firstNodesAtMs": 773.8999999985099,
+      "firstEdgesAtMs": 1085.300000000745,
+      "longestTaskMs": 346,
+      "longTasks": [
+        {
+          "startMs": 684.5999999977648,
+          "durationMs": 89
+        },
+        {
+          "startMs": 774,
+          "durationMs": 346
+        },
+        {
+          "startMs": 1120.800000000745,
+          "durationMs": 160
+        }
+      ],
+      "maxRafGapMs": 433.29999999998836,
+      "measurement": {
+        "calls": 1,
+        "items": 475,
+        "singletonCalls": 0,
+        "totalMs": 11.400000002235174,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "startMs": 20.699999999254942,
+          "headersMs": 246,
+          "bodyReadMs": 246.30000000074506,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 247.09999999776483,
+          "headersMs": 438.5,
+          "bodyReadMs": 438.80000000074506,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 247.5,
+          "headersMs": 646.0999999977648,
+          "bodyReadMs": 646.5,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 684.3999999985099,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": false,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched-subset",
+      "metrics": {
+        "TaskDuration": 0.654355,
+        "ScriptDuration": 0.342203,
+        "LayoutDuration": 0.020037,
+        "RecalcStyleDuration": 0.190741,
+        "LayoutCount": 8,
+        "RecalcStyleCount": 34,
+        "JSHeapUsedSize": 39679580
+      },
+      "network": [
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 224.699
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.702
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "OPTIONS",
+          "status": 200,
+          "networkHeadersMs": 0.818
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 189.879
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 396.981
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST"
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.76
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 1,
+      "journey": "A-to-admin"
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "nodes": 268,
+        "edges": 435
+      },
+      "totalReadyMs": 1224.4000000022352,
+      "observationEndMs": 1582.5,
+      "modalAtMs": 19.300000000745058,
+      "firstNodesAtMs": 925.4000000022352,
+      "firstEdgesAtMs": 1067.300000000745,
+      "longestTaskMs": 172,
+      "longTasks": [
+        {
+          "startMs": 925.8000000007451,
+          "durationMs": 172
+        },
+        {
+          "startMs": 1099.1000000014901,
+          "durationMs": 123
+        }
+      ],
+      "maxRafGapMs": 208.29999999998836,
+      "measurement": {
+        "calls": 1,
+        "items": 268,
+        "singletonCalls": 0,
+        "totalMs": 9.199999999254942,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "startMs": 23.100000001490116,
+          "headersMs": 316.70000000298023,
+          "bodyReadMs": 317.30000000074506,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 319.20000000298023,
+          "headersMs": 571.6000000014901,
+          "bodyReadMs": 572,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 320,
+          "headersMs": 837,
+          "bodyReadMs": 837.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 881.7000000029802,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 268,
+        "edges": 435,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": false,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched-subset",
+      "metrics": {
+        "TaskDuration": 0.44653,
+        "ScriptDuration": 0.18662,
+        "LayoutDuration": 0.012048,
+        "RecalcStyleDuration": 0.118708,
+        "LayoutCount": 8,
+        "RecalcStyleCount": 33,
+        "JSHeapUsedSize": -38142284
+      },
+      "network": [
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 292.687
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 251.297
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 515.404
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST"
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 2,
+      "journey": "admin-to-A"
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11cd1-df59-7448-af8f-824b75a97aad",
+        "nodes": 210,
+        "edges": 251
+      },
+      "totalReadyMs": 1139.7000000029802,
+      "observationEndMs": 1491.5,
+      "modalAtMs": 11.300000000745058,
+      "firstNodesAtMs": 932.6000000014901,
+      "firstEdgesAtMs": 1016.5,
+      "longestTaskMs": 95,
+      "longTasks": [
+        {
+          "startMs": 932.8000000007451,
+          "durationMs": 95
+        }
+      ],
+      "maxRafGapMs": 116.69999999998254,
+      "measurement": {
+        "calls": 1,
+        "items": 210,
+        "singletonCalls": 0,
+        "totalMs": 3.699999999254942,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "startMs": 23.100000001490116,
+          "headersMs": 323,
+          "bodyReadMs": 324.20000000298023,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 325.5,
+          "headersMs": 631.7000000029802,
+          "bodyReadMs": 632.1000000014901,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 325.9000000022352,
+          "headersMs": 784.8000000007451,
+          "bodyReadMs": 785.1000000014901,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 895.9000000022352,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 210,
+        "edges": 251,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": false,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched-subset",
+      "metrics": {
+        "TaskDuration": 0.308371,
+        "ScriptDuration": 0.121626,
+        "LayoutDuration": 0.007565,
+        "RecalcStyleDuration": 0.096431,
+        "LayoutCount": 10,
+        "RecalcStyleCount": 37,
+        "JSHeapUsedSize": 26646192
+      },
+      "network": [
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 298.977
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 305.523
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 458.491
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST"
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 2,
+      "journey": "A-to-B"
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11cd1-de26-7370-9b95-76c11b597b05",
+        "nodes": 268,
+        "edges": 435
+      },
+      "totalReadyMs": 1280.300000000745,
+      "observationEndMs": 1640.9000000022352,
+      "modalAtMs": 9.400000002235174,
+      "firstNodesAtMs": 942.9000000022352,
+      "firstEdgesAtMs": 1121.300000000745,
+      "longestTaskMs": 205,
+      "longTasks": [
+        {
+          "startMs": 942.9000000022352,
+          "durationMs": 205
+        },
+        {
+          "startMs": 1148.9000000022352,
+          "durationMs": 128
+        }
+      ],
+      "maxRafGapMs": 241.70000000001164,
+      "measurement": {
+        "calls": 1,
+        "items": 268,
+        "singletonCalls": 0,
+        "totalMs": 8.5,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "startMs": 23,
+          "headersMs": 306.6000000014901,
+          "bodyReadMs": 307.1000000014901,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 307.80000000074506,
+          "headersMs": 646.7000000029802,
+          "bodyReadMs": 647,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 308.20000000298023,
+          "headersMs": 803.4000000022352,
+          "bodyReadMs": 803.9000000022352,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 905.8000000007451,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 268,
+        "edges": 435,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": false,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched-subset",
+      "metrics": {
+        "TaskDuration": 0.45355,
+        "ScriptDuration": 0.204728,
+        "LayoutDuration": 0.011418,
+        "RecalcStyleDuration": 0.119984,
+        "LayoutCount": 8,
+        "RecalcStyleCount": 34,
+        "JSHeapUsedSize": -30846248
+      },
+      "network": [
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 283.011
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.707
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 337.18
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 494.524
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST"
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "OPTIONS",
+          "status": 204,
+          "networkHeadersMs": 0.442
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 2,
+      "journey": "B-to-A"
+    },
+    {
+      "target": {
+        "kbSlug": "demand-research",
+        "teamId": "",
+        "nodes": 475,
+        "edges": 873
+      },
+      "totalReadyMs": 1298.0999999977648,
+      "observationEndMs": 1658.5,
+      "modalAtMs": 12.299999997019768,
+      "firstNodesAtMs": 810.0999999977648,
+      "firstEdgesAtMs": 1093.5,
+      "longestTaskMs": 317,
+      "longTasks": [
+        {
+          "startMs": 714.7999999970198,
+          "durationMs": 95
+        },
+        {
+          "startMs": 810.2999999970198,
+          "durationMs": 317
+        },
+        {
+          "startMs": 1127.7999999970198,
+          "durationMs": 166
+        }
+      ],
+      "maxRafGapMs": 400,
+      "measurement": {
+        "calls": 1,
+        "items": 475,
+        "singletonCalls": 0,
+        "totalMs": 10.199999999254942,
+        "broadcastCalls": 0,
+        "broadcastMs": 0,
+        "handleSelectorCalls": 0,
+        "edgeSelectorCalls": 0
+      },
+      "requests": [
+        {
+          "path": "/auth/kb-login",
+          "startMs": 23.399999998509884,
+          "headersMs": 216.89999999850988,
+          "bodyReadMs": 217.09999999776483,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "startMs": 218.09999999776483,
+          "headersMs": 525.0999999977648,
+          "bodyReadMs": 525.2999999970198,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "startMs": 218.39999999850988,
+          "headersMs": 662.7999999970198,
+          "bodyReadMs": 663.1999999992549,
+          "status": 200
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "startMs": 714.0999999977648,
+          "headersMs": null,
+          "bodyReadMs": null
+        }
+      ],
+      "invariants": {
+        "nodes": 475,
+        "edges": 873,
+        "allNodesMeasured": true,
+        "allHandlesMeasured": true,
+        "allFresh": true,
+        "documentChanged": false,
+        "positionsUnchanged": true,
+        "wikiEntries": 475
+      },
+      "mode": "shipping-batched-subset",
+      "metrics": {
+        "TaskDuration": 0.652032,
+        "ScriptDuration": 0.319124,
+        "LayoutDuration": 0.022733,
+        "RecalcStyleDuration": 0.199187,
+        "LayoutCount": 8,
+        "RecalcStyleCount": 33,
+        "JSHeapUsedSize": 23511428
+      },
+      "network": [
+        {
+          "path": "/auth/kb-login",
+          "method": "POST",
+          "status": 200,
+          "networkHeadersMs": 192.838
+        },
+        {
+          "path": "/startup-status/kb-demand-research",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 306.215
+        },
+        {
+          "path": "/schema/knowledgebases/demand-research/concept-types",
+          "method": "GET",
+          "status": 200,
+          "networkHeadersMs": 443.426
+        },
+        {
+          "path": "/confirm-persistence/kb-demand-research",
+          "method": "POST"
+        }
+      ],
+      "startState": "Outgoing persistence confirmed before selecting destination",
+      "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements.",
+      "run": 2,
+      "journey": "A-to-admin"
+    }
+  ],
+  "warmup": {
+    "target": {
+      "kbSlug": "demand-sandbox",
+      "teamId": "",
+      "nodes": 475,
+      "edges": 873
+    },
+    "totalReadyMs": 3478.39999999851,
+    "observationEndMs": 3833.10000000149,
+    "modalAtMs": 29.5,
+    "firstNodesAtMs": 2951,
+    "firstEdgesAtMs": 3238.89999999851,
+    "longestTaskMs": 359,
+    "longTasks": [
+      {
+        "startMs": 2771.699999999255,
+        "durationMs": 56
+      },
+      {
+        "startMs": 2833.699999999255,
+        "durationMs": 117
+      },
+      {
+        "startMs": 2951.300000000745,
+        "durationMs": 359
+      },
+      {
+        "startMs": 3311.39999999851,
+        "durationMs": 164
+      }
+    ],
+    "maxRafGapMs": 449.8999999999651,
+    "measurement": {
+      "calls": 1,
+      "items": 475,
+      "singletonCalls": 0,
+      "totalMs": 11,
+      "broadcastCalls": 0,
+      "broadcastMs": 0,
+      "handleSelectorCalls": 0,
+      "edgeSelectorCalls": 0
+    },
+    "requests": [
+      {
+        "path": "/confirm-persistence/kb-demand-research",
+        "startMs": 31.5,
+        "headersMs": 1364.199999999255,
+        "bodyReadMs": 1364.699999999255,
+        "status": 200
+      },
+      {
+        "path": "/auth/kb-login",
+        "startMs": 1365.5,
+        "headersMs": 1495.800000000745,
+        "bodyReadMs": 1496,
+        "status": 200
+      },
+      {
+        "path": "/auth/kb-login",
+        "startMs": 1523,
+        "headersMs": 1621.8999999985099,
+        "bodyReadMs": 1664.6000000014901,
+        "status": 200
+      },
+      {
+        "path": "/startup-status/kb-demand-sandbox",
+        "startMs": 1666.5,
+        "headersMs": 2657.800000000745,
+        "bodyReadMs": 2658.10000000149,
+        "status": 200
+      },
+      {
+        "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+        "startMs": 1667.8999999985099,
+        "headersMs": 2063.60000000149,
+        "bodyReadMs": 2064.199999999255,
+        "status": 200
+      },
+      {
+        "path": "/confirm-persistence/kb-demand-sandbox",
+        "startMs": 2832.300000000745,
+        "headersMs": null,
+        "bodyReadMs": null
+      }
+    ],
+    "invariants": {
+      "nodes": 475,
+      "edges": 873,
+      "allNodesMeasured": true,
+      "allHandlesMeasured": true,
+      "allFresh": true,
+      "documentChanged": true,
+      "positionsUnchanged": true,
+      "wikiEntries": 475
+    },
+    "mode": "batched-warmup",
+    "metrics": {
+      "TaskDuration": 0.820866,
+      "ScriptDuration": 0.415178,
+      "LayoutDuration": 0.0271,
+      "RecalcStyleDuration": 0.209113,
+      "LayoutCount": 12,
+      "RecalcStyleCount": 35,
+      "JSHeapUsedSize": 28048836
+    },
+    "network": [
+      {
+        "path": "/confirm-persistence/kb-demand-research",
+        "method": "OPTIONS",
+        "status": 204,
+        "networkHeadersMs": 2.634
+      },
+      {
+        "path": "/confirm-persistence/kb-demand-research",
+        "method": "POST",
+        "status": 200,
+        "networkHeadersMs": 1328.739
+      },
+      {
+        "path": "/auth/kb-login",
+        "method": "POST",
+        "status": 200,
+        "networkHeadersMs": 129.091
+      },
+      {
+        "path": "/auth/kb-login",
+        "method": "POST",
+        "status": 200,
+        "networkHeadersMs": 98.278
+      },
+      {
+        "path": "/startup-status/kb-demand-sandbox",
+        "method": "OPTIONS",
+        "status": 204,
+        "networkHeadersMs": 0.831
+      },
+      {
+        "path": "/startup-status/kb-demand-sandbox",
+        "method": "GET",
+        "status": 200,
+        "networkHeadersMs": 988.769
+      },
+      {
+        "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+        "method": "GET",
+        "status": 200,
+        "networkHeadersMs": 392.389
+      },
+      {
+        "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+        "method": "OPTIONS",
+        "status": 200,
+        "networkHeadersMs": 2.238
+      },
+      {
+        "path": "/confirm-persistence/kb-demand-sandbox",
+        "method": "POST"
+      },
+      {
+        "path": "/confirm-persistence/kb-demand-sandbox",
+        "method": "OPTIONS",
+        "status": 204,
+        "networkHeadersMs": 0.978
+      }
+    ],
+    "startState": "Outgoing persistence confirmed before selecting destination",
+    "counterMethod": "Temporarily wrapped the real store updateNodeInternals method when destination nodes first mounted; built-in ResizeObserver may retain its earlier unwrapped reference. Counter therefore primarily identifies explicit forced refresh publications, not all automatic measurements."
+  },
+  "method": {
+    "complete": "Exact authenticated room and token, expected nodes and edges, all card dimensions and all eight connection handles measured, subtitle metadata fresh.",
+    "observer": "PerformanceObserver longtasks, requestAnimationFrame gaps, DOM mount boundaries, sanitized fetch and CDP network timing, main-thread Performance metrics. 350 ms post-ready observation is not included in totalReadyMs.",
+    "publicationCounter": "Wrapped the real destination store updateNodeInternals method after nodes mounted, restored it afterward. Counts identify explicit forced refresh publications; automatic ResizeObserver can retain an earlier method reference.",
+    "order": "Shipping build first, pre-batching control second, shipping build repeated third. Both room directions recorded. Not randomized; no CPU sampling profiler used."
+  },
+  "verification": {
+    "queueUnit": "7 passed; observed singleton baseline red at 2 geometry publications instead of 1 before implementation",
+    "realHandleComponentGherkin": "1 passed; StrictMode and handle moves without card resize, edge endpoints and actual measured geometry checked before completion",
+    "existingGraphWorkspace": "3 passed",
+    "owningPlaywrightScenario": "Switching teams within one knowledgebase applies each team subset: 1 passed (33.6 s), chromium-serial, stack lifecycle 56595 ms, test run 40266 ms",
+    "productionBuild": "Succeeded with existing large-bundle warning",
+    "productionInvariants": "Every recorded after-run preserved exact expected projections, dimensions, handles, metadata freshness, positions and 475 wiki roots. Cross-KB documents replaced; same-KB document preserved."
+  },
+  "limits": [
+    "Under-one-second end-to-end target remains unmet: authentication/schema requests and fresh persistence confirmation unchanged.",
+    "Only local existing-graph transitions were compared; no complete test feature or full suite run, no user-device/deployment acceptance claim.",
+    "Discarded initial development tab during incremental HMR/stack lifecycle after a removeChild error; cold owning scenario and production recordings passed. No claim that the interrupted hot-reload smoke passed.",
+    "Archive contains index.html and executable/CSS/sourcemap assets only; unchanged public assets are reusable from the baseline complete production archive or repository public directory."
+  ]
+}

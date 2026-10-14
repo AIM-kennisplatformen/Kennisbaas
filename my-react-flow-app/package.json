@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "postinstall": "node patches/y-protocols-awareness.mjs",
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
@@ -17,7 +18,10 @@
     "test:e2e:smoke": "node ../scripts/run-test-stack.mjs e2e --smoke",
     "test:unit": "vitest run --project unit",
     "test:component": "vitest run --project component",
-    "test:frontend": "npm run test:unit && npm run test:component"
+    "test:frontend": "npm run test:unit && npm run test:component",
+    "test:all": "npm run test:frontend && npm run test:awareness && npm run test:provider-retention && npm --prefix ../hocuspocus-server test && node --test ../scripts/*.test.mjs && uv --directory ../backend run pytest && node ../scripts/run-test-stack.mjs api-integration && npm run test:e2e",
+    "test:awareness": "node --expose-gc --test tests/native/awareness-lifecycle.test.mjs && AWARENESS_MODULE_FORMAT=cjs node --expose-gc --test tests/native/awareness-lifecycle.test.mjs",
+    "test:provider-retention": "node --test tests/native/provider-retention.test.mjs"
   },
   "dependencies": {
     "@hocuspocus/provider": "^4.6.0",

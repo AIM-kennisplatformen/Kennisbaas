@@ -1,6 +1,10 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { Given, Then, When } from '../fixtures/test';
-import { flushKnowledgebaseDocument, resolveHocuspocusServiceToken } from '../support/api-helpers';
+import {
+  flushKnowledgebaseDocument,
+  getInternalKnowledgebaseGraph,
+  resolveHocuspocusServiceToken,
+} from '../support/api-helpers';
 import { getYjsEntityByLabel } from '../support/yjs-helpers';
 import { SEED_TOTAL_ENTITY_COUNT } from '../support/seed-data';
 
@@ -11,6 +15,7 @@ const HOCUSPOCUS_HEALTH_URL = process.env.HOCUSPOCUS_HEALTH_URL || 'http://local
 type LayoutControlState = {
   notedPositionsByUser: Map<string, Map<string, { x: number; y: number }>>;
   notedGeometryByPage: WeakMap<Page, Map<string, NodeGeometry>>;
+  storedSeedPositionsByUuid?: Map<string, { x: number; y: number }>;
 };
 
 const layoutControlStates = new WeakMap<object, LayoutControlState>();
@@ -121,11 +126,12 @@ async function getAllYjsPositions(page: Page): Promise<Map<string, { x: number; 
     const result: Array<[string, { x: number; y: number }]> = [];
     for (const [id, entity] of entitiesMap.entries()) {
       const data = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-      const x = Number(data?.position_x);
-      const y = Number(data?.position_y);
-      if (Number.isFinite(x) && Number.isFinite(y)) {
-        result.push([String(id), { x, y }]);
+      const x = data?.position_x;
+      const y = data?.position_y;
+      if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) {
+        throw new Error(`Entity ${String(id)} has malformed layout coordinates: ${JSON.stringify({ x, y })}`);
       }
+      result.push([String(id), { x, y }]);
     }
     return result;
   });
@@ -133,10 +139,44 @@ async function getAllYjsPositions(page: Page): Promise<Map<string, { x: number; 
   return new Map(entries);
 }
 
+async function removeStoredSeedLayout(page: Page): Promise<void> {
+  await expect.poll(() => seededLayoutSnapshot(page), { timeout: 15_000 }).toMatchObject({
+    claimStatus: null,
+    autoFcoseStartedAt: null,
+    entityCount: SEED_TOTAL_ENTITY_COUNT,
+    finitePositionCount: SEED_TOTAL_ENTITY_COUNT,
+    distinctPositionCount: SEED_TOTAL_ENTITY_COUNT,
+  });
+  const fixture = await page.evaluate(() => {
+    const ydoc = window.ydoc;
+    if (!ydoc || window.__layoutMetrics?.autoFcoseStartedAt != null
+      || ydoc.getMap('layoutMeta').has('auto-seeded-layout')) {
+      throw new Error('The seeded fixture must not have claimed an automatic layout');
+    }
+    const entities = ydoc.getMap('entities');
+    // Recreate the legacy seed's origin-only positions before this client's
+    // first claimant layout. Keep real entities, schema, and collaboration.
+    ydoc.transact(() => {
+      for (const [uuid, entity] of entities.entries()) {
+        const data = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        entities.set(uuid, { ...data, position_x: 0, position_y: 0 });
+      }
+    });
+    return {
+      entityCount: entities.size,
+      allAtOrigin: [...entities.values()].every((entity) => (
+        entity.position_x === 0 && entity.position_y === 0
+      )),
+    };
+  });
+  expect(fixture).toEqual({ entityCount: SEED_TOTAL_ENTITY_COUNT, allAtOrigin: true });
+}
+
 Given(
-  '{string} is viewing a newly seeded music knowledgebase',
+  '{string} is viewing a music knowledgebase whose seed has no stored layout',
   async ({ createUserSession }, userName: string) => {
-    await createUserSession(userName, { kbKey: 'fresh-layout' });
+    const session = await createUserSession(userName, { kbKey: 'unpositioned-layout' });
+    await removeStoredSeedLayout(session.page);
   },
 );
 
@@ -339,6 +379,8 @@ async function seededLayoutSnapshot(page: Page) {
       localClientId: window.ydoc?.clientID ?? null,
       isAnimating: metrics?.isAnimating ?? null,
       lastLayoutCompletedSource: metrics?.lastLayoutCompletedSource ?? null,
+      autoFcoseStartedAt: metrics?.autoFcoseStartedAt ?? null,
+      autoFcoseCompletedAt: metrics?.autoFcoseCompletedAt ?? null,
       entityCount: positions.length,
       finitePositionCount: finitePositions.length,
       distinctPositionCount: distinctPositions.size,
@@ -357,6 +399,8 @@ Then('the claimant graph layout should complete for {string}', async ({ userSess
     localClientId: expect.any(Number),
     isAnimating: false,
     lastLayoutCompletedSource: 'auto-seeded',
+    autoFcoseStartedAt: expect.any(Number),
+    autoFcoseCompletedAt: expect.any(Number),
     entityCount: SEED_TOTAL_ENTITY_COUNT,
     finitePositionCount: SEED_TOTAL_ENTITY_COUNT,
     distinctPositionCount: SEED_TOTAL_ENTITY_COUNT,
@@ -412,11 +456,8 @@ Then(
 Then('every node should occupy a distinct position for {string}', async ({ userSessions }, userName: string) => {
   const session = getNamedSession(userSessions, userName);
 
-  // The preceding "graph layout should eventually stabilize" step already
-  // waits for `autoFcoseCompletedAt` + `isAnimating === false`, so positions
-  // should be final. Poll anyway (rather than a single read) to absorb the
-  // small window between the animation-complete flag flipping and the last
-  // batch of Y.js position writes actually landing in the map.
+  // Read authoritative Y.js coordinates after the claimant completion check;
+  // all seed entities must have distinct final positions.
   await expect.poll(
     async () => {
       const positions = await getAllYjsPositions(session.page);
@@ -430,7 +471,7 @@ Then('every node should occupy a distinct position for {string}', async ({ userS
       timeout: 20_000,
       message: 'Every node never reached a distinct Y.js position',
     },
-  ).toBeGreaterThan(0);
+  ).toBe(SEED_TOTAL_ENTITY_COUNT);
 });
 
 When('{string} notes every node\'s position', async ({ userSessions, scenarioKey }, userName: string) => {
@@ -530,6 +571,16 @@ Then(
 );
 
 Given(
+  '{string} and {string} are viewing the same music knowledgebase whose seed has no stored layout',
+  async ({ createUserSession }, firstUserName: string, secondUserName: string) => {
+    const kbKey = 'unpositioned-layout-multi';
+    const first = await createUserSession(firstUserName, { kbKey });
+    await removeStoredSeedLayout(first.page);
+    await createUserSession(secondUserName, { kbKey });
+  },
+);
+
+Given(
   '{string} and {string} are viewing the same newly seeded music knowledgebase',
   async ({ createUserSession }, firstUserName: string, secondUserName: string) => {
     await createUserSession(firstUserName, { kbKey: 'fresh-layout-multi' });
@@ -559,6 +610,7 @@ Then('exactly one client should complete the claimant layout', async ({ userSess
 
 Then('every connected client should observe the completed seeded layout', async ({ userSessions }) => {
   const sessions = Array.from(userSessions.values());
+  expect(sessions.length).toBeGreaterThanOrEqual(2);
   for (const session of sessions) {
     await expect.poll(() => seededLayoutSnapshot(session.page), {
       timeout: 20_000,
@@ -571,55 +623,74 @@ Then('every connected client should observe the completed seeded layout', async 
       distinctPositionCount: SEED_TOTAL_ENTITY_COUNT,
     });
   }
+  await expect.poll(async () => {
+    const positions = await Promise.all(sessions.map((session) => getAllYjsPositions(session.page)));
+    const expected = Array.from(positions[0].entries()).sort(([a], [b]) => a.localeCompare(b));
+    expect(expected).toHaveLength(SEED_TOTAL_ENTITY_COUNT);
+    return positions.slice(1).every((clientPositions) => (
+      JSON.stringify(Array.from(clientPositions.entries()).sort(([a], [b]) => a.localeCompare(b)))
+        === JSON.stringify(expected)
+    ));
+  }, { timeout: 20_000, intervals: [250, 500, 1000, 2000] }).toBe(true);
 });
 
 Given(
-  '{string} is viewing a music knowledgebase that already has a real layout',
-  async ({ createUserSession, userSessions }, userName: string) => {
-    // Approach (b) from the task brief: create the session, let the
-    // auto-seed-layout effect run ONCE naturally (a fresh seed starts every
-    // node at (0,0), so watching it become non-zero IS the layout actually
-    // running), then disconnect and reconnect a fresh session against the
-    // same room. The second connection is the one under test: entities.some
-    // non-zero position already exists BEFORE this second session's effect
-    // ever mounts, exercising the "already has non-zero positions, don't
-    // touch it" guard for real rather than by assertion-order coincidence.
-    const kbKey = 'real-layout';
-    const firstUserName = `${userName}-seed-setup`;
-
-    const seedSession = await createUserSession(firstUserName, { kbKey });
-    await expect.poll(
-      async () =>
-        seedSession.page.evaluate(() => (window as unknown as {
-          __layoutMetrics?: { autoFcoseCompletedAt?: number | null; isAnimating?: boolean };
-        }).__layoutMetrics?.autoFcoseCompletedAt != null
-          && (window as unknown as {
-            __layoutMetrics?: { isAnimating?: boolean };
-          }).__layoutMetrics?.isAnimating === false),
-      { timeout: 20_000, intervals: [250, 500, 1000, 2000] },
-    ).toBe(true);
-
-    const seededPositions = await getAllYjsPositions(seedSession.page);
-    const hasNonZero = Array.from(seededPositions.values()).some(({ x, y }) => x !== 0 || y !== 0);
-    expect(hasNonZero, 'Setup session should have produced a real (non-zero) layout').toBe(true);
-
-    // Flush so the real layout is durably persisted to the backend before
-    // the second session's startup-status probe checks `has_graph_data`.
+  '{string} and {string} are viewing the same music knowledgebase with stored seed positions',
+  async ({ createUserSession, scenarioKey }, firstUserName: string, secondUserName: string) => {
+    const kbKey = 'stored-seed-layout';
+    const first = await createUserSession(firstUserName, { kbKey });
+    await expect.poll(() => seededLayoutSnapshot(first.page), { timeout: 15_000 }).toMatchObject({
+      claimStatus: null,
+      autoFcoseStartedAt: null,
+      autoFcoseCompletedAt: null,
+      entityCount: SEED_TOTAL_ENTITY_COUNT,
+      finitePositionCount: SEED_TOTAL_ENTITY_COUNT,
+      distinctPositionCount: SEED_TOTAL_ENTITY_COUNT,
+    });
     await flushKnowledgebaseDocument(
-      seedSession.page,
+      first.page,
       HOCUSPOCUS_HEALTH_URL,
-      seedSession.kbSlug,
+      first.kbSlug,
       resolveHocuspocusServiceToken(),
     );
+    const response = await getInternalKnowledgebaseGraph(
+      BACKEND_URL, first.kbSlug, resolveHocuspocusServiceToken(),
+    );
+    expect(response.status).toBe(200);
+    expect(response.json.concepts).toHaveLength(SEED_TOTAL_ENTITY_COUNT);
+    const storedPositions = new Map(response.json.concepts.map((concept) => {
+      expect(typeof concept.concept_uuid).toBe('string');
+      expect(Number.isFinite(concept.position_x)).toBe(true);
+      expect(Number.isFinite(concept.position_y)).toBe(true);
+      return [String(concept.concept_uuid), {
+        x: Number(concept.position_x), y: Number(concept.position_y),
+      }] as const;
+    }));
+    expect(storedPositions.size).toBe(SEED_TOTAL_ENTITY_COUNT);
+    getLayoutControlState(scenarioKey).storedSeedPositionsByUuid = storedPositions;
+    await createUserSession(secondUserName, { kbKey });
+  },
+);
 
-    // Close the setup session so it doesn't count as a second "viewer" in
-    // this scenario's later assertions.
-    await seedSession.context.close();
-    userSessions.delete(firstUserName);
-
-    // Now connect the actual named user against the SAME already-laid-out
-    // room. Its own auto-seed effect must see `hasNonZeroStoredPosition`
-    // and skip re-running fcose.
-    await createUserSession(userName, { kbKey });
+Then(
+  'every connected client should preserve the stored seed positions without automatic layout',
+  async ({ userSessions, scenarioKey }) => {
+    const expectedPositions = getLayoutControlState(scenarioKey).storedSeedPositionsByUuid;
+    if (!expectedPositions) throw new Error('No authoritative stored seed positions were captured');
+    expect(userSessions.size).toBe(2);
+    for (const session of userSessions.values()) {
+      await session.graphPage.waitForViewportStable();
+      await expect.poll(() => getAllYjsPositions(session.page), { timeout: 15_000 }).toEqual(expectedPositions);
+      expect(await seededLayoutSnapshot(session.page)).toMatchObject({
+        claimStatus: null,
+        autoFcoseStartedAt: null,
+        autoFcoseCompletedAt: null,
+        lastLayoutCompletedSource: null,
+        isAnimating: false,
+        entityCount: SEED_TOTAL_ENTITY_COUNT,
+        finitePositionCount: SEED_TOTAL_ENTITY_COUNT,
+        distinctPositionCount: SEED_TOTAL_ENTITY_COUNT,
+      });
+    }
   },
 );

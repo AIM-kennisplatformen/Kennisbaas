@@ -47,6 +47,11 @@ my-react-flow-app/
 └── CODEBASE_ANALYSIS.md           # Detailed technical documentation
 ```
 
+`main.jsx` creates the application root and its private Jotai store. Graph
+bindings use the mounted Provider for both entity IDs and entity records; they
+must not import the bootstrap module. Importing it can mount a second root under
+Vite's timestamped module URLs and leave document data outside the rendered store.
+
 ## 🚀 Getting Started
 
 ### Prerequisites
@@ -78,6 +83,62 @@ The app runs on `http://localhost:5173` by default.
 npm run lint
 ```
 
+### Tests
+
+`npm run test:all` runs every repository test lane, with the full E2E suite last.
+It stops at the first failure. See the [repository test command](../README.md#available-commands)
+for prerequisites and output capture.
+
+Chooser scenarios must provision every intended knowledgebase option before
+signing in. A single accessible option auto-enters and saves the knowledgebase
+session; opening `/` afterward restores that workspace instead of the chooser.
+
+Component tests load the production stylesheet in `tests/component/setup.js`.
+That file alone owns mock-worker startup, per-test handler reset, and shutdown.
+Tests import `mswWorker` from `tests/component/msw-worker.js`, not from the setup
+file, and declare their own API response fixtures.
+
+Manual React updates import `act` from `tests/component/react-act.js`. It enables
+the act environment only around the awaited update and restores the previous
+setting afterward. The browser renderer owns that setting during rendering and
+cleanup, so a one-time global assignment is not sufficient.
+Visual hover/focus checks wait for CSS transitions to finish before inspecting
+the settled styles.
+
+The graph fixture anchors its absolute detail panel inside the panel's grid
+column. The panel must not cover canvas controls during cross-surface scenarios.
+For keyboard actions, wait for the target node to be visible and verify actual
+DOM focus before sending the key. A changed central-node ID alone is not enough:
+card remeasurement can temporarily hide the node and move focus to the document
+body. While a confirmation is open, send subsequent keys within the modal's
+focus scope instead of trying to focus a background node.
+
+An unmocked API request rejects the request and fails its owning test even if
+the component handles the resulting HTTP error. Failure diagnostics omit request
+bodies, credentials, paths and query values. Common static assets retain the
+mock library's normal bypass behavior. Executable BDD steps each run test hooks;
+install handlers needed across multiple steps in a feature-local `beforeEach`.
+
+### Collaboration dependency patch
+
+`npm ci` runs [the Awareness lifetime patch](patches/y-protocols-awareness.mjs).
+It removes the owned Awareness instance's document-destroy callback when that
+instance is destroyed. Both ESM and CommonJS exports are patched. The installer
+uses only Node built-ins and checks the package version and exact original or
+patched SHA256 bytes. An unsupported dependency change fails installation.
+Do not skip install scripts when building this app.
+
+After upgrading `y-protocols`, review whether the upstream release still needs
+the patch, then run `npm run test:awareness` and `npm run test:provider-retention`.
+The latter checks the real collaboration hook's retired providers and documents
+in an isolated browser, with transport I/O replaced only for the lifetime check.
+The full-stack recovery scenarios own authentication and durable-edit behavior.
+
+Docker copies `patches/` before installing dependencies. Local named dependency
+volumes still need refreshing after a dependency change; see
+[the volume instructions](../AGENTS.md#-gotcha-stale-frontend-node_modules-volume-after-dependency-changes).
+
+
 ## 📚 Key Technologies
 
 - **React 19.1.1** - UI framework
@@ -106,6 +167,12 @@ Click the layout buttons in the top toolbar to apply different algorithms:
 - **Click** a node to select it and see connected relationships
 - **Drag** nodes to manually adjust positions
 - **Click background** to deselect
+
+Drag completion commits all moved nodes in one guarded document transaction.
+If the mutation is rejected, every affected node returns to its current
+authoritative position without losing selection or measured dimensions.
+Entities deleted during the drag are removed rather than recreated, and a
+replacement document is never updated with the outgoing drag's positions.
 
 ### Visual Feedback
 

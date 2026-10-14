@@ -29,6 +29,23 @@ The application will start on `http://localhost:5173` (or the next available por
 - `npm run build` - Build for production
 - `npm run preview` - Preview the production build
 - `npm run lint` - ESLint check
+- `npm run test:all` - Run every test lane sequentially, ending with the full E2E suite
+
+Run `test:all` from `my-react-flow-app/`. It runs frontend unit/component tests,
+Awareness lifecycle checks in ESM and CJS, provider-retention checks, Hocuspocus
+tests, script tests, backend non-integration tests, backend integration tests,
+then all E2E lanes. It stops at the first failure and returns that exit status.
+Both integration and E2E use the existing stack owner to manage local Compose
+services. Use test data: these suites mutate the local databases.
+
+When capturing output, enable `pipefail` so `tee` does not hide a failed test
+command's exit status:
+
+```bash
+cd my-react-flow-app
+set -o pipefail
+npm run test:all 2>&1 | tee test-output.txt
+```
 
 ## Running the Full Stack with Docker Compose
 
@@ -109,10 +126,33 @@ Set `VITE_HOCUSPOCUS_URL=wss://collab.test.example.nl` and
 host ports in each env file when several deployments share a host.
 Set `PUBLIC_DOMAIN` to the deployment's shared domain suffix and derive the
 public URLs from it in the env file. `FRONTEND_HOST` supports deployments whose
-frontend has an extra label, such as `app.test.example.nl`. Compose expands
-`VITE_ALLOWED_HOST=${FRONTEND_HOST}` into Vite's exact-host allowlist, so new
-deployments do not require changes to `vite.config.js`; do not disable the
-allowlist on an internet-facing development server.
+frontend has an extra label, such as `app.test.example.nl`.
+
+### Production frontend image
+
+The base Compose file builds the Dockerfile's `production` target. It runs
+`vite build` and serves `dist` with Nginx on container port 5173. Direct routes
+and refreshes fall back to `index.html`; missing `/assets/*` files return 404.
+HTML uses `Cache-Control: no-cache`; fingerprinted assets use a one-year
+immutable cache. Keep the reverse proxy's frontend upstream on port 5173.
+
+Compose passes `VITE_APP_MODE`, `VITE_BACKEND_URL`, `VITE_HOCUSPOCUS_URL`,
+`VITE_HOCUSPOCUS_STATUS_URL`, and `VITE_OFFLINE_EDIT_GRACE_MS` as **build args**.
+They are public configuration compiled into JavaScript, never secrets.
+Changing container environment variables does not rewrite a built bundle.
+After changing endpoints, rebuild and recreate the frontend using the same
+env file and explicit deployment overlays:
+
+```bash
+docker compose --env-file .env.server \
+  -f docker-compose.yml -f docker-compose.server.yml up --build -d frontend
+```
+
+Dokploy must rebuild the Compose frontend image after changes in its Environment
+tab. Deployment no longer uses Vite's host allowlist or development server.
+The local override selects the `development` target, supplies runtime Vite
+environment values, and keeps source bind mounts, dependency volume, and HMR.
+`vite preview` remains a local preview command, not a production server.
 
 ### After changing frontend dependencies, rebuild the frontend
 
@@ -285,8 +325,62 @@ The API will be available at `http://localhost:8000`.
 - `uv sync` - Install/update dependencies from lock file
 - `uv sync --dev` - Install with dev dependencies (pytest, etc.)
 - `uv run uvicorn app.main:app --reload` - Run development server
-- `uv run pytest` - Run tests (after `uv sync --dev`)
+- `uv run pytest` - Run non-integration tests (after `uv sync --dev`)
 - `uv lock` - Update the lock file after changing dependencies
+
+Run backend integration tests from the repository root with
+`node scripts/run-test-stack.mjs api-integration`. The runner provisions the
+required services and selects tests marked `integration`, including real credential
+storage, knowledgebase lifecycle/catalogs and token revocation, relation-role
+inheritance, legacy graph-field persistence, and the three real-TypeDB
+`has_any_concept()` checks. Those contracts use production services with isolated
+scenario-owned databases. Ordinary pytest deselects them; an unavailable database
+fails the integration run instead of skipping the checks.
+
+Cross-service document flush and persistence contracts are owned by Playwright's
+`graph-typedb-storage.feature` and `persistence-api.feature` under
+`my-react-flow-app/e2e/features/`. Run those through `npm run test:e2e`; they are
+not duplicated by backend BDD features.
+
+#### TypeDB data
+
+TypeDB 3.12.3 stores its databases at `/var/lib/typedb/data`; Compose mounts
+`typedb-data` there so database files survive container replacement alongside
+the collaboration journal. The former `/opt/typedb-server-linux-arm64/server/data`
+mount did not cover the image's active database directory. Before recreating an
+older deployment, use `docker inspect` to identify the existing TypeDB container
+and its mounts, then stop TypeDB without removing or recreating that container.
+Copy `/var/lib/typedb/data` from the stopped container's writable layer into a
+separate backup, then populate the correctly mounted `typedb-data` volume from
+that backup. Do not copy the old mis-mounted volume as the database source.
+Verify the restored databases before deleting the old container or backup. Keep
+the collaboration journal intact; do not use `docker compose down -v` for this
+migration.
+
+Backend settings use Pydantic's `SettingsConfigDict` to load `.env`; environment
+variables override file values, and constructor arguments override both. The
+backend BDD runner uses `pytest-bdd` 9.0.0 with `gherkin-official` 42.0.1 locked
+in `backend/uv.lock`, which fixes the parser's Python 3.13 positional-`maxsplit`
+deprecation. Run `uv sync --dev --frozen` in `backend/` after pulling dependency
+changes; do not patch packages inside `.venv` or suppress the warnings.
+
+HTTP validation handlers use `HTTP_422_UNPROCESSABLE_CONTENT`, the current
+Starlette constant name. The deprecated `HTTP_422_UNPROCESSABLE_ENTITY` alias
+is not used; numeric HTTP 422 responses and their error details are unchanged.
+
+Graph timestamps are generated with `datetime.now(timezone.utc)` and stored as
+timezone-naive UTC values to match the existing TypeDB datetime convention.
+Timezone information is removed only after selecting or converting to UTC.
+
+Knowledgebase provisioning and deletion take locks in the same order: maintenance
+ownership (for an existing graph DB), registry mutex, then graph-stream mutex.
+Creation and schema migration release the registry mutex before waiting for
+ownership. Provisioning rereads the immutable KB ID under the registry mutex
+before creating or changing its database, so a concurrent deletion or same-slug
+replacement cannot be resurrected. A database that provisioning created itself
+is dropped again if provisioning fails; an existing one never is. See the
+[maintenance recovery procedure](hocuspocus-server/README.md#recovering-interrupted-maintenance)
+for interrupted operations.
 
 #### TypeBridge and the schema
 
@@ -295,7 +389,7 @@ The backend talks to TypeDB through [TypeBridge](https://github.com/ds1sqe/type-
 | Workspace | Database | Schema fragments |
 |---|---|---|
 | `registry` | the global users/teams/knowledgebases registry | `schema/registry/` |
-| `music`, `culinary`, `demand` | one graph database per knowledgebase | `schema/graph/common/` (shared `concept`/`arrow`) plus the domain folder |
+| `music`, `culinary`, `demand` | one graph database per knowledgebase | `schema/graph/common/` (shared `concept`/`arrow`, plus the `graph_stream`/`graph_applied_batch` delta checkpoint) and the domain folder |
 
 `type-bridge schema generate` turns each workspace into a Python package under `app/typebridge/generated/` (committed; never edit it). App-only metadata that TypeDB does not know about (icons, form order, "finished" rules, wiki templates, enum options) lives in [`backend/app/models/schemas.py`](backend/app/models/schemas.py).
 
@@ -316,4 +410,26 @@ Commit the fragment change, the regenerated package and the new file under `migr
 
 A collection of sample knowledge graph data in markdown format. Contains wiki-style pages for fictional musicians, bands, albums, instruments, and genres. This data serves as example content for the visualization app, demonstrating how entities and relationships can be structured and displayed. The schema and example data files provide templates for creating additional knowledge graph content.
 
+#### Seed graph positions
 
+Seed JSON may omit useful positions or contain the legacy all-`0,0` placeholder. To enrich a seed file with the same client-side layout the app uses, run:
+
+```bash
+node scripts/enrich-seed-positions.mjs knowledge-graph/music-seed-data.json
+```
+
+The script checks whether `position.x`/`position.y` are already useful. If not, it rebuilds/recreates the local Compose stack, opens a fresh knowledgebase with Playwright, waits for the React Flow auto-layout to finish, and writes the resulting coordinates back into the seed file. Use `--check-only` to validate without starting Compose, `--dry-run` to exercise layout without writing, and `--schema <music|culinary|demand>` when enriching a seed file outside `knowledge-graph/`.
+
+Layout input is staged in a temporary file and mounted read-only into Hocuspocus
+through a temporary Compose override. The tracked canonical seed is never
+overwritten to stage input, including when enriching a custom file. Only a
+successful, non-dry-run result writes the requested output file. Normal cleanup
+restores Hocuspocus's ordinary Compose configuration before removing the temporary
+mount source.
+
+If the script is killed, its temporary directory or mount may remain, but staging
+does not change the canonical seed. After confirming the script has stopped,
+recreate Hocuspocus with the normal configuration
+(`docker compose up -d --force-recreate hocuspocus`) before removing that run's
+temporary directory. Do not restore an old canonical seed over another process's
+edits.

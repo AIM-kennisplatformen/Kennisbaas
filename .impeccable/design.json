@@ -1,0 +1,371 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-21T15:00:00Z",
+  "title": "Design System: Kennisbaas",
+  "extensions": {
+    "colorMeta": {
+      "warm-paper-50": {
+        "role": "neutral",
+        "displayName": "Warm Paper 50",
+        "canonical": "#fbf8f3",
+        "note": "Nested rows inside a card (member rows, invitation rows).",
+        "tonalRamp": ["oklch(21% 0.012 75)", "oklch(32% 0.014 75)", "oklch(44% 0.016 75)", "oklch(56% 0.016 75)", "oklch(68% 0.014 75)", "oklch(79% 0.011 75)", "oklch(89% 0.008 75)", "oklch(98.2% 0.005 75)"]
+      },
+      "warm-paper-100": {
+        "role": "neutral",
+        "displayName": "Warm Paper 100",
+        "canonical": "#f7f3ed",
+        "note": "Every card and panel surface, and the auth card.",
+        "tonalRamp": ["oklch(20% 0.013 76)", "oklch(31% 0.015 76)", "oklch(43% 0.017 76)", "oklch(55% 0.017 76)", "oklch(67% 0.015 76)", "oklch(78% 0.012 76)", "oklch(88% 0.009 76)", "oklch(96.6% 0.007 76)"]
+      },
+      "warm-paper-200": {
+        "role": "neutral",
+        "displayName": "Warm Paper 200",
+        "canonical": "#f3efe8",
+        "note": "The page and drawer ground. Every surface sits on this.",
+        "tonalRamp": ["oklch(20% 0.014 77)", "oklch(31% 0.016 77)", "oklch(43% 0.018 77)", "oklch(55% 0.018 77)", "oklch(66% 0.016 77)", "oklch(77% 0.013 77)", "oklch(87% 0.010 77)", "oklch(95.3% 0.008 77)"]
+      },
+      "warm-paper-300": {
+        "role": "neutral",
+        "displayName": "Warm Paper 300",
+        "canonical": "#efe9df",
+        "note": "Row hover AND row selected — the collision the Hover-Is-Not-Selected Rule calls out.",
+        "tonalRamp": ["oklch(20% 0.016 78)", "oklch(31% 0.018 78)", "oklch(42% 0.020 78)", "oklch(54% 0.020 78)", "oklch(65% 0.018 78)", "oklch(76% 0.015 78)", "oklch(86% 0.012 78)", "oklch(93.6% 0.011 78)"]
+      },
+      "warm-paper-rule": {
+        "role": "neutral",
+        "displayName": "Warm Paper Rule",
+        "canonical": "#e6dfd3",
+        "note": "1px dividers between rows inside a card. Lighter than the card's own border.",
+        "tonalRamp": ["oklch(20% 0.018 80)", "oklch(30% 0.021 80)", "oklch(42% 0.024 80)", "oklch(53% 0.024 80)", "oklch(64% 0.022 80)", "oklch(75% 0.019 80)", "oklch(84% 0.016 80)", "oklch(90.5% 0.015 80)"]
+      },
+      "warm-paper-edge": {
+        "role": "neutral",
+        "displayName": "Warm Paper Edge",
+        "canonical": "#ddd5c8",
+        "note": "1px card borders and card header rules.",
+        "tonalRamp": ["oklch(19% 0.020 82)", "oklch(30% 0.024 82)", "oklch(41% 0.027 82)", "oklch(52% 0.028 82)", "oklch(63% 0.026 82)", "oklch(73% 0.023 82)", "oklch(82% 0.020 82)", "oklch(87.3% 0.018 82)"]
+      },
+      "field-edge": {
+        "role": "neutral",
+        "displayName": "Field Edge",
+        "canonical": "#d4cdc2",
+        "note": "Input border at rest. Warmer than the paper edge: a field is a hole in the paper.",
+        "tonalRamp": ["oklch(19% 0.019 80)", "oklch(29% 0.022 80)", "oklch(40% 0.025 80)", "oklch(51% 0.026 80)", "oklch(62% 0.024 80)", "oklch(72% 0.021 80)", "oklch(80% 0.018 80)", "oklch(84.6% 0.017 80)"]
+      },
+      "field-edge-focus": {
+        "role": "neutral",
+        "displayName": "Field Edge Focus",
+        "canonical": "#b8ad9e",
+        "note": "Input border on focus, paired with a 3px rgba(107,94,84,0.18) ring.",
+        "tonalRamp": ["oklch(18% 0.021 78)", "oklch(28% 0.025 78)", "oklch(38% 0.028 78)", "oklch(48% 0.030 78)", "oklch(58% 0.029 78)", "oklch(66% 0.026 78)", "oklch(73.5% 0.024 78)", "oklch(85% 0.018 78)"]
+      },
+      "stone-ink-800": {
+        "role": "secondary",
+        "displayName": "Stone Ink 800",
+        "canonical": "oklch(26.8% 0.007 34.298)",
+        "note": "Headings, selected row labels, active tab pill background. Tailwind stone-800.",
+        "tonalRamp": ["oklch(21.6% 0.006 56.043)", "oklch(26.8% 0.007 34.298)", "oklch(37.4% 0.01 67.558)", "oklch(44.4% 0.011 73.639)", "oklch(55.3% 0.013 58.071)", "oklch(70.9% 0.01 56.259)", "oklch(86.9% 0.005 56.366)", "oklch(98.5% 0.001 106.423)"]
+      },
+      "stone-ink-700": {
+        "role": "neutral",
+        "displayName": "Stone Ink 700",
+        "canonical": "oklch(37.4% 0.01 67.558)",
+        "note": "Body copy inside cards and pills. Tailwind stone-700.",
+        "tonalRamp": ["oklch(21.6% 0.006 56.043)", "oklch(26.8% 0.007 34.298)", "oklch(37.4% 0.01 67.558)", "oklch(44.4% 0.011 73.639)", "oklch(55.3% 0.013 58.071)", "oklch(70.9% 0.01 56.259)", "oklch(86.9% 0.005 56.366)", "oklch(98.5% 0.001 106.423)"]
+      },
+      "stone-ink-600": {
+        "role": "neutral",
+        "displayName": "Stone Ink 600",
+        "canonical": "oklch(44.4% 0.011 73.639)",
+        "note": "Field labels and resting tab labels. Tailwind stone-600.",
+        "tonalRamp": ["oklch(21.6% 0.006 56.043)", "oklch(26.8% 0.007 34.298)", "oklch(37.4% 0.01 67.558)", "oklch(44.4% 0.011 73.639)", "oklch(55.3% 0.013 58.071)", "oklch(70.9% 0.01 56.259)", "oklch(86.9% 0.005 56.366)", "oklch(98.5% 0.001 106.423)"]
+      },
+      "stone-ink-500": {
+        "role": "neutral",
+        "displayName": "Stone Ink 500",
+        "canonical": "oklch(55.3% 0.013 58.071)",
+        "note": "Subtitles, secondary text links, table column headers. Tailwind stone-500.",
+        "tonalRamp": ["oklch(21.6% 0.006 56.043)", "oklch(26.8% 0.007 34.298)", "oklch(37.4% 0.01 67.558)", "oklch(44.4% 0.011 73.639)", "oklch(55.3% 0.013 58.071)", "oklch(70.9% 0.01 56.259)", "oklch(86.9% 0.005 56.366)", "oklch(98.5% 0.001 106.423)"]
+      },
+      "stone-ink-400": {
+        "role": "neutral",
+        "displayName": "Stone Ink 400",
+        "canonical": "oklch(70.9% 0.01 56.259)",
+        "note": "Empty and loading text, chip micro-labels. Tailwind stone-400.",
+        "tonalRamp": ["oklch(21.6% 0.006 56.043)", "oklch(26.8% 0.007 34.298)", "oklch(37.4% 0.01 67.558)", "oklch(44.4% 0.011 73.639)", "oklch(55.3% 0.013 58.071)", "oklch(70.9% 0.01 56.259)", "oklch(86.9% 0.005 56.366)", "oklch(98.5% 0.001 106.423)"]
+      },
+      "stone-ink-300": {
+        "role": "neutral",
+        "displayName": "Stone Ink 300",
+        "canonical": "oklch(86.9% 0.005 56.366)",
+        "note": "Chrome borders: drawer left edge, header and tab-strip rules, Account section dividers. Deliberately cooler than paper.",
+        "tonalRamp": ["oklch(21.6% 0.006 56.043)", "oklch(26.8% 0.007 34.298)", "oklch(37.4% 0.01 67.558)", "oklch(44.4% 0.011 73.639)", "oklch(55.3% 0.013 58.071)", "oklch(70.9% 0.01 56.259)", "oklch(86.9% 0.005 56.366)", "oklch(98.5% 0.001 106.423)"]
+      },
+      "stone-ink-200": {
+        "role": "neutral",
+        "displayName": "Stone Ink 200",
+        "canonical": "oklch(92.3% 0.003 48.717)",
+        "note": "Neutral pill backgrounds and tab hover. Tailwind stone-200.",
+        "tonalRamp": ["oklch(21.6% 0.006 56.043)", "oklch(26.8% 0.007 34.298)", "oklch(37.4% 0.01 67.558)", "oklch(44.4% 0.011 73.639)", "oklch(55.3% 0.013 58.071)", "oklch(70.9% 0.01 56.259)", "oklch(86.9% 0.005 56.366)", "oklch(98.5% 0.001 106.423)"]
+      },
+      "stone-ink-50": {
+        "role": "neutral",
+        "displayName": "Stone Ink 50",
+        "canonical": "oklch(98.5% 0.001 106.423)",
+        "note": "Type on the active tab pill. Tailwind stone-50.",
+        "tonalRamp": ["oklch(21.6% 0.006 56.043)", "oklch(26.8% 0.007 34.298)", "oklch(37.4% 0.01 67.558)", "oklch(44.4% 0.011 73.639)", "oklch(55.3% 0.013 58.071)", "oklch(70.9% 0.01 56.259)", "oklch(86.9% 0.005 56.366)", "oklch(98.5% 0.001 106.423)"]
+      },
+      "action-ink": {
+        "role": "primary",
+        "displayName": "Action Ink",
+        "canonical": "oklch(0.208 0.042 265.755)",
+        "note": "The sole primary action per view. Currently inherited from --primary in index.css:107 and slightly cool against the paper — the Warm Migration Rule's main target.",
+        "tonalRamp": ["oklch(15% 0.038 265.755)", "oklch(20.8% 0.042 265.755)", "oklch(30% 0.046 265.755)", "oklch(41% 0.048 265.755)", "oklch(53% 0.046 265.755)", "oklch(66% 0.038 265.755)", "oklch(80% 0.026 265.755)", "oklch(94% 0.012 265.755)"]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Danger",
+        "canonical": "oklch(0.577 0.245 27.325)",
+        "note": "Destructive buttons only — Delete, Remove, Revoke. Never a text colour, never a border.",
+        "tonalRamp": ["oklch(22% 0.110 27.325)", "oklch(32% 0.160 27.325)", "oklch(42% 0.205 27.325)", "oklch(50% 0.230 27.325)", "oklch(57.7% 0.245 27.325)", "oklch(70% 0.195 27.325)", "oklch(84% 0.110 27.325)", "oklch(95% 0.035 27.325)"]
+      },
+      "state-error-text": {
+        "role": "tertiary",
+        "displayName": "Error Ink",
+        "canonical": "oklch(51.4% 0.222 16.935)",
+        "note": "Failure band text. Tailwind rose-700.",
+        "tonalRamp": ["oklch(20% 0.100 16.935)", "oklch(30% 0.150 16.935)", "oklch(40% 0.190 16.935)", "oklch(51.4% 0.222 16.935)", "oklch(63% 0.180 16.935)", "oklch(75% 0.120 16.935)", "oklch(89.2% 0.058 10.001)", "oklch(96.9% 0.015 12.422)"]
+      },
+      "state-affirm-text": {
+        "role": "tertiary",
+        "displayName": "Affirm Ink",
+        "canonical": "oklch(50.8% 0.118 165.612)",
+        "note": "Success band text, Admin and Owner pill text. Tailwind emerald-700.",
+        "tonalRamp": ["oklch(20% 0.055 165.612)", "oklch(29% 0.075 165.612)", "oklch(39% 0.098 165.612)", "oklch(50.8% 0.118 165.612)", "oklch(63% 0.115 165.612)", "oklch(76% 0.085 165.612)", "oklch(90.5% 0.093 164.15)", "oklch(97.9% 0.021 166.113)"]
+      },
+      "state-pending-text": {
+        "role": "tertiary",
+        "displayName": "Pending Ink",
+        "canonical": "oklch(55.5% 0.163 48.998)",
+        "note": "Pending invitations, expired or invalid links. Tailwind amber-700.",
+        "tonalRamp": ["oklch(22% 0.070 48.998)", "oklch(32% 0.100 48.998)", "oklch(43% 0.135 48.998)", "oklch(55.5% 0.163 48.998)", "oklch(68% 0.150 48.998)", "oklch(80% 0.120 48.998)", "oklch(92.4% 0.12 95.746)", "oklch(98.7% 0.022 95.277)"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Screen and auth-card titles. One per view." },
+      "headline": { "displayName": "Headline", "purpose": "Drawer title and dialog titles." },
+      "title": { "displayName": "Title", "purpose": "Section headings inside a panel." },
+      "body": { "displayName": "Body", "purpose": "Row text, table cells, dialog copy, input values. The workhorse — this is a 14px interface." },
+      "label": { "displayName": "Label", "purpose": "Field and tab labels. Sentence case, never uppercase, never colon-terminated." },
+      "micro": { "displayName": "Micro", "purpose": "Pills, chips, schema names, helper-weight metadata." },
+      "content": { "displayName": "Content Serif", "purpose": "User-authored wiki content only. Never interface chrome." }
+    },
+    "fonts": [
+      { "family": "Overpass", "role": "sans", "files": ["/fonts/Overpass-VariableFont.woff2", "/fonts/Overpass-Italic-VariableFont.woff2"], "weightRange": "100 900", "display": "swap", "binding": true },
+      { "family": "Source Serif 4", "role": "serif", "files": ["/fonts/SourceSerif4-VariableFont.woff2", "/fonts/SourceSerif4-Italic-VariableFont.woff2"], "weightRange": "200 900", "display": "swap", "binding": true },
+      { "family": "Shantell Sans", "role": "orphaned", "files": ["/fonts/ShantellSans-VariableFont.woff2"], "weightRange": "300 800", "display": "swap", "note": "@font-face declared in index.css:39-53 with no --font-* variable pointing at it. Unused." }
+    ],
+    "shadows": [
+      { "name": "page-card", "value": "0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)", "purpose": "The centred auth card. Lifts a single object off a flat ground." },
+      { "name": "drawer", "value": "0 25px 50px -12px rgb(0 0 0 / 0.25)", "purpose": "The right-edge workspace drawer. Deepest in the system because it overlays a live application." },
+      { "name": "dialog", "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)", "purpose": "Centred modals, including dialogs opened from within the drawer." },
+      { "name": "popover", "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)", "purpose": "Transient menus and choosers." },
+      { "name": "field", "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)", "purpose": "Hairline edge on inputs and outline buttons. Reads as a pressed edge, not elevation." },
+      { "name": "overlay", "value": "rgb(0 0 0 / 0.5)", "purpose": "Scrim behind any floating layer. A background colour, not a shadow." }
+    ],
+    "focusRings": [
+      { "name": "control", "value": "0 0 0 3px rgba(107, 94, 84, 0.18)", "purpose": "Inputs on these surfaces, paired with a border shift to field-edge-focus." },
+      { "name": "control-token", "value": "0 0 0 3px color-mix(in oklab, oklch(0.704 0.04 256.788) 50%, transparent)", "purpose": "Buttons, inherited from --ring. Cool — a Warm Migration Rule target." },
+      { "name": "tab", "value": "0 0 0 1px transparent, 0 0 0 3px oklch(55.3% 0.013 58.071)", "purpose": "Drawer tab strip: 2px ring with a 1px offset." }
+    ],
+    "motion": [
+      { "name": "ease-standard", "value": "cubic-bezier(0.4, 0, 0.2, 1)", "purpose": "Default easing for every state transition (Tailwind default)." },
+      { "name": "duration-control", "value": "150ms", "purpose": "Button, input, and row state changes." },
+      { "name": "duration-overlay", "value": "200ms", "purpose": "Dialog enter and exit." },
+      { "name": "duration-drawer", "value": "300ms", "purpose": "Drawer slide and width transition. Mirrored by EXIT_DURATION_MS in ManagementDrawer.jsx:7 so React unmount waits for the animation." },
+      { "name": "ease-drawer", "value": "ease-out", "purpose": "Drawer slide and width." },
+      { "name": "reduced-motion", "value": "motion-reduce:transition-none", "purpose": "Applied on the drawer. Should be extended to every transition." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px", "note": "Drawer switches from full-viewport to its width tier; dialog footers switch from reversed column to row." },
+      { "name": "md", "value": "768px", "note": "Teams master/detail collapses to stacked below this." },
+      { "name": "design-target", "value": "1400px", "note": "PRD primary target is >=1400x900, desktop, mouse and keyboard." }
+    ],
+    "widthTiers": [
+      { "name": "compact", "value": "min(40rem, 92vw)", "resolved": "640px", "usedBy": ["account"] },
+      { "name": "medium", "value": "min(52rem, calc(100vw - 2rem))", "resolved": "832px", "usedBy": ["knowledgebases", "users"] },
+      { "name": "wide", "value": "min(68rem, calc(100vw - 2rem))", "resolved": "1088px", "usedBy": ["teams"] },
+      { "name": "auth-card", "value": "28rem", "resolved": "448px", "usedBy": ["login", "forgot-password", "reset-password", "accept-invite", "decline-invitation"] }
+    ],
+    "knownDrift": [
+      { "issue": "Two palettes", "detail": "The :root oklch set in index.css:99-138 is stock shadcn cool slate and is never used deliberately; the real palette is hardcoded warm hex. A blue-black --primary button sits on warm parchment.", "resolution": "Redefine the token values to the warm palette so the primitives inherit it." },
+      { "issue": "SessionExpiredDialog renders pure white", "detail": "It is the only in-scope surface with no className override, so it inherits --background: oklch(1 0 0) among parchment neighbours.", "resolution": "Falls out of the token migration." },
+      { "issue": "Hover equals selected", "detail": "#efe9df is both hover and selected on every row; selection is carried only by font weight.", "resolution": "Separate the two tones." },
+      { "issue": "Drawer plays three animations", "detail": "slide-in-from-right was added but shadcn's zoom-in-95 and fade-in-0 were never removed, and twMerge cannot dedupe across groups.", "resolution": "Remove the zoom and fade classes." },
+      { "issue": "Doubled chrome", "detail": "Each management panel renders its own h1 and a dormant Close button beneath the drawer's own DialogTitle and close X, and re-paints the ground colour the drawer already set.", "resolution": "Panels should render content only." },
+      { "issue": "Stray greys", "detail": "#6b7280, #dc2626, #d1d5db, #f1f5f9 appear in KnowledgebaseTeamChooser.jsx and KnowledgebasesPage.jsx and belong to no ramp.", "resolution": "Delete them; map to the ramps." },
+      { "issue": "Inline styles", "detail": "KnowledgebaseTeamChooser.jsx carries 18 style objects and an unstyled h1; KnowledgebasesPage.jsx carries 6 more. These are the two screens that look least like the system.", "resolution": "Migrate to the token classes." },
+      { "issue": "No aria-invalid", "detail": "Input's aria-invalid styling exists in the primitive but no callsite sets it; all failure routes to a single top-of-panel band.", "resolution": "Set aria-invalid alongside the band." },
+      { "issue": "Undisclosed constraints", "detail": "The 8-character password rule, required fields, and the disabled-until-preview state on accept-invite are invisible until failure.", "resolution": "State constraints before submission." },
+      { "issue": "No spinner primitive", "detail": "Busy state is label-swap plus disabled everywhere; the confirmed doctrine is label-swap PLUS a spinner, so the component still has to be built.", "resolution": "Build one spinner and adopt it in every async control." },
+      { "issue": "Inconsistent loading and empty states", "detail": "Three loading treatments (stone-400 vs stone-500, one that makes the whole card vanish) and four empty-state treatments; AdminUsersPage has no empty state at all. KnowledgebasesPage disables buttons without swapping labels.", "resolution": "One loading pattern, one empty pattern." },
+      { "issue": "Dark mode is dead", "detail": "index.css defines a full .dark block and every primitive carries dark: variants, but no .dark class is ever applied.", "resolution": "Either wire a theme toggle or drop the dark block." },
+      { "issue": "Five copy-pasted auth shells", "detail": "The card string is duplicated character-for-character across five screens; decline-invitation has already drifted (text-center, no subtitle) and is the only one written inline in App.jsx.", "resolution": "Extract one AuthCard." },
+      { "issue": "No font preload", "detail": "index.html has no <link rel=\"preload\"> and Overpass is font-display: swap, so auth screens FOUT on first paint.", "resolution": "Preload the two Overpass files." },
+      { "issue": "Orphaned assets", "detail": "public/background.jpg is referenced by zero source files; Shantell Sans is @font-face'd with no variable pointing at it; public/fonts holds a stray .xlsx; App.css still ships Vite scaffold rules (.logo, logo-spin, .read-the-docs).", "resolution": "Delete." },
+      { "issue": "Dead primitives", "detail": "ui/field.jsx, ui/input-group.jsx, ui/radio-group.jsx, ui/context-menu.jsx, ui/resizable.jsx, ui/hover-card.jsx have zero importers in src/, while label/field markup is hand-rolled eight times.", "resolution": "Adopt or delete." },
+      { "issue": "tw-animate-css is a devDependency", "detail": "package.json:83 lists it as dev, but index.css:2 imports it into the production stylesheet.", "resolution": "Move to dependencies." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The sole primary action per view. On auth screens it is full-width and last in the form.",
+      "html": "<button class=\"ds-btn-primary\">Sign in</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 8px 16px; border: 0; border-radius: 8px; background: oklch(0.208 0.042 265.755); color: oklch(0.984 0.003 247.858); font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; line-height: 1.25rem; white-space: nowrap; cursor: pointer; transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-primary:hover { background: color-mix(in oklab, oklch(0.208 0.042 265.755) 90%, transparent); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, oklch(0.704 0.04 256.788) 50%, transparent); } .ds-btn-primary:disabled { opacity: 0.5; pointer-events: none; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "The default for row actions and secondary exits. 32px tall in a row cluster.",
+      "html": "<button class=\"ds-btn-outline\">Rename</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid oklch(0.929 0.013 255.508); border-radius: 8px; background: #ffffff; color: oklch(26.8% 0.007 34.298); font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); cursor: pointer; transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-outline:hover { background: oklch(92.3% 0.003 48.717); } .ds-btn-outline:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, oklch(0.704 0.04 256.788) 50%, transparent); }"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Delete, Remove, Revoke. Always last in an action cluster.",
+      "html": "<button class=\"ds-btn-destructive\">Delete</button>",
+      "css": ".ds-btn-destructive { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: oklch(0.577 0.245 27.325); color: #ffffff; font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-destructive:hover { background: color-mix(in oklab, oklch(0.577 0.245 27.325) 90%, transparent); } .ds-btn-destructive:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, oklch(0.577 0.245 27.325) 20%, transparent); }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Label above, 8px gap. The warm translucent fill is the same surface the wiki editor uses for content fields.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-field-label\" for=\"ds-field-email\">Email</label><input class=\"ds-field-input\" id=\"ds-field-email\" type=\"email\" placeholder=\"you@example.com\"></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 8px; } .ds-field-label { font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; line-height: 1.25rem; color: oklch(44.4% 0.011 73.639); } .ds-field-input { height: 36px; width: 100%; padding: 4px 12px; border: 1px solid #d4cdc2; border-radius: 8px; background: rgba(247, 243, 237, 0.88); color: oklch(26.8% 0.007 34.298); font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; line-height: 1.25rem; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); outline: none; transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-field-input::placeholder { color: oklch(70.9% 0.01 56.259); } .ds-field-input:focus-visible { border-color: #b8ad9e; box-shadow: 0 0 0 3px rgba(107, 94, 84, 0.18), 0 1px 2px 0 rgb(0 0 0 / 0.05); } .ds-field-input[aria-invalid=\"true\"] { border-color: oklch(0.577 0.245 27.325); box-shadow: 0 0 0 3px color-mix(in oklab, oklch(0.577 0.245 27.325) 20%, transparent); }"
+    },
+    {
+      "name": "Paper Card",
+      "kind": "card",
+      "refersTo": "card-paper",
+      "description": "Every card and panel surface. Flat, 1px warm edge, no shadow — depth is tonal.",
+      "html": "<div class=\"ds-card\"><h3 class=\"ds-card-title\">Members</h3><p class=\"ds-card-body\">Three people can edit this knowledgebase.</p></div>",
+      "css": ".ds-card { padding: 20px; border: 1px solid #ddd5c8; border-radius: 12px; background: #f7f3ed; overflow: hidden; } .ds-card-title { margin: 0 0 8px; font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 1rem; font-weight: 600; line-height: 1.5rem; color: oklch(26.8% 0.007 34.298); } .ds-card-body { margin: 0; font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; line-height: 1.25rem; color: oklch(37.4% 0.01 67.558); }"
+    },
+    {
+      "name": "Auth Card",
+      "kind": "card",
+      "refersTo": "card-auth",
+      "description": "The one card that greets you: 448px, 32px padding, 16px radius, lifted off the paper ground. Currently duplicated character-for-character across five screens.",
+      "html": "<div class=\"ds-auth-ground\"><div class=\"ds-auth-card\"><h1 class=\"ds-auth-title\">Sign in</h1><p class=\"ds-auth-sub\">Enter your email and password to access the knowledge base.</p></div></div>",
+      "css": ".ds-auth-ground { display: flex; align-items: center; justify-content: center; padding: 24px; background: #f3efe8; } .ds-auth-card { width: 100%; max-width: 448px; padding: 32px; border: 1px solid #ddd5c8; border-radius: 16px; background: #f7f3ed; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1); } .ds-auth-title { margin: 0 0 8px; font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 1.5rem; font-weight: 600; line-height: 2rem; color: oklch(26.8% 0.007 34.298); } .ds-auth-sub { margin: 0; font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; line-height: 1.25rem; color: oklch(55.3% 0.013 58.071); }"
+    },
+    {
+      "name": "List Row",
+      "kind": "custom",
+      "refersTo": "list-row",
+      "description": "12x16px cells, 1px rule between rows, none after the last. Hover and selected currently share a tone — selection adds weight and ink-dark type.",
+      "html": "<ul class=\"ds-list\"><li class=\"ds-row\"><span class=\"ds-row-main\">Jazz Archive</span><span class=\"ds-row-meta\">jazz-archive · music</span></li><li class=\"ds-row ds-row-selected\"><span class=\"ds-row-main\">World Cuisine</span><span class=\"ds-row-meta\">world-cuisine · culinary</span></li><li class=\"ds-row\"><span class=\"ds-row-main\">Demand Research</span><span class=\"ds-row-meta\">demand-research · demand</span></li></ul>",
+      "css": ".ds-list { margin: 0; padding: 0; list-style: none; border: 1px solid #ddd5c8; border-radius: 12px; background: #f7f3ed; overflow: hidden; } .ds-row { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-bottom: 1px solid #e6dfd3; font-family: Overpass, ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-row:last-child { border-bottom: 0; } .ds-row:hover { background: #efe9df; } .ds-row-selected { background: #efe9df; } .ds-row-main { font-size: 0.875rem; line-height: 1.25rem; color: oklch(37.4% 0.01 67.558); } .ds-row-selected .ds-row-main { font-weight: 500; color: oklch(26.8% 0.007 34.298); } .ds-row-meta { font-size: 0.75rem; line-height: 1rem; color: oklch(70.9% 0.01 56.259); }"
+    },
+    {
+      "name": "Drawer Tab Strip",
+      "kind": "nav",
+      "refersTo": "tab-pill",
+      "description": "The navigation for workspace management. Roving tabindex, Arrow/Home/End keys. Active tabs deliberately have no hover state.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab\" role=\"tab\">Teams</button><button class=\"ds-tab\" role=\"tab\">Account</button><button class=\"ds-tab ds-tab-active\" role=\"tab\" aria-selected=\"true\">Knowledge bases</button><button class=\"ds-tab\" role=\"tab\">Users</button></div>",
+      "css": ".ds-tabs { display: flex; gap: 4px; min-width: max-content; padding: 8px 12px; border-bottom: 1px solid oklch(86.9% 0.005 56.366); background: #f3efe8; } .ds-tab { flex-shrink: 0; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: oklch(44.4% 0.011 73.639); font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; line-height: 1.25rem; cursor: pointer; outline: none; transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-tab:hover { background: oklch(92.3% 0.003 48.717); color: oklch(21.6% 0.006 56.043); } .ds-tab:focus-visible { box-shadow: 0 0 0 1px #f3efe8, 0 0 0 3px oklch(55.3% 0.013 58.071); } .ds-tab-active, .ds-tab-active:hover { background: oklch(26.8% 0.007 34.298); color: oklch(98.5% 0.001 106.423); }"
+    },
+    {
+      "name": "Status Band",
+      "kind": "custom",
+      "refersTo": "alert-error",
+      "description": "The house component and the most-repeated pattern in the system. Three tints, no icons, role=alert on failure and role=status on success.",
+      "html": "<div class=\"ds-band ds-band-error\" role=\"alert\">Invalid email or password.</div><div class=\"ds-band ds-band-affirm\" role=\"status\">Check your inbox for a reset link.</div><div class=\"ds-band ds-band-pending\">This invitation link is no longer valid.</div>",
+      "css": ".ds-band { display: block; margin-bottom: 8px; padding: 8px 12px; border: 1px solid transparent; border-radius: 6px; font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; line-height: 1.25rem; } .ds-band-error { border-color: oklch(89.2% 0.058 10.001); background: oklch(96.9% 0.015 12.422); color: oklch(51.4% 0.222 16.935); } .ds-band-affirm { border-color: oklch(90.5% 0.093 164.15); background: oklch(97.9% 0.021 166.113); color: oklch(50.8% 0.118 165.612); } .ds-band-pending { border-color: oklch(92.4% 0.12 95.746); background: oklch(98.7% 0.022 95.277); color: oklch(55.5% 0.163 48.998); }"
+    },
+    {
+      "name": "Role Pill",
+      "kind": "chip",
+      "refersTo": "pill-affirm",
+      "description": "States a fact; never interactive. Affirm for Admin and Owner, neutral for Member, pending for an unanswered invitation.",
+      "html": "<span class=\"ds-pill ds-pill-affirm\">Admin</span> <span class=\"ds-pill ds-pill-neutral\">Member</span> <span class=\"ds-pill ds-pill-pending\">Pending</span>",
+      "css": ".ds-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; line-height: 1rem; } .ds-pill-affirm { background: oklch(95% 0.052 163.051); color: oklch(50.8% 0.118 165.612); } .ds-pill-neutral { background: oklch(92.3% 0.003 48.717); color: oklch(44.4% 0.011 73.639); } .ds-pill-pending { background: oklch(96.2% 0.059 95.617); color: oklch(55.5% 0.163 48.998); }"
+    },
+    {
+      "name": "Panel Header",
+      "kind": "custom",
+      "refersTo": "card-paper",
+      "description": "Display title, muted subtitle, one primary action right-aligned. The drawer already renders a title, so a panel should not repeat it.",
+      "html": "<div class=\"ds-panel-head\"><div><h2 class=\"ds-panel-title\">Knowledge bases</h2><p class=\"ds-panel-sub\">Create knowledge bases, subsets, and team access.</p></div><button class=\"ds-btn-primary\">New knowledgebase</button></div>",
+      "css": ".ds-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px; background: #f3efe8; } .ds-panel-title { margin: 0 0 4px; font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 1.5rem; font-weight: 600; line-height: 2rem; color: oklch(26.8% 0.007 34.298); } .ds-panel-sub { margin: 0; font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; line-height: 1.25rem; color: oklch(55.3% 0.013 58.071); }"
+    },
+    {
+      "name": "Empty State",
+      "kind": "custom",
+      "refersTo": "card-paper",
+      "description": "The only dashed border in the system. One pattern — four variants currently exist and should collapse to this.",
+      "html": "<div class=\"ds-empty\">Select a team to manage it.</div>",
+      "css": ".ds-empty { padding: 40px; border: 1px dashed #ddd5c8; border-radius: 12px; background: #f7f3ed; font-family: Overpass, ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; line-height: 1.25rem; color: oklch(70.9% 0.01 56.259); text-align: center; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Reading Room",
+    "overview": "Kennisbaas looks like a well-kept reading room: paper-toned surfaces, ink-dark type, rules instead of boxes, and furniture that never competes with what is on the table. Every account and workspace surface is built from four steps of warm paper and one ramp of stone ink. There is no gradient, no glass, no glow, no icon-led decoration, and no illustration. Emphasis is produced by weight and tone, never by colour — colour is spent only where something is true, wrong, or waiting.\n\nThe density is deliberately calm rather than compressed. A 448px auth card with 32px of internal padding, a 16px form rhythm, and 12x16px table cells give the surfaces air, which is what makes the near-absence of ornament read as composure instead of emptiness. This is a tool people keep open for months, so it is built to be unremarkable on the hundredth visit: state changes are the lightest mark that still reads, and a row that is merely doing its job holds still.\n\nThe single unresolved fault in the implemented system is a palette collision. The warm paper world described here is the real, intended system — it is what every account and workspace screen renders — but it lives entirely in hardcoded values, while the oklch token set in my-react-flow-app/src/index.css (:root, lines 99-138) is still the untouched stock shadcn cool slate preset. The two have never been reconciled, so a blue-black --primary button sits on warm parchment, and SessionExpiredDialog renders on pure white among parchment neighbours. The frontmatter is normative: warm paper is the system; the cool slate tokens are inherited drift to be migrated, not a second licensed palette.",
+    "keyCharacteristics": [
+      "Four steps of warm paper (#fbf8f3 to #efe9df) carry every surface relationship.",
+      "Stone ink, not black, for all text; five steps from heading to placeholder.",
+      "Rules, not shadows, separate content. Shadow means \"floating above the page\".",
+      "Small radii (6-12px) on furniture, 16px on the one card that greets you.",
+      "No icons on status. Colour plus a 1px edge is the entire signal.",
+      "Uppercase is reserved for micro-labels, and used sparingly.",
+      "One primary action per view, and it is the only saturated dark element."
+    ],
+    "rules": [
+      { "name": "The Warm Migration Rule", "body": "Warm paper is the system. When you need a surface, border, or neutral, take it from the ramps — never from --background, --card, --border, --muted, --secondary, or --accent, which are all cool slate in index.css and wrong here. --primary, --destructive, and --ring are the only tokens currently permitted to reach these screens, and only because the shadcn primitives reach for them internally. The endpoint is to redefine the token values to the warm palette so the primitives inherit it; until then, adding a new hardcoded warm hex is acceptable and adding a cool token is not.", "section": "colors" },
+      { "name": "The Two-Tone Signal Rule", "body": "A state is signalled by a text tone plus a 1px edge on a tinted surface — never by an icon, never by a shadow, never by motion. If you reach for an icon to say \"error\", the band is already doing the work.", "section": "colors" },
+      { "name": "The Spent Colour Rule", "body": "Chroma appears only on the three semantic pairs, the destructive button, and the single primary action. On a correctly built screen, everything else is paper and ink. One saturated dark element per view; if a second appears, one of them is not the primary action.", "section": "colors" },
+      { "name": "The Hover-Is-Not-Selected Rule", "body": "Row hover and row selected currently share warm-paper-300, so selection is carried only by weight. Selection must always add a second signal — weight, an ink-dark label, or a leading rule — and a redesign should separate the two tones.", "section": "colors" },
+      { "name": "The Two Weight Rule", "body": "600 for anything structural, 400 for anything read, 500 only for labels that name a control. A third decorative weight, or a 700+ heading, is out of system.", "section": "typography" },
+      { "name": "The Sentence Case Rule", "body": "All labels, buttons, headings, and pills are sentence case. Uppercase is reserved for micro-labels at 10-12px with generous tracking (0.12-0.14em), and appears at most once per panel.", "section": "typography" },
+      { "name": "The Serif Is Content Rule", "body": "Source Serif 4 never appears in interface chrome — no serif headings, no serif buttons, no serif empty states. If a surface renders a serif, that surface is showing the user's own writing.", "section": "typography" },
+      { "name": "The One Scroll Region Rule", "body": "A panel has exactly one scrolling area, and it is the content zone. Headers and tab strips never scroll away, and nested scrollers inside a card are a smell.", "section": "layout" },
+      { "name": "The Content Ceiling Rule", "body": "Content inside a drawer gets an explicit max-width so a 1088px tier does not produce 1088px-wide table rows. Today this is inconsistent (768px, 1024px, and unset across the three panels) — pick one per tier and apply it.", "section": "layout" },
+      { "name": "The Flat Card Rule", "body": "If it is part of the page, it is flat and bounded by a 1px rule. If it floats over the page, it casts one of the four shadows. There is no third category, and a card never gets a hover shadow.", "section": "elevation" },
+      { "name": "The 1px Rule", "body": "Every border in the system is 1px. Weight is expressed by tone — warm-paper-rule for a divider, warm-paper-edge for an object boundary, stone-ink-300 for chrome — never by thickness.", "section": "shapes" },
+      { "name": "The Radius Ladder Rule", "body": "Controls 8px, containers 12px, the greeting card 16px, bands 6px. A control never shares a container's radius; that mismatch is what keeps a button legible as a button inside a card.", "section": "shapes" }
+    ],
+    "dos": [
+      "Do take every surface, border, and neutral from the warm paper and stone ink ramps in the frontmatter.",
+      "Do keep one primary action per view, and make it the only saturated dark element on the screen.",
+      "Do state status in a band: 6px radius, 1px edge, tinted surface, 14px text, role=alert or role=status, no icon.",
+      "Do pair a label-swap with a spinner for every async action — \"Signing in…\", \"Creating…\", \"Deleting…\" beside a spinning indicator — and disable the control while it runs. No spinner primitive exists yet; building one is in scope for the next component pass.",
+      "Do give every interactive element a visible focus state: 3px ring on controls, 2px ring with offset on tabs. PRODUCT.md makes keyboard operability and visible focus a hard floor.",
+      "Do keep type to two weights (600 structural, 400 read) plus 500 for control labels.",
+      "Do separate a divider (warm-paper-rule), an object boundary (warm-paper-edge), and chrome (stone-ink-300) by tone at a constant 1px.",
+      "Do use sentence case everywhere, reserving uppercase for a 10-12px tracked micro-label at most once per panel.",
+      "Do clip list rows to the container radius so hover never squares a corner.",
+      "Do preserve the data-testid contracts on these screens, and the aria-label strings plus role=status in the Account panel — the E2E suite addresses those fields by label, so they are as load-bearing as a testid."
+    ],
+    "donts": [
+      "Don't reach for --background, --card, --border, --muted, --secondary, or --accent. They are cool slate and wrong on paper. The fix is to migrate the token values, not to use them.",
+      "Don't put a shadow on an in-page card, or a hover shadow on anything. Shadow means floating.",
+      "Don't add an icon to a status band, or use an icon as the only carrier of meaning anywhere.",
+      "Don't signal selection with a background alone — hover and selected currently share warm-paper-300, so selection needs weight or an ink-dark label too.",
+      "Don't introduce a new grey. There are already four strays in the codebase (#6b7280, #dc2626, #d1d5db, #f1f5f9) that belong to no ramp; the correct move is to delete them, not to add a fifth.",
+      "Don't write inline style={{}} on these surfaces. The entry chooser and the knowledgebases panel are the two screens still doing it, and they are the two that look least like the system.",
+      "Don't let a disabled control be the only explanation. The 8-character password rule, required fields, and \"waiting for the invitation preview\" are all currently invisible until failure.",
+      "Don't use Source Serif 4 in interface chrome — it belongs to the user's content.",
+      "Don't render a serif, a gradient, an emoji, or a glass effect on these screens. The collaboration startup screen currently ships a cool-slate gradient with emoji and is the clearest anti-reference in the codebase.",
+      "Don't duplicate a shell by copy-paste. Five auth screens share one character-for-character card string and have already begun to drift.",
+      "Don't rely on dark: variants. No .dark class is ever applied, so every dark variant baked into the primitives is dead code."
+    ]
+  }
+}

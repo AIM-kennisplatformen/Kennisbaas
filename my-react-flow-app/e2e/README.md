@@ -122,18 +122,85 @@ Before navigation, `installEntry` writes the account token and last KB slug to
 local storage, and the KB-entry token and current entry to session storage.
 `GraphPage.goto()` refuses to navigate without an installed workspace.
 
-Teardown closes pages and providers, then deletes factory-owned knowledgebases,
-teams, and users in reverse creation order. Each room is unloaded with one
-`POST /unload` call; a `409 ROOM_ACTIVE` is recorded as a cleanup failure.
-Exact records belong to `POST /auth/test-reset` and are not individually
-deleted. Cleanup has its own 10-second best-effort budget and never hides the
-original scenario failure.
+The built-in browser context depends on `workspaceFactory`, so its teardown
+closes all pages before factory cleanup begins. Named user sessions retain their
+own context-close dependency. This ordering also covers tests using `page`
+directly, not just `graphPage`. Factory-owned knowledgebases, teams, and users are
+then deleted in reverse creation order. Exact records belong to
+`POST /auth/test-reset` and are not individually deleted. Cleanup has its own
+10-second best-effort budget and never hides the original scenario failure.
+
+Ordinary Hocuspocus unload can return HTTP 503 while connections, authentication,
+or protected operations settle. Cleanup retries those refusals (and HTTP 500)
+within the same total budget; it never deletes an unconfirmed room or retries
+permanent authorization errors.
+
+Provisioning and authenticated helper requests use `Connection: close`. Browser
+hydration can pause provisioning near Uvicorn's idle keep-alive deadline; a
+pooled socket reset leaves a non-idempotent account-creation outcome ambiguous.
+Use fresh connections, not automatic POST retries. Request errors and response
+diagnostics are redacted before propagation, without retaining unsafe causes.
+
+Ordinary collaboration outage fixtures set the browser context offline and close
+the active WebSocket, then restore network access and await authenticated sync.
+Do not call the transport's `disconnect()` to simulate network loss: it disables
+automatic retries, so bringing the browser online cannot reconnect it.
+
+Session recovery keeps the first protected return destination until a valid
+signed-in session replaces it. Closing the dialog does not reset that recovery;
+late notifications cannot reopen it or replace the return address with `/login`.
+A 401 may clear only the identity used by that request, not a newer signed-in
+identity. Anonymous 401 responses do not start session recovery.
 
 On failure, the fixtures attach redacted base-entry and named-session diagnostics.
 They include URL, logical and physical KB/team context, provider room and status,
 Y.Doc counts, startup state, and browser errors. They never include token values.
 Playwright's existing failure screenshot and trace-on-first-retry settings remain
 the visual diagnostics.
+
+Trace redaction parses JSON and JSONL records before masking credential fields,
+headers, URL credentials, and embedded JSON bodies. It serializes the records
+afterward, preserving escaped selectors, metadata types, binary resources, and
+empty HAR body placeholders and zero-byte resources for bodyless HTTP responses.
+JSON MIME metadata also identifies extensionless JSON resources. Arbitrary opaque
+resources that merely resemble JSON remain text and receive textual credential
+redaction; malformed entries declared as JSON still fail with an entry/record
+diagnostic. On failure, the reporter removes the unsafe archive, its temporary
+rewrite, and its trace attachment, processes the remaining traces, and reports
+an aggregate error. Raw archives are not quarantined or published. Previously
+corrupted archives are not repaired.
+
+## Schema-backed fixtures and layout assertions
+
+Synthetic graph fixtures must use the active schema's concrete types. Demand
+relations use `demand_arrow`, not `generic_arrow`. The subset relation setup calls
+`flushKnowledgebaseDocument` after its Y.js transaction so a blocked projection
+fails the setup instead of passing on browser-local state.
+
+Production relation creation and wiki repair select the active schema's sole
+registered arrow type. An unavailable or ambiguous schema must not invent a
+`generic_arrow` fallback. Fixing a writer does not repair already-accepted invalid
+journal batches; retained-state recovery is a separate, explicit operation.
+
+Anonymous public-site fixtures arrange concepts, a concrete `demand_arrow`, and
+wiki content in one service-authenticated ordered `/delta` batch. They read the
+initial checkpoint, verify the applied checkpoint and graph/wiki readback, then
+publish. This setup does not authenticate the visitor or open their collaboration
+room, and does not use the removed graph-snapshot or wiki-bulk POST routes.
+
+Demand seed titles and codes are separate fields. Resolve the node by its title
+`Data Governance`; `DG S0` is its code, not a prefix in the title. Reference-link
+scenarios still assert the display text, destination, and new-tab attributes.
+
+For relative layout assertions, read both elements' rectangles in one browser
+evaluation and retry the layout invariant during animated panel transitions.
+Do not weaken the invariant or add a fixed sleep.
+
+Committed music seeds already contain distinct positions. Seed-layout scenarios
+that require automatic layout explicitly reset all real seed coordinates to the
+origin before the first claimant run. The positioned-seed scenario instead
+captures applied backend coordinates by UUID and verifies both clients preserve
+them, without an automatic layout claim or run, on entry and reload.
 
 ## Docker stack ownership
 
@@ -193,10 +260,68 @@ cd ../my-react-flow-app
 npm run test:e2e
 ```
 
-Backend route tests use stateful fakes at service boundaries. Tests that open a
-real TypeDB database may use the reachability marker; route, auth, and pure
-service tests must not skip. Hocuspocus tests use import-safe modules and only
-ephemeral HTTP ports.
+Isolated router contracts may use stateful fakes at service boundaries. Credential
+storage, knowledgebase lifecycle/catalogs, token revocation, inherited relation
+roles, and legacy graph-field contracts instead use production services over
+scenario-owned TypeDB databases. They are marked `integration` and excluded by
+ordinary `uv run pytest`; run them through the stack owner:
+
+```bash
+node scripts/run-test-stack.mjs api-integration
+```
+
+The real registry fixture uses a unique registry/database prefix per scenario.
+Only unrelated email delivery and external Hocuspocus maintenance acknowledgments
+are doubled; credential hashing, membership, token verification, catalogs, and
+database mutations use production implementations. Cleanup removes only that
+scenario's prefix. An unavailable database fails these contracts rather than
+turning them into skipped or fake-backed passes.
+
+`graph-typedb-storage.feature` and `persistence-api.feature` are Playwright-owned:
+they open actual collaboration documents, accept and flush them through
+Hocuspocus, and read the applied graph through authenticated HTTP. Relation-role
+inheritance remains backend API/TypeDB-owned. An HTTP-named action records the
+actual response; it never substitutes a service call and an assigned success code.
+
+Hocuspocus native tests use import-safe modules and only ephemeral HTTP ports.
+
+## Assertion contracts
+
+These rules also apply to the native and component test owners above:
+
+- Match the action named by the step: pointer selection, a blank-canvas click,
+  clipboard copy, and an authenticated request are distinct operations.
+- Resolve the exact concept, team, invitation, and room identities. A count,
+  substring, or generic shell is not evidence that the intended record was used.
+- When a scenario promises a complete projection or converged graph, compare
+  the complete expected identity set and the relevant values on every client.
+- Capture baselines before actions. A switch must produce a new schema response;
+  reconnect and retry assertions must compare content, not reuse stale evidence.
+- Require positive readiness and successful HTTP responses. An absent error or
+  an error body without an excluded UUID does not establish successful loading.
+- Visibility assertions must account for rendered geometry and effective
+  visibility/opacity. Attachment and hover pseudo-state alone are insufficient.
+- Bounded waits fail when their condition is unmet. Stabilization observes node
+  geometry and the viewport; an animation timeout never counts as completion.
+- Respect step parameters and quantifiers: “at most” is an upper bound, and
+  “about N” uses N rather than a fixed fixture value.
+- A persistence claim across reopening must actually close and reopen storage.
+  Retry assertions inspect the retried payload, and ordering assertions observe
+  the blocked operation before releasing it.
+- Derive expected data independently of the transformation under test. Fixture
+  composition may reuse separately tested formatters, but literal boundary cases
+  must establish those formatters' contracts.
+- Credential-storage assertions inspect hashes written by production user
+  creation, verify the original password, and require independent salts for two
+  accounts with the same password. Setup must never assign the expected hash.
+- Legacy-field fixtures assert physical attribute absence before checking API
+  defaults; delta persistence is verified through a fresh storage connection.
+- Compare storage snapshots with HTTP JSON in the same representation. Encode
+  datetime values with `jsonable_encoder` before full-payload equality checks;
+  retain timestamps and every field rather than excluding them.
+- Stale-generation safety requires an actual authentication rejection before
+  synchronization, retired stale transports, and accepted/applied processing
+  barriers before comparing the authoritative graph with its pre-edit baseline.
 
 ## Failure policy
 

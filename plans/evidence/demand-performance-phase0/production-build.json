@@ -1,0 +1,114 @@
+{
+  "url": "http://localhost:5174/kb/demand-research",
+  "status": 200,
+  "content_type": "text/html",
+  "direct_route_matches_index": true,
+  "bundled_endpoints": {
+    "http://localhost:8000": true,
+    "ws://localhost:1234": true,
+    "http://localhost:1235": true
+  },
+  "assets": {
+    "index.html": {
+      "bytes": 464,
+      "sha256": "9ce61420a93fd8424c3d94d596302a1b4dc8e40b09828fad750e61b81bbd362c"
+    },
+    "vite.svg": {
+      "bytes": 1497,
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    },
+    "background.jpg": {
+      "bytes": 699949,
+      "sha256": "9000d5cc2e1f516386479f1509057724580a4fa3fc118bf9ccd361c98db1ebf4"
+    },
+    "cloud.html": {
+      "bytes": 509720,
+      "sha256": "87483eefa9d4a1c1912600536a5285c93f7646f93343166fabc51af24802cebe"
+    },
+    "fonts/SourceSerif4-Italic-VariableFont.ttf": {
+      "bytes": 843444,
+      "sha256": "b9d01bde7da209e796bf2e66b112d79fdfe74e70315d4b19eca03532dab62673"
+    },
+    "fonts/SourceSerif4-Italic-VariableFont.woff2": {
+      "bytes": 342984,
+      "sha256": "685f48816ed292702f4e466e2c21b5fe82b4d25055c1e37360a87b4b6b5c4aca"
+    },
+    "fonts/Overpass-Italic-VariableFont.ttf": {
+      "bytes": 286200,
+      "sha256": "65b58d9aef4306a26f98128a13b23797fe79b0c219dbedd192b81746d2e94f6c"
+    },
+    "fonts/Merriweather-Italic-VariableFont.woff2": {
+      "bytes": 2466764,
+      "sha256": "5e5a8b63e756af35178a2c17b660aa240365492a90f50943f50ec7d03be0d429"
+    },
+    "fonts/ShantellSans-Italic-VariableFont.ttf": {
+      "bytes": 1521652,
+      "sha256": "e54f504a75f715982b2100056125b7de961be0ee33e2930e146577bd2343ab59"
+    },
+    "fonts/Merriweather-VariableFont.woff2": {
+      "bytes": 2474612,
+      "sha256": "89eeee22b47d23640e04cc233d260a8e6089125c1154b391e1fb617c841346f3"
+    },
+    "fonts/SourceSerif4-VariableFont.woff2": {
+      "bytes": 423948,
+      "sha256": "97489b8b613c45e2159edcf8e6af18ce14f509c0c0cda19cc24da235e7735f56"
+    },
+    "fonts/SourceSerif4-VariableFont.ttf": {
+      "bytes": 1196808,
+      "sha256": "d9845c36f34d9e359d8485f2c107a9f38115aad60ef35d9bab12272df3748618"
+    },
+    "fonts/ShantellSans-Italic-VariableFont.woff2": {
+      "bytes": 518656,
+      "sha256": "d9b17892378d3d72e7549a001305e58066f5a0ef20c3e24d7819ba9ecbffa70e"
+    },
+    "fonts/pwac beoordelingshulp-e94df678d4671549de91b5e4f200bfc6.xlsx": {
+      "bytes": 53832,
+      "sha256": "daeb418ac37795bde8ebddf8c3b404023b1fbdda4f148d872830739f89f3d35a"
+    },
+    "fonts/Merriweather-VariableFont.ttf": {
+      "bytes": 4598556,
+      "sha256": "74f80c64c921efa4557be52e76608b25a36cb7ee8e9aaf1ec505deb408efe6a5"
+    },
+    "fonts/Merriweather-Italic-VariableFont.ttf": {
+      "bytes": 4561024,
+      "sha256": "46488bb6930b8e629771f3e703d2bfffc5c8f251cd108a548ee7d6cfe5a7faf5"
+    },
+    "fonts/Overpass-VariableFont.ttf": {
+      "bytes": 315752,
+      "sha256": "0516f1a37568550ddad79404f48039a1460518dc1cddfc2edaa933b0a68a068b"
+    },
+    "fonts/ShantellSans-VariableFont.woff2": {
+      "bytes": 436124,
+      "sha256": "28c8b392fb4a1a699a4b40cfc2daee8848e1bebe993f1491e0ec0c693656abba"
+    },
+    "fonts/ShantellSans-VariableFont.ttf": {
+      "bytes": 1266596,
+      "sha256": "f180782c44af5e4f31264512b426dc010fffeb728b3cfb5689541b469f37cdfd"
+    },
+    "fonts/Overpass-Italic-VariableFont.woff2": {
+      "bytes": 127104,
+      "sha256": "a773a3a987ce924c0cb257dd66917f693a222ba6edc0f900b9205dd05c846a83"
+    },
+    "fonts/Overpass-VariableFont.woff2": {
+      "bytes": 128676,
+      "sha256": "c3c1a9dd67ada10facdf01ea23467956cc50003d5da2214b0b7c394ffc9ec0f1"
+    },
+    "assets/index-aYlTh7dW.css": {
+      "bytes": 117242,
+      "sha256": "65f968aef2d0233e9344b93e04386ba3d65462032d289c591f7c70eca43de107"
+    },
+    "assets/index-CRtoB-Of.js": {
+      "bytes": 2180502,
+      "sha256": "ab5ac36b011a83fcea461e7c2385ea18a45cb1f5cae9fb451ca906c1faaa2646"
+    }
+  },
+  "vite": "7.1.12",
+  "modules_transformed": 2580,
+  "build_seconds": 4.58,
+  "warnings": [
+    "outDir is outside project root and will not be emptied",
+    "Some chunks are larger than 500 kB after minification"
+  ],
+  "teardown": "kill 40000",
+  "dev_server": "untouched"
+}

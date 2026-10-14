@@ -64,7 +64,7 @@ def test_a_knowledgebase_without_a_domain_field_is_served_whole():
 
 
 def test_an_unknown_domain_matches_nothing_instead_of_falling_through():
-    assert project_graph_to_domains(GRAPH, "domain", ["nonexistent"])["concepts"] == []
+    assert project_graph_to_domains(GRAPH, "domain", ["nonexistent"]) == {"concepts": [], "arrows": []}
 
 
 def test_projection_does_not_mutate_the_graph_it_was_given():

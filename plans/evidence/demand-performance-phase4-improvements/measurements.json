@@ -1,0 +1,138 @@
+{
+  "date": "2026-10-11",
+  "changes": {
+    "entityBridge": "One applyEntityChangesAtom write action per entity-map event and initial hydration; changed records only, existing normalization, deletions null, ID-list observer unchanged.",
+    "cardBoundary": "CustomNode forwards only id/data/selected to memoized NodeCard. No custom comparator/cache.",
+    "unchanged": [
+      "Node and camera animation",
+      "Synchronous solver and5000-limit/600–900 spacing",
+      "Incident-edge attachments",
+      "Shared claims and one final Yjs coordinate transaction",
+      "Authentication, journal and save acknowledgement"
+    ]
+  },
+  "environment": {
+    "stack": "demand-phase4-small",
+    "fixture": "phase4-small-01d52cab",
+    "browser": "Chromium150",
+    "viewport": "1440x900 CSS,deviceScaleFactor1.25",
+    "frontend": "Vite development",
+    "seed": 20261011,
+    "limitations": "One before and two after recordings; local hardware/browser tracing and VM warm-up affect absolute costs. No hosted/user-device acceptance or exact production speedup claimed."
+  },
+  "matchedRuns": {
+    "before": {
+      "initialTaskMs": 992.129,
+      "animationTaskMeanMs": 133.404875,
+      "finalTaskMs": 304.428,
+      "frames": 9
+    },
+    "after": [
+      {
+        "initialTaskMs": 1031.684,
+        "animationTaskMeanMs": 106.64966666666669,
+        "finalTaskMs": 200.831,
+        "frames": 10
+      },
+      {
+        "initialTaskMs": 1160.546,
+        "animationTaskMeanMs": 99.88,
+        "finalTaskMs": 203.244,
+        "frames": 10
+      }
+    ]
+  },
+  "actualStoreNotifications": {
+    "entitySnapshots": [
+      475
+    ],
+    "unfinishedNotifications": 1,
+    "coordinateTransactions": [
+      {
+        "changed": 475,
+        "duration": 4
+      }
+    ]
+  },
+  "parity": {
+    "all475FinalPositionsMatchBefore": true,
+    "inputSignature": {
+      "nodesFound": true,
+      "edgesFound": true,
+      "nodeOrder": "b9b8d27d",
+      "geometry": "d415c873",
+      "edgeOrder": "dc1c9fa9",
+      "viewport": "matrix(0.0960196, 0, 0, 0.0960196, 720, 450)"
+    },
+    "surface": {
+      "nodes": 475,
+      "edges": 873,
+      "handles": 3800,
+      "coordinateMismatches": 0
+    },
+    "peerFinalPositionsAgree": true,
+    "backendPositionsAgree": true,
+    "reloadPositionsAgree": true,
+    "remotePartialUpdate": {
+      "visible": true,
+      "ids": 475,
+      "visibleNodes": 475,
+      "entitySnapshots": [
+        475
+      ]
+    },
+    "incrementalAdditionVisible": true,
+    "deletion": {
+      "removed": true,
+      "ids": 475,
+      "nodes": 475,
+      "edges": 873,
+      "handles": 3800
+    }
+  },
+  "focusedChecks": {
+    "nativeEntityStorage": {
+      "passed": 5,
+      "redFailed": 4
+    },
+    "realCardComponent": {
+      "passed": 3,
+      "redFailed": 1
+    },
+    "productionBuild": {
+      "passed": true,
+      "bundle": "index-DvqNXoUu.js",
+      "warning": "Existing large-chunk warning"
+    },
+    "targetedLint": {
+      "newActionBridgeAndTestsClean": true,
+      "preExistingCustomNodeFindings": [
+        "Mixed helper/component exports at getSubtitleLines",
+        "Measurement effect data dependency warning"
+      ],
+      "evidence": "plans/evidence/demand-performance-phase3/verification.json records the same existing findings."
+    },
+    "twoClientSeededScenario": {
+      "passed": true,
+      "scenario": "Two clients viewing the same initially unpositioned seed run only one layout",
+      "project": "chromium",
+      "workers": 1,
+      "durationSeconds": 14.4,
+      "lifecycleMs": 44339,
+      "testRunMs": 21748
+    }
+  },
+  "excludedProbes": [
+    "Initial after-observer imported an unversioned Vite atom module distinct from the live timestamped module; its subscriber counts were discarded. Corrected probe validated475 indexed IDs before subscribing.",
+    "HMR briefly replaced the document with empty maps; browser smoke started after full real entity/edge/handle readiness following reload.",
+    "Real card style assertions initially lacked app/library CSS. Owning test now loads actual styles and checks visible opacity/footprint rather than Tailwind class names."
+  ],
+  "traceArtifacts": {
+    "before": "local://phase4-cost-improvements-before.trace.json",
+    "after": "local://phase4-cost-improvements-after-2.trace.json"
+  },
+  "cleanup": {
+    "browserTabsReleased": true,
+    "isolatedServicesStoppedByStackOwner": true
+  }
+}

@@ -288,7 +288,13 @@ Then('{string} should see different presence colors for {string} and {string}', 
 
 Then('{string} should see at most {int} presence avatars', async ({ userSessions }, userName: string, maxCount: number) => {
   const session = getSession(userSessions, userName);
-  await expectPresenceAvatarCount(session.page, maxCount, 30000);
+  await waitForYjsConnection(session.page, 30000);
+  await waitForAwarenessUserCount(session.page, userSessions.size, 30000);
+  await waitForPresenceBar(session.page, 30000);
+  // Own presence must render before the upper-bound assertion can pass.
+  await expect(getPresenceAvatarByUsername(session.page, userName)).toBeVisible({ timeout: 30000 });
+  await expect.poll(() => getPresenceAvatars(session.page).count(), { timeout: 30000 })
+    .toBeLessThanOrEqual(maxCount);
 });
 
 Then('{string} should see presence overflow indicator {string}', async ({ userSessions }, userName: string, overflowText: string) => {

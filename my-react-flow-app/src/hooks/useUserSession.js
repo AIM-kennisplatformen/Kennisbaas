@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { clearStoredUserToken, getStoredUserSession, getStoredUserToken } from '../utils/authSession';
 
-const SESSION_EVENT = 'kg:user-session-change';
+export const SESSION_EVENT = 'kg:user-session-change';
 export const SESSION_EXPIRED_EVENT = 'kg:user-session-expired';
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
 let liveSession = null;
@@ -49,6 +49,7 @@ export async function refreshUserSession() {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
   })
     .then(async (response) => {
+      if (getStoredUserToken() !== token) return null;
       if (!response.ok) {
         clearStoredUserToken();
         notifyUserSessionExpired();

@@ -106,26 +106,21 @@ When('{string} hovers over their own avatar', async ({ userSessions }, userName:
 // Then
 // ─────────────────────────────────────────────────
 
-// The acceptance criterion is a 40-44px range, not an exact pixel value — 42
-// is just the mid-point the implementation happens to use today. Asserting
-// against the AC's own range (rather than a tight ±1px tolerance around
-// whatever literal the scenario text uses) keeps this test from breaking on
-// a reasonable future tweak within the agreed range.
-const SELF_AVATAR_AC_MIN_PX = 40;
-const SELF_AVATAR_AC_MAX_PX = 44;
+// "About" allows a ±2px tolerance, preserving the 40–44px AC for a 42px scenario.
+const SELF_AVATAR_TOLERANCE_PX = 2;
 
 Then(
   '{string} should see their own avatar rendered at about {int} pixels',
-  async ({ userSessions }, userName: string, _expectedSize: number) => {
+  async ({ userSessions }, userName: string, expectedSize: number) => {
     const session = getSession(userSessions, userName);
     const avatar = selfAvatar(session.page);
     await expect(avatar).toBeVisible();
     const box = await avatar.boundingBox();
     expect(box, 'self avatar bounding box').not.toBeNull();
-    expect(box!.width).toBeGreaterThanOrEqual(SELF_AVATAR_AC_MIN_PX);
-    expect(box!.width).toBeLessThanOrEqual(SELF_AVATAR_AC_MAX_PX);
-    expect(box!.height).toBeGreaterThanOrEqual(SELF_AVATAR_AC_MIN_PX);
-    expect(box!.height).toBeLessThanOrEqual(SELF_AVATAR_AC_MAX_PX);
+    expect(box!.width).toBeGreaterThanOrEqual(expectedSize - SELF_AVATAR_TOLERANCE_PX);
+    expect(box!.width).toBeLessThanOrEqual(expectedSize + SELF_AVATAR_TOLERANCE_PX);
+    expect(box!.height).toBeGreaterThanOrEqual(expectedSize - SELF_AVATAR_TOLERANCE_PX);
+    expect(box!.height).toBeLessThanOrEqual(expectedSize + SELF_AVATAR_TOLERANCE_PX);
   },
 );
 

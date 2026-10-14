@@ -1,51 +1,27 @@
 # Graph persistence performance analysis
 
-## Result
+## Historical reconciliation baseline
 
-The 34-concept/53-arrow music graph now reconciles in one caller-owned TypeDB
-write transaction with bounded bulk reads and batched creates. The real-TypeDB
-characterization measured **183.195 ms** for the complete upsert plus the
-post-commit response read on this workstation. This is an observation, not a
-performance threshold.
+Before journal-first persistence, the 34-concept/53-arrow music graph reconciled in one caller-owned TypeDB write transaction with bounded bulk reads and batched creates. The real-TypeDB characterization measured **183.195 ms** for the complete upsert plus its post-commit response read on this workstation. This is a historical observation, not the current save contract or a performance threshold.
 
 The historical baseline was about **2.4 seconds per persist cycle**. During a
 reload, several cycles stacked to roughly eight seconds. Lexical serialization
 was not the bottleneck; the dominant cost was TypeDB transaction and query
 fan-out.
 
-## Request path
+## Current request path
 
-```text
-Browser Y.Doc
-  -> Hocuspocus durable snapshot
-  -> POST /internal/knowledgebases/{kb_slug}/graph
-  -> GraphService.upsert_full_graph
-  -> TypeBridge 1.5.5
-  -> TypeDB
-```
+The [Phase 6 implementation](demand-performance-plan.md#phase-6-journal-first-change-proportional-persistence) captures affected graph records and wiki roots, durably appends one semantic batch to SQLite, and returns a journal receipt. An independent worker applies the batch through `POST /internal/knowledgebases/{kb_slug}/delta`; TypeDB graph/wiki mutations and the applied checkpoint commit together. Navigation waits for acceptance, not application. The protected graph GET remains a real-read and recovery boundary.
 
-The internal route is `/internal/knowledgebases/{kb_slug}/graph`. Older notes
-that named `/teams/{slug}/graph` described the pre-knowledgebase model and were
-wrong for the current system.
+The obsolete full-graph and wiki-bulk collaboration POST routes and reconciliation writer are removed. [Phase 6 measurements](evidence/demand-performance-phase6/measurements.json) separate journal acceptance, projection lag, crash recovery and total transition readiness. The [ADR](../docs/adr/0001-journal-first-collaboration-persistence.md) records the storage and failure model.
 
-## Partial fix that had already landed
+## Earlier transaction fix
 
-Before this rearchitecture, `upsert_full_graph()` already swapped `self._conn`
-to the `TransactionContext` returned by:
+The historical snapshot writer first switched from per-operation transactions to one caller-owned TypeDB transaction. That removed per-record transaction creation but retained per-UUID filters, concrete subclass scans, create/update readbacks and cascade scans. Later bulk prefetch and batched creation reduced those costs for full reconciliation. Neither version processed only changed records.
 
-```python
-with self.db.transaction("write") as tx:
-    self._conn = tx
-```
+## Historical reconciliation shape
 
-That removed per-record transaction creation and correctly left commit/rollback
-to the context manager. It did not remove per-record UUID lookups, concrete
-subclass scans, create/update readbacks, or the cascade scan performed by
-`delete_concept()`.
-
-## Completed reconciliation shape
-
-The reconciliation now:
+The removed reconciliation writer:
 
 1. validates every arrow endpoint before the first write;
 2. prefetches each concrete concept class and each concrete arrow class once;
@@ -71,17 +47,10 @@ terminal vector is:
 - zero per-record readbacks;
 - post-commit response: $C + A$ reads.
 
-The music schema currently has $C=6$ and $A=1$, so the counting regression test
-requires six concept reads and one arrow read in each read phase. It also
-requires one homogeneous `put_many()` call for each newly created concrete
-class.
+The music schema had $C=6$ and $A=1$. Its former counting test asserted six concept reads and one arrow read in each read phase, plus homogeneous `put_many()` calls for new records. That incidental implementation test was removed with the snapshot writer rather than re-pinned to the delta implementation.
 
 ## Correctness coverage
 
-`backend/tests/test_graph_service_full_graph.py` uses unique scratch databases
-and proves subtype attributes, wiki omission versus explicit clearing,
-cross-subtype role players, mixed create/update, stale deletion, duplicate UUID
-rejection, missing-endpoint rollback, and connection restoration. A forced
-failure on the second real update proves the first write rolls back when the
-transaction exits. `backend/tests/test_graph_service_query_count.py` owns the
-bounded-terminal invariant independently of wall-time variance.
+`backend/tests/test_graph_service_delta.py` uses real scratch TypeDB databases to prove affected-only coordinate saves, unchanged timestamps/arrows, optional and multi-valued clears, wiki clears, subtype and endpoint changes, delete idempotency, rollback with the applied checkpoint, stable retry deduplication, epoch/identity/sequence rejection and consistent read snapshots. Its no-scan guard forbids the full-graph read paths during a small delta. Executable API Gherkin lives in `backend/tests/bdd/features/graph-delta.feature`.
+
+SQLite/WAL crash and ordering boundaries live in `hocuspocus-server/test/journal.test.js`; capture and later-edit ownership live in `journal-sync.test.js` and the client provider boundary. The serial collaboration-safety scenario owns the repeatable cross-service container-replacement contract. See the Phase 6 plan for which checks were actually exercised and which acceptance gates remain open.

@@ -45,7 +45,11 @@ function statusContent(session, currentTime) {
     const announcedCountdown = formatCountdown(
       Math.max(0, (session.editBlockAt ?? 0) - (session.disconnectedAt ?? currentTime)),
     );
-    const prefix = 'Connection interrupted. Changes are currently stored only in this tab. Keep this tab open. Editing will pause in ';
+    const prefix = session.persistence === CollaborationPersistence.ACCEPTED
+      ? session.acceptedSequence === 0 && session.appliedSequence === 0 && !session.lastAcceptedAt
+        ? 'Connection interrupted. Current changes are durable in TypeDB; new edits remain only in this tab until accepted. Keep this tab open. Editing will pause in '
+        : 'Connection interrupted. Previously accepted changes are safe in the journal; new edits remain only in this tab until accepted. Keep this tab open. Editing will pause in '
+      : 'Connection interrupted. Unconfirmed changes may exist only in this tab. Keep this tab open. Editing will pause in ';
     return {
       alert: false,
       prefix,
@@ -57,26 +61,34 @@ function statusContent(session, currentTime) {
   if (session.persistence === CollaborationPersistence.FAILED) {
     return {
       alert: true,
-      text: 'Connection restored, but saving is not confirmed. Keep this tab open. We are still trying to save your changes.',
+      text: 'Changes are not durably accepted. Keep this tab open. Reconnect or try again before leaving.',
     };
   }
   if (
     session.connection === CollaborationConnection.CONNECTED
-    && session.persistence !== CollaborationPersistence.CONFIRMED
+    && session.persistence !== CollaborationPersistence.ACCEPTED
   ) {
     return {
       alert: false,
-      text: 'Connection restored. Checking pending changes...',
+      text: session.persistence === CollaborationPersistence.ACCEPTING
+        ? 'Accepting changes into the durable journal...'
+        : 'Changes are waiting for durable journal acceptance. Keep this tab open.',
     };
   }
   if (
     session.connection === CollaborationConnection.CONNECTED
-    && session.persistence === CollaborationPersistence.CONFIRMED
-    && session.lastDurablyConfirmedAt
+    && session.persistence === CollaborationPersistence.ACCEPTED
   ) {
+    const accepted = session.lastAcceptedAt
+      ? `Changes durably accepted at ${formatSavedTime(session.lastAcceptedAt)}`
+      : 'Changes durably accepted';
     return {
       alert: false,
-      text: `All changes saved. Changes were saved at ${formatSavedTime(session.lastDurablyConfirmedAt)}.`,
+      text: session.appliedSequence < session.acceptedSequence
+        ? `${accepted}. TypeDB is still catching up (applied ${session.appliedSequence} of ${session.acceptedSequence}). You can leave; direct database readers may see older values.`
+        : session.lastAcceptedAt
+          ? `${accepted} and applied to TypeDB (sequence ${session.appliedSequence}).`
+          : `Current changes are durable in TypeDB (sequence ${session.appliedSequence}).`,
     };
   }
   return { alert: false, text: '' };
@@ -108,6 +120,8 @@ export function CollaborationStatus({ session, now }) {
       aria-atomic="true"
       aria-label={(content.announcement ?? content.text) || undefined}
       data-testid="collaboration-status"
+      data-accepted-sequence={session.acceptedSequence ?? undefined}
+      data-applied-sequence={session.appliedSequence ?? undefined}
       hidden={!content.text}
       className="fixed bottom-4 left-1/2 z-20 max-w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 rounded-md border border-slate-300 bg-white/95 px-4 py-2 text-sm leading-5 text-slate-800 shadow-sm"
     >

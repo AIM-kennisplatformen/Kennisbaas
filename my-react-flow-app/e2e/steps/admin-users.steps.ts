@@ -12,6 +12,9 @@ interface AdminUsersScenarioState {
   apiStatus?: number;
   selectedUserEmail?: string;
   selectedUserId?: string;
+  creationEmail?: string;
+  originalMatchingUsers?: Array<{ user_id: string; email: string; name: string }>;
+  refusal?: { status: number; code: string | undefined; detail: string };
 }
 
 const stateByScenario = new WeakMap<object, AdminUsersScenarioState>();
@@ -29,7 +32,10 @@ async function selectUser(
   scenarioKey: object,
   email: string,
 ): Promise<void> {
-  await page.getByTestId(`admin-user-row-${email}`).click();
+  await page
+    .getByTestId(`admin-user-row-${email}`)
+    .getByRole('button', { name: `Select user: ${email}`, exact: true })
+    .click();
   await expect(page).toHaveURL(/[?&]user=[^&]+/);
   const userId = new URL(page.url()).searchParams.get('user');
   if (!userId) throw new Error(`Selecting ${email} did not encode a user ID in the URL.`);
@@ -91,13 +97,29 @@ When('the user opens {string}', async ({ page }, path: string) => {
 
 When(
   'they create a user with email {string} name {string} and password {string}',
-  async ({ page }, email: string, name: string, password: string) => {
+  async ({ page, scenarioKey }, email: string, name: string, password: string) => {
+    scenarioState(scenarioKey).creationEmail = email;
+    const usersResponse = await page.request.get(`${BACKEND_URL}/admin/users`, {
+      headers: { Authorization: `Bearer ${await getUserToken(page)}` },
+    });
+    expect(usersResponse.status()).toBe(200);
+    const users = await usersResponse.json() as Array<{ user_id: string; email: string; name: string }>;
+    scenarioState(scenarioKey).originalMatchingUsers = users.filter((user) =>
+      user.email.toLowerCase() === email.toLowerCase());
     await page.getByTestId('admin-create-user-button').click();
     await page.getByRole('checkbox', { name: 'Set a temporary password instead of sending an invite' }).click();
     await page.getByTestId('admin-create-email-input').fill(email);
     await page.getByTestId('admin-create-name-input').fill(name);
     await page.getByTestId('admin-create-password-input').fill(password);
+    const responsePromise = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === '/admin/users'
+      && response.request().method() === 'POST');
     await page.getByTestId('admin-create-submit').click();
+    const response = await responsePromise;
+    scenarioState(scenarioKey).refusal = {
+      status: response.status(), code: response.headers()['x-auth-error-code'],
+      detail: (await response.json()).detail ?? '',
+    };
   },
 );
 
@@ -113,15 +135,36 @@ When('they delete the user {string}', async ({ page }, email: string) => {
   await confirm.click();
 });
 
-When('they attempt to delete the bootstrap admin', async ({ page }) => {
+When('they attempt to delete the bootstrap admin', async ({ page, scenarioKey }) => {
+  await page.reload();
+  await expect(page.getByTestId('admin-error-message')).toHaveCount(0);
   await page.getByTestId(`admin-delete-user-${BOOTSTRAP_ADMIN_EMAIL}`).click();
   const confirm = page.getByTestId('admin-delete-confirm');
   await expect(confirm).toBeVisible();
+  const responsePromise = page.waitForResponse((response) =>
+    /\/admin\/users\/[^/]+$/.test(new URL(response.url()).pathname)
+    && response.request().method() === 'DELETE');
   await confirm.click();
+  const response = await responsePromise;
+  scenarioState(scenarioKey).refusal = {
+    status: response.status(), code: response.headers()['x-auth-error-code'],
+    detail: (await response.json()).detail,
+  };
 });
 
-When('they attempt to remove the admin flag from the bootstrap admin', async ({ page }) => {
+When('they attempt to remove the admin flag from the bootstrap admin', async ({ page, scenarioKey }) => {
+  await page.reload();
+  await expect(page.getByTestId('admin-error-message')).toHaveCount(0);
+  const responsePromise = page.waitForResponse((response) =>
+    /\/admin\/users\/[^/]+$/.test(new URL(response.url()).pathname)
+    && response.request().method() === 'PATCH'
+    && response.request().postDataJSON().is_admin === false);
   await page.getByTestId(`admin-toggle-admin-${BOOTSTRAP_ADMIN_EMAIL}`).click();
+  const response = await responsePromise;
+  scenarioState(scenarioKey).refusal = {
+    status: response.status(), code: response.headers()['x-auth-error-code'],
+    detail: (await response.json()).detail,
+  };
 });
 
 When(
@@ -256,10 +299,13 @@ Then(
   },
 );
 
-Then('the action should be refused with a last-admin error', async ({ page }) => {
+Then('the action should be refused with a last-admin error', async ({ page, scenarioKey }) => {
+  const refusal = scenarioState(scenarioKey).refusal;
+  expect(refusal?.status).toBe(409);
+  expect(refusal?.code).toBe('LAST_ADMIN');
   const error = page.getByTestId('admin-error-message');
   await expect(error).toBeVisible();
-  await expect(error).toContainText(/admin/i);
+  await expect(error).toHaveText(refusal!.detail);
   // The bootstrap admin must still be present and still an admin.
   await expect(page.getByTestId(`admin-user-row-${BOOTSTRAP_ADMIN_EMAIL}`)).toBeVisible();
   await expect(page.getByTestId(`admin-user-admin-flag-${BOOTSTRAP_ADMIN_EMAIL}`)).toHaveAttribute(
@@ -268,10 +314,22 @@ Then('the action should be refused with a last-admin error', async ({ page }) =>
   );
 });
 
-Then('the user creation should be refused as a duplicate email', async ({ page }) => {
+Then('the user creation should be refused as a duplicate email', async ({ page, scenarioKey }) => {
+  const state = scenarioState(scenarioKey);
+  expect(state.refusal?.status).toBe(409);
+  expect(state.refusal?.code).toBe('DUPLICATE_EMAIL');
   const error = page.getByTestId('admin-error-message');
   await expect(error).toBeVisible();
-  await expect(error).toContainText(/email/i);
+  await expect(error).toHaveText(state.refusal!.detail);
+  if (!state.creationEmail) throw new Error('No creation email was recorded.');
+  const response = await page.request.get(`${BACKEND_URL}/admin/users`, {
+    headers: { Authorization: `Bearer ${await getUserToken(page)}` },
+  });
+  expect(response.status()).toBe(200);
+  const users = await response.json() as Array<{ email: string; name: string }>;
+  const matches = users.filter((user) => user.email.toLowerCase() === state.creationEmail!.toLowerCase());
+  expect(matches).toHaveLength(1);
+  expect(matches).toEqual(state.originalMatchingUsers);
 });
 
 Then('access to the admin screen should be denied', async ({ page }) => {

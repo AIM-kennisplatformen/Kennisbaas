@@ -1,0 +1,162 @@
+{
+  "_uitleg": "Handmatig bijgehouden gegevens voor het voortgangsoverzicht. De tekst van stories en criteria staat in user-stories/NNN-*.md; de stand van het bord komt live uit GitHub; dit bestand zegt alleen wat daar niet in staat. Zie README.md in deze map.",
+  "labels": {
+    "persona": {"maker": "Maker", "lezer": "Lezer", "beheerder": "Beheerder"},
+    "onderdeel": {"cloud": "Knowledge Cloud", "editor": "Editor (graph en wiki)", "beheer": "Beheer en toegang"}
+  },
+  "stories": {
+    "001": {"persona": "maker", "onderdeel": "editor", "soort": "techniek"},
+    "002": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "003": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "004": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "005": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "006": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "007": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "008": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "009": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "010": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "011": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "012": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "013": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "014": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "015": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "016": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "017": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "018": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "019": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "020": {"persona": "maker", "onderdeel": "editor", "soort": "techniek"},
+    "021": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "022": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "023": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "024": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "025": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "026": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "027": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "028": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "029": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "030": {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "031": {"persona": "beheerder", "onderdeel": "beheer", "soort": "techniek", "issues": [113]},
+    "032": {"persona": "beheerder", "onderdeel": "beheer", "soort": "techniek"},
+    "033": {"persona": "lezer", "onderdeel": "cloud", "soort": "functie", "issues": [117], "acs": {
+      "AC-1": {"status": "ja", "bewijs": "test: connected-domain chips shown; cross-domain summary shown"},
+      "AC-2": {"status": "ja", "bewijs": "test: chip filters the relations list; chip click again clears the filter"},
+      "AC-3": {"status": "ja", "bewijs": "code: het filter vervalt bij een andere nugget; geen eigen test"},
+      "AC-4": {"status": "ja", "bewijs": "test: relations grouped by domain"},
+      "AC-5": {"status": "ja", "bewijs": "test: a closed domain carries a relation badge for the open nugget"}
+    }},
+    "034": {"persona": "lezer", "onderdeel": "cloud", "soort": "functie", "issues": [117, 119], "acs": {
+      "AC-1": {"status": "ja", "bewijs": "test: search lists results; live nagekeken 24 sep: 51 treffers op governance"},
+      "AC-2": {"status": "ja", "bewijs": "test: result opens in neighbourhood view; status shows neighbourhood"},
+      "AC-3": {"status": "ja", "bewijs": "test: depth row visible in neighbourhood; live: 104 van 475 bij 2 hops"},
+      "AC-4": {"status": "ja", "bewijs": "test: labels Off < All; live: 16 van 16 met naam"},
+      "AC-5": {"status": "ja", "bewijs": "test: layout locked in neighbourhood"}
+    }},
+    "035": {"persona": "lezer", "onderdeel": "cloud", "soort": "functie", "issues": [117], "acs": {
+      "AC-1": {"status": "ja", "bewijs": "test: home view expands only that domain; home view uses P<->S layout; home view has no focus"},
+      "AC-2": {"status": "ja", "bewijs": "doorloop 21 sep: problemen binnen, oplossingen buiten; geen eigen test"},
+      "AC-3": {"status": "ja", "bewijs": "test: clicking a domain name expands it"},
+      "AC-4": {"status": "ja", "bewijs": "live nagekeken 24 sep: de regel onder de layoutknoppen"},
+      "AC-5": {"status": "ja", "bewijs": "test gebruikt Everything · problems ↔ solutions als start van de selectietest"}
+    }},
+    "036": {"persona": "lezer", "onderdeel": "cloud", "soort": "functie", "issues": [117], "acs": {
+      "AC-1": {"status": "ja", "bewijs": "test: marquee selects the nuggets inside it"},
+      "AC-2": {"status": "ja", "bewijs": "test: shift-click adds a nugget; verwijderen met Shift-klik niet getest"},
+      "AC-3": {"status": "ja", "bewijs": "test: selection summary counts relations"},
+      "AC-4": {"status": "ja", "bewijs": "test: dragging a selected nugget moves the whole selection"},
+      "AC-5": {"status": "ja", "bewijs": "test: hand tool: empty-space drag pans; Space+slepen alleen in code"},
+      "AC-6": {"status": "ja", "bewijs": "test: Esc clears the selection"}
+    }},
+    "037": {"persona": "lezer", "onderdeel": "cloud", "soort": "functie", "issues": [118, 119, 120], "acs": {
+      "AC-1": {"status": "deels", "bewijs": "zoekt in titel, code, id, beschrijving en alleen de eerste 400 tekens van de wikitekst; resultaat toont domein, soort en aantal relaties"},
+      "AC-2": {"status": "deels", "bewijs": "filters op domein (oog) en op probleem of oplossing bestaan; geen knop die alle filters tegelijk wist"},
+      "AC-3": {"status": "nee", "bewijs": "filter 'kruist naar een ander domein' is niet gebouwd"},
+      "AC-4": {"status": "ja", "bewijs": "test: relations grouped by domain; trail back returns to previous nugget"},
+      "AC-5": {"status": "deels", "bewijs": "zonder wikitekst: 'No wiki text for this nugget yet.'; bij nul treffers alleen 'No nuggets found', geen suggesties"}
+    }},
+    "038": {"persona": "lezer", "onderdeel": "cloud", "soort": "functie", "acs": {
+      "AC-1": {"status": "ja", "bewijs": "test: drag pins the nugget; gestippelde ring in code"},
+      "AC-2": {"status": "nee", "bewijs": "de indeling wordt niet bewaard tot een volgend bezoek"},
+      "AC-3": {"status": "nee", "bewijs": "hangt af van AC-2"},
+      "AC-4": {"status": "nee", "bewijs": "hangt af van AC-2"},
+      "AC-5": {"status": "nee", "bewijs": "delen via een link is niet gebouwd (roadmap stap 4)"},
+      "AC-6": {"status": "nee", "bewijs": "hangt af van AC-2"}
+    }}
+  },
+  "bord": {
+    "_uitleg": "Indeling van bord-items die geen story in de repo hebben. Items met label bug worden 'bekende fouten'; epics groeperen; task, question en documentation tellen als techniek. Hieronder alleen afwijkingen van de standaard (story of Feature = functie, maker, editor).",
+    "39":  {"persona": "maker", "onderdeel": "editor"},
+    "41":  {"persona": "beheerder", "onderdeel": "beheer"},
+    "42":  {"persona": "beheerder", "onderdeel": "beheer"},
+    "43":  {"persona": "beheerder", "onderdeel": "beheer"},
+    "44":  {"persona": "beheerder", "onderdeel": "beheer"},
+    "82":  {"persona": "beheerder", "onderdeel": "beheer"},
+    "83":  {"persona": "beheerder", "onderdeel": "beheer"},
+    "92":  {"persona": "beheerder", "onderdeel": "beheer", "soort": "functie"},
+    "114": {"persona": "beheerder", "onderdeel": "beheer"},
+    "50":  {"persona": "lezer", "onderdeel": "cloud"},
+    "51":  {"persona": "lezer", "onderdeel": "cloud"},
+    "85":  {"persona": "lezer", "onderdeel": "cloud"},
+    "119": {"persona": "lezer", "onderdeel": "cloud"},
+    "120": {"persona": "lezer", "onderdeel": "cloud"},
+    "86":  {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "96":  {"persona": "maker", "onderdeel": "editor", "soort": "functie"},
+    "59":  {"soort": "techniek"},
+    "75":  {"soort": "techniek"},
+    "84":  {"soort": "techniek"},
+    "87":  {"soort": "techniek"},
+    "88":  {"soort": "techniek"},
+    "91":  {"soort": "techniek"},
+    "113": {"soort": "techniek"},
+    "118": {"soort": "techniek"},
+    "122": {"soort": "techniek"},
+    "98":  {"persona": "beheerder", "onderdeel": "beheer"},
+    "103": {"persona": "beheerder", "onderdeel": "beheer"},
+    "109": {"persona": "lezer", "onderdeel": "editor"}
+  },
+  "prd": {
+    "_uitleg": "Indeling van de 62 stories uit het oude PRD (k-baas-2), zoals beoordeeld in docs/prd-vs-poc (27 aug 2026). Techniek: epic 1, monitoring en technieken die bewust zijn vervangen. Gedekt: geheel of deels gebouwd; de nieuwere stories zijn de opvolger. Open: nog nergens gebouwd, gegroepeerd in thema's.",
+    "techniek_extra": ["10.1"],
+    "themas": {
+      "2.4":  "Inloggen met een bestaand account",
+      "4.2":  "Media in de wiki",
+      "4.4":  "Media in de wiki",
+      "6.3":  "Documenten verwerken",
+      "6.4":  "Geschiedenis en ongedaan maken",
+      "12.3": "Geschiedenis en ongedaan maken",
+      "7.1":  "AI-hulp",
+      "7.2":  "AI-hulp",
+      "9.1":  "Publiceren en delen",
+      "9.2":  "Publiceren en delen",
+      "9.3":  "Publiceren en delen",
+      "9.4":  "Publiceren en delen",
+      "11.1": "Opmerkingen en discussie",
+      "11.2": "Opmerkingen en discussie",
+      "11.3": "Opmerkingen en discussie",
+      "11.4": "Opmerkingen en discussie",
+      "12.2": "Mobiel, instellingen en taal",
+      "12.4": "Mobiel, instellingen en taal",
+      "12.6": "Mobiel, instellingen en taal"
+    },
+    "opmerkingen": {
+      "9.1":  "De cloud laat een kennisbank zien zonder account, maar is nog niet aangesloten op gepubliceerde kennisbanken (roadmap stap 5).",
+      "9.3":  "De cloud doet het verkennen al: zoeken, domeinen, buurt, selectie. Bord #51 beschrijft dit.",
+      "12.2": "De cloud werkt op de telefoon om te lezen; de editor niet.",
+      "2.2":  "Zelf een account aanmaken of alleen op uitnodiging: een productkeuze, geen bouwklus."
+    },
+    "zie_ook_story": {
+      "12.8": "editor: blijft korte tijd werken als de verbinding hapert"
+    },
+    "zie_ook": {
+      "Epic 0.5": "editor: 023 tot en met 029",
+      "Epic 2": "bord: #41 tot en met #44, #82, #92",
+      "Epic 3": "bord: #44, #96",
+      "Epic 4": "editor: 023, 024, 027, 028",
+      "Epic 5": "editor: 002 tot en met 018",
+      "Epic 6": "editor: 023, 026; bord #86",
+      "Epic 7": "editor: 029; bord #71 tot en met #73",
+      "Epic 8": "editor: 019, 020; bord #68 tot en met #70",
+      "Epic 10": "bord: #42, #83",
+      "Epic 12": "cloud: thema's, Help en toegankelijkheid (roadmap stap 7)"
+    }
+  }
+}

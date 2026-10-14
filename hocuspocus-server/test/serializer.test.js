@@ -9,9 +9,7 @@ import {
   yDocToMarkdown,
 } from '../src/lexical/wiki-serializer.js';
 import {
-  extractGraphFromYDoc,
   getKnowledgebaseSlug,
-  graphFingerprint,
   populateYDocFromGraph,
 } from '../src/extensions/typedb-sync.js';
 
@@ -106,43 +104,14 @@ test('checking a missing wiki root does not mutate the Y.Doc', () => {
   document.destroy();
 });
 
-test('graph populate and extract preserve concept and arrow UUID identity', () => {
+test('graph hydration preserves concept and arrow UUID identity', () => {
   const document = new Y.Doc();
-  const concept = {
-    concept_uuid: 'concept-uuid',
-    type_name: 'person',
-    label: 'Alice',
-    position_x: 12,
-    position_y: 34,
-  };
-  const arrow = {
-    arrow_uuid: 'arrow-uuid',
-    type_name: 'knows',
-    source_concept_uuid: 'concept-uuid',
-    target_concept_uuid: 'other-uuid',
-  };
-
-  populateYDocFromGraph(document, [concept], [arrow]);
-  const graph = extractGraphFromYDoc(document);
-  assert.equal(graph.concepts[0].concept_uuid, 'concept-uuid');
-  assert.equal(graph.arrows[0].arrow_uuid, 'arrow-uuid');
-  assert.equal(graph.arrows[0].source_concept_uuid, 'concept-uuid');
-  assert.equal(graph.arrows[0].target_concept_uuid, 'other-uuid');
-  document.destroy();
-});
-
-test('graph extraction ignores duplicate entity index entries after a reconnect', () => {
-  const document = new Y.Doc();
-  document.getMap('entities').set('concept-uuid', {
-    concept_uuid: 'concept-uuid',
-    type_name: 'person',
-    label: 'Alice',
-  });
-  document.getArray('entityIds').push(['concept-uuid', 'concept-uuid']);
-
-  const graph = extractGraphFromYDoc(document);
-
-  assert.deepEqual(graph.concepts.map((concept) => concept.concept_uuid), ['concept-uuid']);
+  populateYDocFromGraph(document, [{ concept_uuid: 'concept-uuid', label: 'Alice', position_x: 12 }], [{
+    arrow_uuid: 'arrow-uuid', source_concept_uuid: 'concept-uuid', target_concept_uuid: 'other-uuid',
+  }]);
+  assert.equal(document.getMap('entities').get('concept-uuid').position_x, 12);
+  assert.equal(document.getMap('edges').get('arrow-uuid').source_concept_uuid, 'concept-uuid');
+  assert.equal(document.getMap('edges').get('arrow-uuid').target_concept_uuid, 'other-uuid');
   document.destroy();
 });
 
@@ -159,17 +128,14 @@ test('wiki_content is projected to has_wiki and omitted from the structured Y.js
   assert.equal(storedEntity.has_wiki, true);
   assert.equal('wiki_content' in storedEntity, false);
 
-  const [persistedConcept] = extractGraphFromYDoc(document).concepts;
-  assert.equal('has_wiki' in persistedConcept, false);
-  assert.equal('wiki_content' in persistedConcept, false);
   document.destroy();
 });
 
-test('graph fingerprint changes when structured graph content changes', () => {
-  const initial = graphFingerprint({ concepts: [], arrows: [] });
-  const changed = graphFingerprint({
-    concepts: [{ concept_uuid: 'concept-uuid', label: 'Changed' }],
-    arrows: [],
-  });
-  assert.notEqual(initial, changed);
+
+test('an explicit empty markdown import clears existing wiki content', () => {
+  const document = new Y.Doc();
+  markdownToYDoc('# Existing wiki', document, 'wiki-root-one');
+  markdownToYDoc('', document, 'wiki-root-one');
+  assert.equal(yDocToMarkdown(document, 'wiki-root-one'), '');
+  document.destroy();
 });

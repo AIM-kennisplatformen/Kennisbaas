@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from datetime import date, datetime
-from ._runtime import AttributeBase as _Attribute, DoubleAttributeBase as _DoubleAttribute, EntityBase as _Entity, FieldDescriptor as _FieldDescriptor, ReferenceBase as _Reference, RelationBase as _Relation, RoleDescriptor as _RoleDescriptor
+from ._runtime import AttributeBase as _Attribute, LongAttributeBase as _LongAttribute, DoubleAttributeBase as _DoubleAttribute, EntityBase as _Entity, FieldDescriptor as _FieldDescriptor, ReferenceBase as _Reference, RelationBase as _Relation, RoleDescriptor as _RoleDescriptor
 from ._query import BoundVar as _BoundVar, SubtypeBoundVar as _SubtypeBoundVar
 
 class Concept(_Entity):
@@ -20,6 +20,33 @@ class ConceptRef(_Reference):
     def __init__(self, iid: str, *, concept_uuid: ConceptUuid) -> None:
         ...
 
+class GraphAppliedBatch(_Entity):
+    applied_batch_id: _FieldDescriptor[GraphAppliedBatch, AppliedBatchId, AppliedBatchId, AppliedBatchId]
+    applied_sequence: _FieldDescriptor[GraphAppliedBatch, AppliedSequence, AppliedSequence, AppliedSequence]
+    data_epoch: _FieldDescriptor[GraphAppliedBatch, DataEpoch, DataEpoch, DataEpoch]
+    def __init__(self, *, applied_batch_id: AppliedBatchId, applied_sequence: AppliedSequence, data_epoch: DataEpoch) -> None:
+        ...
+
+class GraphAppliedBatchRef(_Reference):
+    @property
+    def applied_batch_id(self) -> AppliedBatchId: ...
+    def __init__(self, iid: str, *, applied_batch_id: AppliedBatchId) -> None:
+        ...
+
+class GraphStream(_Entity):
+    applied_batch_id: _FieldDescriptor[GraphStream, AppliedBatchId, AppliedBatchId | None, AppliedBatchId | None]
+    applied_sequence: _FieldDescriptor[GraphStream, AppliedSequence, AppliedSequence, AppliedSequence]
+    data_epoch: _FieldDescriptor[GraphStream, DataEpoch, DataEpoch, DataEpoch]
+    stream_kb_id: _FieldDescriptor[GraphStream, StreamKbId, StreamKbId, StreamKbId]
+    def __init__(self, *, applied_batch_id: AppliedBatchId | None = None, applied_sequence: AppliedSequence, data_epoch: DataEpoch, stream_kb_id: StreamKbId) -> None:
+        ...
+
+class GraphStreamRef(_Reference):
+    @property
+    def stream_kb_id(self) -> StreamKbId: ...
+    def __init__(self, iid: str, *, stream_kb_id: StreamKbId) -> None:
+        ...
+
 class Arrow(_Relation):
     arrow_uuid: _FieldDescriptor[Arrow, ArrowUuid, ArrowUuid, ArrowUuid]
     created_at: _FieldDescriptor[Arrow, CreatedAt, CreatedAt, CreatedAt]
@@ -36,6 +63,16 @@ class ArrowRef(_Reference):
     def arrow_uuid(self) -> ArrowUuid: ...
     def __init__(self, iid: str, *, arrow_uuid: ArrowUuid) -> None:
         ...
+
+class AppliedBatchId(_Attribute):
+    @property
+    def value(self) -> str: ...
+    def __init__(self, value: str) -> None: ...
+
+class AppliedSequence(_LongAttribute):
+    @property
+    def value(self) -> int: ...
+    def __init__(self, value: int) -> None: ...
 
 class ArrowUuid(_Attribute):
     @property
@@ -56,6 +93,11 @@ class CreatedAt(_Attribute):
     @property
     def value(self) -> datetime: ...
     def __init__(self, value: datetime) -> None: ...
+
+class DataEpoch(_Attribute):
+    @property
+    def value(self) -> str: ...
+    def __init__(self, value: str) -> None: ...
 
 class Description(_Attribute):
     @property
@@ -103,6 +145,11 @@ class PositionY(_DoubleAttribute):
     def __init__(self, value: float) -> None: ...
 
 class SolutionKind(_Attribute):
+    @property
+    def value(self) -> str: ...
+    def __init__(self, value: str) -> None: ...
+
+class StreamKbId(_Attribute):
     @property
     def value(self) -> str: ...
     def __init__(self, value: str) -> None: ...

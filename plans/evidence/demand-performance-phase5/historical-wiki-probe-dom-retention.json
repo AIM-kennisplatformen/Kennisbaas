@@ -1,0 +1,443 @@
+{
+  "probe": {
+    "reauthentications": 12,
+    "bindingDetection": "Heap snapshot objects with all ten exact BindingV2 own fields; raw snapshots discarded",
+    "checkpoints": [
+      {
+        "label": "wiki-open-baseline",
+        "bindings": 1,
+        "at": 1791727755809,
+        "providers": 1,
+        "awareness": 1,
+        "seen": 1,
+        "wikiUnchanged": true,
+        "docObservers": {
+          "load": 1,
+          "sync": 2,
+          "afterTransaction": 1,
+          "destroy": 1,
+          "update": 1
+        }
+      },
+      {
+        "label": "after-6-reauthentications-with-wiki",
+        "bindings": 1,
+        "at": 1791727771919,
+        "providers": 6,
+        "awareness": 6,
+        "seen": 7,
+        "wikiUnchanged": true,
+        "docObservers": {
+          "load": 1,
+          "sync": 2,
+          "afterTransaction": 1,
+          "destroy": 1,
+          "update": 1
+        }
+      },
+      {
+        "label": "after-12-reauthentications-with-wiki",
+        "bindings": 1,
+        "at": 1791727788061,
+        "providers": 12,
+        "awareness": 12,
+        "seen": 13,
+        "wikiUnchanged": true,
+        "docObservers": {
+          "load": 1,
+          "sync": 2,
+          "afterTransaction": 1,
+          "destroy": 1,
+          "update": 1
+        }
+      },
+      {
+        "label": "after-12-plus-idle",
+        "bindings": 1,
+        "at": 1791727792479,
+        "providers": 12,
+        "awareness": 12,
+        "seen": 13,
+        "wikiUnchanged": true,
+        "docObservers": {
+          "load": 1,
+          "sync": 2,
+          "afterTransaction": 1,
+          "destroy": 1,
+          "update": 1
+        }
+      }
+    ]
+  },
+  "retainingRoot": {
+    "retiredId": "280773",
+    "path": [
+      {
+        "source": {
+          "type": "synthetic",
+          "name": "",
+          "id": "1"
+        },
+        "edgeType": "element",
+        "edgeName": "1",
+        "target": {
+          "type": "synthetic",
+          "name": "(GC roots)",
+          "id": "3"
+        }
+      },
+      {
+        "source": {
+          "type": "synthetic",
+          "name": "(GC roots)",
+          "id": "3"
+        },
+        "edgeType": "element",
+        "edgeName": "10",
+        "target": {
+          "type": "synthetic",
+          "name": "(Global handles)",
+          "id": "23"
+        }
+      },
+      {
+        "source": {
+          "type": "synthetic",
+          "name": "(Global handles)",
+          "id": "23"
+        },
+        "edgeType": "internal",
+        "edgeName": "41 / DevTools console",
+        "target": {
+          "type": "native",
+          "name": "<div class=\"outline-none min-h-full pt-4 px-8 prose max-w-none text-left leading-[1.8]\" contenteditable=\"true\" role=\"textbox\" spellcheck=\"true\" aria-placeholder=\"Enter wiki text...\" data-lexical-editor=\"true\" style=\"font-family: var(--font-serif); font-weight: inherit; user-select: text; white-space: pre-wrap; word-break: break-word;\">",
+          "id": "7305"
+        }
+      },
+      {
+        "source": {
+          "type": "native",
+          "name": "<div class=\"outline-none min-h-full pt-4 px-8 prose max-w-none text-left leading-[1.8]\" contenteditable=\"true\" role=\"textbox\" spellcheck=\"true\" aria-placeholder=\"Enter wiki text...\" data-lexical-editor=\"true\" style=\"font-family: var(--font-serif); font-weight: inherit; user-select: text; white-space: pre-wrap; word-break: break-word;\">",
+          "id": "7305"
+        },
+        "edgeType": "element",
+        "edgeName": "10",
+        "target": {
+          "type": "native",
+          "name": "<div class=\"relative flex-1 min-h-0 overflow-auto pb-52\">",
+          "id": "295721"
+        }
+      },
+      {
+        "source": {
+          "type": "native",
+          "name": "<div class=\"relative flex-1 min-h-0 overflow-auto pb-52\">",
+          "id": "295721"
+        },
+        "edgeType": "element",
+        "edgeName": "7",
+        "target": {
+          "type": "native",
+          "name": "<div class=\"relative h-full flex flex-col\">",
+          "id": "295711"
+        }
+      },
+      {
+        "source": {
+          "type": "native",
+          "name": "<div class=\"relative h-full flex flex-col\">",
+          "id": "295711"
+        },
+        "edgeType": "element",
+        "edgeName": "7",
+        "target": {
+          "type": "native",
+          "name": "<div class=\"h-full overflow-auto\" style=\"background-color: rgba(247, 243, 237, 0.88);\">",
+          "id": "476617"
+        }
+      },
+      {
+        "source": {
+          "type": "native",
+          "name": "<div class=\"h-full overflow-auto\" style=\"background-color: rgba(247, 243, 237, 0.88);\">",
+          "id": "476617"
+        },
+        "edgeType": "element",
+        "edgeName": "7",
+        "target": {
+          "type": "native",
+          "name": "<div class=\"relative flex-1 overflow-hidden\">",
+          "id": "476545"
+        }
+      },
+      {
+        "source": {
+          "type": "native",
+          "name": "<div class=\"relative flex-1 overflow-hidden\">",
+          "id": "476545"
+        },
+        "edgeType": "element",
+        "edgeName": "7",
+        "target": {
+          "type": "native",
+          "name": "<div data-testid=\"detail-panel\" data-node-id=\"b04965e6-a9bb-591f-8f8a-1adcb2c8dc39\" class=\"@container absolute left-6 top-8 bottom-8 rounded-lg flex flex-col overflow-hidden z-10 transition-all duration-500 ease-out\" style=\"width: 626.5px; background-color: rgba(243, 239, 232, 0.92); box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 30px, rgba(0, 0, 0, 0.06) -4px 0px 16px, rgba(0, 0, 0, 0.06) 4px 0px 16px;\">",
+          "id": "476539"
+        }
+      },
+      {
+        "source": {
+          "type": "native",
+          "name": "<div data-testid=\"detail-panel\" data-node-id=\"b04965e6-a9bb-591f-8f8a-1adcb2c8dc39\" class=\"@container absolute left-6 top-8 bottom-8 rounded-lg flex flex-col overflow-hidden z-10 transition-all duration-500 ease-out\" style=\"width: 626.5px; background-color: rgba(243, 239, 232, 0.92); box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 30px, rgba(0, 0, 0, 0.06) -4px 0px 16px, rgba(0, 0, 0, 0.06) 4px 0px 16px;\">",
+          "id": "476539"
+        },
+        "edgeType": "element",
+        "edgeName": "8",
+        "target": {
+          "type": "native",
+          "name": "<div class=\"fixed inset-y-0 left-0 z-40 pointer-events-none\">",
+          "id": "280235"
+        }
+      },
+      {
+        "source": {
+          "type": "native",
+          "name": "<div class=\"fixed inset-y-0 left-0 z-40 pointer-events-none\">",
+          "id": "280235"
+        },
+        "edgeType": "element",
+        "edgeName": "8",
+        "target": {
+          "type": "native",
+          "name": "<div data-testid=\"rf__wrapper\" class=\"react-flow light\" role=\"application\" style=\"width: 100%; height: 100%; overflow: hidden; position: relative; z-index: 0;\">",
+          "id": "473357"
+        }
+      },
+      {
+        "source": {
+          "type": "native",
+          "name": "<div data-testid=\"rf__wrapper\" class=\"react-flow light\" role=\"application\" style=\"width: 100%; height: 100%; overflow: hidden; position: relative; z-index: 0;\">",
+          "id": "473357"
+        },
+        "edgeType": "element",
+        "edgeName": "5",
+        "target": {
+          "type": "native",
+          "name": "<div class=\"react-flow__renderer\" style=\"position: absolute; width: 100%; height: 100%; top: 0px; left: 0px;\">",
+          "id": "329111"
+        }
+      },
+      {
+        "source": {
+          "type": "native",
+          "name": "<div class=\"react-flow__renderer\" style=\"position: absolute; width: 100%; height: 100%; top: 0px; left: 0px;\">",
+          "id": "329111"
+        },
+        "edgeType": "property",
+        "edgeName": "__on",
+        "target": {
+          "type": "object",
+          "name": "Array",
+          "id": "473353"
+        }
+      },
+      {
+        "source": {
+          "type": "object",
+          "name": "Array",
+          "id": "473353"
+        },
+        "edgeType": "element",
+        "edgeName": "0",
+        "target": {
+          "type": "object",
+          "name": "Object",
+          "id": "473475"
+        }
+      },
+      {
+        "source": {
+          "type": "object",
+          "name": "Object",
+          "id": "473475"
+        },
+        "edgeType": "property",
+        "edgeName": "value",
+        "target": {
+          "type": "closure",
+          "name": "",
+          "id": "473363"
+        }
+      },
+      {
+        "source": {
+          "type": "closure",
+          "name": "",
+          "id": "473363"
+        },
+        "edgeType": "internal",
+        "edgeName": "context",
+        "target": {
+          "type": "object",
+          "name": "system / Context / scope @154239",
+          "id": "473473"
+        }
+      },
+      {
+        "source": {
+          "type": "object",
+          "name": "system / Context / scope @154239",
+          "id": "473473"
+        },
+        "edgeType": "context",
+        "edgeName": "o",
+        "target": {
+          "type": "closure",
+          "name": "onPanZoomStart",
+          "id": "329051"
+        }
+      },
+      {
+        "source": {
+          "type": "closure",
+          "name": "onPanZoomStart",
+          "id": "329051"
+        },
+        "edgeType": "internal",
+        "edgeName": "context",
+        "target": {
+          "type": "object",
+          "name": "system / Context / scope @185493",
+          "id": "329101"
+        }
+      },
+      {
+        "source": {
+          "type": "object",
+          "name": "system / Context / scope @185493",
+          "id": "329101"
+        },
+        "edgeType": "internal",
+        "edgeName": "previous",
+        "target": {
+          "type": "object",
+          "name": "system / Context / scope @155141",
+          "id": "329109"
+        }
+      },
+      {
+        "source": {
+          "type": "object",
+          "name": "system / Context / scope @155141",
+          "id": "329109"
+        },
+        "edgeType": "context",
+        "edgeName": "t",
+        "target": {
+          "type": "closure",
+          "name": "",
+          "id": "295327"
+        }
+      },
+      {
+        "source": {
+          "type": "closure",
+          "name": "",
+          "id": "295327"
+        },
+        "edgeType": "internal",
+        "edgeName": "context",
+        "target": {
+          "type": "object",
+          "name": "system / Context / scope @188867",
+          "id": "281665"
+        }
+      },
+      {
+        "source": {
+          "type": "object",
+          "name": "system / Context / scope @188867",
+          "id": "281665"
+        },
+        "edgeType": "context",
+        "edgeName": "Ve",
+        "target": {
+          "type": "closure",
+          "name": "",
+          "id": "281445"
+        }
+      },
+      {
+        "source": {
+          "type": "closure",
+          "name": "",
+          "id": "281445"
+        },
+        "edgeType": "internal",
+        "edgeName": "context",
+        "target": {
+          "type": "object",
+          "name": "system / Context / scope @205981",
+          "id": "633647"
+        }
+      },
+      {
+        "source": {
+          "type": "object",
+          "name": "system / Context / scope @205981",
+          "id": "633647"
+        },
+        "edgeType": "internal",
+        "edgeName": "previous",
+        "target": {
+          "type": "object",
+          "name": "system / Context / scope @207561",
+          "id": "633643"
+        }
+      },
+      {
+        "source": {
+          "type": "object",
+          "name": "system / Context / scope @207561",
+          "id": "633643"
+        },
+        "edgeType": "context",
+        "edgeName": "e",
+        "target": {
+          "type": "closure",
+          "name": "",
+          "id": "633639"
+        }
+      },
+      {
+        "source": {
+          "type": "closure",
+          "name": "",
+          "id": "633639"
+        },
+        "edgeType": "internal",
+        "edgeName": "context",
+        "target": {
+          "type": "object",
+          "name": "system / Context / scope @214159",
+          "id": "633641"
+        }
+      },
+      {
+        "source": {
+          "type": "object",
+          "name": "system / Context / scope @214159",
+          "id": "633641"
+        },
+        "edgeType": "context",
+        "edgeName": "m",
+        "target": {
+          "type": "object",
+          "name": "j4e",
+          "id": "280773"
+        }
+      }
+    ]
+  },
+  "excluded": true,
+  "reason": "The probe retained DOM ElementHandles in DevTools. Reloading and disposing every handle removed the observed retention without a product change."
+}

@@ -1,0 +1,152 @@
+{
+  "staleProbe": {
+    "probe": {
+      "events": [
+        {
+          "t": 113530.10000000149,
+          "click": "identity-team-name"
+        },
+        {
+          "t": 113726.89999999851,
+          "click": "identity-switch-option-01a11bed-e35f-7b58-a1db-be08ba33cfa7-demand-research"
+        },
+        {
+          "t": 113912.9,
+          "slug": "/kb/demand-research",
+          "nodes": 475,
+          "edges": 873,
+          "doc": 8,
+          "provider": null,
+          "client": 2973172529,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+          "layout": null,
+          "layoutStart": null
+        },
+        {
+          "t": 128166.80000000075,
+          "delayedSchema": "A",
+          "phase": "response-held"
+        },
+        {
+          "t": 128245.69999999925,
+          "click": "identity-team-name"
+        },
+        {
+          "t": 128458.30000000075,
+          "click": "identity-switch-option-01a11bed-e479-7050-bde6-f5f3d15bbcdc-demand-research"
+        },
+        {
+          "t": 128779.5,
+          "slug": "/kb/demand-research",
+          "nodes": 475,
+          "edges": 873,
+          "doc": 8,
+          "provider": 10,
+          "client": 2973172529,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+          "layout": null,
+          "layoutStart": null
+        },
+        {
+          "t": 128821.2,
+          "slug": "/kb/demand-research",
+          "nodes": 475,
+          "edges": 873,
+          "doc": 8,
+          "provider": null,
+          "client": 2973172529,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+          "layout": null,
+          "layoutStart": null
+        },
+        {
+          "t": 129362.9,
+          "slug": "/kb/demand-research",
+          "nodes": 475,
+          "edges": 873,
+          "doc": 8,
+          "provider": 11,
+          "client": 2973172529,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+          "layout": null,
+          "layoutStart": null
+        },
+        {
+          "t": 129404.5,
+          "slug": "/kb/demand-research",
+          "nodes": 210,
+          "edges": 251,
+          "doc": 8,
+          "provider": 11,
+          "client": 2973172529,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+          "layout": null,
+          "layoutStart": null
+        },
+        {
+          "t": 158167,
+          "delayedSchema": "A",
+          "phase": "response-released"
+        }
+      ],
+      "longTasks": [
+        {
+          "t": 113905.69999999925,
+          "duration": 141
+        },
+        {
+          "t": 114084,
+          "duration": 14048
+        },
+        {
+          "t": 129393.10000000149,
+          "duration": 101
+        },
+        {
+          "t": 129506.19999999925,
+          "duration": 1862
+        }
+      ],
+      "frames": [
+        {
+          "t": 113496.3,
+          "gap": 58.40000000000873
+        },
+        {
+          "t": 114079.6,
+          "gap": 166.70000000001164
+        },
+        {
+          "t": 128121.1,
+          "gap": 14041.5
+        },
+        {
+          "t": 128171.2,
+          "gap": 50.09999999999127
+        },
+        {
+          "t": 129504.6,
+          "gap": 100.10000000000582
+        },
+        {
+          "t": 131362.9,
+          "gap": 1858.2999999999884
+        }
+      ]
+    },
+    "team": "TeamAI Engineering Guild",
+    "nodes": 210,
+    "providerName": "kb-demand-research"
+  },
+  "trace": "production-stale-schema-trace.json.gz"
+}

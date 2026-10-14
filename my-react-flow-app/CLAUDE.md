@@ -42,7 +42,10 @@ setEntity(prev => ({ ...prev, fieldName: newValue }));
 ### Key Patterns
 
 - **Headless Layout Computation:** Cytoscape.js runs in `utils/cytoscapeLayout.js` purely for position math. React Flow handles all DOM rendering.
-- **Fine-grained Reactivity:** CustomNode subscribes to its own entity atom, DetailPanel to the selected entity. No global re-renders on single entity updates.
+- **Graph projection:** `utils/graphProjection.js` owns one cache per canvas/document. Unchanged nodes and data retain their references. Source-coordinate changes update only their records, preserving unrelated local drags, measured dimensions and subtitle freshness.
+- **Topology and geometry:** Distances depend on membership, endpoints and the CCN, not coordinates. Geometry-only updates choose handles only for incident edges; unchanged handles retain the rendered-edge array. `useGraphBounds` maintains exact measured extrema and selection count with `graphGeometryIndex`, rather than scanning every footprint during pointer movement.
+- **Card subscriptions:** CustomNode reads its entity atom and `useEntityFieldMutation`, not the broad collaboration context. Supply both contexts through `YjsProvider`. Save receipts and awareness must not rerender every card; editing/grace or identity changes still replace the guarded mutation operation. DetailPanel retains entity/wiki-link subscriptions but does not receive new props for unrelated local movement.
+- **Offscreen dimensions:** Keep viewport culling disabled until offscreen subtitle edits can refresh dimensions, handles and freshness without mounting the card. Stored measurements alone became stale in the Phase 3 trial.
 - **Animation System:** `useFlowAnimation.js` interpolates positions with cubic ease-out, terminates at <0.5px movement for snap effect.
 - **Node Scaling:** CSS transforms (`scale(1.3)`) for selected nodes, NOT dimension changes. Maintains handle accuracy.
 - **Wiki Links:** `MarkdownEditor.jsx` (Lexical) parses `[[WikiLinks]]` which trigger graph selection in App.jsx.
@@ -102,7 +105,7 @@ src/
 
 ## Important Implementation Details
 
-- **Edge routing:** `getEdgeHandles()` in App.jsx calculates optimal handle pairs based on shortest distance between scaled node boundaries
+- **Edge routing:** `getEdgeHandles()` in `utils/graphProjection.js` chooses shortest measured-boundary handle pairs. Geometry-only updates revisit incident edges; React Flow supplies the actual measured handle coordinates.
 - **Viewport calculation:** `calculateViewportForSelection()` computes bounding box of selected node + neighbors for auto-panning
 
 ---

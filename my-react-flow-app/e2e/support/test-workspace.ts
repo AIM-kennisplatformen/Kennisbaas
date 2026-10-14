@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, APIResponse, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { get as httpGet } from 'node:http';
 import { resolveHocuspocusServiceToken } from './api-helpers';
@@ -7,7 +7,7 @@ import {
   BOOTSTRAP_ADMIN_EMAIL,
   BOOTSTRAP_ADMIN_PASSWORD,
 } from './auth-helpers';
-import { logWarn } from './logging';
+import { logWarn, redactCredentials, redactDiagnosticUrl } from './logging';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
@@ -23,7 +23,7 @@ function probeHealth(url: string): Promise<string> {
     request.destroy(new Error('Timeout after 5000ms'));
   });
   request.once('error', (error) => {
-    resolve(`${error.constructor.name}: ${error.message}`);
+    resolve(redactCredentials(`${error.constructor.name}: ${error.message}`));
   });
   return promise;
 }
@@ -147,7 +147,7 @@ export class TestWorkspaceFactory {
     const admin = await this.getAdminAccount();
     const email = `e2e-${key}-${this.suffix}@example.test`;
     const name = logicalName.trim() || 'E2E User';
-    const response = await this.request.post(`${BACKEND_URL}/admin/users`, {
+    const response = await this.sendRequest('POST', `${BACKEND_URL}/admin/users`, {
       headers: this.authHeaders(admin.token),
       data: {
         email,
@@ -158,7 +158,7 @@ export class TestWorkspaceFactory {
     });
     if (response.status() !== 201) {
       throw new Error(
-        `Could not create E2E account ${email}: ${response.status()} ${await response.text()}`,
+        `Could not create E2E account ${email}: ${response.status()} ${redactCredentials(await response.text())}`,
       );
     }
 
@@ -193,13 +193,13 @@ export class TestWorkspaceFactory {
     }
 
     const admin = await this.getAdminAccount();
-    const response = await this.request.post(`${BACKEND_URL}/admin/users`, {
+    const response = await this.sendRequest('POST', `${BACKEND_URL}/admin/users`, {
       headers: this.authHeaders(admin.token),
       data: { email, name, password, is_admin: false },
     });
     if (response.status() !== 201) {
       throw new Error(
-        `Could not create exact E2E account ${email}: ${response.status()} ${await response.text()}`,
+        `Could not create exact E2E account ${email}: ${response.status()} ${redactCredentials(await response.text())}`,
       );
     }
 
@@ -234,7 +234,7 @@ export class TestWorkspaceFactory {
     if (existing) return existing;
 
     const admin = await this.getAdminAccount();
-    const response = await this.request.post(`${BACKEND_URL}/registry/knowledgebases`, {
+    const response = await this.sendRequest('POST', `${BACKEND_URL}/registry/knowledgebases`, {
       headers: this.authHeaders(admin.token),
       data: {
         name: uniqueLabel(logicalKey, this.suffix),
@@ -243,7 +243,7 @@ export class TestWorkspaceFactory {
     });
     if (response.status() !== 201) {
       throw new Error(
-        `Could not create E2E knowledgebase ${logicalKey}: ${response.status()} ${await response.text()}`,
+        `Could not create E2E knowledgebase ${logicalKey}: ${response.status()} ${redactCredentials(await response.text())}`,
       );
     }
 
@@ -271,13 +271,13 @@ export class TestWorkspaceFactory {
     }
 
     const admin = await this.getAdminAccount();
-    const response = await this.request.post(`${BACKEND_URL}/registry/knowledgebases`, {
+    const response = await this.sendRequest('POST', `${BACKEND_URL}/registry/knowledgebases`, {
       headers: this.authHeaders(admin.token),
       data: { name, schema_name: schemaName },
     });
     if (response.status() !== 201) {
       throw new Error(
-        `Could not create exact E2E knowledgebase ${name}: ${response.status()} ${await response.text()}`,
+        `Could not create exact E2E knowledgebase ${name}: ${response.status()} ${redactCredentials(await response.text())}`,
       );
     }
 
@@ -301,13 +301,13 @@ export class TestWorkspaceFactory {
     if (existing) return existing;
 
     const admin = await this.getAdminAccount();
-    const response = await this.request.post(`${BACKEND_URL}/registry/teams`, {
+    const response = await this.sendRequest('POST', `${BACKEND_URL}/registry/teams`, {
       headers: this.authHeaders(admin.token),
       data: { name: uniqueLabel(logicalKey, this.suffix) },
     });
     if (response.status() !== 201) {
       throw new Error(
-        `Could not create E2E team ${logicalKey}: ${response.status()} ${await response.text()}`,
+        `Could not create E2E team ${logicalKey}: ${response.status()} ${redactCredentials(await response.text())}`,
       );
     }
 
@@ -323,13 +323,13 @@ export class TestWorkspaceFactory {
     if (existing) return existing;
 
     const admin = await this.getAdminAccount();
-    const response = await this.request.post(`${BACKEND_URL}/registry/teams`, {
+    const response = await this.sendRequest('POST', `${BACKEND_URL}/registry/teams`, {
       headers: this.authHeaders(admin.token),
       data: { name },
     });
     if (response.status() !== 201) {
       throw new Error(
-        `Could not create exact E2E team ${name}: ${response.status()} ${await response.text()}`,
+        `Could not create exact E2E team ${name}: ${response.status()} ${redactCredentials(await response.text())}`,
       );
     }
 
@@ -347,13 +347,13 @@ export class TestWorkspaceFactory {
       this.getAdminAccount(),
       this.getOrCreateKnowledgebase(logicalKbKey, schemaName),
     ]);
-    const response = await this.request.post(`${BACKEND_URL}/auth/kb-login`, {
+    const response = await this.sendRequest('POST', `${BACKEND_URL}/auth/kb-login`, {
       headers: this.authHeaders(account.token),
       data: { kb_slug: knowledgebase.slug, admin_context: true },
     });
     if (response.status() !== 200) {
       throw new Error(
-        `Could not enter ${knowledgebase.slug} as admin: ${response.status()} ${await response.text()}`,
+        `Could not enter ${knowledgebase.slug} as admin: ${response.status()} ${redactCredentials(await response.text())}`,
       );
     }
     const body = (await response.json()) as KbLoginResponse;
@@ -381,13 +381,13 @@ export class TestWorkspaceFactory {
     await this.ensureMembership(account, team);
     await this.ensureAssignment(knowledgebase, team);
 
-    const response = await this.request.post(`${BACKEND_URL}/auth/kb-login`, {
+    const response = await this.sendRequest('POST', `${BACKEND_URL}/auth/kb-login`, {
       headers: this.authHeaders(account.token),
       data: { kb_slug: knowledgebase.slug, team_id: team.teamId },
     });
     if (response.status() !== 200) {
       throw new Error(
-        `Could not enter ${knowledgebase.slug} as ${account.email}: ${response.status()} ${await response.text()}`,
+        `Could not enter ${knowledgebase.slug} as ${account.email}: ${response.status()} ${redactCredentials(await response.text())}`,
       );
     }
     const body = (await response.json()) as KbLoginResponse;
@@ -434,13 +434,13 @@ export class TestWorkspaceFactory {
     };
     this.exactAccounts.set(email.trim().toLowerCase(), account);
 
-    const knowledgebasesResponse = await this.request.get(
+    const knowledgebasesResponse = await this.sendRequest('GET',
       `${BACKEND_URL}/registry/knowledgebases`,
       { headers: this.authHeaders(account.token) },
     );
     if (knowledgebasesResponse.status() !== 200) {
       throw new Error(
-        `Could not resolve knowledgebase ${knowledgebaseName}: ${knowledgebasesResponse.status()} ${await knowledgebasesResponse.text()}`,
+        `Could not resolve knowledgebase ${knowledgebaseName}: ${knowledgebasesResponse.status()} ${redactCredentials(await knowledgebasesResponse.text())}`,
       );
     }
     const knowledgebaseMatches = ((await knowledgebasesResponse.json()) as KnowledgebaseResponse[])
@@ -459,13 +459,13 @@ export class TestWorkspaceFactory {
       throw new Error(`Resolved knowledgebase identity does not match cached ${knowledgebaseName}.`);
     }
 
-    const teamsResponse = await this.request.get(
+    const teamsResponse = await this.sendRequest('GET',
       `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(cachedKnowledgebase.kbId)}/eligible-teams`,
       { headers: this.authHeaders(account.token) },
     );
     if (teamsResponse.status() !== 200) {
       throw new Error(
-        `Could not resolve team ${teamName}: ${teamsResponse.status()} ${await teamsResponse.text()}`,
+        `Could not resolve team ${teamName}: ${teamsResponse.status()} ${redactCredentials(await teamsResponse.text())}`,
       );
     }
     const teamMatches = ((await teamsResponse.json()) as TeamResponse[])
@@ -479,13 +479,13 @@ export class TestWorkspaceFactory {
       throw new Error(`Resolved team identity does not match cached ${teamName}.`);
     }
 
-    const response = await this.request.post(`${BACKEND_URL}/auth/kb-login`, {
+    const response = await this.sendRequest('POST', `${BACKEND_URL}/auth/kb-login`, {
       headers: this.authHeaders(account.token),
       data: { kb_slug: cachedKnowledgebase.slug, team_id: cachedTeam.teamId },
     });
     if (response.status() !== 200) {
       throw new Error(
-        `Could not enter ${cachedKnowledgebase.slug} as ${account.email}: ${response.status()} ${await response.text()}`,
+        `Could not enter ${cachedKnowledgebase.slug} as ${account.email}: ${response.status()} ${redactCredentials(await response.text())}`,
       );
     }
     const body = (await response.json()) as KbLoginResponse;
@@ -525,12 +525,12 @@ export class TestWorkspaceFactory {
     values: string[],
   ): Promise<TestSubsetContext> {
     const admin = await this.getAdminAccount();
-    const response = await this.request.put(
+    const response = await this.sendRequest('PUT',
       `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(knowledgebase.kbId)}/subsets`,
       { headers: this.authHeaders(admin.token), data: { values } },
     );
     if (response.status() !== 200) {
-      throw new Error(`Could not replace subset values: ${response.status()} ${await response.text()}`);
+      throw new Error(`Could not replace subset values: ${response.status()} ${redactCredentials(await response.text())}`);
     }
     return (await response.json()) as TestSubsetContext;
   }
@@ -541,12 +541,12 @@ export class TestWorkspaceFactory {
     values: string[],
   ): Promise<TestSubsetContext> {
     const admin = await this.getAdminAccount();
-    const response = await this.request.put(
+    const response = await this.sendRequest('PUT',
       `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(knowledgebase.kbId)}/teams/${encodeURIComponent(team.teamId)}/subsets`,
       { headers: this.authHeaders(admin.token), data: { values } },
     );
     if (response.status() !== 200) {
-      throw new Error(`Could not replace team subsets: ${response.status()} ${await response.text()}`);
+      throw new Error(`Could not replace team subsets: ${response.status()} ${redactCredentials(await response.text())}`);
     }
     return (await response.json()) as TestSubsetContext;
   }
@@ -556,12 +556,12 @@ export class TestWorkspaceFactory {
     team: TestTeam,
   ): Promise<TestSubsetContext> {
     const admin = await this.getAdminAccount();
-    const response = await this.request.get(
+    const response = await this.sendRequest('GET',
       `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(knowledgebase.kbId)}/teams/${encodeURIComponent(team.teamId)}/subsets`,
       { headers: this.authHeaders(admin.token) },
     );
     if (response.status() !== 200) {
-      throw new Error(`Could not read team subsets: ${response.status()} ${await response.text()}`);
+      throw new Error(`Could not read team subsets: ${response.status()} ${redactCredentials(await response.text())}`);
     }
     return (await response.json()) as TestSubsetContext;
   }
@@ -600,7 +600,7 @@ export class TestWorkspaceFactory {
       if (typeof timeout === 'undefined') return false;
 
       try {
-        const response = await this.request.delete(url, {
+        const response = await this.sendRequest('DELETE', url, {
           headers: this.authHeaders(admin.token),
           timeout,
         });
@@ -610,30 +610,44 @@ export class TestWorkspaceFactory {
         failures.push(`${kind} ${id}: HTTP ${response.status()}`);
       } catch (error) {
         const errorName = error instanceof Error ? error.constructor.name : typeof error;
-        failures.push(`${kind} ${id}: ${errorName}`);
+        const message = error instanceof Error ? error.message : String(error);
+        failures.push(redactCredentials(`${kind} ${id}: ${errorName}: ${message}`));
       }
       return false;
     };
-    // One request: Hocuspocus waits for closing tabs and in-flight
-    // confirmations itself and answers 409 ROOM_ACTIVE if the room stays busy.
     const unload = async (knowledgebase: TestKnowledgebase): Promise<boolean> => {
-      const timeout = requestTimeout(`knowledgebase ${knowledgebase.kbId} unload`);
-      if (typeof timeout === 'undefined') return false;
+      let lastRefusal = 'no unload response';
+      while (Date.now() < deadline) {
+        const timeout = requestTimeout(`knowledgebase ${knowledgebase.kbId} unload`);
+        if (typeof timeout === 'undefined') return false;
 
-      try {
-        const response = await this.request.post(
-          `${HOCUSPOCUS_CONTROL_URL}/unload/kb-${encodeURIComponent(knowledgebase.slug)}`,
-          {
-            timeout,
-            headers: this.authHeaders(resolveHocuspocusServiceToken()),
-          },
-        );
-        if (response.status() === 200) return true;
-        failures.push(`knowledgebase ${knowledgebase.kbId} unload: HTTP ${response.status()}`);
-      } catch (error) {
-        const errorName = error instanceof Error ? error.constructor.name : typeof error;
-        failures.push(`knowledgebase ${knowledgebase.kbId} unload: ${errorName}`);
+        try {
+          const response = await this.sendRequest('POST',
+            `${HOCUSPOCUS_CONTROL_URL}/unload/kb-${encodeURIComponent(knowledgebase.slug)}`,
+            {
+              timeout,
+              headers: this.authHeaders(resolveHocuspocusServiceToken()),
+            },
+          );
+          if (response.status() === 200) return true;
+          lastRefusal = `HTTP ${response.status()}: ${redactCredentials(await response.text())}`;
+          // Ordinary unload refuses busy, pending, or protected rooms with 503.
+          if (response.status() !== 500 && response.status() !== 503) {
+            failures.push(`knowledgebase ${knowledgebase.kbId} unload: ${lastRefusal}`);
+            return false;
+          }
+        } catch (error) {
+          const errorName = error instanceof Error ? error.constructor.name : typeof error;
+          const message = error instanceof Error ? error.message : String(error);
+          failures.push(redactCredentials(`knowledgebase ${knowledgebase.kbId} unload: ${errorName}: ${message}`));
+          return false;
+        }
+
+        const { promise, resolve } = Promise.withResolvers<void>();
+        setTimeout(resolve, Math.min(100, Math.max(0, deadline - Date.now())));
+        await promise;
       }
+      failures.push(`knowledgebase ${knowledgebase.kbId} unload: timed out; last refusal: ${lastRefusal}`);
       return false;
     };
 
@@ -687,7 +701,7 @@ export class TestWorkspaceFactory {
     if (this.memberships.has(key)) return;
 
     const admin = await this.getAdminAccount();
-    const response = await this.request.post(
+    const response = await this.sendRequest('POST',
       `${BACKEND_URL}/registry/teams/${encodeURIComponent(team.teamId)}/members`,
       {
         headers: this.authHeaders(admin.token),
@@ -696,7 +710,7 @@ export class TestWorkspaceFactory {
     );
     if (response.status() !== 201 && response.status() !== 409) {
       throw new Error(
-        `Could not add ${account.email} to ${team.name}: ${response.status()} ${await response.text()}`,
+        `Could not add ${account.email} to ${team.name}: ${response.status()} ${redactCredentials(await response.text())}`,
       );
     }
     this.memberships.add(key);
@@ -710,7 +724,7 @@ export class TestWorkspaceFactory {
     if (this.assignments.has(key)) return;
 
     const admin = await this.getAdminAccount();
-    const response = await this.request.post(
+    const response = await this.sendRequest('POST',
       `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(knowledgebase.kbId)}/teams`,
       {
         headers: this.authHeaders(admin.token),
@@ -719,28 +733,51 @@ export class TestWorkspaceFactory {
     );
     if (response.status() !== 201 && response.status() !== 409) {
       throw new Error(
-        `Could not assign ${team.name} to ${knowledgebase.name}: ${response.status()} ${await response.text()}`,
+        `Could not assign ${team.name} to ${knowledgebase.name}: ${response.status()} ${redactCredentials(await response.text())}`,
       );
     }
     this.assignments.add(key);
   }
 
+  private async sendRequest(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    url: string,
+    options: Parameters<APIRequestContext['fetch']>[1] = {},
+  ): Promise<APIResponse> {
+    try {
+      // Provisioning can pause at the server's idle keep-alive deadline while
+      // a browser hydrates. Close each fixture connection instead of replaying
+      // a non-idempotent POST after an ambiguous socket reset.
+      return await this.request.fetch(url, {
+        ...options,
+        method,
+        headers: { ...options.headers, Connection: 'close' },
+      });
+    } catch (error) {
+      const errorName = error instanceof Error ? error.constructor.name : typeof error;
+      const message = error instanceof Error ? error.message : String(error);
+      // Playwright request errors include headers. Never retain the raw cause.
+      throw new Error(redactCredentials(
+        `Fixture ${method} ${redactDiagnosticUrl(url)} request failed; last login health=${JSON.stringify(this.loginHealthSnapshot)}; error=${errorName}: ${message}`,
+      ));
+    }
+  }
+
   private async login(email: string, password: string): Promise<LoginResponse> {
     await this.ensureLoginHealth();
     try {
-      const response = await this.request.post(`${BACKEND_URL}/auth/login`, {
+      const response = await this.sendRequest('POST', `${BACKEND_URL}/auth/login`, {
         data: { email, password },
       });
       if (response.status() !== 200) {
-        throw new Error(`Login returned HTTP ${response.status()}: ${await response.text()}`);
+        throw new Error(`Login returned HTTP ${response.status()}: ${redactCredentials(await response.text())}`);
       }
       return (await response.json()) as LoginResponse;
     } catch (error) {
       const errorName = error instanceof Error ? error.constructor.name : typeof error;
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `Login request failed after healthy backend checks; health=${JSON.stringify(this.loginHealthSnapshot)}; error=${errorName}: ${message}`,
-        { cause: error },
+        redactCredentials(`Login request failed after healthy backend checks; health=${JSON.stringify(this.loginHealthSnapshot)}; error=${errorName}: ${message}`),
       );
     }
   }

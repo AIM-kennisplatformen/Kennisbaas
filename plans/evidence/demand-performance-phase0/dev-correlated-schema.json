@@ -1,0 +1,174 @@
+{
+  "events": [
+    {
+      "t": 797984.6999999993,
+      "click": "identity-switch-option-01a11bed-e479-7050-bde6-f5f3d15bbcdc-demand-research"
+    },
+    {
+      "t": 798420.8999999985,
+      "context": null,
+      "schemaState": "loading"
+    },
+    {
+      "t": 798422.5,
+      "context": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11bed-e479-7050-bde6-f5f3d15bbcdc"
+      },
+      "schemaState": "loading"
+    },
+    {
+      "t": 798324.1,
+      "slug": "/kb/demand-research",
+      "nodes": 475,
+      "edges": 435,
+      "doc": 2,
+      "provider": null,
+      "client": 4047806943,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    },
+    {
+      "t": 799199.1,
+      "slug": "/kb/demand-research",
+      "nodes": 475,
+      "edges": 873,
+      "doc": 2,
+      "provider": null,
+      "client": 4047806943,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    },
+    {
+      "t": 827083.8000000007,
+      "context": {
+        "kbSlug": "demand-research",
+        "teamId": "01a11bed-e479-7050-bde6-f5f3d15bbcdc"
+      },
+      "schemaState": "hasData",
+      "assigned": 4
+    },
+    {
+      "t": 827082.4,
+      "slug": "/kb/demand-research",
+      "nodes": 210,
+      "edges": 251,
+      "doc": 2,
+      "provider": null,
+      "client": 4047806943,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    },
+    {
+      "t": 835565.7,
+      "slug": "/kb/demand-research",
+      "nodes": 210,
+      "edges": 251,
+      "doc": 2,
+      "provider": 6,
+      "client": 4047806943,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    }
+  ],
+  "longTasks": [
+    {
+      "t": 798308.6999999993,
+      "duration": 606
+    },
+    {
+      "t": 798914.8999999985,
+      "duration": 292
+    },
+    {
+      "t": 799208,
+      "duration": 27864
+    },
+    {
+      "t": 827084.1000000015,
+      "duration": 330
+    },
+    {
+      "t": 827427.8999999985,
+      "duration": 132
+    },
+    {
+      "t": 827560.3000000007,
+      "duration": 7903
+    },
+    {
+      "t": 835464,
+      "duration": 83
+    },
+    {
+      "t": 835559.3000000007,
+      "duration": 94
+    },
+    {
+      "t": 835864,
+      "duration": 66
+    },
+    {
+      "t": 837398.5,
+      "duration": 85
+    },
+    {
+      "t": 849300.8000000007,
+      "duration": 166
+    }
+  ],
+  "frames": [
+    {
+      "t": 797899.2,
+      "gap": 58.29999999993015
+    },
+    {
+      "t": 799199.1,
+      "gap": 875
+    },
+    {
+      "t": 827065.8,
+      "gap": 27866.70000000007
+    },
+    {
+      "t": 827432.3,
+      "gap": 349.9000000000233
+    },
+    {
+      "t": 835465.7,
+      "gap": 8033.399999999907
+    },
+    {
+      "t": 835549,
+      "gap": 83.30000000004657
+    },
+    {
+      "t": 835657.4,
+      "gap": 91.70000000006985
+    },
+    {
+      "t": 835932.3,
+      "gap": 58.300000000046566
+    },
+    {
+      "t": 837482.4,
+      "gap": 83.40000000002328
+    },
+    {
+      "t": 849465.6,
+      "gap": 150
+    }
+  ]
+}

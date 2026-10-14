@@ -1,0 +1,154 @@
+{
+  "date": "2026-10-11",
+  "environment": {
+    "hardware": {
+      "model": "Mac16,7",
+      "memoryBytes": 25769803776,
+      "logicalCPUs": 14
+    },
+    "headlessBrowser": "Chrome/150.0.7871.24",
+    "headlessViewport": {
+      "width": 1365,
+      "height": 768,
+      "deviceScaleFactor": 1.25
+    },
+    "idleBrowser": "Google Chrome 154.0.8037.98",
+    "idleForegroundObservedViewport": {
+      "width": 1440,
+      "height": 913,
+      "deviceScaleFactor": 2
+    },
+    "idleHiddenViewport": "Not separately recorded",
+    "frontendLibraries": {
+      "provider": "4.6.0",
+      "awareness": "1.0.7",
+      "yjs": "13.6.29",
+      "react": "19.1.1",
+      "vite": "7.1.12"
+    },
+    "serverLibraries": {
+      "hocuspocus": "4.6.0",
+      "awareness": "1.0.7"
+    },
+    "composeProject": "demand-phase5",
+    "serving": "Production Vite output mounted in real Nginx; WebSocket directly to local Hocuspocus, no collaboration reverse proxy"
+  },
+  "builds": {
+    "beforeLifetimeFix": {
+      "archive": "index-Dde7kfya.js.gz",
+      "uncompressed": {
+        "name": "index-Dde7kfya.js",
+        "bytes": 2204365,
+        "sha256": "740c4849cf42ede2052c2ef34f1c68cbe6e2793403340e080b3a1077c3396823"
+      },
+      "origin": "http://localhost:5173/assets/index-Dde7kfya.js",
+      "method": "Recovered exact loaded bytes from the owned native browser HTTP cache"
+    },
+    "measuredAfterLifetimeFix": {
+      "bundle": "index-Cum0InrD.js",
+      "archive": "production-dist.tar.gz"
+    },
+    "afterTerminalAuthBoundariesBeforeChooserFix": {
+      "bundle": "index-BsyU7PPV.js",
+      "archive": "index-BsyU7PPV.js.gz"
+    },
+    "delivered": {
+      "bundle": "index-oZsj2-8z.js",
+      "archive": "index-oZsj2-8z.js.gz",
+      "html": "final-index.html",
+      "sharedAssets": "production-dist.tar.gz"
+    }
+  },
+  "idle": {
+    "file": "idle-before-lifetime-fix.json",
+    "durationMs": 600518,
+    "visibleSocketLosses": 0,
+    "hiddenSocketLosses": 9,
+    "intervalsMs": [
+      61886,
+      61992,
+      62009,
+      61994,
+      62016,
+      61978,
+      62008,
+      61999
+    ],
+    "recoveryMs": [
+      1957,
+      2366,
+      2134,
+      2148,
+      2174,
+      2080,
+      2146,
+      2122,
+      2105
+    ],
+    "sameProvider": true,
+    "sameDocument": true,
+    "sameGeneration": true,
+    "trafficCountLimit": "Send/receive wrappers observed the initial socket only, not every reconnected socket. Continuous provider close/sync and visibility events cover the full interval.",
+    "laterCapture": "idle-final.json",
+    "laterDurationMinutes": [
+      19.8027,
+      19.802683333333334
+    ]
+  },
+  "teamReplacement": {
+    "before": "team-retention-before.json",
+    "after": "team-retention-after.json",
+    "switchesPerBuild": 48,
+    "endingProjection": {
+      "nodes": 210,
+      "edges": 251
+    },
+    "otherProjection": {
+      "nodes": 268,
+      "edges": 435
+    },
+    "forcedGCPerCheckpoint": 2,
+    "idleAfterSwitchesMs": 60000,
+    "liveProvidersBefore": 49,
+    "liveProvidersAfter": 1,
+    "liveAwarenessBefore": 49,
+    "liveAwarenessAfter": 1
+  },
+  "knowledgebaseReplacement": {
+    "file": "cross-knowledgebase-after.json",
+    "switches": 12,
+    "liveTrackedDocuments": 1,
+    "liveProviders": 1,
+    "liveAwareness": 1
+  },
+  "ordinaryLoss": {
+    "file": "ordinary-loss-after.json",
+    "runs": 6,
+    "sameProvider": true,
+    "sameDocument": true,
+    "sameGeneration": true,
+    "acceptedCheckpointPreserved": true
+  },
+  "wikiReplacement": {
+    "file": "wiki-retention-after.json",
+    "reauthentications": 12,
+    "liveBindings": 1,
+    "liveProviders": 1,
+    "liveAwareness": 1,
+    "wikiTextUnchanged": true
+  },
+  "limits": [
+    "Finite lifetime counts do not prove zero heap growth, retained-byte attribution, an indefinite plateau, all possible bindings or absence of OOM.",
+    "This does not prove hosted/proxy close initiation, exact browser timer scheduling, or complete transition/INP responsiveness.",
+    "Before and after retention groups used the same headless profile and ending subset. Native idle tabs and library checks shared the local stack; whole-host CPU isolation is not claimed.",
+    "The pre-lifetime-fix executable already included ordinary native recovery and the Awareness patch; it is not a replay of the Phase 0 executable.",
+    "The retained historical wiki probe pinned DOM ElementHandles through DevTools; it is excluded from shipping retention results."
+  ],
+  "authenticationRecovery": {
+    "file": "production-authentication-recovery.json",
+    "dedicatedStackScenario": "authentication-recovery.stack.log.gz",
+    "automaticReentryDisabledAfterDenial": true,
+    "manualRecoveryAuthenticated": true
+  },
+  "artifactReplay": "Extract production-dist.tar.gz. For final code replace index.html with final-index.html and decompress index-oZsj2-8z.js.gz into assets/index-oZsj2-8z.js. Shared CSS/fonts/images are unchanged."
+}

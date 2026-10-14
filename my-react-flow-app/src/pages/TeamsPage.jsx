@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -23,6 +24,7 @@ import {
   revokeTeamInvitation,
   setTeamOwner,
 } from '../utils/apiClient';
+import { FieldError } from '../components/management/FieldError';
 
 /**
  * Teams / membership / invitations management screen (issue #43), reachable at
@@ -50,8 +52,12 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
 
   const [teams, setTeams] = useState([]);
   const [selectedTeamId, setSelectedTeamId] = useState(initialSelectedTeamId);
-  const [members, setMembers] = useState([]);
-  const [invitations, setInvitations] = useState([]);
+  // Members and invitations are stored with the team they were fetched for.
+  // Arrowing through the list switches teams faster than the detail loads, and
+  // a list shown under the wrong heading would aim Remove at the wrong team.
+  const [detail, setDetail] = useState({ teamId: null, members: [], invitations: [] });
+  const latestDetailRequest = useRef(null);
+  const teamButtons = useRef(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,6 +69,9 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [allUsers, setAllUsers] = useState([]);
   const [addUserId, setAddUserId] = useState('');
+  // Field-level reasons a submit did nothing, keyed by form. A form's button
+  // stays enabled and focusable; using it early explains itself here.
+  const [fieldErrors, setFieldErrors] = useState({});
   // The member awaiting removal confirmation, or null. Removing someone revokes
   // their access to this team's knowledgebases, so it is a decision the user
   // confirms rather than a click that acts.
@@ -72,6 +81,9 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
     () => teams.find((team) => team.team_id === selectedTeamId) || null,
     [teams, selectedTeamId],
   );
+  const detailIsCurrent = detail.teamId === selectedTeamId;
+  const members = useMemo(() => (detailIsCurrent ? detail.members : []), [detail, detailIsCurrent]);
+  const invitations = detailIsCurrent ? detail.invitations : [];
 
   const isOwnerOfSelected = useMemo(() => {
     if (isAdmin) {
@@ -114,9 +126,9 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
   }, []);
 
   const loadDetail = useCallback(async (teamId) => {
+    latestDetailRequest.current = teamId;
     if (!teamId) {
-      setMembers([]);
-      setInvitations([]);
+      setDetail({ teamId: null, members: [], invitations: [] });
       return;
     }
     try {
@@ -124,10 +136,17 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
         listTeamMembers(teamId),
         listTeamInvitations(teamId),
       ]);
-      setMembers(Array.isArray(memberData) ? memberData : []);
-      setInvitations(Array.isArray(inviteData) ? inviteData : []);
+      // The user has moved on to another team; this answer is for a team no
+      // longer on screen.
+      if (latestDetailRequest.current !== teamId) return;
+      setDetail({
+        teamId,
+        members: Array.isArray(memberData) ? memberData : [],
+        invitations: Array.isArray(inviteData) ? inviteData : [],
+      });
       setError('');
     } catch (err) {
+      if (latestDetailRequest.current !== teamId) return;
       setError(err.message || 'Failed to load the team.');
     }
   }, []);
@@ -157,7 +176,46 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
 
   useEffect(() => {
     loadDetail(selectedTeamId);
+    setFieldErrors({});
   }, [selectedTeamId, loadDetail]);
+
+  const selectTeam = useCallback((teamId) => {
+    setSelectedTeamId(teamId);
+    onSelectTeam?.(teamId);
+  }, [onSelectTeam]);
+
+  // One tab stop for the whole list, on the open team; arrows move and select,
+  // the same model as the drawer's own tab strip.
+  const handleTeamKeyDown = (event, teamId) => {
+    const currentIndex = teams.findIndex((team) => team.team_id === teamId);
+    let nextIndex;
+    if (event.key === 'ArrowDown') {
+      nextIndex = (currentIndex + 1) % teams.length;
+    } else if (event.key === 'ArrowUp') {
+      nextIndex = (currentIndex - 1 + teams.length) % teams.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = teams.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const nextTeam = teams[nextIndex];
+    if (nextTeam.team_id !== selectedTeamId) selectTeam(nextTeam.team_id);
+    teamButtons.current.get(nextTeam.team_id)?.focus();
+  };
+
+  const rovingTeamId = teams.some((team) => team.team_id === selectedTeamId)
+    ? selectedTeamId
+    : teams[0]?.team_id;
+
+  const setFieldError = useCallback((form, message) => {
+    setFieldErrors((current) => ({ ...current, [form]: message }));
+  }, []);
+  const clearFieldError = useCallback((form) => {
+    setFieldErrors((current) => (current[form] ? { ...current, [form]: '' } : current));
+  }, []);
 
   const runAction = useCallback(
     async (action, fallback) => {
@@ -177,6 +235,11 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
   );
 
   const handleCreate = useCallback(async () => {
+    if (busy) return false;
+    if (!createName.trim()) {
+      setFieldError('create', 'Enter a team name.');
+      return false;
+    }
     const ok = await runAction(async () => {
       const team = await createTeam(createName);
       setCreateOpen(false);
@@ -185,10 +248,14 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
       setSelectedTeamId(team.team_id);
     }, 'Could not create the team.');
     return ok;
-  }, [createName, runAction, loadTeams]);
+  }, [busy, createName, runAction, loadTeams, setFieldError]);
 
   const handleInvite = useCallback(async () => {
-    if (!selectedTeamId) {
+    if (!selectedTeamId || busy) {
+      return;
+    }
+    if (!inviteEmail.trim()) {
+      setFieldError('invite', 'Enter an email address to invite.');
       return;
     }
     await runAction(async () => {
@@ -196,7 +263,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
       setInviteEmail('');
       await loadDetail(selectedTeamId);
     }, 'Could not send the invitation.');
-  }, [selectedTeamId, inviteEmail, runAction, loadDetail]);
+  }, [busy, selectedTeamId, inviteEmail, runAction, loadDetail, setFieldError]);
 
   const handleMakeOwner = useCallback(
     async (userId) => {
@@ -223,7 +290,11 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
   );
 
   const handleAddMember = useCallback(async () => {
-    if (!addUserId) return;
+    if (busy) return;
+    if (!addUserId) {
+      setFieldError('addMember', 'Choose a user to add.');
+      return;
+    }
     const ok = await runAction(
       () => addTeamMember(selectedTeamId, addUserId),
       'Could not add the member.',
@@ -232,7 +303,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
       setAddUserId('');
       await loadDetail(selectedTeamId);
     }
-  }, [addUserId, selectedTeamId, runAction, loadDetail]);
+  }, [busy, addUserId, selectedTeamId, runAction, loadDetail, setFieldError]);
 
   const handleRemoveMember = useCallback(
     async () => {
@@ -262,14 +333,18 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
   );
 
   const handleRename = useCallback(async () => {
-    if (!selectedTeamId) {
+    if (!selectedTeamId || busy) {
+      return;
+    }
+    if (!renameValue.trim()) {
+      setFieldError('rename', 'Enter a team name.');
       return;
     }
     await runAction(async () => {
       await renameTeam(selectedTeamId, renameValue);
       await loadTeams();
     }, 'Could not rename the team.');
-  }, [selectedTeamId, renameValue, runAction, loadTeams]);
+  }, [busy, selectedTeamId, renameValue, runAction, loadTeams, setFieldError]);
 
   const handleDelete = useCallback(async () => {
     if (!selectedTeamId) {
@@ -308,15 +383,14 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
   return (
     <div className="bg-[#f3efe8] p-6" data-testid="teams-screen">
       <div className="mx-auto w-full max-w-5xl space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold text-stone-800">Teams</h1>
-            <p className="text-sm text-stone-500">
-              Create teams, invite collaborators, and manage membership.
-            </p>
-          </div>
+        <div className="flex items-center justify-between gap-4">
+          {/* The drawer already titles this panel "Teams"; a second heading
+              here would repeat it in the heading outline. */}
+          <p className="text-sm text-stone-600">
+            Create teams, invite collaborators, and manage membership.
+          </p>
           <div className="flex gap-2">
-            <Button data-testid="teams-create-button" onClick={() => setCreateOpen(true)}>
+            <Button data-testid="teams-create-button" onClick={() => { clearFieldError('create'); setCreateOpen(true); }}>
               New team
             </Button>
             {onClose ? (
@@ -343,38 +417,58 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
             className="overflow-hidden rounded-xl border border-[#ddd5c8] bg-[#f7f3ed]"
             data-testid="teams-list"
           >
-            <div className="border-b border-[#ddd5c8] px-4 py-3 text-xs font-medium uppercase tracking-wide text-stone-500">
+            <h3
+              id="teams-list-heading"
+              className="border-b border-[#ddd5c8] px-4 py-3 text-xs font-medium uppercase tracking-wide text-stone-600"
+            >
               Your teams
-            </div>
+            </h3>
             {loading ? (
-              <div className="px-4 py-3 text-sm text-stone-400">Loading…</div>
+              <div className="px-4 py-3 text-sm text-stone-600">Loading…</div>
             ) : teams.length === 0 ? (
-              <div className="px-4 py-3 text-sm text-stone-400" data-testid="teams-empty">
+              <div className="px-4 py-3 text-sm text-stone-600" data-testid="teams-empty">
                 No teams yet. Create one to get started.
               </div>
             ) : (
-              <ul>
-                {teams.map((team) => (
-                  <li key={team.team_id} data-testid={`teams-team-${team.name}`}>
-                    <button
-                      type="button"
-                      data-testid={`teams-select-${team.name}`}
-                      onClick={() => {
-                        setSelectedTeamId(team.team_id);
-                        onSelectTeam?.(team.team_id);
-                      }}
-                      className={`block w-full border-b border-[#e6dfd3] px-4 py-3 text-left text-sm last:border-0 hover:bg-[#efe9df] ${
-                        team.team_id === selectedTeamId
-                          ? 'bg-[#efe9df] font-medium text-stone-800'
-                          : 'text-stone-600'
-                      }`}
-                    >
-                      {team.name}
-                    </button>
-                  </li>
-                ))}
+              <ul aria-labelledby="teams-list-heading" aria-describedby="teams-list-hint">
+                {teams.map((team) => {
+                  const selected = team.team_id === selectedTeamId;
+                  return (
+                    <li key={team.team_id} data-testid={`teams-team-${team.name}`}>
+                      {/* Selection takes a deeper paper step than hover plus
+                          semibold ink, so it never reads as a lingering hover.
+                          The focus ring is inset because the list clips its
+                          rows to the card radius. */}
+                      <button
+                        type="button"
+                        ref={(element) => {
+                          if (element) {
+                            teamButtons.current.set(team.team_id, element);
+                          } else {
+                            teamButtons.current.delete(team.team_id);
+                          }
+                        }}
+                        data-testid={`teams-select-${team.name}`}
+                        aria-current={selected ? 'true' : undefined}
+                        tabIndex={team.team_id === rovingTeamId ? 0 : -1}
+                        onClick={() => selectTeam(team.team_id)}
+                        onKeyDown={(event) => handleTeamKeyDown(event, team.team_id)}
+                        className={`block w-full border-b border-[#e6dfd3] px-4 py-3 text-left text-sm outline-none last:border-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 ${
+                          selected
+                            ? 'bg-[#e6dfd3] font-semibold text-stone-800'
+                            : 'text-stone-700 hover:bg-[#efe9df]'
+                        }`}
+                      >
+                        {team.name}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
+            {teams.length > 1 ? (
+              <p id="teams-list-hint" className="sr-only">Use the arrow keys to switch teams.</p>
+            ) : null}
           </div>
 
           {/* Team detail */}
@@ -382,12 +476,12 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
             <div className="min-w-0 space-y-6" data-testid="team-detail">
               <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-5">
                 <div className="flex items-center justify-between gap-3">
-                  <h2
+                  <h3
                     className="text-lg font-semibold text-stone-800"
                     data-testid="team-detail-name"
                   >
                     {selectedTeam.name}
-                  </h2>
+                  </h3>
                   {isOwnerOfSelected ? (
                     <Button
                       size="sm"
@@ -401,10 +495,17 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                 </div>
 
                 {isOwnerOfSelected ? (
-                  <div className="mt-4 flex items-end gap-2">
+                  <form
+                    noValidate
+                    className="mt-4 flex items-start gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      handleRename();
+                    }}
+                  >
                     <div className="flex-1 space-y-1">
                       <label
-                        className="text-xs font-medium text-stone-500"
+                        className="text-xs font-medium text-stone-600"
                         htmlFor="team-rename-input"
                       >
                         Team name
@@ -413,41 +514,63 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                         id="team-rename-input"
                         data-testid="team-rename-input"
                         value={renameValue}
-                        onChange={(event) => setRenameValue(event.target.value)}
+                        aria-invalid={fieldErrors.rename ? 'true' : undefined}
+                        aria-describedby={fieldErrors.rename ? 'team-rename-error' : undefined}
+                        onChange={(event) => {
+                          setRenameValue(event.target.value);
+                          clearFieldError('rename');
+                        }}
                       />
+                      <FieldError id="team-rename-error" message={fieldErrors.rename} />
                     </div>
                     <Button
+                      type="submit"
                       variant="outline"
+                      className="mt-5"
                       data-testid="team-rename-submit"
-                      disabled={busy || !renameValue.trim()}
-                      onClick={handleRename}
+                      aria-disabled={busy || undefined}
                     >
                       Rename
                     </Button>
-                  </div>
+                  </form>
                 ) : null}
               </div>
 
               {/* Members */}
               <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-5">
-                <h3 className="mb-3 text-sm font-medium text-stone-700">Members</h3>
+                <h4 id="team-members-heading" className="mb-3 text-sm font-medium text-stone-700">Members</h4>
                 {isAdmin ? (
-                  <div className="mb-4 flex gap-2">
-                    <select
-                      aria-label="Add existing user"
-                      value={addUserId}
-                      onChange={(event) => setAddUserId(event.target.value)}
-                      className="h-10 min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-3 text-sm"
-                    >
-                      <option value="">Select an existing user…</option>
-                      {allUsers
-                        .filter((user) => !members.some((member) => member.user_id === user.user_id))
-                        .map((user) => <option key={user.user_id} value={user.user_id}>{user.name} ({user.email})</option>)}
-                    </select>
-                    <Button variant="outline" disabled={!addUserId || busy} onClick={handleAddMember}>Add</Button>
-                  </div>
+                  <form
+                    noValidate
+                    className="mb-4 flex items-start gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      handleAddMember();
+                    }}
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <select
+                        aria-label="Add existing user"
+                        value={addUserId}
+                        aria-invalid={fieldErrors.addMember ? 'true' : undefined}
+                        aria-describedby={fieldErrors.addMember ? 'team-add-member-error' : undefined}
+                        onChange={(event) => {
+                          setAddUserId(event.target.value);
+                          clearFieldError('addMember');
+                        }}
+                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive"
+                      >
+                        <option value="">Select an existing user…</option>
+                        {allUsers
+                          .filter((user) => !members.some((member) => member.user_id === user.user_id))
+                          .map((user) => <option key={user.user_id} value={user.user_id}>{user.name} ({user.email})</option>)}
+                      </select>
+                      <FieldError id="team-add-member-error" message={fieldErrors.addMember} />
+                    </div>
+                    <Button type="submit" variant="outline" aria-disabled={busy || undefined}>Add</Button>
+                  </form>
                 ) : null}
-                <ul className="space-y-2" data-testid="team-members-list">
+                <ul className="space-y-2" data-testid="team-members-list" aria-labelledby="team-members-heading">
                   {members.map((member) => (
                     <li
                       key={member.user_id}
@@ -462,7 +585,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                           {memberLabel(member)}
                         </span>
                         {member.name && member.email && member.user_id !== currentUserId ? (
-                          <span className="truncate text-xs text-stone-400">
+                          <span className="truncate text-xs text-stone-600">
                             {member.email}
                           </span>
                         ) : null}
@@ -485,6 +608,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                             size="sm"
                             variant="outline"
                             data-testid={`team-make-owner-${member.user_id}`}
+                            aria-label={`Make owner: ${memberLabel(member)}`}
                             onClick={() => handleMakeOwner(member.user_id)}
                             disabled={busy}
                           >
@@ -495,6 +619,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                           <Button
                             size="sm"
                             variant="outline"
+                            aria-label={`Make member: ${memberLabel(member)}`}
                             onClick={() => handleSetOwner(member.user_id, false)}
                             disabled={busy}
                           >
@@ -506,6 +631,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                             size="sm"
                             variant="destructive"
                             data-testid={`team-remove-member-${member.user_id}`}
+                            aria-label={`Remove: ${memberLabel(member)}`}
                             onClick={() => setRemovalTarget(member)}
                             disabled={busy}
                           >
@@ -520,11 +646,18 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
 
               {/* Invitations */}
               <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-5">
-                <h3 className="mb-3 text-sm font-medium text-stone-700">Invitations</h3>
-                <div className="mb-4 flex items-end gap-2">
+                <h4 id="team-invitations-heading" className="mb-3 text-sm font-medium text-stone-700">Invitations</h4>
+                <form
+                  noValidate
+                  className="mb-4 flex items-start gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    handleInvite();
+                  }}
+                >
                   <div className="flex-1 space-y-1">
                     <label
-                      className="text-xs font-medium text-stone-500"
+                      className="text-xs font-medium text-stone-600"
                       htmlFor="team-invite-email-input"
                     >
                       Invite by email
@@ -535,20 +668,27 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                       type="email"
                       placeholder="person@example.com"
                       value={inviteEmail}
-                      onChange={(event) => setInviteEmail(event.target.value)}
+                      aria-invalid={fieldErrors.invite ? 'true' : undefined}
+                      aria-describedby={fieldErrors.invite ? 'team-invite-error' : undefined}
+                      onChange={(event) => {
+                        setInviteEmail(event.target.value);
+                        clearFieldError('invite');
+                      }}
                     />
+                    <FieldError id="team-invite-error" message={fieldErrors.invite} />
                   </div>
                   <Button
+                    type="submit"
+                    className="mt-5"
                     data-testid="team-invite-submit"
-                    disabled={busy || !inviteEmail.trim()}
-                    onClick={handleInvite}
+                    aria-disabled={busy || undefined}
                   >
                     Invite
                   </Button>
-                </div>
-                <ul className="space-y-2" data-testid="team-invitations-list">
+                </form>
+                <ul className="space-y-2" data-testid="team-invitations-list" aria-labelledby="team-invitations-heading">
                   {pendingInvitations.length === 0 ? (
-                    <li className="text-sm text-stone-400" data-testid="team-invitations-empty">
+                    <li className="text-sm text-stone-600" data-testid="team-invitations-empty">
                       No pending invitations.
                     </li>
                   ) : (
@@ -568,6 +708,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                               size="sm"
                               variant="outline"
                               data-testid={`team-revoke-invitation-${invite.email}`}
+                              aria-label={`Revoke: ${invite.email}`}
                               onClick={() => handleRevoke(invite.invitation_id)}
                               disabled={busy}
                             >
@@ -583,7 +724,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
             </div>
           ) : (
             <div
-              className="flex items-center justify-center rounded-xl border border-dashed border-[#ddd5c8] bg-[#f7f3ed] p-10 text-sm text-stone-400"
+              className="flex items-center justify-center rounded-xl border border-dashed border-[#ddd5c8] bg-[#f7f3ed] p-10 text-sm text-stone-600"
               data-testid="team-detail-empty"
             >
               Select a team to manage it.
@@ -594,49 +735,58 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
 
       {/* Create-team dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent data-testid="teams-create-dialog">
+        <DialogContent className="kb-paper" data-testid="teams-create-dialog" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>Create a team</DialogTitle>
           </DialogHeader>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-stone-600" htmlFor="teams-create-name-input">
-              Team name
-            </label>
-            <Input
-              id="teams-create-name-input"
-              data-testid="teams-create-name-input"
-              value={createName}
-              onChange={(event) => setCreateName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && createName.trim()) {
-                  handleCreate();
-                }
-              }}
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              data-testid="teams-create-submit"
-              disabled={busy || !createName.trim()}
-              onClick={handleCreate}
-            >
-              {busy ? 'Creating…' : 'Create team'}
-            </Button>
-          </DialogFooter>
+          <form
+            noValidate
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleCreate();
+            }}
+          >
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-stone-600" htmlFor="teams-create-name-input">
+                Team name
+              </label>
+              <Input
+                id="teams-create-name-input"
+                data-testid="teams-create-name-input"
+                value={createName}
+                aria-invalid={fieldErrors.create ? 'true' : undefined}
+                aria-describedby={fieldErrors.create ? 'teams-create-error' : undefined}
+                onChange={(event) => {
+                  setCreateName(event.target.value);
+                  clearFieldError('create');
+                }}
+              />
+              <FieldError id="teams-create-error" message={fieldErrors.create} />
+            </div>
+            <DialogFooter>
+              <Button
+                type="submit"
+                data-testid="teams-create-submit"
+                aria-disabled={busy || undefined}
+              >
+                {busy ? 'Creating…' : 'Create team'}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
       {/* Delete-team confirmation */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent data-testid="team-delete-dialog">
+        <DialogContent className="kb-paper" data-testid="team-delete-dialog">
           <DialogHeader>
             <DialogTitle>Delete team</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-stone-600">
+          <DialogDescription className="text-sm text-stone-600">
             Delete <span className="font-medium text-stone-800">{selectedTeam?.name}</span>? This
             removes the team and all of its memberships and invitations. This cannot be undone.
-          </p>
+          </DialogDescription>
           <DialogFooter>
             <Button
               type="button"
@@ -666,18 +816,18 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
         open={removalTarget !== null}
         onOpenChange={(open) => !open && setRemovalTarget(null)}
       >
-        <DialogContent data-testid="team-remove-member-dialog">
+        <DialogContent className="kb-paper" data-testid="team-remove-member-dialog">
           <DialogHeader>
             <DialogTitle>Remove member</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-stone-600">
+          <DialogDescription className="text-sm text-stone-600">
             Remove{' '}
             <span className="font-medium text-stone-800">
               {removalTarget ? memberLabel(removalTarget) : ''}
             </span>{' '}
             from <span className="font-medium text-stone-800">{selectedTeam?.name}</span>? They lose
             access to this team&apos;s knowledgebases. You can add them again later.
-          </p>
+          </DialogDescription>
           <DialogFooter>
             <Button
               type="button"

@@ -1,0 +1,65 @@
+[
+  {
+    "ts": 1791470329570,
+    "method": "POST",
+    "url": "http://localhost:8000/auth/kb-login",
+    "status": 200,
+    "durationMs": 167
+  },
+  {
+    "ts": 1791470329751,
+    "method": "OPTIONS",
+    "url": "http://localhost:1235/startup-status/kb-demand-research",
+    "status": 204,
+    "durationMs": 5
+  },
+  {
+    "ts": 1791470329751,
+    "method": "OPTIONS",
+    "url": "http://localhost:8000/schema/knowledgebases/demand-research/concept-types?team_id=01a11bed-e35f-7b58-a1db-be08ba33cfa7",
+    "status": 200,
+    "durationMs": 2
+  },
+  {
+    "ts": 1791470329789,
+    "method": "GET",
+    "url": "http://localhost:1235/startup-status/kb-demand-research",
+    "status": 200,
+    "durationMs": 13496
+  },
+  {
+    "ts": 1791470329789,
+    "method": "GET",
+    "url": "http://localhost:8000/schema/knowledgebases/demand-research/concept-types?team_id=01a11bed-e35f-7b58-a1db-be08ba33cfa7",
+    "status": 200,
+    "durationMs": 13496
+  },
+  {
+    "ts": 1791470347382,
+    "method": "OPTIONS",
+    "url": "http://localhost:1235/startup-status/kb-demand-research",
+    "status": 204,
+    "durationMs": 5
+  },
+  {
+    "ts": 1791470347386,
+    "method": "GET",
+    "url": "http://localhost:1235/startup-status/kb-demand-research",
+    "status": 200,
+    "durationMs": 309
+  },
+  {
+    "ts": 1791470348019,
+    "method": "POST",
+    "url": "http://localhost:1235/confirm-persistence/kb-demand-research",
+    "status": 200,
+    "durationMs": 1432
+  },
+  {
+    "ts": 1791470348019,
+    "method": "OPTIONS",
+    "url": "http://localhost:1235/confirm-persistence/kb-demand-research",
+    "status": 204,
+    "durationMs": 1
+  }
+]

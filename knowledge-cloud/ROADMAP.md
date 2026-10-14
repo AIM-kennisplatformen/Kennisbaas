@@ -192,7 +192,7 @@ Klaar als: een selectie in Excel of in een verslag te plakken is.
 Doel: zien wat er sinds de import met de hand is toegevoegd, en hoe de kennisbasis in de tijd is gegroeid. Nuttig voor de redactie (wie vult aan, waar gebeurt niets) en voor een terugkerende lezer (wat is nieuw sinds mijn vorige bezoek).
 
 Wat er al is en wat niet:
-- De backend zet op elk concept en elke relatie een `created_at` en een `updated_at` (`backend/app/models/graph_base.py`), en de ids zijn UUIDv7, waar de aanmaaktijd in de eerste 48 bits zit. De volgorde van ontstaan is dus ook zonder extra veld af te leiden.
+- De backend zet op elk concept en elke relatie een `created_at` en een `updated_at` (`backend/app/typebridge/schema/graph/common/concept.yaml`), en de ids zijn UUIDv7, waar de aanmaaktijd in de eerste 48 bits zit. De volgorde van ontstaan is dus ook zonder extra veld af te leiden.
 - **Herkomst ontbreekt**: nergens staat *hoe* iets erin is gekomen, met de hand, via een import of straks via een suggestie. Dat vraagt een extra veld, bijvoorbeeld `origin` met de waarden `import`, `manual` en `suggested`. Dat is een wijziging in Roberts schema, dus eerst overleggen.
 - De ingebakken seed van 7 september heeft geen van beide: alleen id, type, titel, beschrijving, domein, positie en wikitekst. Deze stap kan dus pas echt na stap 5.
 

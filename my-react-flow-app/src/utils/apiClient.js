@@ -38,7 +38,7 @@ export async function authedFetch(path, options = {}) {
     body,
   });
 
-  if (response.status === 401) {
+  if (response.status === 401 && token && getStoredUserToken() === token) {
     clearStoredUserToken();
     notifyUserSessionExpired();
   }

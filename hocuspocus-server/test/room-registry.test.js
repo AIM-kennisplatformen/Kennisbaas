@@ -76,13 +76,12 @@ function createRegistry({
   clock = createClock(),
   hocuspocus = createHocuspocusFake(),
   maxWarmDocuments = 2,
-  persistDocumentSnapshot = async () => ({}),
+  acceptDocumentChanges = async () => ({}),
 } = {}) {
   let generation = 0;
   const registry = createRoomRegistry({
     hocuspocus,
-    persistDocumentSnapshot,
-    waitForStoreQuiescence: async () => {},
+    acceptDocumentChanges,
     idleTtlMs: 10,
     maxWarmDocuments,
     pendingAuthenticationTtlMs: 20,
@@ -158,20 +157,20 @@ test('capacity rejects a new warm room when pending authentications protect ever
   await registry.shutdown();
 });
 
-test('final persistence failure still releases the lease and unloads the warm room', async () => {
+test('failed final acceptance retains the warm room and lease for a later retry', async () => {
+  let fails = true;
   const { registry, hocuspocus } = createRegistry({
-    persistDocumentSnapshot: async () => {
-      const error = new Error('secret backend detail');
-      error.code = 'PERSISTENCE_FAILED';
-      throw error;
+    acceptDocumentChanges: async () => {
+      if (fails) throw Object.assign(new Error('secret journal detail'), { code: 'PERSISTENCE_FAILED' });
     },
   });
   const room = await registry.openForStartup('kb-music', {});
-
-  assert.equal(await registry.evict(room.documentName, { reason: 'capacity' }), true);
-  assert.equal(room.document.directConnectionsCount, 0);
-  assert.equal(hocuspocus.documents.has(room.documentName), false);
+  assert.equal(await registry.evict(room.documentName, { reason: 'capacity' }), false);
+  assert.equal(room.document.directConnectionsCount, 1);
+  assert.equal(hocuspocus.documents.get(room.documentName), room.document);
   assert.deepEqual(room.lastPersistenceFailure, { at: 0, code: 'PERSISTENCE_FAILED' });
+  fails = false;
+  assert.equal(await registry.evict(room.documentName), true);
   await registry.shutdown();
 });
 
@@ -181,7 +180,7 @@ test('shutdown unloads rooms after the persistence bound expires', async () => {
   const { registry } = createRegistry({
     clock,
     hocuspocus,
-    persistDocumentSnapshot: async () => new Promise(() => {}),
+    acceptDocumentChanges: async () => new Promise(() => {}),
   });
   await registry.openForStartup('kb-music', {});
 

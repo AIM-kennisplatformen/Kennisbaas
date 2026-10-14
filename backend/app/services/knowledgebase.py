@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from contextlib import nullcontext
 from threading import Lock
 from typing import TYPE_CHECKING
 
@@ -29,6 +30,8 @@ from app.services.registry_queries import (
 )
 from app.services.schema_provisioning import apply_schema
 from app.services.typedb import typedb_service
+from app.services.graph_service import graph_stream_lock
+from app.services.stream_maintenance import stream_maintenance
 from app.typebridge.generated import registry_models as R
 from app.utils.auth import normalize_team_slug
 from app.utils.identifiers import (
@@ -182,13 +185,48 @@ class KnowledgebaseService:
 
     # ── Provisioning ─────────────────────────────────────────────
 
-    def _provision_graph_db(self, slug: str, schema_name: str) -> None:
-        """Create the KB's backing graph database and migrate it to its schema."""
+    def _provision_graph_db(self, record: KnowledgebaseRecord) -> None:
+        """Migrate the KB's backing graph database and open its stream.
 
-        apply_schema(
-            require_graph_schema(schema_name).schema_name,
-            typedb_service.config.database_name(slug),
-        )
+        Lock order: maintenance ownership (existing database only), registry
+        mutex, graph-stream mutex. A database this call created is dropped
+        again when provisioning fails; an existing one is never dropped.
+        """
+
+        from app.services.graph_service import GraphService
+
+        slug, schema_name = record.slug, record.schema_name
+        db_name = typedb_service.config.database_name(slug)
+        existed = typedb_service.database_exists(db_name)
+        ownership = stream_maintenance(slug, record.kb_id) if existed else nullcontext()
+        with ownership, self._lock, graph_stream_lock(record.kb_id):
+            with self._open() as registry_db:
+                current_kb = self._get_kb_by_slug(registry_db, slug)
+                current = self._record(current_kb) if current_kb is not None else None
+            if current is None or current.kb_id != record.kb_id:
+                raise KnowledgebaseNotFoundError(f"Knowledgebase '{record.kb_id}' was not found.")
+            if current.schema_name != schema_name:
+                raise KnowledgebaseError("Knowledgebase schema changed before provisioning.")
+            if not existed and typedb_service.database_exists(db_name):
+                raise KnowledgebaseError("Backing database changed before provisioning; retry with maintenance ownership.")
+            try:
+                apply_schema(require_graph_schema(schema_name).schema_name, db_name)
+                with typedb_service.open_database(db_name) as db:
+                    graph = GraphService(db, schema_name, kb_id=record.kb_id)
+                    graph.ensure_stream()
+                    if existed:
+                        graph.advance_epoch()
+            except Exception:
+                if not existed:
+                    try:
+                        typedb_service.drop_database(db_name)
+                    except Exception as drop_exc:
+                        logger.warning(
+                            "Could not drop partially provisioned database for %r: %s",
+                            slug,
+                            drop_exc,
+                        )
+                raise
 
     # ── CRUD ─────────────────────────────────────────────────────
 
@@ -223,33 +261,22 @@ class KnowledgebaseService:
                 R.Knowledgebase.manager(db).put(kb)
                 record = self._record(kb)
 
-            # Provision the backing graph DB outside the registry connection but
-            # inside the write lock so concurrent creates don't race the slug. If
-            # provisioning fails, roll back the registry row and drop whatever
-            # part of the database was created, so we never leave a
-            # knowledgebase without a backing database. The slug was checked
-            # unused in TypeDB above, so the dropped database is ours.
-            try:
-                self._provision_graph_db(record.slug, record.schema_name)
-            except Exception as exc:
+        # The committed registry row reserves the slug. Do not hold its lock
+        # while acquiring remote ownership or waiting for graph projection. If
+        # provisioning fails, roll back the registry row so we never leave a
+        # knowledgebase without a backing database.
+        try:
+            self._provision_graph_db(record)
+        except Exception as exc:
+            with self._lock:
                 with self._open() as db:
                     orphan = self._get_kb(db, record.kb_id)
                     if orphan is not None:
                         R.Knowledgebase.manager(db).delete(orphan)
-                try:
-                    typedb_service.drop_database(
-                        typedb_service.config.database_name(record.slug)
-                    )
-                except Exception as drop_exc:
-                    logger.warning(
-                        "Could not drop partially provisioned database for %r: %s",
-                        record.slug,
-                        drop_exc,
-                    )
-                raise KnowledgebaseError(
-                    f"Could not provision the backing database for "
-                    f"'{record.slug}': {exc}"
-                ) from exc
+            raise KnowledgebaseError(
+                f"Could not provision the backing database for "
+                f"'{record.slug}': {exc}"
+            ) from exc
         try:
             from app.services.graph_subset import graph_subset_service
 
@@ -329,20 +356,11 @@ class KnowledgebaseService:
         """Delete a knowledgebase, drop its graph DB, evict its room (AC-1/AC-7)."""
 
         self.ensure_registry()
-        with self._lock:
-            with self._open() as db:
-                kb = self._get_kb(db, kb_id)
-                if kb is None:
-                    raise KnowledgebaseNotFoundError(
-                        f"Knowledgebase '{kb_id}' was not found."
-                    )
-                slug = kb.slug.value
-
-            # Evict the live Y.js room while both its registry record and graph
-            # database still exist. Destroying a loaded document can trigger a
-            # final persistence flush; dropping the database first races that
-            # flush and leaves TypeDB transactions blocked during E2E cleanup.
-            self._unload_room(slug)
+        record = self.get_kb(kb_id)
+        if record is None:
+            raise KnowledgebaseNotFoundError(f"Knowledgebase '{kb_id}' was not found.")
+        slug = record.slug
+        with stream_maintenance(slug, kb_id), self._lock, graph_stream_lock(kb_id):
 
             with self._open() as db:
                 kb = self._get_kb(db, kb_id)
@@ -398,10 +416,7 @@ class KnowledgebaseService:
                         "Authorization": f"Bearer {settings.hocuspocus_service_token}"
                     },
                 )
-                # Longer than Hocuspocus' own bound (a 5 s drain for closing
-                # tabs plus the final snapshot), so delete_kb really waits for
-                # the eviction before it drops the database.
-                with urllib.request.urlopen(request, timeout=45) as resp:  # noqa: S310
+                with urllib.request.urlopen(request, timeout=3) as resp:  # noqa: S310
                     resp.read()
             except (urllib.error.URLError, OSError, ValueError) as exc:
                 # Hocuspocus may be down or the room never loaded — that's fine,
@@ -689,50 +704,49 @@ class KnowledgebaseService:
         self.ensure_registry()
         created = {"knowledgebases": 0, "teams": 0, "assignments": 0}
 
-        with self._lock:
-            for raw_slug, raw_schema in legacy_teams:
-                slug = normalize_team_slug(raw_slug)
-                if not slug:
-                    continue
-                try:
-                    definition = require_graph_schema(raw_schema)
-                except ValueError:
-                    # Skip containers whose schema is unknown to this build.
-                    continue
-                schema_name = definition.schema_name
+        for raw_slug, raw_schema in legacy_teams:
+            slug = normalize_team_slug(raw_slug)
+            if not slug:
+                continue
+            try:
+                definition = require_graph_schema(raw_schema)
+            except ValueError:
+                # Skip containers whose schema is unknown to this build.
+                continue
+            schema_name = definition.schema_name
 
-                with self._open() as db:
-                    kb = self._get_kb_by_slug(db, slug)
-                    if kb is None:
-                        kb = R.Knowledgebase(
-                            kb_id=R.KbId(new_knowledgebase_id()),
-                            name=R.Name(slug),
-                            slug=R.Slug(slug),
-                            schema_name=R.SchemaName(schema_name),
-                            is_published=R.IsPublished(False),
-                        )
-                        R.Knowledgebase.manager(db).put(kb)
-                        created["knowledgebases"] += 1
+            with self._lock, self._open() as db:
+                kb = self._get_kb_by_slug(db, slug)
+                if kb is None:
+                    kb = R.Knowledgebase(
+                        kb_id=R.KbId(new_knowledgebase_id()),
+                        name=R.Name(slug),
+                        slug=R.Slug(slug),
+                        schema_name=R.SchemaName(schema_name),
+                        is_published=R.IsPublished(False),
+                    )
+                    R.Knowledgebase.manager(db).put(kb)
+                    created["knowledgebases"] += 1
 
-                    # A global team named after the slug (idempotent by name).
-                    team = R.Team.manager(db).filter(name=slug).first()
-                    if team is None:
-                        team = R.Team(team_id=R.TeamId(new_team_id()), name=R.Name(slug))
-                        R.Team.manager(db).put(team)
-                        created["teams"] += 1
+                # A global team named after the slug (idempotent by name).
+                team = R.Team.manager(db).filter(name=slug).first()
+                if team is None:
+                    team = R.Team(team_id=R.TeamId(new_team_id()), name=R.Name(slug))
+                    R.Team.manager(db).put(team)
+                    created["teams"] += 1
 
-                    if self._assignment(db, kb, team) is None:
-                        assignment = R.TeamKnowledgebaseAssignment(
-                            team=team,
-                            knowledgebase=kb,
-                            assignment_id=R.AssignmentId(new_assignment_id()),
-                        )
-                        R.TeamKnowledgebaseAssignment.manager(db).put(assignment)
-                        created["assignments"] += 1
+                if self._assignment(db, kb, team) is None:
+                    assignment = R.TeamKnowledgebaseAssignment(
+                        team=team,
+                        knowledgebase=kb,
+                        assignment_id=R.AssignmentId(new_assignment_id()),
+                    )
+                    R.TeamKnowledgebaseAssignment.manager(db).put(assignment)
+                    created["assignments"] += 1
+                record = self._record(kb)
 
-                # Ensure the backing graph DB + schema exist (idempotent). The DB
-                # name matches the legacy team's, so existing data is preserved.
-                self._provision_graph_db(slug, schema_name)
+            # No registry transaction or lock is held while HP drains projection.
+            self._provision_graph_db(record)
 
         return created
 

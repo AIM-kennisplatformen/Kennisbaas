@@ -4,7 +4,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 
 import { GraphWorkspace } from './renderers/render-graph-workspace';
-import { mswWorker } from './setup';
+import { mswWorker } from './msw-worker';
 
 
 test('real graph workspace renders nodes and changes UUID-bound navigation', async () => {
@@ -14,6 +14,8 @@ test('real graph workspace renders nodes and changes UUID-bound navigation', asy
       concept_types: [],
       arrow_types: [],
       base_attributes: [],
+      graph_subset_field: null,
+      graph_subset: null,
     })),
   );
   const onNavigate = vi.fn();
@@ -25,8 +27,8 @@ test('real graph workspace renders nodes and changes UUID-bound navigation', asy
   await expect.element(neonNode.getByTestId('node-title')).toHaveTextContent('The Neon Collective');
   await neonNode.click();
 
-  expect(onNavigate).toHaveBeenCalledWith('entity-b');
-  await expect.element(screen.getByTestId('component-detail-panel')).toBeVisible();
+  await expect.poll(() => onNavigate.mock.calls).toContainEqual(['entity-b']);
+  await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-b');
 });
 
 

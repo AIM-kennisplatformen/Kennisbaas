@@ -1,0 +1,334 @@
+[
+  {
+    "url": "http://localhost:5173/kb/demand-research",
+    "visible": "visible",
+    "state": {
+      "startupState": "missing-doc-and-seeded",
+      "loadState": "missing",
+      "errorKind": null,
+      "roomGeneration": "L0OB5_IqBe9FWZtnIXgxnYfOEATpR3En",
+      "acceptedSequence": 1,
+      "appliedSequence": 1,
+      "persistence": "accepted"
+    },
+    "nodes": 475,
+    "elapsed": 1188162,
+    "events": [
+      {
+        "kind": "visibility",
+        "time": 1791725089068,
+        "visibility": "visible"
+      }
+    ]
+  },
+  {
+    "url": "http://localhost:5173/kb/demand-research",
+    "visible": "hidden",
+    "state": {
+      "startupState": "missing-doc-and-seeded",
+      "loadState": "missing",
+      "errorKind": null,
+      "roomGeneration": "L0OB5_IqBe9FWZtnIXgxnYfOEATpR3En",
+      "acceptedSequence": 1,
+      "appliedSequence": 1,
+      "persistence": "accepted"
+    },
+    "nodes": 475,
+    "elapsed": 1188161,
+    "events": [
+      {
+        "kind": "visibility",
+        "time": 1791725089071,
+        "visibility": "hidden"
+      },
+      {
+        "kind": "close",
+        "time": 1791725177231,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725177278,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725179235
+      },
+      {
+        "kind": "close",
+        "time": 1791725239107,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725239164,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725241530
+      },
+      {
+        "kind": "close",
+        "time": 1791725301103,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725301156,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725303290
+      },
+      {
+        "kind": "close",
+        "time": 1791725363118,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725363165,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725365313
+      },
+      {
+        "kind": "close",
+        "time": 1791725425116,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725425159,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725427333
+      },
+      {
+        "kind": "close",
+        "time": 1791725487129,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725487175,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725489255
+      },
+      {
+        "kind": "close",
+        "time": 1791725549113,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725549153,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725551299
+      },
+      {
+        "kind": "close",
+        "time": 1791725611115,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725611161,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725613283
+      },
+      {
+        "kind": "close",
+        "time": 1791725673115,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725673160,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725675265
+      },
+      {
+        "kind": "close",
+        "time": 1791725735116,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725735161,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725737316
+      },
+      {
+        "kind": "close",
+        "time": 1791725827121,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725827171,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725829643
+      },
+      {
+        "kind": "close",
+        "time": 1791725889115,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725889173,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725891312
+      },
+      {
+        "kind": "close",
+        "time": 1791725951121,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791725951167,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791725953272
+      },
+      {
+        "kind": "close",
+        "time": 1791726013116,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791726013171,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791726015316
+      },
+      {
+        "kind": "close",
+        "time": 1791726075134,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791726075180,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791726077258
+      },
+      {
+        "kind": "close",
+        "time": 1791726137108,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791726137157,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791726139284
+      },
+      {
+        "kind": "close",
+        "time": 1791726199124,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791726199168,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791726201279
+      },
+      {
+        "kind": "close",
+        "time": 1791726261115,
+        "code": 1000,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "close",
+        "time": 1791726261160,
+        "code": 4408,
+        "reason": "Connection Timeout"
+      },
+      {
+        "kind": "synced",
+        "time": 1791726263276
+      }
+    ]
+  }
+]

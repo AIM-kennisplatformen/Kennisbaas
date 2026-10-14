@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import ExitStack
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
@@ -13,6 +14,8 @@ from app.services.email import EmailDeliveryError, email_service
 from app.services.knowledgebase import knowledgebase_service
 from app.services.team_membership import team_membership_service
 from app.services.typedb import typedb_service
+from app.services.stream_maintenance import StreamMaintenanceError, stream_maintenance
+from app.services.graph_service import graph_stream_lock
 from app.services.user_registry import (
     CredentialTokenError,
     UserNotFoundError,
@@ -585,40 +588,25 @@ async def test_reset(_admin: UserRecord = Depends(require_admin)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
     def _reset() -> dict[str, bool]:
-        # Stop loaded collaboration documents from persisting against databases
-        # while the E2E workspace is being reset.
-        import urllib.error
-        import urllib.request
-
-        unload_url = f"{settings.hocuspocus_control_url.rstrip('/')}/test-unload-all"
         try:
-            request = urllib.request.Request(
-                unload_url,
-                method="POST",
-                data=b"",
-                headers={
-                    "Authorization": f"Bearer {settings.hocuspocus_service_token}"
-                },
-            )
-            with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
-                response.read()
-        except (urllib.error.URLError, OSError, ValueError) as exc:
-            logger.warning("Registry reset aborted because collaboration unload failed: %s", type(exc).__name__)
+            with ExitStack() as ownership:
+                for kb in knowledgebase_service.list_kbs():
+                    ownership.enter_context(stream_maintenance(kb.slug, kb.kb_id))
+                for kb in knowledgebase_service.list_kbs():
+                    ownership.enter_context(graph_stream_lock(kb.kb_id))
+                with example_data_reset_guard():
+                    team_membership_service.mark_registry_stale()
+                    knowledgebase_service.mark_registry_stale()
+                    user_registry_service.reset_to_bootstrap_admin()
+                    typedb_service.drop_databases_with_prefix_except(
+                        settings.typedb_database_prefix,
+                        {settings.registry_database_name},
+                    )
+        except StreamMaintenanceError as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=(
-                    "Collaboration rooms could not be unloaded; registry reset "
-                    "was not started."
-                ),
+                detail="Collaboration stream ownership failed; registry reset was not completed.",
             ) from exc
-        with example_data_reset_guard():
-            team_membership_service.mark_registry_stale()
-            knowledgebase_service.mark_registry_stale()
-            user_registry_service.reset_to_bootstrap_admin()
-            typedb_service.drop_databases_with_prefix_except(
-                settings.typedb_database_prefix,
-                {settings.registry_database_name},
-            )
         return {"reset": True}
 
     return await run_in_threadpool(_reset)

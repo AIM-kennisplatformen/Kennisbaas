@@ -1,0 +1,29 @@
+{
+  "probe": {
+    "events": [],
+    "longTasks": [],
+    "frames": [
+      {
+        "t": 421882.4,
+        "gap": 66.70000000001164
+      },
+      {
+        "t": 422157.4,
+        "gap": 66.60000000003492
+      },
+      {
+        "t": 422240.8,
+        "gap": 66.59999999997672
+      },
+      {
+        "t": 422424.2,
+        "gap": 58.5
+      }
+    ]
+  },
+  "trace": "prod-wiki-autocomplete-trace.json.gz",
+  "result": {
+    "items": 320,
+    "menuVisible": true
+  }
+}

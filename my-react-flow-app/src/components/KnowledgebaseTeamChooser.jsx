@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAtomValue } from 'jotai';
+import { useAtomValue, useStore } from 'jotai';
 
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -30,6 +30,7 @@ import { getLastKnowledgebaseSlug } from '../utils/authSession';
  * kb-create-schema-select, kb-create-submit, kb-create-cancel.
  */
 export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnter = true }) {
+  const store = useStore();
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -98,6 +99,7 @@ export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnt
       setError('');
       try {
         await enterKnowledgebase({
+          store,
           kbSlug: kb.slug,
           kbName: kb.name,
           teamId: adminContext ? undefined : teamId,
@@ -110,7 +112,7 @@ export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnt
         setEntering(false);
       }
     },
-    [onEntered],
+    [onEntered, store],
   );
 
   // Auto-enter when there is exactly one (team, KB) pair: no selection to make.

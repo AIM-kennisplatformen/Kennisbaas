@@ -1,0 +1,10 @@
+{
+  "switch_click_utc": "2026-10-08T14:38:49.570Z",
+  "kb_login_200_utc": "2026-10-08T14:38:49.736332Z",
+  "schema_fetch_start_utc": "2026-10-08T14:38:49.789Z",
+  "schema_200_access_log_utc": "2026-10-08T14:38:50.127526Z",
+  "schema_request_client_recorded_duration_ms": 13496,
+  "schema_start_to_server_access_log_ms": 338.526,
+  "browser_blocked_task_ms": 13346,
+  "inference": "Client-observed request interval cannot be attributed entirely to backend processing. Server completed schema ~339ms after recorded request start while browser main-thread work delayed usable application."
+}

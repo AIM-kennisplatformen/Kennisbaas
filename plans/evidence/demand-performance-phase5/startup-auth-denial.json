@@ -1,0 +1,15 @@
+{
+  "startup": {
+    "startupState": "error",
+    "loadState": null,
+    "errorKind": "authentication-failed",
+    "roomGeneration": null,
+    "acceptedSequence": null,
+    "appliedSequence": null,
+    "persistence": "unconfirmed"
+  },
+  "renderedNodes": 0,
+  "editableElements": 0,
+  "text": "Teams\nSign out\nChoose a knowledgebase\n\nLoading…\n\nPlease wait a moment\n\nWe’re opening your knowledgebase and team view. Please wait a bit before continuing.",
+  "script": "http://localhost:5173/assets/index-BsyU7PPV.js"
+}

@@ -148,7 +148,7 @@ function withHeadlessCollaborationEditor(doc, rootName, callback, { readOnly = f
  * @param {string} rootName   Root key (e.g. "wiki-root-{uuid}")
  */
 export function markdownToYDoc(markdown, ydoc, rootName) {
-  if (!markdown || typeof markdown !== 'string') {
+  if (typeof markdown !== 'string') {
     return;
   }
 

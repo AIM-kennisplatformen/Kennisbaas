@@ -11,6 +11,12 @@ define
 entity dish;
 
 define
+entity graph_applied_batch;
+
+define
+entity graph_stream;
+
+define
 entity restaurant;
 
 define
@@ -27,6 +33,12 @@ relation generic_arrow;
 
 define
 attribute active_years;
+
+define
+attribute applied_batch_id;
+
+define
+attribute applied_sequence;
 
 define
 attribute arrow_uuid;
@@ -57,6 +69,9 @@ attribute course;
 
 define
 attribute created_at;
+
+define
+attribute data_epoch;
 
 define
 attribute description;
@@ -146,6 +161,9 @@ define
 attribute status;
 
 define
+attribute stream_kb_id;
+
+define
 attribute typical_duration;
 
 define
@@ -179,6 +197,12 @@ define
 active_years value string;
 
 define
+applied_batch_id value string;
+
+define
+applied_sequence value integer;
+
+define
 arrow_uuid value string;
 
 define
@@ -207,6 +231,9 @@ course value string;
 
 define
 created_at value datetime;
+
+define
+data_epoch value string;
 
 define
 description value string;
@@ -294,6 +321,9 @@ specialty value string;
 
 define
 status value string;
+
+define
+stream_kb_id value string;
 
 define
 typical_duration value string;
@@ -390,6 +420,27 @@ dish owns preparation_time;
 
 define
 dish owns serving_temperature;
+
+define
+graph_applied_batch owns applied_batch_id;
+
+define
+graph_applied_batch owns applied_sequence;
+
+define
+graph_applied_batch owns data_epoch;
+
+define
+graph_stream owns applied_batch_id;
+
+define
+graph_stream owns applied_sequence;
+
+define
+graph_stream owns data_epoch;
+
+define
+graph_stream owns stream_kb_id;
 
 define
 restaurant owns image_url;
@@ -555,6 +606,27 @@ dish owns preparation_time @card(0..1);
 
 define
 dish owns serving_temperature @card(0..1);
+
+define
+graph_applied_batch owns applied_batch_id @key;
+
+define
+graph_applied_batch owns applied_sequence @card(1..1);
+
+define
+graph_applied_batch owns data_epoch @card(1..1);
+
+define
+graph_stream owns applied_batch_id @card(0..1);
+
+define
+graph_stream owns applied_sequence @card(1..1);
+
+define
+graph_stream owns data_epoch @card(1..1);
+
+define
+graph_stream owns stream_kb_id @key;
 
 define
 restaurant owns image_url @card(0..1);

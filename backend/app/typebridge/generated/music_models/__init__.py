@@ -49,10 +49,16 @@ def open_migration_catalog() -> MigrationCatalog:
     return _open_migration_catalog(_SCHEMA_AUTHORITY_BYTES, history)
 from ._models import Concept as Concept
 from ._models import ConceptRef as ConceptRef
+from ._models import GraphAppliedBatch as GraphAppliedBatch
+from ._models import GraphAppliedBatchRef as GraphAppliedBatchRef
+from ._models import GraphStream as GraphStream
+from ._models import GraphStreamRef as GraphStreamRef
 from ._models import Arrow as Arrow
 from ._models import ArrowRef as ArrowRef
 from ._models import ActiveYears as ActiveYears
 from ._models import Album as Album
+from ._models import AppliedBatchId as AppliedBatchId
+from ._models import AppliedSequence as AppliedSequence
 from ._models import ArrowUuid as ArrowUuid
 from ._models import BandStatus as BandStatus
 from ._models import BirthPlace as BirthPlace
@@ -62,6 +68,7 @@ from ._models import ChartPosition as ChartPosition
 from ._models import Composers as Composers
 from ._models import ConceptUuid as ConceptUuid
 from ._models import CreatedAt as CreatedAt
+from ._models import DataEpoch as DataEpoch
 from ._models import DeathYear as DeathYear
 from ._models import Description as Description
 from ._models import Difficulty as Difficulty
@@ -90,6 +97,7 @@ from ._models import PositionY as PositionY
 from ._models import RealName as RealName
 from ._models import RecordingLocation as RecordingLocation
 from ._models import ReleaseYear as ReleaseYear
+from ._models import StreamKbId as StreamKbId
 from ._models import UpdatedAt as UpdatedAt
 from ._models import WikiContent as WikiContent
 from ._models import Band as Band
@@ -111,6 +119,8 @@ __all__ = (
     "ActiveYears",
     "Aggregate",
     "Album",
+    "AppliedBatchId",
+    "AppliedSequence",
     "Arrow",
     "ArrowRef",
     "ArrowUuid",
@@ -132,6 +142,7 @@ __all__ = (
     "CreatedAt",
     "CrudEvent",
     "CrudHook",
+    "DataEpoch",
     "DeathYear",
     "Description",
     "Difficulty",
@@ -149,6 +160,10 @@ __all__ = (
     "GenericArrowRef",
     "Genre",
     "GenreRef",
+    "GraphAppliedBatch",
+    "GraphAppliedBatchRef",
+    "GraphStream",
+    "GraphStreamRef",
     "GroupedQuery",
     "HookCancelled",
     "ImageUrl",
@@ -198,6 +213,7 @@ __all__ = (
     "SEMANTIC_SCHEMA_FINGERPRINT_JSON",
     "Song",
     "SongRef",
+    "StreamKbId",
     "SubtypeBoundVar",
     "UnidentifiedFlyingConcept",
     "UnidentifiedFlyingConceptRef",

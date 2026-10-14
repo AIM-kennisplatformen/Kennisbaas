@@ -4,6 +4,13 @@ import {
   setStoredAuthToken,
 } from './authSession';
 import { knowledgebaseLogin } from './apiClient';
+import { knowledgebaseTransitionAtom } from '../store/knowledgebaseTransitionAtom';
+
+let latestRequestId = 0;
+
+function obsoleteEntryError() {
+  return new DOMException('This knowledgebase entry is no longer current.', 'AbortError');
+}
 
 /**
  * Enter a knowledgebase as a given team and store the membership-aware token
@@ -12,11 +19,13 @@ import { knowledgebaseLogin } from './apiClient';
  * @param {object} args
  * @param {string} args.kbSlug   - Knowledgebase slug (also the room/DB key).
  * @param {string} [args.kbName] - KB display name (for the identity panel).
- * @param {string} args.schemaName - The KB's schema (for the team session).
+ * @param {import('jotai').Store} [args.store] - The mounted application's store.
+ * @param {AbortSignal} [args.signal] - Cancel entry when its route is replaced.
+ * @param {Function} [args.beforeEnter] - Preserve outgoing edits before entry.
  * @param {string} [args.teamId] - Enter as this team (regular members).
  * @param {string} [args.teamName] - Team display name (for the identity panel).
  * @param {boolean} [args.adminContext] - Admin-override entry (no membership).
- * @param {string} [args.username] - Identity for the team session.
+ * Entry results are applied only while their request still owns the transition.
  * @returns {Promise<{ kbSlug: string }>}
  */
 export async function enterKnowledgebase({
@@ -25,8 +34,36 @@ export async function enterKnowledgebase({
   teamId,
   teamName,
   adminContext = false,
+  store,
+  signal,
+  beforeEnter,
 }) {
-  const entry = await knowledgebaseLogin(kbSlug, { teamId, adminContext });
+  const requestId = ++latestRequestId;
+  const isCurrent = () => requestId === latestRequestId && !signal?.aborted;
+  const transition = { requestId, kbSlug, teamId: teamId || '', phase: 'requesting' };
+  if (!isCurrent()) throw obsoleteEntryError();
+  store?.set(knowledgebaseTransitionAtom, transition);
+  let entry;
+  try {
+    // Allow the wait modal to paint and outgoing editors to flush on cleanup.
+    if (store && typeof requestAnimationFrame === 'function') {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+    if (!isCurrent()) throw obsoleteEntryError();
+    if (beforeEnter && !await beforeEnter()) {
+      throw new Error('Your latest edits are not durably accepted yet. Keep this tab open and try again.');
+    }
+    if (!isCurrent()) throw obsoleteEntryError();
+    entry = await knowledgebaseLogin(kbSlug, { teamId, adminContext });
+    if (!isCurrent()) throw obsoleteEntryError();
+  } catch (error) {
+    if (requestId === latestRequestId && store?.get(knowledgebaseTransitionAtom)?.requestId === requestId) {
+      store.set(knowledgebaseTransitionAtom, signal?.aborted ? null : {
+        ...transition, phase: 'error', error: error.message || 'Could not open the knowledgebase.',
+      });
+    }
+    throw error;
+  }
 
   setLastKnowledgebaseSlug(kbSlug);
   setStoredAuthToken(entry.token);
@@ -39,6 +76,7 @@ export async function enterKnowledgebase({
     teamId: teamId || '',
     teamName: teamName || (adminContext ? 'Admin' : ''),
   });
+  store?.set(knowledgebaseTransitionAtom, { ...transition, phase: 'applying' });
 
   return { kbSlug };
 }

@@ -28,6 +28,7 @@ type HandleTestState = {
   isDragging: boolean;
   firstNodeId: string | null;
   secondNodeId: string | null;
+  emptyDrop: { x: number; y: number; startedAt: number; targetIsPane: boolean } | null;
 };
 
 const handleTestStates = new WeakMap<object, HandleTestState>();
@@ -39,6 +40,7 @@ function resetState(scenarioKey: object): HandleTestState {
     isDragging: false,
     firstNodeId: null,
     secondNodeId: null,
+    emptyDrop: null,
   };
   handleTestStates.set(scenarioKey, state);
   return state;
@@ -68,6 +70,18 @@ const NODRAG_JITTER_PX = 1;
 // of its width (50% renders a perfect circle; allow a small margin).
 const CIRCLE_MIN_BORDER_RADIUS_RATIO = 0.4;
 const HANDLE_EDGE_TOLERANCE_PX = 2;
+
+async function expectHandleVisible(handle: Locator): Promise<void> {
+  await expect(handle).toBeVisible();
+  await expect(handle).toHaveCSS('visibility', 'visible');
+  await expect.poll(() => handle.evaluate((el) => {
+    let opacity = 1;
+    for (let element: Element | null = el; element; element = element.parentElement) {
+      opacity *= Number(window.getComputedStyle(element).opacity);
+    }
+    return opacity;
+  })).toBeGreaterThan(0);
+}
 
 async function expectHandleOnBoundary(
   node: Locator,
@@ -178,7 +192,7 @@ When(
     const state = getState(scenarioKey);
     const { firstId } = await graphPage.spreadTwoNodesForDrag();
     state.initialEdgeCount = await graphPage.getYjsEdgeCount();
-    await graphPage.dragHandleToEmpty(graphPage.getNodeById(firstId), 'right');
+    state.emptyDrop = await graphPage.dragHandleToEmpty(graphPage.getNodeById(firstId), 'right');
   }
 );
 
@@ -222,7 +236,7 @@ Then('I should see source handles at the four cardinal positions', async ({ grap
   await expect(graphPage.getSourceHandles(firstNode)).toHaveCount(4);
   for (const position of ['top', 'right', 'bottom', 'left'] as const) {
     const handle = graphPage.getSourceHandle(firstNode, position);
-    await expect(handle).toBeAttached();
+    await expectHandleVisible(handle);
     await expectHandleOnBoundary(firstNode, handle, position);
   }
 });
@@ -232,7 +246,7 @@ Then('I should see target handles at the four cardinal positions', async ({ grap
   await expect(graphPage.getTargetHandles(firstNode)).toHaveCount(4);
   for (const position of ['top', 'right', 'bottom', 'left'] as const) {
     const handle = graphPage.getTargetHandle(firstNode, `target-${position}`);
-    await expect(handle).toBeAttached();
+    await expectHandleVisible(handle);
     await expectHandleOnBoundary(firstNode, handle, position);
   }
 });
@@ -240,38 +254,41 @@ Then('I should see target handles at the four cardinal positions', async ({ grap
 Then('the handles should be styled as small coloured circles', async ({ graphPage }) => {
   const firstNode = graphPage.getFirstNode();
 
-  // Check a source handle for circular styling
-  const srcHandle = graphPage.getSourceHandle(firstNode, 'right');
-  const srcStyle = await srcHandle.evaluate((el) => {
-    const style = window.getComputedStyle(el);
-    return {
-      borderRadiusPx: parseFloat(style.borderRadius),
-      width: parseFloat(style.width),
-      height: parseFloat(style.height),
-    };
-  });
-
-  expect(srcStyle.width).toBeGreaterThan(0);
-  expect(srcStyle.height).toBeGreaterThan(0);
-  // Width and height should be equal (circle)
-  expect(srcStyle.width).toBeCloseTo(srcStyle.height, 0);
-  // And it must actually be rounded into a circle, not a square. A computed
-  // border-radius of "50%" resolves to ~half the width in pixels.
-  expect(srcStyle.borderRadiusPx).toBeGreaterThanOrEqual(
-    srcStyle.width * CIRCLE_MIN_BORDER_RADIUS_RATIO,
-  );
-
-  // Check a target handle for a real (opaque) background colour
-  const tgtBg = await graphPage.getTargetHandle(firstNode, 'target-right').evaluate((el) => {
-    return window.getComputedStyle(el).backgroundColor;
-  });
-
-  // Target handles should have a visible background colour, i.e. not the
-  // 'transparent' keyword and not any fully-transparent rgba/rgb value.
-  expect(tgtBg).not.toBe('transparent');
-  const alphaMatch = tgtBg.match(/rgba?\([^)]*?,\s*([\d.]+)\s*\)/);
-  if (alphaMatch) {
-    expect(parseFloat(alphaMatch[1])).toBeGreaterThan(0);
+  // Allow small sizing variation around CustomNode's 0.625rem design size.
+  // Hue and hover alpha are not part of the "coloured circles" contract.
+  for (const kind of ['source', 'target'] as const) {
+    for (const position of ['top', 'right', 'bottom', 'left'] as const) {
+      const handle = kind === 'source'
+        ? graphPage.getSourceHandle(firstNode, position)
+        : graphPage.getTargetHandle(firstNode, `target-${position}`);
+      const style = await handle.evaluate((el, edgeTolerance) => {
+        const computed = window.getComputedStyle(el);
+        const width = parseFloat(computed.width);
+        return {
+          width,
+          height: parseFloat(computed.height),
+          maximumSize: parseFloat(window.getComputedStyle(document.documentElement).fontSize) * 0.625 + edgeTolerance,
+          borderRadiusPx: computed.borderRadius.endsWith('%')
+            ? parseFloat(computed.borderRadius) / 100 * width
+            : parseFloat(computed.borderRadius),
+          backgroundColor: computed.backgroundColor,
+          backgroundAlpha: computed.backgroundColor === 'transparent' ? 0 : Number(
+            (computed.backgroundColor.includes('/')
+              ? computed.backgroundColor.match(/\/\s*([\d.]+)%?\s*\)$/)
+              : computed.backgroundColor.startsWith('rgba(')
+                ? computed.backgroundColor.match(/,\s*([\d.]+)\s*\)$/) : null)?.[1] ?? 1,
+          ),
+        };
+      }, HANDLE_EDGE_TOLERANCE_PX);
+      expect(style.width).toBeGreaterThan(0);
+      expect(style.height).toBeGreaterThan(0);
+      expect(style.width, `${kind} ${position} handle width`).toBeLessThanOrEqual(style.maximumSize);
+      expect(style.height, `${kind} ${position} handle height`).toBeLessThanOrEqual(style.maximumSize);
+      expect(style.width).toBeCloseTo(style.height, 0);
+      expect(style.borderRadiusPx).toBeGreaterThanOrEqual(style.width * CIRCLE_MIN_BORDER_RADIUS_RATIO);
+      expect(style.backgroundColor).not.toBe('transparent');
+      expect(style.backgroundAlpha, `${kind} ${position} handle background alpha`).toBeGreaterThan(0);
+    }
   }
 });
 
@@ -356,18 +373,19 @@ Then('the handle edge count should have increased by {int}', async ({ graphPage,
 
 Then(
   'the empty-canvas drop position should be recorded',
-  async ({ graphPage }) => {
-    // Check the window.__lastConnectEnd that we expose in App.jsx
+  async ({ graphPage, scenarioKey }) => {
+    const expectedDrop = getState(scenarioKey).emptyDrop;
+    if (!expectedDrop) throw new Error('No empty-pane drag action was recorded for this scenario');
+    expect(expectedDrop.targetIsPane, 'The drag must actually target the empty React Flow pane').toBe(true);
     const connectEnd = await graphPage.page.evaluate(() => {
       // @ts-expect-error - exposed by App.jsx onConnectEnd handler
       return window.__lastConnectEnd ?? null;
     });
 
     expect(connectEnd).not.toBeNull();
-    expect(typeof connectEnd.x).toBe('number');
-    expect(typeof connectEnd.y).toBe('number');
-    expect(Number.isFinite(connectEnd.x)).toBe(true);
-    expect(Number.isFinite(connectEnd.y)).toBe(true);
+    expect(connectEnd.x).toBe(expectedDrop.x);
+    expect(connectEnd.y).toBe(expectedDrop.y);
+    expect(connectEnd.at).toBeGreaterThanOrEqual(expectedDrop.startedAt);
   }
 );
 

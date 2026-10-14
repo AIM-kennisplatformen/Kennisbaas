@@ -7,10 +7,12 @@ import { Input } from '../components/ui/input';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
+import { FieldError } from '../components/management/FieldError';
 import { schemaCatalogLoadableAtom } from '../store/schemaAtom';
 import {
   assignTeamToKnowledgebase,
@@ -60,6 +62,12 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
 
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState('');
+  // Per-form reasons a submit did nothing (create, rename, subset). Buttons
+  // stay reachable; using one early explains itself under the field.
+  const [fieldErrors, setFieldErrors] = useState({});
+  const setFieldError = useCallback((form, message) => {
+    setFieldErrors((current) => ({ ...current, [form]: message }));
+  }, []);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
 
@@ -105,8 +113,14 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
   }, [schemas, createSchema]);
 
   const handleCreate = useCallback(async () => {
+    if (busy) return;
     const name = createName.trim();
-    if (!name || !createSchema) {
+    if (!name) {
+      setFieldError('create', 'Enter a knowledgebase name.');
+      return;
+    }
+    if (!createSchema) {
+      setFieldError('createSchema', 'Choose a schema.');
       return;
     }
     setBusy(true);
@@ -120,12 +134,14 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
     } finally {
       setBusy(false);
     }
-  }, [createName, createSchema, loadKnowledgebases]);
+  }, [busy, createName, createSchema, loadKnowledgebases, setFieldError]);
 
   const handleRename = useCallback(
     async (kbId) => {
+      if (busy) return;
       const name = renameValue.trim();
       if (!name) {
+        setFieldError('rename', 'Enter a knowledgebase name.');
         return;
       }
       setBusy(true);
@@ -140,7 +156,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
         setBusy(false);
       }
     },
-    [renameValue, loadKnowledgebases],
+    [busy, renameValue, loadKnowledgebases, setFieldError],
   );
 
   const handleDelete = useCallback(async () => {
@@ -225,8 +241,12 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
   );
 
   const handleAddSubset = useCallback(async () => {
+    if (!manageTeamsFor || busy) return;
     const value = subsetDraft.trim();
-    if (!manageTeamsFor || !value) return;
+    if (!value) {
+      setFieldError('subset', 'Enter a subset value.');
+      return;
+    }
     setBusy(true);
     try {
       const context = await replaceSubsetValues(
@@ -240,7 +260,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
     } finally {
       setBusy(false);
     }
-  }, [manageTeamsFor, subsetDraft, subsetValues]);
+  }, [busy, manageTeamsFor, subsetDraft, subsetValues, setFieldError]);
 
   const handleRemoveSubset = useCallback(async (value) => {
     if (!manageTeamsFor) return;
@@ -286,7 +306,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
 
   if (!isAdmin) {
     return (
-      <div data-testid="knowledgebases-screen" style={{ padding: 24 }}>
+      <div data-testid="knowledgebases-screen" className="space-y-4 bg-[#f3efe8] p-6 text-sm text-stone-700">
         <p data-testid="kb-error-message">
           Administrator access is required to manage knowledgebases.
         </p>
@@ -301,11 +321,9 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
 
   return (
     <div data-testid="knowledgebases-screen" className="space-y-6 bg-[#f3efe8] p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-stone-800">Knowledge bases</h1>
-          <p className="text-sm text-stone-500">Create knowledge bases, subsets, and team access.</p>
-        </div>
+      <div className="flex items-center justify-between gap-4">
+        {/* The drawer already titles this panel "Knowledge bases". */}
+        <p className="text-sm text-stone-600">Create knowledge bases, subsets, and team access.</p>
         <div className="flex gap-2">
           <Button data-testid="kb-create-button" onClick={() => setCreateOpen(true)}>
             New knowledgebase
@@ -325,7 +343,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
       )}
 
       {loading ? (
-        <p className="text-sm text-stone-500">Loading…</p>
+        <p className="text-sm text-stone-600">Loading…</p>
       ) : (
         <ul data-testid="kb-list" className="overflow-hidden rounded-xl border border-[#ddd5c8] bg-[#f7f3ed]">
           {knowledgebases.map((kb) => (
@@ -333,44 +351,67 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
               key={kb.kb_id}
               data-testid={`kb-row-${kb.slug}`}
               className="flex items-center gap-3 border-b border-[#e6dfd3] px-4 py-3 last:border-0 hover:bg-[#efe9df]"
-              onClick={() => onSelectKnowledgebase?.(kb.kb_id)}
             >
               {renamingId === kb.kb_id ? (
-                <>
-                  <Input
-                    data-testid="kb-rename-input"
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    autoFocus
-                  />
+                <form
+                  noValidate
+                  className="flex flex-1 items-start gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    handleRename(kb.kb_id);
+                  }}
+                >
+                  <div className="flex-1 space-y-1">
+                    <Input
+                      data-testid="kb-rename-input"
+                      aria-label={`New name for ${kb.name}`}
+                      value={renameValue}
+                      aria-invalid={fieldErrors.rename ? 'true' : undefined}
+                      aria-describedby={fieldErrors.rename ? 'kb-rename-error' : undefined}
+                      onChange={(e) => {
+                        setRenameValue(e.target.value);
+                        setFieldError('rename', '');
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setRenamingId(null);
+                        }
+                      }}
+                      autoFocus
+                    />
+                    <FieldError id="kb-rename-error" message={fieldErrors.rename} />
+                  </div>
                   <Button
+                    type="submit"
                     data-testid="kb-rename-submit"
-                    disabled={busy}
-                    onClick={() => handleRename(kb.kb_id)}
+                    aria-disabled={busy || undefined}
                   >
                     Save
                   </Button>
-                  <Button variant="outline" onClick={() => setRenamingId(null)}>
+                  <Button type="button" variant="outline" onClick={() => setRenamingId(null)}>
                     Cancel
                   </Button>
-                </>
+                </form>
               ) : (
                 <>
                   <div className="flex-1">
                     <div className="font-semibold text-stone-800">{kb.name}</div>
-                    <div className="text-xs text-stone-500">
+                    <div className="text-xs text-stone-600">
                       {kb.slug} · {kb.schema_name}
                     </div>
                   </div>
                   <Button
                     variant="outline"
                     data-testid={`kb-manage-teams-${kb.slug}`}
+                    aria-label={`Teams: ${kb.name}`}
                     onClick={() => openManageTeams(kb)}
                   >
                     Teams
                   </Button>
                   <Button
                     variant="outline"
+                    aria-label={`Rename: ${kb.name}`}
                     onClick={() => {
                       setRenamingId(kb.kb_id);
                       setRenameValue(kb.name);
@@ -381,6 +422,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                   <Button
                     variant="destructive"
                     data-testid={`kb-delete-button-${kb.slug}`}
+                    aria-label={`Delete: ${kb.name}`}
                     onClick={() => setDeleteTarget(kb)}
                   >
                     Delete
@@ -389,62 +431,93 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
               )}
             </li>
           ))}
-          {knowledgebases.length === 0 && <li className="p-4 text-sm text-stone-500">No knowledge bases yet.</li>}
+          {knowledgebases.length === 0 && <li className="p-4 text-sm text-stone-600">No knowledge bases yet.</li>}
         </ul>
       )}
 
       {/* Create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent data-testid="kb-create-dialog">
+        <DialogContent className="kb-paper" data-testid="kb-create-dialog" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>New knowledgebase</DialogTitle>
           </DialogHeader>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Input
-              data-testid="kb-create-name-input"
-              placeholder="Knowledgebase name"
-              value={createName}
-              onChange={(e) => setCreateName(e.target.value)}
-              autoFocus
-            />
-            <select
-              data-testid="kb-create-schema-select"
-              value={createSchema}
-              onChange={(e) => setCreateSchema(e.target.value)}
-              style={{ padding: 8, borderRadius: 6, border: '1px solid #d1d5db' }}
-            >
-              {schemas.map((schema) => (
-                <option key={schema.schema_name} value={schema.schema_name}>
-                  {schema.label || schema.schema_name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              data-testid="kb-create-submit"
-              disabled={busy || !createName.trim() || !createSchema}
-              onClick={handleCreate}
-            >
-              Create
-            </Button>
-          </DialogFooter>
+          <form
+            noValidate
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleCreate();
+            }}
+          >
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-stone-600" htmlFor="kb-create-name-input">
+                Name
+              </label>
+              <Input
+                id="kb-create-name-input"
+                data-testid="kb-create-name-input"
+                placeholder="Knowledgebase name"
+                value={createName}
+                aria-invalid={fieldErrors.create ? 'true' : undefined}
+                aria-describedby={fieldErrors.create ? 'kb-create-name-error' : undefined}
+                onChange={(e) => {
+                  setCreateName(e.target.value);
+                  setFieldError('create', '');
+                }}
+                autoFocus
+              />
+              <FieldError id="kb-create-name-error" message={fieldErrors.create} />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-stone-600" htmlFor="kb-create-schema-select">
+                Schema
+              </label>
+              <select
+                id="kb-create-schema-select"
+                data-testid="kb-create-schema-select"
+                value={createSchema}
+                aria-invalid={fieldErrors.createSchema ? 'true' : undefined}
+                aria-describedby={fieldErrors.createSchema ? 'kb-create-schema-error' : undefined}
+                onChange={(e) => {
+                  setCreateSchema(e.target.value);
+                  setFieldError('createSchema', '');
+                }}
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive"
+              >
+                {schemas.map((schema) => (
+                  <option key={schema.schema_name} value={schema.schema_name}>
+                    {schema.label || schema.schema_name}
+                  </option>
+                ))}
+              </select>
+              <FieldError id="kb-create-schema-error" message={fieldErrors.createSchema} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                data-testid="kb-create-submit"
+                aria-disabled={busy || undefined}
+              >
+                Create
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
       {/* Delete confirmation */}
       <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <DialogContent data-testid="kb-delete-dialog">
+        <DialogContent className="kb-paper" data-testid="kb-delete-dialog">
           <DialogHeader>
             <DialogTitle>Delete knowledgebase</DialogTitle>
           </DialogHeader>
-          <p>
-            Delete <strong>{deleteTarget?.name}</strong>? This drops its backing graph
-            database and cannot be undone.
-          </p>
+          <DialogDescription className="text-sm text-stone-600">
+            Delete <span className="font-medium text-stone-800">{deleteTarget?.name}</span>? This drops
+            its backing graph database and cannot be undone.
+          </DialogDescription>
           <DialogFooter>
             <Button
               variant="outline"
@@ -470,39 +543,50 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
         open={Boolean(manageTeamsFor)}
         onOpenChange={(open) => !open && closeManageTeams()}
       >
-        <DialogContent data-testid="kb-teams-dialog" className="max-w-2xl">
+        <DialogContent data-testid="kb-teams-dialog" className="kb-paper max-w-2xl">
           <DialogHeader>
             <DialogTitle>Teams for {manageTeamsFor?.name}</DialogTitle>
+            <DialogDescription>Choose which teams can access this knowledgebase.</DialogDescription>
           </DialogHeader>
           {subsetFieldName && (
-            <section data-testid="kb-subset-manager" className="space-y-3 border-y border-stone-200 py-4">
+            <section data-testid="kb-subset-manager" className="space-y-3 border-y border-[#e6dfd3] py-4">
               <div>
                 <h3 className="text-sm font-semibold text-stone-800">{subsetFieldName.replace(/_/g, ' ')}</h3>
-                <p className="text-xs text-stone-500">Manage the available graph subsets, then assign them per team.</p>
+                <p className="text-xs text-stone-600">Manage the available graph subsets, then assign them per team.</p>
               </div>
-              <div className="flex gap-2">
-                <Input
-                  data-testid="kb-subset-input"
-                  value={subsetDraft}
-                  onChange={(event) => setSubsetDraft(event.target.value)}
-                  placeholder="Add a subset value"
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      void handleAddSubset();
-                    }
-                  }}
-                />
-                <Button disabled={busy || !subsetDraft.trim()} onClick={handleAddSubset}>Add</Button>
-              </div>
+              <form
+                noValidate
+                className="flex items-start gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleAddSubset();
+                }}
+              >
+                <div className="flex-1 space-y-1">
+                  <Input
+                    data-testid="kb-subset-input"
+                    aria-label="New subset value"
+                    value={subsetDraft}
+                    aria-invalid={fieldErrors.subset ? 'true' : undefined}
+                    aria-describedby={fieldErrors.subset ? 'kb-subset-error' : undefined}
+                    onChange={(event) => {
+                      setSubsetDraft(event.target.value);
+                      setFieldError('subset', '');
+                    }}
+                    placeholder="Add a subset value"
+                  />
+                  <FieldError id="kb-subset-error" message={fieldErrors.subset} />
+                </div>
+                <Button type="submit" aria-disabled={busy || undefined}>Add</Button>
+              </form>
               <div className="flex flex-wrap gap-2">
                 {subsetValues.map((item) => (
-                  <span key={item.value_id} className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-stone-50 px-3 py-1 text-xs text-stone-700">
+                  <span key={item.value_id} className="inline-flex items-center gap-2 rounded-full border border-[#ddd5c8] bg-[#f7f3ed] px-3 py-1 text-xs text-stone-700">
                     {item.value}
                     <button
                       type="button"
                       aria-label={`Remove ${item.value}`}
-                      className="text-stone-400 hover:text-rose-700"
+                      className="rounded-full text-stone-600 outline-none hover:text-rose-700 focus-visible:ring-[3px] focus-visible:ring-ring/50"
                       disabled={busy}
                       onClick={() => handleRemoveSubset(item.value)}
                     >
@@ -510,29 +594,20 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                     </button>
                   </span>
                 ))}
-                {subsetValues.length === 0 && <span className="text-xs text-stone-500">No subset values yet.</span>}
+                {subsetValues.length === 0 && <span className="text-xs text-stone-600">No subset values yet.</span>}
               </div>
             </section>
           )}
-          <ul
-            data-testid="kb-teams-list"
-            style={{ listStyle: 'none', padding: 0, margin: 0, maxHeight: 320, overflowY: 'auto' }}
-          >
+          <ul data-testid="kb-teams-list" className="max-h-80 overflow-y-auto">
             {allTeams.map((team) => {
               const isAssigned = assignedTeams.some((t) => t.team_id === team.team_id);
               return (
                 <li
                   key={team.team_id}
                   data-testid={`kb-team-row-${team.team_id}`}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: '8px 4px',
-                    borderBottom: '1px solid #f1f5f9',
-                  }}
+                  className="flex items-center gap-3 border-b border-[#e6dfd3] px-1 py-2 text-sm text-stone-800 last:border-0"
                 >
-                  <span style={{ flex: 1 }}>{team.name}</span>
+                  <span className="flex-1">{team.name}</span>
                   {isAssigned && subsetFieldName && (
                     <div className="flex max-w-[280px] flex-wrap justify-end gap-1">
                       {subsetValues.map((item) => {
@@ -544,7 +619,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                             aria-pressed={selected}
                             disabled={busy}
                             onClick={() => handleToggleTeamSubset(team.team_id, item.value)}
-                            className={`rounded-full border px-2 py-1 text-[11px] transition-colors ${selected ? 'border-stone-700 bg-stone-700 text-white' : 'border-stone-300 bg-transparent text-stone-600 hover:border-stone-500'}`}
+                            className={`rounded-full border px-2 py-1 text-[11px] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 ${selected ? 'border-stone-700 bg-stone-700 text-white' : 'border-[#d4cdc2] bg-transparent text-stone-700 hover:border-stone-500'}`}
                           >
                             {item.value}
                           </button>
@@ -556,6 +631,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                     variant={isAssigned ? 'destructive' : 'default'}
                     data-testid={`kb-team-toggle-${team.team_id}`}
                     data-assigned={isAssigned ? 'true' : 'false'}
+                    aria-label={`${isAssigned ? 'Unassign' : 'Assign'}: ${team.name}`}
                     disabled={busy}
                     onClick={() => handleToggleAssign(team, isAssigned)}
                   >
@@ -564,7 +640,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                 </li>
               );
             })}
-            {allTeams.length === 0 && <li style={{ color: '#6b7280' }}>No teams yet.</li>}
+            {allTeams.length === 0 && <li className="py-2 text-sm text-stone-600">No teams yet.</li>}
           </ul>
           <DialogFooter>
             <Button variant="outline" onClick={closeManageTeams}>

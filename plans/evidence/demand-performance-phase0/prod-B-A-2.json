@@ -1,0 +1,141 @@
+{
+  "probe": {
+    "events": [
+      {
+        "t": 63074,
+        "click": "identity-switch-option-01a11bed-e35f-7b58-a1db-be08ba33cfa7-demand-research"
+      },
+      {
+        "t": 63249.1,
+        "slug": "/kb/demand-research",
+        "nodes": 475,
+        "edges": 251,
+        "doc": 2,
+        "provider": null,
+        "client": 209664266,
+        "entities": 475,
+        "startup": "missing-doc-and-seeded",
+        "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+        "layout": null,
+        "layoutStart": null
+      },
+      {
+        "t": 63507.5,
+        "slug": "/kb/demand-research",
+        "nodes": 475,
+        "edges": 873,
+        "doc": 2,
+        "provider": null,
+        "client": 209664266,
+        "entities": 475,
+        "startup": "missing-doc-and-seeded",
+        "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+        "layout": null,
+        "layoutStart": null
+      },
+      {
+        "t": 70111.7,
+        "slug": "/kb/demand-research",
+        "nodes": 268,
+        "edges": 435,
+        "doc": 2,
+        "provider": 6,
+        "client": 209664266,
+        "entities": 475,
+        "startup": "missing-doc-and-seeded",
+        "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+        "layout": null,
+        "layoutStart": null
+      }
+    ],
+    "longTasks": [
+      {
+        "t": 63238.89999999851,
+        "duration": 99
+      },
+      {
+        "t": 63338.10000000149,
+        "duration": 175
+      },
+      {
+        "t": 63513.89999999851,
+        "duration": 6542
+      },
+      {
+        "t": 70108.10000000149,
+        "duration": 111
+      },
+      {
+        "t": 70237,
+        "duration": 3452
+      }
+    ],
+    "frames": [
+      {
+        "t": 63040.8,
+        "gap": 191.60000000000582
+      },
+      {
+        "t": 63507.5,
+        "gap": 258.40000000000146
+      },
+      {
+        "t": 70045,
+        "gap": 6537.5
+      },
+      {
+        "t": 70236.6,
+        "gap": 124.90000000000873
+      },
+      {
+        "t": 73695,
+        "gap": 3458.399999999994
+      }
+    ]
+  },
+  "network": [
+    {
+      "ts": 1791470620463,
+      "method": "POST",
+      "url": "http://localhost:8000/auth/kb-login",
+      "status": 200,
+      "durationMs": 160
+    },
+    {
+      "ts": 1791470620631,
+      "method": "OPTIONS",
+      "url": "http://localhost:1235/startup-status/kb-demand-research",
+      "status": 204,
+      "durationMs": 2
+    },
+    {
+      "ts": 1791470620646,
+      "method": "GET",
+      "url": "http://localhost:1235/startup-status/kb-demand-research",
+      "status": 200,
+      "durationMs": 6843
+    },
+    {
+      "ts": 1791470620646,
+      "method": "GET",
+      "url": "http://localhost:8000/schema/knowledgebases/demand-research/concept-types?team_id=01a11bed-e35f-7b58-a1db-be08ba33cfa7",
+      "status": 200,
+      "durationMs": 6844
+    },
+    {
+      "ts": 1791470631147,
+      "method": "POST",
+      "url": "http://localhost:1235/confirm-persistence/kb-demand-research",
+      "status": 200,
+      "durationMs": 1410
+    },
+    {
+      "ts": 1791470631147,
+      "method": "OPTIONS",
+      "url": "http://localhost:1235/confirm-persistence/kb-demand-research",
+      "status": 204,
+      "durationMs": 4
+    }
+  ],
+  "trace": "prod-B-A-2-trace.json.gz"
+}

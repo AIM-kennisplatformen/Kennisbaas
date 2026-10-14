@@ -108,19 +108,19 @@ async function attachGraphDiagnostics(
       contentType: 'application/json',
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = redactCredentials(error instanceof Error ? error.message : String(error));
     logWarn(`[Fixture] Could not attach ${name} diagnostics: ${message}`);
   }
 }
 
 async function closeSession(session: UserSession): Promise<void> {
   await session.context.close().catch((error) => {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = redactCredentials(error instanceof Error ? error.message : String(error));
     logWarn(`[Fixture] Could not close session context: ${message}`);
   });
   if (session.browser) {
     await session.browser.close().catch((error) => {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = redactCredentials(error instanceof Error ? error.message : String(error));
       logWarn(`[Fixture] Could not close DEMO browser: ${message}`);
     });
   }
@@ -137,6 +137,16 @@ export const test = base.extend<{
   apiState: ApiTestState;
   scenarioKey: object;
 }>({
+  context: async ({ context, workspaceFactory: _workspaceFactory }, use) => {
+    // A dependent fixture tears down first. Close every built-in page before
+    // the workspace factory asks Hocuspocus to unload and deletes its resources.
+    try {
+      await use(context);
+    } finally {
+      await context.close();
+    }
+  },
+
   graphPage: async ({ page, workspaceFactory }, use, testInfo) => {
     const graphPage = new GraphPage(page);
     collectPageErrors(page, graphPage);
@@ -161,10 +171,6 @@ export const test = base.extend<{
     if (testInfo.status !== testInfo.expectedStatus) {
       await attachGraphDiagnostics(testInfo, 'base-entry', graphPage);
     }
-    await page.close().catch((error) => {
-      const message = error instanceof Error ? error.message : String(error);
-      logWarn(`[Fixture] Could not close base page: ${message}`);
-    });
   },
 
   workspaceFactory: async ({ request }, use, testInfo) => {
@@ -174,7 +180,7 @@ export const test = base.extend<{
     try {
       await factory.cleanup({ timeoutMs: 10_000 });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = redactCredentials(error instanceof Error ? error.message : String(error));
       logWarn(`[Fixture] Best-effort workspace cleanup failed for ${testInfo.title}: ${message}`);
     }
   },

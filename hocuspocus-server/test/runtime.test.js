@@ -13,9 +13,13 @@ import {
   writeVarUint,
 } from 'lib0/encoding';
 import { MessageType, OutgoingMessage } from '@hocuspocus/server';
-import { createRuntime, redactRequestHeaders } from '../src/runtime.js';
+import { createRuntime as createProductionRuntime, redactRequestHeaders } from '../src/runtime.js';
+import { createJournalFake } from './journal-fake.js';
 import { loadAllSeedData, transformSeedData } from '../src/seed-data.js';
 
+function createRuntime(options) {
+  return createProductionRuntime({ ...options, journalCoordinator: options.journalCoordinator ?? createJournalFake(options.backendClient) });
+}
 function createFakes() {
   const captured = {};
   const hocuspocus = {
@@ -96,8 +100,6 @@ test('startup pins one room generation and authentication rejects unsafe sync ge
     backendClient: {
       async fetchConceptTemplates() { return { concept_types: [] }; },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
-      async persistGraph() {},
-      async persistWiki() {},
       async inspectStartup() { return { has_graph_data: true }; },
     },
     verifyToken: async (token, documentName) => {
@@ -174,8 +176,6 @@ test('concurrent startup requests reuse one loaded document and generation', asy
         await graphReady;
         return { concepts: [], arrows: [] };
       },
-      async persistGraph() {},
-      async persistWiki() {},
     },
     verifyToken: async () => ({ username: 'alice', kb_slug: 'music', schema_name: 'music' }),
     httpServerFactory: fakes.httpServerFactory,
@@ -216,8 +216,6 @@ test('Hocuspocus 4.6 validates generation before draining a queued pre-auth sync
     backendClient: {
       async fetchConceptTemplates() { return { concept_types: [] }; },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
-      async persistGraph() {},
-      async persistWiki() {},
     },
     verifyToken: async () => ({ username: 'alice', kb_slug: 'music', schema_name: 'music' }),
     httpServerFactory: fakes.httpServerFactory,
@@ -273,8 +271,10 @@ test('Hocuspocus 4.6 validates generation before draining a queued pre-auth sync
       .toUint8Array(),
   );
   staleClient.handleMessage(authenticationMessage('kb-music', 'kb-token'));
-  await waitUntil(() => staleSocket.sent.length > 0);
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  const deniedFrame = new OutgoingMessage('kb-music')
+    .writePermissionDenied('ROOM_GENERATION_CHANGED')
+    .toUint8Array();
+  await waitUntil(() => staleSocket.sent.some((message) => Buffer.from(message).equals(Buffer.from(deniedFrame))));
   assert.equal(serverDocument.getMap('entities').has('queued-stale'), false);
 
   validClient.handleClose();
@@ -299,8 +299,6 @@ test('runtime load hook rejects invalid rooms and uses auth schema before fallba
         return { schema_name: 'music', concept_types: [] };
       },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
-      async persistGraph() {},
-      async persistWiki() {},
       async inspectStartup() { return {}; },
     },
     verifyToken: async () => ({}),
@@ -311,6 +309,8 @@ test('runtime load hook rejects invalid rooms and uses auth schema before fallba
   });
 
   const authenticatedDocument = new Y.Doc();
+  await fakes.captured.options.extensions[0].onLoadDocument({ document: authenticatedDocument, documentName: 'kb-music' });
+  templateLookups = 0;
   await fakes.captured.options.onLoadDocument({
     documentName: 'kb-music',
     document: authenticatedDocument,
@@ -320,6 +320,8 @@ test('runtime load hook rejects invalid rooms and uses auth schema before fallba
   assert.equal(templateLookups, 0);
 
   const fallbackDocument = new Y.Doc();
+  await fakes.captured.options.extensions[0].onLoadDocument({ document: fallbackDocument, documentName: 'kb-other' });
+  templateLookups = 0;
   await fakes.captured.options.onLoadDocument({
     documentName: 'kb-other',
     document: fallbackDocument,
@@ -348,8 +350,6 @@ test('runtime readiness transitions drive health and close destroys both servers
     backendClient: {
       async fetchConceptTemplates() { return { concept_types: [] }; },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
-      async persistGraph() {},
-      async persistWiki() {},
       async inspectStartup() { return {}; },
     },
     verifyToken: async () => ({}),
@@ -387,8 +387,6 @@ test('runtime diagnostics and control operations use the v4 collaboration core',
       backendClient: {
         async fetchConceptTemplates() { return { concept_types: [] }; },
         async fetchGraph() { return { concepts: [], arrows: [] }; },
-        async persistGraph() {},
-        async persistWiki() {},
         async inspectStartup() { return {}; },
       },
       verifyToken: async () => ({}),
@@ -396,6 +394,7 @@ test('runtime diagnostics and control operations use the v4 collaboration core',
       httpServerFactory: fakes.httpServerFactory,
       serviceToken: 'service-token',
     });
+    await fakes.captured.options.extensions[0].onLoadDocument({ document, documentName: 'kb-music' });
 
     runtime.setReady();
     const readySnapshot = logs
@@ -438,8 +437,6 @@ test('runtime uses v4 connection and document lifecycle hooks', async () => {
       backendClient: {
         async fetchConceptTemplates() { return { concept_types: [] }; },
         async fetchGraph() { return { concepts: [], arrows: [] }; },
-        async persistGraph() {},
-        async persistWiki() {},
         async inspectStartup() { return {}; },
       },
       verifyToken: async () => ({}),
@@ -488,8 +485,6 @@ test('real v4 core dispatches connected with its registered Document and Connect
     backendClient: {
       async fetchConceptTemplates() { return { concept_types: [] }; },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
-      async persistGraph() {},
-      async persistWiki() {},
       async inspectStartup() { return {}; },
     },
     verifyToken: async () => ({}),
@@ -537,61 +532,76 @@ test('real v4 core dispatches connected with its registered Document and Connect
   }
 });
 
-test('runtime retries queued seed wiki content after a failed first store', async () => {
+test('runtime accepts seed graph and wikis together and retains them after a journal failure', async () => {
   const fakes = createFakes();
-  const persistedWikis = [];
-  let wikiAttempts = 0;
+  let attempts = 0;
   const backendClient = {
     async fetchConceptTemplates() { return { schema_name: 'music', concept_types: [] }; },
     async fetchGraph() { return { concepts: [], arrows: [] }; },
-    async persistGraph() {},
-    async persistWiki(kbSlug, wikis) {
-      wikiAttempts += 1;
-      if (wikiAttempts === 1) throw new Error('temporary wiki failure');
-      persistedWikis.push({ kbSlug, wikis });
-    },
-    async inspectStartup() { return {}; },
   };
+  const journal = createJournalFake(backendClient, { accept: () => {
+    attempts += 1;
+    if (attempts === 1) throw new Error('temporary journal failure');
+  } });
   const runtime = createRuntime({
-    roomIdleMaxWarmDocuments: 2,
-    backendClient,
+    roomIdleMaxWarmDocuments: 2, backendClient, journalCoordinator: journal,
     verifyToken: async () => ({}),
     seedDataBySchema: new Map([['music', {
       entities: [{ concept_uuid: 'seed-1', type_name: 'person', label: 'Seed' }],
-      edges: [],
-      wikis: [{ concept_uuid: 'seed-1', wiki_content: '# Seed wiki' }],
+      edges: [], wikis: [{ concept_uuid: 'seed-1', wiki_content: '# Seed wiki' }],
     }]]),
-    serverFactory: fakes.serverFactory,
-    httpServerFactory: fakes.httpServerFactory,
-    serviceToken: 'service-token',
+    serverFactory: fakes.serverFactory, httpServerFactory: fakes.httpServerFactory, serviceToken: 'service-token',
   });
   const document = new Y.Doc();
-  const syncExtension = fakes.captured.options.extensions[0];
-
-  await syncExtension.onLoadDocument({ document, documentName: 'kb-music' });
-  await fakes.captured.options.onLoadDocument({
-    document,
-    documentName: 'kb-music',
-    context: { auth: { schema_name: 'music' } },
-  });
-  assert.equal(document.getMap('wikis').get('seed-1'), 'registered');
-  assert.ok(document.share.has('wiki-root-seed-1'));
-  // A rejected store leaves the queued seed wiki available for the next v4
-  // store attempt instead of reporting persistence success.
-  await assert.rejects(
-    syncExtension.onStoreDocument({ document, documentName: 'kb-music' }),
-    /temporary wiki failure/,
-  );
-  await syncExtension.onStoreDocument({ document, documentName: 'kb-music' });
-
-  assert.equal(wikiAttempts, 2);
-  assert.deepEqual(persistedWikis, [{
-    kbSlug: 'music',
-    wikis: [{ concept_uuid: 'seed-1', wiki_content: '# Seed wiki' }],
-  }]);
+  const extension = fakes.captured.options.extensions[0];
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+  await assert.rejects(fakes.captured.options.onLoadDocument({
+    document, documentName: 'kb-music', context: { auth: { schema_name: 'music' } },
+  }), /temporary journal failure/);
+  await extension.onStoreDocument({ document, documentName: 'kb-music' });
+  assert.equal(attempts, 2);
+  assert.equal(journal.batches[0].changes.concepts[0].concept_uuid, 'seed-1');
+  assert.deepEqual(journal.batches[0].changes.wikis, [{ concept_uuid: 'seed-1', wiki_content: '# Seed wiki' }]);
   document.destroy();
   await runtime.close();
 });
+
+for (const appliedSequence of [0, 4]) {
+  test(`an accepted empty stream is not reseeded when applied sequence is ${appliedSequence}`, async () => {
+    const fakes = createFakes();
+    const recovered = {
+      concepts: [], arrows: [], accepted_sequence: 4,
+      checkpoint: { kb_id: 'kb-id', data_epoch: 'epoch', applied_sequence: appliedSequence, applied_batch_id: null },
+    };
+    const backendClient = {
+      async fetchGraph() { return recovered; },
+      async fetchConceptTemplates() { return { schema_name: 'music', concept_types: [] }; },
+    };
+    const journal = createJournalFake(backendClient);
+    journal.recover = async () => recovered;
+    const runtime = createRuntime({
+      roomIdleMaxWarmDocuments: 2, backendClient, journalCoordinator: journal,
+      verifyToken: async () => ({}),
+      seedDataBySchema: new Map([['music', {
+        entities: [{ concept_uuid: 'resurrected-seed', type_name: 'person', label: 'Must stay deleted' }],
+        edges: [], wikis: [],
+      }]]),
+      serverFactory: fakes.serverFactory, httpServerFactory: fakes.httpServerFactory,
+      serviceToken: 'service-token',
+    });
+    const document = new Y.Doc();
+    try {
+      await fakes.captured.options.extensions[0].onLoadDocument({ document, documentName: 'kb-music' });
+      await fakes.captured.options.onLoadDocument({
+        document, documentName: 'kb-music', context: { auth: { schema_name: 'music' } },
+      });
+      assert.deepEqual(document.getMap('entities').toJSON(), {});
+    } finally {
+      document.destroy();
+      await runtime.close();
+    }
+  });
+}
 
 test('request header redaction uses an allowlist for objects and web-standard Headers', () => {
   const expected = {
@@ -656,8 +666,6 @@ test('an unusable memory log interval falls back to the default instead of polli
   const backendClient = {
     async fetchConceptTemplates() { return { concept_types: [] }; },
     async fetchGraph() { return { concepts: [], arrows: [] }; },
-    async persistGraph() {},
-    async persistWiki() {},
     async inspectStartup() { return {}; },
   };
 

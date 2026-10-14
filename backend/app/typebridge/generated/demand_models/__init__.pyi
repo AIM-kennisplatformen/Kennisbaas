@@ -46,12 +46,19 @@ PLAYING_FACTS: Final[Mapping[str, object]]
 def open_migration_catalog() -> MigrationCatalog: ...
 from ._models import Concept as Concept
 from ._models import ConceptRef as ConceptRef
+from ._models import GraphAppliedBatch as GraphAppliedBatch
+from ._models import GraphAppliedBatchRef as GraphAppliedBatchRef
+from ._models import GraphStream as GraphStream
+from ._models import GraphStreamRef as GraphStreamRef
 from ._models import Arrow as Arrow
 from ._models import ArrowRef as ArrowRef
+from ._models import AppliedBatchId as AppliedBatchId
+from ._models import AppliedSequence as AppliedSequence
 from ._models import ArrowUuid as ArrowUuid
 from ._models import Code as Code
 from ._models import ConceptUuid as ConceptUuid
 from ._models import CreatedAt as CreatedAt
+from ._models import DataEpoch as DataEpoch
 from ._models import Description as Description
 from ._models import Domain as Domain
 from ._models import FlippedDirection as FlippedDirection
@@ -62,6 +69,7 @@ from ._models import LabelValue as LabelValue
 from ._models import PositionX as PositionX
 from ._models import PositionY as PositionY
 from ._models import SolutionKind as SolutionKind
+from ._models import StreamKbId as StreamKbId
 from ._models import UpdatedAt as UpdatedAt
 from ._models import WikiContent as WikiContent
 from ._models import Problem as Problem
@@ -75,6 +83,8 @@ from ._models import DemandArrowRef as DemandArrowRef
 
 __all__ = (
     "Aggregate",
+    "AppliedBatchId",
+    "AppliedSequence",
     "Arrow",
     "ArrowRef",
     "ArrowUuid",
@@ -89,6 +99,7 @@ __all__ = (
     "CreatedAt",
     "CrudEvent",
     "CrudHook",
+    "DataEpoch",
     "DemandArrow",
     "DemandArrowRef",
     "Description",
@@ -98,6 +109,10 @@ __all__ = (
     "FunctionCall",
     "FunctionInput",
     "FunctionRef",
+    "GraphAppliedBatch",
+    "GraphAppliedBatchRef",
+    "GraphStream",
+    "GraphStreamRef",
     "GroupedQuery",
     "HookCancelled",
     "IsUnplaced",
@@ -133,6 +148,7 @@ __all__ = (
     "Solution",
     "SolutionKind",
     "SolutionRef",
+    "StreamKbId",
     "SubtypeBoundVar",
     "UnidentifiedFlyingConcept",
     "UnidentifiedFlyingConceptRef",

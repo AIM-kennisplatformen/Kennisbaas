@@ -1,0 +1,52 @@
+{
+  "cycles": [
+    {
+      "elapsedMs": 1280,
+      "sameProvider": true,
+      "sameDocument": true,
+      "sameGeneration": true,
+      "acceptedSequence": 1,
+      "appliedSequence": 1
+    },
+    {
+      "elapsedMs": 1235,
+      "sameProvider": true,
+      "sameDocument": true,
+      "sameGeneration": true,
+      "acceptedSequence": 1,
+      "appliedSequence": 1
+    },
+    {
+      "elapsedMs": 1218,
+      "sameProvider": true,
+      "sameDocument": true,
+      "sameGeneration": true,
+      "acceptedSequence": 1,
+      "appliedSequence": 1
+    },
+    {
+      "elapsedMs": 1215,
+      "sameProvider": true,
+      "sameDocument": true,
+      "sameGeneration": true,
+      "acceptedSequence": 1,
+      "appliedSequence": 1
+    },
+    {
+      "elapsedMs": 1210,
+      "sameProvider": true,
+      "sameDocument": true,
+      "sameGeneration": true,
+      "acceptedSequence": 1,
+      "appliedSequence": 1
+    },
+    {
+      "elapsedMs": 1223,
+      "sameProvider": true,
+      "sameDocument": true,
+      "sameGeneration": true,
+      "acceptedSequence": 1,
+      "appliedSequence": 1
+    }
+  ]
+}

@@ -1,12 +1,15 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
+import { http, HttpResponse } from 'msw';
 import { expect } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { mswWorker } from '../msw-worker';
 
 const feature = await loadFeature('./wiki-broken-links.feature');
 let screen;
+let ydoc;
 
 function wikiLink() {
   return screen.getByTestId('component-detail-panel').getByRole('link', {
@@ -38,7 +41,19 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   AfterEachScenario(() => cleanup());
   Background(({ Given }) => {
     Given('an isolated graph wiki with a UUID-bound link to "The Neon Collective"', async () => {
-      screen = await render(<GraphWorkspace initialWiki="[[The Neon Collective]]" />);
+      mswWorker.use(http.get('*/schema/knowledgebases/*/concept-types', () => HttpResponse.json({
+        schema_name: 'music',
+        graph_subset_field: null,
+        graph_subset: { field_name: null, values: [], assigned_values: [] },
+        concept_types: [],
+        arrow_types: [{ type_name: 'generic_arrow' }],
+        base_attributes: [],
+      })));
+      screen = await render(<GraphWorkspace
+        initialWiki="[[The Neon Collective]]"
+        schemaContext={{ kbSlug: 'music', teamId: 'team-a' }}
+        onDocumentReady={(document) => { ydoc = document; }}
+      />);
       await expect.element(wikiLink()).toHaveAttribute('data-wiki-target-id', 'entity-b');
       await expect.element(wikiLink()).not.toHaveAttribute('data-link-status');
     });
@@ -80,6 +95,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     Then('the UUID-bound link is healthy and exactly one rendered edge exists', async () => {
       await expect.element(wikiLink()).not.toHaveAttribute('data-link-status');
       expect(document.querySelectorAll('.react-flow__edge')).toHaveLength(1);
+      expect([...ydoc.getMap('edges').values()][0].type_name).toBe('generic_arrow');
     });
   });
 });

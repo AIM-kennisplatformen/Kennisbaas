@@ -82,6 +82,28 @@ function placeCaretInsideLink(text) {
   document.dispatchEvent(new Event('selectionchange'));
 }
 
+async function expectEditableExternalLink(text, url, editedUrl) {
+  await expect.element(exactLink(text)).toHaveAttribute('href', url);
+  placeCaretInsideLink(text);
+  const input = screen.getByTestId('wiki-link-edit-url-input');
+  await expect.element(input).toBeEnabled();
+  await expect.element(input).toHaveValue(url);
+  await input.fill(editedUrl);
+  await input.click();
+  await userEvent.keyboard('{Enter}');
+  await expect.element(exactLink(text)).toHaveAttribute('href', editedUrl);
+  placeCaretInsideLink(text);
+  await expect.element(input).toBeEnabled();
+  await expect.element(input).toHaveValue(editedUrl);
+  await input.fill(url);
+  await input.click();
+  await userEvent.keyboard('{Enter}');
+  await expect.element(exactLink(text)).toHaveAttribute('href', url);
+  placeCaretInsideLink(text);
+  await expect.element(input).toBeEnabled();
+  await expect.element(input).toHaveValue(url);
+}
+
 describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   AfterEachScenario(() => cleanup());
   Background(({ Given }) => {
@@ -96,9 +118,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     And('I open the link picker with the platform modifier K shortcut', openWithModifier);
     And('I choose Link to URL', () => screen.getByTestId('wiki-link-autocomplete-url').click());
     And('I submit URL "https://example.com/alpha"', () => submitUrl('https://example.com/alpha'));
-    Then('an editable external link "external-link-alpha" points to "https://example.com/alpha"', async () => {
-      await expect.element(exactLink('external-link-alpha')).toHaveAttribute('href', 'https://example.com/alpha');
-    });
+    Then('an editable external link "external-link-alpha" points to "https://example.com/alpha"', () => (
+      expectEditableExternalLink('external-link-alpha', 'https://example.com/alpha', 'https://example.com/alpha-edited')
+    ));
   });
 
   Scenario('The toolbar external-link button opens the URL input directly', ({ When, And, Then }) => {
@@ -131,9 +153,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     And('I open the link picker with the platform modifier K shortcut', openWithModifier);
     And('I choose Link to URL', () => screen.getByTestId('wiki-link-autocomplete-url').click());
     And('I submit URL "mailto:hello@example.com"', () => submitUrl('mailto:hello@example.com'));
-    Then('an editable external link "external-link-mail" points to "mailto:hello@example.com"', async () => {
-      await expect.element(exactLink('external-link-mail')).toHaveAttribute('href', 'mailto:hello@example.com');
-    });
+    Then('an editable external link "external-link-mail" points to "mailto:hello@example.com"', () => (
+      expectEditableExternalLink('external-link-mail', 'mailto:hello@example.com', 'mailto:edited@example.com')
+    ));
   });
 
   Scenario('Clicking into an external link shows the edit popover with Open and Unlink', ({ Given, When, Then }) => {

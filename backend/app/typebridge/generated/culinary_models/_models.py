@@ -22,6 +22,47 @@ class ConceptRef(_Reference):
             "concept_uuid": concept_uuid,
         })
 
+class GraphAppliedBatch(_Entity):
+    __type_id__ = "{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, *, applied_batch_id: AppliedBatchId, applied_sequence: AppliedSequence, data_epoch: DataEpoch) -> None:
+        _initialize(self, {
+            "applied_batch_id": applied_batch_id,
+            "applied_sequence": applied_sequence,
+            "data_epoch": data_epoch,
+        })
+
+class GraphAppliedBatchRef(_Reference):
+    __type_id__ = "{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}"
+    __model_form__ = "reference"
+    __slots__ = ()
+    def __init__(self, iid: str, *, applied_batch_id: AppliedBatchId) -> None:
+        _initialize_reference(self, iid, {
+            "applied_batch_id": applied_batch_id,
+        })
+
+class GraphStream(_Entity):
+    __type_id__ = "{\"kind\":\"entity\",\"label\":\"graph_stream\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, *, applied_batch_id: AppliedBatchId | None = None, applied_sequence: AppliedSequence, data_epoch: DataEpoch, stream_kb_id: StreamKbId) -> None:
+        _initialize(self, {
+            "applied_batch_id": applied_batch_id,
+            "applied_sequence": applied_sequence,
+            "data_epoch": data_epoch,
+            "stream_kb_id": stream_kb_id,
+        })
+
+class GraphStreamRef(_Reference):
+    __type_id__ = "{\"kind\":\"entity\",\"label\":\"graph_stream\"}"
+    __model_form__ = "reference"
+    __slots__ = ()
+    def __init__(self, iid: str, *, stream_kb_id: StreamKbId) -> None:
+        _initialize_reference(self, iid, {
+            "stream_kb_id": stream_kb_id,
+        })
+
 class Arrow(_Relation):
     __type_id__ = "{\"kind\":\"relation\",\"label\":\"arrow\"}"
     __model_form__ = "complete"
@@ -43,6 +84,20 @@ class ActiveYears(_Attribute):
     __slots__ = ()
     def __init__(self, value: str) -> None:
         _initialize_attribute(self, value, "string")
+
+class AppliedBatchId(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"applied_batch_id\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class AppliedSequence(_LongAttribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"applied_sequence\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: int) -> None:
+        _initialize_attribute(self, value, "long")
 
 class ArrowUuid(_Attribute):
     __type_id__ = "{\"kind\":\"attribute\",\"label\":\"arrow_uuid\"}"
@@ -113,6 +168,13 @@ class CreatedAt(_Attribute):
     __slots__ = ()
     def __init__(self, value: datetime) -> None:
         _initialize_attribute(self, value, "datetime")
+
+class DataEpoch(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"data_epoch\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
 
 class Description(_Attribute):
     __type_id__ = "{\"kind\":\"attribute\",\"label\":\"description\"}"
@@ -312,6 +374,13 @@ class Specialty(_Attribute):
 
 class Status(_Attribute):
     __type_id__ = "{\"kind\":\"attribute\",\"label\":\"status\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class StreamKbId(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"stream_kb_id\"}"
     __model_form__ = "complete"
     __slots__ = ()
     def __init__(self, value: str) -> None:
@@ -557,6 +626,10 @@ class GenericArrowRef(ArrowRef):
 # link-component
 _install_model(ActiveYears, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"active_years\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"active_years\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"ActiveYears\"}"))
 # link-component
+_install_model(AppliedBatchId, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"applied_batch_id\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"applied_batch_id\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AppliedBatchId\"}"))
+# link-component
+_install_model(AppliedSequence, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"long\"},\"id\":{\"kind\":\"attribute\",\"label\":\"applied_sequence\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"applied_sequence\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AppliedSequence\"}"))
+# link-component
 _install_model(ArrowUuid, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"arrow_uuid\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"arrow_uuid\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"ArrowUuid\"}"))
 # link-component
 _install_model(Awards, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"awards\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"awards\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"Awards\"}"))
@@ -576,6 +649,10 @@ _install_model(CoreIngredients, None, _load_mapping("{\"complete_read\":{\"field
 _install_model(Course, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"course\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"course\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"Course\"}"))
 # link-component
 _install_model(CreatedAt, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"datetime\"},\"id\":{\"kind\":\"attribute\",\"label\":\"created_at\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"created_at\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"CreatedAt\"}"))
+# link-component
+_install_model(DataEpoch, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"data_epoch\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"data_epoch\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"DataEpoch\"}"))
+# link-component
+_install_model(GraphAppliedBatch, GraphAppliedBatchRef, _load_mapping("{\"complete_read\":{\"fields\":[{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"applied_batch_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"applied_sequence\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"applied_sequence\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"data_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"data_epoch\"}}}}],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"applied_batch_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"applied_sequence\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"applied_sequence\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"data_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"data_epoch\"}}}}],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},{\"attribute\":\"applied_sequence\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},{\"attribute\":\"data_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}}],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":null},\"id\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"},\"query_tokens\":{\"fields\":[{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"key\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}}}},\"value\":{\"kind\":\"presence\"}}],\"declaring_id\":{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"id\":{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"key\":true,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"applied_batch_id\",\"unique\":true},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"applied_sequence\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"applied_sequence\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"id\":{\"attribute\":\"applied_sequence\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"applied_sequence\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"data_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"data_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"id\":{\"attribute\":\"data_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"data_epoch\",\"unique\":false}],\"roles\":[],\"type_id\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}},\"reference_read\":{\"construction_policy\":\"key_fallback\",\"key_fields\":[{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_applied_batch\"}}],\"target_name\":\"GraphAppliedBatchRef\"},\"target_name\":\"GraphAppliedBatch\"}"))
 # link-component
 _install_model(Description, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"description\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"description\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"Description\"}"))
 # link-component
@@ -635,6 +712,10 @@ _install_model(Specialty, None, _load_mapping("{\"complete_read\":{\"fields\":[]
 # link-component
 _install_model(Status, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"status\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"status\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"Status\"}"))
 # link-component
+_install_model(StreamKbId, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"stream_kb_id\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"stream_kb_id\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"StreamKbId\"}"))
+# link-component
+_install_model(GraphStream, GraphStreamRef, _load_mapping("{\"complete_read\":{\"fields\":[{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"applied_batch_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"applied_sequence\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"applied_sequence\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"data_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"data_epoch\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"stream_kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"stream_kb_id\"}}}}],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"applied_batch_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"applied_sequence\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"applied_sequence\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"data_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"data_epoch\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"stream_kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"stream_kb_id\"}}}}],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},{\"attribute\":\"applied_sequence\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},{\"attribute\":\"data_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},{\"attribute\":\"stream_kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}}],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":null},\"id\":{\"kind\":\"entity\",\"label\":\"graph_stream\"},\"query_tokens\":{\"fields\":[{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"id\":{\"attribute\":\"applied_batch_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"applied_batch_id\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"applied_sequence\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"applied_sequence\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"id\":{\"attribute\":\"applied_sequence\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"applied_sequence\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"data_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"data_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"id\":{\"attribute\":\"data_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"data_epoch\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"key\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"stream_kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}}}},\"value\":{\"kind\":\"presence\"}}],\"declaring_id\":{\"attribute\":\"stream_kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"id\":{\"attribute\":\"stream_kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"key\":true,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"stream_kb_id\",\"unique\":true}],\"roles\":[],\"type_id\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}},\"reference_read\":{\"construction_policy\":\"key_fallback\",\"key_fields\":[{\"attribute\":\"stream_kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"graph_stream\"}}],\"target_name\":\"GraphStreamRef\"},\"target_name\":\"GraphStream\"}"))
+# link-component
 _install_model(TypicalDuration, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"typical_duration\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"typical_duration\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"TypicalDuration\"}"))
 # link-component
 _install_model(UpdatedAt, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"datetime\"},\"id\":{\"kind\":\"attribute\",\"label\":\"updated_at\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"updated_at\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"UpdatedAt\"}"))
@@ -657,8 +738,12 @@ _install_runtime_projection(
     _PROJECTION_FINGERPRINT_JSON,
     [
         (Concept, ConceptRef),
+        (GraphAppliedBatch, GraphAppliedBatchRef),
+        (GraphStream, GraphStreamRef),
         (Arrow, ArrowRef),
         (ActiveYears, None),
+        (AppliedBatchId, None),
+        (AppliedSequence, None),
         (ArrowUuid, None),
         (Awards, None),
         (BestFor, None),
@@ -669,6 +754,7 @@ _install_runtime_projection(
         (CoreIngredients, None),
         (Course, None),
         (CreatedAt, None),
+        (DataEpoch, None),
         (Description, None),
         (Difficulty, None),
         (EmergedPeriod, None),
@@ -698,6 +784,7 @@ _install_runtime_projection(
         (SignatureStyle, None),
         (Specialty, None),
         (Status, None),
+        (StreamKbId, None),
         (TypicalDuration, None),
         (UpdatedAt, None),
         (WikiContent, None),

@@ -1,0 +1,384 @@
+{
+  "observed_at_utc": "2026-10-08T14:37:30.466886+00:00",
+  "environment": {
+    "compose_project": "demand-phase0",
+    "backend": "http://127.0.0.1:8000 inside backend container",
+    "typedb_image": "typedb/typedb:3.11.5",
+    "shared_stack": true,
+    "client": "Python urllib in backend container",
+    "timing": "wall-clock request through complete response read and JSON decode; excludes payload JSON encode",
+    "no_browser_or_hocuspocus_serialization": true,
+    "python": "3.13.16",
+    "type_bridge": "1.5.5",
+    "fastapi": "0.135.2"
+  },
+  "routes": {
+    "graph": "/internal/knowledgebases/{kb_slug}/graph",
+    "wiki": "/internal/knowledgebases/{kb_slug}/wiki/bulk"
+  },
+  "requests": [
+    {
+      "kind": "typedb_health",
+      "method": "GET",
+      "status": 200,
+      "duration_ms": 15.891,
+      "request_bytes": 0,
+      "response_bytes": 15
+    },
+    {
+      "kind": "source_read_only",
+      "method": "GET",
+      "status": 200,
+      "duration_ms": 496.167,
+      "request_bytes": 0,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "create_disposable_kb",
+      "method": "POST",
+      "status": 201,
+      "duration_ms": 467.597,
+      "request_bytes": 58,
+      "response_bytes": 160
+    },
+    {
+      "kind": "initial_full_clone",
+      "method": "POST",
+      "status": 200,
+      "duration_ms": 4957.723,
+      "request_bytes": 696005,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "noop_post_1",
+      "method": "POST",
+      "status": 200,
+      "duration_ms": 8073.797,
+      "request_bytes": 547327,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "noop_durable_read_1",
+      "method": "GET",
+      "status": 200,
+      "duration_ms": 415.703,
+      "request_bytes": 0,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "noop_post_2",
+      "method": "POST",
+      "status": 200,
+      "duration_ms": 8492.908,
+      "request_bytes": 547327,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "noop_durable_read_2",
+      "method": "GET",
+      "status": 200,
+      "duration_ms": 493.294,
+      "request_bytes": 0,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "noop_post_3",
+      "method": "POST",
+      "status": 200,
+      "duration_ms": 8988.465,
+      "request_bytes": 547327,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "typedb_health_after_restart",
+      "method": "GET",
+      "status": 200,
+      "duration_ms": 19.569,
+      "request_bytes": 0,
+      "response_bytes": 15
+    },
+    {
+      "kind": "noop_durable_read_3_after_restart",
+      "method": "GET",
+      "status": 200,
+      "duration_ms": 484.254,
+      "request_bytes": 0,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "one_field_change_post_1",
+      "method": "POST",
+      "status": 200,
+      "duration_ms": 8979.255,
+      "request_bytes": 547327,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "change_durable_read_1",
+      "method": "GET",
+      "status": 200,
+      "duration_ms": 463.84,
+      "request_bytes": 0,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "one_field_change_post_2",
+      "method": "POST",
+      "status": 200,
+      "duration_ms": 9029.301,
+      "request_bytes": 547327,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "change_durable_read_2",
+      "method": "GET",
+      "status": 200,
+      "duration_ms": 453.727,
+      "request_bytes": 0,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "one_field_change_post_3",
+      "method": "POST",
+      "status": 200,
+      "duration_ms": 9063.011,
+      "request_bytes": 547327,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "change_durable_read_3",
+      "method": "GET",
+      "status": 200,
+      "duration_ms": 421.649,
+      "request_bytes": 0,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "restore_initial_position",
+      "method": "POST",
+      "status": 200,
+      "duration_ms": 9112.706,
+      "request_bytes": 547327,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "restoration_durable_read",
+      "method": "GET",
+      "status": 200,
+      "duration_ms": 474.694,
+      "request_bytes": 0,
+      "response_bytes": 696005
+    },
+    {
+      "kind": "wiki_full_noop_post_1",
+      "method": "POST",
+      "status": 200,
+      "duration_ms": 7042.619,
+      "request_bytes": 175289,
+      "response_bytes": 29
+    },
+    {
+      "kind": "wiki_full_noop_post_2",
+      "method": "POST",
+      "status": 200,
+      "duration_ms": 6605.872,
+      "request_bytes": 175289,
+      "response_bytes": 29
+    },
+    {
+      "kind": "wiki_full_noop_post_3",
+      "method": "POST",
+      "status": 200,
+      "duration_ms": 6609.08,
+      "request_bytes": 175289,
+      "response_bytes": 29
+    },
+    {
+      "kind": "final_durable_read",
+      "method": "GET",
+      "status": 200,
+      "duration_ms": 462.359,
+      "request_bytes": 0,
+      "response_bytes": 696005
+    }
+  ],
+  "typedb_health": {
+    "status": "ok"
+  },
+  "source": {
+    "slug": "demand-research",
+    "read_only": true,
+    "graph": {
+      "concepts": 475,
+      "arrows": 873,
+      "nonempty_wikis": 475,
+      "finite_position_pairs": 475,
+      "unplaced": 0
+    },
+    "positions_sha256": "73f993872d20a61b1604e2f410c5da22db7bfd33d51d499c5d8564e036678ab2"
+  },
+  "probe": {
+    "slug": "demand-persistence-probe",
+    "kb_id": "01a11bf2-ad2e-7049-976d-c554c92ddf66",
+    "schema_name": "demand"
+  },
+  "clone_verified": true,
+  "graph": {
+    "concepts": 475,
+    "arrows": 873,
+    "nonempty_wikis": 475,
+    "finite_position_pairs": 475,
+    "unplaced": 0
+  },
+  "one_field_change": {
+    "concept_uuid": "010d17c8-1d78-52ff-8d91-0ec8cbba6840",
+    "field": "position_x",
+    "initial_value": 1089.6015841006815,
+    "increment": 0.125,
+    "payload_difference_count": 1
+  },
+  "payload_convention": "Full concepts/arrows snapshot; omit wiki_content and has_wiki as Hocuspocus extractGraphFromYDoc does. No-op means no requested semantic changes; backend updates timestamps and replaces arrows.",
+  "durable_reloads": [
+    {
+      "kind": "noop",
+      "repeat": 1,
+      "semantic_equal_ignoring_updated_at_iid": true,
+      "complete_positions_preserved": true
+    },
+    {
+      "kind": "noop",
+      "repeat": 2,
+      "semantic_equal_ignoring_updated_at_iid": true,
+      "complete_positions_preserved": true
+    },
+    {
+      "kind": "noop",
+      "repeat": 3,
+      "complete_positions_preserved": true,
+      "graph_sizes_preserved": true,
+      "after_backend_process_restart": true
+    },
+    {
+      "kind": "one_field_change",
+      "repeat": 1,
+      "expected_value": 1089.7265841006815,
+      "reloaded_value": 1089.7265841006815,
+      "exact_match": true,
+      "other_semantic_fields_unchanged": true,
+      "graph": {
+        "concepts": 475,
+        "arrows": 873,
+        "nonempty_wikis": 475,
+        "finite_position_pairs": 475,
+        "unplaced": 0
+      }
+    },
+    {
+      "kind": "one_field_change",
+      "repeat": 2,
+      "expected_value": 1089.8515841006815,
+      "reloaded_value": 1089.8515841006815,
+      "exact_match": true,
+      "other_semantic_fields_unchanged": true,
+      "graph": {
+        "concepts": 475,
+        "arrows": 873,
+        "nonempty_wikis": 475,
+        "finite_position_pairs": 475,
+        "unplaced": 0
+      }
+    },
+    {
+      "kind": "one_field_change",
+      "repeat": 3,
+      "expected_value": 1089.9765841006815,
+      "reloaded_value": 1089.9765841006815,
+      "exact_match": true,
+      "other_semantic_fields_unchanged": true,
+      "graph": {
+        "concepts": 475,
+        "arrows": 873,
+        "nonempty_wikis": 475,
+        "finite_position_pairs": 475,
+        "unplaced": 0
+      }
+    }
+  ],
+  "complete": true,
+  "interruption": {
+    "type": "intentional_backend_restart",
+    "cause": "Parent added second allowed local frontend origin for production comparison",
+    "product_failure": false,
+    "no_graph_changes_reported": true
+  },
+  "typedb_health_after_restart": {
+    "status": "ok"
+  },
+  "positions_restored": true,
+  "wiki_entries": 475,
+  "final_graph_and_wikis_equal_prechange_clone_ignoring_updated_at_iid": true,
+  "final_positions_sha256": "73f993872d20a61b1604e2f410c5da22db7bfd33d51d499c5d8564e036678ab2",
+  "statistics": {
+    "noop_post": {
+      "samples_ms": [
+        8073.797,
+        8492.908,
+        8988.465
+      ],
+      "median_ms": 8492.908,
+      "min_ms": 8073.797,
+      "max_ms": 8988.465
+    },
+    "one_field_change_post": {
+      "samples_ms": [
+        8979.255,
+        9029.301,
+        9063.011
+      ],
+      "median_ms": 9029.301,
+      "min_ms": 8979.255,
+      "max_ms": 9063.011
+    },
+    "wiki_full_noop_post": {
+      "samples_ms": [
+        7042.619,
+        6605.872,
+        6609.08
+      ],
+      "median_ms": 6609.08,
+      "min_ms": 6605.872,
+      "max_ms": 7042.619
+    },
+    "full_graph_reads": {
+      "sample_count": 9,
+      "samples_ms": [
+        496.167,
+        415.703,
+        493.294,
+        484.254,
+        463.84,
+        453.727,
+        421.649,
+        474.694,
+        462.359
+      ],
+      "median_ms": 463.84,
+      "min_ms": 415.703,
+      "max_ms": 496.167
+    }
+  },
+  "limitations": [
+    "Three sequential samples only, no statistical threshold or production inference.",
+    "Direct backend HTTP, not Hocuspocus debounce/document serialization/queue timing.",
+    "Backend and TypeDB shared with parent's concurrent browser investigation; contention not controlled.",
+    "Intentional backend restart between no-op and changed-field groups to add production frontend allowed origin; not a product error.",
+    "One-field changes verified through independent GET requests opening new database connections after POST; no restart after changed-field samples.",
+    "Probe KB retained for parent follow-up; parent Demand Research read only and no production data accessed."
+  ],
+  "cleanup": {
+    "throwaway_script_files_created": false,
+    "permanent_source_tests_docs_modified": false,
+    "probe_positions_restored": true,
+    "dedicated_kb_retained": true
+  }
+}

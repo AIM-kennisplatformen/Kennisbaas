@@ -1,0 +1,161 @@
+{
+  "probe": {
+    "events": [
+      {
+        "t": 198501.19999999925,
+        "click": "cleanup-layout-button"
+      },
+      {
+        "t": 198500,
+        "slug": "/kb/demand-sandbox",
+        "nodes": 475,
+        "edges": 873,
+        "doc": 12,
+        "provider": 13,
+        "client": 3499190833,
+        "entities": 475,
+        "startup": "ready",
+        "generation": "VwEN3QT7DC80y9FP7O-GJaroMnOBpxge",
+        "layout": "cleanup-button",
+        "layoutStart": null
+      }
+    ],
+    "longTasks": [
+      {
+        "t": 198500.80000000075,
+        "duration": 1810
+      },
+      {
+        "t": 200311.3999999985,
+        "duration": 90
+      },
+      {
+        "t": 200403.3999999985,
+        "duration": 92
+      },
+      {
+        "t": 200495.80000000075,
+        "duration": 83
+      },
+      {
+        "t": 200579.30000000075,
+        "duration": 79
+      },
+      {
+        "t": 200659.19999999925,
+        "duration": 82
+      },
+      {
+        "t": 200741.69999999925,
+        "duration": 81
+      },
+      {
+        "t": 200822.80000000075,
+        "duration": 79
+      },
+      {
+        "t": 200902,
+        "duration": 79
+      },
+      {
+        "t": 200981.3999999985,
+        "duration": 79
+      },
+      {
+        "t": 201061.1000000015,
+        "duration": 79
+      },
+      {
+        "t": 201141.1000000015,
+        "duration": 81
+      },
+      {
+        "t": 201222.69999999925,
+        "duration": 90
+      },
+      {
+        "t": 201313.3999999985,
+        "duration": 287
+      },
+      {
+        "t": 267363,
+        "duration": 133
+      }
+    ],
+    "frames": [
+      {
+        "t": 198475.1,
+        "gap": 83.39999999999418
+      },
+      {
+        "t": 200391.8,
+        "gap": 1891.7999999999884
+      },
+      {
+        "t": 200491.8,
+        "gap": 100
+      },
+      {
+        "t": 200575.1,
+        "gap": 83.30000000001746
+      },
+      {
+        "t": 200658.3,
+        "gap": 83.19999999998254
+      },
+      {
+        "t": 200733.4,
+        "gap": 75.10000000000582
+      },
+      {
+        "t": 200816.7,
+        "gap": 83.30000000001746
+      },
+      {
+        "t": 200900,
+        "gap": 83.29999999998836
+      },
+      {
+        "t": 200975.1,
+        "gap": 75.10000000000582
+      },
+      {
+        "t": 201058.4,
+        "gap": 83.29999999998836
+      },
+      {
+        "t": 201133.4,
+        "gap": 75
+      },
+      {
+        "t": 201216.7,
+        "gap": 83.30000000001746
+      },
+      {
+        "t": 201308.4,
+        "gap": 91.69999999998254
+      },
+      {
+        "t": 201591.7,
+        "gap": 283.30000000001746
+      },
+      {
+        "t": 267495.6,
+        "gap": 116.59999999997672
+      }
+    ]
+  },
+  "metrics": {
+    "teamSlug": "demand-sandbox",
+    "loadState": "loaded",
+    "startupState": "ready",
+    "isSynced": true,
+    "isSeededWorkspace": false,
+    "isAnimating": false,
+    "nodeCount": 475,
+    "lastLayoutSource": "cleanup-button",
+    "lastLayoutCompletedSource": "cleanup-button",
+    "autoFcoseStartedAt": null,
+    "autoFcoseCompletedAt": null
+  }
+}

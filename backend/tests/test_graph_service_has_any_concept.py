@@ -1,4 +1,4 @@
-"""Unit coverage for ``GraphService.has_any_concept()`` (issue #101).
+"""Integration coverage for ``GraphService.has_any_concept()`` (issue #101).
 
 ``has_any_concept()`` backs the Hocuspocus startup-status probe's
 ``has_graph_data`` field: it must report ``False`` for an empty graph and
@@ -29,17 +29,7 @@ from app.services.typedb import typedb_service
 
 
 
-def _typedb_is_reachable() -> bool:
-    try:
-        return typedb_service.health_check()[0]
-    except Exception:
-        return False
-
-
-requires_typedb = pytest.mark.skipif(
-    not _typedb_is_reachable(),
-    reason="No reachable TypeDB server for integration coverage of has_any_concept()",
-)
+pytestmark = pytest.mark.integration
 
 
 @pytest.fixture
@@ -57,14 +47,12 @@ def music_db() -> Iterator[Database]:
     typedb_service.drop_database(db_name)
 
 
-@requires_typedb
 def test_has_any_concept_false_on_empty_graph(music_db: Database) -> None:
     service = GraphService(music_db, "music")
 
     assert service.has_any_concept() is False
 
 
-@requires_typedb
 def test_has_any_concept_true_after_inserting_one_concept(music_db: Database) -> None:
     service = GraphService(music_db, "music")
     assert service.has_any_concept() is False
@@ -82,7 +70,6 @@ def test_has_any_concept_true_after_inserting_one_concept(music_db: Database) ->
     assert service.has_any_concept() is True
 
 
-@requires_typedb
 def test_has_any_concept_counts_regardless_of_concrete_subtype(music_db: Database) -> None:
     """Polymorphism check (issue #101 review item 1).
 

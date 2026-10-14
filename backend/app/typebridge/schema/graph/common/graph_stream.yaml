@@ -1,0 +1,27 @@
+format: typebridge.schema/v2
+
+# Persistent collaboration identity and atomic delta receipts, stored beside
+# the graph in every knowledgebase database (see docs/adr/0001).
+
+attributes:
+  # Immutable knowledgebase id the database belongs to.
+  stream_kb_id: {value: string}
+  # Replaced by a fresh UUID whenever maintenance rewrites the database.
+  data_epoch: {value: string}
+  applied_sequence: {value: integer}
+  applied_batch_id: {value: string}
+
+entities:
+  # Exactly one per database: the last delta batch applied in this epoch.
+  graph_stream:
+    owns:
+      stream_kb_id: {key: true}
+      data_epoch: {card: 1}
+      applied_sequence: {card: 1}
+      applied_batch_id: {card: {min: 0, max: 1}}
+  # One per applied batch, so a retried batch is recognised and not reapplied.
+  graph_applied_batch:
+    owns:
+      applied_batch_id: {key: true}
+      data_epoch: {card: 1}
+      applied_sequence: {card: 1}

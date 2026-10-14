@@ -64,8 +64,7 @@ function documentLoadedSuccessfully(document) {
 
 export function createRoomRegistry({
   hocuspocus,
-  persistDocumentSnapshot,
-  waitForStoreQuiescence = async () => {},
+  acceptDocumentChanges,
   idleTtlMs = DEFAULT_IDLE_TTL_MS,
   maxWarmDocuments,
   pendingAuthenticationTtlMs = DEFAULT_PENDING_AUTH_TTL_MS,
@@ -81,8 +80,8 @@ export function createRoomRegistry({
   if (!hocuspocus?.documents || typeof hocuspocus.openDirectConnection !== 'function') {
     throw new Error('A Hocuspocus 4.6 collaboration core is required');
   }
-  if (typeof persistDocumentSnapshot !== 'function') {
-    throw new Error('persistDocumentSnapshot is required');
+  if (typeof acceptDocumentChanges !== 'function') {
+    throw new Error('acceptDocumentChanges is required');
   }
 
   const ttlMs = nonNegativeInteger(idleTtlMs, 'ROOM_IDLE_TTL_MS');
@@ -129,8 +128,8 @@ export function createRoomRegistry({
     let timer;
     return Promise.race([
       promise,
-      new Promise((resolve) => {
-        timer = setTimer(() => resolve('timeout'), settleTimeoutMs);
+      new Promise((_, reject) => {
+        timer = setTimer(() => reject(roomError('TIMEOUT')), settleTimeoutMs);
       }),
     ]).finally(() => clearTimer(timer));
   }
@@ -188,15 +187,15 @@ export function createRoomRegistry({
       return false;
     }
 
-    // `evicting` first: new authentications, syncs and confirmations are
+    // `evicting` first: new authentications, syncs and acceptances are
     // refused from here on, so the drain below can only shrink.
     record.state = 'evicting';
     record.evictionReason = reason;
     clearIdleTimer(record);
 
-    // A protected operation (an in-flight /confirm-persistence) outlives the
-    // tab that started it. Now that the room is evicting it bails at its next
-    // generation check and releases the room.
+    // A protected operation (an in-flight stateless acceptance or projection
+    // status request) outlives the tab that started it. Now that the room is
+    // evicting it fails its next beforeSync check and releases the room.
     if (drain && !force && !await waitUntil(
       () => record.protectedOperations === 0,
       settleTimeoutMs,
@@ -222,11 +221,12 @@ export function createRoomRegistry({
     }
 
     if (skipPersistence && force) {
+      record.document.__forceRoomUnload = true;
       record.document.removeDirectConnection();
       record.lease.document = null;
     } else {
       try {
-        await withSettleTimeout(persistDocumentSnapshot(record.documentName, record.document));
+        await withSettleTimeout(acceptDocumentChanges(record.documentName, record.document));
       } catch (error) {
         record.lastPersistenceFailure = {
           at: now(),
@@ -236,6 +236,10 @@ export function createRoomRegistry({
           `[RoomRegistry] Final persistence failed for "${record.documentName}" during ${reason}: `
           + record.lastPersistenceFailure.code,
         );
+        if (!force || reason !== 'shutdown') {
+          scheduleIdle(record);
+          return false;
+        }
       }
 
       record.document.__forceRoomUnload = true;
@@ -247,8 +251,6 @@ export function createRoomRegistry({
         );
       }
 
-      hocuspocus.flushPendingStores?.();
-      await withSettleTimeout(waitForStoreQuiescence(record.documentName)).catch(() => undefined);
     }
     await forceActualUnload(record);
 
@@ -344,8 +346,6 @@ export function createRoomRegistry({
         lastPersistenceFailure: null,
         loadState: document.__loadState === 'loaded' ? 'loaded' : 'missing',
         protectedOperations: 0,
-        confirmationInFlight: false,
-        lastConfirmationStartedAt: null,
       };
       rooms.set(documentName, record);
       scheduleIdle(record);
@@ -461,6 +461,7 @@ export function createRoomRegistry({
 
   return {
     rooms,
+    finishLoading: (documentName) => loadingRooms.get(documentName)?.catch(() => undefined) ?? Promise.resolve(),
     openForStartup,
     authenticate,
     beforeSync,

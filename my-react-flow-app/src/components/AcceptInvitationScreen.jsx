@@ -47,13 +47,13 @@ export function AcceptInvitationScreen({
 
   return (
     <div
-      className="min-h-screen bg-[#f3efe8] flex items-center justify-center p-6"
+      className="kb-paper min-h-screen bg-[#f3efe8] flex items-center justify-center p-6"
       data-testid="accept-invitation-screen"
     >
       <div className="w-full max-w-md rounded-2xl border border-[#ddd5c8] bg-[#f7f3ed] p-8 shadow-xl">
         <div className="mb-6 space-y-2">
           <h1 className="text-2xl font-semibold text-stone-800">Join the team</h1>
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-stone-600">
             {preview?.account_exists
               ? 'Enter your account password to confirm this invitation.'
               : 'Set a password to create your account and join the team.'}
@@ -61,8 +61,8 @@ export function AcceptInvitationScreen({
           {preview ? (
             <div className="rounded-md border border-stone-300 bg-white/50 px-3 py-2 text-sm text-stone-700">
               <div className="font-medium">{preview.team_name}</div>
-              <div className="text-stone-500">Invited as {preview.email}</div>
-              {preview.inviter_name ? <div className="text-stone-500">Invited by {preview.inviter_name}</div> : null}
+              <div className="text-stone-600">Invited as {preview.email}</div>
+              {preview.inviter_name ? <div className="text-stone-600">Invited by {preview.inviter_name}</div> : null}
             </div>
           ) : null}
         </div>
