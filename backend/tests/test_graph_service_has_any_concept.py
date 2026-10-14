@@ -22,12 +22,11 @@ from collections.abc import Iterator
 import pytest
 from type_bridge import Database
 
-from app.models.registry import register_schema
+from app.services.schema_provisioning import apply_schema
 from app.services.graph_service import GraphService
 from app.services.typedb import typedb_service
 
 
-TYPEDB_ADDRESS = f"{typedb_service.config.host}:{typedb_service.config.port}"
 
 
 def _typedb_is_reachable() -> bool:
@@ -52,8 +51,8 @@ def music_db() -> Iterator[Database]:
     """
 
     db_name = f"test_has_any_concept_{uuid.uuid4().hex[:12]}"
-    with Database(address=TYPEDB_ADDRESS, database=db_name) as db:
-        register_schema(db, "music")
+    apply_schema("music", db_name)
+    with typedb_service.open_database(db_name) as db:
         yield db
     typedb_service.drop_database(db_name)
 

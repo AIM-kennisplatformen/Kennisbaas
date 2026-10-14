@@ -4,9 +4,9 @@ Mirrors the shape of ``team_registry`` (get / require / ensure helpers and a
 module-level singleton) but persists ``User`` entities in a dedicated TypeDB
 database instead of an on-disk JSON file.
 
-Each public method opens a short-lived ``Database`` connection through the
-type-bridge context manager, matching the per-operation connection pattern used
-by the knowledgebase graph boundary.
+Each public method opens a short-lived ``Database`` connection through
+``typedb_service.open_database``, matching the per-operation connection
+pattern used by the knowledgebase graph boundary.
 """
 
 from __future__ import annotations
@@ -18,24 +18,10 @@ from threading import Lock
 from type_bridge import Database
 
 from app.config import get_settings
-from app.models.registry_schema import (
-    CredentialToken,
-    CredentialTokenConsumedAtEpoch,
-    CredentialTokenDigest,
-    CredentialTokenExpiresAtEpoch,
-    CredentialTokenPurpose,
-    CredentialTokenSubject,
-    Invitation,
-    Membership,
-    IsAdmin,
-    PasswordHash,
-    User,
-    UserEmail,
-    UserId,
-    UserName,
-    register_registry_schema,
-)
+from app.services.registry_queries import relations_with_players
+from app.services.schema_provisioning import apply_schema
 from app.services.typedb import typedb_service
+from app.typebridge.generated import registry_models as R
 from app.utils.identifiers import new_user_id
 from app.utils.passwords import hash_password, verify_password
 
@@ -109,28 +95,23 @@ class UserRegistryService:
 
     # ── Connection helper ────────────────────────────────────────
 
-    def _address(self) -> str:
-        return f"{typedb_service.config.host}:{typedb_service.config.port}"
-
     def _db_name(self) -> str:
         return get_settings().registry_database_name
 
     def ensure_registry(self) -> None:
-        """Ensure the registry database exists and its schema is synced."""
+        """Ensure the registry database exists and its schema is migrated."""
         if self._registry_ready:
             return
         with self._lock:
             if self._registry_ready:
                 return
-            db_name = typedb_service.ensure_named_database(self._db_name())
-            with Database(address=self._address(), database=db_name) as db:
-                register_registry_schema(db)
+            apply_schema("registry", self._db_name())
             self._registry_ready = True
 
     # ── Serialization ────────────────────────────────────────────
 
     @staticmethod
-    def _to_record(user: User) -> UserRecord:
+    def _to_record(user: R.User) -> UserRecord:
         return UserRecord(
             user_id=user.user_id.value,
             email=user.email.value,
@@ -139,27 +120,27 @@ class UserRegistryService:
         )
 
     def _open(self) -> Database:
-        return Database(address=self._address(), database=self._db_name())
+        return typedb_service.open_database(self._db_name())
 
     @staticmethod
-    def _get_by_email(db, email: str) -> User | None:
-        return User.manager(db).filter(email=UserEmail(email)).first()
+    def _get_by_email(db, email: str) -> R.User | None:
+        return R.User.manager(db).filter(email=R.Email(email)).first()
 
     @staticmethod
-    def _get_by_id(db, user_id: str) -> User | None:
-        return User.manager(db).filter(user_id=UserId(user_id)).first()
+    def _get_by_id(db, user_id: str) -> R.User | None:
+        return R.User.manager(db).filter(user_id=R.UserId(user_id)).first()
 
     @staticmethod
     def _count_admins(db) -> int:
         # Server-side reduce-count, not a full-table fetch+hydrate.
-        return User.manager(db).count(is_admin=IsAdmin(True))
+        return R.User.manager(db).filter(is_admin=True).count()
 
     # ── Reads ────────────────────────────────────────────────────
 
     def list_users(self) -> list[UserRecord]:
         self.ensure_registry()
         with self._open() as db:
-            return [self._to_record(user) for user in User.manager(db).all()]
+            return [self._to_record(user) for user in R.User.manager(db).all()]
 
     def get_user_by_email(self, email: str) -> UserRecord | None:
         normalized = normalize_email(email)
@@ -181,7 +162,7 @@ class UserRegistryService:
     def count_users(self) -> int:
         self.ensure_registry()
         with self._open() as db:
-            return User.manager(db).count()
+            return R.User.manager(db).count()
 
     # ── Authentication ───────────────────────────────────────────
 
@@ -230,15 +211,15 @@ class UserRegistryService:
                         f"A user with email '{normalized_email}' already exists."
                     )
 
-                user = User(
-                    user_id=UserId(new_user_id()),
-                    email=UserEmail(normalized_email),
-                    name=UserName(name.strip()),
-                    password_hash=PasswordHash(hash_password(password)),
-                    is_admin=IsAdmin(bool(is_admin)),
+                user = R.User(
+                    user_id=R.UserId(new_user_id()),
+                    email=R.Email(normalized_email),
+                    name=R.Name(name.strip()),
+                    password_hash=R.PasswordHash(hash_password(password)),
+                    is_admin=R.IsAdmin(bool(is_admin)),
                 )
                 try:
-                    User.manager(db).put(user)
+                    R.User.manager(db).put(user)
                 except Exception as exc:  # noqa: BLE001 - inspect for dup race
                     if self._get_by_email(db, normalized_email) is not None:
                         raise DuplicateEmailError(
@@ -265,8 +246,8 @@ class UserRegistryService:
                             "Cannot remove admin rights from the last remaining admin."
                         )
 
-                user.is_admin = IsAdmin(bool(is_admin))
-                User.manager(db).update(user)
+                user.is_admin = R.IsAdmin(bool(is_admin))
+                R.User.manager(db).update(user)
                 refreshed = self._get_by_id(db, user_id)
                 return self._to_record(refreshed)  # type: ignore[arg-type]
 
@@ -279,8 +260,8 @@ class UserRegistryService:
                 user = self._get_by_id(db, user_id)
                 if user is None:
                     raise UserNotFoundError(f"User '{user_id}' was not found.")
-                user.password_hash = PasswordHash(hash_password(new_password))
-                User.manager(db).update(user)
+                user.password_hash = R.PasswordHash(hash_password(new_password))
+                R.User.manager(db).update(user)
 
     def set_password_for_email(self, email: str, new_password: str) -> UserRecord:
         """Reset a user's password by email (AC-14 reset flow).
@@ -300,8 +281,8 @@ class UserRegistryService:
                 user = self._get_by_email(db, normalized)
                 if user is None:
                     raise UserNotFoundError(f"User '{normalized}' was not found.")
-                user.password_hash = PasswordHash(hash_password(new_password))
-                User.manager(db).update(user)
+                user.password_hash = R.PasswordHash(hash_password(new_password))
+                R.User.manager(db).update(user)
                 refreshed = self._get_by_email(db, normalized)
                 return self._to_record(refreshed)  # type: ignore[arg-type]
 
@@ -317,12 +298,12 @@ class UserRegistryService:
             raise ValueError("Complete credential token metadata is required.")
         self.ensure_registry()
         with self._open() as db:
-            CredentialToken.manager(db).put(
-                CredentialToken(
-                    digest=CredentialTokenDigest(digest),
-                    subject_email=CredentialTokenSubject(normalized_email),
-                    purpose=CredentialTokenPurpose(purpose),
-                    expires_at_epoch=CredentialTokenExpiresAtEpoch(expires_at_epoch),
+            R.CredentialToken.manager(db).put(
+                R.CredentialToken(
+                    digest=R.Digest(digest),
+                    subject_email=R.SubjectEmail(normalized_email),
+                    purpose=R.Purpose(purpose),
+                    expires_at_epoch=R.ExpiresAtEpoch(expires_at_epoch),
                 )
             )
 
@@ -345,8 +326,8 @@ class UserRegistryService:
             try:
                 with self._open() as db:
                     with db.transaction("write") as tx:
-                        token = CredentialToken.manager(tx).filter(
-                            digest=CredentialTokenDigest(digest)
+                        token = R.CredentialToken.manager(tx).filter(
+                            digest=R.Digest(digest)
                         ).first()
                         if token is None:
                             raise CredentialTokenInvalidError()
@@ -361,10 +342,10 @@ class UserRegistryService:
                         user = self._get_by_email(tx, normalized_email)
                         if user is None:
                             raise UserNotFoundError(f"User '{normalized_email}' was not found.")
-                        user.password_hash = PasswordHash(hash_password(new_password))
-                        User.manager(tx).update(user)
-                        token.consumed_at_epoch = CredentialTokenConsumedAtEpoch(now_epoch)
-                        CredentialToken.manager(tx).update(token)
+                        user.password_hash = R.PasswordHash(hash_password(new_password))
+                        R.User.manager(tx).update(user)
+                        token.consumed_at_epoch = R.ConsumedAtEpoch(now_epoch)
+                        R.CredentialToken.manager(tx).update(token)
                         return self._to_record(user)
             except RuntimeError as exc:
                 if attempt == 0 and "[STC2]" in str(exc):
@@ -383,25 +364,13 @@ class UserRegistryService:
                     if bool(user.is_admin.value) and self._count_admins(tx) <= 1:
                         raise LastAdminError("Cannot delete the last remaining admin.")
 
-                    memberships = Membership.manager(tx).all()
-                    for membership in memberships:
-                        member_id = getattr(
-                            getattr(getattr(membership, "member", None), "user_id", None),
-                            "value",
-                            None,
-                        )
-                        if member_id == user_id:
-                            Membership.manager(tx).delete(membership)
+                    memberships = R.Membership.manager(tx)
+                    for membership in relations_with_players(tx, R.Membership, member=user):
+                        memberships.delete(membership)
 
-                    invitations = Invitation.manager(tx).all()
-                    for invitation in invitations:
-                        inviter_id = getattr(
-                            getattr(invitation, "invited_by_user_id", None), "value", None
-                        )
-                        if inviter_id == user_id:
-                            Invitation.manager(tx).delete(invitation)
+                    R.Invitation.manager(tx).filter(invited_by_user_id=user_id).delete()
 
-                    User.manager(tx).delete(user)
+                    R.User.manager(tx).delete(user)
 
     # ── Bootstrap + test reset ───────────────────────────────────
 
@@ -415,19 +384,19 @@ class UserRegistryService:
         self.ensure_registry()
         with self._lock:
             with self._open() as db:
-                if User.manager(db).count() > 0:
+                if R.User.manager(db).count() > 0:
                     return None
                 email = normalize_email(settings.bootstrap_admin_email)
-                user = User(
-                    user_id=UserId(new_user_id()),
-                    email=UserEmail(email),
-                    name=UserName(settings.bootstrap_admin_name.strip() or "Admin"),
-                    password_hash=PasswordHash(
+                user = R.User(
+                    user_id=R.UserId(new_user_id()),
+                    email=R.Email(email),
+                    name=R.Name(settings.bootstrap_admin_name.strip() or "Admin"),
+                    password_hash=R.PasswordHash(
                         hash_password(settings.bootstrap_admin_password)
                     ),
-                    is_admin=IsAdmin(True),
+                    is_admin=R.IsAdmin(True),
                 )
-                User.manager(db).put(user)
+                R.User.manager(db).put(user)
                 stored = self._get_by_email(db, email)
                 return self._to_record(stored) if stored is not None else None
 
@@ -461,7 +430,9 @@ class UserRegistryService:
     def reset_to_bootstrap_admin(self) -> None:
         """Test-only: clear registry data and recreate only the admin.
 
-        Guarded by the caller (``Settings.allow_test_reset``).
+        Guarded by the caller (``Settings.allow_test_reset``). Dropping the
+        database also drops its migration journal, so the ``ensure_registry``
+        call inside ``bootstrap_first_admin`` re-applies the schema from scratch.
         """
 
         with self._lock:

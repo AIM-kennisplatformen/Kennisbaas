@@ -1,0 +1,587 @@
+define
+entity band;
+
+define
+entity concept;
+
+define
+entity genre;
+
+define
+entity instrument;
+
+define
+entity musician;
+
+define
+entity song;
+
+define
+entity unidentified_flying_concept;
+
+define
+relation arrow;
+
+define
+relation generic_arrow;
+
+define
+attribute active_years;
+
+define
+attribute album;
+
+define
+attribute arrow_uuid;
+
+define
+attribute band_status;
+
+define
+attribute birth_place;
+
+define
+attribute birth_year;
+
+define
+attribute characteristics;
+
+define
+attribute chart_position;
+
+define
+attribute composers;
+
+define
+attribute concept_uuid;
+
+define
+attribute created_at;
+
+define
+attribute death_year;
+
+define
+attribute description;
+
+define
+attribute difficulty;
+
+define
+attribute disbanded_year;
+
+define
+attribute duration_value;
+
+define
+attribute emerged_decade;
+
+define
+attribute first_appeared;
+
+define
+attribute flipped_direction;
+
+define
+attribute formed_year;
+
+define
+attribute image_url;
+
+define
+attribute instrument_category;
+
+define
+attribute instrument_range;
+
+define
+attribute is_unplaced;
+
+define
+attribute label_backward;
+
+define
+attribute label_forward;
+
+define
+attribute label_value;
+
+define
+attribute lyrics_excerpt;
+
+define
+attribute members_count;
+
+define
+attribute origin;
+
+define
+attribute origin_region;
+
+define
+attribute origins;
+
+define
+attribute parent_genre;
+
+define
+attribute popularity_peak;
+
+define
+attribute position_x;
+
+define
+attribute position_y;
+
+define
+attribute real_name;
+
+define
+attribute recording_location;
+
+define
+attribute release_year;
+
+define
+attribute updated_at;
+
+define
+attribute wiki_content;
+
+define
+band sub concept;
+
+define
+genre sub concept;
+
+define
+instrument sub concept;
+
+define
+musician sub concept;
+
+define
+song sub concept;
+
+define
+unidentified_flying_concept sub concept;
+
+define
+generic_arrow sub arrow;
+
+define
+active_years value string;
+
+define
+album value string;
+
+define
+arrow_uuid value string;
+
+define
+band_status value string;
+
+define
+birth_place value string;
+
+define
+birth_year value integer;
+
+define
+characteristics value string;
+
+define
+chart_position value integer;
+
+define
+composers value string;
+
+define
+concept_uuid value string;
+
+define
+created_at value datetime;
+
+define
+death_year value integer;
+
+define
+description value string;
+
+define
+difficulty value string;
+
+define
+disbanded_year value integer;
+
+define
+duration_value value integer;
+
+define
+emerged_decade value string;
+
+define
+first_appeared value string;
+
+define
+flipped_direction value boolean;
+
+define
+formed_year value integer;
+
+define
+image_url value string;
+
+define
+instrument_category value string;
+
+define
+instrument_range value string;
+
+define
+is_unplaced value boolean;
+
+define
+label_backward value string;
+
+define
+label_forward value string;
+
+define
+label_value value string;
+
+define
+lyrics_excerpt value string;
+
+define
+members_count value integer;
+
+define
+origin value string;
+
+define
+origin_region value string;
+
+define
+origins value string;
+
+define
+parent_genre value string;
+
+define
+popularity_peak value string;
+
+define
+position_x value double;
+
+define
+position_y value double;
+
+define
+real_name value string;
+
+define
+recording_location value string;
+
+define
+release_year value integer;
+
+define
+updated_at value datetime;
+
+define
+wiki_content value string;
+
+define
+band owns band_status;
+
+define
+band owns disbanded_year;
+
+define
+band owns formed_year;
+
+define
+band owns image_url;
+
+define
+band owns members_count;
+
+define
+band owns origin;
+
+define
+concept owns concept_uuid;
+
+define
+concept owns created_at;
+
+define
+concept owns description;
+
+define
+concept owns is_unplaced;
+
+define
+concept owns label_value;
+
+define
+concept owns position_x;
+
+define
+concept owns position_y;
+
+define
+concept owns updated_at;
+
+define
+concept owns wiki_content;
+
+define
+genre owns characteristics;
+
+define
+genre owns emerged_decade;
+
+define
+genre owns origins;
+
+define
+genre owns parent_genre;
+
+define
+genre owns popularity_peak;
+
+define
+instrument owns difficulty;
+
+define
+instrument owns first_appeared;
+
+define
+instrument owns image_url;
+
+define
+instrument owns instrument_category;
+
+define
+instrument owns instrument_range;
+
+define
+instrument owns origin_region;
+
+define
+musician owns active_years;
+
+define
+musician owns birth_place;
+
+define
+musician owns birth_year;
+
+define
+musician owns death_year;
+
+define
+musician owns image_url;
+
+define
+musician owns real_name;
+
+define
+song owns album;
+
+define
+song owns chart_position;
+
+define
+song owns composers;
+
+define
+song owns duration_value;
+
+define
+song owns lyrics_excerpt;
+
+define
+song owns recording_location;
+
+define
+song owns release_year;
+
+define
+arrow owns arrow_uuid;
+
+define
+arrow owns created_at;
+
+define
+arrow owns description;
+
+define
+arrow owns flipped_direction;
+
+define
+arrow owns label_backward;
+
+define
+arrow owns label_forward;
+
+define
+arrow owns updated_at;
+
+define
+arrow relates source;
+
+define
+arrow relates target;
+
+define
+concept plays arrow:source;
+
+define
+concept plays arrow:target;
+
+define
+entity concept @abstract;
+
+define
+relation arrow @abstract;
+
+define
+band owns band_status @card(0..1);
+
+define
+band owns disbanded_year @card(0..1);
+
+define
+band owns formed_year @card(0..1);
+
+define
+band owns image_url @card(0..1);
+
+define
+band owns members_count @card(0..1);
+
+define
+band owns origin @card(0..1);
+
+define
+concept owns concept_uuid @key;
+
+define
+concept owns created_at @card(1..1);
+
+define
+concept owns description @card(1..1);
+
+define
+concept owns is_unplaced @card(0..1);
+
+define
+concept owns label_value @card(1..1);
+
+define
+concept owns position_x @card(1..1);
+
+define
+concept owns position_y @card(1..1);
+
+define
+concept owns updated_at @card(1..1);
+
+define
+concept owns wiki_content @card(0..1);
+
+define
+genre owns characteristics @card(0..1);
+
+define
+genre owns emerged_decade @card(0..1);
+
+define
+genre owns origins @card(0..1);
+
+define
+genre owns parent_genre @card(0..1);
+
+define
+genre owns popularity_peak @card(0..1);
+
+define
+instrument owns difficulty @card(0..1);
+
+define
+instrument owns first_appeared @card(0..1);
+
+define
+instrument owns image_url @card(0..1);
+
+define
+instrument owns instrument_category @card(0..1);
+
+define
+instrument owns instrument_range @card(0..1);
+
+define
+instrument owns origin_region @card(0..1);
+
+define
+musician owns active_years @card(0..1);
+
+define
+musician owns birth_place @card(0..1);
+
+define
+musician owns birth_year @card(0..1);
+
+define
+musician owns death_year @card(0..1);
+
+define
+musician owns image_url @card(0..1);
+
+define
+musician owns real_name @card(0..1);
+
+define
+song owns album @card(0..1);
+
+define
+song owns chart_position @card(0..1);
+
+define
+song owns composers @card(0..1);
+
+define
+song owns duration_value @card(0..1);
+
+define
+song owns lyrics_excerpt @card(0..1);
+
+define
+song owns recording_location @card(0..1);
+
+define
+song owns release_year @card(0..1);
+
+define
+arrow owns arrow_uuid @key;
+
+define
+arrow owns created_at @card(1..1);
+
+define
+arrow owns description @card(1..1);
+
+define
+arrow owns flipped_direction @card(0..1);
+
+define
+arrow owns label_backward @card(1..1);
+
+define
+arrow owns label_forward @card(1..1);
+
+define
+arrow owns updated_at @card(1..1);

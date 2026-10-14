@@ -4,27 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from threading import Lock
-
-from type_bridge import Database
+from typing import Any
 
 from app.config import get_settings
-from app.models.registry import require_schema_definition
-from app.models.registry_schema import (
-    GraphSubsetFieldName,
-    GraphSubsetValue,
-    GraphSubsetValueId,
-    GraphSubsetValueLabel,
-    Knowledgebase,
-    KnowledgebaseId,
-    KnowledgebaseSubsetValue,
-    Team,
-    TeamId,
-    TeamKnowledgebaseAssignment,
-    TeamSubsetAssignment,
-    TeamSubsetAssignmentId,
-    register_registry_schema,
-)
+from app.models.schemas import require_graph_schema
+from app.services.registry_queries import relations_with_players
+from app.services.schema_provisioning import apply_schema
 from app.services.typedb import typedb_service
+from app.typebridge.generated import registry_models as R
 from app.utils.identifiers import (
     new_graph_subset_value_id,
     new_team_subset_assignment_id,
@@ -63,9 +50,6 @@ class GraphSubsetService:
         self._lock = Lock()
         self._registry_ready = False
 
-    def _address(self) -> str:
-        return f"{typedb_service.config.host}:{typedb_service.config.port}"
-
     def _db_name(self) -> str:
         return get_settings().registry_database_name
 
@@ -75,40 +59,37 @@ class GraphSubsetService:
         with self._lock:
             if self._registry_ready:
                 return
-            db_name = typedb_service.ensure_named_database(self._db_name())
-            with Database(address=self._address(), database=db_name) as db:
-                register_registry_schema(db)
+            apply_schema("registry", self._db_name())
             self._registry_ready = True
 
     def mark_registry_stale(self) -> None:
         self._registry_ready = False
 
-    def _open(self) -> Database:
-        return Database(address=self._address(), database=self._db_name())
+    def _open(self) -> Any:
+        return typedb_service.open_database(self._db_name())
 
     @staticmethod
-    def _get_kb(db, kb_id: str) -> Knowledgebase | None:
-        return Knowledgebase.manager(db).filter(kb_id=KnowledgebaseId(kb_id)).first()
+    def _get_kb(db, kb_id: str) -> R.Knowledgebase | None:
+        return R.Knowledgebase.manager(db).filter(kb_id=R.KbId(kb_id)).first()
 
     @staticmethod
-    def _get_team(db, team_id: str) -> Team | None:
-        return Team.manager(db).filter(team_id=TeamId(team_id)).first()
+    def _get_team(db, team_id: str) -> R.Team | None:
+        return R.Team.manager(db).filter(team_id=R.TeamId(team_id)).first()
 
     @staticmethod
-    def _field_name(kb: Knowledgebase) -> str | None:
-        definition = require_schema_definition(kb.schema_name.value)
-        return definition.graph_subset_field
+    def _field_name(kb: R.Knowledgebase) -> str | None:
+        return require_graph_schema(kb.schema_name.value).graph_subset_field
 
     @staticmethod
-    def _record(value: GraphSubsetValue) -> SubsetValueRecord:
+    def _record(value: R.GraphSubsetValue) -> SubsetValueRecord:
         return SubsetValueRecord(
             value_id=value.subset_value_id.value,
-            value=value.value.value,
+            value=value.subset_label.value,
         )
 
     @staticmethod
-    def _catalog_entities(db, kb: Knowledgebase) -> list[GraphSubsetValue]:
-        relations = KnowledgebaseSubsetValue.manager(db).filter(knowledgebase=kb).all()
+    def _catalog_entities(db, kb: R.Knowledgebase) -> list[R.GraphSubsetValue]:
+        relations = relations_with_players(db, R.KnowledgebaseSubsetValue, knowledgebase=kb)
         return [relation.subset_value for relation in relations if relation.subset_value is not None]
 
     def read_values(self, kb_id: str) -> TeamSubsetContext:
@@ -142,35 +123,34 @@ class GraphSubsetService:
                     raise GraphSubsetError("This knowledgebase schema has no subset field.")
 
                 existing = self._catalog_entities(db, kb)
-                existing_by_key = {item.value.value.casefold(): item for item in existing}
+                existing_by_key = {item.subset_label.value.casefold(): item for item in existing}
                 desired_keys = {value.casefold() for value in clean_values}
 
                 for item in existing:
-                    if item.value.value.casefold() in desired_keys:
+                    if item.subset_label.value.casefold() in desired_keys:
                         continue
-                    assignments = TeamSubsetAssignment.manager(db).filter(
-                        knowledgebase=kb, subset_value=item
-                    ).all()
+                    assignments = relations_with_players(
+                        db, R.TeamSubsetAssignment, knowledgebase=kb, subset_value=item
+                    )
                     for assignment in assignments:
-                        TeamSubsetAssignment.manager(db).delete(assignment)
-                    relation = KnowledgebaseSubsetValue.manager(db).filter(
-                        knowledgebase=kb, subset_value=item
-                    ).first()
-                    if relation is not None:
-                        KnowledgebaseSubsetValue.manager(db).delete(relation)
-                    GraphSubsetValue.manager(db).delete(item)
+                        R.TeamSubsetAssignment.manager(db).delete(assignment)
+                    for relation in relations_with_players(
+                        db, R.KnowledgebaseSubsetValue, knowledgebase=kb, subset_value=item
+                    ):
+                        R.KnowledgebaseSubsetValue.manager(db).delete(relation)
+                    R.GraphSubsetValue.manager(db).delete(item)
 
                 for value in clean_values:
                     if value.casefold() in existing_by_key:
                         continue
-                    entity = GraphSubsetValue(
-                        subset_value_id=GraphSubsetValueId(new_graph_subset_value_id()),
-                        field_name=GraphSubsetFieldName(field_name or ""),
-                        value=GraphSubsetValueLabel(value),
+                    entity = R.GraphSubsetValue(
+                        subset_value_id=R.SubsetValueId(new_graph_subset_value_id()),
+                        field_name=R.FieldName(field_name or ""),
+                        subset_label=R.SubsetLabel(value),
                     )
-                    GraphSubsetValue.manager(db).put(entity)
-                    KnowledgebaseSubsetValue.manager(db).put(
-                        KnowledgebaseSubsetValue(knowledgebase=kb, subset_value=entity)
+                    R.GraphSubsetValue.manager(db).put(entity)
+                    R.KnowledgebaseSubsetValue.manager(db).put(
+                        R.KnowledgebaseSubsetValue(knowledgebase=kb, subset_value=entity)
                     )
         return self.list_values(kb_id)
 
@@ -192,12 +172,12 @@ class GraphSubsetService:
             team = self._get_team(db, team_id)
             if team is None:
                 raise LookupError(f"Team '{team_id}' was not found.")
-            assignments = TeamSubsetAssignment.manager(db).filter(
-                knowledgebase=kb, team=team
-            ).all()
+            assignments = relations_with_players(
+                db, R.TeamSubsetAssignment, knowledgebase=kb, team=team
+            )
             assigned = sorted(
                 {
-                    assignment.subset_value.value.value
+                    assignment.subset_value.subset_label.value
                     for assignment in assignments
                     if assignment.subset_value is not None
                 },
@@ -219,22 +199,25 @@ class GraphSubsetService:
                 if team is None:
                     raise LookupError(f"Team '{team_id}' was not found.")
                 catalog = {
-                    item.value.value.casefold(): item for item in self._catalog_entities(db, kb)
+                    item.subset_label.value.casefold(): item
+                    for item in self._catalog_entities(db, kb)
                 }
                 unknown = [value for value in clean_values if value.casefold() not in catalog]
                 if unknown:
                     raise GraphSubsetError(f"Unknown subset value: {unknown[0]}")
 
-                manager = TeamSubsetAssignment.manager(db)
-                for assignment in manager.filter(knowledgebase=kb, team=team).all():
+                manager = R.TeamSubsetAssignment.manager(db)
+                for assignment in relations_with_players(
+                    db, R.TeamSubsetAssignment, knowledgebase=kb, team=team
+                ):
                     manager.delete(assignment)
                 for value in clean_values:
                     manager.put(
-                        TeamSubsetAssignment(
+                        R.TeamSubsetAssignment(
                             team=team,
                             knowledgebase=kb,
                             subset_value=catalog[value.casefold()],
-                            team_subset_assignment_id=TeamSubsetAssignmentId(
+                            team_subset_assignment_id=R.TeamSubsetAssignmentId(
                                 new_team_subset_assignment_id()
                             ),
                         )
@@ -255,7 +238,7 @@ class GraphSubsetService:
                 kb = self._get_kb(db, kb_id)
                 if kb is None:
                     raise LookupError(f"Knowledgebase '{kb_id}' was not found.")
-                definition = require_schema_definition(kb.schema_name.value)
+                definition = require_graph_schema(kb.schema_name.value)
                 defaults = self._normalize_values(
                     list(definition.default_graph_subset_values)
                 )
@@ -267,39 +250,41 @@ class GraphSubsetService:
                 if not subset_values:
                     subset_values = []
                     for value in defaults:
-                        entity = GraphSubsetValue(
-                            subset_value_id=GraphSubsetValueId(new_graph_subset_value_id()),
-                            field_name=GraphSubsetFieldName(definition.graph_subset_field or ""),
-                            value=GraphSubsetValueLabel(value),
+                        entity = R.GraphSubsetValue(
+                            subset_value_id=R.SubsetValueId(new_graph_subset_value_id()),
+                            field_name=R.FieldName(definition.graph_subset_field or ""),
+                            subset_label=R.SubsetLabel(value),
                         )
-                        GraphSubsetValue.manager(db).put(entity)
-                        KnowledgebaseSubsetValue.manager(db).put(
-                            KnowledgebaseSubsetValue(knowledgebase=kb, subset_value=entity)
+                        R.GraphSubsetValue.manager(db).put(entity)
+                        R.KnowledgebaseSubsetValue.manager(db).put(
+                            R.KnowledgebaseSubsetValue(knowledgebase=kb, subset_value=entity)
                         )
                         subset_values.append(entity)
 
                 if not assign_existing_teams:
                     return
 
-                kb_assignments = TeamKnowledgebaseAssignment.manager(db).filter(
-                    knowledgebase=kb
-                ).all()
-                manager = TeamSubsetAssignment.manager(db)
+                kb_assignments = relations_with_players(
+                    db, R.TeamKnowledgebaseAssignment, knowledgebase=kb
+                )
+                manager = R.TeamSubsetAssignment.manager(db)
                 for kb_assignment in kb_assignments:
                     if kb_assignment.team is None:
                         continue
-                    if manager.filter(
+                    if relations_with_players(
+                        db,
+                        R.TeamSubsetAssignment,
                         knowledgebase=kb,
                         team=kb_assignment.team,
-                    ).all():
+                    ):
                         continue
                     for subset_value in subset_values:
                         manager.put(
-                            TeamSubsetAssignment(
+                            R.TeamSubsetAssignment(
                                 team=kb_assignment.team,
                                 knowledgebase=kb,
                                 subset_value=subset_value,
-                                team_subset_assignment_id=TeamSubsetAssignmentId(
+                                team_subset_assignment_id=R.TeamSubsetAssignmentId(
                                     new_team_subset_assignment_id()
                                 ),
                             )
@@ -318,16 +303,16 @@ class GraphSubsetService:
                     raise LookupError(f"Knowledgebase '{kb_id}' was not found.")
                 if team is None:
                     raise LookupError(f"Team '{team_id}' was not found.")
-                manager = TeamSubsetAssignment.manager(db)
-                if manager.filter(knowledgebase=kb, team=team).all():
+                manager = R.TeamSubsetAssignment.manager(db)
+                if relations_with_players(db, R.TeamSubsetAssignment, knowledgebase=kb, team=team):
                     return
                 for subset_value in self._catalog_entities(db, kb):
                     manager.put(
-                        TeamSubsetAssignment(
+                        R.TeamSubsetAssignment(
                             team=team,
                             knowledgebase=kb,
                             subset_value=subset_value,
-                            team_subset_assignment_id=TeamSubsetAssignmentId(
+                            team_subset_assignment_id=R.TeamSubsetAssignmentId(
                                 new_team_subset_assignment_id()
                             ),
                         )

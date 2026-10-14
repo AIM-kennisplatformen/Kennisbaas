@@ -1,15 +1,22 @@
 from __future__ import annotations
 
 from collections import Counter
-from contextlib import AbstractContextManager
 from typing import Any
 
-from app.models.graph_base import GenericArrow
-from app.models.music_domain import Musician
+from type_bridge.session import TransactionContext
+from typedb.driver import TransactionType
+
+from app.models.schemas import type_label
 from app.services.graph_service import GraphService
+from app.typebridge.generated.music_models import GenericArrow, Musician
 
 
-class FakeTransaction(AbstractContextManager["FakeTransaction"]):
+class FakeTransaction(TransactionContext):
+    """A write transaction that never reaches TypeDB."""
+
+    def __init__(self) -> None:  # noqa: D107 - bypasses the driver-backed init
+        self.tx_type = TransactionType.WRITE
+
     def __enter__(self) -> "FakeTransaction":
         return self
 
@@ -40,25 +47,25 @@ class CountingManager:
         self.terminals = terminals
 
     def all(self) -> list[Any]:
-        self.terminals[f"all:{self.model_cls.flags.name}"] += 1
+        self.terminals[f"all:{type_label(self.model_cls)}"] += 1
         return list(self.records.get(self.model_cls, []))
 
     def put_many(self, instances: list[Any]) -> list[Any]:
-        self.terminals[f"put_many:{self.model_cls.flags.name}"] += 1
+        self.terminals[f"put_many:{type_label(self.model_cls)}"] += 1
         self.records.setdefault(self.model_cls, []).extend(instances)
         return instances
 
     def update(self, instance: Any) -> Any:
-        self.terminals[f"update:{self.model_cls.flags.name}"] += 1
+        self.terminals[f"update:{type_label(self.model_cls)}"] += 1
         return instance
 
     def put(self, instance: Any) -> Any:
-        self.terminals[f"put:{self.model_cls.flags.name}"] += 1
+        self.terminals[f"put:{type_label(self.model_cls)}"] += 1
         self.records.setdefault(self.model_cls, []).append(instance)
         return instance
 
     def delete(self, instance: Any) -> Any:
-        self.terminals[f"delete:{self.model_cls.flags.name}"] += 1
+        self.terminals[f"delete:{type_label(self.model_cls)}"] += 1
         self.records[self.model_cls].remove(instance)
         return instance
 
@@ -74,12 +81,17 @@ class CountingGraphService(GraphService):
         self.manager_connections.append(self._conn)
         return CountingManager(model_cls, self.records, self.terminals)
 
+    def get_full_graph(self) -> dict[str, list[dict[str, Any]]]:
+        # The committed-graph readback is one polymorphic typed query per root
+        # outside the write transaction; the integration tests cover it.
+        return {"concepts": [], "arrows": []}
 
-def test_full_graph_uses_bounded_prefetch_final_reads_and_batched_creates() -> None:
+
+def test_full_graph_reconciles_in_one_transaction_with_batched_creates() -> None:
     database = FakeDatabase()
     service = CountingGraphService(database)
 
-    result = service.upsert_full_graph(
+    service.upsert_full_graph(
         [{
             "concept_uuid": "concept-one",
             "type_name": "musician",
@@ -104,16 +116,13 @@ def test_full_graph_uses_bounded_prefetch_final_reads_and_batched_creates() -> N
         count for name, count in all_terminals.items() if name != "all:generic_arrow"
     )
     assert database.transaction_entries == 1
-    assert concept_reads == 12  # six concrete concept classes, prefetch plus final response
-    assert all_terminals["all:generic_arrow"] == 2
+    assert concept_reads == 6  # one prefetch per concrete concept class
+    assert all_terminals["all:generic_arrow"] == 1
     assert service.terminals["put_many:musician"] == 1
     assert service.terminals["put_many:generic_arrow"] == 1
     assert not any(name.startswith("filter:") for name in service.terminals)
     assert all(
-        connection is database.write_transaction
-        for connection in service.manager_connections[:7]
+        connection is database.write_transaction for connection in service.manager_connections
     )
-    assert {record["concept_uuid"] for record in result["concepts"]} == {"concept-one"}
-    assert {record["arrow_uuid"] for record in result["arrows"]} == {"arrow-one"}
     assert isinstance(service.records[Musician][0], Musician)
     assert isinstance(service.records[GenericArrow][0], GenericArrow)

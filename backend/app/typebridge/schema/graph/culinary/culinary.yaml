@@ -1,0 +1,83 @@
+format: typebridge.schema/v2
+
+attributes:
+  birth_year: {value: integer}
+  birth_place: {value: string}
+  specialty: {value: string}
+  active_years: {value: string}
+  signature_style: {value: string}
+  awards: {value: string}
+  image_url: {value: string}
+  opened_year: {value: integer}
+  location: {value: string}
+  status: {value: string}
+  seating_capacity: {value: integer}
+  price_range: {value: string}
+  service_style: {value: string}
+  parent_cuisine: {value: string}
+  origin_region: {value: string}
+  emerged_period: {value: string}
+  core_ingredients: {value: string}
+  hallmark_dishes: {value: string}
+  flavor_profile: {value: string}
+  category: {value: string}
+  difficulty: {value: string}
+  typical_duration: {value: string}
+  equipment_needed: {value: string}
+  best_for: {value: string}
+  origin_context: {value: string}
+  introduced_year: {value: integer}
+  course: {value: string}
+  main_ingredients: {value: string}
+  serving_temperature: {value: string}
+  preparation_time: {value: integer}
+
+entities:
+  chef:
+    sub: concept
+    owns:
+      birth_year: {card: {min: 0, max: 1}}
+      birth_place: {card: {min: 0, max: 1}}
+      specialty: {card: {min: 0, max: 1}}
+      active_years: {card: {min: 0, max: 1}}
+      signature_style: {card: {min: 0, max: 1}}
+      awards: {card: {min: 0, max: 1}}
+      image_url: {card: {min: 0, max: 1}}
+  restaurant:
+    sub: concept
+    owns:
+      opened_year: {card: {min: 0, max: 1}}
+      location: {card: {min: 0, max: 1}}
+      status: {card: {min: 0, max: 1}}
+      seating_capacity: {card: {min: 0, max: 1}}
+      price_range: {card: {min: 0, max: 1}}
+      service_style: {card: {min: 0, max: 1}}
+      image_url: {card: {min: 0, max: 1}}
+  cuisine:
+    sub: concept
+    owns:
+      parent_cuisine: {card: {min: 0, max: 1}}
+      origin_region: {card: {min: 0, max: 1}}
+      emerged_period: {card: {min: 0, max: 1}}
+      core_ingredients: {card: {min: 0, max: 1}}
+      hallmark_dishes: {card: {min: 0, max: 1}}
+      flavor_profile: {card: {min: 0, max: 1}}
+  technique:
+    sub: concept
+    owns:
+      category: {card: {min: 0, max: 1}}
+      difficulty: {card: {min: 0, max: 1}}
+      typical_duration: {card: {min: 0, max: 1}}
+      equipment_needed: {card: {min: 0, max: 1}}
+      best_for: {card: {min: 0, max: 1}}
+      origin_context: {card: {min: 0, max: 1}}
+  dish:
+    sub: concept
+    owns:
+      introduced_year: {card: {min: 0, max: 1}}
+      course: {card: {min: 0, max: 1}}
+      main_ingredients: {card: {min: 0, max: 1}}
+      serving_temperature: {card: {min: 0, max: 1}}
+      preparation_time: {card: {min: 0, max: 1}}
+      difficulty: {card: {min: 0, max: 1}}
+      image_url: {card: {min: 0, max: 1}}

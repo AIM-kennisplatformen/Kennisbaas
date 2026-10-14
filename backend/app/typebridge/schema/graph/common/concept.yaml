@@ -1,0 +1,59 @@
+format: typebridge.schema/v2
+
+# Domain-independent graph layer shared by every graph schema (music,
+# culinary, demand). Attribute labels double as generated Python field names.
+
+attributes:
+  # UUIDv7 public identities; TypeDB iids stay internal.
+  concept_uuid: {value: string}
+  arrow_uuid: {value: string}
+  # Node title. API field `label`; `label` itself is a TypeQL keyword.
+  label_value: {value: string}
+  # Edge labels, one per direction.
+  label_forward: {value: string}
+  label_backward: {value: string}
+  description: {value: string}
+  # Full wiki-page markdown of a concept.
+  wiki_content: {value: string}
+  position_x: {value: double}
+  position_y: {value: double}
+  # Nodes created from the wiki editor that were not placed on the canvas yet.
+  is_unplaced: {value: boolean}
+  # Edge renders its arrowhead toward the source.
+  flipped_direction: {value: boolean}
+  created_at: {value: datetime}
+  updated_at: {value: datetime}
+
+entities:
+  concept:
+    abstract: true
+    owns:
+      concept_uuid: {key: true}
+      label_value: {card: 1}
+      description: {card: 1}
+      wiki_content: {card: {min: 0, max: 1}}
+      position_x: {card: 1}
+      position_y: {card: 1}
+      is_unplaced: {card: {min: 0, max: 1}}
+      created_at: {card: 1}
+      updated_at: {card: 1}
+  # Generic node for entities not yet specialised into a domain type.
+  unidentified_flying_concept:
+    sub: concept
+
+relations:
+  arrow:
+    abstract: true
+    relates: [source, target]
+    owns:
+      arrow_uuid: {key: true}
+      label_forward: {card: 1}
+      label_backward: {card: 1}
+      description: {card: 1}
+      flipped_direction: {card: {min: 0, max: 1}}
+      created_at: {card: 1}
+      updated_at: {card: 1}
+
+plays:
+  concept:
+    arrow: [source, target]

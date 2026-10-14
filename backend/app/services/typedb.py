@@ -6,9 +6,11 @@ from threading import RLock
 from dataclasses import dataclass
 from typing import Optional
 
+from type_bridge import Database
 from typedb.driver import TypeDB, Driver, TransactionType, Credentials, DriverOptions
 
 from app.config import get_settings
+from app.services.schema_provisioning import forget_applied, journal_database_name
 
 
 def _driver_options_no_tls() -> DriverOptions:
@@ -39,6 +41,8 @@ class TypeDBConfig:
         # TypeDB database names must start with a letter and contain only
         # alphanumerics, underscores, and hyphens. UUIDs start with a digit and
         # contain hyphens, so normalize those database-name constraints here.
+        # The `_kb` suffix also guarantees a name can never end with
+        # TypeBridge's reserved `__tbv2_journal` suffix.
         sanitized = kb_slug.replace("-", "_")
         if sanitized and not sanitized[0].isalpha():
             sanitized = f"t{sanitized}"
@@ -54,6 +58,7 @@ class TypeDBService:
             port=settings.typedb_port,
             database_prefix=settings.typedb_database_prefix,
         )
+        self._credentials = (settings.typedb_username, settings.typedb_password)
         self._driver: Optional[Driver] = None
         self._driver_lock = RLock()
 
@@ -62,7 +67,7 @@ class TypeDBService:
             address = f"{self.config.host}:{self.config.port}"
             self._driver = TypeDB.driver(
                 address,
-                Credentials("admin", "password"),
+                Credentials(*self._credentials),
                 _driver_options_no_tls(),  # Disable TLS for local/Docker connections
             )
         return self._driver
@@ -72,6 +77,22 @@ class TypeDBService:
             if self._driver is not None:
                 self._driver.close()
                 self._driver = None
+
+    def open_database(self, db_name: str) -> Database:
+        """Return an unconnected TypeBridge ``Database`` for ``db_name``.
+
+        Use it as a context manager (``with typedb_service.open_database(n) as
+        db:``), which connects on entry and closes on exit.
+        """
+
+        settings = get_settings()
+        return Database(
+            address=f"{self.config.host}:{self.config.port}",
+            database=db_name,
+            username=self._credentials[0],
+            password=self._credentials[1],
+            http_port=settings.typedb_http_port,
+        )
 
     def health_check(self) -> tuple[bool, Optional[str]]:
         """Verify TypeDB is actually responsive, not just that the port is open.
@@ -142,25 +163,36 @@ class TypeDBService:
                     raise
 
     def drop_database(self, db_name: str) -> None:
-        """Delete ``db_name`` once active transactions have released it."""
+        """Delete ``db_name`` and its TypeBridge migration journal.
+
+        TypeBridge keeps ``<db_name>__tbv2_journal`` beside every database it
+        migrates. A journal left behind would make a later database with the
+        same name fail its migration-state check, so both go together.
+        """
 
         with self._driver_lock:
             databases = self._get_driver().databases
-            if not databases.contains(db_name):
-                return
-            self._delete_database_handle(databases.get(db_name))
+            for name in (db_name, journal_database_name(db_name)):
+                if databases.contains(name):
+                    self._delete_database_handle(databases.get(name))
+        forget_applied(db_name)
 
     def drop_databases_with_prefix_except(
         self, database_prefix: str, excluded_names: set[str]
     ) -> None:
-        """Drop test-created databases matching ``database_prefix``."""
+        """Drop test-created databases matching ``database_prefix``.
 
+        The journals of ``excluded_names`` are kept with them.
+        """
+
+        kept = excluded_names | {journal_database_name(name) for name in excluded_names}
         with self._driver_lock:
             driver = self._get_driver()
             for database in driver.databases.all():
                 name = database.name
-                if name.startswith(database_prefix) and name not in excluded_names:
+                if name.startswith(database_prefix) and name not in kept:
                     self._delete_database_handle(database)
+                    forget_applied(name)
 
 
 typedb_service = TypeDBService()

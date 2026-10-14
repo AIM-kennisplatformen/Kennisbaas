@@ -297,20 +297,29 @@ The API will be available at `http://localhost:8000`.
 - `uv run pytest` - Run tests (after `uv sync --dev`)
 - `uv lock` - Update the lock file after changing dependencies
 
-#### TypeBridge dependency
+#### TypeBridge and the schema
 
-The backend uses [TypeBridge](https://github.com/ds1sqe/type-bridge), a Pythonic ORM for TypeDB. We use our own fork ([AIM-kennisplatformen/type-bridge-fork](https://github.com/AIM-kennisplatformen/type-bridge-fork)) which contains bug fixes on top of the upstream. This is configured in [`backend/pyproject.toml`](backend/pyproject.toml) via the `[tool.uv.sources]` section, which tells `uv` to fetch `type-bridge` from our fork's `master` branch instead of PyPI.
+The backend talks to TypeDB through [TypeBridge](https://github.com/ds1sqe/type-bridge) 2.x (stock PyPI wheels, pinned in [`backend/pyproject.toml`](backend/pyproject.toml)). The schema is **not** written in Python. It lives in Split-YAML workspaces under [`backend/app/typebridge/`](backend/app/typebridge/), one per database kind:
 
-The Rust-based `type-bridge-core` sub-dependency is **not** forked and continues to come from PyPI as a pre-compiled wheel.
+| Workspace | Database | Schema fragments |
+|---|---|---|
+| `registry` | the global users/teams/knowledgebases registry | `schema/registry/` |
+| `music`, `culinary`, `demand` | one graph database per knowledgebase | `schema/graph/common/` (shared `concept`/`arrow`) plus the domain folder |
 
-**When the fork is updated**, run the following to pull in the latest changes:
+`type-bridge schema generate` turns each workspace into a Python package under `app/typebridge/generated/` (committed; never edit it). App-only metadata that TypeDB does not know about (icons, form order, "finished" rules, wiki templates, enum options) lives in [`backend/app/models/schemas.py`](backend/app/models/schemas.py).
+
+The backend creates and migrates databases itself by running `type-bridge migration apply` (see `app/services/schema_provisioning.py`). Every managed database gets a companion `<name>__tbv2_journal` database holding its migration ledger; `typedb_service.drop_database()` removes both.
+
+**Changing the schema:**
 
 ```bash
-cd backend
-uv lock --upgrade-package type-bridge
+cd backend/app/typebridge
+../../.venv/bin/type-bridge --manifest typebridge-music.yaml schema check
+../../.venv/bin/type-bridge --manifest typebridge-music.yaml schema generate
+../../.venv/bin/type-bridge --manifest typebridge-music.yaml migration make --name <what-changed>
 ```
 
-This updates `uv.lock` to point to the latest commit on the fork's `master` branch. Commit the updated `uv.lock` to make the change available to the rest of the team.
+Commit the fragment change, the regenerated package and the new file under `migrations/<workspace>/v2/`. A schema change that alters `common/` touches every graph workspace: run the three commands for `music`, `culinary` and `demand`. Update `app/models/schemas.py` when a concept type or domain attribute is added or removed (it raises on start-up if `attribute_order` no longer matches the schema).
 
 ### knowledge-graph/
 

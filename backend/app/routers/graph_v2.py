@@ -8,9 +8,10 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from type_bridge import Database
 
-from app.models.registry import register_schema
+from app.models.schemas import require_graph_schema
 from app.services.graph_service import GraphService
 from app.services.knowledgebase import knowledgebase_service
+from app.services.schema_provisioning import apply_schema
 from app.services.typedb import typedb_service
 from app.services.user_registry import UserRecord
 from app.utils.deps import get_current_user, require_hocuspocus_service
@@ -74,13 +75,10 @@ def get_kb_db(
 
     try:
         db_name = typedb_service.config.database_name(kb.slug)
-        database_existed = typedb_service.database_exists(db_name)
-        typedb_service.ensure_named_database(db_name)
-        address = f"{typedb_service.config.host}:{typedb_service.config.port}"
+        if not typedb_service.database_exists(db_name):
+            apply_schema(require_graph_schema(kb.schema_name).schema_name, db_name)
 
-        with Database(address=address, database=db_name) as db:
-            if not database_existed:
-                register_schema(db, kb.schema_name)
+        with typedb_service.open_database(db_name) as db:
             yield KnowledgebaseDatabaseContext(
                 kb_slug=kb.slug,
                 schema_name=kb.schema_name,
@@ -116,12 +114,9 @@ def get_internal_kb_db(
 
     try:
         db_name = typedb_service.config.database_name(kb.slug)
-        database_existed = typedb_service.database_exists(db_name)
-        typedb_service.ensure_named_database(db_name)
-        address = f"{typedb_service.config.host}:{typedb_service.config.port}"
-        with Database(address=address, database=db_name) as db:
-            if not database_existed:
-                register_schema(db, kb.schema_name)
+        if not typedb_service.database_exists(db_name):
+            apply_schema(require_graph_schema(kb.schema_name).schema_name, db_name)
+        with typedb_service.open_database(db_name) as db:
             yield KnowledgebaseDatabaseContext(
                 kb_slug=kb.slug,
                 schema_name=kb.schema_name,
@@ -235,27 +230,14 @@ async def get_internal_kb_startup_status(
 
     has_data = False
     if exists:
-        address = f"{typedb_service.config.host}:{typedb_service.config.port}"
 
         def _check_has_data() -> bool:
-            # Deliberately skip register_schema() here: this probe is polled on
-            # every client connect (including concurrently, by design — see
-            # issue #101's multi-client acceptance criteria), and
-            # register_schema() -> sync_schema(skip_if_exists=True) still opens
-            # and commits a real TypeDB schema WRITE transaction every call
-            # (skip_if_exists only skips the earlier conflict check, not the
-            # transaction itself). Concurrent probes were serializing on that
-            # write and timing out ("[TXN1] Transaction timeout").
-            #
-            # It's safe to skip: has_any_concept() -> Concept.manager(...).count()
-            # builds its TypeQL purely from the Python model class's own
-            # metadata (see type_bridge's register_model_descriptor(), which is
-            # independent of any TypeDB-side schema sync in this process). The
-            # database itself already has its schema defined — this probe only
-            # runs when `exists` is True, and databases are only created (with
-            # their schema) by get_kb_db/get_internal_kb_db or KB creation, all
-            # of which already call register_schema().
-            with Database(address=address, database=db_name) as db:
+            # Read-only on purpose: this probe is polled on every client
+            # connect, concurrently by design (issue #101), so it must never
+            # open a schema transaction. It only runs when the database exists,
+            # and databases are only created with their schema already applied
+            # (KB creation, or get_kb_db/get_internal_kb_db on first use).
+            with typedb_service.open_database(db_name) as db:
                 return GraphService(db, kb.schema_name).has_any_concept()
 
         has_data = await run_in_threadpool(_check_has_data)

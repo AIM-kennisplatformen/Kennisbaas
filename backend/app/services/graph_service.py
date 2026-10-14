@@ -2,50 +2,33 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import logging
-from typing import Any, get_args, get_origin
-import types
+from typing import Any
 
-from app.models.graph_base import (
-    Arrow,
-    Concept,
-    CreatedAt,
-    Description,
-    FlippedDirection,
-    Id,
-    IsUnplaced,
-    Label,
-    LabelBackward,
-    LabelForward,
-    PositionX,
-    PositionY,
-    UnidentifiedFlyingConcept,
-    UpdatedAt,
-    WikiContent,
-)
-from app.models.registry import (
-    get_all_arrow_classes,
-    get_arrow_class_by_name,
-    get_all_concept_classes,
-    get_concept_class_by_name,
-    require_schema_definition,
+from type_bridge.session import TransactionContext
+from typedb.driver import TransactionType
+
+from app.models.schemas import (
+    FieldSpec,
+    GraphSchema,
+    api_field,
+    attribute_field,
+    require_graph_schema,
+    type_label,
 )
 
 
 logger = logging.getLogger(__name__)
 
+# Graph reads are bounded; TypeBridge typed queries require an explicit limit.
+GRAPH_QUERY_LIMIT = 100_000
 
-BASE_CONCEPT_FIELDS = {
-    "label": Label,
-    "description": Description,
-    "wiki_content": WikiContent,
-    "position_x": PositionX,
-    "position_y": PositionY,
-    "is_unplaced": IsUnplaced,
-}
+# Base concept fields settable through update payloads (API names).
+BASE_CONCEPT_FIELDS = ("label", "description", "wiki_content", "position_x", "position_y", "is_unplaced")
+_ARROW_UPDATE_FIELDS = ("label_forward", "label_backward", "description", "flipped_direction")
 
 
 def _utc_now() -> datetime:
-    return datetime.utcnow()
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def _normalize_datetime_for_typedb(value: datetime | str | None) -> datetime | None:
@@ -67,87 +50,71 @@ def _normalize_datetime_for_typedb(value: datetime | str | None) -> datetime | N
     return value.replace(tzinfo=None)
 
 
-def _unwrap_optional(field_type: Any) -> tuple[Any, bool]:
-    origin = get_origin(field_type)
-    if origin in (types.UnionType, getattr(__import__("typing"), "Union", None)):
-        args = [arg for arg in get_args(field_type) if arg is not type(None)]
-        if len(args) == 1:
-            return args[0], True
-    return field_type, False
+def _unwrap(value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, tuple):
+        return [item.value for item in value]
+    return value.value
 
 
-def _get_attribute_info(cls: type[Any], field_name: str) -> tuple[type[Any], bool] | None:
-    """Resolve a TypeBridge attribute wrapper and whether the field is a list."""
+def _model_to_dict(model: Any) -> dict[str, Any]:
+    """Owned attributes of a generated model, keyed by API field name."""
 
-    for klass in cls.__mro__:
-        annotations = getattr(klass, "__annotations__", {})
-        if field_name not in annotations:
-            continue
-
-        resolved_type, _ = _unwrap_optional(annotations[field_name])
-        origin = get_origin(resolved_type)
-        if origin is list:
-            item_types = get_args(resolved_type)
-            if item_types and isinstance(item_types[0], type):
-                return item_types[0], True
-        if isinstance(resolved_type, type):
-            return resolved_type, False
-
-    return None
+    return {
+        api_field(name): _unwrap(value)
+        for name, value in model.runtime_values().items()
+        if name not in {"source", "target"}
+    }
 
 
-def _concept_to_response(concept: Concept) -> dict[str, Any]:
-    """Convert TypeBridge entity to API response dict."""
+def _concept_to_response(concept: Any) -> dict[str, Any]:
+    """Convert a generated concept model to an API response dict."""
 
-    result = concept.to_dict()
-    result["type_name"] = type(concept).flags.name
-    # Ensure new boolean fields default to false for backward compatibility
+    result = _model_to_dict(concept)
+    result["type_name"] = type_label(type(concept))
     if result.get("is_unplaced") is None:
         result["is_unplaced"] = False
     return result
 
 
-def _relation_to_dict(relation: Arrow) -> dict[str, Any]:
-    """Serialize a TypeBridge Relation to a primitive dict.
+def _arrow_to_response(arrow: Any) -> dict[str, Any]:
+    """Convert a generated arrow model to an API response dict."""
 
-    Relation does not have to_dict() like Entity, so we replicate
-    the same logic: iterate owned attributes and unwrap values.
-    """
-    attrs = type(relation).get_all_attributes()
-    result: dict[str, Any] = {}
-    for field_name, attr_info in attrs.items():
-        raw = getattr(relation, field_name, None)
-        if raw is None:
-            result[field_name] = None
-        elif hasattr(raw, "value"):
-            result[field_name] = raw.value
-        else:
-            result[field_name] = raw
-    return result
-
-
-def _arrow_to_response(arrow: Arrow) -> dict[str, Any]:
-    """Convert TypeBridge relation to API response dict."""
-
-    result = _relation_to_dict(arrow)
-    result["type_name"] = type(arrow).flags.name
-    result["source_concept_uuid"] = (
-        arrow.source.concept_uuid.value if hasattr(arrow.source, "concept_uuid") else str(arrow.source)
-    )
-    result["target_concept_uuid"] = (
-        arrow.target.concept_uuid.value if hasattr(arrow.target, "concept_uuid") else str(arrow.target)
-    )
-    # Ensure new boolean fields default to false for backward compatibility
+    result = _model_to_dict(arrow)
+    result["type_name"] = type_label(type(arrow))
+    result["source_concept_uuid"] = arrow.source.concept_uuid.value
+    result["target_concept_uuid"] = arrow.target.concept_uuid.value
     if result.get("flipped_direction") is None:
         result["flipped_direction"] = False
     return result
+
+
+def _wrap(spec: FieldSpec, value: Any) -> Any:
+    if spec.multi_valued:
+        values = value if isinstance(value, (list, tuple)) else ([] if value is None else [value])
+        return tuple(spec.wrapper(item) for item in values)
+    if value is None:
+        return None
+    if spec.value_type == "datetime":
+        value = _normalize_datetime_for_typedb(value)
+    elif spec.value_type == "double":
+        value = float(value)
+    elif spec.value_type == "integer":
+        value = int(value)
+    elif spec.value_type == "boolean":
+        value = bool(value)
+    elif spec.value_type == "string":
+        value = str(value)
+    return spec.wrapper(value)
 
 
 class GraphService:
     """Domain-agnostic graph CRUD service.
 
     Knowledgebase isolation is enforced at the database boundary. ``db``
-    already points to the authorized knowledgebase database.
+    already points to the authorized knowledgebase database, and every model
+    class comes from that knowledgebase schema's generated package.
 
     Identity model:
     - UUIDv7 (concept_uuid / arrow_uuid): canonical public identity
@@ -162,28 +129,51 @@ class GraphService:
         # every read/write shares ONE transaction (see upsert_full_graph).
         self._conn = db
         self.schema_name = schema_name
-
-    def _has(self, model_cls: type[Any], attribute: type[Any]) -> list[Any]:
-        return model_cls.has(self._conn, attribute)
+        self.schema: GraphSchema = require_graph_schema(schema_name)
 
     def _manager(self, model_cls: type[Any]) -> Any:
         return model_cls.manager(self._conn)
 
-    def _all_concept_entities(self) -> list[Concept]:
-        """Hydrate concepts once per concrete class; polymorphic hydration corrupts updates."""
+    def _in_write_transaction(self) -> bool:
+        # TypeBridge typed queries run on a Database or a read transaction only.
+        return isinstance(self._conn, TransactionContext) and self._conn.tx_type != TransactionType.READ
 
-        concepts: list[Concept] = []
-        for concept_cls in get_all_concept_classes(self.schema_name):
-            concepts.extend(self._manager(concept_cls).all())
-        return concepts
+    def _all_concept_entities(self) -> list[Any]:
+        """Every concept, hydrated as its concrete generated class."""
 
-    def _all_arrow_entities(self) -> list[Arrow]:
-        """Hydrate arrows once per proven concrete relation class."""
+        if self._in_write_transaction():
+            concepts: list[Any] = []
+            for concept_cls in self.schema.concept_classes:
+                concepts.extend(self._manager(concept_cls).all())
+            return concepts
+        session = self.schema.concept_root.query(self._conn)
+        concept = session.subtypes(self.schema.concept_root)
+        return session.query(concept).rows(limit=GRAPH_QUERY_LIMIT)
 
-        arrows: list[Arrow] = []
-        for arrow_cls in get_all_arrow_classes(self.schema_name):
-            arrows.extend(self._manager(arrow_cls).all())
-        return arrows
+    def _all_arrow_entities(self) -> list[Any]:
+        """Every arrow, hydrated as its concrete generated class with its players."""
+
+        if self._in_write_transaction():
+            arrows: list[Any] = []
+            for arrow_cls in self.schema.arrow_classes:
+                arrows.extend(self._manager(arrow_cls).all())
+            return arrows
+        session = self.schema.arrow_root.query(self._conn)
+        arrow = session.subtypes(self.schema.arrow_root)
+        return session.query(arrow).rows(limit=GRAPH_QUERY_LIMIT)
+
+    def _concept_class_for(self, type_name: str) -> tuple[type[Any], bool]:
+        """Concrete class for ``type_name`` and whether its attributes apply."""
+
+        concept_cls = self.schema.concept_class(type_name)
+        if concept_cls is not None:
+            return concept_cls, True
+        unidentified = self.schema.unidentified_concept_class
+        if type_name and type_name != type_label(unidentified):
+            raise ValueError(
+                f"Concept type '{type_name}' is not allowed for schema '{self.schema_name}'"
+            )
+        return unidentified, False
 
     def create_concept(
         self,
@@ -199,33 +189,26 @@ class GraphService:
         wiki_content: str | None = None,
         is_unplaced: bool = False,
     ) -> dict[str, Any]:
-        """Create a concept using the appropriate concrete TypeBridge class.
+        """Create a concept using the appropriate concrete generated class.
 
         If a concept with the same concept_uuid already exists, it is updated
         instead of inserted, preventing duplicate-key violations.
         """
 
-        concept_cls = get_concept_class_by_name(type_name, self.schema_name)
-        extra_attributes = dict(attributes or {})
-        if concept_cls is None:
-            if type_name and type_name != UnidentifiedFlyingConcept.flags.name:
-                raise ValueError(
-                    f"Concept type '{type_name}' is not allowed for schema '{self.schema_name}'"
-                )
-            concept_cls = UnidentifiedFlyingConcept
-            extra_attributes = {}
+        concept_cls, attributes_apply = self._concept_class_for(type_name)
+        extra_attributes = dict(attributes or {}) if attributes_apply else {}
 
         existing = self._get_concept_entity(concept_uuid)
 
         if existing is not None:
             # Concept already exists – delegate to update to avoid duplicate key
             updates: dict[str, Any] = {
-                    "label": label,
-                    "description": description,
-                    "position_x": position_x,
-                    "position_y": position_y,
-                    "is_unplaced": is_unplaced,
-                }
+                "label": label,
+                "description": description,
+                "position_x": position_x,
+                "position_y": position_y,
+                "is_unplaced": is_unplaced,
+            }
             if wiki_content is not None:
                 updates["wiki_content"] = wiki_content
             if extra_attributes:
@@ -234,25 +217,21 @@ class GraphService:
             assert result is not None, f"update_concept returned None for existing concept {concept_uuid}"
             return result
 
-        now = _utc_now()
-        created_at_value = _normalize_datetime_for_typedb(created_at) or now
-        updated_at_value = _normalize_datetime_for_typedb(updated_at) or now
-
-        kwargs: dict[str, Any] = {
-            "concept_uuid": Id(concept_uuid),
-            "label": Label(label),
-            "description": Description(description),
-            "position_x": PositionX(position_x),
-            "position_y": PositionY(position_y),
-            "is_unplaced": IsUnplaced(bool(is_unplaced)),
-            "created_at": CreatedAt(created_at_value),
-            "updated_at": UpdatedAt(updated_at_value),
-        }
-        if wiki_content is not None:
-            kwargs["wiki_content"] = WikiContent(wiki_content)
-        kwargs.update(self._wrap_attribute_values(concept_cls, extra_attributes))
-
-        concept = concept_cls(**kwargs)
+        concept = self._build_concept_instance(
+            concept_cls,
+            {
+                "concept_uuid": concept_uuid,
+                "label": label,
+                "description": description,
+                "position_x": position_x,
+                "position_y": position_y,
+                "is_unplaced": is_unplaced,
+                "created_at": created_at,
+                "updated_at": updated_at,
+                "wiki_content": wiki_content,
+            },
+            extra_attributes,
+        )
         concept_cls.manager(self._conn).put(concept)
 
         stored = self._get_concept_entity(concept_uuid)
@@ -273,30 +252,24 @@ class GraphService:
         """Cheap existence check: does this graph have at least one concept?
 
         Unlike ``get_all_concepts()``/``get_full_graph()``, this issues a
-        single polymorphic TypeQL count query (``match $x isa concept;
-        reduce $count = count($x);``) with no attribute fetching, so it stays
-        cheap regardless of graph size. Used by the startup-status probe that
-        Hocuspocus polls before every connect — it must not deserialize the
-        full graph (see ``get_internal_kb_startup_status``).
+        single polymorphic existence query with no attribute fetching, so it
+        stays cheap regardless of graph size. Used by the startup-status probe
+        that Hocuspocus polls before every connect — it must not deserialize
+        the full graph (see ``get_internal_kb_startup_status``).
         """
 
-        return Concept.manager(self._conn).count() > 0
+        session = self.schema.concept_root.query(self._conn)
+        concept = session.subtypes(self.schema.concept_root)
+        return session.query(concept).exists_by(concept)
 
     def _normalize_subset_response(self, concept: dict[str, Any]) -> dict[str, Any]:
-        """Return the subset field as a list, including legacy scalar data."""
+        """Return the subset field as a list."""
 
-        field_name = require_schema_definition(self.schema_name).graph_subset_field
+        field_name = self.schema.graph_subset_field
         if not field_name:
             return concept
         value = concept.get(field_name)
-        if isinstance(value, list):
-            concept[field_name] = value
-        elif isinstance(value, str):
-            concept[field_name] = [part.strip() for part in value.split(",") if part.strip()]
-        elif value is None:
-            concept[field_name] = []
-        else:
-            concept[field_name] = [value]
+        concept[field_name] = list(value) if isinstance(value, (list, tuple)) else []
         return concept
 
     def get_concept_by_uuid(self, concept_uuid: str) -> dict[str, Any] | None:
@@ -331,26 +304,9 @@ class GraphService:
             else:
                 attribute_updates[field_name] = value
 
-        for field_name, value in base_updates.items():
-            wrapper_cls = BASE_CONCEPT_FIELDS[field_name]
-            setattr(concept, field_name, wrapper_cls(value))
-
-        for field_name, value in attribute_updates.items():
-            attribute_info = _get_attribute_info(type(concept), field_name)
-            if attribute_info is None:
-                raise ValueError(
-                    f"Unknown attribute '{field_name}' for concept type '{type(concept).flags.name}'"
-                )
-            wrapper_cls, is_multi_valued = attribute_info
-            if wrapper_cls in {CreatedAt, UpdatedAt}:
-                value = _normalize_datetime_for_typedb(value)
-            if is_multi_valued:
-                values = value if isinstance(value, list) else ([] if value is None else [value])
-                setattr(concept, field_name, [wrapper_cls(item) for item in values])
-            else:
-                setattr(concept, field_name, None if value is None else wrapper_cls(value))
-
-        concept.updated_at = UpdatedAt(_utc_now())
+        self._set_fields(concept, base_updates)
+        self._set_fields(concept, attribute_updates)
+        self._touch(concept)
         type(concept).manager(self._conn).update(concept)
 
         stored = self._get_concept_entity(concept_uuid)
@@ -363,24 +319,9 @@ class GraphService:
         if concept is None:
             return False
 
-        seen_arrow_ids: set[str] = set()
-        connected_arrows: list[Arrow] = []
         for arrow in self._all_arrow_entities():
-            source_uuid = self._extract_concept_uuid(getattr(arrow, "source", None))
-            target_uuid = self._extract_concept_uuid(getattr(arrow, "target", None))
-
-            if source_uuid != concept_uuid and target_uuid != concept_uuid:
-                continue
-
-            arrow_id = self._extract_arrow_identifier(arrow)
-            if arrow_id in seen_arrow_ids:
-                continue
-
-            seen_arrow_ids.add(arrow_id)
-            connected_arrows.append(arrow)
-
-        for arrow in connected_arrows:
-            type(arrow).manager(self._conn).delete(arrow)
+            if concept_uuid in (arrow.source.concept_uuid.value, arrow.target.concept_uuid.value):
+                type(arrow).manager(self._conn).delete(arrow)
 
         type(concept).manager(self._conn).delete(concept)
         return True
@@ -433,28 +374,22 @@ class GraphService:
             assert result is not None, f"update_arrow returned None for existing arrow {arrow_uuid}"
             return result
 
-        now = _utc_now()
-        created_at_value = _normalize_datetime_for_typedb(created_at) or now
-        updated_at_value = _normalize_datetime_for_typedb(updated_at) or now
-
-        arrow_cls = get_all_arrow_classes(self.schema_name)[0]
-        arrow = arrow_cls(
-            arrow_uuid=Id(arrow_uuid),
-            source=source,
-            target=target,
-            label_forward=LabelForward(label_forward),
-            label_backward=LabelBackward(label_backward),
-            description=Description(description),
-            flipped_direction=FlippedDirection(bool(flipped_direction)),
-            created_at=CreatedAt(created_at_value),
-            updated_at=UpdatedAt(updated_at_value),
+        arrow_cls = self.schema.default_arrow_class
+        arrow = self._build_arrow(
+            arrow_cls,
+            {
+                "arrow_uuid": arrow_uuid,
+                "label_forward": label_forward,
+                "label_backward": label_backward,
+                "description": description,
+                "flipped_direction": flipped_direction,
+                "created_at": created_at,
+                "updated_at": updated_at,
+            },
+            source,
+            target,
+            {},
         )
-        # Pydantic's BaseModel.__init__ stores Role kwargs in
-        # __pydantic_extra__ instead of calling the Role descriptor,
-        # so to_ast() / build_insert() cannot find the role players in
-        # __dict__.  Write directly to bypass Pydantic's __setattr__.
-        arrow.__dict__["source"] = source
-        arrow.__dict__["target"] = target
 
         try:
             arrow_cls.manager(self._conn).put(arrow)
@@ -499,21 +434,15 @@ class GraphService:
         if arrow is None:
             return None
 
-        field_map: dict[str, type] = {
-            "label_forward": LabelForward,
-            "label_backward": LabelBackward,
-            "description": Description,
-            "flipped_direction": FlippedDirection,
-        }
+        self._set_fields(
+            arrow,
+            {
+                field_name: value
+                for field_name, value in updates.items()
+                if field_name in _ARROW_UPDATE_FIELDS and value is not None
+            },
+        )
 
-        for field_name, value in updates.items():
-            if value is None:
-                continue
-            wrapper_cls = field_map.get(field_name)
-            if wrapper_cls is not None:
-                setattr(arrow, field_name, wrapper_cls(value))
-
-        # Update source/target if changed
         new_source_uuid = updates.get("source_concept_uuid")
         if new_source_uuid is not None:
             source = self._get_concept_entity(str(new_source_uuid))
@@ -528,7 +457,7 @@ class GraphService:
                 raise LookupError(f"Target concept '{new_target_uuid}' was not found")
             arrow.target = target
 
-        arrow.updated_at = UpdatedAt(_utc_now())
+        self._touch(arrow)
         type(arrow).manager(self._conn).update(arrow)
 
         stored = self._get_arrow_entity(arrow_uuid)
@@ -656,124 +585,106 @@ class GraphService:
         )
         return attributes
 
-    def _build_concept_instance(self, payload: dict[str, Any]) -> Concept:
-        type_name = str(payload.get("type_name", ""))
-        concept_cls = get_concept_class_by_name(type_name, self.schema_name)
-        attributes = self._payload_attributes(payload)
-        if concept_cls is None:
-            if type_name and type_name != UnidentifiedFlyingConcept.flags.name:
-                raise ValueError(
-                    f"Concept type '{type_name}' is not allowed for schema '{self.schema_name}'"
-                )
-            concept_cls = UnidentifiedFlyingConcept
-            attributes = {}
-
+    def _build_concept_instance(
+        self,
+        concept_cls: type[Any],
+        base: dict[str, Any],
+        attributes: dict[str, Any],
+    ) -> Any:
         now = _utc_now()
-        kwargs: dict[str, Any] = {
-            "concept_uuid": Id(str(payload["concept_uuid"])),
-            "label": Label(str(payload.get("label", ""))),
-            "description": Description(str(payload.get("description", ""))),
-            "position_x": PositionX(float(payload.get("position_x", 0.0))),
-            "position_y": PositionY(float(payload.get("position_y", 0.0))),
-            "is_unplaced": IsUnplaced(bool(payload.get("is_unplaced", False))),
-            "created_at": CreatedAt(
-                _normalize_datetime_for_typedb(payload.get("created_at")) or now
-            ),
-            "updated_at": UpdatedAt(
-                _normalize_datetime_for_typedb(payload.get("updated_at")) or now
-            ),
+        values: dict[str, Any] = {
+            "concept_uuid": str(base["concept_uuid"]),
+            "label": str(base.get("label") or ""),
+            "description": str(base.get("description") or ""),
+            "position_x": base.get("position_x") or 0.0,
+            "position_y": base.get("position_y") or 0.0,
+            "is_unplaced": bool(base.get("is_unplaced", False)),
+            "created_at": _normalize_datetime_for_typedb(base.get("created_at")) or now,
+            "updated_at": _normalize_datetime_for_typedb(base.get("updated_at")) or now,
         }
-        if payload.get("wiki_content") is not None:
-            kwargs["wiki_content"] = WikiContent(str(payload["wiki_content"]))
-        kwargs.update(self._wrap_attribute_values(concept_cls, attributes))
-        return concept_cls(**kwargs)
+        if base.get("wiki_content") is not None:
+            values["wiki_content"] = str(base["wiki_content"])
+        return concept_cls(**self._wrap_values(concept_cls, {**values, **attributes}))
 
-    def _apply_concept_payload(
-        self, concept: Concept, payload: dict[str, Any]
-    ) -> None:
-        for field_name, wrapper_cls in BASE_CONCEPT_FIELDS.items():
-            if field_name == "wiki_content" and payload.get(field_name) is None:
-                continue
-            value = payload.get(field_name)
-            if value is not None:
-                setattr(concept, field_name, wrapper_cls(value))
+    def _concept_from_payload(self, payload: dict[str, Any]) -> Any:
+        concept_cls, attributes_apply = self._concept_class_for(str(payload.get("type_name", "")))
+        attributes = self._payload_attributes(payload) if attributes_apply else {}
+        return self._build_concept_instance(concept_cls, payload, attributes)
 
-        attributes = self._payload_attributes(payload)
-        for field_name, wrapped in self._wrap_attribute_values(type(concept), attributes).items():
-            setattr(concept, field_name, wrapped)
-        concept.updated_at = UpdatedAt(_utc_now())
+    def _apply_concept_payload(self, concept: Any, payload: dict[str, Any]) -> None:
+        self._set_fields(
+            concept,
+            {
+                field_name: payload[field_name]
+                for field_name in BASE_CONCEPT_FIELDS
+                if payload.get(field_name) is not None
+            },
+        )
+        self._set_fields(concept, self._payload_attributes(payload))
+        self._touch(concept)
         self._manager(type(concept)).update(concept)
 
-    def _build_arrow_instance(
+    def _build_arrow(
         self,
-        payload: dict[str, Any],
-        concepts_by_uuid: dict[str, Concept],
-    ) -> Arrow:
-        source = concepts_by_uuid[str(payload["source_concept_uuid"])]
-        target = concepts_by_uuid[str(payload["target_concept_uuid"])]
-        type_name = str(payload.get("type_name", ""))
-        arrow_cls = (
-            get_arrow_class_by_name(type_name, self.schema_name) if type_name else None
+        arrow_cls: type[Any],
+        base: dict[str, Any],
+        source: Any,
+        target: Any,
+        attributes: dict[str, Any],
+    ) -> Any:
+        now = _utc_now()
+        values: dict[str, Any] = {
+            "arrow_uuid": str(base["arrow_uuid"]),
+            "label_forward": str(base.get("label_forward") or ""),
+            "label_backward": str(base.get("label_backward") or ""),
+            "description": str(base.get("description") or ""),
+            "flipped_direction": bool(base.get("flipped_direction", False)),
+            "created_at": _normalize_datetime_for_typedb(base.get("created_at")) or now,
+            "updated_at": _normalize_datetime_for_typedb(base.get("updated_at")) or now,
+        }
+        return arrow_cls(
+            source=source,
+            target=target,
+            **self._wrap_values(arrow_cls, {**values, **attributes}),
         )
+
+    def _arrow_from_payload(self, payload: dict[str, Any], concepts_by_uuid: dict[str, Any]) -> Any:
+        type_name = str(payload.get("type_name", ""))
+        arrow_cls = self.schema.arrow_class(type_name) if type_name else None
         if arrow_cls is None:
             if type_name:
                 raise ValueError(
                     f"Arrow type '{type_name}' is not allowed for schema '{self.schema_name}'"
                 )
-            arrow_cls = get_all_arrow_classes(self.schema_name)[0]
-
-        now = _utc_now()
-        kwargs: dict[str, Any] = {
-            "arrow_uuid": Id(str(payload["arrow_uuid"])),
-            "source": source,
-            "target": target,
-            "label_forward": LabelForward(str(payload.get("label_forward", ""))),
-            "label_backward": LabelBackward(str(payload.get("label_backward", ""))),
-            "description": Description(str(payload.get("description", ""))),
-            "flipped_direction": FlippedDirection(
-                bool(payload.get("flipped_direction", False))
-            ),
-            "created_at": CreatedAt(
-                _normalize_datetime_for_typedb(payload.get("created_at")) or now
-            ),
-            "updated_at": UpdatedAt(
-                _normalize_datetime_for_typedb(payload.get("updated_at")) or now
-            ),
-        }
-        kwargs.update(
-            self._wrap_attribute_values(
-                arrow_cls,
-                self._arrow_payload_attributes(payload),
-            )
+            arrow_cls = self.schema.default_arrow_class
+        return self._build_arrow(
+            arrow_cls,
+            payload,
+            concepts_by_uuid[str(payload["source_concept_uuid"])],
+            concepts_by_uuid[str(payload["target_concept_uuid"])],
+            self._arrow_payload_attributes(payload),
         )
-        arrow = arrow_cls(**kwargs)
-        arrow.__dict__["source"] = source
-        arrow.__dict__["target"] = target
-        return arrow
 
     def _apply_arrow_payload(
         self,
-        arrow: Arrow,
+        arrow: Any,
         payload: dict[str, Any],
-        concepts_by_uuid: dict[str, Concept],
+        concepts_by_uuid: dict[str, Any],
     ) -> None:
-        arrow.label_forward = LabelForward(str(payload.get("label_forward", "")))
-        arrow.label_backward = LabelBackward(str(payload.get("label_backward", "")))
-        arrow.description = Description(str(payload.get("description", "")))
-        arrow.flipped_direction = FlippedDirection(
-            bool(payload.get("flipped_direction", False))
+        self._set_fields(
+            arrow,
+            {
+                "label_forward": str(payload.get("label_forward", "")),
+                "label_backward": str(payload.get("label_backward", "")),
+                "description": str(payload.get("description", "")),
+                "flipped_direction": bool(payload.get("flipped_direction", False)),
+                **self._arrow_payload_attributes(payload),
+            },
         )
         arrow.source = concepts_by_uuid[str(payload["source_concept_uuid"])]
         arrow.target = concepts_by_uuid[str(payload["target_concept_uuid"])]
-        attributes = self._arrow_payload_attributes(payload)
-        for field_name, wrapped in self._wrap_attribute_values(
-            type(arrow), attributes
-        ).items():
-            setattr(arrow, field_name, wrapped)
-        arrow.updated_at = UpdatedAt(_utc_now())
-        manager = self._manager(type(arrow))
-        manager.delete(arrow)
-        manager.put(arrow)
+        self._touch(arrow)
+        self._manager(type(arrow)).update(arrow)
 
     def _reconcile_full_graph(
         self,
@@ -805,28 +716,28 @@ class GraphService:
         }
         concepts_by_uuid = dict(existing_concepts_by_uuid)
 
-        new_concepts_by_class: dict[type[Concept], list[Concept]] = {}
+        new_concepts_by_class: dict[type[Any], list[Any]] = {}
         for payload in concepts:
             concept_uuid = str(payload["concept_uuid"])
             existing = existing_concepts_by_uuid.get(concept_uuid)
             if existing is not None:
                 self._apply_concept_payload(existing, payload)
                 continue
-            concept = self._build_concept_instance(payload)
+            concept = self._concept_from_payload(payload)
             new_concepts_by_class.setdefault(type(concept), []).append(concept)
             concepts_by_uuid[concept_uuid] = concept
 
         for concept_cls, instances in new_concepts_by_class.items():
             self._manager(concept_cls).put_many(instances)
 
-        new_arrows_by_class: dict[type[Arrow], list[Arrow]] = {}
+        new_arrows_by_class: dict[type[Any], list[Any]] = {}
         for payload in arrows:
             arrow_uuid = str(payload["arrow_uuid"])
             existing = existing_arrows_by_uuid.get(arrow_uuid)
             if existing is not None:
                 self._apply_arrow_payload(existing, payload, concepts_by_uuid)
                 continue
-            arrow = self._build_arrow_instance(payload, concepts_by_uuid)
+            arrow = self._arrow_from_payload(payload, concepts_by_uuid)
             new_arrows_by_class.setdefault(type(arrow), []).append(arrow)
 
         for arrow_cls, instances in new_arrows_by_class.items():
@@ -848,10 +759,8 @@ class GraphService:
         concept = self._get_concept_entity(concept_uuid)
         if concept is None:
             return None
-        wiki = getattr(concept, "wiki_content", None)
-        if wiki is None:
-            return ""
-        return getattr(wiki, "value", "") or ""
+        wiki = concept.wiki_content
+        return "" if wiki is None else wiki.value or ""
 
     def update_wiki_content(self, concept_uuid: str, wiki_content: str) -> bool:
         """Update wiki_content on a concept. Returns False if concept not found."""
@@ -860,8 +769,8 @@ class GraphService:
         if concept is None:
             return False
 
-        concept.wiki_content = WikiContent(wiki_content)
-        concept.updated_at = UpdatedAt(_utc_now())
+        self._set_fields(concept, {"wiki_content": wiki_content})
+        self._touch(concept)
         type(concept).manager(self._conn).update(concept)
         return True
 
@@ -884,77 +793,62 @@ class GraphService:
 
     # ── Private Helpers ──────────────────────────────────────────
 
-    def _wrap_attribute_values(
-        self,
-        model_cls: type[Any],
-        attributes: dict[str, Any],
-    ) -> dict[str, Any]:
+    def _wrap_values(self, model_cls: type[Any], values: dict[str, Any]) -> dict[str, Any]:
+        """Wrap API-named values into ``model_cls``'s generated attribute classes."""
+
+        fields = self.schema.fields(model_cls)
         wrapped: dict[str, Any] = {}
-        for field_name, value in attributes.items():
-            attribute_info = _get_attribute_info(model_cls, field_name)
-            if attribute_info is None:
+        for api_name, value in values.items():
+            spec = fields.get(attribute_field(api_name))
+            if spec is None:
                 raise ValueError(
-                    f"Unknown attribute '{field_name}' for type '{model_cls.flags.name}'"
+                    f"Unknown attribute '{api_name}' for type '{type_label(model_cls)}'"
                 )
-            wrapper_cls, is_multi_valued = attribute_info
-            if is_multi_valued:
-                values = value if isinstance(value, list) else ([] if value is None else [value])
-                wrapped[field_name] = [wrapper_cls(item) for item in values]
-            else:
-                wrapped[field_name] = None if value is None else wrapper_cls(value)
+            wrapped[spec.name] = _wrap(spec, value)
         return wrapped
 
-    def _get_concept_entity(self, concept_uuid: str) -> Concept | None:
-        for concept_cls in get_all_concept_classes(self.schema_name):
-            concept = concept_cls.manager(self._conn).filter(concept_uuid=Id(concept_uuid)).first()
-            if concept is not None:
-                return concept
-        return None
-
-    def _get_arrow_entity(self, arrow_uuid: str) -> Arrow | None:
-        for arrow_cls in get_all_arrow_classes(self.schema_name):
-            arrow_type_name = getattr(arrow_cls.flags, "name", arrow_cls.__name__)
-            logger.debug(
-                "GraphService._get_arrow_entity: querying arrow class=%s for arrow_uuid=%s",
-                arrow_type_name,
-                arrow_uuid,
-            )
-            try:
-                arrow = arrow_cls.manager(self._conn).filter(arrow_uuid=Id(arrow_uuid)).first()
-            except Exception:
-                logger.exception(
-                    "GraphService._get_arrow_entity: filter().first() failed for arrow class=%s arrow_uuid=%s",
-                    arrow_type_name,
-                    arrow_uuid,
+    def _set_fields(self, model: Any, values: dict[str, Any]) -> None:
+        model_cls = type(model)
+        fields = self.schema.fields(model_cls)
+        for api_name, value in values.items():
+            spec = fields.get(attribute_field(api_name))
+            if spec is None:
+                raise ValueError(
+                    f"Unknown attribute '{api_name}' for concept type '{type_label(model_cls)}'"
                 )
-                raise
-            if arrow is not None:
-                logger.debug(
-                    "GraphService._get_arrow_entity: found arrow in class=%s for arrow_uuid=%s",
-                    arrow_type_name,
-                    arrow_uuid,
-                )
-                return arrow
+            setattr(model, spec.name, _wrap(spec, value))
 
-        logger.debug(
-            "GraphService._get_arrow_entity: no arrow found for arrow_uuid=%s",
-            arrow_uuid,
-        )
-        return None
+    def _touch(self, model: Any) -> None:
+        self._set_fields(model, {"updated_at": _utc_now()})
 
-    def _extract_concept_uuid(self, concept: Any) -> str | None:
-        concept_uuid = getattr(concept, "concept_uuid", None)
-        return getattr(concept_uuid, "value", None)
+    def _get_concept_entity(self, concept_uuid: str) -> Any | None:
+        if self._in_write_transaction():
+            for concept_cls in self.schema.concept_classes:
+                concept = self._manager(concept_cls).filter(concept_uuid=concept_uuid).first()
+                if concept is not None:
+                    return concept
+            return None
+        root = self.schema.concept_root
+        session = root.query(self._conn)
+        concept = session.subtypes(root)
+        return session.query(concept).where(
+            concept.field(root.concept_uuid).eq(self._uuid(root, "concept_uuid", concept_uuid))
+        ).first()
 
-    def _extract_arrow_identifier(self, arrow: Arrow) -> str:
-        arrow_uuid = getattr(getattr(arrow, "arrow_uuid", None), "value", None)
-        if arrow_uuid:
-            return arrow_uuid
+    def _get_arrow_entity(self, arrow_uuid: str) -> Any | None:
+        if self._in_write_transaction():
+            for arrow_cls in self.schema.arrow_classes:
+                arrow = self._manager(arrow_cls).filter(arrow_uuid=arrow_uuid).first()
+                if arrow is not None:
+                    return arrow
+            return None
+        root = self.schema.arrow_root
+        session = root.query(self._conn)
+        arrow = session.subtypes(root)
+        return session.query(arrow).where(
+            arrow.field(root.arrow_uuid).eq(self._uuid(root, "arrow_uuid", arrow_uuid))
+        ).first()
 
-        iid = getattr(arrow, "_iid", None)
-        if iid:
-            return str(iid)
+    def _uuid(self, model_cls: type[Any], field_name: str, value: str) -> Any:
+        return self.schema.fields(model_cls)[field_name].wrapper(value)
 
-        source_uuid = self._extract_concept_uuid(getattr(arrow, "source", None)) or ""
-        target_uuid = self._extract_concept_uuid(getattr(arrow, "target", None)) or ""
-        return f"{type(arrow).flags.name}:{source_uuid}:{target_uuid}"

@@ -1,0 +1,275 @@
+define
+entity concept;
+
+define
+entity problem;
+
+define
+entity solution;
+
+define
+entity unidentified_flying_concept;
+
+define
+relation arrow;
+
+define
+relation demand_arrow;
+
+define
+attribute arrow_uuid;
+
+define
+attribute code;
+
+define
+attribute concept_uuid;
+
+define
+attribute created_at;
+
+define
+attribute description;
+
+define
+attribute domain;
+
+define
+attribute flipped_direction;
+
+define
+attribute is_unplaced;
+
+define
+attribute label_backward;
+
+define
+attribute label_forward;
+
+define
+attribute label_value;
+
+define
+attribute position_x;
+
+define
+attribute position_y;
+
+define
+attribute solution_kind;
+
+define
+attribute updated_at;
+
+define
+attribute wiki_content;
+
+define
+problem sub concept;
+
+define
+solution sub concept;
+
+define
+unidentified_flying_concept sub concept;
+
+define
+demand_arrow sub arrow;
+
+define
+arrow_uuid value string;
+
+define
+code value string;
+
+define
+concept_uuid value string;
+
+define
+created_at value datetime;
+
+define
+description value string;
+
+define
+domain value string;
+
+define
+flipped_direction value boolean;
+
+define
+is_unplaced value boolean;
+
+define
+label_backward value string;
+
+define
+label_forward value string;
+
+define
+label_value value string;
+
+define
+position_x value double;
+
+define
+position_y value double;
+
+define
+solution_kind value string;
+
+define
+updated_at value datetime;
+
+define
+wiki_content value string;
+
+define
+concept owns concept_uuid;
+
+define
+concept owns created_at;
+
+define
+concept owns description;
+
+define
+concept owns is_unplaced;
+
+define
+concept owns label_value;
+
+define
+concept owns position_x;
+
+define
+concept owns position_y;
+
+define
+concept owns updated_at;
+
+define
+concept owns wiki_content;
+
+define
+problem owns code;
+
+define
+problem owns domain;
+
+define
+solution owns code;
+
+define
+solution owns domain;
+
+define
+solution owns solution_kind;
+
+define
+arrow owns arrow_uuid;
+
+define
+arrow owns created_at;
+
+define
+arrow owns description;
+
+define
+arrow owns flipped_direction;
+
+define
+arrow owns label_backward;
+
+define
+arrow owns label_forward;
+
+define
+arrow owns updated_at;
+
+define
+demand_arrow owns code;
+
+define
+arrow relates source;
+
+define
+arrow relates target;
+
+define
+concept plays arrow:source;
+
+define
+concept plays arrow:target;
+
+define
+entity concept @abstract;
+
+define
+relation arrow @abstract;
+
+define
+concept owns concept_uuid @key;
+
+define
+concept owns created_at @card(1..1);
+
+define
+concept owns description @card(1..1);
+
+define
+concept owns is_unplaced @card(0..1);
+
+define
+concept owns label_value @card(1..1);
+
+define
+concept owns position_x @card(1..1);
+
+define
+concept owns position_y @card(1..1);
+
+define
+concept owns updated_at @card(1..1);
+
+define
+concept owns wiki_content @card(0..1);
+
+define
+problem owns code @card(0..1);
+
+define
+problem owns domain @card(0..);
+
+define
+solution owns code @card(0..1);
+
+define
+solution owns domain @card(0..);
+
+define
+solution owns solution_kind @card(0..1);
+
+define
+arrow owns arrow_uuid @key;
+
+define
+arrow owns created_at @card(1..1);
+
+define
+arrow owns description @card(1..1);
+
+define
+arrow owns flipped_direction @card(0..1);
+
+define
+arrow owns label_backward @card(1..1);
+
+define
+arrow owns label_forward @card(1..1);
+
+define
+arrow owns updated_at @card(1..1);
+
+define
+demand_arrow owns code @card(0..1);

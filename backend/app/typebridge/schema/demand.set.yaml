@@ -1,0 +1,4 @@
+format: typebridge.schema-set/v1
+sources:
+  - graph/common/*.yaml
+  - graph/demand/*.yaml

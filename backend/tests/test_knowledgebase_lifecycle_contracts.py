@@ -171,7 +171,9 @@ def test_room_unload_posts_to_kb_room_with_service_authentication(
     requests: list[urllib.request.Request] = []
 
     def urlopen(request: urllib.request.Request, timeout: int) -> _UnloadResponse:
-        assert timeout == 3
+        # Hocuspocus drains a closing tab for up to 5 s before its final
+        # snapshot; a shorter client timeout would drop the DB mid-eviction.
+        assert timeout > 5
         requests.append(request)
         return _UnloadResponse()
 

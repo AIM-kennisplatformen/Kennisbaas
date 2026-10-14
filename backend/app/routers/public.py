@@ -22,7 +22,6 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
-from type_bridge import Database
 
 from app.services.graph_service import GraphService
 from app.services.graph_subset import graph_subset_service
@@ -95,7 +94,7 @@ def _open_published_db(kb: KnowledgebaseRecord):
     """Open a published knowledgebase's graph database for reading only.
 
     Unlike the account-authorized boundary, this deliberately does NOT create
-    the database or register a schema when it is missing. These routes are
+    the database or apply a schema when it is missing. These routes are
     reachable without any credential, and an anonymous GET must never bring a
     database into existence or write a schema. A published knowledgebase whose
     database is missing is simply not readable, and answers 404 like anything
@@ -108,8 +107,7 @@ def _open_published_db(kb: KnowledgebaseRecord):
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Knowledgebase '{kb.slug}' was not found.",
         )
-    address = f"{typedb_service.config.host}:{typedb_service.config.port}"
-    return Database(address=address, database=db_name)
+    return typedb_service.open_database(db_name)
 
 
 def _read_graph(kb: KnowledgebaseRecord) -> dict[str, list[dict[str, Any]]]:

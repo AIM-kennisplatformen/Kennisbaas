@@ -100,10 +100,28 @@ def test_drop_database_is_idempotent() -> None:
     service.drop_database("music_kb")
     service.drop_database("music_kb")
 
-    assert driver.databases.contains_calls == ["music_kb", "music_kb"]
-    assert driver.databases.get_calls == ["music_kb"]
     assert driver.databases.delete_calls == ["music_kb"]
     assert "music_kb" not in driver.databases.names
+
+
+def test_drop_database_also_drops_its_migration_journal() -> None:
+    # A journal left behind would make a later database with the same name
+    # fail TypeBridge's migration-state check.
+    service, driver = _service(names={"music_kb", "music_kb__tbv2_journal", "other_kb"})
+
+    service.drop_database("music_kb")
+
+    assert driver.databases.names == {"other_kb"}
+
+
+def test_prefix_cleanup_keeps_the_journals_of_excluded_databases() -> None:
+    service, driver = _service(
+        names={"test_a_kb", "test_a_kb__tbv2_journal", "test_registry", "test_registry__tbv2_journal"}
+    )
+
+    service.drop_databases_with_prefix_except("test_", {"test_registry"})
+
+    assert driver.databases.names == {"test_registry", "test_registry__tbv2_journal"}
 
 
 @pytest.mark.parametrize(

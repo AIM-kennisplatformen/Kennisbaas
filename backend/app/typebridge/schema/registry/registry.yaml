@@ -1,0 +1,118 @@
+format: typebridge.schema/v2
+
+# Global identity/authz registry (one database, Settings.registry_database_name).
+# Role cardinalities are left at the TypeDB default on purpose: the 1.5 schema
+# relied on it (e.g. deleting a user leaves no dangling-role violation).
+
+attributes:
+  user_id: {value: string}
+  # Normalised (lower-cased, trimmed) address.
+  email: {value: string}
+  name: {value: string}
+  # Salted bcrypt hash; never plaintext.
+  password_hash: {value: string}
+  is_admin: {value: boolean}
+  team_id: {value: string}
+  kb_id: {value: string}
+  # URL/room/DB-safe knowledgebase identifier.
+  slug: {value: string}
+  # Graph schema applied to the knowledgebase database (music, culinary, ...).
+  schema_name: {value: string}
+  is_published: {value: boolean}
+  assignment_id: {value: string}
+  subset_value_id: {value: string}
+  # Schema attribute designated as the graph-subset field.
+  field_name: {value: string}
+  # Human-readable subset value stored on graph concepts. (`value` is
+  # reserved by the generated Python runtime.)
+  subset_label: {value: string}
+  team_subset_assignment_id: {value: string}
+  membership_id: {value: string}
+  is_owner: {value: boolean}
+  invitation_id: {value: string}
+  # pending | accepted | declined | revoked | expired
+  status: {value: string}
+  invited_by_user_id: {value: string}
+  target_email: {value: string}
+  # Unix seconds; 0 = never (invitations).
+  expires_at_epoch: {value: integer}
+  # SHA-256 digest of a raw one-time credential token.
+  digest: {value: string}
+  subject_email: {value: string}
+  # password_reset | invite
+  purpose: {value: string}
+  consumed_at_epoch: {value: integer}
+
+entities:
+  user:
+    owns:
+      user_id: {key: true}
+      email: {unique: true, card: 1}
+      name: {card: 1}
+      password_hash: {card: 1}
+      is_admin: {card: 1}
+  team:
+    owns:
+      team_id: {key: true}
+      name: {card: 1}
+  knowledgebase:
+    owns:
+      kb_id: {key: true}
+      name: {card: 1}
+      slug: {unique: true, card: 1}
+      schema_name: {card: 1}
+      is_published: {card: {min: 0, max: 1}}
+  graph_subset_value:
+    owns:
+      subset_value_id: {key: true}
+      field_name: {card: 1}
+      subset_label: {card: 1}
+  credential_token:
+    owns:
+      digest: {key: true}
+      subject_email: {card: 1}
+      purpose: {card: 1}
+      expires_at_epoch: {card: 1}
+      consumed_at_epoch: {card: {min: 0, max: 1}}
+
+relations:
+  membership:
+    relates: [member, team]
+    owns:
+      membership_id: {key: true}
+      is_owner: {card: 1}
+  invitation:
+    relates: [team, invitee]
+    owns:
+      invitation_id: {key: true}
+      target_email: {card: 1}
+      status: {card: 1}
+      invited_by_user_id: {card: 1}
+      expires_at_epoch: {card: 1}
+  team_knowledgebase_assignment:
+    relates: [team, knowledgebase]
+    owns:
+      assignment_id: {key: true}
+  knowledgebase_subset_value:
+    relates: [knowledgebase, subset_value]
+  team_subset_assignment:
+    relates: [team, knowledgebase, subset_value]
+    owns:
+      team_subset_assignment_id: {key: true}
+
+plays:
+  user:
+    membership: [member]
+    invitation: [invitee]
+  team:
+    membership: [team]
+    invitation: [team]
+    team_knowledgebase_assignment: [team]
+    team_subset_assignment: [team]
+  knowledgebase:
+    team_knowledgebase_assignment: [knowledgebase]
+    knowledgebase_subset_value: [knowledgebase]
+    team_subset_assignment: [knowledgebase]
+  graph_subset_value:
+    knowledgebase_subset_value: [subset_value]
+    team_subset_assignment: [subset_value]

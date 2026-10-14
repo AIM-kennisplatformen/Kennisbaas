@@ -15,13 +15,7 @@ import pytest
 from httpx import AsyncClient
 
 from app.services.knowledgebase import KnowledgebaseRecord, KnowledgebaseService
-from app.models.registry_schema import (
-    Knowledgebase,
-    KnowledgebaseId,
-    KnowledgebaseName,
-    KnowledgebaseSchemaName,
-    KnowledgebaseSlug,
-)
+from app.typebridge.generated import registry_models as R
 from app.utils.auth import create_user_access_token
 
 
@@ -48,6 +42,7 @@ def test_a_knowledgebase_predating_the_flag_reads_as_unpublished() -> None:
         name=SimpleNamespace(value="Legacy"),
         slug=SimpleNamespace(value="legacy"),
         schema_name=SimpleNamespace(value="music"),
+        is_published=None,
     )
 
     record = KnowledgebaseService._record(legacy)
@@ -56,11 +51,11 @@ def test_a_knowledgebase_predating_the_flag_reads_as_unpublished() -> None:
     assert record.to_public_dict()["is_published"] is False
 
 def test_publication_attribute_is_optional_for_persisted_legacy_rows() -> None:
-    legacy = Knowledgebase(
-        kb_id=KnowledgebaseId("kb-legacy"),
-        name=KnowledgebaseName("Legacy"),
-        slug=KnowledgebaseSlug("legacy"),
-        schema_name=KnowledgebaseSchemaName("music"),
+    legacy = R.Knowledgebase(
+        kb_id=R.KbId("kb-legacy"),
+        name=R.Name("Legacy"),
+        slug=R.Slug("legacy"),
+        schema_name=R.SchemaName("music"),
     )
 
     assert legacy.is_published is None

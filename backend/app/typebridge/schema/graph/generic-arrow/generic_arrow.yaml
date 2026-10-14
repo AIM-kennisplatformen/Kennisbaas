@@ -1,0 +1,8 @@
+format: typebridge.schema/v2
+
+# Untyped edge used by the music and culinary schemas. DEMAND uses its own
+# demand_arrow instead.
+
+relations:
+  generic_arrow:
+    sub: arrow

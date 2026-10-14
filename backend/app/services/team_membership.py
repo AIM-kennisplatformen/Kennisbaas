@@ -12,10 +12,9 @@ a ``Team``. Membership is granted via ``Invitation`` relations that are pending
 until accepted, declined, revoked or expired. None of this touches the legacy
 slug-based team/document login path (that lives in ``team_registry`` / #44).
 
-The schema now uses real TypeDB relations (not string foreign keys): joins are
-role-player traversals rather than attribute filters. Because type-bridge does
-not add a role player to an existing relation via ``update``, accepting an
-invitation is done as a delete + re-insert with the ``invitee`` role set.
+The schema uses real TypeDB relations (not string foreign keys): joins are
+role-player traversals (``app.services.registry_queries``) rather than
+attribute filters.
 """
 
 from __future__ import annotations
@@ -27,34 +26,19 @@ from threading import Lock
 from type_bridge import Database
 
 from app.config import get_settings
-from app.models.registry_schema import (
+from app.models.invitations import (
     INVITATION_ACCEPTED,
     INVITATION_DECLINED,
     INVITATION_EXPIRED,
     INVITATION_PENDING,
     INVITATION_REVOKED,
     INVITATION_TERMINAL_STATUSES,
-    ExpiresAtEpoch,
-    Invitation,
-    InvitationId,
-    InvitationStatus,
-    InvitedByUserId,
-    IsOwner,
-    Membership,
-    MembershipId,
-    TargetEmail,
-    Team,
-    TeamId,
-    TeamKnowledgebaseAssignment,
-    TeamName,
-    TeamSubsetAssignment,
-    User,
-    UserEmail,
-    UserId,
-    register_registry_schema,
 )
+from app.services.registry_queries import first_relation_with_players, relations_with_players
+from app.services.schema_provisioning import apply_schema
 from app.services.typedb import typedb_service
 from app.services.user_registry import normalize_email
+from app.typebridge.generated import registry_models as R
 from app.utils.identifiers import (
     new_invitation_id,
     new_membership_id,
@@ -133,9 +117,6 @@ class TeamMembershipService:
 
     # ── Connection helpers ───────────────────────────────────────
 
-    def _address(self) -> str:
-        return f"{typedb_service.config.host}:{typedb_service.config.port}"
-
     def _db_name(self) -> str:
         return get_settings().registry_database_name
 
@@ -145,25 +126,23 @@ class TeamMembershipService:
         with self._lock:
             if self._registry_ready:
                 return
-            db_name = typedb_service.ensure_named_database(self._db_name())
-            with Database(address=self._address(), database=db_name) as db:
-                register_registry_schema(db)
+            apply_schema("registry", self._db_name())
             self._registry_ready = True
 
     def mark_registry_stale(self) -> None:
         self._registry_ready = False
 
     def _open(self) -> Database:
-        return Database(address=self._address(), database=self._db_name())
+        return typedb_service.open_database(self._db_name())
 
     # ── Serialization ────────────────────────────────────────────
 
     @staticmethod
-    def _team_record(team: Team) -> TeamRecord:
+    def _team_record(team: R.Team) -> TeamRecord:
         return TeamRecord(team_id=team.team_id.value, name=team.name.value)
 
     @staticmethod
-    def _membership_record(m: Membership) -> MemberRecord:
+    def _membership_record(m: R.Membership) -> MemberRecord:
         # ``member`` is a hydrated ``User`` role player.
         return MemberRecord(
             user_id=m.member.user_id.value,
@@ -171,7 +150,7 @@ class TeamMembershipService:
         )
 
     @staticmethod
-    def _invitation_record(i: Invitation) -> InvitationRecord:
+    def _invitation_record(i: R.Invitation) -> InvitationRecord:
         return InvitationRecord(
             invitation_id=i.invitation_id.value,
             team_id=i.team.team_id.value,
@@ -184,30 +163,30 @@ class TeamMembershipService:
     # ── Low-level fetch helpers ──────────────────────────────────
 
     @staticmethod
-    def _get_team(db, team_id: str) -> Team | None:
-        return Team.manager(db).filter(team_id=TeamId(team_id)).first()
+    def _get_team(db, team_id: str) -> R.Team | None:
+        return R.Team.manager(db).filter(team_id=R.TeamId(team_id)).first()
 
     @staticmethod
-    def _get_user(db, user_id: str) -> User | None:
-        return User.manager(db).filter(user_id=UserId(user_id)).first()
+    def _get_user(db, user_id: str) -> R.User | None:
+        return R.User.manager(db).filter(user_id=R.UserId(user_id)).first()
 
     @staticmethod
-    def _memberships_for_team_entity(db, team: Team) -> list[Membership]:
-        return Membership.manager(db).filter(team=team).all()
+    def _memberships_for_team_entity(db, team: R.Team) -> list[R.Membership]:
+        return relations_with_players(db, R.Membership, team=team)
 
     @classmethod
-    def _memberships_for_team(cls, db, team_id: str) -> list[Membership]:
+    def _memberships_for_team(cls, db, team_id: str) -> list[R.Membership]:
         team = cls._get_team(db, team_id)
         if team is None:
             return []
         return cls._memberships_for_team_entity(db, team)
 
     @staticmethod
-    def _membership_for_entities(db, team: Team, user: User) -> Membership | None:
-        return Membership.manager(db).filter(team=team, member=user).first()
+    def _membership_for_entities(db, team: R.Team, user: R.User) -> R.Membership | None:
+        return first_relation_with_players(db, R.Membership, team=team, member=user)
 
     @classmethod
-    def _membership(cls, db, team_id: str, user_id: str) -> Membership | None:
+    def _membership(cls, db, team_id: str, user_id: str) -> R.Membership | None:
         team = cls._get_team(db, team_id)
         if team is None:
             return None
@@ -217,19 +196,19 @@ class TeamMembershipService:
         return cls._membership_for_entities(db, team, user)
 
     @staticmethod
-    def _invitation(db, invitation_id: str) -> Invitation | None:
+    def _invitation(db, invitation_id: str) -> R.Invitation | None:
         return (
-            Invitation.manager(db)
-            .filter(invitation_id=InvitationId(invitation_id))
+            R.Invitation.manager(db)
+            .filter(invitation_id=R.InvitationId(invitation_id))
             .first()
         )
 
     @staticmethod
-    def _invitations_for_team_entity(db, team: Team) -> list[Invitation]:
-        return Invitation.manager(db).filter(team=team).all()
+    def _invitations_for_team_entity(db, team: R.Team) -> list[R.Invitation]:
+        return relations_with_players(db, R.Invitation, team=team)
 
     @classmethod
-    def _invitations_for_team(cls, db, team_id: str) -> list[Invitation]:
+    def _invitations_for_team(cls, db, team_id: str) -> list[R.Invitation]:
         team = cls._get_team(db, team_id)
         if team is None:
             return []
@@ -237,17 +216,14 @@ class TeamMembershipService:
 
     @staticmethod
     def _pending_invitations_for_team_email(
-        db, team: Team, normalized_email: str
-    ) -> list[Invitation]:
-        return (
-            Invitation.manager(db)
-            .filter(
-                team=team,
-                target_email=TargetEmail(normalized_email),
-                status=InvitationStatus(INVITATION_PENDING),
-            )
-            .all()
-        )
+        db, team: R.Team, normalized_email: str
+    ) -> list[R.Invitation]:
+        return [
+            invitation
+            for invitation in relations_with_players(db, R.Invitation, team=team)
+            if invitation.target_email.value == normalized_email
+            and invitation.status.value == INVITATION_PENDING
+        ]
 
     @classmethod
     def _require_member_or_admin(
@@ -256,7 +232,7 @@ class TeamMembershipService:
         team_id: str,
         actor_user_id: str,
         actor_is_admin: bool,
-    ) -> Team:
+    ) -> R.Team:
         team = cls._get_team(db, team_id)
         if team is None:
             raise TeamNotFoundError(f"Team '{team_id}' was not found.")
@@ -274,7 +250,7 @@ class TeamMembershipService:
         team_id: str,
         actor_user_id: str,
         actor_is_admin: bool,
-    ) -> Team:
+    ) -> R.Team:
         team = cls._get_team(db, team_id)
         if team is None:
             raise TeamNotFoundError(f"Team '{team_id}' was not found.")
@@ -289,7 +265,7 @@ class TeamMembershipService:
     def _create_invitation_in_db(
         self,
         db,
-        team: Team,
+        team: R.Team,
         email: str,
         inviter_user_id: str,
     ) -> InvitationRecord:
@@ -297,7 +273,7 @@ class TeamMembershipService:
         if not normalized:
             raise ValueError("An invitee email is required.")
 
-        existing_user = User.manager(db).filter(email=UserEmail(normalized)).first()
+        existing_user = R.User.manager(db).filter(email=R.Email(normalized)).first()
         if (
             existing_user is not None
             and self._membership_for_entities(db, team, existing_user) is not None
@@ -310,21 +286,21 @@ class TeamMembershipService:
         for i in self._pending_invitations_for_team_email(db, team, normalized):
             expires = int(i.expires_at_epoch.value)
             if expires and expires < now:
-                i.status = InvitationStatus(INVITATION_EXPIRED)
-                Invitation.manager(db).update(i)
+                i.status = R.Status(INVITATION_EXPIRED)
+                R.Invitation.manager(db).update(i)
                 continue
             return self._invitation_record(i)
 
         expires_at = now + get_settings().invite_token_minutes * 60
-        invitation = Invitation(
+        invitation = R.Invitation(
             team=team,
-            invitation_id=InvitationId(new_invitation_id()),
-            target_email=TargetEmail(normalized),
-            status=InvitationStatus(INVITATION_PENDING),
-            invited_by_user_id=InvitedByUserId(inviter_user_id),
-            expires_at_epoch=ExpiresAtEpoch(expires_at),
+            invitation_id=R.InvitationId(new_invitation_id()),
+            target_email=R.TargetEmail(normalized),
+            status=R.Status(INVITATION_PENDING),
+            invited_by_user_id=R.InvitedByUserId(inviter_user_id),
+            expires_at_epoch=R.ExpiresAtEpoch(expires_at),
         )
-        Invitation.manager(db).put(invitation)
+        R.Invitation.manager(db).put(invitation)
         return self._invitation_record(invitation)
 
     # ── Permission predicates ────────────────────────────────────
@@ -364,7 +340,7 @@ class TeamMembershipService:
 
         self.ensure_registry()
         with self._open() as db:
-            return [self._team_record(t) for t in Team.manager(db).all()]
+            return [self._team_record(t) for t in R.Team.manager(db).all()]
 
     def list_teams_for_user(self, user_id: str) -> list[TeamRecord]:
         """Teams the user belongs to (member or owner)."""
@@ -374,7 +350,7 @@ class TeamMembershipService:
             user = self._get_user(db, user_id)
             if user is None:
                 return []
-            memberships = Membership.manager(db).filter(member=user).all()
+            memberships = relations_with_players(db, R.Membership, member=user)
             return [self._team_record(m.team) for m in memberships if m.team is not None]
 
     def list_members(self, team_id: str) -> list[MemberRecord]:
@@ -446,15 +422,15 @@ class TeamMembershipService:
                     raise MembershipError(
                         f"Creator user '{creator_user_id}' was not found."
                     )
-                team = Team(team_id=TeamId(new_team_id()), name=TeamName(clean_name))
-                Team.manager(db).put(team)
-                membership = Membership(
+                team = R.Team(team_id=R.TeamId(new_team_id()), name=R.Name(clean_name))
+                R.Team.manager(db).put(team)
+                membership = R.Membership(
                     member=creator,
                     team=team,
-                    membership_id=MembershipId(new_membership_id()),
-                    is_owner=IsOwner(True),
+                    membership_id=R.MembershipId(new_membership_id()),
+                    is_owner=R.IsOwner(True),
                 )
-                Membership.manager(db).put(membership)
+                R.Membership.manager(db).put(membership)
                 return self._team_record(team)
 
     def rename_team(self, team_id: str, name: str) -> TeamRecord:
@@ -467,8 +443,8 @@ class TeamMembershipService:
                 team = self._get_team(db, team_id)
                 if team is None:
                     raise TeamNotFoundError(f"Team '{team_id}' was not found.")
-                team.name = TeamName(clean_name)
-                Team.manager(db).update(team)
+                team.name = R.Name(clean_name)
+                R.Team.manager(db).update(team)
                 refreshed = self._get_team(db, team_id)
                 return self._team_record(refreshed)  # type: ignore[arg-type]
 
@@ -486,8 +462,8 @@ class TeamMembershipService:
         with self._lock:
             with self._open() as db:
                 team = self._require_owner_or_admin(db, team_id, actor_user_id, actor_is_admin)
-                team.name = TeamName(clean_name)
-                Team.manager(db).update(team)
+                team.name = R.Name(clean_name)
+                R.Team.manager(db).update(team)
                 refreshed = self._get_team(db, team_id)
                 return self._team_record(refreshed)  # type: ignore[arg-type]
 
@@ -501,11 +477,11 @@ class TeamMembershipService:
                 if team is None:
                     raise TeamNotFoundError(f"Team '{team_id}' was not found.")
                 for m in self._memberships_for_team_entity(db, team):
-                    Membership.manager(db).delete(m)
+                    R.Membership.manager(db).delete(m)
                 for i in self._invitations_for_team_entity(db, team):
-                    Invitation.manager(db).delete(i)
+                    R.Invitation.manager(db).delete(i)
                 self._delete_team_assignments(db, team)
-                Team.manager(db).delete(team)
+                R.Team.manager(db).delete(team)
 
     def delete_team_authorized(
         self,
@@ -518,18 +494,18 @@ class TeamMembershipService:
             with self._open() as db:
                 team = self._require_owner_or_admin(db, team_id, actor_user_id, actor_is_admin)
                 for m in self._memberships_for_team_entity(db, team):
-                    Membership.manager(db).delete(m)
+                    R.Membership.manager(db).delete(m)
                 for i in self._invitations_for_team_entity(db, team):
-                    Invitation.manager(db).delete(i)
+                    R.Invitation.manager(db).delete(i)
                 self._delete_team_assignments(db, team)
-                Team.manager(db).delete(team)
+                R.Team.manager(db).delete(team)
 
     @staticmethod
-    def _delete_team_assignments(db, team: Team) -> None:
-        for assignment in TeamSubsetAssignment.manager(db).filter(team=team).all():
-            TeamSubsetAssignment.manager(db).delete(assignment)
-        for assignment in TeamKnowledgebaseAssignment.manager(db).filter(team=team).all():
-            TeamKnowledgebaseAssignment.manager(db).delete(assignment)
+    def _delete_team_assignments(db, team: R.Team) -> None:
+        for assignment in relations_with_players(db, R.TeamSubsetAssignment, team=team):
+            R.TeamSubsetAssignment.manager(db).delete(assignment)
+        for assignment in relations_with_players(db, R.TeamKnowledgebaseAssignment, team=team):
+            R.TeamKnowledgebaseAssignment.manager(db).delete(assignment)
 
     # ── Membership / ownership ───────────────────────────────────
 
@@ -548,16 +524,16 @@ class TeamMembershipService:
                 existing = self._membership_for_entities(db, team, user)
                 if existing is not None:
                     if bool(existing.is_owner.value) != bool(is_owner):
-                        existing.is_owner = IsOwner(bool(is_owner))
-                        Membership.manager(db).update(existing)
+                        existing.is_owner = R.IsOwner(bool(is_owner))
+                        R.Membership.manager(db).update(existing)
                     return self._membership_record(existing)
-                membership = Membership(
+                membership = R.Membership(
                     member=user,
                     team=team,
-                    membership_id=MembershipId(new_membership_id()),
-                    is_owner=IsOwner(bool(is_owner)),
+                    membership_id=R.MembershipId(new_membership_id()),
+                    is_owner=R.IsOwner(bool(is_owner)),
                 )
-                Membership.manager(db).put(membership)
+                R.Membership.manager(db).put(membership)
                 return self._membership_record(membership)
 
     def remove_member(self, team_id: str, user_id: str) -> None:
@@ -573,7 +549,7 @@ class TeamMembershipService:
                     raise MembershipError(
                         f"User '{user_id}' is not a member of team '{team_id}'."
                     )
-                Membership.manager(db).delete(membership)
+                R.Membership.manager(db).delete(membership)
 
     def remove_user_relations(self, user_id: str) -> None:
         """Remove memberships and pending invitations involving a deleted user."""
@@ -584,11 +560,9 @@ class TeamMembershipService:
                 user = self._get_user(db, user_id)
                 if user is None:
                     return
-                for membership in Membership.manager(db).filter(member=user).all():
-                    Membership.manager(db).delete(membership)
-                for invitation in Invitation.manager(db).all():
-                    if invitation.invited_by_user_id.value == user_id:
-                        Invitation.manager(db).delete(invitation)
+                for membership in relations_with_players(db, R.Membership, member=user):
+                    R.Membership.manager(db).delete(membership)
+                R.Invitation.manager(db).filter(invited_by_user_id=user_id).delete()
 
     def remove_member_authorized(
         self,
@@ -607,7 +581,7 @@ class TeamMembershipService:
                     raise MembershipError(
                         f"User '{user_id}' is not a member of team '{team_id}'."
                     )
-                Membership.manager(db).delete(membership)
+                R.Membership.manager(db).delete(membership)
 
     def set_owner(self, team_id: str, user_id: str, is_owner: bool) -> MemberRecord:
         """Promote/demote an existing member's owner flag (AC-8 / AC-10).
@@ -628,8 +602,8 @@ class TeamMembershipService:
                     raise MembershipError(
                         f"User '{user_id}' is not a member of team '{team_id}'."
                     )
-                membership.is_owner = IsOwner(bool(is_owner))
-                Membership.manager(db).update(membership)
+                membership.is_owner = R.IsOwner(bool(is_owner))
+                R.Membership.manager(db).update(membership)
                 refreshed = self._membership(db, team_id, user_id)
                 return self._membership_record(refreshed)  # type: ignore[arg-type]
 
@@ -651,8 +625,8 @@ class TeamMembershipService:
                     raise MembershipError(
                         f"User '{user_id}' is not a member of team '{team_id}'."
                     )
-                membership.is_owner = IsOwner(bool(is_owner))
-                Membership.manager(db).update(membership)
+                membership.is_owner = R.IsOwner(bool(is_owner))
+                R.Membership.manager(db).update(membership)
                 refreshed = self._membership_for_entities(db, team, user)
                 return self._membership_record(refreshed)  # type: ignore[arg-type]
 
@@ -756,8 +730,8 @@ class TeamMembershipService:
                         raise PermissionDeniedError(
                             "Only the inviter, a team owner, or an admin can revoke this invitation."
                         )
-                inv.status = InvitationStatus(INVITATION_REVOKED)
-                Invitation.manager(db).update(inv)
+                inv.status = R.Status(INVITATION_REVOKED)
+                R.Invitation.manager(db).update(inv)
                 refreshed = self._invitation(db, invitation_id)
                 return self._invitation_record(refreshed)  # type: ignore[arg-type]
 
@@ -773,8 +747,8 @@ class TeamMembershipService:
                     raise InvitationNotActionableError(
                         "This invitation is no longer actionable."
                     )
-                inv.status = InvitationStatus(status)
-                Invitation.manager(db).update(inv)
+                inv.status = R.Status(status)
+                R.Invitation.manager(db).update(inv)
                 refreshed = self._invitation(db, invitation_id)
                 return self._invitation_record(refreshed)  # type: ignore[arg-type]
 
@@ -792,8 +766,8 @@ class TeamMembershipService:
                     and expires
                     and expires < int(time.time())
                 ):
-                    inv.status = InvitationStatus(INVITATION_EXPIRED)
-                    Invitation.manager(db).update(inv)
+                    inv.status = R.Status(INVITATION_EXPIRED)
+                    R.Invitation.manager(db).update(inv)
                     refreshed = self._invitation(db, invitation_id)
                     return self._invitation_record(refreshed)  # type: ignore[arg-type]
                 return self._invitation_record(inv)
@@ -801,12 +775,7 @@ class TeamMembershipService:
     def _mark_invitation_accepted(
         self, invitation_id: str, user_id: str
     ) -> tuple[InvitationRecord, MemberRecord]:
-        """Transition an invitation to accepted and attach the ``invitee`` role.
-
-        type-bridge cannot add a role player to an existing relation via
-        ``update``, so this deletes the pending invitation and re-inserts it
-        (same key) with ``invitee`` set and ``status=accepted``.
-        """
+        """Transition an invitation to accepted and attach the ``invitee`` role."""
 
         with self._lock:
             with self._open() as db:
@@ -828,33 +797,22 @@ class TeamMembershipService:
                     )
 
                 team = inv.team
-                target_email = inv.target_email.value
-                invited_by = inv.invited_by_user_id.value
-                expires_at = int(inv.expires_at_epoch.value)
                 existing_membership = self._membership(db, team.team_id.value, user_id)
                 if existing_membership is not None:
                     member_record = self._membership_record(existing_membership)
                 else:
-                    membership = Membership(
+                    membership = R.Membership(
                         member=user,
                         team=team,
-                        membership_id=MembershipId(new_membership_id()),
-                        is_owner=IsOwner(False),
+                        membership_id=R.MembershipId(new_membership_id()),
+                        is_owner=R.IsOwner(False),
                     )
-                    Membership.manager(db).put(membership)
+                    R.Membership.manager(db).put(membership)
                     member_record = self._membership_record(membership)
 
-                Invitation.manager(db).delete(inv)
-                reinserted = Invitation(
-                    team=team,
-                    invitee=user,
-                    invitation_id=InvitationId(invitation_id),
-                    target_email=TargetEmail(target_email),
-                    status=InvitationStatus(INVITATION_ACCEPTED),
-                    invited_by_user_id=InvitedByUserId(invited_by),
-                    expires_at_epoch=ExpiresAtEpoch(expires_at),
-                )
-                Invitation.manager(db).put(reinserted)
+                inv.invitee = user
+                inv.status = R.Status(INVITATION_ACCEPTED)
+                R.Invitation.manager(db).update(inv)
                 refreshed = self._invitation(db, invitation_id)
                 return self._invitation_record(refreshed), member_record  # type: ignore[arg-type]
 

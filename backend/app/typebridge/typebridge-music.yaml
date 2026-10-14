@@ -1,0 +1,22 @@
+format: typebridge.workspace/v1
+
+# Committed without `environments`: app.services.schema_provisioning writes a
+# temporary copy with one environment per target database and runs
+# `type-bridge migration apply` against it.
+
+schema:
+  root: schema/music.set.yaml
+  ownership: exclusive
+  managed-scope: music
+
+compatibility:
+  semantic-profile: typedb-3.12.1/v1
+
+migrations:
+  directory: migrations/music/v2
+  app-label: music
+  destructive: require-approval
+
+bindings:
+  python:
+    output: generated/music_models

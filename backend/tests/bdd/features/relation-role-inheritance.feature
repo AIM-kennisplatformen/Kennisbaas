@@ -1,15 +1,12 @@
 @api_bdd @migrated_api @integration @api @typedb
 Feature: Relation role-player inheritance round-trip
-  # Regression guard for the type-bridge relation role-inheritance bug
-  # (previously monkey-patched in backend/app/patches/typebridge_compat.py via
-  # RelationStrategy.build_fetch_query). Arrow.source/target are roles declared
-  # on the ABSTRACT Arrow relation, played by the ABSTRACT Concept and resolved
-  # to CONCRETE subtypes (musician, band, ...) at read time. The bug dropped or
-  # corrupted role players on readback: backend/app/services/graph_service.py
-  # _arrow_to_response then falls back to str(arrow.source) instead of a UUID.
-  # These scenarios create edges across DIFFERENT concrete concept subtypes via
-  # the internal full-graph API and assert both inherited role players hydrate
-  # back to valid concept UUIDs that reference real concepts.
+  # Regression guard for relation role-player inheritance. Arrow.source/target
+  # are roles declared on the ABSTRACT arrow relation, played by the ABSTRACT
+  # concept and resolved to CONCRETE subtypes (musician, band, ...) at read
+  # time. TypeBridge 1.x once dropped or corrupted those role players on
+  # readback. These scenarios create edges across DIFFERENT concrete concept
+  # subtypes via the internal full-graph API and assert both inherited role
+  # players hydrate back to valid concept UUIDs that reference real concepts.
 
   Background:
     Given docker-compose services are running

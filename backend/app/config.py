@@ -5,6 +5,11 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     typedb_host: str = "typedb"
     typedb_port: int = 1729
+    # TypeDB's HTTP port inside the Compose network; the TypeBridge migration
+    # CLI probes it to detect the server version.
+    typedb_http_port: int = 8000
+    typedb_username: str = "admin"
+    typedb_password: str = "password"
     typedb_database_prefix: str = ""
     allowed_origins: str = "*"
     jwt_secret: str = "dev-secret-key"

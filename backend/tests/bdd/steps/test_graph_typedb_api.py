@@ -8,7 +8,7 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 from type_bridge import Database
 
-from app.models.registry import register_schema
+from app.services.schema_provisioning import apply_schema
 from app.services.graph_service import GraphService
 from app.services.typedb import typedb_service
 
@@ -18,16 +18,14 @@ scenarios(
     "../features/relation-role-inheritance.feature",
     "../features/persistence-api.feature",
 )
-TYPEDB_ADDRESS = f"{typedb_service.config.host}:{typedb_service.config.port}"
 
 
 @pytest.fixture
 def bdd_graph_service() -> Iterator[GraphService]:
     database_name = f"test_bdd_graph_{uuid.uuid4().hex}"
-    typedb_service.ensure_named_database(database_name)
+    apply_schema("music", database_name)
     try:
-        with Database(address=TYPEDB_ADDRESS, database=database_name) as database:
-            register_schema(database, "music")
+        with typedb_service.open_database(database_name) as database:
             yield GraphService(database, "music")
     finally:
         typedb_service.drop_database(database_name)

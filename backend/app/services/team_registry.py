@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
 
-from app.models.registry import get_schema_definition, normalize_schema_name
+from app.models.schemas import get_graph_schema, normalize_schema_name
 from app.utils.auth import normalize_team_slug
 
 
@@ -71,7 +71,7 @@ class TeamRegistryService:
             raise ValueError("Team is required.")
 
         normalized_schema_name = normalize_schema_name(schema_name)
-        if normalized_schema_name is not None and get_schema_definition(normalized_schema_name) is None:
+        if normalized_schema_name is not None and get_graph_schema(normalized_schema_name) is None:
             raise ValueError(f"Unknown schema '{schema_name}'.")
 
         with self._lock:
@@ -122,7 +122,7 @@ class TeamRegistryService:
             normalized_schema_name = normalize_schema_name(raw_entry.get("schema_name"))
             if not normalized_team_slug or normalized_schema_name is None:
                 continue
-            if get_schema_definition(normalized_schema_name) is None:
+            if get_graph_schema(normalized_schema_name) is None:
                 continue
 
             registry[normalized_team_slug] = {"schema_name": normalized_schema_name}

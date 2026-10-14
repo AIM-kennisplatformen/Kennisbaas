@@ -1,0 +1,431 @@
+define
+entity credential_token;
+
+define
+entity graph_subset_value;
+
+define
+entity knowledgebase;
+
+define
+entity team;
+
+define
+entity user;
+
+define
+relation invitation;
+
+define
+relation knowledgebase_subset_value;
+
+define
+relation membership;
+
+define
+relation team_knowledgebase_assignment;
+
+define
+relation team_subset_assignment;
+
+define
+attribute assignment_id;
+
+define
+attribute consumed_at_epoch;
+
+define
+attribute digest;
+
+define
+attribute email;
+
+define
+attribute expires_at_epoch;
+
+define
+attribute field_name;
+
+define
+attribute invitation_id;
+
+define
+attribute invited_by_user_id;
+
+define
+attribute is_admin;
+
+define
+attribute is_owner;
+
+define
+attribute is_published;
+
+define
+attribute kb_id;
+
+define
+attribute membership_id;
+
+define
+attribute name;
+
+define
+attribute password_hash;
+
+define
+attribute purpose;
+
+define
+attribute schema_name;
+
+define
+attribute slug;
+
+define
+attribute status;
+
+define
+attribute subject_email;
+
+define
+attribute subset_label;
+
+define
+attribute subset_value_id;
+
+define
+attribute target_email;
+
+define
+attribute team_id;
+
+define
+attribute team_subset_assignment_id;
+
+define
+attribute user_id;
+
+define
+assignment_id value string;
+
+define
+consumed_at_epoch value integer;
+
+define
+digest value string;
+
+define
+email value string;
+
+define
+expires_at_epoch value integer;
+
+define
+field_name value string;
+
+define
+invitation_id value string;
+
+define
+invited_by_user_id value string;
+
+define
+is_admin value boolean;
+
+define
+is_owner value boolean;
+
+define
+is_published value boolean;
+
+define
+kb_id value string;
+
+define
+membership_id value string;
+
+define
+name value string;
+
+define
+password_hash value string;
+
+define
+purpose value string;
+
+define
+schema_name value string;
+
+define
+slug value string;
+
+define
+status value string;
+
+define
+subject_email value string;
+
+define
+subset_label value string;
+
+define
+subset_value_id value string;
+
+define
+target_email value string;
+
+define
+team_id value string;
+
+define
+team_subset_assignment_id value string;
+
+define
+user_id value string;
+
+define
+credential_token owns consumed_at_epoch;
+
+define
+credential_token owns digest;
+
+define
+credential_token owns expires_at_epoch;
+
+define
+credential_token owns purpose;
+
+define
+credential_token owns subject_email;
+
+define
+graph_subset_value owns field_name;
+
+define
+graph_subset_value owns subset_label;
+
+define
+graph_subset_value owns subset_value_id;
+
+define
+knowledgebase owns is_published;
+
+define
+knowledgebase owns kb_id;
+
+define
+knowledgebase owns name;
+
+define
+knowledgebase owns schema_name;
+
+define
+knowledgebase owns slug;
+
+define
+team owns name;
+
+define
+team owns team_id;
+
+define
+user owns email;
+
+define
+user owns is_admin;
+
+define
+user owns name;
+
+define
+user owns password_hash;
+
+define
+user owns user_id;
+
+define
+invitation owns expires_at_epoch;
+
+define
+invitation owns invitation_id;
+
+define
+invitation owns invited_by_user_id;
+
+define
+invitation owns status;
+
+define
+invitation owns target_email;
+
+define
+membership owns is_owner;
+
+define
+membership owns membership_id;
+
+define
+team_knowledgebase_assignment owns assignment_id;
+
+define
+team_subset_assignment owns team_subset_assignment_id;
+
+define
+invitation relates invitee;
+
+define
+invitation relates team;
+
+define
+knowledgebase_subset_value relates knowledgebase;
+
+define
+knowledgebase_subset_value relates subset_value;
+
+define
+membership relates member;
+
+define
+membership relates team;
+
+define
+team_knowledgebase_assignment relates knowledgebase;
+
+define
+team_knowledgebase_assignment relates team;
+
+define
+team_subset_assignment relates knowledgebase;
+
+define
+team_subset_assignment relates subset_value;
+
+define
+team_subset_assignment relates team;
+
+define
+graph_subset_value plays knowledgebase_subset_value:subset_value;
+
+define
+graph_subset_value plays team_subset_assignment:subset_value;
+
+define
+knowledgebase plays knowledgebase_subset_value:knowledgebase;
+
+define
+knowledgebase plays team_knowledgebase_assignment:knowledgebase;
+
+define
+knowledgebase plays team_subset_assignment:knowledgebase;
+
+define
+team plays invitation:team;
+
+define
+team plays membership:team;
+
+define
+team plays team_knowledgebase_assignment:team;
+
+define
+team plays team_subset_assignment:team;
+
+define
+user plays invitation:invitee;
+
+define
+user plays membership:member;
+
+define
+credential_token owns consumed_at_epoch @card(0..1);
+
+define
+credential_token owns digest @key;
+
+define
+credential_token owns expires_at_epoch @card(1..1);
+
+define
+credential_token owns purpose @card(1..1);
+
+define
+credential_token owns subject_email @card(1..1);
+
+define
+graph_subset_value owns field_name @card(1..1);
+
+define
+graph_subset_value owns subset_label @card(1..1);
+
+define
+graph_subset_value owns subset_value_id @key;
+
+define
+knowledgebase owns is_published @card(0..1);
+
+define
+knowledgebase owns kb_id @key;
+
+define
+knowledgebase owns name @card(1..1);
+
+define
+knowledgebase owns schema_name @card(1..1);
+
+define
+knowledgebase owns slug @unique;
+
+define
+knowledgebase owns slug @card(1..1);
+
+define
+team owns name @card(1..1);
+
+define
+team owns team_id @key;
+
+define
+user owns email @unique;
+
+define
+user owns email @card(1..1);
+
+define
+user owns is_admin @card(1..1);
+
+define
+user owns name @card(1..1);
+
+define
+user owns password_hash @card(1..1);
+
+define
+user owns user_id @key;
+
+define
+invitation owns expires_at_epoch @card(1..1);
+
+define
+invitation owns invitation_id @key;
+
+define
+invitation owns invited_by_user_id @card(1..1);
+
+define
+invitation owns status @card(1..1);
+
+define
+invitation owns target_email @card(1..1);
+
+define
+membership owns is_owner @card(1..1);
+
+define
+membership owns membership_id @key;
+
+define
+team_knowledgebase_assignment owns assignment_id @key;
+
+define
+team_subset_assignment owns team_subset_assignment_id @key;

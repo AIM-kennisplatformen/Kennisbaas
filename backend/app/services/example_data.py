@@ -1,7 +1,7 @@
 """Example-workspace seeding for demo, dev and test deployments.
 
 Provisions a registry that exercises **every relation** in
-``app.models.registry_schema`` so a freshly-booted stack has something
+the registry schema (``app/typebridge/schema/registry``) so a freshly-booted stack has something
 meaningful to sign into, browse and switch between:
 
 * ``User``                          — admins, plain members, and an account
@@ -42,14 +42,14 @@ from threading import RLock
 from typing import Iterator
 
 from app.config import get_settings
-from app.models.registry import require_schema_definition
-from app.models.registry_schema import (
+from app.models.invitations import (
     INVITATION_ACCEPTED,
     INVITATION_DECLINED,
     INVITATION_EXPIRED,
     INVITATION_PENDING,
     INVITATION_REVOKED,
 )
+from app.models.schemas import require_graph_schema
 from app.services.graph_subset import graph_subset_service
 from app.services.knowledgebase import knowledgebase_service
 from app.services.team_membership import team_membership_service
@@ -116,7 +116,7 @@ class ExampleInvitation:
 
 #: The DEMAND schema's manager-controlled catalog; partial slices below are
 #: validated against it before anything is written.
-DEMAND_SUBSET_VALUES: tuple[str, ...] = require_schema_definition(
+DEMAND_SUBSET_VALUES: tuple[str, ...] = require_graph_schema(
     "demand"
 ).default_graph_subset_values
 
@@ -294,7 +294,7 @@ def _validate_definitions() -> None:
                 )
 
     for kb in EXAMPLE_KNOWLEDGEBASES:
-        definition = require_schema_definition(kb.schema_name)
+        definition = require_graph_schema(kb.schema_name)
         catalog = kb.subset_catalog or definition.default_graph_subset_values
         if kb.subset_catalog and definition.graph_subset_field is None:
             raise ValueError(

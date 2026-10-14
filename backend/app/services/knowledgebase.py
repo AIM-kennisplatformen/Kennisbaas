@@ -19,39 +19,26 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from threading import Lock
-
-from type_bridge import Database
+from typing import TYPE_CHECKING
 
 from app.config import get_settings
-from app.models.registry import require_schema_definition
-from app.models.registry import register_schema
-from app.models.registry_schema import (
-    AssignmentId,
-    Knowledgebase,
-    KnowledgebaseId,
-    KnowledgebaseIsPublished,
-    KnowledgebaseName,
-    KnowledgebaseSchemaName,
-    KnowledgebaseSlug,
-    Membership,
-    Team,
-    TeamId,
-    TeamKnowledgebaseAssignment,
-    TeamName,
-    User,
-    UserId,
-    GraphSubsetValue,
-    KnowledgebaseSubsetValue,
-    TeamSubsetAssignment,
-    register_registry_schema,
+from app.models.schemas import require_graph_schema
+from app.services.registry_queries import (
+    first_relation_with_players,
+    relations_with_players,
 )
+from app.services.schema_provisioning import apply_schema
 from app.services.typedb import typedb_service
+from app.typebridge.generated import registry_models as R
 from app.utils.auth import normalize_team_slug
 from app.utils.identifiers import (
     new_assignment_id,
     new_knowledgebase_id,
     new_team_id,
 )
+
+if TYPE_CHECKING:
+    from type_bridge import Database
 
 
 logger = logging.getLogger(__name__)
@@ -127,9 +114,6 @@ class KnowledgebaseService:
 
     # ── Connection helpers ───────────────────────────────────────
 
-    def _address(self) -> str:
-        return f"{typedb_service.config.host}:{typedb_service.config.port}"
-
     def _db_name(self) -> str:
         return get_settings().registry_database_name
 
@@ -139,43 +123,41 @@ class KnowledgebaseService:
         with self._lock:
             if self._registry_ready:
                 return
-            db_name = typedb_service.ensure_named_database(self._db_name())
-            with Database(address=self._address(), database=db_name) as db:
-                register_registry_schema(db)
+            apply_schema("registry", self._db_name())
             self._registry_ready = True
 
     def mark_registry_stale(self) -> None:
         self._registry_ready = False
 
     def _open(self) -> Database:
-        return Database(address=self._address(), database=self._db_name())
+        return typedb_service.open_database(self._db_name())
 
     # ── Serialization ────────────────────────────────────────────
 
     @staticmethod
-    def _record(kb: Knowledgebase) -> KnowledgebaseRecord:
-        # getattr rather than kb.is_published: a registry row written before the
-        # flag existed carries no such attribute, and reading that as published
-        # would put every pre-existing knowledgebase on the public site the
-        # moment this ships. Absent means private.
-        published = getattr(kb, "is_published", None)
+    def _record(kb: R.Knowledgebase) -> KnowledgebaseRecord:
+        # A registry row written before the flag existed carries no such
+        # attribute (the optional field reads as None), and reading that as
+        # published would put every pre-existing knowledgebase on the public
+        # site. Absent means private.
+        published = kb.is_published
         return KnowledgebaseRecord(
             kb_id=kb.kb_id.value,
             name=kb.name.value,
             slug=kb.slug.value,
             schema_name=kb.schema_name.value,
-            is_published=bool(getattr(published, "value", False)),
+            is_published=bool(published.value) if published is not None else False,
         )
 
     # ── Low-level fetch helpers ──────────────────────────────────
 
     @staticmethod
-    def _get_kb(db, kb_id: str) -> Knowledgebase | None:
-        return Knowledgebase.manager(db).filter(kb_id=KnowledgebaseId(kb_id)).first()
+    def _get_kb(db, kb_id: str) -> R.Knowledgebase | None:
+        return R.Knowledgebase.manager(db).filter(kb_id=R.KbId(kb_id)).first()
 
     @staticmethod
-    def _get_kb_by_slug(db, slug: str) -> Knowledgebase | None:
-        return Knowledgebase.manager(db).filter(slug=KnowledgebaseSlug(slug)).first()
+    def _get_kb_by_slug(db, slug: str) -> R.Knowledgebase | None:
+        return R.Knowledgebase.manager(db).filter(slug=R.Slug(slug)).first()
 
     @classmethod
     def _slug_exists(cls, db, slug: str) -> bool:
@@ -201,11 +183,12 @@ class KnowledgebaseService:
     # ── Provisioning ─────────────────────────────────────────────
 
     def _provision_graph_db(self, slug: str, schema_name: str) -> None:
-        """Ensure the KB's backing graph database exists and has its schema."""
+        """Create the KB's backing graph database and migrate it to its schema."""
 
-        db_name = typedb_service.ensure_database(slug)
-        with Database(address=self._address(), database=db_name) as db:
-            register_schema(db, schema_name)
+        apply_schema(
+            require_graph_schema(schema_name).schema_name,
+            typedb_service.config.database_name(slug),
+        )
 
     # ── CRUD ─────────────────────────────────────────────────────
 
@@ -219,7 +202,7 @@ class KnowledgebaseService:
         # Validate the domain schema up front so a bad schema fails fast before
         # any database is created.
         try:
-            definition = require_schema_definition(schema_name)
+            definition = require_graph_schema(schema_name)
         except ValueError as exc:
             raise KnowledgebaseError(str(exc)) from exc
         clean_schema = definition.schema_name
@@ -230,27 +213,39 @@ class KnowledgebaseService:
         with self._lock:
             with self._open() as db:
                 slug = self._unique_slug(db, base_slug)
-                kb = Knowledgebase(
-                    kb_id=KnowledgebaseId(new_knowledgebase_id()),
-                    name=KnowledgebaseName(clean_name),
-                    slug=KnowledgebaseSlug(slug),
-                    schema_name=KnowledgebaseSchemaName(clean_schema),
-                    is_published=KnowledgebaseIsPublished(False),
+                kb = R.Knowledgebase(
+                    kb_id=R.KbId(new_knowledgebase_id()),
+                    name=R.Name(clean_name),
+                    slug=R.Slug(slug),
+                    schema_name=R.SchemaName(clean_schema),
+                    is_published=R.IsPublished(False),
                 )
-                Knowledgebase.manager(db).put(kb)
+                R.Knowledgebase.manager(db).put(kb)
                 record = self._record(kb)
 
             # Provision the backing graph DB outside the registry connection but
             # inside the write lock so concurrent creates don't race the slug. If
-            # provisioning fails, roll back the registry row so we never leave a
-            # knowledgebase without a backing database.
+            # provisioning fails, roll back the registry row and drop whatever
+            # part of the database was created, so we never leave a
+            # knowledgebase without a backing database. The slug was checked
+            # unused in TypeDB above, so the dropped database is ours.
             try:
                 self._provision_graph_db(record.slug, record.schema_name)
             except Exception as exc:
                 with self._open() as db:
                     orphan = self._get_kb(db, record.kb_id)
                     if orphan is not None:
-                        Knowledgebase.manager(db).delete(orphan)
+                        R.Knowledgebase.manager(db).delete(orphan)
+                try:
+                    typedb_service.drop_database(
+                        typedb_service.config.database_name(record.slug)
+                    )
+                except Exception as drop_exc:
+                    logger.warning(
+                        "Could not drop partially provisioned database for %r: %s",
+                        record.slug,
+                        drop_exc,
+                    )
                 raise KnowledgebaseError(
                     f"Could not provision the backing database for "
                     f"'{record.slug}': {exc}"
@@ -285,8 +280,8 @@ class KnowledgebaseService:
                     raise KnowledgebaseNotFoundError(
                         f"Knowledgebase '{kb_id}' was not found."
                     )
-                kb.name = KnowledgebaseName(clean_name)
-                Knowledgebase.manager(db).update(kb)
+                kb.name = R.Name(clean_name)
+                R.Knowledgebase.manager(db).update(kb)
                 refreshed = self._get_kb(db, kb_id)
                 return self._record(refreshed)  # type: ignore[arg-type]
 
@@ -307,8 +302,8 @@ class KnowledgebaseService:
                     raise KnowledgebaseNotFoundError(
                         f"Knowledgebase '{kb_id}' was not found."
                     )
-                kb.is_published = KnowledgebaseIsPublished(bool(is_published))
-                Knowledgebase.manager(db).update(kb)
+                kb.is_published = R.IsPublished(bool(is_published))
+                R.Knowledgebase.manager(db).update(kb)
                 refreshed = self._get_kb(db, kb_id)
                 return self._record(refreshed)  # type: ignore[arg-type]
 
@@ -356,26 +351,25 @@ class KnowledgebaseService:
                         f"Knowledgebase '{kb_id}' was not found."
                     )
                 # Cascade: remove any team↔KB assignments first.
-                for subset_assignment in TeamSubsetAssignment.manager(db).filter(
-                    knowledgebase=kb
-                ).all():
-                    TeamSubsetAssignment.manager(db).delete(subset_assignment)
+                for subset_assignment in relations_with_players(
+                    db, R.TeamSubsetAssignment, knowledgebase=kb
+                ):
+                    R.TeamSubsetAssignment.manager(db).delete(subset_assignment)
+                subset_relations = relations_with_players(
+                    db, R.KnowledgebaseSubsetValue, knowledgebase=kb
+                )
                 subset_values = [
                     relation.subset_value
-                    for relation in KnowledgebaseSubsetValue.manager(db).filter(
-                        knowledgebase=kb
-                    ).all()
+                    for relation in subset_relations
                     if relation.subset_value is not None
                 ]
-                for relation in KnowledgebaseSubsetValue.manager(db).filter(
-                    knowledgebase=kb
-                ).all():
-                    KnowledgebaseSubsetValue.manager(db).delete(relation)
+                for relation in subset_relations:
+                    R.KnowledgebaseSubsetValue.manager(db).delete(relation)
                 for subset_value in subset_values:
-                    GraphSubsetValue.manager(db).delete(subset_value)
+                    R.GraphSubsetValue.manager(db).delete(subset_value)
                 for a in self._assignments_for_kb(db, kb):
-                    TeamKnowledgebaseAssignment.manager(db).delete(a)
-                Knowledgebase.manager(db).delete(kb)
+                    R.TeamKnowledgebaseAssignment.manager(db).delete(a)
+                R.Knowledgebase.manager(db).delete(kb)
 
             # Drop the backing graph database (AC-7).
             typedb_service.drop_database(typedb_service.config.database_name(slug))
@@ -404,7 +398,10 @@ class KnowledgebaseService:
                         "Authorization": f"Bearer {settings.hocuspocus_service_token}"
                     },
                 )
-                with urllib.request.urlopen(request, timeout=3) as resp:  # noqa: S310
+                # Longer than Hocuspocus' own bound (a 5 s drain for closing
+                # tabs plus the final snapshot), so delete_kb really waits for
+                # the eviction before it drops the database.
+                with urllib.request.urlopen(request, timeout=45) as resp:  # noqa: S310
                     resp.read()
             except (urllib.error.URLError, OSError, ValueError) as exc:
                 # Hocuspocus may be down or the room never loaded — that's fine,
@@ -421,7 +418,7 @@ class KnowledgebaseService:
 
         self.ensure_registry()
         with self._open() as db:
-            return [self._record(kb) for kb in Knowledgebase.manager(db).all()]
+            return [self._record(kb) for kb in R.Knowledgebase.manager(db).all()]
 
     def get_kb(self, kb_id: str) -> KnowledgebaseRecord | None:
         self.ensure_registry()
@@ -438,30 +435,28 @@ class KnowledgebaseService:
     # ── Team↔KB assignment (Phase 2, AC-2/AC-5) ──────────────────
 
     @staticmethod
-    def _get_team(db, team_id: str) -> Team | None:
-        return Team.manager(db).filter(team_id=TeamId(team_id)).first()
+    def _get_team(db, team_id: str) -> R.Team | None:
+        return R.Team.manager(db).filter(team_id=R.TeamId(team_id)).first()
 
     @staticmethod
-    def _get_user(db, user_id: str) -> User | None:
-        return User.manager(db).filter(user_id=UserId(user_id)).first()
+    def _get_user(db, user_id: str) -> R.User | None:
+        return R.User.manager(db).filter(user_id=R.UserId(user_id)).first()
 
     @staticmethod
-    def _assignments_for_kb(db, kb: Knowledgebase) -> list[TeamKnowledgebaseAssignment]:
-        return TeamKnowledgebaseAssignment.manager(db).filter(knowledgebase=kb).all()
+    def _assignments_for_kb(db, kb: R.Knowledgebase) -> list[R.TeamKnowledgebaseAssignment]:
+        return relations_with_players(db, R.TeamKnowledgebaseAssignment, knowledgebase=kb)
 
     @classmethod
     def _assignment(
-        cls, db, kb: Knowledgebase, team: Team
-    ) -> TeamKnowledgebaseAssignment | None:
-        return (
-            TeamKnowledgebaseAssignment.manager(db)
-            .filter(knowledgebase=kb, team=team)
-            .first()
+        cls, db, kb: R.Knowledgebase, team: Team
+    ) -> R.TeamKnowledgebaseAssignment | None:
+        return first_relation_with_players(
+            db, R.TeamKnowledgebaseAssignment, knowledgebase=kb, team=team
         )
 
     @staticmethod
-    def _teams_for_user(db, user: User) -> list[Team]:
-        memberships = Membership.manager(db).filter(member=user).all()
+    def _teams_for_user(db, user: R.User) -> list[R.Team]:
+        memberships = relations_with_players(db, R.Membership, member=user)
         return [m.team for m in memberships if m.team is not None]
 
     def assign_team(self, kb_id: str, team_id: str) -> AssignedTeamRecord:
@@ -482,12 +477,12 @@ class KnowledgebaseService:
                 existing = self._assignment(db, kb, team)
                 created = existing is None
                 if created:
-                    assignment = TeamKnowledgebaseAssignment(
+                    assignment = R.TeamKnowledgebaseAssignment(
                         team=team,
                         knowledgebase=kb,
-                        assignment_id=AssignmentId(new_assignment_id()),
+                        assignment_id=R.AssignmentId(new_assignment_id()),
                     )
-                    TeamKnowledgebaseAssignment.manager(db).put(assignment)
+                    R.TeamKnowledgebaseAssignment.manager(db).put(assignment)
                 record = AssignedTeamRecord(team_id=team.team_id.value, name=team.name.value)
 
         if created:
@@ -516,7 +511,7 @@ class KnowledgebaseService:
                     raise TeamNotFoundError(f"Team '{team_id}' was not found.")
                 assignment = self._assignment(db, kb, team)
                 if assignment is not None:
-                    TeamKnowledgebaseAssignment.manager(db).delete(assignment)
+                    R.TeamKnowledgebaseAssignment.manager(db).delete(assignment)
 
     def teams_for_kb(self, kb_id: str) -> list[AssignedTeamRecord]:
         """Teams assigned to a knowledgebase (AC-2)."""
@@ -546,7 +541,7 @@ class KnowledgebaseService:
             team = self._get_team(db, team_id)
             if team is None:
                 return []
-            assignments = TeamKnowledgebaseAssignment.manager(db).filter(team=team).all()
+            assignments = relations_with_players(db, R.TeamKnowledgebaseAssignment, team=team)
             return [
                 assignment.knowledgebase.slug.value
                 for assignment in assignments
@@ -573,8 +568,8 @@ class KnowledgebaseService:
             seen: set[str] = set()
             records: list[KnowledgebaseRecord] = []
             for team in teams:
-                assignments = (
-                    TeamKnowledgebaseAssignment.manager(db).filter(team=team).all()
+                assignments = relations_with_players(
+                    db, R.TeamKnowledgebaseAssignment, team=team
                 )
                 for a in assignments:
                     kb = a.knowledgebase
@@ -646,8 +641,8 @@ class KnowledgebaseService:
                 self._teams_for_user(db, user), key=lambda t: t.name.value.lower()
             )
             for team in teams:
-                assignments = (
-                    TeamKnowledgebaseAssignment.manager(db).filter(team=team).all()
+                assignments = relations_with_players(
+                    db, R.TeamKnowledgebaseAssignment, team=team
                 )
                 kbs: list[KnowledgebaseRecord] = []
                 seen: set[str] = set()
@@ -700,7 +695,7 @@ class KnowledgebaseService:
                 if not slug:
                     continue
                 try:
-                    definition = require_schema_definition(raw_schema)
+                    definition = require_graph_schema(raw_schema)
                 except ValueError:
                     # Skip containers whose schema is unknown to this build.
                     continue
@@ -709,30 +704,30 @@ class KnowledgebaseService:
                 with self._open() as db:
                     kb = self._get_kb_by_slug(db, slug)
                     if kb is None:
-                        kb = Knowledgebase(
-                            kb_id=KnowledgebaseId(new_knowledgebase_id()),
-                            name=KnowledgebaseName(slug),
-                            slug=KnowledgebaseSlug(slug),
-                            schema_name=KnowledgebaseSchemaName(schema_name),
-                            is_published=KnowledgebaseIsPublished(False),
+                        kb = R.Knowledgebase(
+                            kb_id=R.KbId(new_knowledgebase_id()),
+                            name=R.Name(slug),
+                            slug=R.Slug(slug),
+                            schema_name=R.SchemaName(schema_name),
+                            is_published=R.IsPublished(False),
                         )
-                        Knowledgebase.manager(db).put(kb)
+                        R.Knowledgebase.manager(db).put(kb)
                         created["knowledgebases"] += 1
 
                     # A global team named after the slug (idempotent by name).
-                    team = Team.manager(db).filter(name=TeamName(slug)).first()
+                    team = R.Team.manager(db).filter(name=slug).first()
                     if team is None:
-                        team = Team(team_id=TeamId(new_team_id()), name=TeamName(slug))
-                        Team.manager(db).put(team)
+                        team = R.Team(team_id=R.TeamId(new_team_id()), name=R.Name(slug))
+                        R.Team.manager(db).put(team)
                         created["teams"] += 1
 
                     if self._assignment(db, kb, team) is None:
-                        assignment = TeamKnowledgebaseAssignment(
+                        assignment = R.TeamKnowledgebaseAssignment(
                             team=team,
                             knowledgebase=kb,
-                            assignment_id=AssignmentId(new_assignment_id()),
+                            assignment_id=R.AssignmentId(new_assignment_id()),
                         )
-                        TeamKnowledgebaseAssignment.manager(db).put(assignment)
+                        R.TeamKnowledgebaseAssignment.manager(db).put(assignment)
                         created["assignments"] += 1
 
                 # Ensure the backing graph DB + schema exist (idempotent). The DB

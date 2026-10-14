@@ -1,0 +1,28 @@
+format: typebridge.schema/v2
+
+attributes:
+  # Manager-controlled DEMAND domain; the graph-subset field of this schema.
+  domain: {value: string}
+  # Free-text classification (standard, framework, method, tool, ...).
+  solution_kind: {value: string}
+  # Stable source code from the DEMAND dataset.
+  code: {value: string}
+
+entities:
+  problem:
+    sub: concept
+    owns:
+      domain: {card: {min: 0}}
+      code: {card: {min: 0, max: 1}}
+  solution:
+    sub: concept
+    owns:
+      domain: {card: {min: 0}}
+      solution_kind: {card: {min: 0, max: 1}}
+      code: {card: {min: 0, max: 1}}
+
+relations:
+  demand_arrow:
+    sub: arrow
+    owns:
+      code: {card: {min: 0, max: 1}}

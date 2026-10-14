@@ -6,41 +6,18 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
 import pytest
-from type_bridge import Database, SchemaManager
 
-from app.models.registry_schema import (
-    CredentialToken,
-    GraphSubsetValue,
-    Invitation,
-    IsAdmin,
-    Knowledgebase,
-    KnowledgebaseSubsetValue,
-    Membership,
-    PasswordHash,
-    Team,
-    TeamKnowledgebaseAssignment,
-    TeamSubsetAssignment,
-    User,
-    UserEmail,
-    UserId,
-    UserName,
-    register_registry_schema,
-)
 from app.services.team_membership import TeamMembershipService
 from app.services.credential_tokens import issue_credential_token
 from app.services.typedb import typedb_service
 from app.services.user_registry import CredentialTokenError, LastAdminError, UserRegistryService
+from app.typebridge.generated import registry_models as R
 from app.utils.auth import RESET_TOKEN_TYPE, credential_token_digest, decode_password_reset_token
-from app.utils.passwords import hash_password
-
-
-TYPEDB_ADDRESS = f"{typedb_service.config.host}:{typedb_service.config.port}"
 
 
 @pytest.fixture
 def registry_database_name() -> Iterator[str]:
     database_name = f"test_credentials_{uuid.uuid4().hex}"
-    typedb_service.ensure_named_database(database_name)
     try:
         yield database_name
     finally:
@@ -50,58 +27,14 @@ def registry_database_name() -> Iterator[str]:
 def _service(database_name: str) -> UserRegistryService:
     service = UserRegistryService()
     service._db_name = lambda: database_name  # type: ignore[method-assign]
-    service._address = lambda: TYPEDB_ADDRESS  # type: ignore[method-assign]
     return service
+
+
 def _team_service(database_name: str) -> TeamMembershipService:
     service = TeamMembershipService()
     service._db_name = lambda: database_name  # type: ignore[method-assign]
-    service._address = lambda: TYPEDB_ADDRESS  # type: ignore[method-assign]
     service._registry_ready = True
     return service
-
-
-
-
-@pytest.mark.integration
-def test_populated_pre_token_registry_upgrades_without_data_loss(
-    registry_database_name: str,
-) -> None:
-    with Database(address=TYPEDB_ADDRESS, database=registry_database_name) as database:
-        old_schema = SchemaManager(database)
-        old_schema.register(
-            User,
-            Team,
-            Knowledgebase,
-            GraphSubsetValue,
-            Membership,
-            Invitation,
-            TeamKnowledgebaseAssignment,
-            KnowledgebaseSubsetValue,
-            TeamSubsetAssignment,
-        )
-        old_schema.sync_schema(skip_if_exists=True)
-        User.manager(database).put(User(
-            user_id=UserId("legacy-user"),
-            email=UserEmail("legacy@example.com"),
-            name=UserName("Legacy"),
-            password_hash=PasswordHash(hash_password("legacy-password")),
-            is_admin=IsAdmin(True),
-        ))
-        register_registry_schema(database)
-
-    service = _service(registry_database_name)
-    service._registry_ready = True
-    assert service.authenticate("legacy@example.com", "legacy-password") is not None
-    token = issue_credential_token("legacy@example.com", RESET_TOKEN_TYPE, registry=service)
-    claims = decode_password_reset_token(token)
-    service.consume_credential_token(
-        credential_token_digest(token),
-        claims.email,
-        claims.token_type,
-        claims.expires_at_epoch,
-        "upgraded-password",
-    )
-    assert service.authenticate("legacy@example.com", "upgraded-password") is not None
 
 
 @pytest.mark.integration
@@ -114,7 +47,7 @@ def test_password_and_consumption_roll_back_together(
     service.create_user("member@example.com", "old-password", "Member")
     token = issue_credential_token("member@example.com", RESET_TOKEN_TYPE, registry=service)
     claims = decode_password_reset_token(token)
-    original_manager = CredentialToken.manager
+    original_manager = R.CredentialToken.manager
 
     class FailingTokenManager:
         def __init__(self, manager: object) -> None:
@@ -127,7 +60,7 @@ def test_password_and_consumption_roll_back_together(
             raise RuntimeError("injected token update failure")
 
     monkeypatch.setattr(
-        CredentialToken,
+        R.CredentialToken,
         "manager",
         classmethod(lambda _cls, connection: FailingTokenManager(original_manager(connection))),
     )

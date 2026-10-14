@@ -186,3 +186,7 @@ __pycache__/
 /graft/
 # Personal reference material, never committed (large PDFs and zips)
 docs/Second Brain/
+
+# TypeBridge: temporary per-database manifests written by app.services.schema_provisioning
+backend/app/typebridge/.runtime-*.yaml
+backend/app/typebridge/migrations/*/v2/.typebridge-authoring.lock

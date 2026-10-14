@@ -9,12 +9,11 @@ from collections.abc import Iterator
 import pytest
 from type_bridge import Database
 
-from app.models.registry import register_schema
+from app.services.schema_provisioning import apply_schema
 from app.services.graph_service import GraphService
 from app.services.typedb import typedb_service
 
 
-TYPEDB_ADDRESS = f"{typedb_service.config.host}:{typedb_service.config.port}"
 
 
 
@@ -22,10 +21,9 @@ TYPEDB_ADDRESS = f"{typedb_service.config.host}:{typedb_service.config.port}"
 @pytest.fixture
 def music_db() -> Iterator[Database]:
     db_name = f"test_graph_full_{uuid.uuid4().hex}"
-    typedb_service.ensure_named_database(db_name)
+    apply_schema("music", db_name)
     try:
-        with Database(address=TYPEDB_ADDRESS, database=db_name) as database:
-            register_schema(database, "music")
+        with typedb_service.open_database(db_name) as database:
             yield database
     finally:
         typedb_service.drop_database(db_name)
@@ -34,10 +32,9 @@ def music_db() -> Iterator[Database]:
 @pytest.fixture
 def demand_db() -> Iterator[Database]:
     db_name = f"test_demand_codes_{uuid.uuid4().hex}"
-    typedb_service.ensure_named_database(db_name)
+    apply_schema("demand", db_name)
     try:
-        with Database(address=TYPEDB_ADDRESS, database=db_name) as database:
-            register_schema(database, "demand")
+        with typedb_service.open_database(db_name) as database:
             yield database
     finally:
         typedb_service.drop_database(db_name)
@@ -275,7 +272,7 @@ def test_second_real_update_failure_rolls_back_and_restores_connection(
 
     assert update_calls == 2
     assert service._conn is music_db
-    with Database(address=TYPEDB_ADDRESS, database=music_db.database_name) as fresh_database:
+    with typedb_service.open_database(music_db.database_name) as fresh_database:
         assert GraphService(fresh_database, "music").get_full_graph() == original
 
 @pytest.mark.integration

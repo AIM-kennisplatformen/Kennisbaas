@@ -6,7 +6,7 @@ import httpx
 from fastapi.testclient import TestClient
 from pytest_bdd import parsers, scenarios, then
 
-from app.models.registry import require_schema_definition
+from app.models.schemas import require_graph_schema
 
 
 scenarios("../features/knowledgebases-api.feature")
@@ -39,7 +39,7 @@ def knowledgebase_contract(
     elif contract == "demand-domains":
         record = knowledgebases.create_kb("Demand", "demand")
         assert record.schema_name == "demand"
-        assert set(require_schema_definition("demand").default_graph_subset_values)
+        assert set(require_graph_schema("demand").default_graph_subset_values)
     elif contract == "assigned-domains":
         record = knowledgebases.create_kb("Demand", "demand")
         knowledgebases.teams["team-demand"] = backend_state.knowledgebases.teams["team-a"]

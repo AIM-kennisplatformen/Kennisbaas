@@ -1,0 +1,80 @@
+format: typebridge.schema/v2
+
+attributes:
+  birth_year: {value: integer}
+  death_year: {value: integer}
+  birth_place: {value: string}
+  real_name: {value: string}
+  active_years: {value: string}
+  image_url: {value: string}
+  formed_year: {value: integer}
+  disbanded_year: {value: integer}
+  origin: {value: string}
+  members_count: {value: integer}
+  band_status: {value: string}
+  release_year: {value: integer}
+  # API field `duration`: `duration` is a TypeQL value type and cannot be a
+  # label. app.models.schemas maps the API name onto this attribute.
+  duration_value: {value: integer}
+  album: {value: string}
+  composers: {value: string}
+  lyrics_excerpt: {value: string}
+  recording_location: {value: string}
+  chart_position: {value: integer}
+  parent_genre: {value: string}
+  emerged_decade: {value: string}
+  origins: {value: string}
+  characteristics: {value: string}
+  popularity_peak: {value: string}
+  instrument_category: {value: string}
+  origin_region: {value: string}
+  first_appeared: {value: string}
+  instrument_range: {value: string}
+  difficulty: {value: string}
+
+entities:
+  musician:
+    sub: concept
+    owns:
+      birth_year: {card: {min: 0, max: 1}}
+      death_year: {card: {min: 0, max: 1}}
+      birth_place: {card: {min: 0, max: 1}}
+      real_name: {card: {min: 0, max: 1}}
+      active_years: {card: {min: 0, max: 1}}
+      image_url: {card: {min: 0, max: 1}}
+  band:
+    sub: concept
+    owns:
+      formed_year: {card: {min: 0, max: 1}}
+      disbanded_year: {card: {min: 0, max: 1}}
+      origin: {card: {min: 0, max: 1}}
+      members_count: {card: {min: 0, max: 1}}
+      band_status: {card: {min: 0, max: 1}}
+      image_url: {card: {min: 0, max: 1}}
+  song:
+    sub: concept
+    owns:
+      release_year: {card: {min: 0, max: 1}}
+      duration_value: {card: {min: 0, max: 1}}
+      album: {card: {min: 0, max: 1}}
+      composers: {card: {min: 0, max: 1}}
+      lyrics_excerpt: {card: {min: 0, max: 1}}
+      recording_location: {card: {min: 0, max: 1}}
+      chart_position: {card: {min: 0, max: 1}}
+  genre:
+    sub: concept
+    owns:
+      parent_genre: {card: {min: 0, max: 1}}
+      emerged_decade: {card: {min: 0, max: 1}}
+      origins: {card: {min: 0, max: 1}}
+      characteristics: {card: {min: 0, max: 1}}
+      popularity_peak: {card: {min: 0, max: 1}}
+  instrument:
+    sub: concept
+    owns:
+      instrument_category: {card: {min: 0, max: 1}}
+      origin_region: {card: {min: 0, max: 1}}
+      first_appeared: {card: {min: 0, max: 1}}
+      instrument_range: {card: {min: 0, max: 1}}
+      difficulty: {card: {min: 0, max: 1}}
+      image_url: {card: {min: 0, max: 1}}

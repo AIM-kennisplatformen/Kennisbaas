@@ -192,6 +192,10 @@ class FakeTypeDBService:
         self.events.append(f"exists:{db_name}")
         return db_name in self.databases
 
+    def open_database(self, db_name: str) -> FakeDatabase:
+        self._check_available()
+        return FakeDatabase(db_name)
+
     def drop_database(self, db_name: str) -> None:
         self._check_available()
         self.events.append(f"drop:{db_name}")
@@ -676,8 +680,7 @@ class FakeGraphSubsetService:
 
 
 class FakeDatabase:
-    def __init__(self, *, address: str, database: str) -> None:
-        self.address = address
+    def __init__(self, database: str) -> None:
         self.database = database
 
     def __enter__(self) -> FakeDatabase:
@@ -738,8 +741,11 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
 
     monkeypatch.setattr(graph_v2, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(graph_v2, "typedb_service", fake_typedb)
-    monkeypatch.setattr(graph_v2, "Database", FakeDatabase)
-    monkeypatch.setattr(graph_v2, "register_schema", lambda _db, _schema: None)
+    monkeypatch.setattr(
+        graph_v2,
+        "apply_schema",
+        lambda _schema, db_name: fake_typedb.ensure_named_database(db_name),
+    )
     monkeypatch.setattr(graph_v2, "GraphService", lambda _db, _schema: fake_graph)
     monkeypatch.setattr(knowledgebases, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(knowledgebases, "typedb_service", fake_typedb)
@@ -749,7 +755,6 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
     monkeypatch.setattr(schema, "graph_subset_service", fake_graph_subsets)
     monkeypatch.setattr(public, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(public, "typedb_service", fake_typedb)
-    monkeypatch.setattr(public, "Database", FakeDatabase)
     monkeypatch.setattr(public, "GraphService", lambda _db, _schema: fake_graph)
     monkeypatch.setattr(public, "graph_subset_service", fake_graph_subsets)
 

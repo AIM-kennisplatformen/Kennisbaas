@@ -10,7 +10,7 @@ from jose import JWTError, jwt
 from jose.exceptions import ExpiredSignatureError
 
 from app.config import get_settings
-from app.models.registry import get_schema_definition, normalize_schema_name
+from app.models.schemas import get_graph_schema, normalize_schema_name
 
 
 ALGORITHM = "HS256"
@@ -215,7 +215,7 @@ def decode_kb_access_token(token: str) -> dict[str, object]:
         raise TokenValidationError("Token is missing the user id claim.", "INVALID_USER_CLAIM")
     if not kb_slug:
         raise TokenValidationError("Token is missing the knowledgebase claim.", "INVALID_KB_CLAIM")
-    if not schema_name or get_schema_definition(schema_name) is None:
+    if not schema_name or get_graph_schema(schema_name) is None:
         raise TokenValidationError("Token is missing the schema claim.", "INVALID_SCHEMA_CLAIM")
 
     team_id_raw = payload.get("team_id")

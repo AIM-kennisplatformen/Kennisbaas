@@ -1,0 +1,617 @@
+define
+entity chef;
+
+define
+entity concept;
+
+define
+entity cuisine;
+
+define
+entity dish;
+
+define
+entity restaurant;
+
+define
+entity technique;
+
+define
+entity unidentified_flying_concept;
+
+define
+relation arrow;
+
+define
+relation generic_arrow;
+
+define
+attribute active_years;
+
+define
+attribute arrow_uuid;
+
+define
+attribute awards;
+
+define
+attribute best_for;
+
+define
+attribute birth_place;
+
+define
+attribute birth_year;
+
+define
+attribute category;
+
+define
+attribute concept_uuid;
+
+define
+attribute core_ingredients;
+
+define
+attribute course;
+
+define
+attribute created_at;
+
+define
+attribute description;
+
+define
+attribute difficulty;
+
+define
+attribute emerged_period;
+
+define
+attribute equipment_needed;
+
+define
+attribute flavor_profile;
+
+define
+attribute flipped_direction;
+
+define
+attribute hallmark_dishes;
+
+define
+attribute image_url;
+
+define
+attribute introduced_year;
+
+define
+attribute is_unplaced;
+
+define
+attribute label_backward;
+
+define
+attribute label_forward;
+
+define
+attribute label_value;
+
+define
+attribute location;
+
+define
+attribute main_ingredients;
+
+define
+attribute opened_year;
+
+define
+attribute origin_context;
+
+define
+attribute origin_region;
+
+define
+attribute parent_cuisine;
+
+define
+attribute position_x;
+
+define
+attribute position_y;
+
+define
+attribute preparation_time;
+
+define
+attribute price_range;
+
+define
+attribute seating_capacity;
+
+define
+attribute service_style;
+
+define
+attribute serving_temperature;
+
+define
+attribute signature_style;
+
+define
+attribute specialty;
+
+define
+attribute status;
+
+define
+attribute typical_duration;
+
+define
+attribute updated_at;
+
+define
+attribute wiki_content;
+
+define
+chef sub concept;
+
+define
+cuisine sub concept;
+
+define
+dish sub concept;
+
+define
+restaurant sub concept;
+
+define
+technique sub concept;
+
+define
+unidentified_flying_concept sub concept;
+
+define
+generic_arrow sub arrow;
+
+define
+active_years value string;
+
+define
+arrow_uuid value string;
+
+define
+awards value string;
+
+define
+best_for value string;
+
+define
+birth_place value string;
+
+define
+birth_year value integer;
+
+define
+category value string;
+
+define
+concept_uuid value string;
+
+define
+core_ingredients value string;
+
+define
+course value string;
+
+define
+created_at value datetime;
+
+define
+description value string;
+
+define
+difficulty value string;
+
+define
+emerged_period value string;
+
+define
+equipment_needed value string;
+
+define
+flavor_profile value string;
+
+define
+flipped_direction value boolean;
+
+define
+hallmark_dishes value string;
+
+define
+image_url value string;
+
+define
+introduced_year value integer;
+
+define
+is_unplaced value boolean;
+
+define
+label_backward value string;
+
+define
+label_forward value string;
+
+define
+label_value value string;
+
+define
+location value string;
+
+define
+main_ingredients value string;
+
+define
+opened_year value integer;
+
+define
+origin_context value string;
+
+define
+origin_region value string;
+
+define
+parent_cuisine value string;
+
+define
+position_x value double;
+
+define
+position_y value double;
+
+define
+preparation_time value integer;
+
+define
+price_range value string;
+
+define
+seating_capacity value integer;
+
+define
+service_style value string;
+
+define
+serving_temperature value string;
+
+define
+signature_style value string;
+
+define
+specialty value string;
+
+define
+status value string;
+
+define
+typical_duration value string;
+
+define
+updated_at value datetime;
+
+define
+wiki_content value string;
+
+define
+chef owns active_years;
+
+define
+chef owns awards;
+
+define
+chef owns birth_place;
+
+define
+chef owns birth_year;
+
+define
+chef owns image_url;
+
+define
+chef owns signature_style;
+
+define
+chef owns specialty;
+
+define
+concept owns concept_uuid;
+
+define
+concept owns created_at;
+
+define
+concept owns description;
+
+define
+concept owns is_unplaced;
+
+define
+concept owns label_value;
+
+define
+concept owns position_x;
+
+define
+concept owns position_y;
+
+define
+concept owns updated_at;
+
+define
+concept owns wiki_content;
+
+define
+cuisine owns core_ingredients;
+
+define
+cuisine owns emerged_period;
+
+define
+cuisine owns flavor_profile;
+
+define
+cuisine owns hallmark_dishes;
+
+define
+cuisine owns origin_region;
+
+define
+cuisine owns parent_cuisine;
+
+define
+dish owns course;
+
+define
+dish owns difficulty;
+
+define
+dish owns image_url;
+
+define
+dish owns introduced_year;
+
+define
+dish owns main_ingredients;
+
+define
+dish owns preparation_time;
+
+define
+dish owns serving_temperature;
+
+define
+restaurant owns image_url;
+
+define
+restaurant owns location;
+
+define
+restaurant owns opened_year;
+
+define
+restaurant owns price_range;
+
+define
+restaurant owns seating_capacity;
+
+define
+restaurant owns service_style;
+
+define
+restaurant owns status;
+
+define
+technique owns best_for;
+
+define
+technique owns category;
+
+define
+technique owns difficulty;
+
+define
+technique owns equipment_needed;
+
+define
+technique owns origin_context;
+
+define
+technique owns typical_duration;
+
+define
+arrow owns arrow_uuid;
+
+define
+arrow owns created_at;
+
+define
+arrow owns description;
+
+define
+arrow owns flipped_direction;
+
+define
+arrow owns label_backward;
+
+define
+arrow owns label_forward;
+
+define
+arrow owns updated_at;
+
+define
+arrow relates source;
+
+define
+arrow relates target;
+
+define
+concept plays arrow:source;
+
+define
+concept plays arrow:target;
+
+define
+entity concept @abstract;
+
+define
+relation arrow @abstract;
+
+define
+chef owns active_years @card(0..1);
+
+define
+chef owns awards @card(0..1);
+
+define
+chef owns birth_place @card(0..1);
+
+define
+chef owns birth_year @card(0..1);
+
+define
+chef owns image_url @card(0..1);
+
+define
+chef owns signature_style @card(0..1);
+
+define
+chef owns specialty @card(0..1);
+
+define
+concept owns concept_uuid @key;
+
+define
+concept owns created_at @card(1..1);
+
+define
+concept owns description @card(1..1);
+
+define
+concept owns is_unplaced @card(0..1);
+
+define
+concept owns label_value @card(1..1);
+
+define
+concept owns position_x @card(1..1);
+
+define
+concept owns position_y @card(1..1);
+
+define
+concept owns updated_at @card(1..1);
+
+define
+concept owns wiki_content @card(0..1);
+
+define
+cuisine owns core_ingredients @card(0..1);
+
+define
+cuisine owns emerged_period @card(0..1);
+
+define
+cuisine owns flavor_profile @card(0..1);
+
+define
+cuisine owns hallmark_dishes @card(0..1);
+
+define
+cuisine owns origin_region @card(0..1);
+
+define
+cuisine owns parent_cuisine @card(0..1);
+
+define
+dish owns course @card(0..1);
+
+define
+dish owns difficulty @card(0..1);
+
+define
+dish owns image_url @card(0..1);
+
+define
+dish owns introduced_year @card(0..1);
+
+define
+dish owns main_ingredients @card(0..1);
+
+define
+dish owns preparation_time @card(0..1);
+
+define
+dish owns serving_temperature @card(0..1);
+
+define
+restaurant owns image_url @card(0..1);
+
+define
+restaurant owns location @card(0..1);
+
+define
+restaurant owns opened_year @card(0..1);
+
+define
+restaurant owns price_range @card(0..1);
+
+define
+restaurant owns seating_capacity @card(0..1);
+
+define
+restaurant owns service_style @card(0..1);
+
+define
+restaurant owns status @card(0..1);
+
+define
+technique owns best_for @card(0..1);
+
+define
+technique owns category @card(0..1);
+
+define
+technique owns difficulty @card(0..1);
+
+define
+technique owns equipment_needed @card(0..1);
+
+define
+technique owns origin_context @card(0..1);
+
+define
+technique owns typical_duration @card(0..1);
+
+define
+arrow owns arrow_uuid @key;
+
+define
+arrow owns created_at @card(1..1);
+
+define
+arrow owns description @card(1..1);
+
+define
+arrow owns flipped_direction @card(0..1);
+
+define
+arrow owns label_backward @card(1..1);
+
+define
+arrow owns label_forward @card(1..1);
+
+define
+arrow owns updated_at @card(1..1);
