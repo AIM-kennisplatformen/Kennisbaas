@@ -767,3 +767,112 @@ export class TestWorkspaceFactory {
     return { Authorization: `Bearer ${token}` };
   }
 }
+
+/**
+ * One music knowledgebase per Playwright worker slot, reset before each test.
+ *
+ * Creating a knowledgebase runs its schema migration (seconds); resetting one
+ * only evicts its room and empties its graph, after which the next page load
+ * reseeds it exactly like a brand-new knowledgebase. The name is keyed by the
+ * parallel slot, not the worker process, so a worker restarted after a failure
+ * reuses the slot's knowledgebase instead of provisioning another.
+ */
+export class WorkerKnowledgebase {
+  private readonly factory: TestWorkspaceFactory;
+  private knowledgebase?: TestKnowledgebase;
+
+  constructor(
+    private readonly request: APIRequestContext,
+    private readonly name: string,
+    private readonly schemaName = 'music',
+  ) {
+    this.factory = new TestWorkspaceFactory(request);
+  }
+
+  /** Return an admin entry into this worker's knowledgebase, freshly reset. */
+  async acquire(): Promise<WorkspaceEntry> {
+    // A registry reset (POST /auth/test-reset) invalidates every account token
+    // and drops every knowledgebase, so always start from a fresh login.
+    this.factory.invalidateAdminAccount();
+    const admin = await this.factory.getAdminAccount();
+
+    if (this.knowledgebase && await this.reset(this.knowledgebase)) {
+      return this.enter(admin, this.knowledgebase);
+    }
+    this.knowledgebase = await this.findOrCreate(admin);
+    await this.reset(this.knowledgebase);
+    return this.enter(admin, this.knowledgebase);
+  }
+
+  async dispose(): Promise<void> {
+    if (!this.knowledgebase) return;
+    try {
+      const admin = await this.factory.getAdminAccount();
+      const response = await this.request.delete(
+        `${BACKEND_URL}/registry/knowledgebases/${encodeURIComponent(this.knowledgebase.kbId)}`,
+        { headers: { Authorization: `Bearer ${admin.token}` } },
+      );
+      if (![204, 404].includes(response.status())) {
+        logWarn(`[Fixture] Worker knowledgebase cleanup failed: HTTP ${response.status()}`);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logWarn(`[Fixture] Worker knowledgebase cleanup failed: ${message}`);
+    }
+  }
+
+  /** False when the knowledgebase no longer exists (e.g. after a registry reset). */
+  private async reset(knowledgebase: TestKnowledgebase): Promise<boolean> {
+    const response = await this.request.post(
+      `${HOCUSPOCUS_CONTROL_URL}/test-reset/kb-${encodeURIComponent(knowledgebase.slug)}`,
+      { headers: { Authorization: `Bearer ${resolveHocuspocusServiceToken()}` } },
+    );
+    if (response.status() === 200) return true;
+    const body = await response.text();
+    if (response.status() === 500 && body.includes('HTTP 404')) return false;
+    throw new Error(`Could not reset worker knowledgebase ${knowledgebase.slug}: ${response.status()} ${body}`);
+  }
+
+  private async findOrCreate(admin: TestAccount): Promise<TestKnowledgebase> {
+    const headers = { Authorization: `Bearer ${admin.token}` };
+    const listed = await this.request.get(`${BACKEND_URL}/registry/knowledgebases`, { headers });
+    if (listed.status() !== 200) {
+      throw new Error(`Could not list knowledgebases: ${listed.status()} ${await listed.text()}`);
+    }
+    const existing = ((await listed.json()) as KnowledgebaseResponse[])
+      .find((candidate) => candidate.name === this.name && candidate.schema_name === this.schemaName);
+    const body = existing ?? await (async () => {
+      const created = await this.request.post(`${BACKEND_URL}/registry/knowledgebases`, {
+        headers,
+        data: { name: this.name, schema_name: this.schemaName },
+      });
+      if (created.status() !== 201) {
+        throw new Error(
+          `Could not create worker knowledgebase ${this.name}: ${created.status()} ${await created.text()}`,
+        );
+      }
+      return (await created.json()) as KnowledgebaseResponse;
+    })();
+    return { kbId: body.kb_id, name: body.name, slug: body.slug, schemaName: body.schema_name };
+  }
+
+  private async enter(admin: TestAccount, knowledgebase: TestKnowledgebase): Promise<WorkspaceEntry> {
+    const response = await this.request.post(`${BACKEND_URL}/auth/kb-login`, {
+      headers: { Authorization: `Bearer ${admin.token}` },
+      data: { kb_slug: knowledgebase.slug, admin_context: true },
+    });
+    if (response.status() !== 200) {
+      throw new Error(
+        `Could not enter ${knowledgebase.slug} as admin: ${response.status()} ${await response.text()}`,
+      );
+    }
+    const body = (await response.json()) as KbLoginResponse;
+    return {
+      account: admin,
+      knowledgebase,
+      userToken: admin.token,
+      kbToken: body.token,
+      adminContext: true,
+    };
+  }
+}

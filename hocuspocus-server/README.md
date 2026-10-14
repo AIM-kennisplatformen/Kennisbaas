@@ -89,14 +89,16 @@ npm run test:e2e:headed -- --grep @collaboration
 | `ROOM_IDLE_TTL_MS` | `600000` | Warm-room retention after the final browser disconnect |
 | `ROOM_IDLE_MAX_WARM_DOCUMENTS` | required | Positive warm-room LRU capacity; production must set this after measuring heap use against the deployment memory limit |
 | `VITE_OFFLINE_EDIT_GRACE_MS` | `120000` | Frontend-only user editing grace after connection loss |
+| `ALLOW_TEST_RESET` | `false` | Enables the test-only `POST /test-reset/kb-<slug>` control route. Only the local/E2E stack sets it; never enable it in a deployment |
 
 ### Control routes for eviction
 
-It needs the service bearer token (`HOCUSPOCUS_SERVICE_TOKEN`).
+Both need the service bearer token (`HOCUSPOCUS_SERVICE_TOKEN`).
 
 | Route | Behaviour |
 |-------|-----------|
 | `POST /unload/kb-<slug>` | One draining eviction. It waits up to 5 s for tabs that are closing to disconnect and for in-flight `/confirm-persistence` calls to finish, then saves a final snapshot and unloads the room. `200` when unloaded (or not loaded); `409 {"errorCode":"ROOM_ACTIVE"}` when a client stays connected, so callers should not retry in a loop; `500` only for real failures. |
+| `POST /test-reset/kb-<slug>` | Test-only (`ALLOW_TEST_RESET=true`). Discards that one room without saving it and empties the knowledgebase's stored graph. The next open reseeds it like a new knowledgebase. Other rooms are untouched, so parallel E2E workers can each reset their own knowledgebase. |
 
 ## Architecture
 

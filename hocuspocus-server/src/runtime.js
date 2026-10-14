@@ -64,6 +64,7 @@ export function createRuntime({
   roomIdleMaxWarmDocuments = process.env.ROOM_IDLE_MAX_WARM_DOCUMENTS,
   pendingAuthenticationTtlMs,
   storeSettleTimeoutMs,
+  allowTestReset = process.env.ALLOW_TEST_RESET === 'true',
 } = {}) {
   if (!backendClient) {
     throw new Error('backendClient is required');
@@ -329,6 +330,7 @@ export function createRuntime({
       drain: options.drain === true,
     }),
     roomRecords: roomRegistry.rooms,
+    allowTestReset,
   });
   const healthServer = httpServerFactory(controlHandler);
 

@@ -152,6 +152,7 @@ export function createControlRequestHandler({
   evictRoom = null,
   roomRecords = null,
   confirmationDeadlineMs = 30_000,
+  allowTestReset = false,
   confirmationMinIntervalMs = 1_000,
   confirmationBodyLimitBytes = 16_384,
   confirmationStateVectorLimitBytes = 8_192,
@@ -451,6 +452,43 @@ export function createControlRequestHandler({
           await waitForStoreQuiescence(documentName);
         }
         writeJson(response, 200, { status: 'ok', unloaded: true, documentName });
+      } catch (error) {
+        writeJson(response, 500, { error: error?.message ?? String(error) });
+      }
+      return;
+    }
+
+    // Test-only: return one knowledgebase to its never-opened state without
+    // touching any other room, so parallel E2E workers can each reuse one KB.
+    const testResetMatch = request.url?.match(/^\/test-reset\/([^?]+)$/);
+    if (testResetMatch && request.method === 'POST' && allowTestReset) {
+      if (!protectedControl(request, response, serviceToken)) {
+        return;
+      }
+
+      const documentName = decodeURIComponent(testResetMatch[1]);
+      try {
+        const kbSlug = getKnowledgebaseSlug(documentName);
+        const document = documents.get(documentName);
+        if (document) {
+          // The room's state is discarded, so no final snapshot: saving it
+          // would only race the wipe below.
+          if (typeof evictRoom === 'function' && roomRecords?.has(documentName)) {
+            const unloaded = await evictRoom(documentName, {
+              force: true,
+              reason: 'test-reset',
+              skipPersistence: true,
+            });
+            if (!unloaded) throw new Error(`Room ${documentName} is active`);
+          } else {
+            await evictDocument(documents, documentName, document);
+          }
+        }
+        await waitForStoreQuiescence(documentName);
+        // An empty graph is what a new knowledgebase has, so the next load
+        // reseeds it and runs the first-open layout again.
+        await backendClient.persistGraph(kbSlug, { concepts: [], arrows: [] });
+        writeJson(response, 200, { status: 'ok', reset: true, documentName });
       } catch (error) {
         writeJson(response, 500, { error: error?.message ?? String(error) });
       }
