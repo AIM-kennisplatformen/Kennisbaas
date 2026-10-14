@@ -1,8 +1,0 @@
-npm error code ENOENT
-npm error syscall open
-npm error path /Users/robert/orca/workspaces/kennisbaas/development/package.json
-npm error errno -2
-npm error enoent Could not read package.json: Error: ENOENT: no such file or directory, open '/Users/robert/orca/workspaces/kennisbaas/development/package.json'
-npm error enoent This is related to npm not being able to find a file.
-npm error enoent
-npm error A complete log of this run can be found in: /Users/robert/.npm/_logs/2026-10-12T19_19_04_804Z-debug-0.log
