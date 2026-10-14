@@ -7,7 +7,7 @@ import {
   BOOTSTRAP_ADMIN_EMAIL,
   BOOTSTRAP_ADMIN_PASSWORD,
 } from './auth-helpers';
-import { logWarn, redactCredentials, redactDiagnosticUrl } from './logging';
+import { redactCredentials, redactDiagnosticUrl } from './logging';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
@@ -577,8 +577,7 @@ export class TestWorkspaceFactory {
 
     const admin = this.adminAccount;
     if (!admin) {
-      logWarn('[Fixture] Workspace cleanup failed: cached administrator session is unavailable');
-      return;
+      throw new Error('Workspace cleanup failed: cached administrator session is unavailable');
     }
 
     const failures: string[] = [];
@@ -691,8 +690,8 @@ export class TestWorkspaceFactory {
       failures.push('dependent account cleanup skipped after team cleanup failure');
     }
 
-    for (const failure of failures) {
-      logWarn(`[Fixture] Workspace cleanup failed: ${failure}`);
+    if (failures.length > 0) {
+      throw new Error(`Workspace cleanup failed:\n${failures.map((failure) => `- ${failure}`).join('\n')}`);
     }
   }
 

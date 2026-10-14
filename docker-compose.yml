@@ -40,6 +40,13 @@ services:
     volumes:
       - typedb-data:/var/lib/typedb/data
     restart: "unless-stopped"
+    # TypeDB keeps RocksDB files open for every database: measured locally at
+    # 965 descriptors with 28 databases and 707 with 18. Docker's default soft
+    # limit of 1024 runs out at about 30 databases ("Too many open files").
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     healthcheck:
       test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/127.0.0.1/1729' || exit 1"]
       interval: 10s

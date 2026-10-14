@@ -173,16 +173,12 @@ export const test = base.extend<{
     }
   },
 
-  workspaceFactory: async ({ request }, use, testInfo) => {
+  workspaceFactory: async ({ request }, use) => {
     const factory = new TestWorkspaceFactory(request);
     await use(factory);
-
-    try {
-      await factory.cleanup({ timeoutMs: 10_000 });
-    } catch (error) {
-      const message = redactCredentials(error instanceof Error ? error.message : String(error));
-      logWarn(`[Fixture] Best-effort workspace cleanup failed for ${testInfo.title}: ${message}`);
-    }
+    // A failure here fails the test: a knowledgebase left behind keeps its
+    // TypeDB databases until the next registry reset.
+    await factory.cleanup({ timeoutMs: 10_000 });
   },
 
   userSessions: async ({ workspaceFactory: _workspaceFactory }, use, testInfo) => {

@@ -14,6 +14,8 @@ class FakeDatabaseHandle:
 
     def delete(self) -> None:
         self._databases.delete_calls.append(self.name)
+        if self.name in self._databases.undeletable:
+            raise RuntimeError(f"[STO7] cannot delete {self.name}")
         self._databases.names.remove(self.name)
 
 
@@ -24,6 +26,7 @@ class FakeDatabases:
         self.get_calls: list[str] = []
         self.create_calls: list[str] = []
         self.delete_calls: list[str] = []
+        self.undeletable: set[str] = set()
 
     def contains(self, name: str) -> bool:
         self.contains_calls.append(name)
@@ -104,6 +107,19 @@ def test_drop_database_is_idempotent() -> None:
     assert driver.databases.get_calls == ["music_kb"]
     assert driver.databases.delete_calls == ["music_kb"]
     assert "music_kb" not in driver.databases.names
+
+
+def test_prefix_sweep_drops_every_other_match_when_one_database_cannot_be_deleted() -> None:
+    service, driver = _service(
+        names={"test_a_kb", "test_b_kb", "test_c_kb", "test_registry", "music_kb"}
+    )
+    driver.databases.undeletable = {"test_a_kb"}
+
+    with pytest.raises(ExceptionGroup) as raised:
+        service.drop_databases_with_prefix_except("test_", {"test_registry"})
+
+    assert driver.databases.names == {"test_a_kb", "test_registry", "music_kb"}
+    assert [str(exc) for exc in raised.value.exceptions] == ["[STO7] cannot delete test_a_kb"]
 
 
 @pytest.mark.parametrize(

@@ -374,6 +374,19 @@ Verify the restored databases before deleting the old container or backup. Keep
 the collaboration journal intact; do not use `docker compose down -v` for this
 migration.
 
+TypeDB keeps RocksDB files open for every database; a local stack measured 965
+open descriptors with 28 databases and 707 with 18. Every knowledgebase, the
+registry, and any TypeBridge `__tbv2_journal` companion counts as a database.
+Docker's default soft limit of 1024 therefore runs out at about 30 databases:
+TypeDB fails with `Too many open files`, knowledgebase provisioning returns 422,
+and registry reads return 503. Compose raises the `typedb` service's open-file
+limit (`ulimits.nofile`) to 65536. To check the limit and current usage of a
+running stack:
+
+```bash
+docker compose exec typedb sh -c 'grep "open files" /proc/1/limits; ls /proc/1/fd | wc -l'
+```
+
 Backend settings use Pydantic's `SettingsConfigDict` to load `.env`; environment
 variables override file values, and constructor arguments override both. The
 backend BDD runner uses `pytest-bdd` 9.0.0 with `gherkin-official` 42.0.1 locked

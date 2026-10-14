@@ -42,10 +42,13 @@ def music_db() -> Iterator[Database]:
     """
 
     db_name = f"test_has_any_concept_{uuid.uuid4().hex[:12]}"
-    with Database(address=TYPEDB_ADDRESS, database=db_name) as db:
-        register_schema(db, "music")
-        yield db
-    typedb_service.drop_database(db_name)
+    typedb_service.ensure_named_database(db_name)
+    try:
+        with Database(address=TYPEDB_ADDRESS, database=db_name) as db:
+            register_schema(db, "music")
+            yield db
+    finally:
+        typedb_service.drop_database(db_name)
 
 
 def test_has_any_concept_false_on_empty_graph(music_db: Database) -> None:
