@@ -7,3 +7,6 @@ e2e/.features-gen
 .git
 .DS_Store
 *.log
+.env
+.env.*
+!.env.example

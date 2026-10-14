@@ -1,0 +1,1304 @@
+{
+  "schema": 1,
+  "date": "2026-10-08",
+  "plan": "../../demand-performance-plan.md",
+  "paths_relative_to": "this directory",
+  "compression": "Lossless gzip for traces/logs; tar.gz for original production build and sourcemap directories. Small JSON measurements have only artifact-path references rebased. No evidence files omitted.",
+  "artifacts": [
+    {
+      "path": "backend-persistence-baseline.json",
+      "format": "json",
+      "bytes": 10090,
+      "sha256": "43e596ed170590f9d7c1f49517246eee5045d45cb46a58b49765a014307ff80d"
+    },
+    {
+      "path": "dev-correlated-commits-trace.json.gz",
+      "format": "gzip",
+      "bytes": 8278016,
+      "sha256": "a8eadaba8d78c650f85f5a035904bb6a024c794724083ed839e4af5800e3fcab",
+      "uncompressed_bytes": 122759004,
+      "uncompressed_sha256": "153e92ecad26f92fb344e2c36936ed444b64c06cfd32b97586154205345bab45"
+    },
+    {
+      "path": "dev-correlated-commits.json",
+      "format": "json",
+      "bytes": 143284,
+      "sha256": "31654c80639adc95b770243f57da1e05b885c43b77935446bb4ee6c0630adb83"
+    },
+    {
+      "path": "dev-correlated-schema.json",
+      "format": "json",
+      "bytes": 3383,
+      "sha256": "3733ced5a8ca79a3157115a126c7b6606c98d67d41611313e1e60163df64b9f3"
+    },
+    {
+      "path": "dev-seeded-network.json",
+      "format": "json",
+      "bytes": 4027,
+      "sha256": "77080f55abf54bc1099667e6e929ccbe05cf138d9936d062db01fc9fb10f3399"
+    },
+    {
+      "path": "dev-seeded-timeline.json",
+      "format": "json",
+      "bytes": 3147,
+      "sha256": "a9ed81aad4dd5454f5208ff580560dee61dadbd96ab819a76932a26b03a4c3e9"
+    },
+    {
+      "path": "measurement-summary.json",
+      "format": "json",
+      "bytes": 1428,
+      "sha256": "7cc9a3f884d005f41eaac28c9150e10753b9ac56262365a3bf1ae9533d4b4328"
+    },
+    {
+      "path": "prod-A-B-2-trace.json.gz",
+      "format": "gzip",
+      "bytes": 3696879,
+      "sha256": "04fc30d7da4bf78023cc4bbd069f57bddf10397a4f0a0812f7551730096d8631",
+      "uncompressed_bytes": 65956779,
+      "uncompressed_sha256": "6b38793e5a7fc28d556f08a69918c4b8f3022dc8470c55644b18c63fa6d44fd9"
+    },
+    {
+      "path": "prod-A-B-2.json",
+      "format": "json",
+      "bytes": 3064,
+      "sha256": "f945fc0f74277d928241ed8827469826613440a2187a22586adda6b66f5c888e"
+    },
+    {
+      "path": "prod-A-B-3-trace.json.gz",
+      "format": "gzip",
+      "bytes": 3323709,
+      "sha256": "63968a5e309286a81c65fefea9bf176f9792b71a5ffa1a4b8029df0e9d411320",
+      "uncompressed_bytes": 60101124,
+      "uncompressed_sha256": "6753f5ded825ac14a1189ceeaf70163de782576ce6f9d50b425513b252340a02"
+    },
+    {
+      "path": "prod-A-B-3.json",
+      "format": "json",
+      "bytes": 3180,
+      "sha256": "d3bf1c7a54d4dfb8df977c0c23bf548356271af1a7fdca2e1d9a07eeff4182f3"
+    },
+    {
+      "path": "prod-A-B.json",
+      "format": "json",
+      "bytes": 3515,
+      "sha256": "66c186dab3aa07bfbfaf355e283e78dfd56ac8ffa4dd4ba1e198744fac6454a0"
+    },
+    {
+      "path": "prod-B-A-2-trace.json.gz",
+      "format": "gzip",
+      "bytes": 3735076,
+      "sha256": "f869417812d253fd6508577312aff353a5c4a66fd442dd7b105ee397f02f74f1",
+      "uncompressed_bytes": 68385519,
+      "uncompressed_sha256": "4827033f5b07f5691f485e0ceb218da72757a38317d5471d9f03978280705067"
+    },
+    {
+      "path": "prod-B-A-2.json",
+      "format": "json",
+      "bytes": 3245,
+      "sha256": "e0ec686db8cdecc6d214a6829213047be6083908570f29753357d3a21e2a6121"
+    },
+    {
+      "path": "prod-B-A-3-trace.json.gz",
+      "format": "gzip",
+      "bytes": 3693102,
+      "sha256": "2b38915b35373daf871786bbd2345c0be366bc5372aed149ac03156a7a7378bb",
+      "uncompressed_bytes": 67845059,
+      "uncompressed_sha256": "25415fb9d7a6dfa7d5d4942173219de4bb1fd3d19842194a09df97984b943e5c"
+    },
+    {
+      "path": "prod-B-A-3.json",
+      "format": "json",
+      "bytes": 3183,
+      "sha256": "7742a43f4ec55085d7e2b294b39cfcd4ab768313538bba85898f7c841b644434"
+    },
+    {
+      "path": "prod-B-A-trace.json.gz",
+      "format": "gzip",
+      "bytes": 3684913,
+      "sha256": "d7a76a71c846ca0aa380f0acea3c10a2889452b5570f05c97d7172ab3ea7ad99",
+      "uncompressed_bytes": 68216675,
+      "uncompressed_sha256": "16fc025b40becf80909323a22f38cdccd317e50ecae5469a3f40c5b1dbcf9fb0"
+    },
+    {
+      "path": "prod-B-A.json",
+      "format": "json",
+      "bytes": 3261,
+      "sha256": "f778268b1436e8f6f208b7c23e5a210ec11f1901de661de59d7814e506fedb94"
+    },
+    {
+      "path": "prod-admin-entry.json",
+      "format": "json",
+      "bytes": 2462,
+      "sha256": "d26f106fe861097e0d3635add19469c7b2c74062f5d8fc252840f0aecb67cf63"
+    },
+    {
+      "path": "prod-admin-restricted-2-trace.json.gz",
+      "format": "gzip",
+      "bytes": 4749487,
+      "sha256": "4be695624481efdb18b628758bbde3e55c16cb462380289b15c1f8cfe2fd7144",
+      "uncompressed_bytes": 74315519,
+      "uncompressed_sha256": "4bfc6e15573f07ee2784ea8bcc7436a26338a329fb76d2c9479c4c8d434965e2"
+    },
+    {
+      "path": "prod-admin-restricted-2.json",
+      "format": "json",
+      "bytes": 3666,
+      "sha256": "eada8e0c7784c117ee6b5279e18106e5725c5651c82d9c77e75d0dbf44d8651e"
+    },
+    {
+      "path": "prod-admin-restricted-network.json",
+      "format": "json",
+      "bytes": 1628,
+      "sha256": "4717cb0c2a52537bcc5c34c41a3d816bcd8d6a5a51c89dd9229dd3263b33a60f"
+    },
+    {
+      "path": "prod-admin-restricted.json",
+      "format": "json",
+      "bytes": 1773,
+      "sha256": "6bb31e19117fd5ff24bbfac15a97d8627b869c29b4094f6f0fa9299f5017f4c2"
+    },
+    {
+      "path": "prod-delayed-schema-rapid-switch.json",
+      "format": "json",
+      "bytes": 3832,
+      "sha256": "3de96cb57ed20ec92ca9c0714b574680b46ba141811b3edad2ca254e29e1efa5"
+    },
+    {
+      "path": "prod-demand-kb-switch-back-complete-trace.json.gz",
+      "format": "gzip",
+      "bytes": 6778774,
+      "sha256": "71d83f84a5b3da3df0252d8fdc06810d43dcdb3eafffb2518438caf4dfed9417",
+      "uncompressed_bytes": 132744296,
+      "uncompressed_sha256": "48356bf54a94266fcfece2b035b164f568a7c60d7c579074665eae59b263fdee"
+    },
+    {
+      "path": "prod-demand-kb-switch-back-complete.json",
+      "format": "json",
+      "bytes": 5033,
+      "sha256": "708a365a9e3ad59fc9aca48b9e48addb11bc28fe1f80b8b664f2bfbaf4868744"
+    },
+    {
+      "path": "prod-demand-kb-switch-back-trace.json.gz",
+      "format": "gzip",
+      "bytes": 6131328,
+      "sha256": "c944c01d2c605f14b83d8edd96b865b995723c55287412b2ba4f42560fdd6a82",
+      "uncompressed_bytes": 89872318,
+      "uncompressed_sha256": "3530d23caf761ec92f5072abe5619529fe43128e8f290ece8103a716f6b09383"
+    },
+    {
+      "path": "prod-demand-kb-switch-back.json",
+      "format": "json",
+      "bytes": 3526,
+      "sha256": "e8db276b74d0553489d1fe22d67a5d5bbc71733eb9555629aac673d278d44573"
+    },
+    {
+      "path": "prod-demand-kb-switch-complete-trace.json.gz",
+      "format": "gzip",
+      "bytes": 6361845,
+      "sha256": "01d629fc325fb9191470138ad303f3d48f38cb52bbc462c7d248f72d10f259ee",
+      "uncompressed_bytes": 123394575,
+      "uncompressed_sha256": "604e420df7fb80f2b8b23ee1e1ab8dc691e4b2c328f87399e6be624e4d4b5f51"
+    },
+    {
+      "path": "prod-demand-kb-switch-complete.json",
+      "format": "json",
+      "bytes": 5015,
+      "sha256": "3683a0e6ec653f14606d85092a461cde387fafd371291127ab26efe983e715f2"
+    },
+    {
+      "path": "prod-demand-kb-switch-trace.json.gz",
+      "format": "gzip",
+      "bytes": 3395151,
+      "sha256": "17eb9fb0f19cba7764e8c0c49e70f53c2f568cde6ceb1d55c79bb1f62f198555",
+      "uncompressed_bytes": 49054549,
+      "uncompressed_sha256": "b288fc78cf1977d5d728c0c0ab3aa97eafdb582cf68d01d39349bf9ea5f770d3"
+    },
+    {
+      "path": "prod-demand-kb-switch.json",
+      "format": "json",
+      "bytes": 2936,
+      "sha256": "a0799de2d5d96ae096df0c285cc626e1126e40ee0cb24d243b89066afc5e1406"
+    },
+    {
+      "path": "prod-direct-entry-runs-159e4b1ee1cbe703-trace.json.gz",
+      "format": "gzip",
+      "bytes": 2806763,
+      "sha256": "98eed6e364a13a7f26e9c1294dfa78c7e052825eb94360e884845fd1a8ac14ea",
+      "uncompressed_bytes": 71733444,
+      "uncompressed_sha256": "c694cb81990ede0bde66485aa384bdb1c488d8d9055f53e4f32dfc47fe55035f"
+    },
+    {
+      "path": "prod-direct-entry-runs-159e4b2dc48be704-trace.json.gz",
+      "format": "gzip",
+      "bytes": 2942555,
+      "sha256": "5b54d14a8bb2fb091352e9f47ca70a1d702cfcc3caa0f13e29ea470c30a1eb15",
+      "uncompressed_bytes": 72346916,
+      "uncompressed_sha256": "19e7ca029e7d4c7c5c4f6068ae05d3615df285604428b56c50dd129d84d3d624"
+    },
+    {
+      "path": "prod-direct-entry-runs.json",
+      "format": "json",
+      "bytes": 12262,
+      "sha256": "e0bd2cd12ae0146536026e794b270e12154ed7e1ec952c38f35d202d974c3216"
+    },
+    {
+      "path": "prod-drag-selected-trace.json.gz",
+      "format": "gzip",
+      "bytes": 452283,
+      "sha256": "0bf1b348a9c66500d35fe38e5aec03e31db8a11a2f2edaa2ec00c7cdc783302b",
+      "uncompressed_bytes": 5703745,
+      "uncompressed_sha256": "c0eec30babd9b6de73b9a477051ee06f142a32c3bfbab679e8a5d276f3a49b81"
+    },
+    {
+      "path": "prod-drag-selected.json",
+      "format": "json",
+      "bytes": 556,
+      "sha256": "240157bc953c0825a19b1b5ffc1fcbab77185e8c525de3e61551680c965810c8"
+    },
+    {
+      "path": "prod-drag-unselected-confirmed-trace.json.gz",
+      "format": "gzip",
+      "bytes": 2017730,
+      "sha256": "184fb7493754b8923815f988658054bc97a9b1e7e785817309dac25045bc5f88",
+      "uncompressed_bytes": 37795012,
+      "uncompressed_sha256": "ecf8d44eeac46276ae2cac2edda66e11b9fe084eb58a759980cf168b21ea8e66"
+    },
+    {
+      "path": "prod-drag-unselected-confirmed.json",
+      "format": "json",
+      "bytes": 1434,
+      "sha256": "dcf7c5012509656577a82b73e67555666a1cf4ca4b60e068708c6b237f3aaad0"
+    },
+    {
+      "path": "prod-drag-unselected-trace.json.gz",
+      "format": "gzip",
+      "bytes": 2765433,
+      "sha256": "7ba0027038232107ed0ca93bb460c24a2a20cfcb8ba621088a1339e759c08ed3",
+      "uncompressed_bytes": 50113321,
+      "uncompressed_sha256": "c628873da60fcba1d7c8f308c438a84a17feed65ab45438b7568956bf56eba92"
+    },
+    {
+      "path": "prod-drag-unselected.json",
+      "format": "json",
+      "bytes": 1455,
+      "sha256": "a70c427b5b457a73722b28a6888d8dca0679a4afa5d9ca41cbf5b73ba3571b2e"
+    },
+    {
+      "path": "prod-fresh-seeded-entry.json",
+      "format": "json",
+      "bytes": 3342,
+      "sha256": "929d013aae4af229c8e9e184be68bab066f1bfe51866d615b8b8c7022fc53bc9"
+    },
+    {
+      "path": "prod-fresh-seeded-trace.json.gz",
+      "format": "gzip",
+      "bytes": 2565846,
+      "sha256": "eb3e779e7e1208ed506ed4f95b5b7a12f87b663a957d7b7f058ae8fccee3a9c3",
+      "uncompressed_bytes": 51788253,
+      "uncompressed_sha256": "81e07dd837b190c9342824321e6efd3f339eaba04412dba1a07eb2f2e39b60a6"
+    },
+    {
+      "path": "prod-interaction-sandbox-trace.json.gz",
+      "format": "gzip",
+      "bytes": 5937524,
+      "sha256": "ce0d0c80c826a28036a8ae356f685bd0eaf145454cae99ccd1c92c4fafbfc521",
+      "uncompressed_bytes": 129456012,
+      "uncompressed_sha256": "1ae91fb0abc5cf60bf17bb5b5d02e4824f6663e24b41a4673488b7648a29f410"
+    },
+    {
+      "path": "prod-interaction-sandbox.json",
+      "format": "json",
+      "bytes": 4697,
+      "sha256": "1b0b3a0e8f2430581eb11a0dcb444328c675a01999caf3bd4eeb7d0610be6cbd"
+    },
+    {
+      "path": "prod-manual-layout-confirmed.json",
+      "format": "json",
+      "bytes": 2847,
+      "sha256": "cbe81fb134abc2077543993556036865a5bcd07468334739e10f3cf38009fb9c"
+    },
+    {
+      "path": "prod-manual-layout-trace.json.gz",
+      "format": "gzip",
+      "bytes": 2007375,
+      "sha256": "2c57a021ab2cbc6fb6c680eeb14b32b778468bac863b01b3458a0fe904488e22",
+      "uncompressed_bytes": 37120774,
+      "uncompressed_sha256": "62a2affbbaf51d4c6f6d4a054d3b2a85ae739a8a7af0a05b0096d51aaaa033b9"
+    },
+    {
+      "path": "prod-manual-layout.json",
+      "format": "json",
+      "bytes": 3054,
+      "sha256": "120c4d1d7fbdd00ddc9437d786955b2f84d8499f4c45e80a3eca0b8ce57c71e1"
+    },
+    {
+      "path": "prod-music-admin-team-trace.json.gz",
+      "format": "gzip",
+      "bytes": 585501,
+      "sha256": "475a319dbdfa8873a6fbd4966c001adec2576666d6c0349a91e8b0f452f8c31d",
+      "uncompressed_bytes": 7676100,
+      "uncompressed_sha256": "5057e855aee321d50546caa15e2f7c267a87c55809a832fb7e195db9a1a5dd0f"
+    },
+    {
+      "path": "prod-music-admin-team.json",
+      "format": "json",
+      "bytes": 2562,
+      "sha256": "436ef7e950aa8840cff695473a2d27680f18ad5081d4cdfef98c37ae2c521b13"
+    },
+    {
+      "path": "prod-music-direct-runs-159e4c83214be711-trace.json.gz",
+      "format": "gzip",
+      "bytes": 931935,
+      "sha256": "050d9e7795fc1e7b63fb051fa43473b7f60c9faf0902d7b0ef26ed073c502e6d",
+      "uncompressed_bytes": 13966273,
+      "uncompressed_sha256": "fa8bd6f8bf7e86104b39356ee5180b5cd0d0f22111538cee73b7f1793f36c4a0"
+    },
+    {
+      "path": "prod-music-direct-runs-159e4c858e8be712-trace.json.gz",
+      "format": "gzip",
+      "bytes": 947075,
+      "sha256": "bfcb621310cb491fe5d1fa24204745115523df516506b54d6a69cf706a1e2587",
+      "uncompressed_bytes": 14254256,
+      "uncompressed_sha256": "9f8e1af35b581933f41b81064a04e90aef3e4418003452ec5457488d41e37a04"
+    },
+    {
+      "path": "prod-music-direct-runs.json",
+      "format": "json",
+      "bytes": 6193,
+      "sha256": "751365dde7779f02637d0ea97203cc37fc830b568d3eef9097b8d809b12a476e"
+    },
+    {
+      "path": "prod-music-seeded-trace.json.gz",
+      "format": "gzip",
+      "bytes": 7254520,
+      "sha256": "eec3c373e6be2c9273e0a1523fe6121d9d75077ad67262bcb39d7e4a0143151e",
+      "uncompressed_bytes": 110733806,
+      "uncompressed_sha256": "966d26086eb83c3b9af0bafc205f9274f2c2fda423079a8e6709068c2de43c7d"
+    },
+    {
+      "path": "prod-music-seeded.json",
+      "format": "json",
+      "bytes": 5788,
+      "sha256": "253834b2cb9d0153b3101e0829f9f31febc8fa9bb0f93f6ee7512efab8f198f3"
+    },
+    {
+      "path": "prod-music-team-admin-trace.json.gz",
+      "format": "gzip",
+      "bytes": 633657,
+      "sha256": "ee45d0c3bc43258122d3868a8488e2b3ac52cc3e855006c74850b49b32df446c",
+      "uncompressed_bytes": 8239179,
+      "uncompressed_sha256": "39a3e388fc93351640dc16a55e53d08921e8511efc040f0ca127d28a2f9d115c"
+    },
+    {
+      "path": "prod-music-team-admin.json",
+      "format": "json",
+      "bytes": 1671,
+      "sha256": "39e27597b5fe71d5a446bd8022b1365e1b40ec054f2eb67490750fbe9446b111"
+    },
+    {
+      "path": "prod-music-to-demand-trace.json.gz",
+      "format": "gzip",
+      "bytes": 3654337,
+      "sha256": "11132a621c987c0d8e258f249f15e06b77659d44a1c170f93414dac3c647a26a",
+      "uncompressed_bytes": 83563290,
+      "uncompressed_sha256": "c0ad0acca19c016ab0cfba5cb3e5b0342c92a41e4e1bd0448129cd9d69f7f628"
+    },
+    {
+      "path": "prod-music-to-demand.json",
+      "format": "json",
+      "bytes": 4614,
+      "sha256": "bba65e5020a0ace486753ed24b48272187c29086e70033a169caa738bb77a27c"
+    },
+    {
+      "path": "prod-node-selection-trace.json.gz",
+      "format": "gzip",
+      "bytes": 2942481,
+      "sha256": "0903bd5113527cbfb659c1712740c6a3cb1ae9278ee397357ce805ad31f1e1a7",
+      "uncompressed_bytes": 55486711,
+      "uncompressed_sha256": "ad801d804fd99c87dc5a16c28855dcdf755dcf3332ecc33c05448f0f320664a0"
+    },
+    {
+      "path": "prod-node-selection.json",
+      "format": "json",
+      "bytes": 1446,
+      "sha256": "465724e88e4a78ad1805ab2f509436c400eb3a451bb80098f8a736bfb89186b5"
+    },
+    {
+      "path": "prod-remote-arrow-edit-trace.json.gz",
+      "format": "gzip",
+      "bytes": 439646,
+      "sha256": "64758493fe10eb8cce24752bc10ff5d50945feaf2159b17bbfc58e697187e883",
+      "uncompressed_bytes": 8444600,
+      "uncompressed_sha256": "419950d0cae62117df57fcff69ce8b79f3451c6e9addda6107c9304011669a94"
+    },
+    {
+      "path": "prod-remote-arrow-edit.json",
+      "format": "json",
+      "bytes": 482,
+      "sha256": "5150f3451bae32c7de247a635ed50cc53ff615a1f37fb400bc35f71c93d5657e"
+    },
+    {
+      "path": "prod-remote-concept-edit-trace.json.gz",
+      "format": "gzip",
+      "bytes": 521834,
+      "sha256": "95a9abd813eb56a6a71024ca3f5cbfd73c435944c727c61a0273e43dcf3e5486",
+      "uncompressed_bytes": 11822513,
+      "uncompressed_sha256": "f319aaa8027606c823bfd7afebb29b4bb892798eb870bad879c38d5b4e011dee"
+    },
+    {
+      "path": "prod-remote-concept-edit.json",
+      "format": "json",
+      "bytes": 385,
+      "sha256": "84a452e1a119194f50da1328bef28167f40897a86d1a7a68b3e190c7c29b2372"
+    },
+    {
+      "path": "prod-restricted-admin-2-trace.json.gz",
+      "format": "gzip",
+      "bytes": 6250594,
+      "sha256": "6ce3d1b947f7457ed0dd30cfa221b4a50bc877a02ac01f6679dcc0b2fe6a52da",
+      "uncompressed_bytes": 101329011,
+      "uncompressed_sha256": "56fc67f044a7efb7906cc46f24d8695a81534890afc8c1612ea8ef3b28ac00d8"
+    },
+    {
+      "path": "prod-restricted-admin-2.json",
+      "format": "json",
+      "bytes": 3201,
+      "sha256": "0578da5664cf4e528423bf6d3ee63918a4ffcf6fa7e27378f544de94e4f82603"
+    },
+    {
+      "path": "prod-restricted-admin-trace.json.gz",
+      "format": "gzip",
+      "bytes": 6004554,
+      "sha256": "07b2d40e464bcefdaccb1c75bec8dcd442ca16781e1865ee0186f5858197b13c",
+      "uncompressed_bytes": 97771699,
+      "uncompressed_sha256": "fe8818f8877c64f28ec9b7a42813eb2a83577ea5890e0184427011b6a70d35f5"
+    },
+    {
+      "path": "prod-restricted-admin.json",
+      "format": "json",
+      "bytes": 3202,
+      "sha256": "65141dba95348b2a4d5b46f1b85e0878451da7114036ca384c467f9014227460"
+    },
+    {
+      "path": "prod-wiki-autocomplete-trace.json.gz",
+      "format": "gzip",
+      "bytes": 711882,
+      "sha256": "fb5692cc3950eebf010115c0936bd6bedb8964eeb520ccd9f44273968be366a1",
+      "uncompressed_bytes": 11116553,
+      "uncompressed_sha256": "1fd1c33df6a0174e9a76b6c780b853e2dea725c5c1d18b726554fc30ee6f45d8"
+    },
+    {
+      "path": "prod-wiki-autocomplete.json",
+      "format": "json",
+      "bytes": 472,
+      "sha256": "7d93007d69ceed1d76bbc78bb58589a831d326584b00124e4b6b71e9bc5ee59d"
+    },
+    {
+      "path": "production-admin-to-team-trace.json.gz",
+      "format": "gzip",
+      "bytes": 4476809,
+      "sha256": "398f233e2c61784a830e8c61894b4a2dd0cc68fec9b0e68434f157eabc5bef51",
+      "uncompressed_bytes": 69226754,
+      "uncompressed_sha256": "ec187343daaf980db39ef8f7f7db9dfbf8f973428fd455ea8e36b06e078ed501"
+    },
+    {
+      "path": "production-build.json",
+      "format": "json",
+      "bytes": 4171,
+      "sha256": "c07ef9fb9341eca56b94a1ecaa7ac2940e379f33aba7d95eae4ce2bfed6131b6"
+    },
+    {
+      "path": "production-build.log.gz",
+      "format": "gzip",
+      "bytes": 649,
+      "sha256": "5b94e44152dba6ec18dc37ab5e067d61f7b1be50e5d9b7853a7fef7996131d0d",
+      "uncompressed_bytes": 1260,
+      "uncompressed_sha256": "423f03a618340779558a3601f031486bc19f6b293fc2a0ffa9838ebafbef2447"
+    },
+    {
+      "path": "production-demand-direct-trace.json.gz",
+      "format": "gzip",
+      "bytes": 2939883,
+      "sha256": "2ceb8f87e5f796459f7f69e5b37b150eb72d7ec3dfcc71107b1cd0cc98384d93",
+      "uncompressed_bytes": 70423509,
+      "uncompressed_sha256": "e2bd51dd7af08064826e37b54f3825b20ba6a0b9fceeb66327bcaf2f414d3d0c"
+    },
+    {
+      "path": "production-dist.tar.gz",
+      "format": "tar.gz",
+      "bytes": 17511531,
+      "sha256": "9aec7d4a5806e93b2ef67bf823da5c72846e5564322430259b416e6e4df3a2a9",
+      "member_count": 23
+    },
+    {
+      "path": "production-idle-10min.json",
+      "format": "json",
+      "bytes": 97442,
+      "sha256": "c1d57ad413d01e228ef59d668b11c986f951121dc5e2590148a5cb738c7b388e"
+    },
+    {
+      "path": "production-input-paint-boundary.json",
+      "format": "json",
+      "bytes": 474,
+      "sha256": "d90038c8b5c8674deab272313d4b369550eb9a623e33cf6186f6b081a223a566"
+    },
+    {
+      "path": "production-music-direct-trace.json.gz",
+      "format": "gzip",
+      "bytes": 1151216,
+      "sha256": "4ec8c6a16b2ae3af0ec8d8fdddf0817bb98a572b5cbfa92244811a11381a5878",
+      "uncompressed_bytes": 16606299,
+      "uncompressed_sha256": "81f8371e0448a207b2c7511cd2de8ad9fe8542e40345c493e03fa44d01832994"
+    },
+    {
+      "path": "production-profile-source-mappings.json",
+      "format": "json",
+      "bytes": 4454,
+      "sha256": "b0511bd4c56cd962bc3848c5e19d4cf3ad011193c7bb35bcdf869e1c1c150485"
+    },
+    {
+      "path": "production-repeated-switch-retained-memory.json",
+      "format": "json",
+      "bytes": 44684,
+      "sha256": "cf8d0ab97e942731aa95fb628fb7b75c7170927a854d12122accb9c20e9f5ce9"
+    },
+    {
+      "path": "production-sourcemap.tar.gz",
+      "format": "tar.gz",
+      "bytes": 19910435,
+      "sha256": "4af46fbe70668cd72c212301313c33295083394ca39335ce8a8172808622d1b7",
+      "member_count": 24
+    },
+    {
+      "path": "production-stale-schema-trace.json.gz",
+      "format": "gzip",
+      "bytes": 8657747,
+      "sha256": "23d2e3d49ffa7c04f2e09f9ecf3eda583405d9bddb8ccb323933cb91561c6a47",
+      "uncompressed_bytes": 138293821,
+      "uncompressed_sha256": "58a0c8fed5bbacabb6680a26746a9c276ac73364c7b13ad8fbe72c38995cbf6a"
+    },
+    {
+      "path": "production-team-A-to-B-trace.json.gz",
+      "format": "gzip",
+      "bytes": 3711946,
+      "sha256": "7b2e184704cd41827da4ba4ba88dfbdaa6174a89025a07614f135ca735942f17",
+      "uncompressed_bytes": 66176565,
+      "uncompressed_sha256": "8eda69e7202517ca5b049ded8a358164a30b7674e15a85ecf3b0dff5b534b06a"
+    },
+    {
+      "path": "schema-browser-server-correlation.json",
+      "format": "json",
+      "bytes": 589,
+      "sha256": "4d93cc85c571ddb81d5c4a5fe9f8421b43d5ac7bf1165db0547dae876982f60b"
+    },
+    {
+      "path": "server-correlated-spans.log.gz",
+      "format": "gzip",
+      "bytes": 4439,
+      "sha256": "49eb41fd9dbe04699d56ed39c18a7a4408b3d2b111c3d94c75b9cc91b08e87a3",
+      "uncompressed_bytes": 41894,
+      "uncompressed_sha256": "7040fb4f9dd9a4bcc96ad3e68527be00ab46233f27b1d0d9e6b68ab269c54cc7"
+    },
+    {
+      "path": "server-phase-summary.json",
+      "format": "json",
+      "bytes": 891,
+      "sha256": "656a531fcb2e360ce4d8512905fab2d8e276a441c7bed28cba5f4a72a08e1a1d"
+    },
+    {
+      "path": "trace-index.json",
+      "format": "json",
+      "bytes": 879,
+      "sha256": "4d373b7ae0f81d3695b6fed4bc34b99d610c8be79dd72ad699d114b07ae7a3dc"
+    }
+  ],
+  "source_coverage": [
+    {
+      "source": "backend-persistence-baseline.json",
+      "archive": "backend-persistence-baseline.json",
+      "original_sha256": "43e596ed170590f9d7c1f49517246eee5045d45cb46a58b49765a014307ff80d"
+    },
+    {
+      "source": "dev-correlated-commits-trace.json",
+      "archive": "dev-correlated-commits-trace.json.gz",
+      "original_sha256": "153e92ecad26f92fb344e2c36936ed444b64c06cfd32b97586154205345bab45"
+    },
+    {
+      "source": "dev-correlated-commits.json",
+      "archive": "dev-correlated-commits.json",
+      "original_sha256": "bfa74d85a231c4b7bd614a3a4f8e0e472d5a4f6fbec5c9d6194d1b75eac6a459"
+    },
+    {
+      "source": "dev-correlated-schema.json",
+      "archive": "dev-correlated-schema.json",
+      "original_sha256": "277b48b99de67c0a16d02728ec6b5f0c32eb4cbea102eac22d40e1bb7dedb048"
+    },
+    {
+      "source": "dev-seeded-network.json",
+      "archive": "dev-seeded-network.json",
+      "original_sha256": "f6c52dee2d869135dbc8bc17317880f6eaa89f1ed3fcea590097b85868e416dc"
+    },
+    {
+      "source": "dev-seeded-timeline.json",
+      "archive": "dev-seeded-timeline.json",
+      "original_sha256": "0d406055b5497cf83f70b77713ae58d714d0d8a6b43a7c2be79e2b7051125f2b"
+    },
+    {
+      "source": "measurement-summary.json",
+      "archive": "measurement-summary.json",
+      "original_sha256": "71a6629480e23ec58564caa1046d4274a138886a05b15b822b3cc49cd5ec5b0a"
+    },
+    {
+      "source": "prod-A-B-2.json",
+      "archive": "prod-A-B-2.json",
+      "original_sha256": "92ada6a87e1120e8490b10003dd50e6f83a3c5e2cc5775cc1afd70131de797ae"
+    },
+    {
+      "source": "prod-A-B-3.json",
+      "archive": "prod-A-B-3.json",
+      "original_sha256": "92a59a89a7b71ee3720ca21e07734fa895556a5dd69ed71a4a02d250781200df"
+    },
+    {
+      "source": "prod-A-B.json",
+      "archive": "prod-A-B.json",
+      "original_sha256": "4455dd2bd72d469a75c3d5254822015d1a1003c2c21b737060ba7e7570c252ff"
+    },
+    {
+      "source": "prod-B-A-2.json",
+      "archive": "prod-B-A-2.json",
+      "original_sha256": "37be0c2041eb193415fab998230881e9e13f347fdc7f5883333cd76f47c6602d"
+    },
+    {
+      "source": "prod-B-A-3.json",
+      "archive": "prod-B-A-3.json",
+      "original_sha256": "7d04dd717f2543f0b3021db09ede0d13e51c7ba97687afb24c8e001cce1ba992"
+    },
+    {
+      "source": "prod-B-A.json",
+      "archive": "prod-B-A.json",
+      "original_sha256": "5245d6b128b551e434d2443253131db6a484286b49acd3d33c24510b76d2d551"
+    },
+    {
+      "source": "prod-admin-entry.json",
+      "archive": "prod-admin-entry.json",
+      "original_sha256": "486cb53c05ad11a25ad831229bc2e7ff3227712a05e2a22ac4930baf64f086e8"
+    },
+    {
+      "source": "prod-admin-restricted-2.json",
+      "archive": "prod-admin-restricted-2.json",
+      "original_sha256": "c6436fe9b735cf10b6b9a7d38173e974a632659a658dd4f42a21dd259d5a9235"
+    },
+    {
+      "source": "prod-admin-restricted-network.json",
+      "archive": "prod-admin-restricted-network.json",
+      "original_sha256": "1c336f176ea0d6ccb87005c460888de6c51fa8a15ca0aa037da32d3e949ea453"
+    },
+    {
+      "source": "prod-admin-restricted.json",
+      "archive": "prod-admin-restricted.json",
+      "original_sha256": "d1f8e9d7c55a9cae7c10025c467f3e0b8456816b8a5b2a515dadf6370422df67"
+    },
+    {
+      "source": "prod-delayed-schema-rapid-switch.json",
+      "archive": "prod-delayed-schema-rapid-switch.json",
+      "original_sha256": "c39da870ff0e17997b2deb33a6ada98c45d264475d6cb0d6c269cf8c3171bd8e"
+    },
+    {
+      "source": "prod-demand-kb-switch-back-complete.json",
+      "archive": "prod-demand-kb-switch-back-complete.json",
+      "original_sha256": "d4daeaf1eca633292860721adfd262e500dee7ab560c40d1b3911b1825768f3f"
+    },
+    {
+      "source": "prod-demand-kb-switch-back.json",
+      "archive": "prod-demand-kb-switch-back.json",
+      "original_sha256": "f72ef31131a985ffe6c3648b0e012465e608fdd38f39f8f68b1a172b66b88fae"
+    },
+    {
+      "source": "prod-demand-kb-switch-complete.json",
+      "archive": "prod-demand-kb-switch-complete.json",
+      "original_sha256": "ef3dce1a0ceea4063c007e75ea8a682e4e920edb0197ebed7c60e33111b2cefd"
+    },
+    {
+      "source": "prod-demand-kb-switch.json",
+      "archive": "prod-demand-kb-switch.json",
+      "original_sha256": "902c4a89baa57657f8530b8921b727c138b4b110cb4f47fd4249111e719848f9"
+    },
+    {
+      "source": "prod-direct-entry-runs.json",
+      "archive": "prod-direct-entry-runs.json",
+      "original_sha256": "7732cb8f2d14cba80d10d379dfb6552a1c227b3968d8c68ebbc3207c2d0ee90d"
+    },
+    {
+      "source": "prod-drag-selected.json",
+      "archive": "prod-drag-selected.json",
+      "original_sha256": "0efbd452dfbd364906322ab55a6eba8235e64fbd634b85abe916694385d4c4cb"
+    },
+    {
+      "source": "prod-drag-unselected-confirmed.json",
+      "archive": "prod-drag-unselected-confirmed.json",
+      "original_sha256": "059015463918c4e45f105b661b00eba142b0b007bd424bc9ff378d52299b3ddf"
+    },
+    {
+      "source": "prod-drag-unselected.json",
+      "archive": "prod-drag-unselected.json",
+      "original_sha256": "92ec792f3dad5f823662d5ca0a20e9c7112f11eb6fa9d885caaae4a999c7a48a"
+    },
+    {
+      "source": "prod-fresh-seeded-entry.json",
+      "archive": "prod-fresh-seeded-entry.json",
+      "original_sha256": "b2903f088a8674a1543782e55d9bff7343fbbca02e3ed83a94c3817596bafd30"
+    },
+    {
+      "source": "prod-fresh-seeded-trace.json",
+      "archive": "prod-fresh-seeded-trace.json.gz",
+      "original_sha256": "81e07dd837b190c9342824321e6efd3f339eaba04412dba1a07eb2f2e39b60a6"
+    },
+    {
+      "source": "prod-interaction-sandbox.json",
+      "archive": "prod-interaction-sandbox.json",
+      "original_sha256": "b9024016f852d6d6494dfedb09690abc42f1910af49e5d07a4f6bd448ad9db03"
+    },
+    {
+      "source": "prod-manual-layout-confirmed.json",
+      "archive": "prod-manual-layout-confirmed.json",
+      "original_sha256": "3b03bb0ae7615a2c4e3fb8699682757bf1539f5f1fdb002650e2adf29ba6374c"
+    },
+    {
+      "source": "prod-manual-layout-trace.json",
+      "archive": "prod-manual-layout-trace.json.gz",
+      "original_sha256": "62a2affbbaf51d4c6f6d4a054d3b2a85ae739a8a7af0a05b0096d51aaaa033b9"
+    },
+    {
+      "source": "prod-manual-layout.json",
+      "archive": "prod-manual-layout.json",
+      "original_sha256": "3a085722cb609bce5f9d0ce43a374ed903ae19cfd7e8e9a7fbb255b28dd35ed6"
+    },
+    {
+      "source": "prod-music-admin-team.json",
+      "archive": "prod-music-admin-team.json",
+      "original_sha256": "f054517fc3e50eb2fd2e052fb6bbe57a415bae64c3b15cb42dec8d499f77e71a"
+    },
+    {
+      "source": "prod-music-direct-runs.json",
+      "archive": "prod-music-direct-runs.json",
+      "original_sha256": "02b791ea79d2f095bce8809c24eb6005a13b71dc3ddcc2c64a4ead516d0a1f0c"
+    },
+    {
+      "source": "prod-music-seeded.json",
+      "archive": "prod-music-seeded.json",
+      "original_sha256": "cdfa8be79882594b5c158de0b3028ac2f43a6aa5d7ccf40b949e57d1cfa1fd26"
+    },
+    {
+      "source": "prod-music-team-admin.json",
+      "archive": "prod-music-team-admin.json",
+      "original_sha256": "41b7af4e4bdcf53cebef025b281c3f100726a1d4aba61c9a567264c8911d297d"
+    },
+    {
+      "source": "prod-music-to-demand.json",
+      "archive": "prod-music-to-demand.json",
+      "original_sha256": "65ae4e6c1fc6cedfbde75e1d49e300374569876455820a59695faf47d83d1c4e"
+    },
+    {
+      "source": "prod-node-selection.json",
+      "archive": "prod-node-selection.json",
+      "original_sha256": "048070c562d5c3fad3020731c91b12716bbada44ad9739c1cff4d7aa0afa5f26"
+    },
+    {
+      "source": "prod-remote-arrow-edit.json",
+      "archive": "prod-remote-arrow-edit.json",
+      "original_sha256": "27da03536300cbc71b7e5d1e945871e3b32ef0fb404f64a365661e9367659ff8"
+    },
+    {
+      "source": "prod-remote-concept-edit.json",
+      "archive": "prod-remote-concept-edit.json",
+      "original_sha256": "6a25e75daa70268322488c349047db6218432f916faaeb3433bdcebb6803d4b2"
+    },
+    {
+      "source": "prod-restricted-admin-2.json",
+      "archive": "prod-restricted-admin-2.json",
+      "original_sha256": "f7b3b597b59008dbb4eae46438d549e71cacf577c71d9af8ce3999ec019b2a56"
+    },
+    {
+      "source": "prod-restricted-admin.json",
+      "archive": "prod-restricted-admin.json",
+      "original_sha256": "b0ffc11c73327017998b7a140fa08a223dee814358b4a3d43fba701ab038d695"
+    },
+    {
+      "source": "prod-wiki-autocomplete.json",
+      "archive": "prod-wiki-autocomplete.json",
+      "original_sha256": "94966dd5d90e0d095116521267e7edec0fa81fabf9efcd150652f9e5053589a8"
+    },
+    {
+      "source": "production-admin-to-team-trace.json",
+      "archive": "production-admin-to-team-trace.json.gz",
+      "original_sha256": "ec187343daaf980db39ef8f7f7db9dfbf8f973428fd455ea8e36b06e078ed501"
+    },
+    {
+      "source": "production-build.json",
+      "archive": "production-build.json",
+      "original_sha256": "c07ef9fb9341eca56b94a1ecaa7ac2940e379f33aba7d95eae4ce2bfed6131b6"
+    },
+    {
+      "source": "production-build.log",
+      "archive": "production-build.log.gz",
+      "original_sha256": "423f03a618340779558a3601f031486bc19f6b293fc2a0ffa9838ebafbef2447"
+    },
+    {
+      "source": "production-demand-direct-trace.json",
+      "archive": "production-demand-direct-trace.json.gz",
+      "original_sha256": "e2bd51dd7af08064826e37b54f3825b20ba6a0b9fceeb66327bcaf2f414d3d0c"
+    },
+    {
+      "source": "production-dist/assets/index-CRtoB-Of.js",
+      "archive": "production-dist.tar.gz",
+      "member": "assets/index-CRtoB-Of.js",
+      "original_sha256": "ab5ac36b011a83fcea461e7c2385ea18a45cb1f5cae9fb451ca906c1faaa2646"
+    },
+    {
+      "source": "production-dist/assets/index-aYlTh7dW.css",
+      "archive": "production-dist.tar.gz",
+      "member": "assets/index-aYlTh7dW.css",
+      "original_sha256": "65f968aef2d0233e9344b93e04386ba3d65462032d289c591f7c70eca43de107"
+    },
+    {
+      "source": "production-dist/background.jpg",
+      "archive": "production-dist.tar.gz",
+      "member": "background.jpg",
+      "original_sha256": "9000d5cc2e1f516386479f1509057724580a4fa3fc118bf9ccd361c98db1ebf4"
+    },
+    {
+      "source": "production-dist/cloud.html",
+      "archive": "production-dist.tar.gz",
+      "member": "cloud.html",
+      "original_sha256": "87483eefa9d4a1c1912600536a5285c93f7646f93343166fabc51af24802cebe"
+    },
+    {
+      "source": "production-dist/fonts/Merriweather-Italic-VariableFont.ttf",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/Merriweather-Italic-VariableFont.ttf",
+      "original_sha256": "46488bb6930b8e629771f3e703d2bfffc5c8f251cd108a548ee7d6cfe5a7faf5"
+    },
+    {
+      "source": "production-dist/fonts/Merriweather-Italic-VariableFont.woff2",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/Merriweather-Italic-VariableFont.woff2",
+      "original_sha256": "5e5a8b63e756af35178a2c17b660aa240365492a90f50943f50ec7d03be0d429"
+    },
+    {
+      "source": "production-dist/fonts/Merriweather-VariableFont.ttf",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/Merriweather-VariableFont.ttf",
+      "original_sha256": "74f80c64c921efa4557be52e76608b25a36cb7ee8e9aaf1ec505deb408efe6a5"
+    },
+    {
+      "source": "production-dist/fonts/Merriweather-VariableFont.woff2",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/Merriweather-VariableFont.woff2",
+      "original_sha256": "89eeee22b47d23640e04cc233d260a8e6089125c1154b391e1fb617c841346f3"
+    },
+    {
+      "source": "production-dist/fonts/Overpass-Italic-VariableFont.ttf",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/Overpass-Italic-VariableFont.ttf",
+      "original_sha256": "65b58d9aef4306a26f98128a13b23797fe79b0c219dbedd192b81746d2e94f6c"
+    },
+    {
+      "source": "production-dist/fonts/Overpass-Italic-VariableFont.woff2",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/Overpass-Italic-VariableFont.woff2",
+      "original_sha256": "a773a3a987ce924c0cb257dd66917f693a222ba6edc0f900b9205dd05c846a83"
+    },
+    {
+      "source": "production-dist/fonts/Overpass-VariableFont.ttf",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/Overpass-VariableFont.ttf",
+      "original_sha256": "0516f1a37568550ddad79404f48039a1460518dc1cddfc2edaa933b0a68a068b"
+    },
+    {
+      "source": "production-dist/fonts/Overpass-VariableFont.woff2",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/Overpass-VariableFont.woff2",
+      "original_sha256": "c3c1a9dd67ada10facdf01ea23467956cc50003d5da2214b0b7c394ffc9ec0f1"
+    },
+    {
+      "source": "production-dist/fonts/ShantellSans-Italic-VariableFont.ttf",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/ShantellSans-Italic-VariableFont.ttf",
+      "original_sha256": "e54f504a75f715982b2100056125b7de961be0ee33e2930e146577bd2343ab59"
+    },
+    {
+      "source": "production-dist/fonts/ShantellSans-Italic-VariableFont.woff2",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/ShantellSans-Italic-VariableFont.woff2",
+      "original_sha256": "d9b17892378d3d72e7549a001305e58066f5a0ef20c3e24d7819ba9ecbffa70e"
+    },
+    {
+      "source": "production-dist/fonts/ShantellSans-VariableFont.ttf",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/ShantellSans-VariableFont.ttf",
+      "original_sha256": "f180782c44af5e4f31264512b426dc010fffeb728b3cfb5689541b469f37cdfd"
+    },
+    {
+      "source": "production-dist/fonts/ShantellSans-VariableFont.woff2",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/ShantellSans-VariableFont.woff2",
+      "original_sha256": "28c8b392fb4a1a699a4b40cfc2daee8848e1bebe993f1491e0ec0c693656abba"
+    },
+    {
+      "source": "production-dist/fonts/SourceSerif4-Italic-VariableFont.ttf",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/SourceSerif4-Italic-VariableFont.ttf",
+      "original_sha256": "b9d01bde7da209e796bf2e66b112d79fdfe74e70315d4b19eca03532dab62673"
+    },
+    {
+      "source": "production-dist/fonts/SourceSerif4-Italic-VariableFont.woff2",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/SourceSerif4-Italic-VariableFont.woff2",
+      "original_sha256": "685f48816ed292702f4e466e2c21b5fe82b4d25055c1e37360a87b4b6b5c4aca"
+    },
+    {
+      "source": "production-dist/fonts/SourceSerif4-VariableFont.ttf",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/SourceSerif4-VariableFont.ttf",
+      "original_sha256": "d9845c36f34d9e359d8485f2c107a9f38115aad60ef35d9bab12272df3748618"
+    },
+    {
+      "source": "production-dist/fonts/SourceSerif4-VariableFont.woff2",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/SourceSerif4-VariableFont.woff2",
+      "original_sha256": "97489b8b613c45e2159edcf8e6af18ce14f509c0c0cda19cc24da235e7735f56"
+    },
+    {
+      "source": "production-dist/fonts/pwac beoordelingshulp-e94df678d4671549de91b5e4f200bfc6.xlsx",
+      "archive": "production-dist.tar.gz",
+      "member": "fonts/pwac beoordelingshulp-e94df678d4671549de91b5e4f200bfc6.xlsx",
+      "original_sha256": "daeb418ac37795bde8ebddf8c3b404023b1fbdda4f148d872830739f89f3d35a"
+    },
+    {
+      "source": "production-dist/index.html",
+      "archive": "production-dist.tar.gz",
+      "member": "index.html",
+      "original_sha256": "9ce61420a93fd8424c3d94d596302a1b4dc8e40b09828fad750e61b81bbd362c"
+    },
+    {
+      "source": "production-dist/vite.svg",
+      "archive": "production-dist.tar.gz",
+      "member": "vite.svg",
+      "original_sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    },
+    {
+      "source": "production-idle-10min.json",
+      "archive": "production-idle-10min.json",
+      "original_sha256": "cdd3c0e9fd9a3c50d0620b47774c2224df159314e93f4c4b2c0681791899ec72"
+    },
+    {
+      "source": "production-input-paint-boundary.json",
+      "archive": "production-input-paint-boundary.json",
+      "original_sha256": "3585dcf5966f84122678edf2ba6095d334504b99e352dd6b914714e0725d08e3"
+    },
+    {
+      "source": "production-music-direct-trace.json",
+      "archive": "production-music-direct-trace.json.gz",
+      "original_sha256": "81f8371e0448a207b2c7511cd2de8ad9fe8542e40345c493e03fa44d01832994"
+    },
+    {
+      "source": "production-profile-source-mappings.json",
+      "archive": "production-profile-source-mappings.json",
+      "original_sha256": "b0511bd4c56cd962bc3848c5e19d4cf3ad011193c7bb35bcdf869e1c1c150485"
+    },
+    {
+      "source": "production-repeated-switch-retained-memory.json",
+      "archive": "production-repeated-switch-retained-memory.json",
+      "original_sha256": "791fa0a24b55a3792748f8e15f9324520526d220336c1ead4026a985a2df6ae8"
+    },
+    {
+      "source": "production-sourcemap/assets/index-CRtoB-Of.js",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "assets/index-CRtoB-Of.js",
+      "original_sha256": "f9ac70aa4498c8efbc299e5c595c443c1115ec83ce80aa629cef77acaedf41aa"
+    },
+    {
+      "source": "production-sourcemap/assets/index-CRtoB-Of.js.map",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "assets/index-CRtoB-Of.js.map",
+      "original_sha256": "15671e5cf656ba5abd7a105d9c86d2a4c535ac0013d96da3f30ed7ede281ef04"
+    },
+    {
+      "source": "production-sourcemap/assets/index-aYlTh7dW.css",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "assets/index-aYlTh7dW.css",
+      "original_sha256": "65f968aef2d0233e9344b93e04386ba3d65462032d289c591f7c70eca43de107"
+    },
+    {
+      "source": "production-sourcemap/background.jpg",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "background.jpg",
+      "original_sha256": "9000d5cc2e1f516386479f1509057724580a4fa3fc118bf9ccd361c98db1ebf4"
+    },
+    {
+      "source": "production-sourcemap/cloud.html",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "cloud.html",
+      "original_sha256": "87483eefa9d4a1c1912600536a5285c93f7646f93343166fabc51af24802cebe"
+    },
+    {
+      "source": "production-sourcemap/fonts/Merriweather-Italic-VariableFont.ttf",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/Merriweather-Italic-VariableFont.ttf",
+      "original_sha256": "46488bb6930b8e629771f3e703d2bfffc5c8f251cd108a548ee7d6cfe5a7faf5"
+    },
+    {
+      "source": "production-sourcemap/fonts/Merriweather-Italic-VariableFont.woff2",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/Merriweather-Italic-VariableFont.woff2",
+      "original_sha256": "5e5a8b63e756af35178a2c17b660aa240365492a90f50943f50ec7d03be0d429"
+    },
+    {
+      "source": "production-sourcemap/fonts/Merriweather-VariableFont.ttf",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/Merriweather-VariableFont.ttf",
+      "original_sha256": "74f80c64c921efa4557be52e76608b25a36cb7ee8e9aaf1ec505deb408efe6a5"
+    },
+    {
+      "source": "production-sourcemap/fonts/Merriweather-VariableFont.woff2",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/Merriweather-VariableFont.woff2",
+      "original_sha256": "89eeee22b47d23640e04cc233d260a8e6089125c1154b391e1fb617c841346f3"
+    },
+    {
+      "source": "production-sourcemap/fonts/Overpass-Italic-VariableFont.ttf",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/Overpass-Italic-VariableFont.ttf",
+      "original_sha256": "65b58d9aef4306a26f98128a13b23797fe79b0c219dbedd192b81746d2e94f6c"
+    },
+    {
+      "source": "production-sourcemap/fonts/Overpass-Italic-VariableFont.woff2",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/Overpass-Italic-VariableFont.woff2",
+      "original_sha256": "a773a3a987ce924c0cb257dd66917f693a222ba6edc0f900b9205dd05c846a83"
+    },
+    {
+      "source": "production-sourcemap/fonts/Overpass-VariableFont.ttf",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/Overpass-VariableFont.ttf",
+      "original_sha256": "0516f1a37568550ddad79404f48039a1460518dc1cddfc2edaa933b0a68a068b"
+    },
+    {
+      "source": "production-sourcemap/fonts/Overpass-VariableFont.woff2",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/Overpass-VariableFont.woff2",
+      "original_sha256": "c3c1a9dd67ada10facdf01ea23467956cc50003d5da2214b0b7c394ffc9ec0f1"
+    },
+    {
+      "source": "production-sourcemap/fonts/ShantellSans-Italic-VariableFont.ttf",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/ShantellSans-Italic-VariableFont.ttf",
+      "original_sha256": "e54f504a75f715982b2100056125b7de961be0ee33e2930e146577bd2343ab59"
+    },
+    {
+      "source": "production-sourcemap/fonts/ShantellSans-Italic-VariableFont.woff2",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/ShantellSans-Italic-VariableFont.woff2",
+      "original_sha256": "d9b17892378d3d72e7549a001305e58066f5a0ef20c3e24d7819ba9ecbffa70e"
+    },
+    {
+      "source": "production-sourcemap/fonts/ShantellSans-VariableFont.ttf",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/ShantellSans-VariableFont.ttf",
+      "original_sha256": "f180782c44af5e4f31264512b426dc010fffeb728b3cfb5689541b469f37cdfd"
+    },
+    {
+      "source": "production-sourcemap/fonts/ShantellSans-VariableFont.woff2",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/ShantellSans-VariableFont.woff2",
+      "original_sha256": "28c8b392fb4a1a699a4b40cfc2daee8848e1bebe993f1491e0ec0c693656abba"
+    },
+    {
+      "source": "production-sourcemap/fonts/SourceSerif4-Italic-VariableFont.ttf",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/SourceSerif4-Italic-VariableFont.ttf",
+      "original_sha256": "b9d01bde7da209e796bf2e66b112d79fdfe74e70315d4b19eca03532dab62673"
+    },
+    {
+      "source": "production-sourcemap/fonts/SourceSerif4-Italic-VariableFont.woff2",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/SourceSerif4-Italic-VariableFont.woff2",
+      "original_sha256": "685f48816ed292702f4e466e2c21b5fe82b4d25055c1e37360a87b4b6b5c4aca"
+    },
+    {
+      "source": "production-sourcemap/fonts/SourceSerif4-VariableFont.ttf",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/SourceSerif4-VariableFont.ttf",
+      "original_sha256": "d9845c36f34d9e359d8485f2c107a9f38115aad60ef35d9bab12272df3748618"
+    },
+    {
+      "source": "production-sourcemap/fonts/SourceSerif4-VariableFont.woff2",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/SourceSerif4-VariableFont.woff2",
+      "original_sha256": "97489b8b613c45e2159edcf8e6af18ce14f509c0c0cda19cc24da235e7735f56"
+    },
+    {
+      "source": "production-sourcemap/fonts/pwac beoordelingshulp-e94df678d4671549de91b5e4f200bfc6.xlsx",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "fonts/pwac beoordelingshulp-e94df678d4671549de91b5e4f200bfc6.xlsx",
+      "original_sha256": "daeb418ac37795bde8ebddf8c3b404023b1fbdda4f148d872830739f89f3d35a"
+    },
+    {
+      "source": "production-sourcemap/index.html",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "index.html",
+      "original_sha256": "9ce61420a93fd8424c3d94d596302a1b4dc8e40b09828fad750e61b81bbd362c"
+    },
+    {
+      "source": "production-sourcemap/vite.svg",
+      "archive": "production-sourcemap.tar.gz",
+      "member": "vite.svg",
+      "original_sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    },
+    {
+      "source": "production-stale-schema-trace.json",
+      "archive": "production-stale-schema-trace.json.gz",
+      "original_sha256": "58a0c8fed5bbacabb6680a26746a9c276ac73364c7b13ad8fbe72c38995cbf6a"
+    },
+    {
+      "source": "production-team-A-to-B-trace.json",
+      "archive": "production-team-A-to-B-trace.json.gz",
+      "original_sha256": "8eda69e7202517ca5b049ded8a358164a30b7674e15a85ecf3b0dff5b534b06a"
+    },
+    {
+      "source": "schema-browser-server-correlation.json",
+      "archive": "schema-browser-server-correlation.json",
+      "original_sha256": "e6e23cf910940fcca7f6891b84fe7729610035181ce86acc4bc4ce326ec94d8e"
+    },
+    {
+      "source": "server-correlated-spans.log",
+      "archive": "server-correlated-spans.log.gz",
+      "original_sha256": "7040fb4f9dd9a4bcc96ad3e68527be00ab46233f27b1d0d9e6b68ab269c54cc7"
+    },
+    {
+      "source": "server-phase-summary.json",
+      "archive": "server-phase-summary.json",
+      "original_sha256": "5989044ff8367c752b195b27f988828a62c1c4657bc6194e70317e1c39f904b6"
+    },
+    {
+      "source": "trace-index.json",
+      "archive": "trace-index.json",
+      "original_sha256": "3fcb659363e06d236295f508d083144a1d471e4f1d061e224e85d389708e735d"
+    }
+  ],
+  "additional_referenced_traces": [
+    {
+      "recording": "omp-browser-159e4b64ca8be706.json",
+      "archive": "prod-A-B-2-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4b90d14be708.json",
+      "archive": "prod-A-B-3-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4b723b0be707.json",
+      "archive": "prod-B-A-2-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4b9d3c8be709.json",
+      "archive": "prod-B-A-3-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4adf12cbe700.json",
+      "archive": "prod-B-A-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4b5653cbe705.json",
+      "archive": "prod-admin-restricted-2-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4c4db94be70e.json",
+      "archive": "prod-demand-kb-switch-back-complete-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4c08ce0be70c.json",
+      "archive": "prod-demand-kb-switch-back-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4c360c8be70d.json",
+      "archive": "prod-demand-kb-switch-complete-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4be281cbe70b.json",
+      "archive": "prod-demand-kb-switch-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4b1ee1cbe703.json",
+      "archive": "prod-direct-entry-runs-159e4b1ee1cbe703-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4b2dc48be704.json",
+      "archive": "prod-direct-entry-runs-159e4b2dc48be704-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4de1ee8be71a.json",
+      "archive": "prod-drag-selected-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4df5d08be71c.json",
+      "archive": "prod-drag-unselected-confirmed-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4de48d4be71b.json",
+      "archive": "prod-drag-unselected-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4d3fa48be717.json",
+      "archive": "prod-interaction-sandbox-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4c9b9c8be713.json",
+      "archive": "prod-music-admin-team-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4c83214be711.json",
+      "archive": "prod-music-direct-runs-159e4c83214be711-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4c858e8be712.json",
+      "archive": "prod-music-direct-runs-159e4c858e8be712-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4c7a1fcbe70f.json",
+      "archive": "prod-music-seeded-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4c9d2b0be714.json",
+      "archive": "prod-music-team-admin-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4ceea38be715.json",
+      "archive": "prod-music-to-demand-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4dd3758be719.json",
+      "archive": "prod-node-selection-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4e3b880be720.json",
+      "archive": "prod-remote-arrow-edit-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4e39f0cbe71f.json",
+      "archive": "prod-remote-concept-edit-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4bb6224be70a.json",
+      "archive": "prod-restricted-admin-2-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4af7658be701.json",
+      "archive": "prod-restricted-admin-trace.json.gz"
+    },
+    {
+      "recording": "omp-browser-159e4e2086cbe71e.json",
+      "archive": "prod-wiki-autocomplete-trace.json.gz"
+    }
+  ],
+  "readme": "README.md"
+}

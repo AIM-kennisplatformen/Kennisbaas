@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from contextlib import nullcontext
 from threading import Lock
 
 from type_bridge import Database
@@ -46,6 +47,8 @@ from app.models.registry_schema import (
     register_registry_schema,
 )
 from app.services.typedb import typedb_service
+from app.services.stream_maintenance import stream_maintenance
+from app.services.graph_service import graph_stream_lock
 from app.utils.auth import normalize_team_slug
 from app.utils.identifiers import (
     new_assignment_id,
@@ -200,12 +203,31 @@ class KnowledgebaseService:
 
     # ── Provisioning ─────────────────────────────────────────────
 
-    def _provision_graph_db(self, slug: str, schema_name: str) -> None:
+    def _provision_graph_db(self, record: KnowledgebaseRecord) -> None:
         """Ensure the KB's backing graph database exists and has its schema."""
 
-        db_name = typedb_service.ensure_database(slug)
-        with Database(address=self._address(), database=db_name) as db:
-            register_schema(db, schema_name)
+        from app.services.graph_service import GraphService
+
+        slug, schema_name = record.slug, record.schema_name
+        existed = typedb_service.database_exists(typedb_service.config.database_name(slug))
+        ownership = stream_maintenance(slug, record.kb_id) if existed else nullcontext()
+        with ownership, self._lock, graph_stream_lock(record.kb_id):
+            with self._open() as registry_db:
+                current_kb = self._get_kb_by_slug(registry_db, slug)
+                current = self._record(current_kb) if current_kb is not None else None
+            if current is None or current.kb_id != record.kb_id:
+                raise KnowledgebaseNotFoundError(f"Knowledgebase '{record.kb_id}' was not found.")
+            if current.schema_name != schema_name:
+                raise KnowledgebaseError("Knowledgebase schema changed before provisioning.")
+            if not existed and typedb_service.database_exists(typedb_service.config.database_name(slug)):
+                raise KnowledgebaseError("Backing database changed before provisioning; retry with maintenance ownership.")
+            db_name = typedb_service.ensure_database(slug)
+            with Database(address=self._address(), database=db_name) as db:
+                register_schema(db, schema_name)
+                graph = GraphService(db, schema_name, kb_id=record.kb_id)
+                graph.ensure_stream()
+                if existed:
+                    graph.advance_epoch()
 
     # ── CRUD ─────────────────────────────────────────────────────
 
@@ -240,21 +262,20 @@ class KnowledgebaseService:
                 Knowledgebase.manager(db).put(kb)
                 record = self._record(kb)
 
-            # Provision the backing graph DB outside the registry connection but
-            # inside the write lock so concurrent creates don't race the slug. If
-            # provisioning fails, roll back the registry row so we never leave a
-            # knowledgebase without a backing database.
-            try:
-                self._provision_graph_db(record.slug, record.schema_name)
-            except Exception as exc:
+        # The committed registry row reserves the slug. Do not hold its lock
+        # while acquiring remote ownership or waiting for graph projection.
+        try:
+            self._provision_graph_db(record)
+        except Exception as exc:
+            with self._lock:
                 with self._open() as db:
                     orphan = self._get_kb(db, record.kb_id)
                     if orphan is not None:
                         Knowledgebase.manager(db).delete(orphan)
-                raise KnowledgebaseError(
-                    f"Could not provision the backing database for "
-                    f"'{record.slug}': {exc}"
-                ) from exc
+            raise KnowledgebaseError(
+                f"Could not provision the backing database for "
+                f"'{record.slug}': {exc}"
+            ) from exc
         try:
             from app.services.graph_subset import graph_subset_service
 
@@ -334,20 +355,11 @@ class KnowledgebaseService:
         """Delete a knowledgebase, drop its graph DB, evict its room (AC-1/AC-7)."""
 
         self.ensure_registry()
-        with self._lock:
-            with self._open() as db:
-                kb = self._get_kb(db, kb_id)
-                if kb is None:
-                    raise KnowledgebaseNotFoundError(
-                        f"Knowledgebase '{kb_id}' was not found."
-                    )
-                slug = kb.slug.value
-
-            # Evict the live Y.js room while both its registry record and graph
-            # database still exist. Destroying a loaded document can trigger a
-            # final persistence flush; dropping the database first races that
-            # flush and leaves TypeDB transactions blocked during E2E cleanup.
-            self._unload_room(slug)
+        record = self.get_kb(kb_id)
+        if record is None:
+            raise KnowledgebaseNotFoundError(f"Knowledgebase '{kb_id}' was not found.")
+        slug = record.slug
+        with stream_maintenance(slug, kb_id), self._lock, graph_stream_lock(kb_id):
 
             with self._open() as db:
                 kb = self._get_kb(db, kb_id)
@@ -694,50 +706,47 @@ class KnowledgebaseService:
         self.ensure_registry()
         created = {"knowledgebases": 0, "teams": 0, "assignments": 0}
 
-        with self._lock:
-            for raw_slug, raw_schema in legacy_teams:
-                slug = normalize_team_slug(raw_slug)
-                if not slug:
-                    continue
-                try:
-                    definition = require_schema_definition(raw_schema)
-                except ValueError:
-                    # Skip containers whose schema is unknown to this build.
-                    continue
-                schema_name = definition.schema_name
+        for raw_slug, raw_schema in legacy_teams:
+            slug = normalize_team_slug(raw_slug)
+            if not slug:
+                continue
+            try:
+                definition = require_schema_definition(raw_schema)
+            except ValueError:
+                continue
+            schema_name = definition.schema_name
 
-                with self._open() as db:
-                    kb = self._get_kb_by_slug(db, slug)
-                    if kb is None:
-                        kb = Knowledgebase(
-                            kb_id=KnowledgebaseId(new_knowledgebase_id()),
-                            name=KnowledgebaseName(slug),
-                            slug=KnowledgebaseSlug(slug),
-                            schema_name=KnowledgebaseSchemaName(schema_name),
-                            is_published=KnowledgebaseIsPublished(False),
-                        )
-                        Knowledgebase.manager(db).put(kb)
-                        created["knowledgebases"] += 1
+            with self._lock, self._open() as db:
+                kb = self._get_kb_by_slug(db, slug)
+                if kb is None:
+                    kb = Knowledgebase(
+                        kb_id=KnowledgebaseId(new_knowledgebase_id()),
+                        name=KnowledgebaseName(slug),
+                        slug=KnowledgebaseSlug(slug),
+                        schema_name=KnowledgebaseSchemaName(schema_name),
+                        is_published=KnowledgebaseIsPublished(False),
+                    )
+                    Knowledgebase.manager(db).put(kb)
+                    created["knowledgebases"] += 1
 
-                    # A global team named after the slug (idempotent by name).
-                    team = Team.manager(db).filter(name=TeamName(slug)).first()
-                    if team is None:
-                        team = Team(team_id=TeamId(new_team_id()), name=TeamName(slug))
-                        Team.manager(db).put(team)
-                        created["teams"] += 1
+                team = Team.manager(db).filter(name=TeamName(slug)).first()
+                if team is None:
+                    team = Team(team_id=TeamId(new_team_id()), name=TeamName(slug))
+                    Team.manager(db).put(team)
+                    created["teams"] += 1
 
-                    if self._assignment(db, kb, team) is None:
-                        assignment = TeamKnowledgebaseAssignment(
-                            team=team,
-                            knowledgebase=kb,
-                            assignment_id=AssignmentId(new_assignment_id()),
-                        )
-                        TeamKnowledgebaseAssignment.manager(db).put(assignment)
-                        created["assignments"] += 1
+                if self._assignment(db, kb, team) is None:
+                    assignment = TeamKnowledgebaseAssignment(
+                        team=team,
+                        knowledgebase=kb,
+                        assignment_id=AssignmentId(new_assignment_id()),
+                    )
+                    TeamKnowledgebaseAssignment.manager(db).put(assignment)
+                    created["assignments"] += 1
+                record = self._record(kb)
 
-                # Ensure the backing graph DB + schema exist (idempotent). The DB
-                # name matches the legacy team's, so existing data is preserved.
-                self._provision_graph_db(slug, schema_name)
+            # No registry transaction or lock is held while HP drains projection.
+            self._provision_graph_db(record)
 
         return created
 

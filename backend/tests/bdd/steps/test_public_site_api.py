@@ -67,11 +67,18 @@ def public_site_contract(
     elif contract == "read-published-graph":
         _give_backing_database(backend_state)
         _publish(api_client, music_id)
+        backend_state.graph.graph["concepts"].append({
+            "concept_uuid": "concept-2", "label": "Jazz band", "type_name": "band",
+        })
+        backend_state.graph.graph["arrows"] = [{
+            "arrow_uuid": "published-arrow",
+            "source_concept_uuid": "concept-1", "target_concept_uuid": "concept-2",
+        }]
 
         response = api_client.get("/public/knowledgebases/music/graph")
 
         assert response.status_code == 200
-        assert [c["concept_uuid"] for c in response.json()["concepts"]] == ["concept-1"]
+        assert response.json() == backend_state.graph.graph
 
     elif contract == "read-published-wiki":
         _give_backing_database(backend_state)
@@ -95,12 +102,11 @@ def public_site_contract(
 
     elif contract == "absent-and-unpublished-look-alike":
         unpublished = api_client.get("/public/knowledgebases/music/graph")
-        never_existed = api_client.get("/public/knowledgebases/no-such-kb/graph")
+        del knowledgebases.knowledgebases[music_id]
+        never_existed = api_client.get("/public/knowledgebases/music/graph")
 
         assert unpublished.status_code == never_existed.status_code == 404
-        assert unpublished.json()["detail"] != ""
-        # Same shape either way: the route may not reveal which KBs exist.
-        assert set(unpublished.json()) == set(never_existed.json())
+        assert unpublished.json() == never_existed.json()
 
     elif contract == "withdrawal-takes-effect":
         _give_backing_database(backend_state)
@@ -119,6 +125,12 @@ def public_site_contract(
         backend_state.graph.graph["concepts"] = [
             {"concept_uuid": "c-jazz", "label": "Bebop", "type_name": "genre", "domain": "jazz"},
             {"concept_uuid": "c-rock", "label": "Punk", "type_name": "genre", "domain": "rock"},
+            {"concept_uuid": "c-jazz-two", "label": "Swing", "type_name": "genre", "domain": "jazz"},
+        ]
+        backend_state.graph.graph["arrows"] = [
+            {"arrow_uuid": "a-jazz", "source_concept_uuid": "c-jazz", "target_concept_uuid": "c-jazz-two"},
+            {"arrow_uuid": "a-cross", "source_concept_uuid": "c-jazz", "target_concept_uuid": "c-rock"},
+            {"arrow_uuid": "a-rock", "source_concept_uuid": "c-rock", "target_concept_uuid": "c-rock"},
         ]
 
         offered = api_client.get("/public/knowledgebases/music/domains")
@@ -130,7 +142,14 @@ def public_site_contract(
         assert offered.json() == {
             "name": "Music", "field_name": "domain", "values": ["jazz", "rock"],
         }
-        assert [c["concept_uuid"] for c in picked.json()["concepts"]] == ["c-jazz"]
+        assert picked.status_code == 200
+        assert picked.json() == {
+            "concepts": [
+                {"concept_uuid": "c-jazz", "label": "Bebop", "type_name": "genre", "domain": "jazz"},
+                {"concept_uuid": "c-jazz-two", "label": "Swing", "type_name": "genre", "domain": "jazz"},
+            ],
+            "arrows": [{"arrow_uuid": "a-jazz", "source_concept_uuid": "c-jazz", "target_concept_uuid": "c-jazz-two"}],
+        }
 
     elif contract == "unpicked-domain-is-absent":
         _give_backing_database(backend_state)
@@ -139,6 +158,9 @@ def public_site_contract(
         backend_state.graph.graph["concepts"] = [
             {"concept_uuid": "c-jazz", "label": "Bebop", "type_name": "genre", "domain": "jazz"},
             {"concept_uuid": "c-rock", "label": "Punk", "type_name": "genre", "domain": "rock"},
+        ]
+        backend_state.graph.graph["arrows"] = [
+            {"arrow_uuid": "a-cross", "source_concept_uuid": "c-jazz", "target_concept_uuid": "c-rock"},
         ]
         backend_state.graph.wikis["c-rock"] = "# Punk"
 
@@ -152,7 +174,11 @@ def public_site_contract(
             params={"domain": ["jazz"]},
         )
 
-        assert "c-rock" not in graph.text
+        assert graph.status_code == 200
+        assert graph.json() == {
+            "concepts": [{"concept_uuid": "c-jazz", "label": "Bebop", "type_name": "genre", "domain": "jazz"}],
+            "arrows": [],
+        }
         assert wiki.status_code == 404
 
     elif contract == "private-routes-stay-closed":

@@ -1,0 +1,130 @@
+{
+  "trace": "fixed-matched-Research-to-Sandbox-2-trace.json.gz",
+  "longestRendererRunTaskMs": 3030.255,
+  "method": "V8 self-sample counts within the longest renderer RunTask, using Profile startTime plus cumulative ProfileChunk timeDeltas. Native/program/idle samples remain explicit; these counts are not CPU-time percentages.",
+  "selfSamples": 72658,
+  "sources": [
+    {
+      "source": "(program)",
+      "samples": 54598
+    },
+    {
+      "source": "my-react-flow-app/node_modules/@xyflow/react/dist/esm/index.js",
+      "samples": 5280
+    },
+    {
+      "source": "my-react-flow-app/node_modules/@xyflow/system/dist/esm/index.js",
+      "samples": 3830
+    },
+    {
+      "source": "(garbage collector)",
+      "samples": 2618
+    },
+    {
+      "source": "my-react-flow-app/node_modules/zustand/esm/shallow.mjs",
+      "samples": 2179
+    },
+    {
+      "source": "my-react-flow-app/node_modules/react-dom/cjs/react-dom-client.production.js",
+      "samples": 1959
+    },
+    {
+      "source": "my-react-flow-app/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.production.js",
+      "samples": 1646
+    },
+    {
+      "source": "my-react-flow-app/node_modules/zustand/esm/vanilla.mjs",
+      "samples": 298
+    },
+    {
+      "source": "my-react-flow-app/node_modules/@radix-ui/react-presence/dist/index.mjs",
+      "samples": 83
+    },
+    {
+      "source": "setAttribute",
+      "samples": 68
+    },
+    {
+      "source": "DOMMatrixReadOnly",
+      "samples": 15
+    },
+    {
+      "source": "getBoundingClientRect",
+      "samples": 15
+    }
+  ],
+  "locations": [
+    {
+      "location": "(program):native (program)",
+      "samples": 54598
+    },
+    {
+      "location": "my-react-flow-app/node_modules/@xyflow/system/dist/esm/index.js:1750 updateNodeInternals",
+      "samples": 2946
+    },
+    {
+      "location": "(garbage collector):native (garbage collector)",
+      "samples": 2618
+    },
+    {
+      "location": "my-react-flow-app/node_modules/zustand/esm/shallow.mjs:1 shallow$1",
+      "samples": 2179
+    },
+    {
+      "location": "my-react-flow-app/node_modules/@xyflow/react/dist/esm/index.js:1697 s",
+      "samples": 2009
+    },
+    {
+      "location": "my-react-flow-app/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.production.js:37 memoizedSelector",
+      "samples": 1318
+    },
+    {
+      "location": "my-react-flow-app/node_modules/@xyflow/react/dist/esm/index.js:1702 state",
+      "samples": 1262
+    },
+    {
+      "location": "my-react-flow-app/node_modules/@xyflow/react/dist/esm/index.js:2796 store",
+      "samples": 1006
+    },
+    {
+      "location": "my-react-flow-app/node_modules/react-dom/cjs/react-dom-client.production.js:2913 propagateParentContextChanges",
+      "samples": 959
+    },
+    {
+      "location": "my-react-flow-app/node_modules/@xyflow/react/dist/esm/index.js:2778 s",
+      "samples": 406
+    },
+    {
+      "location": "my-react-flow-app/node_modules/@xyflow/react/dist/esm/index.js:2081 s",
+      "samples": 382
+    },
+    {
+      "location": "my-react-flow-app/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.production.js:63 (anonymous)",
+      "samples": 320
+    },
+    {
+      "location": "my-react-flow-app/node_modules/zustand/esm/vanilla.mjs:4 r",
+      "samples": 245
+    },
+    {
+      "location": "my-react-flow-app/node_modules/@xyflow/system/dist/esm/index.js:1413 getHandlePosition",
+      "samples": 219
+    },
+    {
+      "location": "my-react-flow-app/node_modules/@xyflow/system/dist/esm/index.js:1432 getHandle$1",
+      "samples": 176
+    },
+    {
+      "location": "my-react-flow-app/node_modules/react-dom/cjs/react-dom-client.production.js:2414 createWorkInProgress",
+      "samples": 153
+    },
+    {
+      "location": "my-react-flow-app/node_modules/@xyflow/system/dist/esm/index.js:1358 getEdgePosition",
+      "samples": 129
+    },
+    {
+      "location": "my-react-flow-app/node_modules/@xyflow/system/dist/esm/index.js:1437 d",
+      "samples": 99
+    }
+  ]
+}

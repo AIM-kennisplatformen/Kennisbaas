@@ -1,0 +1,489 @@
+[
+  {
+    "probe": {
+      "events": [
+        {
+          "t": 93.1,
+          "slug": "/kb/demand-research",
+          "nodes": 0,
+          "edges": 0,
+          "doc": null,
+          "provider": null
+        },
+        {
+          "t": 351.5,
+          "slug": "/kb/demand-research",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 1,
+          "provider": null,
+          "client": 1235261532,
+          "entities": 0,
+          "startup": "checking",
+          "generation": null
+        },
+        {
+          "t": 601.4,
+          "slug": "/kb/demand-research",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 901208773,
+          "entities": 0,
+          "startup": "connecting",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD"
+        },
+        {
+          "t": 851.5,
+          "slug": "/kb/demand-research",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 901208773,
+          "entities": 475,
+          "startup": "connecting",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD"
+        },
+        {
+          "t": 868.1,
+          "slug": "/kb/demand-research",
+          "nodes": 475,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 901208773,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+          "layout": null,
+          "layoutStart": null
+        },
+        {
+          "t": 1284.8,
+          "slug": "/kb/demand-research",
+          "nodes": 475,
+          "edges": 873,
+          "doc": 2,
+          "provider": 3,
+          "client": 901208773,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+          "layout": null,
+          "layoutStart": null
+        }
+      ],
+      "longTasks": [
+        {
+          "t": 37.19999999925494,
+          "duration": 52
+        },
+        {
+          "t": 872,
+          "duration": 125
+        },
+        {
+          "t": 997.7999999970198,
+          "duration": 290
+        },
+        {
+          "t": 1291.699999999255,
+          "duration": 2361
+        }
+      ],
+      "frames": [
+        {
+          "t": 1284.8,
+          "gap": 416.69999999999993
+        },
+        {
+          "t": 3643.1,
+          "gap": 2358.3
+        }
+      ]
+    },
+    "trace": "production-demand-direct-trace.json.gz",
+    "network": [
+      {
+        "ts": 1791470525859,
+        "method": "POST",
+        "url": "http://localhost:8000/auth/kb-login",
+        "status": 200,
+        "durationMs": 209
+      },
+      {
+        "ts": 1791470525859,
+        "method": "GET",
+        "url": "http://localhost:8000/auth/me",
+        "status": 200,
+        "durationMs": 158
+      },
+      {
+        "ts": 1791470526071,
+        "method": "GET",
+        "url": "http://localhost:8000/schema/knowledgebases/demand-research/concept-types",
+        "status": 200,
+        "durationMs": 437
+      },
+      {
+        "ts": 1791470526071,
+        "method": "OPTIONS",
+        "url": "http://localhost:1235/startup-status/kb-demand-research",
+        "status": 204,
+        "durationMs": 3
+      },
+      {
+        "ts": 1791470526072,
+        "method": "GET",
+        "url": "http://localhost:1235/startup-status/kb-demand-research",
+        "status": 200,
+        "durationMs": 260
+      },
+      {
+        "ts": 1791470526073,
+        "method": "GET",
+        "url": "http://localhost:8000/schema/knowledgebases/demand-research/concept-types",
+        "status": 200,
+        "durationMs": 3335
+      },
+      {
+        "ts": 1791470526605,
+        "method": "POST",
+        "url": "http://localhost:1235/confirm-persistence/kb-demand-research",
+        "status": 200,
+        "durationMs": 2811
+      },
+      {
+        "ts": 1791470526605,
+        "method": "OPTIONS",
+        "url": "http://localhost:1235/confirm-persistence/kb-demand-research",
+        "status": 204,
+        "durationMs": 1
+      }
+    ]
+  },
+  {
+    "probe": {
+      "events": [
+        {
+          "t": 9.7,
+          "slug": "/kb/demand-research",
+          "nodes": 0,
+          "edges": 0,
+          "doc": null,
+          "provider": null
+        },
+        {
+          "t": 243,
+          "slug": "/kb/demand-research",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 1,
+          "provider": null,
+          "client": 4217373030,
+          "entities": 0,
+          "startup": "checking",
+          "generation": null
+        },
+        {
+          "t": 509.7,
+          "slug": "/kb/demand-research",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 1940141441,
+          "entities": 0,
+          "startup": "connecting",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD"
+        },
+        {
+          "t": 743,
+          "slug": "/kb/demand-research",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 1940141441,
+          "entities": 475,
+          "startup": "connecting",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD"
+        },
+        {
+          "t": 759.7,
+          "slug": "/kb/demand-research",
+          "nodes": 475,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 1940141441,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+          "layout": null,
+          "layoutStart": null
+        },
+        {
+          "t": 1143.1,
+          "slug": "/kb/demand-research",
+          "nodes": 475,
+          "edges": 873,
+          "doc": 2,
+          "provider": 3,
+          "client": 1940141441,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+          "layout": null,
+          "layoutStart": null
+        }
+      ],
+      "longTasks": [
+        {
+          "t": 758.6999999992549,
+          "duration": 101
+        },
+        {
+          "t": 860.2999999970198,
+          "duration": 285
+        },
+        {
+          "t": 1148.0999999977648,
+          "duration": 1817
+        }
+      ],
+      "frames": [
+        {
+          "t": 1143.1,
+          "gap": 383.39999999999986
+        },
+        {
+          "t": 2959.7,
+          "gap": 1816.6
+        }
+      ]
+    },
+    "trace": "prod-direct-entry-runs-159e4b1ee1cbe703-trace.json.gz",
+    "network": [
+      {
+        "ts": 1791470542737,
+        "method": "POST",
+        "url": "http://localhost:8000/auth/kb-login",
+        "status": 200,
+        "durationMs": 198
+      },
+      {
+        "ts": 1791470542737,
+        "method": "GET",
+        "url": "http://localhost:8000/auth/me",
+        "status": 200,
+        "durationMs": 148
+      },
+      {
+        "ts": 1791470542936,
+        "method": "GET",
+        "url": "http://localhost:8000/schema/knowledgebases/demand-research/concept-types",
+        "status": 200,
+        "durationMs": 447
+      },
+      {
+        "ts": 1791470542937,
+        "method": "OPTIONS",
+        "url": "http://localhost:1235/startup-status/kb-demand-research",
+        "status": 204,
+        "durationMs": 2
+      },
+      {
+        "ts": 1791470542937,
+        "method": "GET",
+        "url": "http://localhost:1235/startup-status/kb-demand-research",
+        "status": 200,
+        "durationMs": 272
+      },
+      {
+        "ts": 1791470542938,
+        "method": "GET",
+        "url": "http://localhost:8000/schema/knowledgebases/demand-research/concept-types",
+        "status": 200,
+        "durationMs": 2754
+      },
+      {
+        "ts": 1791470543467,
+        "method": "POST",
+        "url": "http://localhost:1235/confirm-persistence/kb-demand-research",
+        "status": 200,
+        "durationMs": 2233
+      },
+      {
+        "ts": 1791470543467,
+        "method": "OPTIONS",
+        "url": "http://localhost:1235/confirm-persistence/kb-demand-research",
+        "status": 204,
+        "durationMs": 0
+      }
+    ]
+  },
+  {
+    "probe": {
+      "events": [
+        {
+          "t": 7.8,
+          "slug": "/kb/demand-research",
+          "nodes": 0,
+          "edges": 0,
+          "doc": null,
+          "provider": null
+        },
+        {
+          "t": 224.4,
+          "slug": "/kb/demand-research",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 1,
+          "provider": null,
+          "client": 1184249153,
+          "entities": 0,
+          "startup": "checking",
+          "generation": null
+        },
+        {
+          "t": 474.4,
+          "slug": "/kb/demand-research",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 209664266,
+          "entities": 0,
+          "startup": "connecting",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD"
+        },
+        {
+          "t": 707.8,
+          "slug": "/kb/demand-research",
+          "nodes": 0,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 209664266,
+          "entities": 475,
+          "startup": "connecting",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD"
+        },
+        {
+          "t": 732.8,
+          "slug": "/kb/demand-research",
+          "nodes": 475,
+          "edges": 0,
+          "doc": 2,
+          "provider": 3,
+          "client": 209664266,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+          "layout": null,
+          "layoutStart": null
+        },
+        {
+          "t": 1149.4,
+          "slug": "/kb/demand-research",
+          "nodes": 475,
+          "edges": 873,
+          "doc": 2,
+          "provider": 3,
+          "client": 209664266,
+          "entities": 475,
+          "startup": "missing-doc-and-seeded",
+          "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+          "layout": null,
+          "layoutStart": null
+        }
+      ],
+      "longTasks": [
+        {
+          "t": 736.8999999985099,
+          "duration": 104
+        },
+        {
+          "t": 841.8000000007451,
+          "duration": 314
+        },
+        {
+          "t": 1158.3999999985099,
+          "duration": 2370
+        }
+      ],
+      "frames": [
+        {
+          "t": 1149.4,
+          "gap": 416.60000000000014
+        },
+        {
+          "t": 3524.4,
+          "gap": 2375
+        }
+      ]
+    },
+    "trace": "prod-direct-entry-runs-159e4b2dc48be704-trace.json.gz",
+    "network": [
+      {
+        "ts": 1791470557412,
+        "method": "POST",
+        "url": "http://localhost:8000/auth/kb-login",
+        "status": 200,
+        "durationMs": 179
+      },
+      {
+        "ts": 1791470557412,
+        "method": "GET",
+        "url": "http://localhost:8000/auth/me",
+        "status": 200,
+        "durationMs": 124
+      },
+      {
+        "ts": 1791470557593,
+        "method": "GET",
+        "url": "http://localhost:8000/schema/knowledgebases/demand-research/concept-types",
+        "status": 200,
+        "durationMs": 443
+      },
+      {
+        "ts": 1791470557594,
+        "method": "OPTIONS",
+        "url": "http://localhost:1235/startup-status/kb-demand-research",
+        "status": 204,
+        "durationMs": 2
+      },
+      {
+        "ts": 1791470557594,
+        "method": "GET",
+        "url": "http://localhost:1235/startup-status/kb-demand-research",
+        "status": 200,
+        "durationMs": 261
+      },
+      {
+        "ts": 1791470557595,
+        "method": "GET",
+        "url": "http://localhost:8000/schema/knowledgebases/demand-research/concept-types",
+        "status": 200,
+        "durationMs": 3337
+      },
+      {
+        "ts": 1791470558122,
+        "method": "POST",
+        "url": "http://localhost:1235/confirm-persistence/kb-demand-research",
+        "status": 200,
+        "durationMs": 2819
+      },
+      {
+        "ts": 1791470558122,
+        "method": "OPTIONS",
+        "url": "http://localhost:1235/confirm-persistence/kb-demand-research",
+        "status": 204,
+        "durationMs": 1
+      }
+    ]
+  }
+]

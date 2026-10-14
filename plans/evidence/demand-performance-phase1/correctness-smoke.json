@@ -1,0 +1,46 @@
+{
+  "date": "2026-10-08",
+  "environment": "Disposable demand-phase0 Compose stack; local development frontend http://localhost:5173; Chromium 150",
+  "delayedSchemaTransition": {
+    "journey": "AI Engineering Guild to Data Governance in Demand Research",
+    "outgoingNodes": 210,
+    "whileSchemaHeld": {"mountedNodes": 0, "editableFields": 0, "waitModalVisible": true, "escapeDismissedModal": false},
+    "afterRelease": {"mountedNodes": 268, "mountedEdges": 435, "sameYDoc": true, "wikiEntries": 475, "allStoredPositionsUnchanged": true}
+  },
+  "entryFailure": {
+    "injection": "Browser-intercepted entry response; browser reported Failed to fetch",
+    "entryAndTokenUnchanged": true,
+    "dismissFailureRestoresOutgoingProjectionNodes": 268
+  },
+  "schemaFailure": {
+    "injection": "503 destination schema response",
+    "errorScreenObserved": true,
+    "mountedNodesWhileFailed": 0,
+    "retryRestoredDestinationNodes": 210,
+    "retryRestoredDestinationEdges": 251,
+    "limitation": "Combined injection/retry automation timed out; the error state was then observed directly and a separate visible Try again action recovered. This is not a claim that the timed-out probe passed."
+  },
+  "focusedChecks": {
+    "apiEntryCommands": "6 passed, including same/cross-KB entry races, route cancellation, and unsaved-confirmation refusal",
+    "collaborationSession": "17 passed",
+    "schemaSessionUtilities": "20 passed",
+    "providerOwnershipBrowser": "10 passed",
+    "transitionModalComponentGherkin": "2 passed"
+  },
+  "owningPlaywrightScenario": {"project": "chromium-serial", "scenario": "Switching teams within one knowledgebase applies each team subset", "result": "1 passed (33.3 s)", "stackOwnerLifecycleMs": 56178, "stackOwnerTestRunMs": 40533},
+  "productionWikiSwitch": {
+    "pendingBeforeSwitch": {"probeTextVisible": true, "status": "Connection restored. Checking pending changes..."},
+    "outgoingWikiDurableAfterSwitch": true,
+    "destinationDidNotReceiveOutgoingWikiMarker": true,
+    "wikiMarkerVisibleAfterReturning": true,
+    "cleanup": {"probeRemovedThroughEditor": true, "inactiveOutgoingRoomUnloaded": true, "originalMarkdownRestoredExactly": true}
+  },
+  "productionConfirmationFailure": {
+    "injectedStatus": 503,
+    "outgoingEntryAndTokenUnchanged": true,
+    "switchBlockedUntilDurabilityCanBeConfirmed": true,
+    "returnActionRestoredCurrentNodes": 475
+  },
+  "productionModalCapture": {"path": "wait-modal.png", "actualEncoding": "WebP", "limitation": "Wait modal screenshot captured while schema was held; combined release automation timed out. A later visible Try again recovered the expected 268-node destination. Screenshot is UI evidence, not a claim that the combined probe passed."},
+  "limitations": ["No full suite or whole feature was launched.", "Development smoke is correctness/UI evidence, not production performance acceptance."]
+}

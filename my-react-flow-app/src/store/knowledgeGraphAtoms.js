@@ -1,7 +1,8 @@
 import { atom } from 'jotai';
 import { atomFamily } from 'jotai-family';
 import { validateNode } from '../utils/nodeValidation';
-import { getGraphSubsetFromSchema, schemaLoadableAtom } from './schemaAtom';
+import { normalizeEntityRecord } from '../utils/graphRecordNormalizers';
+import { getGraphSubsetFromSchema, schemaLoadableAtom, schemaReadinessAtom } from './schemaAtom';
 
 // ============================================
 // PRIMITIVE ATOMS (Source of Truth)
@@ -42,32 +43,44 @@ export const allEntitiesAtom = atom((get) => {
   return ids.map(id => get(entityAtomFamily(id))).filter(Boolean);
 });
 
+// Validation is pure for an immutable entity/schema pair. Weak entries avoid
+// revalidating unrelated records without mounting another atom per concept.
+const unfinishedRecords = new WeakMap();
+function getUnfinishedRecord(entity, schema) {
+  const cached = unfinishedRecords.get(entity);
+  if (cached && cached.schema === schema) return cached.record;
+  const issues = validateNode(entity, schema);
+  const record = issues.length > 0 ? { entity, issues } : null;
+  unfinishedRecords.set(entity, { schema, record });
+  return record;
+}
+
 /**
  * Derived atom for unfinished nodes with validation issues.
  * Sorted by error count descending, then by label.
  */
 export const unfinishedNodesAtom = atom((get) => {
+  if (!get(schemaReadinessAtom).ready) return [];
   const ids = get(entityIdsAtom);
   const schemaResult = get(schemaLoadableAtom);
   const schema = schemaResult.state === 'hasData' ? schemaResult.data : null;
   const graphSubset = getGraphSubsetFromSchema(schema);
   const allowedSubsets = new Set(graphSubset.assignedValues);
+  if (graphSubset.fieldName && allowedSubsets.size === 0) return [];
   const unfinished = [];
 
   for (const id of ids) {
     const entity = get(entityAtomFamily(id));
     if (entity) {
-      if (graphSubset.fieldName && allowedSubsets.size > 0) {
+      if (graphSubset.fieldName) {
         const raw = entity[graphSubset.fieldName];
         const values = Array.isArray(raw) ? raw : raw ? [raw] : [];
         if (values.length > 0 && !values.some((value) => allowedSubsets.has(value))) {
           continue;
         }
       }
-      const issues = validateNode(entity, schema);
-      if (issues.length > 0) {
-        unfinished.push({ entity, issues });
-      }
+      const record = getUnfinishedRecord(entity, schema);
+      if (record) unfinished.push(record);
     }
   }
 
@@ -88,6 +101,16 @@ export const unfinishedCountAtom = atom((get) => get(unfinishedNodesAtom).length
 // ============================================
 // WRITE-ONLY ACTION ATOMS
 // ============================================
+
+/**
+ * Publish changed entity records together without changing the ID index.
+ * Each change contains an id and an entity record, or null for deletion.
+ */
+export const applyEntityChangesAtom = atom(null, (_get, set, changes) => {
+  for (const { id, entity } of changes) {
+    set(entityAtomFamily(String(id)), normalizeEntityRecord(id, entity));
+  }
+});
 
 /**
  * Action atom for bulk initialization from external data.

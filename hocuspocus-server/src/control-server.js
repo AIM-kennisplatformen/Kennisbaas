@@ -1,11 +1,5 @@
-import * as Y from 'yjs';
-
-
-import {
-  createDocumentSnapshotPersister,
-  getKnowledgebaseSlug,
-} from './extensions/typedb-sync.js';
-import { createStableSnapshotOperation } from './stable-snapshot.js';
+import { getKnowledgebaseSlug } from './extensions/typedb-sync.js';
+import { createAcceptanceOperation, acceptanceError } from './acceptance-operation.js';
 
 const CONTROL_HEADERS = {
   'access-control-allow-origin': '*',
@@ -18,168 +12,74 @@ function writeJson(response, statusCode, payload) {
   response.end(JSON.stringify(payload));
 }
 
-function serviceRequestIsAuthorized(request, serviceToken) {
-  return Boolean(serviceToken)
-    && request.headers.authorization === `Bearer ${serviceToken}`;
+function protectedControl(request, response, serviceToken) {
+  if (serviceToken && request.headers.authorization === `Bearer ${serviceToken}`) return true;
+  writeJson(response, 401, { error: 'Service authentication is required' });
+  return false;
 }
 
 function bearerToken(request) {
   const authorization = request.headers.authorization ?? '';
-  return authorization.startsWith('Bearer ') ? authorization.slice('Bearer '.length) : '';
+  return authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+}
+
+async function readJsonBody(request, limitBytes = 16_384) {
+  if (Number(request.headers['content-length']) > limitBytes) throw acceptanceError('INVALID_REQUEST');
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of request) {
+    bytes += chunk.length;
+    if (bytes > limitBytes) throw acceptanceError('INVALID_REQUEST');
+    chunks.push(chunk);
+  }
+  return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
 }
 
 function findConceptByLabel(document, label) {
   for (const value of document.getMap('entities').values()) {
     const concept = typeof value?.toJSON === 'function' ? value.toJSON() : value;
-    if (concept?.label === label) {
-      return true;
-    }
+    if (concept?.label === label) return true;
   }
   return false;
 }
 
 async function waitForLabel(document, label) {
-  if (!label) {
-    return true;
-  }
-
+  if (!label) return true;
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
-    if (findConceptByLabel(document, label)) {
-      return true;
-    }
+    if (findConceptByLabel(document, label)) return true;
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   return false;
 }
 
-function protectedControl(request, response, serviceToken) {
-  if (serviceRequestIsAuthorized(request, serviceToken)) {
-    return true;
-  }
-  writeJson(response, 401, { error: 'Service authentication is required' });
-  return false;
+function operationFailure(response, error) {
+  const errorCode = typeof error?.code === 'string' ? error.code : 'PERSISTENCE_FAILED';
+  writeJson(response, errorCode === 'TIMEOUT' ? 504 : 503, { status: 'error', errorCode });
 }
-
-async function evictDocument(documents, documentName, document) {
-  documents.delete(documentName);
-  let destroyError;
-  try {
-    await document.destroy?.();
-  } catch (error) {
-    destroyError = error;
-  }
-
-  let finalStore = document.__storePromise;
-  while (finalStore) {
-    await finalStore.catch(() => undefined);
-    if (document.__storePromise === finalStore) {
-      break;
-    }
-    finalStore = document.__storePromise;
-  }
-
-  if (destroyError) {
-    throw destroyError;
-  }
-}
-
-
-async function readJsonBody(request, limitBytes = 16_384) {
-  const declaredLength = Number(request.headers['content-length'] ?? request.headers.get?.('content-length'));
-  if (Number.isFinite(declaredLength) && declaredLength > limitBytes) {
-    const error = new Error('Request body is too large');
-    error.code = 'INVALID_REQUEST';
-    throw error;
-  }
-  const chunks = [];
-  let receivedBytes = 0;
-  for await (const chunk of request) {
-    receivedBytes += chunk.length;
-    if (receivedBytes > limitBytes) {
-      const error = new Error('Request body is too large');
-      error.code = 'INVALID_REQUEST';
-      throw error;
-    }
-    chunks.push(chunk);
-  }
-  if (chunks.length === 0) return {};
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-}
-
-function decodeExpectedStateVector(value, limitBytes) {
-  if (typeof value !== 'string' || value.length === 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) {
-    throw new Error('Invalid state vector');
-  }
-  const decoded = Buffer.from(value, 'base64');
-  const normalizedInput = value.replace(/=+$/, '');
-  const normalizedDecoded = decoded.toString('base64').replace(/=+$/, '');
-  if (decoded.length > limitBytes || normalizedDecoded !== normalizedInput) {
-    throw new Error('Invalid state vector');
-  }
-  Y.decodeStateVector(decoded);
-  return value;
-}
-
-function confirmationError(response, error) {
-  switch (error?.code) {
-    case 'ROOM_GENERATION_CHANGED':
-      writeJson(response, 409, { errorCode: 'ROOM_GENERATION_CHANGED' });
-      break;
-    case 'STATE_VECTOR_UNCOVERED':
-      writeJson(response, 409, { errorCode: 'STATE_VECTOR_UNCOVERED' });
-      break;
-    case 'TIMEOUT':
-      writeJson(response, 504, { errorCode: 'TIMEOUT' });
-      break;
-    default:
-      writeJson(response, 500, { errorCode: 'PERSISTENCE_FAILED' });
-  }
-}
-
 
 export function createControlRequestHandler({
-  documents,
-  isReady,
-  serviceToken,
-  backendClient,
-  verifyToken,
-  fetchTemplates: _fetchTemplates,
-  persistDocumentSnapshot,
-  flushDeadlineMs = 30_000,
-  waitForStoreQuiescence = async () => {},
-  openRoom = null,
-  evictRoom = null,
-  roomRecords = null,
-  confirmationDeadlineMs = 30_000,
-  confirmationMinIntervalMs = 1_000,
-  confirmationBodyLimitBytes = 16_384,
-  confirmationStateVectorLimitBytes = 8_192,
+  documents, isReady, serviceToken, backendClient, verifyToken,
+  acceptDocumentChanges, journalCoordinator,
+  flushDeadlineMs = 30_000, openRoom = null, evictRoom = null, roomRecords = null,
+  acquireMaintenance, releaseMaintenance, maintenanceOwnership,
 }) {
-  if (!documents || typeof documents.get !== 'function') {
-    throw new Error('documents map is required');
+  if (!documents || typeof documents.get !== 'function') throw new Error('documents map is required');
+  if (typeof isReady !== 'function') throw new Error('isReady must be a function');
+  if (!backendClient) throw new Error('backendClient is required');
+  if (typeof verifyToken !== 'function') throw new Error('verifyToken must be a function');
+  const acceptRevision = createAcceptanceOperation({ acceptDocumentChanges, deadlineMs: flushDeadlineMs });
+
+  async function unload(documentName, document, options = {}) {
+    if (typeof evictRoom === 'function' && roomRecords?.has(documentName)) {
+      return await evictRoom(documentName, options);
+    }
+    await acceptRevision({ documentName, document });
+    document.__forceRoomUnload = true;
+    documents.delete(documentName);
+    await document.destroy?.();
+    return true;
   }
-  if (typeof isReady !== 'function') {
-    throw new Error('isReady must be a function');
-  }
-  if (!backendClient) {
-    throw new Error('backendClient is required');
-  }
-  if (typeof verifyToken !== 'function') {
-    throw new Error('verifyToken must be a function');
-  }
-  const persistSnapshot = persistDocumentSnapshot
-    ?? createDocumentSnapshotPersister({ backendClient });
-  const persistFlushSnapshot = createStableSnapshotOperation({
-    persistDocumentSnapshot: persistSnapshot,
-    waitForStoreQuiescence,
-    deadlineMs: flushDeadlineMs,
-  });
-  const persistConfirmationSnapshot = createStableSnapshotOperation({
-    persistDocumentSnapshot: persistSnapshot,
-    waitForStoreQuiescence,
-    deadlineMs: confirmationDeadlineMs,
-  });
 
   return async function controlRequestHandler(request, response) {
     if (request.method === 'OPTIONS') {
@@ -187,311 +87,156 @@ export function createControlRequestHandler({
       response.end();
       return;
     }
-
-    if (request.url === '/health' && request.method === 'GET') {
-      if (!isReady()) {
-        writeJson(response, 503, {
-          status: 'starting',
-          errorCode: 'WS_LISTENER_NOT_READY',
-        });
-        return;
-      }
-      writeJson(response, 200, { status: 'ok' });
+    const url = new URL(request.url ?? '/', 'http://control.local');
+    if (url.pathname === '/health' && request.method === 'GET') {
+      writeJson(response, isReady() ? 200 : 503, isReady()
+        ? { status: 'ok' } : { status: 'starting', errorCode: 'WS_LISTENER_NOT_READY' });
       return;
     }
-
-    const startupMatch = request.url?.match(/^\/startup-status\/([^?]+)$/);
+    const startupMatch = url.pathname.match(/^\/startup-status\/([^/]+)$/);
     if (startupMatch && request.method === 'GET') {
       const documentName = decodeURIComponent(startupMatch[1]);
       if (!isReady()) {
-        writeJson(response, 503, {
-          status: 'starting',
-          documentName,
-          errorCode: 'WS_LISTENER_NOT_READY',
-        });
+        writeJson(response, 503, { status: 'starting', documentName, errorCode: 'WS_LISTENER_NOT_READY' });
         return;
       }
-
       let kbSlug;
-      try {
-        kbSlug = getKnowledgebaseSlug(documentName);
-      } catch {
-        writeJson(response, 404, { error: 'Not Found' });
-        return;
-      }
-
-      let auth;
-      try {
-        auth = await verifyToken(bearerToken(request), documentName);
-      } catch {
-        writeJson(response, 401, {
-          status: 'error',
-          documentName,
-          errorCode: 'AUTHENTICATION_FAILED',
-        });
-        return;
-      }
-
-      try {
-        if (typeof openRoom === 'function') {
-          const room = await openRoom(documentName, auth);
-          writeJson(response, 200, {
-            status: 'ok',
-            documentName,
-            loadState: room.loadState,
-            room_generation: room.generation,
-          });
-        } else {
-          const backendStatus = await backendClient.inspectStartup(kbSlug);
-          writeJson(response, 200, {
-            status: 'ok',
-            documentName,
-            loadState: backendStatus?.has_graph_data ? 'loaded' : 'missing',
-          });
-        }
-      } catch (error) {
-        const errorCode = error?.code === 'GRAPH_LOAD_FAILED'
-          ? 'GRAPH_LOAD_FAILED'
-          : 'STARTUP_STATUS_UNAVAILABLE';
-        writeJson(response, 503, {
-          status: 'error',
-          documentName,
-          errorCode,
-        });
-      }
-      return;
-    }
-
-    const flushUrl = new URL(request.url ?? '/', 'http://control.local');
-    const flushMatch = flushUrl.pathname.match(/^\/flush\/([^/]+)$/);
-    if (flushMatch && request.method === 'POST') {
-      if (!protectedControl(request, response, serviceToken)) return;
-
-      const documentName = decodeURIComponent(flushMatch[1]);
-      try {
-        getKnowledgebaseSlug(documentName);
-      } catch {
-        writeJson(response, 404, { error: 'Not Found' });
-        return;
-      }
-
-      const document = documents.get(documentName);
-      if (!document) {
-        writeJson(response, 404, { error: 'Document not found', documentName });
-        return;
-      }
-
-      let payload;
-      try {
-        payload = await readJsonBody(request);
-      } catch {
-        writeJson(response, 400, { error: 'Invalid JSON body' });
-        return;
-      }
-      const expectedStateVector = typeof payload.expected_state_vector === 'string'
-        ? payload.expected_state_vector
-        : null;
-      const waitForLabelValue = flushUrl.searchParams.get('waitFor');
-      if (!await waitForLabel(document, waitForLabelValue)) {
-        writeJson(response, 404, { error: 'Expected label not found', documentName });
-        return;
-      }
-
-      try {
-        const persisted = await persistFlushSnapshot({
-          documentName,
-          document,
-          expectedStateVector,
-          uncoveredCode: 'DOCUMENT_NOT_SYNCED',
-        });
-        writeJson(response, 200, {
-          status: 'ok',
-          entities: persisted.entities,
-          arrows: persisted.arrows,
-          wikis: persisted.wikis,
-          state_vector: persisted.state_vector,
-        });
-      } catch (error) {
-        if (error?.code === 'DOCUMENT_NOT_SYNCED' || error?.code === 'TIMEOUT') {
-          writeJson(response, 409, {
-            errorCode: 'DOCUMENT_NOT_SYNCED',
-            error: `Document ${documentName} did not reach a stable durable snapshot`,
-          });
-        } else {
-          writeJson(response, 500, { error: error?.message ?? String(error) });
-        }
-      }
-      return;
-    }
-
-    const confirmationMatch = flushUrl.pathname.match(/^\/confirm-persistence\/([^/]+)$/);
-    if (confirmationMatch && request.method === 'POST') {
-      const documentName = decodeURIComponent(confirmationMatch[1]);
-      let kbSlug;
-      try {
-        kbSlug = getKnowledgebaseSlug(documentName);
-      } catch {
-        writeJson(response, 404, { errorCode: 'MISSING_DOCUMENT' });
-        return;
-      }
-
+      try { kbSlug = getKnowledgebaseSlug(documentName); }
+      catch { writeJson(response, 404, { error: 'Not Found' }); return; }
       let auth;
       try {
         auth = await verifyToken(bearerToken(request), documentName);
         if (auth?.kb_slug !== kbSlug) throw new Error('Knowledgebase mismatch');
       } catch {
-        writeJson(response, 401, { errorCode: 'AUTHENTICATION_FAILED' });
+        writeJson(response, 401, { status: 'error', documentName, errorCode: 'AUTHENTICATION_FAILED' });
         return;
       }
+      try {
+        if (typeof openRoom === 'function') {
+          const room = await openRoom(documentName, auth);
+          writeJson(response, 200, { status: 'ok', documentName, loadState: room.loadState, room_generation: room.generation });
+        } else {
+          const status = await backendClient.inspectStartup(kbSlug);
+          writeJson(response, 200, { status: 'ok', documentName, loadState: status?.has_graph_data ? 'loaded' : 'missing' });
+        }
+      } catch (error) {
+        writeJson(response, 503, { status: 'error', documentName,
+          errorCode: error?.code === 'GRAPH_LOAD_FAILED' ? 'GRAPH_LOAD_FAILED' : 'STARTUP_STATUS_UNAVAILABLE' });
+      }
+      return;
+    }
 
+    if (url.pathname === '/maintenance' && request.method === 'GET') {
+      if (!protectedControl(request, response, serviceToken)) return;
+      try {
+        const leases = await journalCoordinator.leases();
+        for (const [kbId, ownership] of maintenanceOwnership ?? []) {
+          const slug = getKnowledgebaseSlug(ownership.documentName);
+          if (!leases.some((lease) => lease.ownership_id === ownership.ownership_id && lease.kb_id === kbId && lease.slug === slug)) {
+            leases.push({ ownership_id: ownership.ownership_id, kb_id: kbId, slug });
+          }
+        }
+        writeJson(response, 200, { leases });
+      } catch (error) { operationFailure(response, error); }
+      return;
+    }
+
+    const maintenanceMatch = url.pathname.match(/^\/maintenance\/([^/]+)\/(acquire|release)$/);
+    if (maintenanceMatch && request.method === 'POST') {
+      if (!protectedControl(request, response, serviceToken)) return;
+      const documentName = decodeURIComponent(maintenanceMatch[1]);
       let payload;
       try {
-        payload = await readJsonBody(request, confirmationBodyLimitBytes);
-        if (!/^[A-Za-z0-9_-]{32}$/.test(payload.expected_room_generation ?? '')) {
-          throw new Error('Invalid room generation');
+        getKnowledgebaseSlug(documentName);
+        payload = await readJsonBody(request);
+        if (typeof payload.kb_id !== 'string' || !payload.kb_id
+          || typeof payload.ownership_id !== 'string' || !payload.ownership_id || payload.ownership_id.length > 128) {
+          throw acceptanceError('INVALID_REQUEST');
         }
-        decodeExpectedStateVector(
-          payload.expected_state_vector,
-          confirmationStateVectorLimitBytes,
-        );
-      } catch {
-        writeJson(response, 400, { errorCode: 'INVALID_REQUEST' });
-        return;
-      }
-
-      const record = roomRecords?.get(documentName);
-      const loadedDocument = documents.get(documentName);
-      if (!record || !loadedDocument) {
-        writeJson(response, 404, { errorCode: 'MISSING_DOCUMENT' });
-        return;
-      }
-      if (
-        record.generation !== payload.expected_room_generation
-        || record.document !== loadedDocument
-        || record.state === 'evicting'
-      ) {
-        writeJson(response, 409, { errorCode: 'ROOM_GENERATION_CHANGED' });
-        return;
-      }
-
-      const startedAt = Date.now();
-      if (
-        record.confirmationInFlight
-        || (record.lastConfirmationStartedAt !== null
-          && startedAt - record.lastConfirmationStartedAt < confirmationMinIntervalMs)
-      ) {
-        writeJson(response, 200, { status: 'error', errorCode: 'RATE_LIMITED' });
-        return;
-      }
-
-      record.confirmationInFlight = true;
-      record.lastConfirmationStartedAt = startedAt;
-      record.protectedOperations = (record.protectedOperations ?? 0) + 1;
-      const assertCurrent = () => {
-        if (
-          record.generation !== payload.expected_room_generation
-          || record.document !== loadedDocument
-          || documents.get(documentName) !== loadedDocument
-          || record.state === 'evicting'
-        ) {
-          const error = new Error('Room generation changed');
-          error.code = 'ROOM_GENERATION_CHANGED';
-          throw error;
-        }
-      };
-
+      } catch { writeJson(response, 400, { errorCode: 'INVALID_REQUEST' }); return; }
       try {
-        const persisted = await persistConfirmationSnapshot({
-          documentName,
-          document: loadedDocument,
-          expectedStateVector: payload.expected_state_vector,
-          assertCurrent,
-        });
-        writeJson(response, 200, {
-          status: 'ok',
-          confirmed_state_vector: persisted.state_vector,
-          persisted_at: persisted.persisted_at,
-        });
-      } catch (error) {
-        confirmationError(response, error);
-      } finally {
-        record.confirmationInFlight = false;
-        record.protectedOperations = Math.max(0, record.protectedOperations - 1);
-      }
+        if (maintenanceMatch[2] === 'acquire') {
+          writeJson(response, 200, await acquireMaintenance(documentName, payload.kb_id, payload.ownership_id));
+        } else {
+          await releaseMaintenance(documentName, payload.kb_id, payload.ownership_id);
+          writeJson(response, 200, { status: 'ok' });
+        }
+      } catch (error) { operationFailure(response, error); }
       return;
     }
 
-    const unloadMatch = request.url?.match(/^\/unload\/([^?]+)$/);
-    if (unloadMatch && request.method === 'POST') {
-      if (!protectedControl(request, response, serviceToken)) {
+    const flushMatch = url.pathname.match(/^\/flush\/([^/]+)$/);
+    if (flushMatch && request.method === 'POST') {
+      if (!protectedControl(request, response, serviceToken)) return;
+      const documentName = decodeURIComponent(flushMatch[1]);
+      try { getKnowledgebaseSlug(documentName); }
+      catch { writeJson(response, 404, { error: 'Not Found' }); return; }
+      const document = documents.get(documentName);
+      let payload;
+      try {
+        payload = await readJsonBody(request);
+        if ('expected_state_vector' in payload) throw acceptanceError('INVALID_REQUEST');
+        if (payload.checkpoint && (typeof payload.checkpoint.kb_id !== 'string'
+          || typeof payload.checkpoint.data_epoch !== 'string'
+          || !Number.isSafeInteger(payload.checkpoint.accepted_sequence)
+          || payload.checkpoint.accepted_sequence < 0)) throw acceptanceError('INVALID_REQUEST');
+      } catch { writeJson(response, 400, { errorCode: 'INVALID_REQUEST' }); return; }
+      if (!document && !payload.checkpoint) {
+        writeJson(response, 404, { error: 'Document not found', documentName });
         return;
       }
+      if (document && !await waitForLabel(document, url.searchParams.get('waitFor'))) {
+        writeJson(response, 404, { error: 'Expected label not found', documentName });
+        return;
+      }
+      try {
+        let receipt;
+        if (payload.checkpoint) {
+          const base = document?.__journalCheckpoint ?? (await journalCoordinator.recover(getKnowledgebaseSlug(documentName))).checkpoint;
+          if (base.kb_id !== payload.checkpoint.kb_id || base.data_epoch !== payload.checkpoint.data_epoch) {
+            throw acceptanceError('CHECKPOINT_MISMATCH');
+          }
+          receipt = payload.checkpoint;
+        } else receipt = await acceptRevision({ documentName, document });
+        if (payload.wait_for_applied === true || payload.checkpoint) {
+          await journalCoordinator.waitForApplied(receipt.kb_id, receipt.data_epoch, receipt.accepted_sequence, { timeoutMs: flushDeadlineMs });
+          const status = await journalCoordinator.status(receipt.kb_id, receipt.data_epoch);
+          receipt = { ...receipt, applied_sequence: status.applied_sequence };
+        }
+        writeJson(response, 200, { ...receipt, status: 'ok',
+          entities: document?.getMap('entities').size ?? 0,
+          arrows: document?.getMap('edges').size ?? 0,
+          wikis: document?.getMap('wikis').size ?? 0 });
+      } catch (error) { operationFailure(response, error); }
+      return;
+    }
 
+    const unloadMatch = url.pathname.match(/^\/unload\/([^/]+)$/);
+    if (unloadMatch && request.method === 'POST') {
+      if (!protectedControl(request, response, serviceToken)) return;
       const documentName = decodeURIComponent(unloadMatch[1]);
       const document = documents.get(documentName);
-      if (!document) {
-        await waitForStoreQuiescence(documentName);
-        writeJson(response, 200, { status: 'ok', unloaded: false, documentName });
-        return;
-      }
-
       try {
-        await waitForStoreQuiescence(documentName);
-        if (typeof evictRoom === 'function' && roomRecords?.has(documentName)) {
-          const unloaded = await evictRoom(documentName);
-          if (!unloaded) throw new Error('Room is active');
-        } else {
-          await evictDocument(documents, documentName, document);
-        }
-        await waitForStoreQuiescence(documentName);
-        writeJson(response, 200, { status: 'ok', unloaded: true, documentName });
-      } catch (error) {
-        writeJson(response, 500, { error: error?.message ?? String(error) });
-      }
+        const unloaded = document ? await unload(documentName, document) : false;
+        if (document && !unloaded) throw acceptanceError('ROOM_ACTIVE_OR_UNCONFIRMED');
+        writeJson(response, 200, { status: 'ok', unloaded, documentName });
+      } catch (error) { operationFailure(response, error); }
       return;
     }
 
-    if (request.url === '/test-unload-all' && request.method === 'POST') {
-      if (!protectedControl(request, response, serviceToken)) {
-        return;
-      }
-
-      const loadedDocuments = [...documents.entries()];
-      const failures = [];
-      for (const [documentName, document] of loadedDocuments) {
-        try {
-          if (typeof evictRoom === 'function' && roomRecords?.has(documentName)) {
-            const unloaded = await evictRoom(documentName, {
-              force: true,
-              reason: 'test-reset',
-              skipPersistence: true,
-            });
-            if (!unloaded) throw new Error(`Room ${documentName} is active`);
-          } else {
-            await evictDocument(documents, documentName, document);
+    if (url.pathname === '/test-unload-all' && request.method === 'POST') {
+      if (!protectedControl(request, response, serviceToken)) return;
+      const loaded = [...documents.entries()];
+      try {
+        for (const [documentName, document] of loaded) {
+          if (!await unload(documentName, document, { force: true, reason: 'test-reset' })) {
+            throw acceptanceError('UNLOAD_FAILED');
           }
-        } catch (error) {
-          failures.push(error);
         }
-      }
-
-      try {
-        await waitForStoreQuiescence();
-      } catch (error) {
-        failures.push(error);
-      }
-
-      if (failures.length > 0) {
-        writeJson(response, 500, {
-          error: `Failed to unload ${failures.length} document${failures.length === 1 ? '' : 's'}`,
-          unloaded: loadedDocuments.length,
-        });
-      } else {
-        writeJson(response, 200, { status: 'ok', unloaded: loadedDocuments.length });
-      }
+        writeJson(response, 200, { status: 'ok', unloaded: loaded.length });
+      } catch (error) { operationFailure(response, error); }
       return;
     }
-
     writeJson(response, 404, { error: 'Not Found' });
   };
 }

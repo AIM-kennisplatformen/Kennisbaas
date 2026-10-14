@@ -1,0 +1,113 @@
+{
+  "switches": [
+    {
+      "docReplaced": true,
+      "providerReplaced": true,
+      "authenticated": true,
+      "nodes": 475,
+      "edges": 873,
+      "path": "/kb/demand-sandbox"
+    },
+    {
+      "docReplaced": true,
+      "providerReplaced": true,
+      "authenticated": true,
+      "nodes": 210,
+      "edges": 251,
+      "path": "/kb/demand-research"
+    },
+    {
+      "docReplaced": true,
+      "providerReplaced": true,
+      "authenticated": true,
+      "nodes": 475,
+      "edges": 873,
+      "path": "/kb/demand-sandbox"
+    },
+    {
+      "docReplaced": true,
+      "providerReplaced": true,
+      "authenticated": true,
+      "nodes": 210,
+      "edges": 251,
+      "path": "/kb/demand-research"
+    },
+    {
+      "docReplaced": true,
+      "providerReplaced": true,
+      "authenticated": true,
+      "nodes": 475,
+      "edges": 873,
+      "path": "/kb/demand-sandbox"
+    },
+    {
+      "docReplaced": true,
+      "providerReplaced": true,
+      "authenticated": true,
+      "nodes": 210,
+      "edges": 251,
+      "path": "/kb/demand-research"
+    },
+    {
+      "docReplaced": true,
+      "providerReplaced": true,
+      "authenticated": true,
+      "nodes": 475,
+      "edges": 873,
+      "path": "/kb/demand-sandbox"
+    },
+    {
+      "docReplaced": true,
+      "providerReplaced": true,
+      "authenticated": true,
+      "nodes": 210,
+      "edges": 251,
+      "path": "/kb/demand-research"
+    },
+    {
+      "docReplaced": true,
+      "providerReplaced": true,
+      "authenticated": true,
+      "nodes": 475,
+      "edges": 873,
+      "path": "/kb/demand-sandbox"
+    },
+    {
+      "docReplaced": true,
+      "providerReplaced": true,
+      "authenticated": true,
+      "nodes": 210,
+      "edges": 251,
+      "path": "/kb/demand-research"
+    },
+    {
+      "docReplaced": true,
+      "providerReplaced": true,
+      "authenticated": true,
+      "nodes": 475,
+      "edges": 873,
+      "path": "/kb/demand-sandbox"
+    },
+    {
+      "docReplaced": true,
+      "providerReplaced": true,
+      "authenticated": true,
+      "nodes": 210,
+      "edges": 251,
+      "path": "/kb/demand-research"
+    }
+  ],
+  "retained": {
+    "seen": 13,
+    "documents": 1,
+    "providers": 1,
+    "awareness": 1,
+    "destroyCallbacks": 1
+  },
+  "heap": {
+    "usedSize": 29804900,
+    "totalSize": 31145984,
+    "embedderHeapUsedSize": 24662160,
+    "backingStorageSize": 2540227
+  }
+}

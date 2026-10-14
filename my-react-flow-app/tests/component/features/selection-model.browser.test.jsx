@@ -1,5 +1,5 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 
@@ -7,11 +7,11 @@ import { GraphWorkspace } from '../renderers/render-graph-workspace';
 
 const feature = await loadFeature('./selection-model.feature');
 
-async function setup(initialSelectedIds = []) {
+async function setup(initialSelectedIds = [], onNavigate) {
   let ydoc;
   const capture = (document) => { ydoc = document; };
   const screen = await render(
-    <GraphWorkspace initialSelectedIds={initialSelectedIds} onDocumentReady={capture} />,
+    <GraphWorkspace initialSelectedIds={initialSelectedIds} onDocumentReady={capture} onNavigate={onNavigate} />,
   );
   await expect.element(screen.getByTestId('rf__node-entity-a')).toBeVisible();
   return { screen, ydoc };
@@ -30,7 +30,6 @@ async function shiftClick(locator) {
 }
 
 async function doubleClickNode(screen, id) {
-  await screen.getByTestId(`rf__node-${id}`).click();
   await screen.getByTestId(`rf__node-${id}`).dblClick();
 }
 
@@ -51,10 +50,18 @@ describeFeature(feature, ({ Scenario }) => {
 
   Scenario('Double-clicking a node renames it in place without opening its wiki', ({ Then }) => {
     Then('double-clicking UUID "entity-a" opens its inline rename input without changing the focused UUID', async () => {
-      const { screen } = await setup();
+      const onNavigate = vi.fn();
+      const { screen } = await setup([], onNavigate);
+      await screen.getByTestId('rf__node-entity-b').click();
+      await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-b');
+      expect(onNavigate).toHaveBeenLastCalledWith('entity-b');
+      onNavigate.mockClear();
       await doubleClickNode(screen, 'entity-a');
       await expect.element(screen.getByLabelText('Rename Luna Rivers')).toBeVisible();
-      await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
+      // Observe beyond App's 250ms deferred single-click activation window.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-b');
+      expect(onNavigate).not.toHaveBeenCalled();
     });
   });
 
@@ -92,7 +99,27 @@ describeFeature(feature, ({ Scenario }) => {
     Scenario(name, ({ Then }) => {
       Then(step, async () => {
         const { screen } = await setup(['entity-a', 'entity-b']);
-        await clickPane(screen);
+        if (name === 'Clicking empty space inside the selection box clears the selection') {
+          const first = screen.getByTestId('rf__node-entity-a').element().getBoundingClientRect();
+          const second = screen.getByTestId('rf__node-entity-b').element().getBoundingClientRect();
+          const left = Math.min(first.left, second.left);
+          const right = Math.max(first.right, second.right);
+          const top = Math.min(first.top, second.top);
+          const bottom = Math.max(first.bottom, second.bottom);
+          const x = (first.right + second.left) / 2;
+          const y = top + Math.min(first.height, second.height) / 4;
+          expect(first.right).toBeLessThan(second.left);
+          expect(x).toBeGreaterThan(left);
+          expect(x).toBeLessThan(right);
+          expect(y).toBeGreaterThan(top);
+          expect(y).toBeLessThan(bottom);
+          const pane = document.querySelector('.react-flow__pane');
+          expect(document.elementFromPoint(x, y)).toBe(pane);
+          const bounds = pane.getBoundingClientRect();
+          await userEvent.click(pane, { position: { x: x - bounds.left, y: y - bounds.top } });
+        } else {
+          await clickPane(screen);
+        }
         expect(selectedIds()).toEqual([]);
       });
     });

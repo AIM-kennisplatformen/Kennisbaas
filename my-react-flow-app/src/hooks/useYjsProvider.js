@@ -4,9 +4,9 @@ import * as Y from 'yjs';
 
 import {
   CollaborationConnection,
-  CollaborationPersistence,
   collaborationSessionReducer,
   createCollaborationSession,
+  isCollaborationIdentityCurrent,
   isCurrentCollaborationAttempt,
   retryDelayMs,
   selectDocumentForGeneration,
@@ -17,7 +17,8 @@ const HOCUSPOCUS_URL = import.meta.env.VITE_HOCUSPOCUS_URL || 'ws://localhost:12
 const HOCUSPOCUS_STATUS_URL = import.meta.env.VITE_HOCUSPOCUS_STATUS_URL || 'http://localhost:1235';
 const STARTUP_STATUS_TIMEOUT_MS = 10_000;
 const MAX_APPLICATION_RETRIES = 8;
-const CONFIRMATION_MIN_RETRY_MS = 1_100;
+const BACKGROUND_ACCEPTANCE_DELAY_MS = 1_100;
+const ACCEPTANCE_TIMEOUT_MS = 10_000;
 const OFFLINE_EDIT_GRACE_MS = Number(import.meta.env.VITE_OFFLINE_EDIT_GRACE_MS || 120_000);
 
 export const ConnectionState = Object.freeze({
@@ -71,30 +72,16 @@ export function providerUrlForGeneration(baseUrl, generation) {
   return url.toString();
 }
 
-function bytesToBase64(bytes) {
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  }
-  return window.btoa(binary);
-}
 
-function base64ToBytes(value) {
-  const binary = window.atob(value);
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
-}
-
-function encodedStateVectorCovers(currentBase64, expectedBase64) {
-  try {
-    const current = Y.decodeStateVector(base64ToBytes(currentBase64));
-    const expected = Y.decodeStateVector(base64ToBytes(expectedBase64));
-    for (const [clientId, expectedClock] of expected) {
-      if ((current.get(clientId) ?? 0) < expectedClock) return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
+function persistableRecordsEqual(previous, next) {
+  if (Object.is(previous, next)) return true;
+  if (!previous || !next || typeof previous !== 'object' || typeof next !== 'object'
+    || Array.isArray(previous) !== Array.isArray(next)) return false;
+  const keys = Object.keys(previous).filter((key) => key !== 'has_wiki');
+  const nextKeys = Object.keys(next).filter((key) => key !== 'has_wiki');
+  return keys.length === nextKeys.length && keys.every((key) => (
+    Object.hasOwn(next, key) && persistableRecordsEqual(previous[key], next[key])
+  ));
 }
 
 async function fetchStartupStatus(roomName, token, signal) {
@@ -150,6 +137,9 @@ function exposeDebugState(provider, session, startupState, loadState, error) {
     loadState,
     errorKind: error?.kind ?? null,
     roomGeneration: session.roomGeneration,
+    acceptedSequence: session.acceptedSequence,
+    appliedSequence: session.appliedSequence,
+    persistence: session.persistence,
   };
 }
 
@@ -163,16 +153,27 @@ export function useYjsProvider({
     undefined,
     createCollaborationSession,
   );
-  const [document, setDocument] = useState(() => new Y.Doc());
-  const [provider, setProvider] = useState(null);
+  // Transport callbacks retain their render scope. Keep owned instances in
+  // refs, not render-local state that can link every replaced transport/doc.
+  const [documentRevision, setDocumentRevision] = useState(0);
+  const [providerRevision, setProviderRevision] = useState(0);
   const [connectionState, setConnectionState] = useState(ConnectionState.DISCONNECTED);
   const [startupState, setStartupState] = useState(StartupState.CHECKING);
   const [loadState, setLoadState] = useState(null);
   const [users, setUsers] = useState([]);
   const [error, setError] = useState(null);
   const [connectionAttempt, setConnectionAttempt] = useState(0);
+  const [documentKnowledgebase, setDocumentKnowledgebase] = useState(teamSlug);
+  const [attemptOwner, setAttemptOwner] = useState(null);
+  const [readyIdentity, setReadyIdentity] = useState(null);
+  const requestedIdentity = { knowledgebase: teamSlug, token, localOnly };
+  const requestedIdentityRef = useRef(requestedIdentity);
+  requestedIdentityRef.current = requestedIdentity;
+  const attemptOwnerRef = useRef(null);
+  const documentKnowledgebaseRef = useRef(teamSlug);
 
-  const documentRef = useRef(document);
+  const documentRef = useRef(null);
+  if (documentRef.current === null) documentRef.current = new Y.Doc();
   const generationRef = useRef(null);
   const providerRef = useRef(null);
   const hasEverSyncedRef = useRef(false);
@@ -183,13 +184,14 @@ export function useYjsProvider({
   const latestSessionRef = useRef(session);
   const confirmationRequestRef = useRef(null);
   const confirmationContextRef = useRef(null);
-  const confirmationInFlightRef = useRef(false);
-  const confirmationPendingRef = useRef(false);
+  const acceptanceInFlightRef = useRef(null);
   const confirmationTimerRef = useRef(null);
-  const confirmationAttemptRef = useRef(0);
-  const confirmationRetryCountRef = useRef(0);
-  const confirmationAbortRef = useRef(null);
+  const statelessRequestIdRef = useRef(0);
+  const pendingStatelessRef = useRef(new Map());
+  const acceptedReceiptRef = useRef(null);
   const documentVersionRef = useRef(0);
+  const documentObserverRef = useRef(null);
+  const confirmationScheduleRef = useRef(null);
   latestSessionRef.current = session;
 
   useEffect(() => {
@@ -200,21 +202,84 @@ export function useYjsProvider({
     });
   }, []);
 
-  const replaceDocument = useCallback((nextGeneration) => {
+  const observeDocument = useCallback((nextDocument) => {
+    if (documentObserverRef.current?.document === nextDocument) return;
+    documentObserverRef.current?.stop();
+    const entities = nextDocument.getMap('entities');
+    const edges = nextDocument.getMap('edges');
+    const wikis = nextDocument.getMap('wikis');
+    const dirtyTransactions = new WeakSet();
+    const isContentTransaction = (transaction) => transaction.origin !== 'typedb:hydrate'
+      && (transaction.local || syncedRef.current
+        || acceptedReceiptRef.current?.document === nextDocument);
+    const observeRecords = (event) => {
+      if (!isContentTransaction(event.transaction)) return;
+      for (const [key, change] of event.changes.keys) {
+        if (change.action !== 'update' || !persistableRecordsEqual(change.oldValue, event.target.get(key))) {
+          dirtyTransactions.add(event.transaction);
+          break;
+        }
+      }
+    };
+    const observeWikiRegistry = (event) => {
+      if (!isContentTransaction(event.transaction)) return;
+      for (const key of event.changes.keys.keys()) {
+        if (entities.has(key) && nextDocument.share.has(`wiki-root-${key}`)) {
+          dirtyTransactions.add(event.transaction);
+          break;
+        }
+      }
+    };
+    const afterTransaction = (transaction) => {
+      if (!isContentTransaction(transaction)) return;
+      let changedWiki = false;
+      for (const type of transaction.changedParentTypes.keys()) {
+        if (type instanceof Y.XmlElement && type.parent === null) {
+          changedWiki = true;
+          break;
+        }
+      }
+      if (!dirtyTransactions.has(transaction) && !changedWiki) return;
+      documentVersionRef.current += 1;
+      dispatchSession({ type: 'local_mutation', documentVersion: documentVersionRef.current });
+      if (syncedRef.current) confirmationScheduleRef.current?.();
+    };
+    entities.observe(observeRecords);
+    edges.observe(observeRecords);
+    wikis.observe(observeWikiRegistry);
+    nextDocument.on('afterTransaction', afterTransaction);
+    documentObserverRef.current = {
+      document: nextDocument,
+      stop: () => {
+        entities.unobserve(observeRecords);
+        edges.unobserve(observeRecords);
+        wikis.unobserve(observeWikiRegistry);
+        nextDocument.off('afterTransaction', afterTransaction);
+      },
+    };
+  }, []);
+
+  const replaceDocument = useCallback((nextGeneration, nextKnowledgebase) => {
     const selected = selectDocumentForGeneration({
       currentDocument: documentRef.current,
+      currentKnowledgebase: documentKnowledgebaseRef.current,
+      nextKnowledgebase,
       currentGeneration: generationRef.current,
       nextGeneration,
       createDocument: () => new Y.Doc(),
     });
     generationRef.current = nextGeneration;
+    documentKnowledgebaseRef.current = nextKnowledgebase;
+    setDocumentKnowledgebase(nextKnowledgebase);
     if (!selected.reused) {
       documentVersionRef.current = 0;
+      acceptedReceiptRef.current = null;
+      observeDocument(selected.document);
       documentRef.current = selected.document;
-      setDocument(selected.document);
+      setDocumentRevision((revision) => revision + 1);
     }
     return selected;
-  }, []);
+  }, [observeDocument]);
 
   const destroyProvider = useCallback((target) => {
     if (!target) return;
@@ -222,7 +287,7 @@ export function useYjsProvider({
     target.destroy();
     if (providerRef.current === target) {
       providerRef.current = null;
-      setProvider(null);
+      setProviderRevision((revision) => revision + 1);
     }
   }, []);
 
@@ -237,105 +302,118 @@ export function useYjsProvider({
     }, delay);
   }, []);
 
-  const scheduleConfirmation = useCallback((delay = 0) => {
-    confirmationPendingRef.current = true;
-    if (confirmationInFlightRef.current || confirmationTimerRef.current !== null) return;
+
+  const cancelStatelessRequests = useCallback(() => {
+    for (const request of pendingStatelessRef.current.values()) {
+      window.clearTimeout(request.timeout);
+      request.resolve(null);
+    }
+    pendingStatelessRef.current.clear();
+    acceptanceInFlightRef.current = null;
+  }, []);
+
+  const sendStatelessRequest = useCallback((context, type) => {
+    const requestId = String(++statelessRequestIdRef.current);
+    const { promise, resolve } = Promise.withResolvers();
+    const timeout = window.setTimeout(() => {
+      pendingStatelessRef.current.delete(requestId);
+      resolve({ status: 'error', errorCode: 'ACCEPTANCE_TIMEOUT' });
+    }, ACCEPTANCE_TIMEOUT_MS);
+    pendingStatelessRef.current.set(requestId, { context, type, resolve, timeout });
+    try {
+      context.provider.flushPendingUpdates();
+      context.provider.sendStateless(JSON.stringify({
+        type, request_id: requestId, room_generation: context.generation,
+      }));
+    } catch {
+      window.clearTimeout(timeout);
+      pendingStatelessRef.current.delete(requestId);
+      resolve({ status: 'error', errorCode: 'COLLABORATION_UNAVAILABLE' });
+    }
+    return promise;
+  }, []);
+
+  const requestConfirmation = useCallback(function requestConfirm() {
+    if (confirmationTimerRef.current !== null) {
+      window.clearTimeout(confirmationTimerRef.current);
+      confirmationTimerRef.current = null;
+    }
+    const context = confirmationContextRef.current;
+    const isCurrent = () => context
+      && isCollaborationIdentityCurrent(context.owner, requestedIdentityRef.current)
+      && attemptIdentityRef.current === context.attemptIdentity
+      && generationRef.current === context.generation
+      && documentRef.current === context.document;
+    if (!isCurrent()) return Promise.resolve(false);
+
+    const revision = documentVersionRef.current;
+    const cached = acceptedReceiptRef.current;
+    if (cached?.document === context.document && cached.generation === context.generation
+      && cached.revision === revision) return Promise.resolve(true);
+    if (!syncedRef.current) return Promise.resolve(false);
+    const inFlight = acceptanceInFlightRef.current;
+    if (inFlight) {
+      if (inFlight.revision === revision) return inFlight.promise;
+      return inFlight.promise.then((accepted) => (
+        accepted && isCurrent() ? requestConfirm() : false
+      ));
+    }
+
+    const attemptId = ++statelessRequestIdRef.current;
+    dispatchSession({ type: 'acceptance_started', attemptId });
+    const promise = sendStatelessRequest(context, 'accept').then((receipt) => {
+      if (!isCurrent() || !receipt) return false;
+      if (receipt.status !== 'ok') {
+        dispatchSession({ type: 'acceptance_failed', attemptId, errorCode: receipt.errorCode });
+        return false;
+      }
+      acceptedReceiptRef.current = {
+        document: context.document, generation: context.generation, revision, receipt,
+      };
+      dispatchSession({
+        type: 'acceptance_succeeded', attemptId, generation: context.generation,
+        acceptedDocumentVersion: revision, acceptedAt: receipt.accepted_at,
+        kbId: receipt.kb_id, dataEpoch: receipt.data_epoch,
+        acceptedSequence: receipt.accepted_sequence, appliedSequence: receipt.applied_sequence,
+      });
+      return true;
+    }).finally(() => {
+      if (acceptanceInFlightRef.current?.promise === promise) acceptanceInFlightRef.current = null;
+    });
+    acceptanceInFlightRef.current = { revision, promise };
+    return promise;
+  }, [sendStatelessRequest]);
+  confirmationRequestRef.current = requestConfirmation;
+
+  const scheduleConfirmation = useCallback((delay = BACKGROUND_ACCEPTANCE_DELAY_MS) => {
+    if (confirmationTimerRef.current !== null) window.clearTimeout(confirmationTimerRef.current);
     confirmationTimerRef.current = window.setTimeout(() => {
       confirmationTimerRef.current = null;
-      confirmationPendingRef.current = false;
       void confirmationRequestRef.current?.();
     }, delay);
   }, []);
+  confirmationScheduleRef.current = scheduleConfirmation;
 
-  const requestConfirmation = useCallback(async () => {
+  const requestProjectionStatus = useCallback(async () => {
     const context = confirmationContextRef.current;
-    if (!context || confirmationInFlightRef.current || !syncedRef.current) return;
-    if (
-      attemptIdentityRef.current !== context.attemptIdentity
-      || generationRef.current !== context.generation
-      || documentRef.current !== context.document
-    ) return;
+    if (!context || !syncedRef.current
+      || !isCollaborationIdentityCurrent(context.owner, requestedIdentityRef.current)) return false;
+    const receipt = await sendStatelessRequest(context, 'projection-status');
+    if (!receipt || receipt.status !== 'ok' || confirmationContextRef.current !== context) return false;
+    dispatchSession({
+      type: 'projection_status', generation: context.generation,
+      kbId: receipt.kb_id, dataEpoch: receipt.data_epoch,
+      acceptedSequence: receipt.accepted_sequence, appliedSequence: receipt.applied_sequence,
+    });
+    return true;
+  }, [sendStatelessRequest]);
 
-    confirmationInFlightRef.current = true;
-    const confirmationAttemptId = confirmationAttemptRef.current + 1;
-    confirmationAttemptRef.current = confirmationAttemptId;
-    const requestedDocumentVersion = documentVersionRef.current;
-    const expectedStateVector = bytesToBase64(Y.encodeStateVector(context.document));
-    const controller = new AbortController();
-    confirmationAbortRef.current = controller;
-    dispatchSession({ type: 'confirmation_started', attemptId: confirmationAttemptId });
-    const isCurrent = () => (
-      !controller.signal.aborted
-      && attemptIdentityRef.current === context.attemptIdentity
-      && generationRef.current === context.generation
-      && documentRef.current === context.document
-    );
-
-    try {
-      const response = await fetch(
-        `${HOCUSPOCUS_STATUS_URL}/confirm-persistence/${encodeURIComponent(`kb-${teamSlug}`)}`,
-        {
-          method: 'POST',
-          signal: controller.signal,
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            expected_room_generation: context.generation,
-            expected_state_vector: expectedStateVector,
-          }),
-        },
-      );
-      const payload = await response.json().catch(() => ({}));
-      if (payload?.errorCode) {
-        const requestError = new Error(payload.errorCode);
-        requestError.code = payload.errorCode;
-        throw requestError;
-      }
-      if (!response.ok) {
-        const requestError = new Error(payload?.errorCode || `HTTP_${response.status}`);
-        requestError.code = payload?.errorCode || `HTTP_${response.status}`;
-        throw requestError;
-      }
-      if (!isCurrent() || typeof payload.confirmed_state_vector !== 'string') return;
-
-      const currentStateVector = bytesToBase64(Y.encodeStateVector(context.document));
-      const coversCurrent = encodedStateVectorCovers(
-        payload.confirmed_state_vector,
-        currentStateVector,
-      );
-      const confirmedDocumentVersion = coversCurrent
-        ? documentVersionRef.current
-        : requestedDocumentVersion;
-      dispatchSession({
-        type: 'confirmation_succeeded',
-        attemptId: confirmationAttemptId,
-        generation: context.generation,
-        confirmedDocumentVersion,
-        persistedAt: payload.persisted_at,
-      });
-      confirmationRetryCountRef.current = 0;
-      if (!coversCurrent) confirmationPendingRef.current = true;
-    } catch (requestError) {
-      if (!isCurrent() || requestError?.name === 'AbortError') return;
-      dispatchSession({ type: 'confirmation_failed', attemptId: confirmationAttemptId });
-      if (confirmationRetryCountRef.current < MAX_APPLICATION_RETRIES) {
-        confirmationPendingRef.current = true;
-        confirmationRetryCountRef.current += 1;
-      }
-    } finally {
-      if (confirmationAbortRef.current === controller) confirmationAbortRef.current = null;
-      confirmationInFlightRef.current = false;
-      if (confirmationPendingRef.current && isCurrent() && syncedRef.current) {
-        scheduleConfirmation(Math.max(
-          CONFIRMATION_MIN_RETRY_MS,
-          retryDelayMs(confirmationRetryCountRef.current),
-        ));
-      }
-    }
-  }, [scheduleConfirmation, teamSlug, token]);
-  confirmationRequestRef.current = requestConfirmation;
+  useEffect(() => {
+    if (!syncedRef.current || session.acceptedSequence === null
+      || session.appliedSequence >= session.acceptedSequence) return undefined;
+    const timer = window.setInterval(() => { void requestProjectionStatus(); }, 1_000);
+    return () => window.clearInterval(timer);
+  }, [requestProjectionStatus, session.acceptedSequence, session.appliedSequence, session.connection]);
 
   useEffect(() => {
     if (session.editBlockAt === null || session.editing === 'blocked') return undefined;
@@ -347,23 +425,46 @@ export function useYjsProvider({
   }, [session.editBlockAt, session.editing]);
 
   useEffect(() => {
-    const onDocumentUpdate = () => {
-      documentVersionRef.current += 1;
-      dispatchSession({ type: 'local_mutation' });
-      if (syncedRef.current) scheduleConfirmation(CONFIRMATION_MIN_RETRY_MS);
+    observeDocument(documentRef.current);
+    return () => {
+      documentObserverRef.current?.stop();
+      documentObserverRef.current = null;
     };
-    document.on('update', onDocumentUpdate);
-    return () => document.off('update', onDocumentUpdate);
-  }, [document, scheduleConfirmation]);
+  }, [observeDocument]);
 
   useEffect(() => {
     const abortController = new AbortController();
+    const owner = { knowledgebase: teamSlug, token, localOnly };
+    const identityChanged = !isCollaborationIdentityCurrent(attemptOwnerRef.current, owner);
+    attemptOwnerRef.current = owner;
+    setAttemptOwner(owner);
+    if (identityChanged) {
+      hasEverSyncedRef.current = false;
+      syncedRef.current = false;
+      setReadyIdentity(null);
+      setStartupState(StartupState.CHECKING);
+      setLoadState(null);
+      setUsers([]);
+      setError(null);
+      retryCountRef.current = 0;
+      cancelStatelessRequests();
+      if (confirmationTimerRef.current !== null) {
+        window.clearTimeout(confirmationTimerRef.current);
+        confirmationTimerRef.current = null;
+      }
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+      dispatchSession({ type: 'identity_changed', knowledgebaseChanged: documentKnowledgebaseRef.current !== teamSlug });
+    }
     const attemptIdentity = attemptIdentityRef.current + 1;
     attemptIdentityRef.current = attemptIdentity;
     let ownedProvider = null;
     let cancelled = false;
     let ownedGeneration = null;
     let lossHandled = false;
+    let recoveryPending = false;
     const roomName = `kb-${teamSlug}`;
 
     const isCurrent = (targetProvider = ownedProvider, targetDocument = documentRef.current) => (
@@ -372,39 +473,71 @@ export function useYjsProvider({
       && isCurrentCollaborationAttempt(
         {
           attemptId: attemptIdentityRef.current,
-          knowledgebase: teamSlug,
+          ...requestedIdentityRef.current,
           generation: generationRef.current,
           document: documentRef.current,
         },
         {
           attemptId: attemptIdentity,
-          knowledgebase: teamSlug,
+          ...owner,
           generation: ownedGeneration,
           document: targetDocument,
         },
       )
     );
 
-    const connectionLost = (event) => {
-      if (!isCurrent() || lossHandled) return;
-      lossHandled = true;
+    const authenticationFailed = (reason) => {
+      if (cancelled || recoveryPending || attemptIdentityRef.current !== attemptIdentity
+        || !isCollaborationIdentityCurrent(owner, requestedIdentityRef.current)) return;
+      recoveryPending = true;
       ownedProvider?.disconnect();
-      confirmationAbortRef.current?.abort();
+      cancelStatelessRequests();
+      confirmationContextRef.current = null;
       syncedRef.current = false;
+      setReadyIdentity(null);
+      setError(createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, reason));
+      setStartupState(StartupState.ERROR);
       setConnectionState(ConnectionState.DISCONNECTED);
-      dispatchSession({
-        type: 'disconnected',
-        now: Date.now(),
-        graceMs: OFFLINE_EDIT_GRACE_MS,
-      });
-      if (!hasEverSyncedRef.current) {
-        setError(mapCloseReasonToStartupError(event?.reason));
+      dispatchSession({ type: 'authentication_failed' });
+    };
+
+    const connectionLost = (event) => {
+      if (!isCurrent() || recoveryPending) return;
+      const reason = event?.reason;
+      if (reason === 'AUTHENTICATION_FAILED' || event?.code === 4401 || event?.code === 4403) {
+        authenticationFailed(reason);
+        return;
       }
-      scheduleReconnect(attemptIdentity);
+      const requiresPreflight = reason === 'STALE_DOCUMENT'
+        || reason === 'ROOM_GENERATION_CHANGED'
+        || reason === 'STARTUP_STATUS_UNAVAILABLE'
+        || reason === 'GRAPH_DATA_UNAVAILABLE' || reason === 'GRAPH_LOAD_FAILED';
+      if (!lossHandled) {
+        lossHandled = true;
+        cancelStatelessRequests();
+        syncedRef.current = false;
+        setConnectionState(ConnectionState.DISCONNECTED);
+        dispatchSession({
+          type: 'disconnected',
+          now: Date.now(),
+          graceMs: OFFLINE_EDIT_GRACE_MS,
+        });
+        if (!hasEverSyncedRef.current) setError(mapCloseReasonToStartupError(reason));
+      }
+      // Ordinary socket loss uses the provider's authenticated sync handshake.
+      // A fenced/failed room must instead recheck its generation before syncing.
+      if (requiresPreflight) {
+        recoveryPending = true;
+        ownedProvider.disconnect();
+        scheduleReconnect(attemptIdentity);
+      }
     };
 
     const start = async () => {
       if (localOnly) {
+        replaceDocument(null, teamSlug);
+        setReadyIdentity(owner);
+        hasEverSyncedRef.current = true;
         setLoadState('local-only');
         setStartupState(StartupState.READY);
         setConnectionState(ConnectionState.SYNCED);
@@ -412,8 +545,7 @@ export function useYjsProvider({
         return;
       }
       if (token && !isTokenStructurallyValid(token)) {
-        setError(createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, 'INVALID_TOKEN'));
-        setStartupState(StartupState.ERROR);
+        authenticationFailed('INVALID_TOKEN');
         return;
       }
 
@@ -426,8 +558,13 @@ export function useYjsProvider({
       let startupStatus;
       try {
         startupStatus = await fetchStartupStatus(roomName, token, abortController.signal);
-      } catch {
-        if (cancelled) return;
+      } catch (startupError) {
+        if (cancelled || !isCollaborationIdentityCurrent(owner, requestedIdentityRef.current)) return;
+        if (startupError.kind === StartupErrorKind.AUTHENTICATION_FAILED) {
+          authenticationFailed(startupError.reason);
+          return;
+        }
+        setError(startupError);
         if (!hasEverSyncedRef.current) setStartupState(StartupState.ERROR);
         setConnectionState(ConnectionState.DISCONNECTED);
         dispatchSession({
@@ -438,14 +575,16 @@ export function useYjsProvider({
         scheduleReconnect(attemptIdentity);
         return;
       }
-      if (cancelled) return;
+      if (cancelled || !isCollaborationIdentityCurrent(owner, requestedIdentityRef.current)) return;
 
       const previousGeneration = generationRef.current;
-      const hadUnconfirmedChanges = previousGeneration !== null
-        && latestSessionRef.current.persistence !== CollaborationPersistence.CONFIRMED;
-      const selection = replaceDocument(startupStatus.room_generation);
+      const sameKnowledgebase = documentKnowledgebaseRef.current === teamSlug;
+      const hadUnconfirmedChanges = sameKnowledgebase && previousGeneration !== null
+        && documentVersionRef.current > (acceptedReceiptRef.current?.revision ?? 0);
+      const selection = replaceDocument(startupStatus.room_generation, teamSlug);
       ownedGeneration = startupStatus.room_generation;
-      if (!selection.reused && previousGeneration !== null) {
+      if (!selection.reused) setReadyIdentity(null);
+      if (!selection.reused && previousGeneration !== null && sameKnowledgebase) {
         dispatchSession({
           type: 'generation_changed',
           generation: startupStatus.room_generation,
@@ -478,15 +617,18 @@ export function useYjsProvider({
         sessionAwareness: false,
         flushDelay: false,
         onConnect: () => {
-          if (!isCurrent(ownedProvider, selectedDocument)) return;
+          if (recoveryPending || !isCurrent(ownedProvider, selectedDocument)) return;
           setConnectionState(ConnectionState.CONNECTED);
           dispatchSession({ type: 'connected' });
           setError(null);
         },
         onSynced: ({ state }) => {
           if (!state || !isCurrent(ownedProvider, selectedDocument)) return;
+          if (recoveryPending) return;
+          lossHandled = false;
           syncedRef.current = true;
           hasEverSyncedRef.current = true;
+          setReadyIdentity(owner);
           retryCountRef.current = 0;
           setConnectionState(ConnectionState.SYNCED);
           setStartupState(
@@ -496,10 +638,32 @@ export function useYjsProvider({
           setError(null);
           confirmationContextRef.current = {
             attemptIdentity,
+            owner,
             generation: startupStatus.room_generation,
             document: selectedDocument,
+            provider: ownedProvider,
           };
-          scheduleConfirmation(0);
+          if (acceptedReceiptRef.current?.document !== selectedDocument
+            || acceptedReceiptRef.current.revision !== documentVersionRef.current) scheduleConfirmation(0);
+        },
+        onStateless: ({ payload }) => {
+          if (!isCurrent(ownedProvider, selectedDocument)) return;
+          let receipt;
+          try { receipt = JSON.parse(payload); } catch { return; }
+          const request = pendingStatelessRef.current.get(receipt.request_id);
+          if (!request || request.context.provider !== ownedProvider
+            || receipt.room_generation !== ownedGeneration
+            || receipt.type !== (request.type === 'accept' ? 'acceptance' : 'projection-status')) return;
+          if (receipt.status === 'ok' && (
+            typeof receipt.kb_id !== 'string' || !receipt.kb_id
+            || typeof receipt.data_epoch !== 'string' || !receipt.data_epoch
+            || !Number.isSafeInteger(receipt.accepted_sequence) || receipt.accepted_sequence < 0
+            || !Number.isSafeInteger(receipt.applied_sequence) || receipt.applied_sequence < 0
+            || receipt.applied_sequence > receipt.accepted_sequence
+          )) return;
+          window.clearTimeout(request.timeout);
+          pendingStatelessRef.current.delete(receipt.request_id);
+          request.resolve(receipt);
         },
         onDisconnect: ({ event }) => connectionLost(event),
         onClose: ({ event }) => connectionLost(event),
@@ -509,12 +673,7 @@ export function useYjsProvider({
             connectionLost({ reason });
             return;
           }
-          lossHandled = true;
-          ownedProvider.disconnect();
-          confirmationAbortRef.current?.abort();
-          setError(createStartupError(StartupErrorKind.AUTHENTICATION_FAILED, reason));
-          setStartupState(StartupState.ERROR);
-          setConnectionState(ConnectionState.DISCONNECTED);
+          authenticationFailed(reason);
         },
         onAwarenessUpdate: ({ states }) => {
           if (!isCurrent(ownedProvider, selectedDocument)) return;
@@ -527,7 +686,7 @@ export function useYjsProvider({
         },
       });
       providerRef.current = ownedProvider;
-      setProvider(ownedProvider);
+      setProviderRevision((revision) => revision + 1);
       exposeDebugState(
         ownedProvider,
         { ...latestSessionRef.current, roomGeneration: startupStatus.room_generation },
@@ -543,13 +702,14 @@ export function useYjsProvider({
       cancelled = true;
       abortController.abort();
       if (confirmationContextRef.current?.attemptIdentity === attemptIdentity) {
-        confirmationAbortRef.current?.abort();
+        cancelStatelessRequests();
         confirmationContextRef.current = null;
       }
       if (ownedProvider) destroyProvider(ownedProvider);
     };
   }, [
     connectionAttempt,
+    cancelStatelessRequests,
     destroyProvider,
     localOnly,
     replaceDocument,
@@ -560,16 +720,14 @@ export function useYjsProvider({
   ]);
 
   useEffect(() => {
-    if (document !== documentRef.current) return;
-    if (provider !== null && provider !== providerRef.current) return;
     exposeDebugState(providerRef.current, session, startupState, loadState, error);
-  }, [document, error, loadState, provider, session, startupState]);
+  }, [documentRevision, error, loadState, providerRevision, session, startupState]);
 
   useEffect(() => () => {
     if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current);
     if (confirmationTimerRef.current !== null) window.clearTimeout(confirmationTimerRef.current);
-    confirmationAbortRef.current?.abort();
-  }, []);
+    cancelStatelessRequests();
+  }, [cancelStatelessRequests]);
 
   const setLocalUser = useCallback((userData) => {
     providerRef.current?.awareness?.setLocalStateField('user', userData);
@@ -589,27 +747,35 @@ export function useYjsProvider({
     setConnectionState(ConnectionState.DISCONNECTED);
   }, []);
 
+  const ownsAttempt = isCollaborationIdentityCurrent(attemptOwner, requestedIdentity);
+  const readyForIdentity = isCollaborationIdentityCurrent(readyIdentity, requestedIdentity);
+  const ownedConnectionState = ownsAttempt ? connectionState : ConnectionState.CONNECTING;
+  const ownedStartupState = ownsAttempt ? startupState : StartupState.CHECKING;
+
   return {
-    ydoc: document,
-    provider,
-    connectionState,
-    isConnected: connectionState === ConnectionState.CONNECTED
-      || connectionState === ConnectionState.SYNCED,
-    isSynced: connectionState === ConnectionState.SYNCED,
-    isConnecting: connectionState === ConnectionState.CONNECTING,
-    startupState,
-    loadState,
-    errorKind: error?.kind ?? null,
-    isReady: startupState === StartupState.READY || startupState === StartupState.SEEDED,
-    users,
-    error,
+    ydoc: documentKnowledgebase === teamSlug ? documentRef.current : null,
+    provider: ownsAttempt ? providerRef.current : null,
+    connectionState: ownedConnectionState,
+    isConnected: ownsAttempt && (connectionState === ConnectionState.CONNECTED
+      || connectionState === ConnectionState.SYNCED),
+    isSynced: readyForIdentity && connectionState === ConnectionState.SYNCED,
+    isConnecting: ownedConnectionState === ConnectionState.CONNECTING,
+    startupState: ownedStartupState,
+    loadState: ownsAttempt ? loadState : null,
+    errorKind: ownsAttempt ? error?.kind ?? null : null,
+    isReady: readyForIdentity && (startupState === StartupState.READY || startupState === StartupState.SEEDED),
+    readyForIdentity,
+    users: ownsAttempt ? users : [],
+    error: ownsAttempt ? error : null,
+    confirmPendingChanges: requestConfirmation,
+    requestProjectionStatus,
     setLocalUser,
     reconnect,
     disconnect,
     serverUrl: HOCUSPOCUS_URL,
     statusUrl: HOCUSPOCUS_STATUS_URL,
     collaborationSession: session,
-    roomGeneration: session.roomGeneration,
+    roomGeneration: documentKnowledgebase === teamSlug ? session.roomGeneration : null,
     editingState: session.editing,
     persistenceState: session.persistence,
     editBlockAt: session.editBlockAt,

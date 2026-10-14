@@ -188,13 +188,22 @@ def test_room_unload_posts_to_kb_room_with_service_authentication(
 
 def test_room_unload_is_best_effort_when_control_server_is_unavailable(
     monkeypatch: pytest.MonkeyPatch,
+    backend_state: Any,
 ) -> None:
-    def unavailable(*_args: object, **_kwargs: object) -> None:
+    requests: list[urllib.request.Request] = []
+
+    def unavailable(request: urllib.request.Request, timeout: int) -> None:
+        assert timeout == 3
+        requests.append(request)
         raise urllib.error.URLError("offline")
 
     monkeypatch.setattr(urllib.request, "urlopen", unavailable)
 
     KnowledgebaseService._unload_room("music")
+    assert len(requests) == 1
+    assert requests[0].full_url == "http://hocuspocus:1235/unload/kb-music"
+    assert requests[0].method == "POST"
+    assert requests[0].get_header("Authorization") == "Bearer test-service-token"
 
 
 @pytest.mark.asyncio

@@ -1,0 +1,319 @@
+from __future__ import annotations
+
+from collections.abc import Iterator
+import uuid
+
+import pytest
+from type_bridge import Database
+
+from app.models.registry import register_schema
+from app.services.graph_service import GraphService
+from app.services.typedb import typedb_service
+
+
+@pytest.fixture
+def delta_service() -> Iterator[GraphService]:
+    name = f"test_graph_delta_{uuid.uuid4().hex}"
+    typedb_service.ensure_named_database(name)
+    try:
+        address = f"{typedb_service.config.host}:{typedb_service.config.port}"
+        with Database(address=address, database=name) as db:
+            register_schema(db, "demand")
+            yield GraphService(db, "demand", kb_id="immutable-kb")
+    finally:
+        typedb_service.drop_database(name)
+
+
+def batch(service: GraphService, sequence: int, **changes: object) -> dict[str, object]:
+    checkpoint = service.get_snapshot()["checkpoint"]
+    return {
+        "format_version": 1, "kb_id": checkpoint["kb_id"],
+        "data_epoch": checkpoint["data_epoch"], "sequence": sequence,
+        "batch_id": str(uuid.uuid4()), "concepts": [], "arrows": [], "wikis": [],
+        "deleted_concepts": [], "deleted_arrows": [], **changes,
+    }
+
+
+def seed(service: GraphService) -> None:
+    service.apply_delta(batch(service, 1, concepts=[
+        {"concept_uuid": "one", "type_name": "problem", "label": "One", "code": "P1", "domain": ["DataOps"], "wiki_content": "original"},
+        {"concept_uuid": "two", "type_name": "solution", "label": "Two", "code": "S1"},
+        {"concept_uuid": "three", "type_name": "solution", "label": "Three"},
+    ], arrows=[{"arrow_uuid": "edge", "type_name": "demand_arrow", "source_concept_uuid": "one", "target_concept_uuid": "two", "code": "E1"}]))
+
+
+@pytest.mark.integration
+def test_coordinate_delta_never_scans_or_hydrates_unrelated_graph(delta_service: GraphService, monkeypatch: pytest.MonkeyPatch) -> None:
+    seed(delta_service)
+    before = delta_service.get_snapshot()
+    change = batch(delta_service, 2, concepts=[{"concept_uuid": "one", "position_x": 42.0}])
+    def forbid_scan() -> None:
+        pytest.fail("delta must not scan the full knowledgebase")
+    with monkeypatch.context() as patch:
+        patch.setattr(delta_service, "_all_concept_entities", forbid_scan)
+        patch.setattr(delta_service, "_all_arrow_entities", forbid_scan)
+        patch.setattr(delta_service, "get_full_graph", forbid_scan)
+        receipt = delta_service.apply_delta(change)
+    after = delta_service.get_snapshot()
+    assert set(receipt) == {"checkpoint", "timings"}
+    assert receipt["checkpoint"] == after["checkpoint"]
+    assert after["checkpoint"]["applied_sequence"] == 2
+    assert after["arrows"] == before["arrows"]
+    before_by_id = {record["concept_uuid"]: record for record in before["concepts"]}
+    after_by_id = {record["concept_uuid"]: record for record in after["concepts"]}
+    assert after_by_id["two"] == before_by_id["two"]
+    assert after_by_id["three"] == before_by_id["three"]
+    assert delta_service.get_concept_by_uuid("one")["position_x"] == 42.0
+
+
+@pytest.mark.integration
+def test_noop_and_ambiguous_retries_preserve_values_and_timestamps(delta_service: GraphService) -> None:
+    seed(delta_service)
+    before = delta_service.get_snapshot()
+    noop = batch(delta_service, 2, concepts=before["concepts"], arrows=before["arrows"])
+    delta_service.apply_delta(noop)
+    assert delta_service.get_full_graph() == {"concepts": before["concepts"], "arrows": before["arrows"]}
+    newer = batch(delta_service, 3, concepts=[{"concept_uuid": "one", "label": "Newer"}])
+    delta_service.apply_delta(newer)
+    committed = delta_service.get_snapshot()
+    delta_service.apply_delta(noop)
+    assert delta_service.get_concept_by_uuid("one")["label"] == "Newer"
+    assert delta_service.get_snapshot()["checkpoint"]["applied_sequence"] == 3
+    assert delta_service.get_snapshot() == committed
+
+
+@pytest.mark.integration
+def test_optional_multivalue_and_wiki_clears_are_atomic(delta_service: GraphService) -> None:
+    seed(delta_service)
+    delta_service.apply_delta(batch(delta_service, 2, concepts=[{"concept_uuid": "one", "code": None, "domain": []}], wikis=[{"concept_uuid": "one", "wiki_content": ""}]))
+    concept = delta_service.get_concept_by_uuid("one")
+    assert concept["code"] is None
+    assert concept["domain"] == []
+    assert concept["wiki_content"] == ""
+    assert concept["label"] == "One"
+
+
+@pytest.mark.integration
+def test_invalid_dependency_rolls_back_graph_wiki_and_checkpoint(delta_service: GraphService) -> None:
+    seed(delta_service)
+    before = delta_service.get_snapshot()
+    with pytest.raises(LookupError):
+        delta_service.apply_delta(batch(delta_service, 2, concepts=[{"concept_uuid": "one", "label": "Changed"}], wikis=[{"concept_uuid": "one", "wiki_content": "changed"}], arrows=[{"arrow_uuid": "edge", "target_concept_uuid": "missing"}]))
+    assert delta_service.get_snapshot() == before
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("field,value", [("kb_id", "reused-slug-kb"), ("data_epoch", "obsolete-epoch"), ("sequence", 3), ("batch_id", "reused-batch")])
+def test_stream_identity_and_order_conflicts_do_not_mutate(delta_service: GraphService, field: str, value: object) -> None:
+    initial = batch(delta_service, 1, batch_id="reused-batch")
+    delta_service.apply_delta(initial)
+    before = delta_service.get_snapshot()
+    invalid = batch(delta_service, 2, concepts=[{"concept_uuid": "one", "type_name": "problem", "label": "Bad"}])
+    invalid[field] = value
+    with pytest.raises(ValueError):
+        delta_service.apply_delta(invalid)
+    assert delta_service.get_snapshot() == before
+
+
+@pytest.mark.integration
+def test_type_change_preserves_incident_arrows_and_endpoint_change_is_in_place(delta_service: GraphService) -> None:
+    seed(delta_service)
+    before = delta_service.get_snapshot()
+    delta_service.apply_delta(batch(delta_service, 2, concepts=[{"concept_uuid": "one", "type_name": "solution"}], arrows=[{"arrow_uuid": "edge", "target_concept_uuid": "three", "code": None}]))
+    after = delta_service.get_snapshot()
+    assert delta_service.get_concept_by_uuid("one")["type_name"] == "solution"
+    assert delta_service.get_concept_by_uuid("one")["wiki_content"] == "original"
+    assert after["arrows"][0]["source_concept_uuid"] == "one"
+    assert after["arrows"][0]["target_concept_uuid"] == "three"
+    assert after["arrows"][0]["code"] is None
+    assert after["arrows"][0]["created_at"] == before["arrows"][0]["created_at"]
+
+
+@pytest.mark.integration
+def test_deletion_is_idempotent_and_only_reads_connected_arrows(delta_service: GraphService, monkeypatch: pytest.MonkeyPatch) -> None:
+    seed(delta_service)
+    before = delta_service.get_snapshot()
+    deletion = batch(delta_service, 2, deleted_concepts=["one", "absent"], deleted_arrows=["absent"])
+    def forbid_scan() -> None:
+        pytest.fail("deletion must not scan unrelated arrows")
+    with monkeypatch.context() as patch:
+        patch.setattr(delta_service, "_all_arrow_entities", forbid_scan)
+        delta_service.apply_delta(deletion)
+    after = delta_service.get_snapshot()
+    with monkeypatch.context() as patch:
+        patch.setattr(delta_service, "_all_arrow_entities", forbid_scan)
+        delta_service.apply_delta(deletion)
+    assert after["concepts"] == [record for record in before["concepts"] if record["concept_uuid"] != "one"]
+    assert after["arrows"] == []
+    assert after["checkpoint"]["applied_sequence"] == 2
+    assert delta_service.get_snapshot() == after
+
+
+@pytest.mark.integration
+def test_checkpoint_persists_across_connections(delta_service: GraphService) -> None:
+    seed(delta_service)
+    expected = delta_service.get_snapshot()
+    address = f"{typedb_service.config.host}:{typedb_service.config.port}"
+    with Database(address=address, database=delta_service.db.database_name) as db:
+        assert GraphService(db, "demand", kb_id="immutable-kb").get_snapshot() == expected
+
+
+@pytest.mark.integration
+def test_maintenance_epoch_rejects_old_batches_without_losing_graph(delta_service: GraphService) -> None:
+    seed(delta_service)
+    old = batch(delta_service, 2, concepts=[{"concept_uuid": "one", "label": "Obsolete"}])
+    before = delta_service.get_full_graph()
+    delta_service.advance_epoch()
+    with pytest.raises(ValueError):
+        delta_service.apply_delta(old)
+    assert delta_service.get_full_graph() == before
+    assert delta_service.get_snapshot()["checkpoint"]["applied_sequence"] == 0
+    assert delta_service.get_snapshot()["checkpoint"]["data_epoch"] != old["data_epoch"]
+
+
+@pytest.mark.integration
+def test_arrow_endpoint_update_preserves_relation_identity(delta_service: GraphService) -> None:
+    from app.models.graph_base import Id
+    seed(delta_service)
+    query = f'match $a isa arrow, has {Id.get_attribute_name()} "edge"; fetch {{"iid": iid($a)}};'
+    before = delta_service.db.execute_query(query)
+    delta_service.apply_delta(batch(delta_service, 2, arrows=[{"arrow_uuid": "edge", "target_concept_uuid": "three"}]))
+    assert delta_service.db.execute_query(query) == before
+    assert delta_service.get_full_graph()["arrows"][0]["target_concept_uuid"] == "three"
+
+
+@pytest.mark.integration
+def test_checkpoint_failure_rolls_back_already_changed_graph_and_wiki(delta_service: GraphService, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.models.graph_stream import GraphStream
+    seed(delta_service)
+    before = delta_service.get_snapshot()
+    original = delta_service._replace_attributes
+    def fail_checkpoint(instance: object, values: dict[str, object], *, touch: bool = False) -> bool:
+        changed = original(instance, values, touch=touch)
+        if isinstance(instance, GraphStream):
+            raise RuntimeError("checkpoint commit interrupted")
+        return changed
+    monkeypatch.setattr(delta_service, "_replace_attributes", fail_checkpoint)
+    with pytest.raises(RuntimeError, match="checkpoint commit interrupted"):
+        delta_service.apply_delta(batch(delta_service, 2, concepts=[{"concept_uuid": "one", "label": "Changed"}], wikis=[{"concept_uuid": "one", "wiki_content": "changed wiki"}]))
+    assert delta_service.get_snapshot() == before
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("collection,identity", [("concepts", "concept_uuid"), ("arrows", "arrow_uuid"), ("wikis", "concept_uuid")])
+def test_duplicate_affected_identity_rejects_before_mutating(delta_service: GraphService, collection: str, identity: str) -> None:
+    before = delta_service.get_snapshot()
+    invalid = batch(delta_service, 1, **{collection: [{identity: "duplicate"}, {identity: "duplicate"}]})
+    with pytest.raises(ValueError, match="Duplicate"):
+        delta_service.apply_delta(invalid)
+    assert delta_service.get_snapshot() == before
+
+
+@pytest.mark.integration
+def test_arrow_type_change_preserves_fields_endpoints_and_created_time(delta_service: GraphService, monkeypatch: pytest.MonkeyPatch) -> None:
+    from dataclasses import replace
+    from app.models.graph_base import GenericArrow
+    from app.models.registry import SCHEMA_DEFINITIONS
+    definition = SCHEMA_DEFINITIONS["demand"]
+    monkeypatch.setitem(SCHEMA_DEFINITIONS, "demand", replace(definition, arrow_types=definition.arrow_types + (GenericArrow,)))
+    register_schema(delta_service.db, "demand")
+    seed(delta_service)
+    before = delta_service.get_full_graph()["arrows"][0]
+    delta_service.apply_delta(batch(delta_service, 2, arrows=[{"arrow_uuid": "edge", "type_name": "generic_arrow", "label_forward": "Changed type"}]))
+    after = delta_service.get_full_graph()["arrows"][0]
+    assert after["type_name"] == "generic_arrow"
+    assert after["label_forward"] == "Changed type"
+    assert after["source_concept_uuid"] == "one"
+    assert after["target_concept_uuid"] == "two"
+    assert after["created_at"] == before["created_at"]
+
+
+@pytest.mark.integration
+def test_concurrent_duplicate_requests_commit_one_logical_batch(delta_service: GraphService) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    seed(delta_service)
+    payload = batch(delta_service, 2, concepts=[{"concept_uuid": "one", "label": "Once"}], wikis=[{"concept_uuid": "one", "wiki_content": "once wiki"}])
+    first = GraphService(delta_service.db, "demand", kb_id="immutable-kb")
+    second = GraphService(delta_service.db, "demand", kb_id="immutable-kb")
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        one = workers.submit(first.apply_delta, payload)
+        two = workers.submit(second.apply_delta, payload)
+        receipts = [one.result(), two.result()]
+    graph = delta_service.get_snapshot()
+    assert receipts[0]["checkpoint"] == receipts[1]["checkpoint"] == graph["checkpoint"]
+    assert graph["checkpoint"]["applied_sequence"] == 2
+    assert delta_service.get_concept_by_uuid("one")["wiki_content"] == "once wiki"
+
+
+@pytest.mark.integration
+def test_legacy_database_acquires_persistent_stream_without_replacing_graph(delta_service: GraphService) -> None:
+    with delta_service.db.transaction("schema") as tx:
+        tx.execute("undefine graph_stream; graph_applied_batch;")
+    delta_service.create_concept("problem", "legacy", "Legacy", "Preserved", 11.0, 17.0, {"code": "P0", "domain": ["DataOps"]}, wiki_content="legacy wiki")
+    before = delta_service.get_full_graph()
+    snapshot = delta_service.get_snapshot()
+    assert snapshot["concepts"] == before["concepts"]
+    assert snapshot["arrows"] == before["arrows"]
+    assert snapshot["checkpoint"]["kb_id"] == "immutable-kb"
+    assert snapshot["checkpoint"]["applied_sequence"] == 0
+    assert uuid.UUID(snapshot["checkpoint"]["data_epoch"])
+    assert delta_service.get_snapshot()["checkpoint"] == snapshot["checkpoint"]
+
+
+@pytest.mark.integration
+def test_snapshot_and_checkpoint_share_one_read_transaction_during_projection(delta_service: GraphService, monkeypatch: pytest.MonkeyPatch) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    seed(delta_service)
+    before = delta_service.get_snapshot()
+    payload = batch(delta_service, 2, concepts=[{"concept_uuid": "one", "label": "Concurrent"}], arrows=[{"arrow_uuid": "edge", "target_concept_uuid": "three"}])
+    projector = GraphService(delta_service.db, "demand", kb_id="immutable-kb")
+    original_arrows = delta_service.get_all_arrows
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        def project_between_snapshot_reads() -> list[dict[str, object]]:
+            worker.submit(projector.apply_delta, payload).result()
+            return original_arrows()
+        with monkeypatch.context() as patch:
+            patch.setattr(delta_service, "get_all_arrows", project_between_snapshot_reads)
+            snapshot = delta_service.get_snapshot()
+    assert snapshot == before
+    assert delta_service.get_snapshot()["checkpoint"]["applied_sequence"] == 2
+    assert delta_service.get_concept_by_uuid("one")["label"] == "Concurrent"
+
+
+@pytest.mark.integration
+def test_mixed_delta_preserves_existing_records_and_connects_new_records(delta_service: GraphService) -> None:
+    seed(delta_service)
+    before = delta_service.get_snapshot()
+    delta_service.apply_delta(batch(delta_service, 2,
+        concepts=[
+            {"concept_uuid": "one", "label": "Updated", "code": None, "domain": []},
+            {"concept_uuid": "four", "type_name": "solution", "label": "New solution", "code": "S4"},
+        ],
+        arrows=[
+            {"arrow_uuid": "edge", "target_concept_uuid": "four"},
+            {"arrow_uuid": "new-edge", "type_name": "demand_arrow", "source_concept_uuid": "four", "target_concept_uuid": "three"},
+        ],
+        wikis=[
+            {"concept_uuid": "one", "wiki_content": ""},
+            {"concept_uuid": "four", "wiki_content": "# New solution"},
+        ],
+    ))
+    after = delta_service.get_snapshot()
+    concepts = {record["concept_uuid"]: record for record in after["concepts"]}
+    arrows = {record["arrow_uuid"]: record for record in after["arrows"]}
+    original = {record["concept_uuid"]: record for record in before["concepts"]}
+    assert set(concepts) == {"one", "two", "three", "four"}
+    assert concepts["one"]["label"] == "Updated"
+    assert concepts["one"]["code"] is None
+    assert concepts["one"]["domain"] == []
+    assert concepts["one"]["wiki_content"] == ""
+    assert concepts["one"]["created_at"] == original["one"]["created_at"]
+    assert concepts["four"]["type_name"] == "solution"
+    assert concepts["four"]["code"] == "S4"
+    assert concepts["four"]["wiki_content"] == "# New solution"
+    assert concepts["two"] == original["two"]
+    assert concepts["three"] == original["three"]
+    assert arrows["edge"]["target_concept_uuid"] == "four"
+    assert arrows["new-edge"]["source_concept_uuid"] == "four"
+    assert arrows["new-edge"]["target_concept_uuid"] == "three"
+    assert after["checkpoint"]["applied_sequence"] == 2

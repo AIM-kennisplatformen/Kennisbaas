@@ -5,7 +5,7 @@
 # - typedb: Graph database for persistent storage
 # - backend: FastAPI + TypeDB model layer
 # - hocuspocus: Y.js WebSocket server for real-time collaboration
-# - frontend: React Flow + Lexical app (Vite dev server)
+# - frontend: Production React Flow + Lexical static bundle (Nginx)
 #
 # ─────────────────────────────────────────────────────────────────────────────
 # DEPLOYMENT vs LOCAL configuration
@@ -38,7 +38,7 @@ services:
       - "${HOST_BIND_ADDRESS:-127.0.0.1}:${TYPEDB_HOST_PORT:-1729}:1729"
       - "${HOST_BIND_ADDRESS:-127.0.0.1}:${TYPEDB_HTTP_HOST_PORT:-1728}:8000"
     volumes:
-      - typedb-data:/opt/typedb-server-linux-arm64/server/data
+      - typedb-data:/var/lib/typedb/data
     restart: "unless-stopped"
     healthcheck:
       test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/127.0.0.1/1729' || exit 1"]
@@ -117,6 +117,9 @@ services:
       ROOM_IDLE_MAX_WARM_DOCUMENTS: ${ROOM_IDLE_MAX_WARM_DOCUMENTS:-}
       BACKEND_URL: http://backend:8000
       HOCUSPOCUS_SERVICE_TOKEN: ${HOCUSPOCUS_SERVICE_TOKEN:-dev-hocuspocus-service-token}
+      JOURNAL_PATH: /app/data/journal.sqlite
+    volumes:
+      - collaboration-journal:/app/data
     restart: "unless-stopped"
     depends_on:
       backend:
@@ -133,20 +136,19 @@ services:
       start_period: 10s
 
   frontend:
-    build: ./my-react-flow-app
+    build:
+      context: ./my-react-flow-app
+      target: production
+      # Public browser configuration is compiled into the bundle. Rebuild the
+      # image when these values change; runtime environment cannot rewrite it.
+      args:
+        VITE_APP_MODE: ${VITE_APP_MODE:-demo}
+        VITE_HOCUSPOCUS_URL: ${VITE_HOCUSPOCUS_URL:-wss://collab.kennisbaas.demopreview.nl}
+        VITE_HOCUSPOCUS_STATUS_URL: ${VITE_HOCUSPOCUS_STATUS_URL:-https://collab-status.kennisbaas.demopreview.nl}
+        VITE_OFFLINE_EDIT_GRACE_MS: ${VITE_OFFLINE_EDIT_GRACE_MS:-120000}
+        VITE_BACKEND_URL: ${VITE_BACKEND_URL:-https://api.kennisbaas.demopreview.nl}
     ports:
       - "${HOST_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_HOST_PORT:-5173}:5173"
-    # Public browser endpoints. The defaults preserve the main demo; reusable
-    # deployments override them through an env file and the server overlay.
-    environment:
-      VITE_APP_MODE: ${VITE_APP_MODE:-demo}
-      # Vite's built-in exact-host allowlist; avoids hardcoding deployment domains.
-      __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: ${VITE_ALLOWED_HOST:-kennisbaas.demopreview.nl}
-      VITE_HOCUSPOCUS_URL: ${VITE_HOCUSPOCUS_URL:-wss://collab.kennisbaas.demopreview.nl}
-      VITE_HOCUSPOCUS_STATUS_URL: ${VITE_HOCUSPOCUS_STATUS_URL:-https://collab-status.kennisbaas.demopreview.nl}
-      VITE_OFFLINE_EDIT_GRACE_MS: ${VITE_OFFLINE_EDIT_GRACE_MS:-120000}
-      VITE_BACKEND_URL: ${VITE_BACKEND_URL:-https://api.kennisbaas.demopreview.nl}
-    command: npm run dev -- --host 0.0.0.0 --port 5173
     restart: "unless-stopped"
     depends_on:
       backend:
@@ -164,3 +166,4 @@ services:
 
 volumes:
   typedb-data:
+  collaboration-journal:

@@ -11,6 +11,7 @@ import {
 import { WikiLinkNode, $isWikiLinkNode } from '../nodes/WikiLinkNode';
 import { OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND } from './WikiLinkAutocompletePlugin';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
+import { getDefaultArrowTypeFromSchema } from '../store/schemaAtom';
 import { getEntityColor } from '../utils/colorUtils';
 
 const UNRESOLVED_LABEL = '????';
@@ -423,7 +424,7 @@ export function WikiLinkStatusPlugin({
     if (targetUuid && liveIndex.ccnId) {
       createEdge({
         arrow_uuid: generateUuid('edge'),
-        type_name: 'generic_arrow',
+        type_name: getDefaultArrowTypeFromSchema(schema),
         source_concept_uuid: liveIndex.ccnId,
         target_concept_uuid: targetUuid,
         label_forward: UNRESOLVED_LABEL,
@@ -435,7 +436,7 @@ export function WikiLinkStatusPlugin({
 
     hideMenu();
     window.requestAnimationFrame(() => editor.focus());
-  }, [createEdge, editor, hideMenu, menuState]);
+  }, [createEdge, editor, hideMenu, menuState, schema]);
 
   const liveMenuStatus = menuState
     ? computeStatus(menuState.targetId, menuState.target, index)

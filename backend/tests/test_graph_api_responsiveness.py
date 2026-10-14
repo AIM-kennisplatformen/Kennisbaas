@@ -9,20 +9,16 @@ from app.routers import graph_v2
 
 
 class SlowGraphService:
-    def upsert_full_graph(
-        self,
-        concepts: list[dict[str, Any]],
-        arrows: list[dict[str, Any]],
-    ) -> dict[str, list[dict[str, Any]]]:
+    def apply_delta(self, batch: dict[str, Any]) -> dict[str, Any]:
         time.sleep(0.25)
-        return {"concepts": concepts, "arrows": arrows}
+        return {"checkpoint": {"kb_id": batch["kb_id"], "data_epoch": batch["data_epoch"], "applied_sequence": batch["sequence"], "applied_batch_id": batch["batch_id"]}, "timings": {}}
 
     def get_wiki_content(self, concept_uuid: str) -> str:
         time.sleep(0.25)
         return f"wiki:{concept_uuid}"
 
 
-def test_slow_graph_upsert_does_not_block_other_requests() -> None:
+def test_slow_graph_delta_does_not_block_other_requests() -> None:
     async def exercise_api() -> tuple[int, float]:
         app = FastAPI()
         app.include_router(graph_v2.router)
@@ -45,11 +41,11 @@ def test_slow_graph_upsert_does_not_block_other_requests() -> None:
             base_url="http://test",
         ) as client:
             response = await client.post(
-                "/internal/knowledgebases/test/graph",
-                json={"concepts": [], "arrows": []},
+                "/internal/knowledgebases/test/delta",
+                json={"format_version": 1, "kb_id": "kb-test", "data_epoch": "epoch", "sequence": 1, "batch_id": "batch", "concepts": [], "arrows": []},
             )
 
-        await callback_fired.wait()
+        await asyncio.wait_for(callback_fired.wait(), timeout=1.0)
         return response.status_code, callback_delay
 
     status_code, callback_delay = asyncio.run(exercise_api())
@@ -84,7 +80,7 @@ def test_slow_authorized_wiki_read_does_not_block_other_requests() -> None:
                 "/knowledgebases/music/concepts/concept-1/wiki"
             )
 
-        await callback_fired.wait()
+        await asyncio.wait_for(callback_fired.wait(), timeout=1.0)
         return response.status_code, response.json()["wiki_content"], callback_delay
 
     status_code, wiki_content, callback_delay = asyncio.run(exercise_api())

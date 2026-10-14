@@ -1,0 +1,54 @@
+{
+  "date": "2026-10-11",
+  "hashAlgorithm": "SHA256",
+  "pathsRelativeTo": "repository root",
+  "files": [
+    {
+      "path": "plans/evidence/demand-performance-phase4-improvements/measurements.json",
+      "bytes": 4401,
+      "sha256": "88fa2f77c6f7bc55d42dc66fa6cffa89d26115f64c6a338a35fbcf085645af2f"
+    },
+    {
+      "path": "my-react-flow-app/src/store/knowledgeGraphAtoms.js",
+      "bytes": 4680,
+      "sha256": "f6fb51822d0e15702ab90e3cb802f6ed02a1b1ed82cbe957b551a4f2cad21aa8"
+    },
+    {
+      "path": "my-react-flow-app/src/hooks/useGraphYjsBinding.js",
+      "bytes": 13005,
+      "sha256": "69d6367b15b07447bc68283d4a7dbe1c36474d5b4c9832b7974f508cc9968985"
+    },
+    {
+      "path": "my-react-flow-app/src/components/CustomNode.jsx",
+      "bytes": 16186,
+      "sha256": "e097c08b7d99b44daa1fa15d3997a63ab933101e6e79f2c193cd5342f8149eaa"
+    },
+    {
+      "path": "my-react-flow-app/tests/unit/entityStorage.test.js",
+      "bytes": 4250,
+      "sha256": "bcab417c59c47491c9b010747ba1447cad09a7448998fa5c1a837e7b2ef0608a"
+    },
+    {
+      "path": "my-react-flow-app/tests/component/graph-mutation-context.browser.test.jsx",
+      "bytes": 5276,
+      "sha256": "fbf8527523eb3649a5d4bc82936dd5ce15c2e883b837968f2455635ef36bdf68"
+    },
+    {
+      "path": "my-react-flow-app/src/hooks/useFlowAnimation.js",
+      "bytes": 19083,
+      "sha256": "e788d81b499699897fe8bc09da5f1ef41eeb6c27b98c72f152ac5d88c8ce0067"
+    },
+    {
+      "path": "my-react-flow-app/src/utils/fcoseAnimation.js",
+      "bytes": 10052,
+      "sha256": "beb72bc40717fe2fa643204c31b3cc034541cea60811cb226bd30624cee3a00b"
+    }
+  ],
+  "build": {
+    "path": "my-react-flow-app/dist/assets/index-DvqNXoUu.js",
+    "bytes": 2203773,
+    "sha256": "4dbb1aac49fb7bc2955c4e4d4b00e0b7cceb2c3856d13b76ba329b00cdbe7b01"
+  },
+  "scope": "Approved batched entity propagation and narrow card props only; animation remains unchanged.",
+  "historicalPhase4ManifestUnmodified": true
+}

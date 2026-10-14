@@ -1,0 +1,128 @@
+{
+  "events": [
+    {
+      "t": 16.2,
+      "slug": "/login",
+      "nodes": 0,
+      "edges": 0,
+      "doc": null,
+      "provider": null
+    },
+    {
+      "t": 150.5,
+      "click": "login-submit-button"
+    },
+    {
+      "t": 482.9,
+      "slug": "/",
+      "nodes": 0,
+      "edges": 0,
+      "doc": null,
+      "provider": null
+    },
+    {
+      "t": 771.4000000022352,
+      "click": "kb-team-option-__admin__-demand-research"
+    },
+    {
+      "t": 924.5,
+      "slug": "/kb/demand-research",
+      "nodes": 0,
+      "edges": 0,
+      "doc": null,
+      "provider": null
+    },
+    {
+      "t": 1074.5,
+      "slug": "/kb/demand-research",
+      "nodes": 0,
+      "edges": 0,
+      "doc": 1,
+      "provider": null,
+      "client": 1613241627,
+      "entities": 0,
+      "startup": "checking",
+      "generation": null
+    },
+    {
+      "t": 1341.2,
+      "slug": "/kb/demand-research",
+      "nodes": 0,
+      "edges": 0,
+      "doc": 2,
+      "provider": 3,
+      "client": 714775148,
+      "entities": 0,
+      "startup": "connecting",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD"
+    },
+    {
+      "t": 1591.2,
+      "slug": "/kb/demand-research",
+      "nodes": 0,
+      "edges": 0,
+      "doc": 2,
+      "provider": 3,
+      "client": 714775148,
+      "entities": 475,
+      "startup": "connecting",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD"
+    },
+    {
+      "t": 1607.9,
+      "slug": "/kb/demand-research",
+      "nodes": 475,
+      "edges": 0,
+      "doc": 2,
+      "provider": 3,
+      "client": 714775148,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    },
+    {
+      "t": 2032.9,
+      "slug": "/kb/demand-research",
+      "nodes": 475,
+      "edges": 873,
+      "doc": 2,
+      "provider": 3,
+      "client": 714775148,
+      "entities": 475,
+      "startup": "missing-doc-and-seeded",
+      "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+      "layout": null,
+      "layoutStart": null
+    }
+  ],
+  "longTasks": [
+    {
+      "t": 1612.699999999255,
+      "duration": 130
+    },
+    {
+      "t": 1743.699999999255,
+      "duration": 296
+    },
+    {
+      "t": 2042.199999999255,
+      "duration": 2250
+    }
+  ],
+  "frames": [
+    {
+      "t": 91.2,
+      "gap": 75
+    },
+    {
+      "t": 2032.9,
+      "gap": 425
+    },
+    {
+      "t": 4287,
+      "gap": 2254.1
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "date": "2026-10-09",
+  "sqlite_schema_version": 2,
+  "semantic_format_version": 1,
+  "journal_native_contracts_passed": 13,
+  "runtime_native_contracts_passed": 14,
+  "total_focused_checks_passed": 150,
+  "empty_graph_recovery": {
+    "startup_status": 200,
+    "load_state": "loaded",
+    "applied_sequence": 3,
+    "concepts": 0,
+    "arrows": 0
+  },
+  "retirement_checkpoint": {
+    "kb_id": "01a11d71-2ab8-78e8-973b-10091fa54d22",
+    "data_epoch": "655665be-22fb-4844-94c9-e6ebdf3cdfb2",
+    "accepted_sequence": 6,
+    "applied_sequence": 6,
+    "retired_sequence": 6,
+    "batch_id": null,
+    "accepted_at": "2026-10-08T22:14:09.776Z",
+    "type": "projection-status",
+    "request_id": "retired-checkpoint-1791500930306",
+    "room_generation": "YI421ihffeUy_KlSJ40XKUi8j7P1mS4v",
+    "status": "ok"
+  },
+  "final_version_navigation": {
+    "target": {
+      "slug": "demand-sandbox",
+      "teamId": "",
+      "nodes": 475,
+      "edges": 873
+    },
+    "total_ready_ms": 2182.7000000029802,
+    "longest_task_ms": 283,
+    "outgoing_accept_barriers": 0
+  },
+  "post_retirement_crash": {
+    "receipt": {
+      "kb_id": "01a11d71-3c1e-75a7-9a05-fd306d07469c",
+      "data_epoch": "92fb9f43-5ed2-42e3-8fe0-cda47d33e8b0",
+      "accepted_sequence": 4,
+      "applied_sequence": 3,
+      "retired_sequence": 3,
+      "batch_id": "b941c987-3e9a-4dbd-a29b-c44f63a1bb40",
+      "accepted_at": "2026-10-08T23:11:01.667Z",
+      "append_ms": 11.210931000008713,
+      "serialization_ms": 0.12475000001722947,
+      "commit_ms": 6.712716999987606,
+      "type": "acceptance",
+      "request_id": "final-schema-crash-1791501061637",
+      "room_generation": "LJ6s0snL_YaLnHERCX6iO65RDuQsKhJ9",
+      "status": "ok"
+    },
+    "acceptance_ms": 117.10000000149012,
+    "expected_position_x": 707.341059573157,
+    "recovered_position_x": 707.341059573157,
+    "new_generation": true,
+    "checkpoint": {
+      "kb_id": "01a11d71-3c1e-75a7-9a05-fd306d07469c",
+      "data_epoch": "92fb9f43-5ed2-42e3-8fe0-cda47d33e8b0",
+      "applied_sequence": 4,
+      "applied_batch_id": "b941c987-3e9a-4dbd-a29b-c44f63a1bb40"
+    },
+    "counts": [
+      475,
+      873
+    ],
+    "fixture_positions_restored": true
+  },
+  "final_schema_full_storage": {
+    "filesystem_bytes": 25165824,
+    "free_before_failure_bytes": 23511040,
+    "sqlite_failure": "database or disk is full",
+    "first_durable_sequence": 1,
+    "recovered_sequence_after_failure": 1,
+    "recovered_position": 42,
+    "prior_wiki_preserved": true,
+    "pre_fix_acknowledged_tail_survived": true,
+    "successful_followup_sequence": 2
+  },
+  "limitations": [
+    "Main repeated-run distributions were captured before the final retirement/empty-stream corrections. The same production frontend bundle was used for the additional final-version transition and real crash recovery.",
+    "Retirement reclaims applied payload pages while retaining small immutable identity/hash/ordering records; it is not audit-history retention or an immediate file-size shrink guarantee.",
+    "Restore checkpoints must align. A TypeDB backup older than the retired watermark fails closed."
+  ]
+}

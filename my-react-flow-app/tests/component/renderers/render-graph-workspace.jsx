@@ -5,6 +5,7 @@ import * as Y from 'yjs';
 import '@xyflow/react/dist/style.css';
 
 import { CustomNode } from '@/components/CustomNode';
+import { NodeMeasurementProvider } from '@/contexts/NodeMeasurementContext';
 import { GraphContextMenu } from '@/components/GraphContextMenu';
 import { DetailPanel } from '@/components/DetailPanel';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
@@ -12,7 +13,7 @@ import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
 import { TodoDrawer } from '@/components/TodoDrawer';
 import { TypeSelectorMenu } from '@/components/TypeSelectorMenu';
 import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
-import { YjsContext } from '@/contexts/YjsContext';
+import { YjsProvider } from '@/contexts/YjsContext';
 import {
   edgesDataAtom,
   entityAtomFamily,
@@ -76,6 +77,8 @@ export function GraphWorkspace({
   const [deleteRequest, setDeleteRequest] = useState({ open: false, ids: [] });
   const [tsmOpen, setTsmOpen] = useState(false);
   const pendingWikiNodeRef = useRef(null);
+  const pendingNavigationRef = useRef(null);
+  useEffect(() => () => clearTimeout(pendingNavigationRef.current), []);
   const [dontAskAgain, setDontAskAgain] = useState(false);
   const collaborationSession = useMemo(() => ({
     editing: editingState,
@@ -294,7 +297,7 @@ export function GraphWorkspace({
 
   return (
     <JotaiProvider store={store}>
-      <YjsContext.Provider value={yjs}>
+      <YjsProvider value={yjs}>
         <div
           style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: 1000, height: 650 }}
           onKeyDown={(event) => {
@@ -304,11 +307,14 @@ export function GraphWorkspace({
           }}
         >
           <ReactFlowProvider>
+            <NodeMeasurementProvider>
             <ReactFlow
               nodes={nodes}
               edges={edges}
               nodeTypes={{ concept: CustomNode }}
               onNodeClick={(event, node) => {
+                clearTimeout(pendingNavigationRef.current);
+                pendingNavigationRef.current = null;
                 if (event.shiftKey) {
                   setSelectedIds((current) => {
                     const next = new Set(current);
@@ -317,11 +323,18 @@ export function GraphWorkspace({
                   });
                   return;
                 }
-                setSelectedId(node.id);
-                setSelectedIds((current) => current.size === 0 ? current : new Set());
-                onNavigate(node.id);
+                // Match App's deferred CCN activation so a real double-click can
+                // rename without the preceding click opening the wiki.
+                pendingNavigationRef.current = setTimeout(() => {
+                  pendingNavigationRef.current = null;
+                  setSelectedId(node.id);
+                  setSelectedIds((current) => current.size === 0 ? current : new Set());
+                  onNavigate(node.id);
+                }, 250);
               }}
               onNodeDoubleClick={(_event, node) => {
+                clearTimeout(pendingNavigationRef.current);
+                pendingNavigationRef.current = null;
                 setSelectedIds(new Set());
                 window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId: node.id } }));
               }}
@@ -358,6 +371,7 @@ export function GraphWorkspace({
             >
               <Background />
             </ReactFlow>
+            </NodeMeasurementProvider>
           </ReactFlowProvider>
           <GraphContextMenu
             menuState={menuState}
@@ -379,7 +393,8 @@ export function GraphWorkspace({
             currentTypeName="unidentified_flying_concept"
             onSelect={selectWikiEntityType}
           />
-          <div data-testid="component-detail-panel" data-node-id={selectedId ?? undefined}>
+          {/* Keep the absolute detail panel inside its own grid column. */}
+          <div style={{ position: 'relative' }} data-testid="component-detail-panel" data-node-id={selectedId ?? undefined}>
             {selectedId && realDetailPanel ? (
               <DetailPanel
                 nodeId={selectedId}
@@ -428,7 +443,7 @@ export function GraphWorkspace({
             }}
           />
         </div>
-      </YjsContext.Provider>
+      </YjsProvider>
     </JotaiProvider>
   );
 }

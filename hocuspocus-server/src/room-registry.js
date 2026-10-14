@@ -62,8 +62,7 @@ function documentLoadedSuccessfully(document) {
 
 export function createRoomRegistry({
   hocuspocus,
-  persistDocumentSnapshot,
-  waitForStoreQuiescence = async () => {},
+  acceptDocumentChanges,
   idleTtlMs = DEFAULT_IDLE_TTL_MS,
   maxWarmDocuments,
   pendingAuthenticationTtlMs = DEFAULT_PENDING_AUTH_TTL_MS,
@@ -78,8 +77,8 @@ export function createRoomRegistry({
   if (!hocuspocus?.documents || typeof hocuspocus.openDirectConnection !== 'function') {
     throw new Error('A Hocuspocus 4.6 collaboration core is required');
   }
-  if (typeof persistDocumentSnapshot !== 'function') {
-    throw new Error('persistDocumentSnapshot is required');
+  if (typeof acceptDocumentChanges !== 'function') {
+    throw new Error('acceptDocumentChanges is required');
   }
 
   const ttlMs = nonNegativeInteger(idleTtlMs, 'ROOM_IDLE_TTL_MS');
@@ -125,8 +124,8 @@ export function createRoomRegistry({
     let timer;
     return Promise.race([
       promise,
-      new Promise((resolve) => {
-        timer = setTimer(() => resolve('timeout'), settleTimeoutMs);
+      new Promise((_, reject) => {
+        timer = setTimer(() => reject(roomError('TIMEOUT')), settleTimeoutMs);
       }),
     ]).finally(() => clearTimer(timer));
   }
@@ -178,11 +177,12 @@ export function createRoomRegistry({
     }
 
     if (skipPersistence && force) {
+      record.document.__forceRoomUnload = true;
       record.document.removeDirectConnection();
       record.lease.document = null;
     } else {
       try {
-        await withSettleTimeout(persistDocumentSnapshot(record.documentName, record.document));
+        await withSettleTimeout(acceptDocumentChanges(record.documentName, record.document));
       } catch (error) {
         record.lastPersistenceFailure = {
           at: now(),
@@ -192,6 +192,10 @@ export function createRoomRegistry({
           `[RoomRegistry] Final persistence failed for "${record.documentName}" during ${reason}: `
           + record.lastPersistenceFailure.code,
         );
+        if (!force || reason !== 'shutdown') {
+          scheduleIdle(record);
+          return false;
+        }
       }
 
       record.document.__forceRoomUnload = true;
@@ -203,8 +207,6 @@ export function createRoomRegistry({
         );
       }
 
-      hocuspocus.flushPendingStores?.();
-      await withSettleTimeout(waitForStoreQuiescence(record.documentName)).catch(() => undefined);
     }
     await forceActualUnload(record);
 
@@ -300,8 +302,6 @@ export function createRoomRegistry({
         lastPersistenceFailure: null,
         loadState: document.__loadState === 'loaded' ? 'loaded' : 'missing',
         protectedOperations: 0,
-        confirmationInFlight: false,
-        lastConfirmationStartedAt: null,
       };
       rooms.set(documentName, record);
       scheduleIdle(record);
@@ -417,6 +417,7 @@ export function createRoomRegistry({
 
   return {
     rooms,
+    finishLoading: (documentName) => loadingRooms.get(documentName)?.catch(() => undefined) ?? Promise.resolve(),
     openForStartup,
     authenticate,
     beforeSync,

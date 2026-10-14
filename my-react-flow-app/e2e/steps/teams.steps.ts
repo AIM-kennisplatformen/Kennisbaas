@@ -36,6 +36,7 @@ interface TeamsScenarioState {
   teamIdsByName: Map<string, string>;
   activeEmail?: string;
   lastInvitationId?: string;
+  invitationIdsByTarget: Map<string, string>;
   lastInvitationToken?: string;
   lastDeclineToken?: string;
   lastResponseStatus?: number;
@@ -57,6 +58,7 @@ function scenarioState(scenarioKey: object): TeamsScenarioState {
       accountsByEmail: new Map(),
       teamsByName: new Map(),
       teamIdsByName: new Map(),
+      invitationIdsByTarget: new Map(),
     };
     stateByScenario.set(scenarioKey, state);
   }
@@ -285,6 +287,7 @@ async function inviteAs(
     if (response.status() === 201) {
       const body = (await response.json()) as { invitation_id: string };
       state.lastInvitationId = body.invitation_id;
+      state.invitationIdsByTarget.set(JSON.stringify([teamId, inviteeEmail.toLowerCase()]), body.invitation_id);
     }
     return response.status();
   } finally {
@@ -607,13 +610,15 @@ When('the invitation expires', async ({ scenarioKey }) => {
 
 When(
   '{string} revokes the invitation for {string} to {string}',
-  async ({ scenarioKey }, email: string, _inviteeEmail: string, _team: string) => {
+  async ({ scenarioKey }, email: string, inviteeEmail: string, team: string) => {
     const state = scenarioState(scenarioKey);
-    if (!state.lastInvitationId) throw new Error('No invitation ID captured to revoke.');
+    const teamId = await teamIdByName(scenarioKey, team);
+    const invitationId = state.invitationIdsByTarget.get(JSON.stringify([teamId, inviteeEmail.toLowerCase()]));
+    if (!invitationId) throw new Error(`No invitation recorded for ${inviteeEmail} to ${team}.`);
     const request = await ctx();
     try {
       const response = await request.post(
-        `${BACKEND_URL}/registry/teams/invitations/${state.lastInvitationId}/revoke`,
+        `${BACKEND_URL}/registry/teams/invitations/${invitationId}/revoke`,
         { headers: authHeader(scenarioKey, email) },
       );
       state.lastResponseStatus = response.status();

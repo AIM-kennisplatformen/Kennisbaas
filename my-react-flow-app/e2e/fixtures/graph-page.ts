@@ -1126,29 +1126,43 @@ export class GraphPage {
   async dragHandleToEmpty(
     node: Locator,
     sourceHandleId: string
-  ): Promise<void> {
+  ): Promise<{ x: number; y: number; startedAt: number; targetIsPane: boolean }> {
     await this.hoverNode(node);
 
     const srcHandle = this.getSourceHandle(node, sourceHandleId);
     await srcHandle.waitFor({ state: 'attached' });
     const srcCenter = await this.getHandleCenter(srcHandle);
+    const startedAt = await this.page.evaluate(() => {
+      // @ts-expect-error - App.jsx exposes the last connection-end event.
+      delete window.__lastConnectEnd;
+      return Date.now();
+    });
 
     await this.page.mouse.move(srcCenter.x, srcCenter.y);
     ;
     await this.page.mouse.down();
     ;
 
-    // Move to an empty area (top-left corner of canvas)
-    const canvasBox = await this.graphCanvas.boundingBox();
-    if (!canvasBox) throw new Error('Cannot get canvas bounding box');
-
-    const emptyX = canvasBox.x + 15;
-    const emptyY = canvasBox.y + 15;
-
-    await this.page.mouse.move(emptyX, emptyY, { steps: 15 });
-    ;
+    // Choose a hit-tested pane point rather than assuming a canvas corner is empty.
+    const pane = this.graphCanvas.locator('.react-flow__pane');
+    const drop = await pane.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      for (let row = 1; row < 10; row += 1) {
+        for (let column = 1; column < 10; column += 1) {
+          const x = Math.round(box.left + box.width * column / 10);
+          const y = Math.round(box.top + box.height * row / 10);
+          if (document.elementFromPoint(x, y) === el) return { x, y };
+        }
+      }
+      throw new Error('No empty React Flow pane point is available for the handle drop');
+    });
+    await this.page.mouse.move(drop.x, drop.y, { steps: 15 });
+    const targetIsPane = await pane.evaluate((el, point) => (
+      document.elementFromPoint(point.x, point.y) === el
+    ), drop);
+    if (!targetIsPane) throw new Error('The handle drop target is no longer the empty React Flow pane');
     await this.page.mouse.up();
-    ;
+    return { ...drop, startedAt, targetIsPane };
   }
 
   /**
@@ -1175,8 +1189,24 @@ export class GraphPage {
    * React Flow renders a `.react-flow__connection` element during handle drag.
    */
   async isConnectionPreviewVisible(): Promise<boolean> {
-    const connectionLine = this.page.locator('.react-flow__connection');
-    return (await connectionLine.count()) > 0;
+    return this.page.locator('.react-flow__connection path').evaluateAll((paths) => paths.some((path) => {
+      if (!(path instanceof SVGGeometryElement) || path.getTotalLength() <= 0) return false;
+      const box = path.getBoundingClientRect();
+      if ((box.width <= 0 && box.height <= 0) || box.right <= 0 || box.bottom <= 0
+        || box.left >= window.innerWidth || box.top >= window.innerHeight) return false;
+      for (let element: Element | null = path; element; element = element.parentElement) {
+        const style = window.getComputedStyle(element);
+        if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) <= 0) return false;
+      }
+      const style = window.getComputedStyle(path);
+      const stroke = style.stroke;
+      const alpha = stroke.includes('/')
+        ? stroke.match(/\/\s*([\d.]+)%?\s*\)$/)
+        : stroke.startsWith('rgba(') ? stroke.match(/,\s*([\d.]+)\s*\)$/) : null;
+      return stroke !== 'none' && stroke !== 'transparent'
+        && (!alpha || Number(alpha[1]) > 0)
+        && parseFloat(style.strokeWidth) > 0 && Number(style.strokeOpacity) > 0;
+    }));
   }
 
   /**

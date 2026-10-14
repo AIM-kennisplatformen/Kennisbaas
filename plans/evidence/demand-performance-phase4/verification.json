@@ -1,0 +1,104 @@
+{
+  "date": "2026-10-11",
+  "scope": "Retained synchronous fCoSE, local interpolation, final-only Yjs coordinates; no worker/time-slicing/new progress protocol",
+  "decisions": {
+    "spacing": {
+      "selected": "Increase layout spacing",
+      "nodeSeparation": 600,
+      "idealEdgeLength": 900
+    },
+    "remainingCollisions": {
+      "selected": "Allow residual overlaps",
+      "collisionSeparationPass": false
+    }
+  },
+  "focusedChecks": [
+    {
+      "command": "cd my-react-flow-app && npm run test:component -- tests/component/flow-animation.browser.test.jsx",
+      "result": "passed",
+      "cases": 25,
+      "redBeforeFix": {
+        "cases": 22,
+        "failed": 21
+      },
+      "contracts": [
+        "ID-bound interpolation and final publication",
+        "obsolete request/document and queued final-frame edits",
+        "authoritative/local coordinates, drag, membership/endpoints and measurements",
+        "harmless metadata/selection changes",
+        "supersession/stop/unmount",
+        "reduced motion",
+        "blocked final publication"
+      ]
+    },
+    {
+      "command": "cd my-react-flow-app && npm run test:unit -- tests/unit/layoutClaim.test.js",
+      "result": "passed",
+      "cases": 4,
+      "contracts": [
+        "exact existing15000ms stale boundary",
+        "old owner cannot complete/release successor",
+        "completed/cancelled request lifecycle",
+        "two real Y.Docs converge on one owner after simultaneous claims synchronize"
+      ]
+    },
+    {
+      "command": "node --test hocuspocus-server/test/seed-geometry.test.js",
+      "result": "passed",
+      "cases": 1,
+      "redBeforeFix": {
+        "cardOverlaps": 151
+      }
+    },
+    {
+      "command": "cd my-react-flow-app && COMPOSE_PROJECT_NAME=demand-phase4 HOCUSPOCUS_SERVICE_TOKEN=local-dev-hocuspocus-service-token npm run test:e2e -- -- e2e/features/seeded-layout-persistence.feature -g \"Two clients viewing the same initially unpositioned seed run only one layout\" --project=chromium --no-deps --workers=1",
+      "result": "passed",
+      "scenarios": 1,
+      "playwrightDurationSeconds": 14.1,
+      "stackLifecycleMs": 48267,
+      "testRunMs": 22159
+    },
+    {
+      "command": "cd my-react-flow-app && npm run build",
+      "result": "passed",
+      "bundle": "dist/assets/index-CH5WXUjF.js",
+      "warnings": [
+        "Existing Vite large-chunk warning"
+      ]
+    },
+    {
+      "command": "cd my-react-flow-app && npx eslint src/hooks/useFlowAnimation.js src/utils/fcoseAnimation.js src/utils/layoutClaim.js src/App.jsx tests/component/flow-animation.browser.test.jsx tests/unit/layoutClaim.test.js",
+      "result": "passed",
+      "warnings": 0
+    }
+  ],
+  "browserProofs": {
+    "ordinaryFinalOnly": "collaborative-layout-smoke.json",
+    "correctedFirstOpen": "fixed-seed-smoke.json",
+    "remoteCoordinateTopologyPhysicalDragAndNavigation": "cancellation-smoke.json",
+    "sharedOwnerExpiredClaimAndReducedMotion": "ownership-reduced-motion-smoke.json"
+  },
+  "environments": {
+    "stack": "Isolated demand-phase4 Compose project, only disposable knowledgebases",
+    "mainBrowser": "Google Chrome154.0.8037.98, separate spawned profile,1440x900 CSS,deviceScaleFactor1.25",
+    "peer": "Managed Chromium, separate profile,1440x900 CSS,deviceScaleFactor1",
+    "seedInvestigation": "Managed Chromium,1920x1080 CSS,deviceScaleFactor1.25",
+    "nodeProfiler": "Node24.4.0,darwin,arm64",
+    "frontendProof": "Vite development source; production bundle built but not served for these recordings"
+  },
+  "limitations": [
+    "Synchronous calculation and interpolation/update long tasks remain.",
+    "Residual manual card overlaps explicitly accepted; no collision-free runtime guarantee.",
+    "Existing shared claim is not a server lease or globally exclusive lock under partition.",
+    "Hard navigation may leave a running claim at peers until stale takeover; obsolete coordinate publication was blocked.",
+    "Optional component packing is inactive without layoutUtilities.",
+    "Native Node timings have instrumentation overhead and are not browser timings.",
+    "No whole feature/suite, hosted rollout or user-device acceptance."
+  ],
+  "excludedProbes": [
+    "Initial standalone profiler await timed out; its cause was not independently traced. The finite profiler explicitly exits after measurement, and the timeout is not treated as a solver duration.",
+    "First focused Playwright launch stopped at CI preflight because the local service token was not explicitly supplied; corrected invocation passed.",
+    "Unconstrained moving-target drag attempts did not prove an edit during animation and are not counted as passes. The recorded passing native gesture locks the drag target before triggering cleanup and then moves it.",
+    "An HMR peer momentarily had empty graph maps; endpoint-edit smoke only ran after actual entity/edge/handle counts were ready."
+  ]
+}

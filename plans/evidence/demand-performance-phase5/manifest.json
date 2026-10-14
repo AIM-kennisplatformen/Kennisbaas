@@ -1,0 +1,488 @@
+{
+  "date": "2026-10-11",
+  "hash": "SHA256",
+  "fileCount": 29,
+  "files": [
+    {
+      "path": "measurements.json",
+      "bytes": 4923,
+      "sha256": "44e1991e22c5c3601bcb0e8e6c8a2ee770ea8689cab2a0677818b29e44338941"
+    },
+    {
+      "path": "verification.json",
+      "bytes": 5851,
+      "sha256": "eaf372338d57bb707bbcd3549bc8177f1cea6f70964ebe934995ac1479db4889"
+    },
+    {
+      "path": "production-authentication-recovery.json",
+      "bytes": 592,
+      "sha256": "8ec092c786f36a2d2f423c172f8d475016747dcea5dfdea8d6755892454b3bf4"
+    },
+    {
+      "path": "production-authentication-restored.webp",
+      "bytes": 33460,
+      "sha256": "e9110079e7e4b93076586df42d71b03e57faa8ec650aaf6cd466779902590e3f"
+    },
+    {
+      "path": "production-authentication-chooser.webp",
+      "bytes": 11806,
+      "sha256": "67d0178c8a8b3705697c22bb186d19d105ec73e91b735c3a0066f9aff15806f8"
+    },
+    {
+      "path": "final-index.html",
+      "bytes": 464,
+      "sha256": "2ffb959cf92fa2bab23799055c1eaa476ef4b7d433a5ba61643cf1c719d4eebb"
+    },
+    {
+      "path": "index-oZsj2-8z.js.gz",
+      "bytes": 683913,
+      "sha256": "dfc1342e0eff6bdd680f4929f143e63fc1b7c79d6f9462d2741bbc2a59dc6360"
+    },
+    {
+      "path": "index-BsyU7PPV.js.gz",
+      "bytes": 683903,
+      "sha256": "560778c1593e6219cdb2132d362e9515b19ad578fe6d8b88d41bd604007b4cfc"
+    },
+    {
+      "path": "authentication-recovery-red.stack.log.gz",
+      "bytes": 2796,
+      "sha256": "837a2286b5e90f37606cabb6bcc1ecbab5d548aa1b1964f001f143b46d3e012e"
+    },
+    {
+      "path": "authentication-recovery.stack.log.gz",
+      "bytes": 2095,
+      "sha256": "96573cf5fae605cedddadc96c68821354169a30d5c0d9acdd7b6da19159ff073"
+    },
+    {
+      "path": "historical-wiki-probe-dom-retention.json",
+      "bytes": 12647,
+      "sha256": "e5b0c2643a28bc4f0e8d3d03591c423302aad0519e933b5272cc6b45a9a95daa"
+    },
+    {
+      "path": "wiki-retention-after.json",
+      "bytes": 1038,
+      "sha256": "4a28631bfcd8db491d77c74adb6780a64d00350f9c06df6f217c766e7729752e"
+    },
+    {
+      "path": "transport-auth-denial.json",
+      "bytes": 620,
+      "sha256": "8d8c6a5365a173045ba9cbddb6eca92694cab7748878f3133e8815c2415a4858"
+    },
+    {
+      "path": "transport-auth-denial.webp",
+      "bytes": 10532,
+      "sha256": "4cce118a130056e9586a2d82ac3ca2ec507b4ca5cc8a5a266d1d19f1e35ec5ee"
+    },
+    {
+      "path": "startup-auth-denial.json",
+      "bytes": 526,
+      "sha256": "dcdb8f34f9637a46159ffaa86c9e2a26850c5095b7e23a891b7c590d4f0b05c5"
+    },
+    {
+      "path": "startup-auth-denial.webp",
+      "bytes": 11736,
+      "sha256": "9899bd6b17fb389ca76f193f726348c75ffbf24a5316b624e8852a942b624ce8"
+    },
+    {
+      "path": "stale-generation.stack.log.gz",
+      "bytes": 2776,
+      "sha256": "89333c3c4bd91caa653b29ed0657df535d37dfa0674f76b64aaf435b6feea2ac"
+    },
+    {
+      "path": "offline-recovery.stack.log.gz",
+      "bytes": 2684,
+      "sha256": "08f5f4c832577cdd18792480b1d8b6b4afa7410495a95c7f9d7de0cc3f7c42c1"
+    },
+    {
+      "path": "idle-final.json",
+      "bytes": 7212,
+      "sha256": "4501540b2abc710833a73fb8611862a42690b95583b8631a6a362df25616f9bd"
+    },
+    {
+      "path": "production-dist.tar.gz",
+      "bytes": 17526044,
+      "sha256": "b3c3b1639a116d7d08d744cf936e965fc79e59542009f2e85c775d1aa0297e4c"
+    },
+    {
+      "path": "shipping-demand-after.webp",
+      "bytes": 69208,
+      "sha256": "31b93b91de44f979cd8d5ded23d313b9a89128a5a25cd5d1a81924c980a09407"
+    },
+    {
+      "path": "index-Dde7kfya.js.gz",
+      "bytes": 685609,
+      "sha256": "1e0856dcecfed257263f133ac697b07caa76c81f57bdb49687014b5d6360e509"
+    },
+    {
+      "path": "cross-knowledgebase-after.json",
+      "bytes": 2405,
+      "sha256": "e1829c6d99c19131320bede57f6dfce2b313b173faafa8798df209e844a1bbb8"
+    },
+    {
+      "path": "ordinary-loss-after.json",
+      "bytes": 1100,
+      "sha256": "621d7ced7156e04bc4f4c6d815ce4cb7c1d4c527f8f57136b7d2b52cf0d952d3"
+    },
+    {
+      "path": "team-retention-after.json",
+      "bytes": 3678,
+      "sha256": "de7703a93053a5cb2b94cfbc7fb9e221ac73502ce03c458ef071f0a1cf443fb8"
+    },
+    {
+      "path": "retaining-path-before.json.gz",
+      "bytes": 6477,
+      "sha256": "42dba109dd3d96ce6a04543873b84ebb9b7ca4f971ab17b6b6ed6df7078fc81f"
+    },
+    {
+      "path": "controlled-suspension.json",
+      "bytes": 6086,
+      "sha256": "10fd58faaa0b97e77e010aa4d4b208e7cd73995306bb8847da8374a88a4cd1f1"
+    },
+    {
+      "path": "idle-before-lifetime-fix.json",
+      "bytes": 4344,
+      "sha256": "8d3f61e6f878769402f843fe7c5cb6702ab308579b96c63b567b231b996fc82d"
+    },
+    {
+      "path": "team-retention-before.json",
+      "bytes": 3686,
+      "sha256": "cb9bcf3696eafac9b97ff071be6aa192c201e5da322f732584b2e4d686177929"
+    }
+  ],
+  "finalSourceFiles": [
+    {
+      "path": "my-react-flow-app/src/App.jsx",
+      "bytes": 134295,
+      "sha256": "9de21211ff1e05a05af061e3a63edeb791cd0c048c100683cd452cb6c499f95b"
+    },
+    {
+      "path": "my-react-flow-app/src/hooks/useYjsProvider.js",
+      "bytes": 31439,
+      "sha256": "af3d87103d4b923920f4ec3fd5d4f35dc69f61abe6b942a849b6ee460bf8248c"
+    },
+    {
+      "path": "my-react-flow-app/src/collaboration/collaborationSession.js",
+      "bytes": 7867,
+      "sha256": "88bb560cbe6d88ca02dec19e6260470136a9945c917c3f4631d037b7dfdc3b04"
+    },
+    {
+      "path": "my-react-flow-app/package.json",
+      "bytes": 3369,
+      "sha256": "b7c4936a607a52a77d4148722ff19a99e9fecb92b0c5f58949fb884e564d8e59"
+    },
+    {
+      "path": "my-react-flow-app/package-lock.json",
+      "bytes": 272749,
+      "sha256": "ff1d5e0c224a556ddea80ff198f7890d60363a6dd20f98bdd0be2a0984645d8d"
+    },
+    {
+      "path": "my-react-flow-app/Dockerfile",
+      "bytes": 907,
+      "sha256": "18329d98a257398e21a7c840422fcca2e4cf3cc22672d26bc5e8943ceb99845c"
+    },
+    {
+      "path": "my-react-flow-app/patches/y-protocols-awareness.mjs",
+      "bytes": 2018,
+      "sha256": "7efe4159e8ca983aeacf5443b1ccdf39b93acbeb6e4b4a57575c105325a6e7cf"
+    },
+    {
+      "path": "my-react-flow-app/tests/unit/collaborationSession.test.js",
+      "bytes": 14945,
+      "sha256": "4b303d56571ac75db4607ddcccb6fba7ef6e81fcd5c3b994610a460e3215bbe0"
+    },
+    {
+      "path": "my-react-flow-app/tests/component/yjs-provider-ownership.browser.test.jsx",
+      "bytes": 26115,
+      "sha256": "a6dadd799023d2b7d7968252fdf9a1321b5d79dcd055387dfb0e2425701b14a5"
+    },
+    {
+      "path": "my-react-flow-app/tests/native/awareness-lifecycle.test.mjs",
+      "bytes": 4326,
+      "sha256": "9c105baddf0483debf45cf0ac03892d00972d955ebaea937429934bc2bc818d2"
+    },
+    {
+      "path": "my-react-flow-app/tests/native/provider-retention.test.mjs",
+      "bytes": 5608,
+      "sha256": "be52487695a59d8d573c5467712ba00a798b08110562559d40c4108485e7ae2c"
+    },
+    {
+      "path": "my-react-flow-app/e2e/features/collaboration-safety.feature",
+      "bytes": 4393,
+      "sha256": "f94601eaeba57926ae7a251aad114a3edbf3c3a8564a08c81515aa712b1d5722"
+    },
+    {
+      "path": "my-react-flow-app/e2e/steps/collaboration-safety.steps.ts",
+      "bytes": 33123,
+      "sha256": "f72464f2df104d606e3d8ca8a4bd36f5c75328cba06c97cd2ec1137d387740ff"
+    },
+    {
+      "path": "scripts/run-test-stack.mjs",
+      "bytes": 15216,
+      "sha256": "a49f88c8d36a5877f7de55963516aaebc80a9ed769d9ed828ffc9b7d328e18bd"
+    },
+    {
+      "path": "my-react-flow-app/README.md",
+      "bytes": 7286,
+      "sha256": "fc17c6ca98d5f79ef24e8b2470492d312fdb9c744a5893250bd3ac5d1a49bd1a"
+    },
+    {
+      "path": "hocuspocus-server/README.md",
+      "bytes": 12322,
+      "sha256": "fe356b98d2a6aa5c0fdd292dd8470992ff86e942dd11c858e47957ce6c13191a"
+    },
+    {
+      "path": "plans/demand-performance-plan.md",
+      "bytes": 121325,
+      "sha256": "972363a4a2b561ebdc20636c1fcc00987815b59471ef1666fbbe5472cf0f31fc"
+    }
+  ],
+  "productionArchiveMembers": [
+    {
+      "path": "._.",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./._index.html",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./index.html",
+      "bytes": 464,
+      "sha256": "e8de731ef62157e481ca4a11a82c2c27b6d88a1d145f3ed2a4c4de29c03481bb"
+    },
+    {
+      "path": "./._vite.svg",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./vite.svg",
+      "bytes": 1497,
+      "sha256": "4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb"
+    },
+    {
+      "path": "./._background.jpg",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./background.jpg",
+      "bytes": 699949,
+      "sha256": "9000d5cc2e1f516386479f1509057724580a4fa3fc118bf9ccd361c98db1ebf4"
+    },
+    {
+      "path": "./._cloud.html",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./cloud.html",
+      "bytes": 509720,
+      "sha256": "87483eefa9d4a1c1912600536a5285c93f7646f93343166fabc51af24802cebe"
+    },
+    {
+      "path": "./._fonts",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./._assets",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./assets/._index-CCuSoSXf.css",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./assets/index-CCuSoSXf.css",
+      "bytes": 117751,
+      "sha256": "7e8bb032c7afbfb28b7be30140f53fe272f82f791ddc8c07c441c7ca49c58f70"
+    },
+    {
+      "path": "./assets/._index-Cum0InrD.js",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./assets/index-Cum0InrD.js",
+      "bytes": 2204448,
+      "sha256": "0d118c431e663a82c7be64fd3a52ff0856b41453ee65e933ef44dd19c68f649e"
+    },
+    {
+      "path": "./fonts/._SourceSerif4-Italic-VariableFont.ttf",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/SourceSerif4-Italic-VariableFont.ttf",
+      "bytes": 843444,
+      "sha256": "b9d01bde7da209e796bf2e66b112d79fdfe74e70315d4b19eca03532dab62673"
+    },
+    {
+      "path": "./fonts/._SourceSerif4-Italic-VariableFont.woff2",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/SourceSerif4-Italic-VariableFont.woff2",
+      "bytes": 342984,
+      "sha256": "685f48816ed292702f4e466e2c21b5fe82b4d25055c1e37360a87b4b6b5c4aca"
+    },
+    {
+      "path": "./fonts/._Overpass-Italic-VariableFont.ttf",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/Overpass-Italic-VariableFont.ttf",
+      "bytes": 286200,
+      "sha256": "65b58d9aef4306a26f98128a13b23797fe79b0c219dbedd192b81746d2e94f6c"
+    },
+    {
+      "path": "./fonts/._Merriweather-Italic-VariableFont.woff2",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/Merriweather-Italic-VariableFont.woff2",
+      "bytes": 2466764,
+      "sha256": "5e5a8b63e756af35178a2c17b660aa240365492a90f50943f50ec7d03be0d429"
+    },
+    {
+      "path": "./fonts/._ShantellSans-Italic-VariableFont.ttf",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/ShantellSans-Italic-VariableFont.ttf",
+      "bytes": 1521652,
+      "sha256": "e54f504a75f715982b2100056125b7de961be0ee33e2930e146577bd2343ab59"
+    },
+    {
+      "path": "./fonts/._Merriweather-VariableFont.woff2",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/Merriweather-VariableFont.woff2",
+      "bytes": 2474612,
+      "sha256": "89eeee22b47d23640e04cc233d260a8e6089125c1154b391e1fb617c841346f3"
+    },
+    {
+      "path": "./fonts/._SourceSerif4-VariableFont.woff2",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/SourceSerif4-VariableFont.woff2",
+      "bytes": 423948,
+      "sha256": "97489b8b613c45e2159edcf8e6af18ce14f509c0c0cda19cc24da235e7735f56"
+    },
+    {
+      "path": "./fonts/._SourceSerif4-VariableFont.ttf",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/SourceSerif4-VariableFont.ttf",
+      "bytes": 1196808,
+      "sha256": "d9845c36f34d9e359d8485f2c107a9f38115aad60ef35d9bab12272df3748618"
+    },
+    {
+      "path": "./fonts/._ShantellSans-Italic-VariableFont.woff2",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/ShantellSans-Italic-VariableFont.woff2",
+      "bytes": 518656,
+      "sha256": "d9b17892378d3d72e7549a001305e58066f5a0ef20c3e24d7819ba9ecbffa70e"
+    },
+    {
+      "path": "./fonts/._pwac beoordelingshulp-e94df678d4671549de91b5e4f200bfc6.xlsx",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/pwac beoordelingshulp-e94df678d4671549de91b5e4f200bfc6.xlsx",
+      "bytes": 53832,
+      "sha256": "daeb418ac37795bde8ebddf8c3b404023b1fbdda4f148d872830739f89f3d35a"
+    },
+    {
+      "path": "./fonts/._Merriweather-VariableFont.ttf",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/Merriweather-VariableFont.ttf",
+      "bytes": 4598556,
+      "sha256": "74f80c64c921efa4557be52e76608b25a36cb7ee8e9aaf1ec505deb408efe6a5"
+    },
+    {
+      "path": "./fonts/._Merriweather-Italic-VariableFont.ttf",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/Merriweather-Italic-VariableFont.ttf",
+      "bytes": 4561024,
+      "sha256": "46488bb6930b8e629771f3e703d2bfffc5c8f251cd108a548ee7d6cfe5a7faf5"
+    },
+    {
+      "path": "./fonts/._Overpass-VariableFont.ttf",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/Overpass-VariableFont.ttf",
+      "bytes": 315752,
+      "sha256": "0516f1a37568550ddad79404f48039a1460518dc1cddfc2edaa933b0a68a068b"
+    },
+    {
+      "path": "./fonts/._ShantellSans-VariableFont.woff2",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/ShantellSans-VariableFont.woff2",
+      "bytes": 436124,
+      "sha256": "28c8b392fb4a1a699a4b40cfc2daee8848e1bebe993f1491e0ec0c693656abba"
+    },
+    {
+      "path": "./fonts/._ShantellSans-VariableFont.ttf",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/ShantellSans-VariableFont.ttf",
+      "bytes": 1266596,
+      "sha256": "f180782c44af5e4f31264512b426dc010fffeb728b3cfb5689541b469f37cdfd"
+    },
+    {
+      "path": "./fonts/._Overpass-Italic-VariableFont.woff2",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/Overpass-Italic-VariableFont.woff2",
+      "bytes": 127104,
+      "sha256": "a773a3a987ce924c0cb257dd66917f693a222ba6edc0f900b9205dd05c846a83"
+    },
+    {
+      "path": "./fonts/._Overpass-VariableFont.woff2",
+      "bytes": 163,
+      "sha256": "98ac05f6481ee1751e442c032e92167fbfdff9aa00d79d43f95bb7e8a4d610e7"
+    },
+    {
+      "path": "./fonts/Overpass-VariableFont.woff2",
+      "bytes": 128676,
+      "sha256": "c3c1a9dd67ada10facdf01ea23467956cc50003d5da2214b0b7c394ffc9ec0f1"
+    }
+  ],
+  "replay": "Extract production-dist.tar.gz, replace index.html with final-index.html, and decompress index-oZsj2-8z.js.gz into assets/index-oZsj2-8z.js. The shared CSS/fonts/images match the measured build. Raw heap snapshots were never saved.",
+  "review": "Security-sensitive client authentication rejection and editing behavior; human review by Robert Holwerda required."
+}

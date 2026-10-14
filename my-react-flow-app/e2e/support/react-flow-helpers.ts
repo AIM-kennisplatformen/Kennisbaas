@@ -53,9 +53,8 @@ export async function getViewport(page: Page): Promise<Viewport> {
  */
 export async function waitForAnimationComplete(page: Page, timeout = 2000): Promise<void> {
   // Poll the viewport transform until it stops changing rather than sleeping a
-  // fixed duration. This returns as soon as the animation settles (faster, and
-  // robust to animations that run longer than a fixed sleep). Falls back to the
-  // provided timeout as an upper bound.
+  // fixed duration. This returns as soon as the animation settles and fails
+  // when the provided timeout expires before the viewport becomes stable.
   const pollIntervalMs = 100;
   const requiredStableReads = 3;
   const start = Date.now();
@@ -83,6 +82,8 @@ export async function waitForAnimationComplete(page: Page, timeout = 2000): Prom
 
     previous = current;
   }
+
+  throw new Error(`React Flow animation did not complete within ${timeout}ms`);
 }
 
 /**

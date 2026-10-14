@@ -8,11 +8,11 @@ Feature: Relation role-player inheritance round-trip
   # corrupted role players on readback: backend/app/services/graph_service.py
   # _arrow_to_response then falls back to str(arrow.source) instead of a UUID.
   # These scenarios create edges across DIFFERENT concrete concept subtypes via
-  # the internal full-graph API and assert both inherited role players hydrate
+  # the internal delta API and assert both inherited role players hydrate
   # back to valid concept UUIDs that reference real concepts.
 
   Background:
-    Given docker-compose services are running
+    Given the isolated TypeDB-backed API is available
     And a knowledgebase "test-role-inherit" with schema "music" and seeded graph data exists
 
   Scenario: An arrow across two distinct concrete concept subtypes hydrates both role players
@@ -21,7 +21,7 @@ Feature: Relation role-player inheritance round-trip
     When the Hocuspocus service adds a "musician" concept "Regression Source" to the captured full graph
     And the Hocuspocus service adds a "band" concept "Regression Target" to the captured full graph
     And the Hocuspocus service adds an arrow between those concepts to the captured full graph
-    And the Hocuspocus service calls POST /internal/knowledgebases/test-role-inherit/graph with the captured full graph
+    And the Hocuspocus service calls POST /internal/knowledgebases/test-role-inherit/delta with the captured changes
     Then the upsert response status is 200
     When the Hocuspocus service calls GET /internal/knowledgebases/test-role-inherit/graph
     Then the final graph readback status is 200
@@ -34,7 +34,7 @@ Feature: Relation role-player inheritance round-trip
     When the Hocuspocus service adds a "musician" concept "Reference Source" to the captured full graph
     And the Hocuspocus service adds a "band" concept "Reference Target" to the captured full graph
     And the Hocuspocus service adds an arrow between those concepts to the captured full graph
-    And the Hocuspocus service calls POST /internal/knowledgebases/test-role-inherit/graph with the captured full graph
+    And the Hocuspocus service calls POST /internal/knowledgebases/test-role-inherit/delta with the captured changes
     Then the upsert response status is 200
     When the Hocuspocus service calls GET /internal/knowledgebases/test-role-inherit/graph
     Then the final graph readback status is 200

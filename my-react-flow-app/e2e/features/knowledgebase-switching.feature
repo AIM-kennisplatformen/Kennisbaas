@@ -41,7 +41,10 @@ Feature: Switching between knowledgebases
   Scenario: Switching teams within one knowledgebase applies each team subset
     Given I belong to two teams with disjoint subsets in one knowledgebase
     Then only team A's subset projection should be visible
+    Given team B's projection response is delayed
     When I switch to team B in the current knowledgebase
+    Then a blocking wait modal should hide the graph until the projection is ready
+    When team B's projection response arrives
     Then team B should become the active stored identity
     And the schema should be requested for team B's subset
     And only team B's subset projection should be visible

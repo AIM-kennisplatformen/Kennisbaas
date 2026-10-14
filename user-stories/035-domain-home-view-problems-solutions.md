@@ -23,6 +23,8 @@ The Views entry **Everything · problems ↔ solutions** uses the same layout wi
 
 A hint line under the layout buttons states what the active layout arranges.
 
+Problems and Solutions highlight one type without removing the other type or resizing its ring. Changing Node spacing or Node size recalculates the domain centres so the expanded rings remain separated.
+
 ## Acceptance Criteria
 
 ### AC-1: Home view state

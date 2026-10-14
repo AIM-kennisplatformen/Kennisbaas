@@ -13,22 +13,37 @@ Feature: Preventive collaboration safety
     And "Alice" is signed in as "alice@example.com" and viewing knowledgebase "Music" as team "Curators"
     And "Bob" is signed in as "bob@example.com" and viewing knowledgebase "Music" as team "Curators"
 
-  Scenario: Same-generation reconnect saves an offline edit only after TypeDB confirmation
+  Scenario: Same-generation reconnect durably accepts an offline edit before database application
     Given Alice remembers her collaboration document and room generation
+    And "Alice" and "Bob" have opened the wiki for node "Luna Rivers"
     When Alice loses her network connection
     And Alice renames "Luna Rivers" to "Luna Offline Confirmed" while disconnected
+    And "Alice" appends "Phase 5 offline wiki survives." to the wiki editor
+    And "Alice" blurs the wiki editor
     And Alice restores her network connection
     Then Alice reuses the same collaboration document and room generation
-    And Alice sees the edit reported saved after TypeDB contains "Luna Offline Confirmed"
+    And Alice retains her collaboration provider during ordinary transport recovery
+    And Alice sees durable acceptance followed by TypeDB application of "Luna Offline Confirmed"
+    And "Bob" should see "Phase 5 offline wiki survives." in the wiki editor within 3 seconds
+    And the offline wiki text "Phase 5 offline wiki survives." is stored with concept "Luna Offline Confirmed"
+
+  Scenario: Rejected collaboration credentials return to a usable knowledgebase chooser
+    When Alice's collaboration credential is rejected during route renewal
+    Then Alice returns to the knowledgebase chooser without a wait modal
+    When Alice restores her collaboration credential and reopens Music
+    Then Alice can edit the recovered Music graph
 
   Scenario: An evicted generation rejects the old offline document before sync
     Given "Bob" closes their browser tab
     And Alice remembers her collaboration document and room generation
+    And the saved Music graph contains the complete original concept "Luna Rivers"
     When Alice loses her network connection
     And Alice renames "Luna Rivers" to "Discarded Offline Edit" while disconnected
     And the Music collaboration room is explicitly evicted
+    And a fresh client opens the current Music collaboration generation
     And Alice restores her network connection
-    Then Alice receives a new collaboration document and room generation
+    Then the old offline document is rejected with "ROOM_GENERATION_CHANGED" before it can sync
+    And Alice receives a new collaboration document and room generation
     And the discarded offline title never reaches the current shared graph
 
   Scenario: Another connected user keeps the room generation active
@@ -36,9 +51,19 @@ Feature: Preventive collaboration safety
     When Alice loses her network connection
     And Alice restores her network connection
     Then Alice reuses the same collaboration document and room generation
+    And Alice retains her collaboration provider during ordinary transport recovery
     And Bob remains connected to the same shared graph
 
-  Scenario: TypeDB persistence failure never produces a saved message
+  Scenario: TypeDB failure delays projection without blocking durable acceptance
     When TypeDB persistence becomes unavailable
     And Alice renames "Luna Rivers" to "Persistence Pending" while connected
-    Then Hocuspocus remains available and Alice is warned that saving is not confirmed
+    Then Hocuspocus remains available and Alice sees accepted changes with pending database application
+
+  Scenario: Durably accepted graph and wiki edits survive Hocuspocus container replacement before projection
+    Given Alice has opened the wiki before the database outage
+    When TypeDB persistence becomes unavailable
+    And Alice changes a concept title, position, and wiki before requesting durable acceptance
+    And Hocuspocus is killed immediately after the journal receipt and its container is replaced
+    And TypeDB is restored and Alice reloads the recovered collaboration room
+    Then Alice sees the exact accepted graph, wiki, and position values
+    And TypeDB eventually applies the accepted checkpoint and exact values

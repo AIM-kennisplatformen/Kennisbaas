@@ -16,22 +16,21 @@ link out to deeper docs rather than duplicating them.
 
 ## Demo vs local configuration
 
-`docker-compose.yml` is the **demo / deployment** config — its `frontend` service
-points at the hosted `*.kennisbaas.demopreview.nl` services, and Dokploy reads
-**only** this file.
+`docker-compose.yml` builds a production static frontend served by Nginx on
+port 5173. Its build-time public endpoints default to the hosted
+`*.kennisbaas.demopreview.nl` services. Dokploy reads **only** this file.
 
 `docker-compose.override.yml` is **auto-merged** by a bare `docker compose up`
-(no `-f` flags) and repoints the frontend at the local containers
-(`ws://localhost:1234`, `http://localhost:1235`, `http://localhost:8000`). It is
-**committed on purpose** so local dev and E2E behave the same for everyone.
+(no `-f` flags). It selects the Vite development image with bind mounts and HMR,
+and repoints the frontend at local containers. It is **committed on purpose**.
 
 - **Local dev / tests:** `docker compose up` → base + override → local URLs.
 - **Demo / deploy (or to reproduce demo locally):**
-  `docker compose -f docker-compose.yml up` → base only → demo URLs.
+  `docker compose -f docker-compose.yml up --build` → base only → demo URLs.
 
-> `environment` is written **map-style** in both files, so Compose merges
-> **key-by-key**. The override only sets the three URL keys; `CHOKIDAR_USEPOLLING`
-> and other base keys are inherited automatically.
+Production `VITE_*` values are build args. Endpoint changes require rebuilding
+the frontend image; runtime environment cannot rewrite the bundle. See
+[`README.md`](README.md#production-frontend-image) for deployment details.
 
 ## Full stack & E2E tests
 

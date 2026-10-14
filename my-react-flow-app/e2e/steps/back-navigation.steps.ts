@@ -191,9 +191,11 @@ Then('no application error is shown', async ({ graphPage, page }) => {
   await expect(page.locator('.react-flow')).toBeVisible();
   expect(graphPage.pageErrors).toEqual([]);
   expect(graphPage.unexpectedDialogs).toEqual([]);
+  // Browser ResizeObserver delivery warnings are not application failures;
+  // resource failures (including schema/graph requests) must remain visible.
   const significantErrors = graphPage.consoleErrors.filter(
-    (message) => !message.includes('ResizeObserver')
-      && !message.includes('Failed to load resource'),
+    (message) => message !== 'ResizeObserver loop limit exceeded'
+      && message !== 'ResizeObserver loop completed with undelivered notifications.',
   );
   expect(significantErrors).toEqual([]);
 });

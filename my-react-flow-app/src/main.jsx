@@ -6,19 +6,8 @@ import '@xyflow/react/dist/style.css';
 import './index.css'
 import App from './App.jsx'
 
-/**
- * Jotai store instance - exported for Y.js observer access.
- *
- * Y.js observers run outside React's render cycle, so they need
- * direct access to the store to update atoms. This pattern is
- * recommended by Jotai for external integrations.
- *
- * Usage in Y.js observers:
- *   import { jotaiStore } from '../main'
- *   import { entityAtomFamily } from '../store/knowledgeGraphAtoms'
- *   jotaiStore.set(entityAtomFamily(id), newData)
- */
-export const jotaiStore = createStore();
+// This store belongs to the application root; bindings use the mounted Provider.
+const jotaiStore = createStore();
 
 // Function to initialize and render the application
 async function fetchDataAndRender() {

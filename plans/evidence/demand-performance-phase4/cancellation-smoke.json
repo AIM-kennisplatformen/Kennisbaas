@@ -1,0 +1,281 @@
+{
+  "remoteCoordinate": {
+    "metrics": {
+      "teamSlug": "phase4-fixed-seed-7ca679fe",
+      "loadState": "missing",
+      "startupState": "missing-doc-and-seeded",
+      "isSynced": true,
+      "isSeededWorkspace": true,
+      "isAnimating": false,
+      "nodeCount": 475,
+      "lastLayoutSource": "cleanup-button",
+      "lastLayoutCompletedSource": null,
+      "autoFcoseStartedAt": null,
+      "autoFcoseCompletedAt": null,
+      "lastLayoutCancelledSource": "cleanup-button",
+      "lastLayoutCancellationReason": "coordinates-changed"
+    },
+    "claim": null,
+    "publications": [
+      {
+        "at": 58030.39999997616,
+        "changed": 1,
+        "ids": [
+          "d841fc5c-dee1-5140-b798-7b91e14aa507"
+        ],
+        "claim": {
+          "status": "running",
+          "clientId": 299586636,
+          "startedAt": 1791709505556
+        }
+      }
+    ],
+    "editedId": "d841fc5c-dee1-5140-b798-7b91e14aa507",
+    "editedPosition": {
+      "x": 17500,
+      "y": 16500
+    },
+    "local": {
+      "x": 17500,
+      "y": 16500
+    },
+    "otherSharedPositionsUnchanged": true
+  },
+  "physicalDrag": {
+    "id": "d841fc5c-dee1-5140-b798-7b91e14aa507",
+    "claimStartedAt": 1791709693841,
+    "metrics": {
+      "teamSlug": "phase4-fixed-seed-7ca679fe",
+      "loadState": "missing",
+      "startupState": "missing-doc-and-seeded",
+      "isSynced": true,
+      "isSeededWorkspace": true,
+      "isAnimating": false,
+      "nodeCount": 475,
+      "lastLayoutSource": "cleanup-button",
+      "lastLayoutCompletedSource": "cleanup-button",
+      "autoFcoseStartedAt": null,
+      "autoFcoseCompletedAt": null,
+      "lastLayoutCancelledSource": "cleanup-button",
+      "lastLayoutCancellationReason": "drag-start"
+    },
+    "claim": null,
+    "publications": [
+      {
+        "at": 245992.39999997616,
+        "changed": 1,
+        "ids": [
+          "d841fc5c-dee1-5140-b798-7b91e14aa507"
+        ],
+        "claim": null
+      }
+    ],
+    "before": {
+      "x": -1296.2710018100001,
+      "y": 1600.5316710405457
+    },
+    "after": {
+      "x": 730.1324149458609,
+      "y": 1719.1571610973751
+    },
+    "otherSharedPositionsUnchanged": true,
+    "gesture": "Native pointer-down locks the card before a programmatic real cleanup-button click; subsequent native mouse moves trigger drag-start cancellation and drag-stop persistence.",
+    "peerAgrees": true,
+    "localSharedAgreementTolerance": 0.011
+  },
+  "remoteTopology": {
+    "metrics": {
+      "teamSlug": "phase4-fixed-seed-7ca679fe",
+      "loadState": "missing",
+      "startupState": "missing-doc-and-seeded",
+      "isSynced": true,
+      "isSeededWorkspace": true,
+      "isAnimating": false,
+      "nodeCount": 475,
+      "lastLayoutSource": "cleanup-button",
+      "lastLayoutCompletedSource": null,
+      "autoFcoseStartedAt": null,
+      "autoFcoseCompletedAt": null,
+      "lastLayoutCancelledSource": "cleanup-button",
+      "lastLayoutCancellationReason": "topology-changed"
+    },
+    "claim": null,
+    "coordinatePublications": [],
+    "coordinatesUnchanged": true
+  },
+  "documentReplacement": {
+    "started": {
+      "claim": {
+        "status": "running",
+        "clientId": 479909872,
+        "startedAt": 1791709981907
+      }
+    },
+    "coordinatePublications": [],
+    "outgoingCoordinatesUnchanged": true,
+    "remainingClaim": {
+      "status": "running",
+      "clientId": 479909872,
+      "startedAt": 1791709981907
+    },
+    "incoming": {
+      "url": "http://localhost:5173/kb/phase4-seed-music-e2115a26",
+      "count": 34,
+      "metrics": {
+        "teamSlug": "phase4-seed-music-e2115a26",
+        "loadState": "loaded",
+        "startupState": "ready",
+        "isSynced": true,
+        "isSeededWorkspace": false,
+        "isAnimating": false,
+        "nodeCount": 34,
+        "lastLayoutSource": null,
+        "lastLayoutCompletedSource": null,
+        "autoFcoseStartedAt": null,
+        "autoFcoseCompletedAt": null
+      },
+      "positions": {
+        "b04965e6-a9bb-591f-8f8a-1adcb2c8dc39": {
+          "x": 745.06,
+          "y": 168.14
+        },
+        "4b166dbe-d99d-5091-abdd-95b83330ed3a": {
+          "x": 503.67,
+          "y": 297
+        },
+        "98123fde-012f-5ff3-8b50-881449dac91a": {
+          "x": 134.87,
+          "y": -349.97
+        },
+        "6ed955c6-506a-5343-9be4-2c0afae02eef": {
+          "x": 433.08,
+          "y": -621.3
+        },
+        "c8691da2-158a-5ed6-8537-0e6f140801f2": {
+          "x": -1180.47,
+          "y": -344.27
+        },
+        "a6c4fc8f-6950-51de-a9ae-2c519c465071": {
+          "x": -608.71,
+          "y": 697.18
+        },
+        "a9f96b98-dd44-5216-ab0d-dbfc6b262edf": {
+          "x": 424.36,
+          "y": -156.42
+        },
+        "e99caacd-6c45-5906-bd9f-b79e62f25963": {
+          "x": 172.7,
+          "y": -128.09
+        },
+        "e4d80b30-151e-51b5-9f4f-18a3b82718e6": {
+          "x": -6.61,
+          "y": 130.82
+        },
+        "0159d6c7-973f-5e7a-a9a0-d195d0ea6fe2": {
+          "x": -117.23,
+          "y": 819.19
+        },
+        "7fef88f7-411d-5669-b42d-bf5fc7f9b58b": {
+          "x": 818.97,
+          "y": -885.19
+        },
+        "4c507660-a83b-55c0-9b2b-83eccb07723d": {
+          "x": 270.32,
+          "y": 8.7
+        },
+        "a1b9b633-da11-58be-b1a9-5cfa2848f186": {
+          "x": -31.58,
+          "y": -671.98
+        },
+        "c2708a8b-120a-56f5-a30d-990048af87cc": {
+          "x": -854.87,
+          "y": -697.49
+        },
+        "e7263999-68b6-5a23-b530-af25b7efd632": {
+          "x": -482.25,
+          "y": 292.14
+        },
+        "91c274f2-9a0d-5ce6-ac3d-7529f452df21": {
+          "x": 249.62,
+          "y": 352.55
+        },
+        "0ff1e264-520d-543a-87dd-181a491e667e": {
+          "x": 41.91,
+          "y": 410.96
+        },
+        "23986425-d3a5-5e13-8bab-299745777a8d": {
+          "x": -387.39,
+          "y": -756.13
+        },
+        "c15b38c9-9a3e-543c-a703-dd742f25b4d5": {
+          "x": -274.66,
+          "y": -232.08
+        },
+        "db680066-c83d-5ed7-89a4-1d79466ea62d": {
+          "x": -1233.1,
+          "y": 80.12
+        },
+        "cadb7952-2bba-5609-88d4-8e47ec4e7920": {
+          "x": -961.13,
+          "y": 348.5
+        },
+        "35140057-a2a4-5adb-a500-46f8ed8b66a9": {
+          "x": -58.32,
+          "y": -324.2
+        },
+        "292c8e99-2378-55aa-83d8-350e0ac3f1cc": {
+          "x": -942.23,
+          "y": -302.64
+        },
+        "0e3b230a-0509-55d8-96a0-9875f387a2be": {
+          "x": -382.11,
+          "y": 461.55
+        },
+        "ce1ae2d5-3454-5952-97ff-36ff935bcfe9": {
+          "x": -479.58,
+          "y": -382.37
+        },
+        "33677b87-bc8d-5ff6-9a25-fe60225e4bf0": {
+          "x": -749.26,
+          "y": -36.74
+        },
+        "ed2305ae-e8f9-5387-b860-3d80ae6c02f7": {
+          "x": -240.99,
+          "y": 71.7
+        },
+        "604ed872-ae2d-5d91-8e3e-572f3a3aaaa5": {
+          "x": 679.64,
+          "y": -246.01
+        },
+        "8f8173d9-2f8d-5636-a693-24d9f79ba651": {
+          "x": 665.9,
+          "y": -489.68
+        },
+        "36eb8d4d-b854-51f1-9fdf-3735964225d5": {
+          "x": 372.5,
+          "y": 705.06
+        },
+        "3493b6ca-f84b-56a9-97cc-c0bd1c46c4c0": {
+          "x": -1175.4,
+          "y": -745.91
+        },
+        "f413ea13-fcd9-5b44-9d22-1fa1f7b063a5": {
+          "x": -134.6,
+          "y": 577.78
+        },
+        "52524d6e-10dc-5261-aa36-8b2efcbaa5f0": {
+          "x": 1093.1,
+          "y": -532.69
+        },
+        "66e549b7-01e2-5d07-98d5-430f74d8d3b2": {
+          "x": 7.64,
+          "y": -517.74
+        }
+      },
+      "canonicalCoordinateMismatches": 0
+    }
+  },
+  "limitations": [
+    "Earlier unconstrained moving-target drag probes missed the moving card or finished after interpolation; they are not counted as passes. The passing physical drag probe checks a new authoritative position, one changed entity, no layout coordinate batch, and peer/local agreement. A hard navigation can leave the outgoing claim running at the peer until the retained stale rule permits takeover; no outgoing coordinates were published."
+  ]
+}

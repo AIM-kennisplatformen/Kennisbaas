@@ -1,0 +1,38 @@
+{
+  "productionImage": "sha256:d855a3a9b31b3908cb85f97364156628e577fdbb934faa6f53a72f21b1f25da2",
+  "productionHealth": "healthy",
+  "localCompose": {
+    "target": "development",
+    "command": [
+      "npm",
+      "run",
+      "dev",
+      "--",
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "5173"
+    ],
+    "sourceBind": true,
+    "nodeModulesVolume": true,
+    "polling": "true"
+  },
+  "serverCompose": {
+    "target": "production",
+    "command": null,
+    "runtimeEnvironment": null,
+    "volumes": [],
+    "publicBuildArgs": {
+      "VITE_APP_MODE": "demo",
+      "VITE_BACKEND_URL": "https://api.test.example.nl",
+      "VITE_HOCUSPOCUS_STATUS_URL": "https://collab.test.example.nl",
+      "VITE_HOCUSPOCUS_URL": "wss://collab.test.example.nl",
+      "VITE_OFFLINE_EDIT_GRACE_MS": "120000"
+    }
+  },
+  "buildWarning": {
+    "jsBytes": 2191700,
+    "warning": "Vite reported chunks larger than 500 kB after minification"
+  },
+  "verification": "HTTP serving contract failed against prior Vite image and passed against production image; no permanent source/config wiring tests added."
+}

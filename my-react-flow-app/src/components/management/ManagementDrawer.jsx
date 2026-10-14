@@ -66,6 +66,7 @@ export function ManagementDrawer({
         data-testid="management-drawer"
         data-width={width}
         showCloseButton={false}
+        aria-describedby={undefined}
         className={`kb-paper inset-y-0 right-0 left-auto top-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-y-0 border-r-0 border-l border-stone-300 bg-[#f3efe8] p-0 shadow-2xl transition-[width] duration-300 ease-out motion-reduce:transition-none data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right sm:max-w-none ${widthClass}`}
         onCloseAutoFocus={(event) => {
           event.preventDefault();

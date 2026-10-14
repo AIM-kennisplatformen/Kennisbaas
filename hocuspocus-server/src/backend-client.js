@@ -11,6 +11,7 @@ function normalizeGraph(payload) {
   return {
     concepts: Array.isArray(payload?.concepts) ? payload.concepts : [],
     arrows: Array.isArray(payload?.arrows) ? payload.arrows : [],
+    checkpoint: payload?.checkpoint,
   };
 }
 
@@ -75,10 +76,10 @@ export function createBackendClient({ backendUrl, serviceToken, fetchImpl = fetc
       return request(`/internal/knowledgebases/${encodeURIComponent(kbSlug)}/startup-status`);
     },
 
-    persistGraph(kbSlug, graph) {
-      return request(`/internal/knowledgebases/${encodeURIComponent(kbSlug)}/graph`, {
+    applyDelta(kbSlug, batch) {
+      return request(`/internal/knowledgebases/${encodeURIComponent(kbSlug)}/delta`, {
         method: 'POST',
-        body: normalizeGraph(graph),
+        body: batch,
       });
     },
 
@@ -86,11 +87,5 @@ export function createBackendClient({ backendUrl, serviceToken, fetchImpl = fetc
       return request(`/schema/internal/knowledgebases/${encodeURIComponent(kbSlug)}/concept-types`);
     },
 
-    persistWiki(kbSlug, wikis) {
-      return request(`/internal/knowledgebases/${encodeURIComponent(kbSlug)}/wiki/bulk`, {
-        method: 'POST',
-        body: { wikis: Array.isArray(wikis) ? wikis : [] },
-      });
-    },
   };
 }

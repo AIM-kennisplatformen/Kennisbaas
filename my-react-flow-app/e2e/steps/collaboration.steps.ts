@@ -12,7 +12,6 @@
 import { expect, Page } from '@playwright/test';
 import { Given, When, Then, type UserSession } from '../fixtures/test';
 import {
-  expectPositionChanged,
   expectPositionChangedByLabel,
   expectPositionMatchesByLabel,
   getEntityPosition,
@@ -31,11 +30,18 @@ type SharedDocumentSize = {
   entityIdCount: number;
   wikiRootName: string | null;
   wikiRootLength: number;
+  entityIds: string[];
+  entities: Record<string, unknown>;
+  edges: Record<string, unknown>;
+  wikis: Record<string, unknown>;
+  wikiRoots: Record<string, string>;
 };
 
 type CollaborationState = {
   entityUuidsByOriginalLabel: Map<string, string>;
   positionsAfterDrag: Map<string, { x: number; y: number }>;
+  positionsBeforeDrag: Map<string, { x: number; y: number }>;
+  expectedPositionsById: Map<string, { x: number; y: number }>;
   rememberedDocumentSize: SharedDocumentSize | null;
 };
 
@@ -47,6 +53,8 @@ function getCollaborationState(scenarioKey: object): CollaborationState {
     state = {
       entityUuidsByOriginalLabel: new Map(),
       positionsAfterDrag: new Map(),
+      positionsBeforeDrag: new Map(),
+      expectedPositionsById: new Map(),
       rememberedDocumentSize: null,
     };
     collaborationStates.set(scenarioKey, state);
@@ -55,8 +63,8 @@ function getCollaborationState(scenarioKey: object): CollaborationState {
 }
 
 /**
- * Measure the shared Y.Doc: entity index vs entity map, plus the child count of
- * one non-empty wiki root. A stale-document merge doubles all three.
+ * Snapshot the shared graph and every wiki root, alongside the size diagnostics.
+ * Equal counts alone cannot detect replaced IDs or stale content.
  */
 async function readSharedDocumentSize(
   page: Page,
@@ -65,9 +73,7 @@ async function readSharedDocumentSize(
   return await page.evaluate((rootName) => {
     // @ts-expect-error - window.ydoc is exposed by the app
     const ydoc = window.ydoc;
-    if (!ydoc) {
-      return { clientId: null, entityCount: 0, entityIdCount: 0, wikiRootName: null, wikiRootLength: 0 };
-    }
+    if (!ydoc) throw new Error('Shared document is unavailable');
     // Roots the browser never opened arrive as generic AbstractTypes without a
     // `length` getter; their child count is still tracked in `_length`. Fail
     // loudly if a Y.js upgrade renames that, rather than reporting an empty
@@ -98,6 +104,18 @@ async function readSharedDocumentSize(
       entityIdCount: ydoc.getArray('entityIds').length,
       wikiRootName,
       wikiRootLength: wikiRootName ? childCount(wikiRootName) : 0,
+      entityIds: ydoc.getArray('entityIds').toArray().map(String).sort(),
+      entities: ydoc.getMap('entities').toJSON(),
+      edges: ydoc.getMap('edges').toJSON(),
+      wikis: ydoc.getMap('wikis').toJSON(),
+      wikiRoots: Object.fromEntries([...ydoc.share.keys()]
+        .filter((key) => String(key).startsWith('wiki-root-'))
+        .sort()
+        .map((key) => {
+          // Match the editor's root type, including roots this browser never opened.
+          const root = ydoc.getXmlElement(key);
+          return [String(key), root.toString()];
+        })),
     };
   }, preferredWikiRoot);
 }
@@ -213,11 +231,13 @@ When(
     if (!beforePosition) throw new Error(`Node "${title}" has no position before drag`);
     const state = getCollaborationState(scenarioKey);
     state.entityUuidsByOriginalLabel.set(title, beforeEntity.concept_uuid);
+    state.positionsBeforeDrag.set(beforeEntity.concept_uuid, beforePosition);
     const key = `${userName}:${title}`;
 
     await session.graphPage.dragNodeByLabel(title, deltaX, deltaY);
     const afterPosition = await expectPositionChangedByLabel(session.page, title, beforePosition, 5, 15000);
     state.positionsAfterDrag.set(key, afterPosition);
+    state.expectedPositionsById.set(beforeEntity.concept_uuid, afterPosition);
   },
 );
 
@@ -237,6 +257,8 @@ Given(
       size = await readSharedDocumentSize(session.page);
       expect(size.entityCount, JSON.stringify(size)).toBeGreaterThan(0);
       expect(size.entityIdCount, JSON.stringify(size)).toBe(size.entityCount);
+      expect(size.entityIds).toEqual(Object.keys(size.entities).sort());
+      expect(new Set(size.entityIds).size).toBe(size.entityIds.length);
       expect(size.wikiRootName, 'expected at least one hydrated wiki root').not.toBeNull();
       expect(size.wikiRootLength).toBeGreaterThan(0);
     }).toPass({ timeout: 15000, intervals: [250, 500, 1000] });
@@ -274,7 +296,8 @@ When('{string} reconnects', async ({ userSessions }, userName: string) => {
 
 async function goOffline(session: UserSession): Promise<void> {
   await session.context.setOffline(true);
-  await session.page.evaluate(() => window.yjsProvider?.configuration?.websocketProvider?.disconnect());
+  // Close the socket, not the transport: disconnect() opts out of automatic retry.
+  await session.page.evaluate(() => window.yjsProvider?.configuration?.websocketProvider?.webSocket?.close(4000, 'Test network interruption'));
   await session.page.waitForFunction(
     () => window.yjsProvider?.configuration?.websocketProvider?.status === 'disconnected',
     undefined,
@@ -353,18 +376,19 @@ Then(
 
 Then(
   '{string} should see entity {string} position changed within {int} seconds',
-  async ({ userSessions }, userName: string, entityId: string, seconds: number) => {
+  async ({ userSessions, scenarioKey }, userName: string, entityId: string, seconds: number) => {
     const session = userSessions.get(userName);
     if (!session) throw new Error(`User ${userName} not found`);
 
     const timeoutMs = seconds * 1000;
 
-    // Capture current position as baseline
-    const baseline = await getYjsEntityPosition(session.page, entityId);
-    const baselinePos = baseline ?? { x: 0, y: 0 };
-
-    // Wait for position to actually change from baseline
-    await expectPositionChanged(session.page, entityId, baselinePos, 1, timeoutMs);
+    const state = getCollaborationState(scenarioKey);
+    const baseline = state.positionsBeforeDrag.get(entityId);
+    const expected = state.expectedPositionsById.get(entityId);
+    if (!baseline || !expected) throw new Error(`No recorded drag for entity "${entityId}"`);
+    expect(Math.hypot(expected.x - baseline.x, expected.y - baseline.y)).toBeGreaterThan(1);
+    await expect.poll(() => getYjsEntityPosition(session.page, entityId), { timeout: timeoutMs })
+      .toEqual(expected);
   }
 );
 
@@ -421,38 +445,21 @@ Then(
 Then('{string} should sync with the latest state', async ({ userSessions }, userName: string) => {
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
-
-  // Wait for Y.js connection to be established and synced
+  const source = [...userSessions.entries()].find(([name]) => name !== userName)?.[1];
+  if (!source) throw new Error('Latest-state sync requires another shared session as its oracle');
+  expect(source.kbSlug).toBe(session.kbSlug);
+  await waitForSync(source.page, 15000);
+  const expected = await readSharedDocumentSize(source.page);
+  expect(expected.entityIds.length).toBeGreaterThan(0);
+  expect(expected.entityIds).toEqual(Object.keys(expected.entities).sort());
+  expect(new Set(expected.entityIds).size).toBe(expected.entityIds.length);
   await waitForYjsConnection(session.page, 15000);
-
-  // Wait for entities to be populated after sync
-  await waitForSync(session.page, 5000);
-
-  // Verify document is consistent: entities map and entityIds array should agree
-  const state = await session.page.evaluate(() => {
-    // @ts-expect-error - window.ydoc is exposed by the app
-    if (!window.ydoc) return { entityIdsCount: 0, entitiesMapSize: 0, providerStatus: null };
-    // @ts-expect-error - accessing Y.js API
-    const entityIds = window.ydoc.getArray('entityIds').toArray();
-    // @ts-expect-error - accessing Y.js API
-    const entitiesMap = window.ydoc.getMap('entities');
-    // @ts-expect-error - provider exposed on window for diagnostics
-    const provider = window.yjsProvider;
-    return {
-      entityIdsCount: entityIds.length,
-      entitiesMapSize: entitiesMap.size,
-      providerStatus: provider?.configuration?.websocketProvider?.status ?? null,
-      synced: provider?.synced === true,
-    };
-  });
-
-  expect(state.providerStatus).toBe('connected');
-  expect(state.synced).toBe(true);
-  // Must have entities
-  expect(state.entityIdsCount).toBeGreaterThan(0);
-  expect(state.entitiesMapSize).toBeGreaterThan(0);
-  // Consistency: both data structures should have entries
-  expect(state.entitiesMapSize).toBeGreaterThanOrEqual(state.entityIdsCount);
+  await expect(async () => {
+    const actual = await readSharedDocumentSize(session.page, expected.wikiRootName);
+    expect(actual.entityIds).toEqual(Object.keys(actual.entities).sort());
+    expect(new Set(actual.entityIds).size).toBe(actual.entityIds.length);
+    expect({ ...actual, clientId: null }).toEqual({ ...expected, clientId: null });
+  }).toPass({ timeout: 5000 });
 });
 
 Then(
@@ -471,12 +478,14 @@ Then(
       const connection = await getYjsConnectionState(session.page);
       if (connection.connected && connection.synced) {
         latest = await readSharedDocumentSize(session.page, remembered.wikiRootName);
-        if (
-          latest.clientId === remembered.clientId
-          && latest.entityIdCount === remembered.entityIdCount
-          && latest.entityCount === remembered.entityCount
-          && latest.wikiRootLength === remembered.wikiRootLength
-        ) {
+        if (JSON.stringify(latest.entityIds) === JSON.stringify(remembered.entityIds)
+          && latest.clientId === remembered.clientId) {
+          try {
+            expect(latest).toEqual(remembered);
+          } catch {
+            await session.page.waitForTimeout(250);
+            continue;
+          }
           return;
         }
       }
@@ -484,7 +493,7 @@ Then(
     }
 
     throw new Error(
-      `${userName}'s retained document changed size within ${seconds}s. `
+      `${userName}'s retained document changed identity or content within ${seconds}s. `
       + `Remembered ${JSON.stringify(remembered)}, last seen ${JSON.stringify(latest)}.`,
     );
   },

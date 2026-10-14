@@ -1,0 +1,23 @@
+{
+  "trace": "production-team-A-to-B-trace.json.gz",
+  "click_ts_us": 18743431223,
+  "nextRendererPaintStartMs": 6.469,
+  "note": "renderer Paint event, not compositor presentation/INP; early loading paint precedes multi-second projection freeze",
+  "paintStartAfterClickMs": [
+    6.469,
+    6.67,
+    6.712,
+    173.142,
+    173.344,
+    481.291,
+    481.31,
+    486.598,
+    486.646,
+    486.651,
+    8537.99,
+    8538.024,
+    8597.532,
+    8597.563,
+    8604.043
+  ]
+}

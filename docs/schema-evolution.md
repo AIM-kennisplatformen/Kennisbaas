@@ -51,3 +51,26 @@ relation Link,
   - Hetzelfde geldt voor `SolutionKinds`, maar deze zijn ook niet-verplicht (in tegenstelling tot `Domains`).
 
 Dit schema is een versimpeling van het daadwerkelijke schema dat door de app wordt gebruikt. De app gebruikt overerving, en heeft extra velden nodig voor id's, posities, omgekeerde labels (voor links), real-time samenwerking en andere administratie. Het schema in de app heeft ook voorzieningen om om te gaan met onvolledige gegevens. Ik heb al deze complicaties met de hand verwijderd. Het bovenstaande schema kan daardoor ongeldig zijn door editing-foutjes die ik heb gemaakt. Mijn excuses daarvoor.
+
+
+### Journal-first opslag en schemaonderhoud
+
+De actuele Python-modellen bevatten naast het domeinschema twee interne entiteiten: `graph_stream` en `graph_applied_batch`. `graph_stream` bewaart de onveranderlijke `kb_id`, een persistente `data_epoch`, de toegepaste volgorde `applied_sequence` en `applied_batch_id`. `graph_applied_batch` bewaart toegepaste batch-ID's met hun epoch en volgorde, zodat een herhaalde aanvraag geen nieuwere gegevens overschrijft. Deze metadata staat in dezelfde TypeDB-database als de grafiek.
+
+Nieuwe databases registreren deze modellen bij het domeinschema. Bestaande databases krijgen ontbrekende streammetadata via `GraphService.ensure_stream()`, zonder de grafiek of wiki's te vervangen. De eerste epoch is een opgeslagen UUID en de eerste toegepaste volgorde is nul. De backend controleert de opgeslagen `kb_id` tegen het register. Een oude batch kan daardoor niet terechtkomen in een andere kennisbank die dezelfde slug gebruikt. De epoch staat los van de tijdelijke Hocuspocus-roomgeneratie.
+
+Hocuspocus projecteert geaccepteerde batches via `POST /internal/knowledgebases/{slug}/delta`. De backend schrijft alleen gewijzigde concepten, pijlen, wiki's en expliciete verwijderingen. Hij schrijft hun checkpoint in dezelfde transactie. Een ontbrekend veld behoudt zijn waarde; `null` wist een optioneel veld; `[]` wist een meervoudig attribuut. Een lege wikitekst wist de inhoud. Ongewijzigde waarden behouden hun `updated_at`. Een gewone pijlwijziging behoudt de relatie-identiteit; een wijziging van het concepttype herstelt de betrokken pijlen binnen dezelfde transactie.
+
+Een batch controleert bestaande concept- en pijl-ID's alleen voor de betrokken records. Nieuwe records worden per concreet type met `insert_many()` geschreven; hun wiki-inhoud gaat mee in dezelfde insert. Pijlrollen hergebruiken concepten die al in de batch geladen of aangemaakt zijn. Veldwijzigingen van één record gebruiken één delete- en één insert-query, zonder de volledige grafiek te hydrateren. Seeds en gewone wijzigingen behouden dezelfde transactie-, retry- en checkpointgaranties.
+
+`GET /internal/knowledgebases/{slug}/graph` leest concepten, pijlen, wiki-inhoud en checkpoint uit één read-transactie. De deltarespons bevat uitsluitend het checkpoint en timings. De oude collaboration-POST voor volledige grafieken en `/wiki/bulk` bestaan niet meer. Seeds en imports gaan via de Hocuspocus-journalcoördinator, niet via een tweede snapshotschrijver.
+
+De [API-scenario's voor schemamigraties](../backend/tests/bdd/features/schema-migrations-api.feature) controleren `flipped_direction` en `is_unplaced` via een gedeeltelijke delta. Na toepassing lezen ze de grafiek opnieuw met GET en controleren ze zowel het opgeslagen veld als het toegepaste checkpoint.
+
+Voor destructief onderhoud en schemawijzigingen moet de backend eerst exclusief eigenaarschap verkrijgen via de service-geauthenticeerde Hocuspocus-controlroute `POST /maintenance/kb-{slug}/acquire`, met de onveranderlijke `kb_id`. Hocuspocus blokkeert nieuwe acceptatie, bewaart de laatste roomwijzigingen, werkt alle eerder geaccepteerde batches bij en verwijdert de geladen room voordat hij een `ownership_id` afgeeft. Dit omvat ook geaccepteerde batches voor rooms die niet geladen zijn. Alleen een room unloaden is onvoldoende.
+
+De backend wacht op dit eigenaarschap zonder een TypeDB-transactie of streamlock vast te houden. Daarna gebruikt hij dezelfde lock per `kb_id` als de deltawriter. Onderhoud eindigt met `POST /maintenance/kb-{slug}/release`, met `kb_id` en `ownership_id`. Als Hocuspocus geen eigenaarschap kan verlenen, begint de backend niet met verwijderen of resetten.
+
+Bij schemaprovisioning van een bestaande database voert de backend de registratie onder dit eigenaarschap uit en vervangt hij daarna de epoch door een nieuwe opgeslagen UUID. De toegepaste volgorde begint opnieuw bij nul; de grafiek blijft behouden. Oudere epochs worden geweigerd. Kennisbankverwijdering verkrijgt eerst eigenaarschap en verwijdert daarna registerdata en de graphdatabase. De bewaakte testreset verkrijgt eigenaarschap voor alle geregistreerde kennisbanken voordat hij het register en de testdatabases verwijdert. Handmatige onderhoudsscripts moeten hetzelfde protocol volgen.
+
+De opslag- en herstelgarantie staat in [ADR-0001](adr/0001-journal-first-collaboration-persistence.md). Backend- en datamodelwijzigingen vereisen review door Robert Holwerda vóór merge.

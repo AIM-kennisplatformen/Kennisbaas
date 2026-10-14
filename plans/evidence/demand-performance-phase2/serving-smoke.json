@@ -1,0 +1,42 @@
+{
+  "root": {
+    "status": 200,
+    "cache": "no-cache"
+  },
+  "directRoute": {
+    "status": 200,
+    "sameHtml": true,
+    "cache": "no-cache"
+  },
+  "asset": {
+    "path": "/assets/index-D0vVAgm3.js",
+    "status": 200,
+    "mime": "application/javascript",
+    "cache": "public, max-age=31536000, immutable",
+    "sha256": "5dbff1a8c3c92b73ba9f845f70ee925be43e7157c66416143b7f7f89cb568090",
+    "conditionalStatus": 304
+  },
+  "missingAsset": {
+    "status": 404,
+    "mime": "text/html"
+  },
+  "hostWithoutViteAllowlist": 200,
+  "configuration": {
+    "compiledBackend": true,
+    "compiledWebsocket": true,
+    "compiledStatus": true,
+    "runtimeRewriteAbsent": true,
+    "hmrAbsent": true
+  },
+  "image": "sha256:d855a3a9b31b3908cb85f97364156628e577fdbb934faa6f53a72f21b1f25da2",
+  "serviceHealth": {
+    "backend": 200,
+    "hocuspocus": 200
+  },
+  "localDevelopment": {
+    "target": "development",
+    "boundSource": true,
+    "hmrWebsocketConnected": true,
+    "sourceEntryServed": 200
+  }
+}

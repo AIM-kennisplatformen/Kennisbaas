@@ -1,0 +1,38 @@
+[
+  {
+    "timestamp": "2026-10-08T14:33:37.444985415Z",
+    "event": "load:complete",
+    "room": "kb-demand-research",
+    "duration_ms": 500
+  },
+  {
+    "timestamp": "2026-10-08T14:33:37.677892776Z",
+    "event": "seed-check:complete",
+    "room": "kb-demand-research",
+    "duration_ms": 231
+  },
+  {
+    "timestamp": "2026-10-08T14:45:47.253624692Z",
+    "event": "load:complete",
+    "room": "kb-demand-sandbox",
+    "duration_ms": 945
+  },
+  {
+    "timestamp": "2026-10-08T14:45:47.254335025Z",
+    "event": "seed-check:skipped",
+    "room": "kb-demand-sandbox",
+    "duration_ms": 1
+  },
+  {
+    "timestamp": "2026-10-08T14:48:05.450113148Z",
+    "event": "load:complete",
+    "room": "kb-jazz-archive",
+    "duration_ms": 199
+  },
+  {
+    "timestamp": "2026-10-08T14:48:05.512638549Z",
+    "event": "seed-check:complete",
+    "room": "kb-jazz-archive",
+    "duration_ms": 62
+  }
+]

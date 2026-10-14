@@ -1,0 +1,31 @@
+{
+  "probe": {
+    "events": [],
+    "longTasks": [
+      {
+        "t": 449094,
+        "duration": 102
+      },
+      {
+        "t": 449339.69999999925,
+        "duration": 183
+      }
+    ],
+    "frames": [
+      {
+        "t": 449207.3,
+        "gap": 99.89999999996508
+      },
+      {
+        "t": 449324,
+        "gap": 100
+      },
+      {
+        "t": 449540.7,
+        "gap": 200
+      }
+    ]
+  },
+  "trace": "prod-remote-arrow-edit-trace.json.gz",
+  "confirmed": true
+}

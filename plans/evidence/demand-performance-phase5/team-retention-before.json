@@ -1,0 +1,156 @@
+{
+  "switches": 48,
+  "forcedGCPerCheckpoint": 2,
+  "checkpoints": [
+    {
+      "label": "baseline-B",
+      "at": 1791725199816,
+      "heap": {
+        "usedSize": 27389400,
+        "totalSize": 28901376,
+        "embedderHeapUsedSize": 18488656,
+        "backingStorageSize": 2457261
+      },
+      "nodes": 210,
+      "edges": 251,
+      "sameDocument": true,
+      "seen": 1,
+      "providers": 1,
+      "awareness": 1,
+      "destroyCallbacks": 1,
+      "docObservers": {
+        "load": 1,
+        "sync": 2,
+        "afterTransaction": 1,
+        "destroy": 1,
+        "update": 1
+      },
+      "generation": "L0OB5_IqBe9FWZtnIXgxnYfOEATpR3En"
+    },
+    {
+      "label": "after-6-switches-B",
+      "at": 1791725208387,
+      "heap": {
+        "usedSize": 28506516,
+        "totalSize": 29687808,
+        "embedderHeapUsedSize": 25415904,
+        "backingStorageSize": 2537238
+      },
+      "nodes": 210,
+      "edges": 251,
+      "sameDocument": true,
+      "seen": 7,
+      "providers": 7,
+      "awareness": 7,
+      "destroyCallbacks": 1,
+      "docObservers": {
+        "load": 1,
+        "sync": 2,
+        "afterTransaction": 1,
+        "destroy": 1,
+        "update": 1
+      },
+      "generation": "L0OB5_IqBe9FWZtnIXgxnYfOEATpR3En"
+    },
+    {
+      "label": "after-12-switches-B",
+      "at": 1791725216800,
+      "heap": {
+        "usedSize": 29209764,
+        "totalSize": 30212096,
+        "embedderHeapUsedSize": 30558224,
+        "backingStorageSize": 2540028
+      },
+      "nodes": 210,
+      "edges": 251,
+      "sameDocument": true,
+      "seen": 13,
+      "providers": 13,
+      "awareness": 13,
+      "destroyCallbacks": 1,
+      "docObservers": {
+        "load": 1,
+        "sync": 2,
+        "afterTransaction": 1,
+        "destroy": 1,
+        "update": 1
+      },
+      "generation": "L0OB5_IqBe9FWZtnIXgxnYfOEATpR3En"
+    },
+    {
+      "label": "after-24-switches-B",
+      "at": 1791725233598,
+      "heap": {
+        "usedSize": 29414696,
+        "totalSize": 30736384,
+        "embedderHeapUsedSize": 44293864,
+        "backingStorageSize": 2565960
+      },
+      "nodes": 210,
+      "edges": 251,
+      "sameDocument": true,
+      "seen": 25,
+      "providers": 25,
+      "awareness": 25,
+      "destroyCallbacks": 1,
+      "docObservers": {
+        "load": 1,
+        "sync": 2,
+        "afterTransaction": 1,
+        "destroy": 1,
+        "update": 1
+      },
+      "generation": "L0OB5_IqBe9FWZtnIXgxnYfOEATpR3En"
+    },
+    {
+      "label": "after-48-switches-B",
+      "at": 1791725267184,
+      "heap": {
+        "usedSize": 29818612,
+        "totalSize": 30998528,
+        "embedderHeapUsedSize": 67073920,
+        "backingStorageSize": 2563380
+      },
+      "nodes": 210,
+      "edges": 251,
+      "sameDocument": true,
+      "seen": 49,
+      "providers": 49,
+      "awareness": 49,
+      "destroyCallbacks": 1,
+      "docObservers": {
+        "load": 1,
+        "sync": 2,
+        "afterTransaction": 1,
+        "destroy": 1,
+        "update": 1
+      },
+      "generation": "L0OB5_IqBe9FWZtnIXgxnYfOEATpR3En"
+    },
+    {
+      "label": "after-48-plus-60s-idle-B",
+      "at": 1791725327525,
+      "heap": {
+        "usedSize": 29815232,
+        "totalSize": 30998528,
+        "embedderHeapUsedSize": 66910768,
+        "backingStorageSize": 2563380
+      },
+      "nodes": 210,
+      "edges": 251,
+      "sameDocument": true,
+      "seen": 49,
+      "providers": 49,
+      "awareness": 49,
+      "destroyCallbacks": 1,
+      "docObservers": {
+        "load": 1,
+        "sync": 2,
+        "afterTransaction": 1,
+        "destroy": 1,
+        "update": 1
+      },
+      "generation": "L0OB5_IqBe9FWZtnIXgxnYfOEATpR3En"
+    }
+  ]
+}

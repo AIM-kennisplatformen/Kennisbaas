@@ -4,6 +4,18 @@ from datetime import datetime, timezone
 import logging
 from typing import Any, get_args, get_origin
 import types
+from contextlib import contextmanager
+from threading import Lock, RLock
+from time import perf_counter
+from uuid import uuid4
+
+from type_bridge import SchemaManager
+from type_bridge.crud.formatting import format_value
+
+from app.models.graph_stream import (
+    AppliedBatchId, AppliedSequence, DataEpoch, GraphAppliedBatch, GraphStream,
+    StreamKnowledgebaseId,
+)
 
 from app.models.graph_base import (
     Arrow,
@@ -32,6 +44,24 @@ from app.models.registry import (
 
 
 logger = logging.getLogger(__name__)
+_stream_locks_guard = Lock()
+_stream_locks: dict[str, RLock] = {}
+_stream_schema_ready: set[str] = set()
+
+
+def graph_stream_lock(kb_id: str) -> RLock:
+    with _stream_locks_guard:
+        lock = _stream_locks.get(kb_id)
+        if lock is None:
+            lock = RLock()
+            _stream_locks[kb_id] = lock
+        return lock
+
+
+class GraphStreamConflict(ValueError):
+    def __init__(self, error_code: str):
+        self.error_code = error_code
+        super().__init__(error_code)
 
 
 BASE_CONCEPT_FIELDS = {
@@ -45,7 +75,8 @@ BASE_CONCEPT_FIELDS = {
 
 
 def _utc_now() -> datetime:
-    return datetime.utcnow()
+    """Return UTC without tzinfo, matching the graph's TypeDB datetime values."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def _normalize_datetime_for_typedb(value: datetime | str | None) -> datetime | None:
@@ -121,6 +152,8 @@ def _relation_to_dict(relation: Arrow) -> dict[str, Any]:
             result[field_name] = None
         elif hasattr(raw, "value"):
             result[field_name] = raw.value
+        elif isinstance(raw, list):
+            result[field_name] = [getattr(item, "value", item) for item in raw]
         else:
             result[field_name] = raw
     return result
@@ -154,14 +187,311 @@ class GraphService:
     - TypeDB iid: internal-only, never exposed
     """
 
-    def __init__(self, db: Any, schema_name: str):
+    def __init__(self, db: Any, schema_name: str, kb_id: str | None = None):
         self.db = db
-        # Active connection used by all manager() calls. Defaults to the
-        # Database (one transaction per operation). During upsert_full_graph
-        # this is temporarily swapped to a single write TransactionContext so
-        # every read/write shares ONE transaction (see upsert_full_graph).
         self._conn = db
         self.schema_name = schema_name
+        self.kb_id = kb_id
+        self._stream_ready = False
+
+    @contextmanager
+    def _transaction(self, mode: str):
+        with self.db.transaction(mode) as tx:
+            previous_conn = self._conn
+            self._conn = tx
+            try:
+                yield tx
+            finally:
+                self._conn = previous_conn
+
+    def _stream_lock(self):
+        return graph_stream_lock(self.kb_id or self.db.database_name)
+
+    def ensure_stream(self) -> None:
+        """Add metadata to legacy databases once, without replacing graph schema."""
+        if not self.kb_id:
+            raise ValueError("Immutable knowledgebase identity is required")
+        if self._stream_ready:
+            return
+        with self._stream_lock():
+            schema_identity = f"{self.db.database_name}:{self.kb_id}"
+            if schema_identity not in _stream_schema_ready:
+                if "entity graph_stream" not in self.db.get_schema():
+                    schema = SchemaManager(self.db)
+                    schema.register(GraphStream, GraphAppliedBatch)
+                    schema.sync_schema(skip_if_exists=True)
+                _stream_schema_ready.add(schema_identity)
+            with self._transaction("read"):
+                streams = self._manager(GraphStream).all()
+                if streams:
+                    if len(streams) != 1 or streams[0].kb_id.value != self.kb_id:
+                        raise GraphStreamConflict("KB_ID_MISMATCH")
+                    self._stream_ready = True
+                    return
+            with self._transaction("write"):
+                self._manager(GraphStream).insert(GraphStream(
+                    kb_id=StreamKnowledgebaseId(self.kb_id), data_epoch=DataEpoch(str(uuid4())),
+                    applied_sequence=AppliedSequence(0),
+                ))
+            self._stream_ready = True
+
+    def _stream(self) -> GraphStream:
+        stream = self._manager(GraphStream).filter(kb_id=StreamKnowledgebaseId(self.kb_id)).first()
+        if stream is None:
+            raise GraphStreamConflict("STREAM_NOT_INITIALIZED")
+        return stream
+
+    @staticmethod
+    def _checkpoint(stream: GraphStream) -> dict[str, Any]:
+        return {
+            "kb_id": stream.kb_id.value, "data_epoch": stream.data_epoch.value,
+            "applied_sequence": stream.applied_sequence.value,
+            "applied_batch_id": stream.applied_batch_id.value if stream.applied_batch_id else None,
+        }
+
+    def get_snapshot(self) -> dict[str, Any]:
+        self.ensure_stream()
+        with self._transaction("read"):
+            graph = self.get_full_graph()
+            graph["checkpoint"] = self._checkpoint(self._stream())
+            return graph
+
+    def advance_epoch(self) -> None:
+        """Called only under HP maintenance ownership after accepted work drains."""
+        self.ensure_stream()
+        with self._stream_lock(), self._transaction("write"):
+            stream = self._stream()
+            self._replace_attributes(stream, {"data_epoch": str(uuid4()), "applied_sequence": 0, "applied_batch_id": None})
+
+    def apply_delta(self, batch: dict[str, Any]) -> dict[str, Any]:
+        started = perf_counter()
+        if batch.get("format_version") != 1:
+            raise ValueError("Unsupported delta format version")
+        if batch.get("kb_id") != self.kb_id:
+            raise GraphStreamConflict("KB_ID_MISMATCH")
+        sequence = batch.get("sequence")
+        if not isinstance(sequence, int) or isinstance(sequence, bool) or sequence < 1:
+            raise ValueError("Delta sequence must be a positive integer")
+        if not isinstance(batch.get("batch_id"), str) or not batch["batch_id"]:
+            raise ValueError("Delta batch_id is required")
+        for field, identity in (("concepts", "concept_uuid"), ("arrows", "arrow_uuid"), ("wikis", "concept_uuid")):
+            ids = [record[identity] for record in batch.get(field, [])]
+            if len(ids) != len(set(ids)):
+                raise ValueError(f"Duplicate {identity} values in {field}")
+        if {record["concept_uuid"] for record in batch.get("concepts", [])} & set(batch.get("deleted_concepts", [])):
+            raise ValueError("A concept cannot be changed and deleted in one batch")
+        if {record["arrow_uuid"] for record in batch.get("arrows", [])} & set(batch.get("deleted_arrows", [])):
+            raise ValueError("An arrow cannot be changed and deleted in one batch")
+        self.ensure_stream()
+        with self._stream_lock():
+            mutation_started = perf_counter()
+            with self._transaction("write"):
+                stream = self._stream()
+                if batch["data_epoch"] != stream.data_epoch.value:
+                    raise GraphStreamConflict("DATA_EPOCH_MISMATCH")
+                applied = self._manager(GraphAppliedBatch).filter(batch_id=AppliedBatchId(batch["batch_id"])).first()
+                if applied is not None:
+                    if applied.data_epoch.value != batch["data_epoch"] or applied.sequence.value != sequence:
+                        raise GraphStreamConflict("BATCH_ID_CONFLICT")
+                else:
+                    if sequence != stream.applied_sequence.value + 1:
+                        raise GraphStreamConflict("SEQUENCE_GAP" if sequence > stream.applied_sequence.value else "SEQUENCE_CONFLICT")
+                    for arrow_uuid in batch.get("deleted_arrows", []):
+                        self.delete_arrow(arrow_uuid)
+                    concepts_by_uuid: dict[str, Concept] = {}
+                    new_concepts: dict[type[Concept], list[Concept]] = {}
+                    wiki_values = {entry["concept_uuid"]: entry["wiki_content"] for entry in batch.get("wikis", [])}
+                    concept_payloads = batch.get("concepts", [])
+                    existing_concepts = self._existing_ids("concept", [payload["concept_uuid"] for payload in concept_payloads]) if len(concept_payloads) > 1 else None
+                    for payload in concept_payloads:
+                        identity = payload["concept_uuid"]
+                        existing = self._get_concept_entity(identity) if existing_concepts is None or identity in existing_concepts else None
+                        if existing is None:
+                            if identity in wiki_values:
+                                payload = {**payload, "wiki_content": wiki_values.pop(identity)}
+                            concept = self._build_concept_instance(payload)
+                            new_concepts.setdefault(type(concept), []).append(concept)
+                        else:
+                            concept = self._update_delta_concept(payload, existing)
+                        concepts_by_uuid[identity] = concept
+                    for concept_cls, concepts in new_concepts.items():
+                        self._manager(concept_cls).insert_many(concepts)
+                    new_arrows: dict[type[Arrow], list[Arrow]] = {}
+                    arrow_payloads = batch.get("arrows", [])
+                    existing_arrows = self._existing_ids("arrow", [payload["arrow_uuid"] for payload in arrow_payloads]) if len(arrow_payloads) > 1 else None
+                    for payload in arrow_payloads:
+                        self._upsert_delta_arrow(payload, concepts_by_uuid, new_arrows, existing_arrows)
+                    for arrow_cls, arrows in new_arrows.items():
+                        self._manager(arrow_cls).insert_many(arrows)
+                    for identity, wiki_content in wiki_values.items():
+                        concept = concepts_by_uuid.get(identity)
+                        if concept is None:
+                            concept = self._get_concept_entity(identity)
+                        if concept is None:
+                            raise LookupError(f"Wiki concept '{identity}' was not found")
+                        self._replace_attributes(concept, {"wiki_content": wiki_content}, touch=True)
+                    for concept_uuid in batch.get("deleted_concepts", []):
+                        self.delete_concept(concept_uuid)
+                    self._replace_attributes(stream, {"applied_sequence": sequence, "applied_batch_id": batch["batch_id"]})
+                    self._manager(GraphAppliedBatch).insert(GraphAppliedBatch(
+                        batch_id=AppliedBatchId(batch["batch_id"]), data_epoch=DataEpoch(batch["data_epoch"]), sequence=AppliedSequence(sequence),
+                    ))
+                checkpoint = self._checkpoint(stream)
+                commit_started = perf_counter()
+            finished = perf_counter()
+        return {"checkpoint": checkpoint, "timings": {
+            "affected_records_ms": (commit_started - mutation_started) * 1000,
+            "commit_ms": (finished - commit_started) * 1000,
+            "total_ms": (finished - started) * 1000,
+        }}
+
+    def _replace_attributes(self, instance: Any, values: dict[str, Any], *, touch: bool = False) -> bool:
+        replacements: dict[str, Any] = {}
+        for field, value in values.items():
+            info = _get_attribute_info(type(instance), field)
+            if info is None:
+                raise ValueError(f"Unknown attribute '{field}' for type '{type(instance).flags.name}'")
+            wrapper, multi = info
+            if wrapper in {CreatedAt, UpdatedAt}:
+                value = _normalize_datetime_for_typedb(value)
+            wrapped = [wrapper(item) for item in (value if isinstance(value, list) else ([] if value is None else [value]))] if multi else (None if value is None else wrapper(value))
+            current = getattr(instance, field, None)
+            equal = set(current or []) == set(wrapped) if multi else current == wrapped
+            if not equal:
+                replacements[field] = wrapped
+        if not replacements:
+            return False
+        if touch:
+            replacements["updated_at"] = UpdatedAt(_utc_now())
+        key_field = next(name for name, info in type(instance).get_all_attributes().items() if info.flags.is_key)
+        key = getattr(instance, key_field)
+        match = f"$record isa {type(instance).flags.name}, has {type(key).get_attribute_name()} {format_value(key)};"
+        delete_matches: list[str] = []
+        deletions: list[str] = []
+        insertions: list[str] = []
+        for index, (field, wrapped) in enumerate(replacements.items()):
+            attribute = _get_attribute_info(type(instance), field)[0].get_attribute_name()
+            current = getattr(instance, field, None)
+            if current is not None and current != []:
+                delete_matches.append(f"$record has {attribute} $old_{index};")
+                deletions.append(f"has $old_{index} of $record;")
+            items = wrapped if isinstance(wrapped, list) else ([] if wrapped is None else [wrapped])
+            insertions.extend(f"has {attribute} {format_value(item)}" for item in items)
+        if deletions:
+            self._conn.execute(f"match {match} {' '.join(delete_matches)} delete {' '.join(deletions)}")
+        if insertions:
+            self._conn.execute(f"match {match} insert $record {', '.join(insertions)};")
+        for field, wrapped in replacements.items():
+            setattr(instance, field, wrapped)
+        return True
+
+    def _existing_ids(self, type_name: str, identities: list[str]) -> set[str]:
+        attribute = Id.get_attribute_name()
+        alternatives = " or ".join(
+            f"{{ $record has {attribute} {format_value(Id(identity))}; }}" for identity in identities
+        )
+        rows = self._conn.execute(
+            f"match $record isa {type_name}; {alternatives}; "
+            f'fetch {{"identity": $record.{attribute}}};'
+        )
+        return {row["identity"] for row in rows}
+
+    def _connected_arrows(self, concept: Concept) -> list[Arrow]:
+        identity_attribute = Id.get_attribute_name()
+        rows = self._conn.execute(
+            f"match $concept isa concept, has {identity_attribute} {format_value(concept.concept_uuid)}; "
+            "$incident isa arrow; "
+            "{ $incident links (source: $concept); } or { $incident links (target: $concept); }; "
+            f'fetch {{"arrow_uuid": $incident.{identity_attribute}}};'
+        )
+        arrows = []
+        for arrow_uuid in {row["arrow_uuid"] for row in rows}:
+            arrow = self._get_arrow_entity(arrow_uuid)
+            if arrow is not None:
+                arrows.append(arrow)
+        return arrows
+
+    def _update_delta_concept(self, payload: dict[str, Any], existing: Concept) -> Concept:
+        type_name = payload.get("type_name", type(existing).flags.name)
+        concept_cls = get_concept_class_by_name(type_name, self.schema_name)
+        if concept_cls is None:
+            raise ValueError(f"Concept type '{type_name}' is not allowed for schema '{self.schema_name}'")
+        fields = {key: value for key, value in payload.items() if key in BASE_CONCEPT_FIELDS}
+        fields.update(self._payload_attributes(payload))
+        if concept_cls is type(existing):
+            self._replace_attributes(existing, fields, touch=True)
+            return existing
+        old = _concept_to_response(existing)
+        allowed = concept_cls.get_all_attributes()
+        merged = {key: value for key, value in old.items() if key in allowed}
+        merged.update(fields)
+        merged["type_name"] = type_name
+        merged["updated_at"] = _utc_now()
+        connected = self._connected_arrows(existing)
+        arrow_payloads = [_arrow_to_response(arrow) for arrow in connected]
+        for arrow in connected:
+            self._manager(type(arrow)).delete(arrow)
+        self._manager(type(existing)).delete(existing)
+        replacement = self._build_concept_instance(merged)
+        self._manager(concept_cls).insert(replacement)
+        for arrow in arrow_payloads:
+            self._upsert_delta_arrow(arrow)
+        return replacement
+
+    def _upsert_delta_arrow(
+        self,
+        payload: dict[str, Any],
+        concepts_by_uuid: dict[str, Concept] | None = None,
+        new_arrows: dict[type[Arrow], list[Arrow]] | None = None,
+        existing_ids: set[str] | None = None,
+    ) -> None:
+        identity = payload["arrow_uuid"]
+        existing = self._get_arrow_entity(identity) if existing_ids is None or identity in existing_ids else None
+        merged = _arrow_to_response(existing) if existing else {}
+        merged.update(payload)
+        for field in ("source_concept_uuid", "target_concept_uuid"):
+            if not isinstance(merged.get(field), str) or not merged[field].strip():
+                raise ValueError(f"{field} must be a nonempty string")
+        endpoints = {}
+        for role in ("source", "target"):
+            identity = merged[f"{role}_concept_uuid"]
+            endpoint = concepts_by_uuid.get(identity) if concepts_by_uuid is not None else None
+            if endpoint is None:
+                endpoint = self._get_concept_entity(identity)
+            if endpoint is None:
+                raise LookupError(f"Arrow references missing {role} concept '{identity}'")
+            endpoints[identity] = endpoint
+            if concepts_by_uuid is not None:
+                concepts_by_uuid[identity] = endpoint
+        arrow_cls = get_arrow_class_by_name(merged.get("type_name", get_all_arrow_classes(self.schema_name)[0].flags.name), self.schema_name)
+        if arrow_cls is None:
+            raise ValueError(f"Invalid arrow type '{merged.get('type_name')}'")
+        if existing is None or arrow_cls is not type(existing):
+            if existing:
+                self._manager(type(existing)).delete(existing)
+                allowed = arrow_cls.get_all_attributes()
+                merged = {key: value for key, value in merged.items() if key in allowed or key in {"type_name", "source_concept_uuid", "target_concept_uuid", "attributes"}}
+                merged["updated_at"] = _utc_now()
+            replacement = self._build_arrow_instance(merged, endpoints)
+            if existing is None and new_arrows is not None:
+                new_arrows.setdefault(type(replacement), []).append(replacement)
+            else:
+                self._manager(type(replacement)).insert(replacement)
+            return
+        changed_roles = []
+        for role in ("source", "target"):
+            identity = merged[f"{role}_concept_uuid"]
+            if self._extract_concept_uuid(getattr(existing, role)) != identity:
+                changed_roles.append(role)
+                literal = format_value(Id(existing.arrow_uuid.value))
+                self._conn.execute(f"match $arrow isa arrow, has {Id.get_attribute_name()} {literal}, links ({role}: $old); delete links ({role}: $old) of $arrow;")
+                self._conn.execute(f"match $arrow isa arrow, has {Id.get_attribute_name()} {literal}; $player isa concept, has {Id.get_attribute_name()} {format_value(Id(identity))}; insert $arrow links ({role}: $player);")
+                existing.__dict__[role] = endpoints[identity]
+        fields = {key: value for key, value in payload.items() if key in {"label_forward", "label_backward", "description", "flipped_direction"}}
+        fields.update(self._arrow_payload_attributes(payload))
+        if changed_roles:
+            fields["updated_at"] = _utc_now()
+        self._replace_attributes(existing, fields, touch=True)
 
     def _has(self, model_cls: type[Any], attribute: type[Any]) -> list[Any]:
         return model_cls.has(self._conn, attribute)
@@ -359,30 +689,18 @@ class GraphService:
     def delete_concept(self, concept_uuid: str) -> bool:
         """Delete a concept by UUID and cascade-delete connected arrows."""
 
+        if self._conn is self.db:
+            with self._transaction("write"):
+                return self.delete_concept(concept_uuid)
+
         concept = self._get_concept_entity(concept_uuid)
         if concept is None:
             return False
 
-        seen_arrow_ids: set[str] = set()
-        connected_arrows: list[Arrow] = []
-        for arrow in self._all_arrow_entities():
-            source_uuid = self._extract_concept_uuid(getattr(arrow, "source", None))
-            target_uuid = self._extract_concept_uuid(getattr(arrow, "target", None))
+        for arrow in self._connected_arrows(concept):
+            self._manager(type(arrow)).delete(arrow)
 
-            if source_uuid != concept_uuid and target_uuid != concept_uuid:
-                continue
-
-            arrow_id = self._extract_arrow_identifier(arrow)
-            if arrow_id in seen_arrow_ids:
-                continue
-
-            seen_arrow_ids.add(arrow_id)
-            connected_arrows.append(arrow)
-
-        for arrow in connected_arrows:
-            type(arrow).manager(self._conn).delete(arrow)
-
-        type(concept).manager(self._conn).delete(concept)
+        self._manager(type(concept)).delete(concept)
         return True
 
     def create_arrow(
@@ -547,6 +865,10 @@ class GraphService:
     def get_full_graph(self) -> dict[str, list[dict[str, Any]]]:
         """Return full graph as concepts and arrows."""
 
+        if self._conn is self.db:
+            with self._transaction("read"):
+                return self.get_full_graph()
+
         logger.info("GraphService.get_full_graph: full graph read requested")
         concepts = self.get_all_concepts()
         logger.info(
@@ -563,50 +885,6 @@ class GraphService:
             "arrows": arrows,
         }
 
-    def upsert_full_graph(
-        self,
-        concepts: list[dict[str, Any]],
-        arrows: list[dict[str, Any]],
-    ) -> dict[str, list[dict[str, Any]]]:
-        """Full-graph reconciliation via upsert.
-
-        Performance: the entire reconciliation (existence prefetch, creates,
-        updates, and orphan deletes) runs inside a SINGLE TypeDB write
-        transaction. ``self._conn`` is swapped to that transaction so every
-        ``manager(self._conn)`` call in the helpers below shares it, instead of
-        opening one transaction per record (the previous N+1 behaviour). The
-        transaction commits on clean exit of the ``with`` block and rolls back
-        on any exception, so a failed upsert never leaves a partial graph.
-        """
-
-        desired_concept_uuids = [concept["concept_uuid"] for concept in concepts]
-        desired_arrow_uuids = [arrow["arrow_uuid"] for arrow in arrows]
-
-        if len(desired_concept_uuids) != len(set(desired_concept_uuids)):
-            raise ValueError("Duplicate concept_uuid values are not allowed in bulk upsert")
-
-        if len(desired_arrow_uuids) != len(set(desired_arrow_uuids)):
-            raise ValueError("Duplicate arrow_uuid values are not allowed in bulk upsert")
-
-        desired_concept_uuid_set = set(desired_concept_uuids)
-        desired_arrow_uuid_set = set(desired_arrow_uuids)
-
-        with self.db.transaction("write") as tx:
-            previous_conn = self._conn
-            self._conn = tx
-            try:
-                self._reconcile_full_graph(
-                    concepts,
-                    arrows,
-                    desired_concept_uuid_set,
-                    desired_arrow_uuid_set,
-                )
-            finally:
-                self._conn = previous_conn
-
-        # Transaction has committed; read the persisted graph back in its own
-        # (default per-call) transaction for the response.
-        return self.get_full_graph()
 
     @staticmethod
     def _payload_attributes(payload: dict[str, Any]) -> dict[str, Any]:
@@ -624,6 +902,7 @@ class GraphService:
             "created_at",
             "updated_at",
             "iid",
+            "has_wiki",
         }
         attributes.update(
             (field_name, value)
@@ -688,21 +967,6 @@ class GraphService:
         kwargs.update(self._wrap_attribute_values(concept_cls, attributes))
         return concept_cls(**kwargs)
 
-    def _apply_concept_payload(
-        self, concept: Concept, payload: dict[str, Any]
-    ) -> None:
-        for field_name, wrapper_cls in BASE_CONCEPT_FIELDS.items():
-            if field_name == "wiki_content" and payload.get(field_name) is None:
-                continue
-            value = payload.get(field_name)
-            if value is not None:
-                setattr(concept, field_name, wrapper_cls(value))
-
-        attributes = self._payload_attributes(payload)
-        for field_name, wrapped in self._wrap_attribute_values(type(concept), attributes).items():
-            setattr(concept, field_name, wrapped)
-        concept.updated_at = UpdatedAt(_utc_now())
-        self._manager(type(concept)).update(concept)
 
     def _build_arrow_instance(
         self,
@@ -751,95 +1015,6 @@ class GraphService:
         arrow.__dict__["target"] = target
         return arrow
 
-    def _apply_arrow_payload(
-        self,
-        arrow: Arrow,
-        payload: dict[str, Any],
-        concepts_by_uuid: dict[str, Concept],
-    ) -> None:
-        arrow.label_forward = LabelForward(str(payload.get("label_forward", "")))
-        arrow.label_backward = LabelBackward(str(payload.get("label_backward", "")))
-        arrow.description = Description(str(payload.get("description", "")))
-        arrow.flipped_direction = FlippedDirection(
-            bool(payload.get("flipped_direction", False))
-        )
-        arrow.source = concepts_by_uuid[str(payload["source_concept_uuid"])]
-        arrow.target = concepts_by_uuid[str(payload["target_concept_uuid"])]
-        attributes = self._arrow_payload_attributes(payload)
-        for field_name, wrapped in self._wrap_attribute_values(
-            type(arrow), attributes
-        ).items():
-            setattr(arrow, field_name, wrapped)
-        arrow.updated_at = UpdatedAt(_utc_now())
-        manager = self._manager(type(arrow))
-        manager.delete(arrow)
-        manager.put(arrow)
-
-    def _reconcile_full_graph(
-        self,
-        concepts: list[dict[str, Any]],
-        arrows: list[dict[str, Any]],
-        desired_concept_uuid_set: set[str],
-        desired_arrow_uuid_set: set[str],
-    ) -> None:
-        for arrow_payload in arrows:
-            arrow_uuid = str(arrow_payload["arrow_uuid"])
-            source_uuid = str(arrow_payload["source_concept_uuid"])
-            target_uuid = str(arrow_payload["target_concept_uuid"])
-            if source_uuid not in desired_concept_uuid_set:
-                raise ValueError(
-                    f"Arrow '{arrow_uuid}' references missing source concept '{source_uuid}'"
-                )
-            if target_uuid not in desired_concept_uuid_set:
-                raise ValueError(
-                    f"Arrow '{arrow_uuid}' references missing target concept '{target_uuid}'"
-                )
-
-        existing_concepts = self._all_concept_entities()
-        existing_arrows = self._all_arrow_entities()
-        existing_concepts_by_uuid = {
-            concept.concept_uuid.value: concept for concept in existing_concepts
-        }
-        existing_arrows_by_uuid = {
-            arrow.arrow_uuid.value: arrow for arrow in existing_arrows
-        }
-        concepts_by_uuid = dict(existing_concepts_by_uuid)
-
-        new_concepts_by_class: dict[type[Concept], list[Concept]] = {}
-        for payload in concepts:
-            concept_uuid = str(payload["concept_uuid"])
-            existing = existing_concepts_by_uuid.get(concept_uuid)
-            if existing is not None:
-                self._apply_concept_payload(existing, payload)
-                continue
-            concept = self._build_concept_instance(payload)
-            new_concepts_by_class.setdefault(type(concept), []).append(concept)
-            concepts_by_uuid[concept_uuid] = concept
-
-        for concept_cls, instances in new_concepts_by_class.items():
-            self._manager(concept_cls).put_many(instances)
-
-        new_arrows_by_class: dict[type[Arrow], list[Arrow]] = {}
-        for payload in arrows:
-            arrow_uuid = str(payload["arrow_uuid"])
-            existing = existing_arrows_by_uuid.get(arrow_uuid)
-            if existing is not None:
-                self._apply_arrow_payload(existing, payload, concepts_by_uuid)
-                continue
-            arrow = self._build_arrow_instance(payload, concepts_by_uuid)
-            new_arrows_by_class.setdefault(type(arrow), []).append(arrow)
-
-        for arrow_cls, instances in new_arrows_by_class.items():
-            self._manager(arrow_cls).put_many(instances)
-
-        for arrow_uuid, arrow in existing_arrows_by_uuid.items():
-            if arrow_uuid not in desired_arrow_uuid_set:
-                self._manager(type(arrow)).delete(arrow)
-
-        for concept_uuid, concept in existing_concepts_by_uuid.items():
-            if concept_uuid not in desired_concept_uuid_set:
-                self._manager(type(concept)).delete(concept)
-
     # ── Wiki Content CRUD ────────────────────────────────────────
 
     def get_wiki_content(self, concept_uuid: str) -> str | None:
@@ -865,22 +1040,6 @@ class GraphService:
         type(concept).manager(self._conn).update(concept)
         return True
 
-    def bulk_update_wiki_content(
-        self, wikis: list[dict[str, str]]
-    ) -> int:
-        """Bulk update wiki_content for multiple concepts.
-
-        Each entry must have 'concept_uuid' and 'wiki_content' keys.
-        Returns the number of concepts successfully updated.
-        """
-
-        updated = 0
-        for entry in wikis:
-            concept_uuid = entry.get("concept_uuid", "")
-            wiki_content = entry.get("wiki_content", "")
-            if concept_uuid and self.update_wiki_content(concept_uuid, wiki_content):
-                updated += 1
-        return updated
 
     # ── Private Helpers ──────────────────────────────────────────
 

@@ -266,7 +266,56 @@ async function hasVisibleText(page: Page, targetText: string): Promise<boolean> 
 
   return editor.evaluate((element, text) => {
     const rootElement = element as HTMLElement;
-    return (rootElement.textContent ?? '').includes(text);
+    const walker = document.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT);
+    let visibleText = '';
+    let node = walker.nextNode();
+    while (node) {
+      let parent = node.parentElement;
+      let visible = true;
+      while (parent) {
+        const style = getComputedStyle(parent);
+        if (style.display === 'none' || style.visibility !== 'visible'
+          || Number(style.opacity) === 0 || style.contentVisibility === 'hidden') {
+          visible = false;
+          break;
+        }
+        parent = parent.parentElement;
+      }
+      if (visible) {
+        const content = node.textContent ?? '';
+        for (let offset = 0; offset < content.length; offset += 1) {
+          const range = document.createRange();
+          range.setStart(node, offset);
+          range.setEnd(node, offset + 1);
+          const rendered = Array.from(range.getClientRects()).some((rect) => {
+            let left = Math.max(rect.left, 0);
+            let top = Math.max(rect.top, 0);
+            let right = Math.min(rect.right, innerWidth);
+            let bottom = Math.min(rect.bottom, innerHeight);
+            let ancestor = node!.parentElement;
+            while (ancestor) {
+              const style = getComputedStyle(ancestor);
+              const clip = ancestor.getBoundingClientRect();
+              if (style.overflowX !== 'visible') {
+                left = Math.max(left, clip.left);
+                right = Math.min(right, clip.right);
+              }
+              if (style.overflowY !== 'visible') {
+                top = Math.max(top, clip.top);
+                bottom = Math.min(bottom, clip.bottom);
+              }
+              ancestor = ancestor.parentElement;
+            }
+            return right > left && bottom > top;
+          });
+          visibleText += rendered ? content[offset] : '\u0000';
+        }
+      } else {
+        visibleText += '\u0000';
+      }
+      node = walker.nextNode();
+    }
+    return visibleText.includes(text);
   }, targetText);
 }
 

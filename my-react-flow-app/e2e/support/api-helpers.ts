@@ -1,7 +1,7 @@
 import { request as playwrightRequest, type Page } from '@playwright/test';
-import * as Y from 'yjs';
 
 import { SEED_SCHEMA_NAME } from './seed-data';
+import { redactCredentials, redactDiagnosticUrl } from './logging';
 
 export type ApiResponse = {
   status: number;
@@ -16,6 +16,7 @@ export type JsonApiResponse<T> = ApiResponse & {
 export type StructuredGraphPayload = {
   concepts: Array<Record<string, unknown>>;
   arrows: Array<Record<string, unknown>>;
+  checkpoint?: { kb_id: string; data_epoch: string; applied_sequence: number; applied_batch_id: string | null };
 };
 
 export async function apiGetBinary(url: string): Promise<ApiResponse> {
@@ -61,7 +62,7 @@ async function apiJsonRequest<T>(options: {
 }): Promise<JsonApiResponse<T>> {
   const request = await playwrightRequest.newContext();
   try {
-    const headers: Record<string, string> = { Accept: 'application/json' };
+    const headers: Record<string, string> = { Accept: 'application/json', Connection: 'close' };
     if (options.bearerToken) {
       headers.Authorization = `Bearer ${options.bearerToken}`;
     }
@@ -86,6 +87,9 @@ async function apiJsonRequest<T>(options: {
       body,
       json,
     };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(redactCredentials(`${options.method} ${redactDiagnosticUrl(options.url)} failed: ${message}`));
   } finally {
     await request.dispose();
   }
@@ -130,15 +134,25 @@ export async function getInternalKnowledgebaseGraph(
   });
 }
 
-export async function postInternalKnowledgebaseGraph(
+
+export async function postInternalKnowledgebaseDelta(
   baseUrl: string,
   kbSlug: string,
   serviceToken: string,
-  payload: StructuredGraphPayload,
-): Promise<JsonApiResponse<StructuredGraphPayload>> {
-  return await apiJsonRequest<StructuredGraphPayload>({
+  payload: {
+    format_version: 1;
+    kb_id: string;
+    data_epoch: string;
+    sequence: number;
+    batch_id: string;
+    concepts: StructuredGraphPayload['concepts'];
+    arrows: StructuredGraphPayload['arrows'];
+    wikis: Array<{ concept_uuid: string; wiki_content: string }>;
+  },
+): Promise<JsonApiResponse<{ checkpoint: NonNullable<StructuredGraphPayload['checkpoint']> }>> {
+  return await apiJsonRequest<{ checkpoint: NonNullable<StructuredGraphPayload['checkpoint']> }>({
     method: 'POST',
-    url: `${baseUrl}/internal/knowledgebases/${encodeURIComponent(kbSlug)}/graph`,
+    url: `${baseUrl}/internal/knowledgebases/${encodeURIComponent(kbSlug)}/delta`,
     bearerToken: requireBearerToken(serviceToken, 'Hocuspocus service token'),
     payload,
   });
@@ -157,29 +171,54 @@ export function resolveHocuspocusServiceToken(): string {
   throw new Error('HOCUSPOCUS_SERVICE_TOKEN is required for service-authenticated E2E requests');
 }
 
-export type FlushResponsePayload = {
-  status: string;
+export type AcceptanceReceipt = {
+  status: 'ok';
+  kb_id: string;
+  data_epoch: string;
+  accepted_sequence: number;
+  applied_sequence: number;
+  batch_id: string | null;
+  accepted_at: string | null;
+};
+
+export type FlushResponsePayload = AcceptanceReceipt & {
   entities: number;
   arrows: number;
   wikis: number;
-  state_vector: string;
 };
 
-export type FlushKnowledgebaseResponse = JsonApiResponse<FlushResponsePayload> & {
-  expectedStateVector: string;
-};
+export type FlushKnowledgebaseResponse = JsonApiResponse<FlushResponsePayload>;
 
-export function stateVectorCovers(currentBase64: string, expectedBase64: string): boolean {
-  try {
-    const current = Y.decodeStateVector(Buffer.from(currentBase64, 'base64'));
-    const expected = Y.decodeStateVector(Buffer.from(expectedBase64, 'base64'));
-    for (const [clientId, expectedClock] of expected) {
-      if ((current.get(clientId) ?? 0) < expectedClock) return false;
+export async function acceptKnowledgebaseDocument(page: Page, kbSlug: string): Promise<AcceptanceReceipt> {
+  return await page.evaluate((slug) => {
+    const provider = window.yjsProvider;
+    const generation = window.yjsStartup?.roomGeneration;
+    if (!provider || provider.configuration.name !== `kb-${slug}` || !generation) {
+      throw new Error('Cannot accept without the current authenticated collaboration document');
     }
-    return true;
-  } catch {
-    return false;
-  }
+    const { promise, resolve, reject } = Promise.withResolvers<AcceptanceReceipt>();
+    const requestId = crypto.randomUUID();
+    const timeout = setTimeout(() => {
+      provider.off('stateless', receive);
+      reject(new Error('Journal acceptance timed out'));
+    }, 15_000);
+    function receive({ payload }: { payload: string }) {
+      let receipt;
+      try { receipt = JSON.parse(payload); } catch { return; }
+      if (receipt.type !== 'acceptance' || receipt.request_id !== requestId
+        || receipt.room_generation !== generation) return;
+      clearTimeout(timeout);
+      provider.off('stateless', receive);
+      if (receipt.status !== 'ok') reject(new Error(receipt.errorCode));
+      else resolve(receipt);
+    }
+    provider.on('stateless', receive);
+    provider.flushPendingUpdates();
+    provider.sendStateless(JSON.stringify({
+      type: 'accept', request_id: requestId, room_generation: generation,
+    }));
+    return promise;
+  }, kbSlug);
 }
 
 export async function flushKnowledgebaseDocument(
@@ -189,32 +228,28 @@ export async function flushKnowledgebaseDocument(
   serviceToken: string,
   options: { waitForLabel?: string } = {},
 ): Promise<FlushKnowledgebaseResponse> {
-  const expectedStateVector = await page.evaluate(() => {
-    if (!window.ydoc || !window.Y) throw new Error('Cannot flush without an active Y.Doc');
-    const bytes = window.Y.encodeStateVector(window.ydoc);
-    let binary = '';
-    for (const byte of bytes) binary += String.fromCharCode(byte);
-    return window.btoa(binary);
-  });
-  const documentName = `kb-${kbSlug}`;
-  const url = new URL(`/flush/${encodeURIComponent(documentName)}`, controlUrl);
-  if (options.waitForLabel) url.searchParams.set('waitFor', options.waitForLabel);
-
+  if (options.waitForLabel) {
+    await page.waitForFunction((label) => (
+      [...(window.ydoc?.getMap('entities').values() ?? [])].some((value) => value?.label === label)
+    ), options.waitForLabel);
+  }
+  const receipt = await acceptKnowledgebaseDocument(page, kbSlug);
   const response = await apiJsonRequest<FlushResponsePayload>({
     method: 'POST',
-    url: url.toString(),
+    url: new URL(`/flush/${encodeURIComponent(`kb-${kbSlug}`)}`, controlUrl).toString(),
     bearerToken: requireBearerToken(serviceToken, 'Hocuspocus service token'),
-    payload: { expected_state_vector: expectedStateVector },
+    payload: { checkpoint: {
+      kb_id: receipt.kb_id, data_epoch: receipt.data_epoch, accepted_sequence: receipt.accepted_sequence,
+    } },
   });
   if (response.status < 200 || response.status >= 300) {
-    throw new Error(
-      `Flush failed for ${documentName} with HTTP ${response.status}: ${response.body.toString('utf-8')}`,
-    );
+    throw new Error(`Collaboration flush failed for ${kbSlug}: HTTP ${response.status}`);
   }
-  if (!stateVectorCovers(response.json.state_vector, expectedStateVector)) {
-    throw new Error(`Flush response for ${documentName} does not cover the caller state vector`);
+  if (response.json.kb_id !== receipt.kb_id || response.json.data_epoch !== receipt.data_epoch
+    || response.json.applied_sequence < receipt.accepted_sequence) {
+    throw new Error(`TypeDB did not apply accepted sequence ${receipt.accepted_sequence} for ${kbSlug}`);
   }
-  return { ...response, expectedStateVector };
+  return response;
 }
 
 export async function apiGetConceptTypes<T = unknown>(

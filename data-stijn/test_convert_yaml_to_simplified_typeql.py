@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import socket
+from collections import Counter
 from pathlib import Path
 from urllib.error import URLError
 
@@ -11,7 +12,6 @@ from convert_yaml_to_simplified_typeql import (
     ConversionError,
     PageTitleResolver,
     build_wiki_content,
-    concept_names,
     convert,
     derive_link_label,
     display_domain,
@@ -49,10 +49,30 @@ def test_full_fixture_typeql_entry_point_preserves_graph_semantics_offline(
         for line in document.splitlines()
     ) == 873
 
-    names, _ = concept_names(graph["nodes"])
+    blocks = document.split("\ninsert\n", 1)[1].split("\n\n")
+    names = {node["id"]: node["attributes"]["name"][0] for node in graph["nodes"]}
+    assert {
+        name: count for name, count in Counter(names.values()).items() if count > 1
+    } == {"Collibra Business Glossary": 2}
+    for node_id, name in names.items():
+        if name == "Collibra Business Glossary":
+            names[node_id] = f"{name} [{node_id}]"
     typeql_types = {"problem": "Problem", "solution": "Solution"}
     for node in graph["nodes"]:
-        assert document.count(f"${node['id']} isa {typeql_types[node['type']]},") == 1
+        node_header = f"${node['id']} isa {typeql_types[node['type']]},"
+        node_blocks = [
+            block for block in blocks if block.startswith(node_header)
+        ]
+        assert len(node_blocks) == 1
+        wiki_clause = next(
+            line for line in node_blocks[0].splitlines()
+            if line.startswith("    has WikiContent ")
+        )
+        # Decode the emitted string independently instead of escaping an expected
+        # value with the converter's own implementation.
+        wiki_content = json.loads(
+            wiki_clause.removeprefix("    has WikiContent ").removesuffix(",")
+        )
 
         attributes = node.get("attributes") or {}
         urls = list(
@@ -60,17 +80,35 @@ def test_full_fixture_typeql_entry_point_preserves_graph_semantics_offline(
                 attributes.get("url-primary", []) + attributes.get("url-source", [])
             )
         )
-        for url in urls:
-            reference = markdown_link(url, fallback_page_title(url))
-            assert escape_typeql(reference) in document
+        expected_references = [
+            f"- {markdown_link(url, fallback_page_title(url))}" for url in urls
+        ]
+        # Literal helper tests cover link/title formatting; this checks their
+        # composition and reference ownership across the full fixture.
+        assert [
+            line for line in wiki_content.splitlines() if line.startswith("- [")
+        ] == expected_references
 
     for edge in graph["edges"]:
-        expected_block = (
+        expected_header = (
             f"${edge['id']} isa Link "
             f"(Source: ${edge['origin']}, Target: ${edge['destination']}),\n"
-            f'    has LinkLabel "{escape_typeql(derive_link_label(edge, names))}";'
         )
-        assert document.count(expected_block) == 1
+        edge_blocks = [
+            block for block in blocks
+            if block.startswith(expected_header)
+        ]
+        assert len(edge_blocks) == 1
+        source_labels = (edge.get("attributes") or {}).get("name", [])
+        assert len(source_labels) <= 1
+        expected_label = (
+            source_labels[0] if source_labels
+            else f"{names[edge['origin']]} -> {names[edge['destination']]}"
+        )
+        assert json.loads(
+            edge_blocks[0].rstrip().removeprefix(expected_header)
+            .removeprefix("    has LinkLabel ").removesuffix(";")
+        ) == expected_label
 
     expected_reference_count = sum(
         len(
@@ -169,6 +207,39 @@ def test_markdown_link_preserves_path_query_and_fragment() -> None:
         "[Page title -example.com]"
         "(https://docs.example.com/path/page?mode=full#details)"
     )
+
+
+def test_markdown_link_escapes_label_and_url_delimiters() -> None:
+    assert markdown_link(
+        "https://en.wikipedia.org/wiki/Ontology_(information_science)",
+        r"[Data]\path",
+    ) == (
+        r"[\[Data\]\\path -wikipedia.org]"
+        r"(https://en.wikipedia.org/wiki/Ontology_(information_science\))"
+    )
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://example.com/some_page", "some page"),
+        (
+            "https://en.wikipedia.org/wiki/Retrieval-augmented_generation",
+            "Retrieval augmented generation",
+        ),
+        ("https://example.com/%5BData%5D%20%20quality/", "[Data] quality"),
+        ("https://docs.example.com/path/page?mode=full#details", "page"),
+        ("https://docs.example.co.uk/", "example.co.uk"),
+    ],
+)
+def test_fallback_page_title_has_literal_url_derived_expectations(
+    url: str, expected: str,
+) -> None:
+    assert fallback_page_title(url) == expected
+
+
+def test_escape_typeql_preserves_quotes_backslashes_and_control_characters() -> None:
+    assert escape_typeql('a\\b"c\n\r\t') == r'a\\b\"c\n\r\t'
 
 
 @pytest.mark.parametrize(

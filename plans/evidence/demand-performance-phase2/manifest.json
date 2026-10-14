@@ -1,0 +1,41 @@
+{
+  "date": "2026-10-09",
+  "scope": "Local Phase 2 serving and matched current-code development/production browser evidence; no production rollout acceptance.",
+  "hash_algorithm": "SHA256",
+  "paths_relative_to": ".",
+  "self_excluded": "manifest.json does not checksum itself.",
+  "files": [
+    {
+      "path": "measurements.json",
+      "sha256": "0d3d11cbf74cb4facedae94847ec0d2cbea18cfbf3d4c2e589e473ebf2131049",
+      "role": "50 measured browser journeys, distributions, complete authoritative readiness, document/fixture preservation checksums and limitations."
+    },
+    {
+      "path": "production-demand.webp",
+      "sha256": "8f2d7cd501b36bb41fc8e62079be9985c9ac3baa0e30db8d598b4deeb2f02a1b",
+      "role": "Actual production Demand Research administrator UI, 1440x900 CSS viewport at device scale 1.25; wiki editor closed."
+    },
+    {
+      "path": "deployment-checks.json",
+      "sha256": "c51ea5cd07ed6ad3e4da6bd0529c4adcdba271518edcad64f71139b98bb4e8f1",
+      "role": "Parent-recorded focused deployment contracts."
+    },
+    {
+      "path": "production-dist.tar.gz",
+      "sha256": "dc3b695ef7b74f718a119bff1f4e1839973cd6b7626e0b9c0feb5e713020eb5d",
+      "role": "Parent-retained exact static production output exercised by browser smoke."
+    },
+    {
+      "path": "serving-smoke.json",
+      "sha256": "75326ada4e851a153283315614a345531ecdae1c8292a57609666ea2f3519997",
+      "role": "Parent-recorded static routing, asset caching, health, public endpoint/build identity and local HMR checks."
+    }
+  ],
+  "build": {
+    "production_image": "sha256:d855a3a9b31b3908cb85f97364156628e577fdbb934faa6f53a72f21b1f25da2",
+    "bundle": "assets/index-D0vVAgm3.js",
+    "bundle_sha256": "5dbff1a8c3c92b73ba9f845f70ee925be43e7157c66416143b7f7f89cb568090"
+  },
+  "fixture_integrity": "Before/after canonical backend graph, exact positions and wiki checksums are in measurements.json. Demand Research, Demand Sandbox, original empty Jazz Archive and the new complete Phase2 Music Replay all remained unchanged through measurement.",
+  "privacy": "No authentication credentials/JWTs, wiki markdown, request bodies or graph-sized snapshots retained."
+}

@@ -27,7 +27,7 @@ Feature: Schema-defined graph subsets
     When I open the subset knowledgebase
     And I create a new problem concept
     Then the new concept subset values should be empty
-    And the new concept should be unfinished because "Domain" is needed
+    And the subset control should allow an explicit choice
     When I add subset tag "Responsible Data"
     Then the new concept subset values should be "Responsible Data"
 

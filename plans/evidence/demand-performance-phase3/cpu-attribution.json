@@ -1,0 +1,3358 @@
+{
+  "isolated_final": [
+    {
+      "build": "phase2-single-profile",
+      "drag": {
+        "origin": "http://localhost:5174",
+        "target_frame": "F08212A92131A80771EE4F55690E0E50",
+        "renderer_pid": 74808,
+        "renderer_main_tid": 2991520,
+        "profile_nodes": 2506,
+        "target_cpu_samples": 24257,
+        "marked_action_cpu_samples": 10038,
+        "action_windows_us": [
+          {
+            "start": 85578587808,
+            "end": 85579809914
+          }
+        ],
+        "whole_capture_long_tasks": [
+          {
+            "ts": 85578449914,
+            "duration_ms": 129.16
+          },
+          {
+            "ts": 85579676342,
+            "duration_ms": 108.081
+          },
+          {
+            "ts": 85579809753,
+            "duration_ms": 88.419
+          },
+          {
+            "ts": 85579904439,
+            "duration_ms": 98.471
+          }
+        ],
+        "marked_action_long_tasks": [
+          {
+            "ts": 85579676342,
+            "duration_ms": 108.081
+          },
+          {
+            "ts": 85579809753,
+            "duration_ms": 88.419
+          }
+        ],
+        "top_self_samples": [
+          {
+            "frame": "(program)||0:0",
+            "samples": 2680
+          },
+          {
+            "frame": "(idle)||0:0",
+            "samples": 2591
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|75:664",
+            "samples": 382
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:16277",
+            "samples": 339
+          },
+          {
+            "frame": "hr|http://localhost:5174/assets/index-D0vVAgm3.js|75:1839",
+            "samples": 320
+          },
+          {
+            "frame": "Xae|http://localhost:5174/assets/index-D0vVAgm3.js|48:7977",
+            "samples": 276
+          },
+          {
+            "frame": "vge|http://localhost:5174/assets/index-D0vVAgm3.js|80:16181",
+            "samples": 275
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:38331",
+            "samples": 190
+          },
+          {
+            "frame": "(garbage collector)||0:0",
+            "samples": 186
+          },
+          {
+            "frame": "ux|http://localhost:5174/assets/index-D0vVAgm3.js|47:4606",
+            "samples": 176
+          },
+          {
+            "frame": "Dn|http://localhost:5174/assets/index-D0vVAgm3.js|48:87",
+            "samples": 134
+          },
+          {
+            "frame": "D$|http://localhost:5174/assets/index-D0vVAgm3.js|47:92833",
+            "samples": 134
+          },
+          {
+            "frame": "IB|http://localhost:5174/assets/index-D0vVAgm3.js|47:42947",
+            "samples": 126
+          },
+          {
+            "frame": "RU|http://localhost:5174/assets/index-D0vVAgm3.js|59:98233",
+            "samples": 111
+          },
+          {
+            "frame": "Gv|http://localhost:5174/assets/index-D0vVAgm3.js|47:27573",
+            "samples": 92
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:37801",
+            "samples": 73
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:24703",
+            "samples": 70
+          },
+          {
+            "frame": "zv|http://localhost:5174/assets/index-D0vVAgm3.js|47:16653",
+            "samples": 54
+          },
+          {
+            "frame": "Oge|http://localhost:5174/assets/index-D0vVAgm3.js|80:24371",
+            "samples": 53
+          },
+          {
+            "frame": "Xge|http://localhost:5174/assets/index-D0vVAgm3.js|80:37502",
+            "samples": 52
+          }
+        ],
+        "limitations": "Targetrenderer samples bounded by browserperformance marks. Wholecapture includes trace start/end + SVG diagnostics/restoration outsideaction. No CPUtimepercent claim."
+      },
+      "remote": {
+        "origin": "http://localhost:5174",
+        "target_frame": "F08212A92131A80771EE4F55690E0E50",
+        "renderer_pid": 74808,
+        "renderer_main_tid": 2991520,
+        "profile_nodes": 2095,
+        "target_cpu_samples": 15534,
+        "marked_action_cpu_samples": 2687,
+        "action_windows_us": [
+          {
+            "start": 85583338179,
+            "end": 85583520694
+          },
+          {
+            "start": 85584329817,
+            "end": 85584476224
+          }
+        ],
+        "whole_capture_long_tasks": [
+          {
+            "ts": 85583094317,
+            "duration_ms": 242.338
+          },
+          {
+            "ts": 85583343057,
+            "duration_ms": 83.536
+          },
+          {
+            "ts": 85583520629,
+            "duration_ms": 82.758
+          },
+          {
+            "ts": 85583611955,
+            "duration_ms": 75.729
+          },
+          {
+            "ts": 85584332762,
+            "duration_ms": 85.578
+          },
+          {
+            "ts": 85584476172,
+            "duration_ms": 86.624
+          },
+          {
+            "ts": 85584567812,
+            "duration_ms": 98.417
+          }
+        ],
+        "marked_action_long_tasks": [
+          {
+            "ts": 85583343057,
+            "duration_ms": 83.536
+          },
+          {
+            "ts": 85583520629,
+            "duration_ms": 82.758
+          },
+          {
+            "ts": 85584332762,
+            "duration_ms": 85.578
+          },
+          {
+            "ts": 85584476172,
+            "duration_ms": 86.624
+          }
+        ],
+        "top_self_samples": [
+          {
+            "frame": "(idle)||0:0",
+            "samples": 587
+          },
+          {
+            "frame": "(program)||0:0",
+            "samples": 518
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|75:664",
+            "samples": 129
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:16277",
+            "samples": 117
+          },
+          {
+            "frame": "vge|http://localhost:5174/assets/index-D0vVAgm3.js|80:16181",
+            "samples": 93
+          },
+          {
+            "frame": "Xae|http://localhost:5174/assets/index-D0vVAgm3.js|48:7977",
+            "samples": 85
+          },
+          {
+            "frame": "hr|http://localhost:5174/assets/index-D0vVAgm3.js|75:1839",
+            "samples": 85
+          },
+          {
+            "frame": "(garbage collector)||0:0",
+            "samples": 77
+          },
+          {
+            "frame": "D$|http://localhost:5174/assets/index-D0vVAgm3.js|47:92833",
+            "samples": 65
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:38331",
+            "samples": 57
+          },
+          {
+            "frame": "ux|http://localhost:5174/assets/index-D0vVAgm3.js|47:4606",
+            "samples": 56
+          },
+          {
+            "frame": "Dn|http://localhost:5174/assets/index-D0vVAgm3.js|48:87",
+            "samples": 46
+          },
+          {
+            "frame": "IB|http://localhost:5174/assets/index-D0vVAgm3.js|47:42947",
+            "samples": 32
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:24703",
+            "samples": 29
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:37801",
+            "samples": 27
+          },
+          {
+            "frame": "zv|http://localhost:5174/assets/index-D0vVAgm3.js|47:16653",
+            "samples": 23
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|75:1101",
+            "samples": 23
+          },
+          {
+            "frame": "RU|http://localhost:5174/assets/index-D0vVAgm3.js|59:98233",
+            "samples": 22
+          },
+          {
+            "frame": "H$|http://localhost:5174/assets/index-D0vVAgm3.js|47:108304",
+            "samples": 19
+          },
+          {
+            "frame": "NB|http://localhost:5174/assets/index-D0vVAgm3.js|47:42449",
+            "samples": 18
+          }
+        ],
+        "limitations": "Targetrenderer samples bounded by browserperformance marks. Wholecapture includes trace start/end + SVG diagnostics/restoration outsideaction. No CPUtimepercent claim."
+      },
+      "actual_render_commits": {
+        "active": false,
+        "commits": [
+          {
+            "at": 5446.5,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 475,
+            "props_changes": 0,
+            "rendered_ids_count": 475,
+            "rendered_ids_sha256": "88d1aba23a37f9b2f15f72843796b4e1a3c48561ec12da3261873d07a1812033"
+          },
+          {
+            "at": 5481,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 0,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 5512.29999999702,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 475,
+            "props_changes": 475,
+            "rendered_ids_count": 475,
+            "rendered_ids_sha256": "88d1aba23a37f9b2f15f72843796b4e1a3c48561ec12da3261873d07a1812033"
+          },
+          {
+            "at": 5513.5,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 5526.70000000298,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 1,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 5550.600000008941,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 1,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 5710.29999999702,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 475,
+            "props_changes": 0,
+            "rendered_ids_count": 475,
+            "rendered_ids_sha256": "88d1aba23a37f9b2f15f72843796b4e1a3c48561ec12da3261873d07a1812033"
+          },
+          {
+            "at": 5743.29999999702,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 0,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 5772.9000000059605,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 475,
+            "props_changes": 475,
+            "rendered_ids_count": 475,
+            "rendered_ids_sha256": "88d1aba23a37f9b2f15f72843796b4e1a3c48561ec12da3261873d07a1812033"
+          },
+          {
+            "at": 5774.29999999702,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 5787.600000008941,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 1,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 5807.9000000059605,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 1,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          }
+        ],
+        "observerMs": 7.399999991059303
+      }
+    },
+    {
+      "build": "phase3-single-profile",
+      "drag": {
+        "origin": "http://localhost:5176",
+        "target_frame": "F08212A92131A80771EE4F55690E0E50",
+        "renderer_pid": 75883,
+        "renderer_main_tid": 2999357,
+        "profile_nodes": 1373,
+        "target_cpu_samples": 17777,
+        "marked_action_cpu_samples": 4358,
+        "action_windows_us": [
+          {
+            "start": 85588662425,
+            "end": 85589151091
+          }
+        ],
+        "whole_capture_long_tasks": [
+          {
+            "ts": 85588533097,
+            "duration_ms": 117.709
+          },
+          {
+            "ts": 85589150954,
+            "duration_ms": 84.238
+          }
+        ],
+        "marked_action_long_tasks": [
+          {
+            "ts": 85589150954,
+            "duration_ms": 84.238
+          }
+        ],
+        "top_self_samples": [
+          {
+            "frame": "(idle)||0:0",
+            "samples": 1628
+          },
+          {
+            "frame": "(program)||0:0",
+            "samples": 1618
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|75:664",
+            "samples": 170
+          },
+          {
+            "frame": "hr|http://localhost:5176/assets/index-Dnox_0QE.js|75:1839",
+            "samples": 120
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|80:16277",
+            "samples": 106
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|80:38331",
+            "samples": 95
+          },
+          {
+            "frame": "wge|http://localhost:5176/assets/index-Dnox_0QE.js|80:16181",
+            "samples": 88
+          },
+          {
+            "frame": "Yv|http://localhost:5176/assets/index-Dnox_0QE.js|47:27567",
+            "samples": 73
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|80:37801",
+            "samples": 30
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|80:24703",
+            "samples": 27
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|75:1101",
+            "samples": 22
+          },
+          {
+            "frame": "r|http://localhost:5176/assets/index-Dnox_0QE.js|75:957",
+            "samples": 18
+          },
+          {
+            "frame": "qMe|http://localhost:5176/assets/index-Dnox_0QE.js|597:321956",
+            "samples": 16
+          },
+          {
+            "frame": "Hy|http://localhost:5176/assets/index-Dnox_0QE.js|59:92791",
+            "samples": 15
+          },
+          {
+            "frame": "Ol|http://localhost:5176/assets/index-Dnox_0QE.js|47:21960",
+            "samples": 13
+          },
+          {
+            "frame": "(garbage collector)||0:0",
+            "samples": 13
+          },
+          {
+            "frame": "Gde|http://localhost:5176/assets/index-Dnox_0QE.js|59:91988",
+            "samples": 12
+          },
+          {
+            "frame": "nR|http://localhost:5176/assets/index-Dnox_0QE.js|59:94342",
+            "samples": 12
+          },
+          {
+            "frame": "$U|http://localhost:5176/assets/index-Dnox_0QE.js|59:93134",
+            "samples": 12
+          },
+          {
+            "frame": "uHe|http://localhost:5176/assets/index-Dnox_0QE.js|635:347828",
+            "samples": 10
+          }
+        ],
+        "limitations": "Targetrenderer samples bounded by browserperformance marks. Wholecapture includes trace start/end + SVG diagnostics/restoration outsideaction. No CPUtimepercent claim."
+      },
+      "remote": {
+        "origin": "http://localhost:5176",
+        "target_frame": "F08212A92131A80771EE4F55690E0E50",
+        "renderer_pid": 75883,
+        "renderer_main_tid": 2999357,
+        "profile_nodes": 1001,
+        "target_cpu_samples": 15210,
+        "marked_action_cpu_samples": 1100,
+        "action_windows_us": [
+          {
+            "start": 85592323535,
+            "end": 85592387025
+          },
+          {
+            "start": 85593295085,
+            "end": 85593359475
+          }
+        ],
+        "whole_capture_long_tasks": [
+          {
+            "ts": 85592205048,
+            "duration_ms": 116.941
+          },
+          {
+            "ts": 85592386972,
+            "duration_ms": 84.251
+          },
+          {
+            "ts": 85593359434,
+            "duration_ms": 91.821
+          }
+        ],
+        "marked_action_long_tasks": [
+          {
+            "ts": 85592386972,
+            "duration_ms": 84.251
+          },
+          {
+            "ts": 85593359434,
+            "duration_ms": 91.821
+          }
+        ],
+        "top_self_samples": [
+          {
+            "frame": "(idle)||0:0",
+            "samples": 468
+          },
+          {
+            "frame": "(program)||0:0",
+            "samples": 368
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|75:664",
+            "samples": 33
+          },
+          {
+            "frame": "Yv|http://localhost:5176/assets/index-Dnox_0QE.js|47:27567",
+            "samples": 29
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|80:16277",
+            "samples": 22
+          },
+          {
+            "frame": "wge|http://localhost:5176/assets/index-Dnox_0QE.js|80:16181",
+            "samples": 21
+          },
+          {
+            "frame": "hr|http://localhost:5176/assets/index-Dnox_0QE.js|75:1839",
+            "samples": 21
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|80:38331",
+            "samples": 17
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|80:37801",
+            "samples": 9
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|80:24703",
+            "samples": 8
+          },
+          {
+            "frame": "zU|http://localhost:5176/assets/index-Dnox_0QE.js|59:98233",
+            "samples": 8
+          },
+          {
+            "frame": "(garbage collector)||0:0",
+            "samples": 6
+          },
+          {
+            "frame": "getBBox||0:0",
+            "samples": 6
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|260:182827",
+            "samples": 4
+          },
+          {
+            "frame": "r|http://localhost:5176/assets/index-Dnox_0QE.js|75:957",
+            "samples": 4
+          },
+          {
+            "frame": "$U|http://localhost:5176/assets/index-Dnox_0QE.js|59:93134",
+            "samples": 4
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|75:1101",
+            "samples": 4
+          },
+          {
+            "frame": "(anonymous)||0:0",
+            "samples": 4
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|80:28583",
+            "samples": 3
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|80:37838",
+            "samples": 3
+          }
+        ],
+        "limitations": "Targetrenderer samples bounded by browserperformance marks. Wholecapture includes trace start/end + SVG diagnostics/restoration outsideaction. No CPUtimepercent claim."
+      },
+      "actual_render_commits": {
+        "active": false,
+        "commits": [
+          {
+            "at": 4198.20000000298,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 0,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 4200.600000008941,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 0,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 4207.29999999702,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 1,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 4216,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 1,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 4221.29999999702,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 1,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 4344.4000000059605,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 0,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 4345.79999999702,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 0,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 4351.5,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 1,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 4356.100000008941,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 1,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          },
+          {
+            "at": 4360.79999999702,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 1,
+            "props_changes": 1,
+            "rendered_ids_count": 1,
+            "rendered_ids_sha256": "310948903dd5e178fe453d78da0ee912956a2d5de696fefb52ca427b34067eeb",
+            "rendered_ids": [
+              "d841fc5c-dee1-5140-b798-7b91e14aa507"
+            ]
+          }
+        ],
+        "observerMs": 5.299999982118607
+      }
+    }
+  ],
+  "historical_target_filtered": {
+    "baseline_drag": {
+      "origin": "http://localhost:5174",
+      "target_frame": "17A25E1744091F3F0F9844FA53AC7C0C",
+      "renderer_pid": 98435,
+      "renderer_main_tid": 2674926,
+      "profile_nodes": 2211,
+      "target_cpu_samples": 23360,
+      "marked_action_cpu_samples": 23360,
+      "action_windows_us": [],
+      "whole_capture_long_tasks": [
+        {
+          "ts": 79681153135,
+          "duration_ms": 90.289
+        },
+        {
+          "ts": 79682312145,
+          "duration_ms": 93.261
+        },
+        {
+          "ts": 79682429088,
+          "duration_ms": 61.414
+        },
+        {
+          "ts": 79682499437,
+          "duration_ms": 76.513
+        }
+      ],
+      "marked_action_long_tasks": [],
+      "top_self_samples": [
+        {
+          "frame": "(idle)||0:0",
+          "samples": 14710
+        },
+        {
+          "frame": "(program)||0:0",
+          "samples": 3239
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|75:664",
+          "samples": 540
+        },
+        {
+          "frame": "hr|http://localhost:5174/assets/index-D0vVAgm3.js|75:1839",
+          "samples": 414
+        },
+        {
+          "frame": "Xae|http://localhost:5174/assets/index-D0vVAgm3.js|48:7977",
+          "samples": 308
+        },
+        {
+          "frame": "querySelector||0:0",
+          "samples": 262
+        },
+        {
+          "frame": "(garbage collector)||0:0",
+          "samples": 246
+        },
+        {
+          "frame": "vge|http://localhost:5174/assets/index-D0vVAgm3.js|80:16181",
+          "samples": 244
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:38331",
+          "samples": 229
+        },
+        {
+          "frame": "D$|http://localhost:5174/assets/index-D0vVAgm3.js|47:92833",
+          "samples": 171
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:16277",
+          "samples": 164
+        },
+        {
+          "frame": "Sq|http://localhost:5174/assets/index-D0vVAgm3.js|59:98444",
+          "samples": 155
+        },
+        {
+          "frame": "getPointAtLength||0:0",
+          "samples": 136
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:37801",
+          "samples": 99
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|47:39063",
+          "samples": 89
+        },
+        {
+          "frame": "Bl|http://localhost:5174/assets/index-D0vVAgm3.js|47:72107",
+          "samples": 86
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:24703",
+          "samples": 75
+        },
+        {
+          "frame": "Dn|http://localhost:5174/assets/index-D0vVAgm3.js|48:87",
+          "samples": 74
+        },
+        {
+          "frame": "IB|http://localhost:5174/assets/index-D0vVAgm3.js|47:42947",
+          "samples": 73
+        },
+        {
+          "frame": "ux|http://localhost:5174/assets/index-D0vVAgm3.js|47:4606",
+          "samples": 68
+        }
+      ],
+      "limitations": "Unmarked historicalcapture includes action, SVG probes and restoration. Targetrenderer filtered; no equivalent boundedCPU comparison claim."
+    },
+    "baseline_remote": {
+      "origin": "http://localhost:5174",
+      "target_frame": "17A25E1744091F3F0F9844FA53AC7C0C",
+      "renderer_pid": 98435,
+      "renderer_main_tid": 2674926,
+      "profile_nodes": 1807,
+      "target_cpu_samples": 15096,
+      "marked_action_cpu_samples": 15096,
+      "action_windows_us": [],
+      "whole_capture_long_tasks": [
+        {
+          "ts": 79878210109,
+          "duration_ms": 67.081
+        },
+        {
+          "ts": 79878353064,
+          "duration_ms": 96.239
+        },
+        {
+          "ts": 79878449310,
+          "duration_ms": 51.849
+        },
+        {
+          "ts": 79878544813,
+          "duration_ms": 64.978
+        },
+        {
+          "ts": 79878615836,
+          "duration_ms": 104.118
+        },
+        {
+          "ts": 79878719959,
+          "duration_ms": 75.661
+        }
+      ],
+      "marked_action_long_tasks": [],
+      "top_self_samples": [
+        {
+          "frame": "(idle)||0:0",
+          "samples": 10344
+        },
+        {
+          "frame": "(garbage collector)||0:0",
+          "samples": 1282
+        },
+        {
+          "frame": "(program)||0:0",
+          "samples": 783
+        },
+        {
+          "frame": "querySelector||0:0",
+          "samples": 258
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|75:664",
+          "samples": 248
+        },
+        {
+          "frame": "getPointAtLength||0:0",
+          "samples": 166
+        },
+        {
+          "frame": "hr|http://localhost:5174/assets/index-D0vVAgm3.js|75:1839",
+          "samples": 160
+        },
+        {
+          "frame": "Xae|http://localhost:5174/assets/index-D0vVAgm3.js|48:7977",
+          "samples": 125
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:38331",
+          "samples": 119
+        },
+        {
+          "frame": "vge|http://localhost:5174/assets/index-D0vVAgm3.js|80:16181",
+          "samples": 117
+        },
+        {
+          "frame": "D$|http://localhost:5174/assets/index-D0vVAgm3.js|47:92833",
+          "samples": 87
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:16277",
+          "samples": 63
+        },
+        {
+          "frame": "getTotalLength||0:0",
+          "samples": 53
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|47:39063",
+          "samples": 49
+        },
+        {
+          "frame": "Sq|http://localhost:5174/assets/index-D0vVAgm3.js|59:98444",
+          "samples": 47
+        },
+        {
+          "frame": "Bl|http://localhost:5174/assets/index-D0vVAgm3.js|47:72107",
+          "samples": 43
+        },
+        {
+          "frame": "Mn|http://localhost:5174/assets/index-D0vVAgm3.js|47:54523",
+          "samples": 42
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:37801",
+          "samples": 42
+        },
+        {
+          "frame": "VT|http://localhost:5174/assets/index-D0vVAgm3.js|47:34245",
+          "samples": 40
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:24703",
+          "samples": 38
+        }
+      ],
+      "limitations": "Unmarked historicalcapture includes action, SVG probes and restoration. Targetrenderer filtered; no equivalent boundedCPU comparison claim."
+    },
+    "pre_selection_fix_drag": {
+      "origin": "http://localhost:5176",
+      "target_frame": "C89D5508B48EEF8F8A2D35C91603122E",
+      "renderer_pid": 14922,
+      "renderer_main_tid": 2734973,
+      "profile_nodes": 1077,
+      "target_cpu_samples": 15462,
+      "marked_action_cpu_samples": 3870,
+      "action_windows_us": [
+        {
+          "start": 81288195690,
+          "end": 81288701710
+        }
+      ],
+      "whole_capture_long_tasks": [
+        {
+          "ts": 81288053144,
+          "duration_ms": 124.927
+        },
+        {
+          "ts": 81288701645,
+          "duration_ms": 62.762
+        }
+      ],
+      "marked_action_long_tasks": [
+        {
+          "ts": 81288701645,
+          "duration_ms": 62.762
+        }
+      ],
+      "top_self_samples": [
+        {
+          "frame": "(program)||0:0",
+          "samples": 1690
+        },
+        {
+          "frame": "(idle)||0:0",
+          "samples": 645
+        },
+        {
+          "frame": "walkCommit||81:20",
+          "samples": 524
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|75:664",
+          "samples": 135
+        },
+        {
+          "frame": "gr|http://localhost:5176/assets/index-DEjdgs_y.js|75:1839",
+          "samples": 113
+        },
+        {
+          "frame": "xge|http://localhost:5176/assets/index-DEjdgs_y.js|80:16181",
+          "samples": 105
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|80:16277",
+          "samples": 105
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|80:38331",
+          "samples": 61
+        },
+        {
+          "frame": "Yv|http://localhost:5176/assets/index-DEjdgs_y.js|47:27567",
+          "samples": 60
+        },
+        {
+          "frame": "onCommitFiberRoot||118:19",
+          "samples": 44
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|80:37801",
+          "samples": 35
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|75:1101",
+          "samples": 28
+        },
+        {
+          "frame": "zl|http://localhost:5176/assets/index-DEjdgs_y.js|47:72101",
+          "samples": 25
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|80:24703",
+          "samples": 25
+        },
+        {
+          "frame": "Hde|http://localhost:5176/assets/index-DEjdgs_y.js|59:91988",
+          "samples": 22
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|47:39057",
+          "samples": 19
+        },
+        {
+          "frame": "YMe|http://localhost:5176/assets/index-DEjdgs_y.js|597:321956",
+          "samples": 17
+        },
+        {
+          "frame": "(garbage collector)||0:0",
+          "samples": 15
+        },
+        {
+          "frame": "r|http://localhost:5176/assets/index-DEjdgs_y.js|75:957",
+          "samples": 13
+        },
+        {
+          "frame": "tR|http://localhost:5176/assets/index-DEjdgs_y.js|59:94342",
+          "samples": 9
+        }
+      ],
+      "limitations": "Targetrenderer samples bounded by browserperformance marks. Wholecapture includes trace start/end + SVG diagnostics/restoration outsideaction. No CPUtimepercent claim."
+    },
+    "pre_selection_fix_remote": {
+      "origin": "http://localhost:5176",
+      "target_frame": "C89D5508B48EEF8F8A2D35C91603122E",
+      "renderer_pid": 14922,
+      "renderer_main_tid": 2734973,
+      "profile_nodes": 850,
+      "target_cpu_samples": 28667,
+      "marked_action_cpu_samples": 2700,
+      "action_windows_us": [
+        {
+          "start": 81291008570,
+          "end": 81291236035
+        },
+        {
+          "start": 81293241248,
+          "end": 81293405889
+        }
+      ],
+      "whole_capture_long_tasks": [
+        {
+          "ts": 81290781738,
+          "duration_ms": 114.136
+        },
+        {
+          "ts": 81291235969,
+          "duration_ms": 64.588
+        },
+        {
+          "ts": 81293405843,
+          "duration_ms": 64.234
+        }
+      ],
+      "marked_action_long_tasks": [
+        {
+          "ts": 81291235969,
+          "duration_ms": 64.588
+        },
+        {
+          "ts": 81293405843,
+          "duration_ms": 64.234
+        }
+      ],
+      "top_self_samples": [
+        {
+          "frame": "(idle)||0:0",
+          "samples": 1613
+        },
+        {
+          "frame": "(program)||0:0",
+          "samples": 795
+        },
+        {
+          "frame": "walkCommit||81:20",
+          "samples": 71
+        },
+        {
+          "frame": "xge|http://localhost:5176/assets/index-DEjdgs_y.js|80:16181",
+          "samples": 24
+        },
+        {
+          "frame": "Yv|http://localhost:5176/assets/index-DEjdgs_y.js|47:27567",
+          "samples": 22
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|75:664",
+          "samples": 21
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|80:16277",
+          "samples": 21
+        },
+        {
+          "frame": "gr|http://localhost:5176/assets/index-DEjdgs_y.js|75:1839",
+          "samples": 17
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|80:38331",
+          "samples": 11
+        },
+        {
+          "frame": "onCommitFiberRoot||118:19",
+          "samples": 10
+        },
+        {
+          "frame": "Nq|http://localhost:5176/assets/index-DEjdgs_y.js|59:98444",
+          "samples": 7
+        },
+        {
+          "frame": "getBBox||0:0",
+          "samples": 7
+        },
+        {
+          "frame": "r|http://localhost:5176/assets/index-DEjdgs_y.js|75:957",
+          "samples": 6
+        },
+        {
+          "frame": "Hde|http://localhost:5176/assets/index-DEjdgs_y.js|59:91988",
+          "samples": 6
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|80:24703",
+          "samples": 6
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|80:37801",
+          "samples": 5
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-DEjdgs_y.js|635:276571",
+          "samples": 3
+        },
+        {
+          "frame": "mark||0:0",
+          "samples": 2
+        },
+        {
+          "frame": "attach|pptr:evaluate;%3Canonymous%3E%20(%2FUsers%2Frobert%2F.bun%2Finstall%2Fglobal%2Fnode_modules%2F%40oh-my-pi%2Fpi-coding-agent%2Fdist%2Fcli.js%3A31%3A761)|20:19",
+          "samples": 2
+        },
+        {
+          "frame": "(anonymous)||0:0",
+          "samples": 2
+        }
+      ],
+      "limitations": "Targetrenderer samples bounded by browserperformance marks. Wholecapture includes trace start/end + SVG diagnostics/restoration outsideaction. No CPUtimepercent claim."
+    }
+  },
+  "multigraph_control_profiles": [
+    {
+      "build": "phase2-final-matched",
+      "repeat": 4,
+      "journey": "Research admin→Sandbox admin (interleaved control)",
+      "perf": {
+        "duration_ms": 1603.2999999970198,
+        "longest_task_ms": 289,
+        "longtask_total_ms": 615,
+        "long_tasks": [
+          {
+            "start_ms": 953.7000000029802,
+            "duration_ms": 66
+          },
+          {
+            "start_ms": 1020.5999999940395,
+            "duration_ms": 289
+          },
+          {
+            "start_ms": 1310.5999999940395,
+            "duration_ms": 260
+          }
+        ],
+        "max_frame_gap_ms": 341.70000000001164,
+        "frame_count": 62,
+        "counters": {
+          "notifications": 18,
+          "nodeArrays": 2,
+          "edgeArrays": 2,
+          "nodeObjectChanges": 475,
+          "nodeDataChanges": 475,
+          "nodePositionChanges": 0,
+          "nodeDimensionChanges": 475,
+          "nodeSelectionChanges": 0,
+          "edgeObjectChanges": 873,
+          "edgeDataChanges": 0,
+          "edgeRouteChanges": 87,
+          "maxNodeDataChanges": 475,
+          "maxEdgeObjectChanges": 873,
+          "fullNodeDataWaves": 1,
+          "fullEdgeObjectWaves": 1,
+          "observerSelfMs": 0.4000000059604645,
+          "storeInstances": 2
+        },
+        "reference_change_waves": [
+          {
+            "at": 1211.7999999970198,
+            "nodes": 475,
+            "edges": 873,
+            "nodeData": 475,
+            "edgeObjects": 0
+          },
+          {
+            "at": 1215.5999999940395,
+            "nodes": 475,
+            "edges": 873,
+            "nodeData": 0,
+            "edgeObjects": 873
+          }
+        ]
+      },
+      "state": {
+        "slug": "demand-sandbox",
+        "team_id": "",
+        "room": "kb-demand-sandbox",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "2fe138cb-b040-4073-b69f-e3b62deb83a6",
+        "client_id": 1059320608,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "342266eefdaf13f6e8c9edb25fdca57514a4d3d72e9204fd061c590562b39912"
+      },
+      "fetch_js_headers": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 41,
+          "headers_ms": 325.8999999910593,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 352.8999999910593,
+          "headers_ms": 455.29999999701977,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "start_ms": 456.09999999403954,
+          "headers_ms": 669.7000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "start_ms": 457,
+          "headers_ms": 897.5999999940395,
+          "status": 200
+        }
+      ],
+      "wire_requests": [
+        {
+          "path": "/auth/kb-login",
+          "request_start_ms": 41.609033197164536,
+          "wire_headers_ms": 326.24403320252895,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "request_start_ms": 353.52993163466454,
+          "wire_headers_ms": 455.6769316345453,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "request_start_ms": 458.28017577528954,
+          "wire_headers_ms": 460.447175770998,
+          "status": 204
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "request_start_ms": 456.79091796278954,
+          "wire_headers_ms": 670.2269179522991,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "request_start_ms": 457.58291015028954,
+          "wire_headers_ms": 898.0799101293087,
+          "status": 200
+        }
+      ],
+      "last_wire_headers_ms": 898.0799101293087,
+      "render_after_last_wire_headers_ms": 705.2200898677111,
+      "exact": {
+        "exact_node_ids": true,
+        "exact_edge_ids": true,
+        "positions_exact_backend": true,
+        "all_wiki_roots_owned": true
+      },
+      "profiled": true,
+      "react_commits": {
+        "active": false,
+        "commits": [
+          {
+            "at": 364438.40000000596,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364438.90000000596,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364439.799999997,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364445.90000000596,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364446.5,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364446.700000003,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364447.5,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364447.700000003,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364483.5,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364493.60000000894,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364494.200000003,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364494.799999997,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364495.90000000596,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364495.90000000596,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364627.40000000596,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364677.200000003,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364784.40000000596,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364784.40000000596,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364785.200000003,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364785.90000000596,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364785.90000000596,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364913.40000000596,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 364914.700000003,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365127.90000000596,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365128.40000000596,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365355.60000000894,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365356.200000003,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365356.40000000596,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365410.200000003,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365413.700000003,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365416.799999997,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365443.799999997,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 475,
+            "props_changes": 475,
+            "rendered_ids_count": 475,
+            "rendered_ids_sha256": "88d1aba23a37f9b2f15f72843796b4e1a3c48561ec12da3261873d07a1812033"
+          },
+          {
+            "at": 365544.90000000596,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 475,
+            "props_changes": 475,
+            "rendered_ids_count": 475,
+            "rendered_ids_sha256": "88d1aba23a37f9b2f15f72843796b4e1a3c48561ec12da3261873d07a1812033"
+          },
+          {
+            "at": 365725.200000003,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 475,
+            "props_changes": 475,
+            "rendered_ids_count": 475,
+            "rendered_ids_sha256": "88d1aba23a37f9b2f15f72843796b4e1a3c48561ec12da3261873d07a1812033"
+          },
+          {
+            "at": 365726.60000000894,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365731.40000000596,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365747.10000000894,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365963.40000000596,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365965,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 365965.200000003,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          }
+        ],
+        "observerMs": 8.700000032782555
+      },
+      "trace_summary": {
+        "origin": "http://localhost:5174",
+        "target_frame": "C179B534FE0D8896DE3B7C06A2B5FB72",
+        "renderer_pid": 17378,
+        "renderer_main_tid": 2744507,
+        "profile_nodes": 2148,
+        "target_cpu_samples": 67466,
+        "marked_action_cpu_samples": 62050,
+        "action_windows_us": [
+          {
+            "start": 82059778684,
+            "end": 82061382013
+          }
+        ],
+        "whole_capture_long_tasks": [
+          {
+            "ts": 82059667879,
+            "duration_ms": 77.335
+          },
+          {
+            "ts": 82060732348,
+            "duration_ms": 66.715
+          },
+          {
+            "ts": 82060799351,
+            "duration_ms": 289.76
+          },
+          {
+            "ts": 82061089247,
+            "duration_ms": 260.202
+          }
+        ],
+        "marked_action_long_tasks": [
+          {
+            "ts": 82060732348,
+            "duration_ms": 66.715
+          },
+          {
+            "ts": 82060799351,
+            "duration_ms": 289.76
+          },
+          {
+            "ts": 82061089247,
+            "duration_ms": 260.202
+          }
+        ],
+        "top_self_samples": [
+          {
+            "frame": "(program)||0:0",
+            "samples": 53237
+          },
+          {
+            "frame": "(idle)||0:0",
+            "samples": 5685
+          },
+          {
+            "frame": "getBBox||0:0",
+            "samples": 783
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|260:182372",
+            "samples": 171
+          },
+          {
+            "frame": "(garbage collector)||0:0",
+            "samples": 125
+          },
+          {
+            "frame": "removeChild||0:0",
+            "samples": 122
+          },
+          {
+            "frame": "Dw|http://localhost:5174/assets/index-D0vVAgm3.js|81:44880",
+            "samples": 77
+          },
+          {
+            "frame": "setAttribute||0:0",
+            "samples": 68
+          },
+          {
+            "frame": "hr|http://localhost:5174/assets/index-D0vVAgm3.js|75:1839",
+            "samples": 67
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|75:664",
+            "samples": 62
+          },
+          {
+            "frame": "querySelector||0:0",
+            "samples": 61
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:16277",
+            "samples": 60
+          },
+          {
+            "frame": "vge|http://localhost:5174/assets/index-D0vVAgm3.js|80:16181",
+            "samples": 49
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|47:120300",
+            "samples": 44
+          },
+          {
+            "frame": "a|http://localhost:5174/assets/index-D0vVAgm3.js|40:518",
+            "samples": 43
+          },
+          {
+            "frame": "checkVisibility||0:0",
+            "samples": 42
+          },
+          {
+            "frame": "GL|http://localhost:5174/assets/index-D0vVAgm3.js|59:86689",
+            "samples": 40
+          },
+          {
+            "frame": "zA|http://localhost:5174/assets/index-D0vVAgm3.js|47:119860",
+            "samples": 37
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5174/assets/index-D0vVAgm3.js|80:38331",
+            "samples": 35
+          },
+          {
+            "frame": "getBoundingClientRect||0:0",
+            "samples": 29
+          }
+        ],
+        "limitations": "Targetrenderer samples bounded by browserperformance marks. Wholecapture includes trace start/end + SVG diagnostics/restoration outsideaction. No CPUtimepercent claim."
+      }
+    },
+    {
+      "build": "phase3-shipping",
+      "repeat": 4,
+      "journey": "Research admin→Sandbox admin (interleaved control)",
+      "perf": {
+        "duration_ms": 1750.5,
+        "longest_task_ms": 363,
+        "longtask_total_ms": 862,
+        "long_tasks": [
+          {
+            "start_ms": 848.2999999970198,
+            "duration_ms": 59
+          },
+          {
+            "start_ms": 916.1000000089407,
+            "duration_ms": 153
+          },
+          {
+            "start_ms": 1069.6000000089407,
+            "duration_ms": 363
+          },
+          {
+            "start_ms": 1435.7000000029802,
+            "duration_ms": 287
+          }
+        ],
+        "max_frame_gap_ms": 500,
+        "frame_count": 57,
+        "counters": {
+          "notifications": 12,
+          "nodeArrays": 2,
+          "edgeArrays": 2,
+          "nodeObjectChanges": 475,
+          "nodeDataChanges": 475,
+          "nodePositionChanges": 0,
+          "nodeDimensionChanges": 475,
+          "nodeSelectionChanges": 0,
+          "edgeObjectChanges": 87,
+          "edgeDataChanges": 0,
+          "edgeRouteChanges": 87,
+          "maxNodeDataChanges": 475,
+          "maxEdgeObjectChanges": 87,
+          "fullNodeDataWaves": 1,
+          "fullEdgeObjectWaves": 0,
+          "observerSelfMs": 0.19999998807907104,
+          "storeInstances": 2
+        },
+        "reference_change_waves": [
+          {
+            "at": 1353.6000000089407,
+            "nodes": 475,
+            "edges": 873,
+            "nodeData": 475,
+            "edgeObjects": 0
+          },
+          {
+            "at": 1360.2000000029802,
+            "nodes": 475,
+            "edges": 873,
+            "nodeData": 0,
+            "edgeObjects": 87
+          }
+        ]
+      },
+      "state": {
+        "slug": "demand-sandbox",
+        "team_id": "",
+        "room": "kb-demand-sandbox",
+        "authenticated": true,
+        "synced": true,
+        "startup": "ready",
+        "document_guid": "201ed51c-1496-46d5-bf4d-b8a37e2bff8f",
+        "client_id": 1403205289,
+        "nodes": 475,
+        "edges": 873,
+        "mounted_nodes": 475,
+        "mounted_edges": 873,
+        "all_nodes_measured": true,
+        "all_handles_measured": true,
+        "all_subtitles_fresh": true,
+        "wiki_roots": 475,
+        "modal": false,
+        "auto_layout_started": null,
+        "persistence": "accepted",
+        "accepted_sequence": 0,
+        "applied_sequence": 0,
+        "ready": true,
+        "generation_sha256": "342266eefdaf13f6e8c9edb25fdca57514a4d3d72e9204fd061c590562b39912"
+      },
+      "fetch_js_headers": [
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 51.1000000089407,
+          "headers_ms": 255,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "start_ms": 279.20000000298023,
+          "headers_ms": 373.29999999701977,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "start_ms": 374.29999999701977,
+          "headers_ms": 593.2000000029802,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "start_ms": 374.70000000298023,
+          "headers_ms": 841.4000000059605,
+          "status": 200
+        }
+      ],
+      "wire_requests": [
+        {
+          "path": "/auth/kb-login",
+          "request_start_ms": 51.949072271585464,
+          "wire_headers_ms": 255.5700722783804,
+          "status": 200
+        },
+        {
+          "path": "/auth/kb-login",
+          "request_start_ms": 279.95615234971046,
+          "wire_headers_ms": 373.80815233290195,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "request_start_ms": 375.12192383408546,
+          "wire_headers_ms": 593.8119238317013,
+          "status": 200
+        },
+        {
+          "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+          "request_start_ms": 375.43784180283546,
+          "wire_headers_ms": 841.9568417966366,
+          "status": 200
+        },
+        {
+          "path": "/startup-status/kb-demand-sandbox",
+          "request_start_ms": 376.44589844346046,
+          "wire_headers_ms": 376.7268984466791,
+          "status": 204
+        }
+      ],
+      "last_wire_headers_ms": 841.9568417966366,
+      "render_after_last_wire_headers_ms": 908.5431582033634,
+      "exact": {
+        "exact_node_ids": true,
+        "exact_edge_ids": true,
+        "positions_exact_backend": true,
+        "all_wiki_roots_owned": true
+      },
+      "profiled": true,
+      "react_commits": {
+        "active": false,
+        "commits": [
+          {
+            "at": 375366.89999999106,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375367.5,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375368.5,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375379.09999999404,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375379.799999997,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375380.09999999404,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375381,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375381.200000003,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375426,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375438.799999997,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375439.89999999106,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375440.700000003,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375442.09999999404,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375442.09999999404,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375573.200000003,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375606.39999999106,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375649.89999999106,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375650.59999999404,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375651.09999999404,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375651.39999999106,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375651.39999999106,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375767.799999997,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375768.700000003,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375987.59999999404,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 375987.799999997,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 376234,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 376234.299999997,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 376235.39999999106,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 376308.5,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 376318.09999999404,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 376334.200000003,
+            "custom_nodes": 0,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 376411.09999999404,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 475,
+            "props_changes": 475,
+            "rendered_ids_count": 475,
+            "rendered_ids_sha256": "88d1aba23a37f9b2f15f72843796b4e1a3c48561ec12da3261873d07a1812033"
+          },
+          {
+            "at": 376566.299999997,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 475,
+            "props_changes": 475,
+            "rendered_ids_count": 475,
+            "rendered_ids_sha256": "88d1aba23a37f9b2f15f72843796b4e1a3c48561ec12da3261873d07a1812033"
+          },
+          {
+            "at": 376783.59999999404,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 475,
+            "props_changes": 475,
+            "rendered_ids_count": 475,
+            "rendered_ids_sha256": "88d1aba23a37f9b2f15f72843796b4e1a3c48561ec12da3261873d07a1812033"
+          },
+          {
+            "at": 376784.89999999106,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 376790.200000003,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 376808.299999997,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 376829,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 377051.799999997,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 377053.200000003,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          },
+          {
+            "at": 377053.39999999106,
+            "custom_nodes": 475,
+            "actual_hook_chain_renders": 0,
+            "props_changes": 0,
+            "rendered_ids_count": 0,
+            "rendered_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "rendered_ids": []
+          }
+        ],
+        "observerMs": 11.5
+      },
+      "trace_summary": {
+        "origin": "http://localhost:5176",
+        "target_frame": "C89D5508B48EEF8F8A2D35C91603122E",
+        "renderer_pid": 14922,
+        "renderer_main_tid": 2734973,
+        "profile_nodes": 2368,
+        "target_cpu_samples": 68893,
+        "marked_action_cpu_samples": 63335,
+        "action_windows_us": [
+          {
+            "start": 82066898401,
+            "end": 82068648746
+          }
+        ],
+        "whole_capture_long_tasks": [
+          {
+            "ts": 82066793187,
+            "duration_ms": 63.711
+          },
+          {
+            "ts": 82067746600,
+            "duration_ms": 65.332
+          },
+          {
+            "ts": 82067814426,
+            "duration_ms": 153.392
+          },
+          {
+            "ts": 82067967838,
+            "duration_ms": 363.303
+          },
+          {
+            "ts": 82068333940,
+            "duration_ms": 287.862
+          }
+        ],
+        "marked_action_long_tasks": [
+          {
+            "ts": 82067746600,
+            "duration_ms": 65.332
+          },
+          {
+            "ts": 82067814426,
+            "duration_ms": 153.392
+          },
+          {
+            "ts": 82067967838,
+            "duration_ms": 363.303
+          },
+          {
+            "ts": 82068333940,
+            "duration_ms": 287.862
+          }
+        ],
+        "top_self_samples": [
+          {
+            "frame": "(program)||0:0",
+            "samples": 53259
+          },
+          {
+            "frame": "(idle)||0:0",
+            "samples": 5167
+          },
+          {
+            "frame": "getBBox||0:0",
+            "samples": 1057
+          },
+          {
+            "frame": "(garbage collector)||0:0",
+            "samples": 849
+          },
+          {
+            "frame": "Ml|http://localhost:5176/assets/index-B2PHUrFQ.js|47:9211",
+            "samples": 255
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-B2PHUrFQ.js|260:182797",
+            "samples": 229
+          },
+          {
+            "frame": "removeChild||0:0",
+            "samples": 213
+          },
+          {
+            "frame": "(anonymous)|http://localhost:5176/assets/index-B2PHUrFQ.js|47:120294",
+            "samples": 135
+          },
+          {
+            "frame": "b|http://localhost:5176/assets/index-B2PHUrFQ.js|75:438",
+            "samples": 98
+          },
+          {
+            "frame": "Tr|http://localhost:5176/assets/index-B2PHUrFQ.js|40:8207",
+            "samples": 97
+          },
+          {
+            "frame": "Dw|http://localhost:5176/assets/index-B2PHUrFQ.js|81:44880",
+            "samples": 84
+          },
+          {
+            "frame": "setAttribute||0:0",
+            "samples": 81
+          },
+          {
+            "frame": "ck|http://localhost:5176/assets/index-B2PHUrFQ.js|48:27675",
+            "samples": 75
+          },
+          {
+            "frame": "querySelector||0:0",
+            "samples": 64
+          },
+          {
+            "frame": "checkVisibility||0:0",
+            "samples": 43
+          },
+          {
+            "frame": "gr|http://localhost:5176/assets/index-B2PHUrFQ.js|75:1839",
+            "samples": 41
+          },
+          {
+            "frame": "nI|http://localhost:5176/assets/index-B2PHUrFQ.js|59:86689",
+            "samples": 40
+          },
+          {
+            "frame": "_A|http://localhost:5176/assets/index-B2PHUrFQ.js|47:86352",
+            "samples": 39
+          },
+          {
+            "frame": "visit||6:13",
+            "samples": 39
+          },
+          {
+            "frame": "decode||0:0",
+            "samples": 38
+          }
+        ],
+        "limitations": "Targetrenderer samples bounded by browserperformance marks. Wholecapture includes trace start/end + SVG diagnostics/restoration outsideaction. No CPUtimepercent claim."
+      }
+    }
+  ],
+  "weak_candidate_historical": {
+    "build": "phase3-weak-validation-candidate",
+    "repeat": 4,
+    "journey": "Research admin→Sandbox admin (interleaved control)",
+    "perf": {
+      "duration_ms": 1978.800000011921,
+      "longest_task_ms": 357,
+      "longtask_total_ms": 1003,
+      "long_tasks": [
+        {
+          "start_ms": 14.600000008940697,
+          "duration_ms": 60
+        },
+        {
+          "start_ms": 994.4000000059605,
+          "duration_ms": 65
+        },
+        {
+          "start_ms": 1067.1000000089407,
+          "duration_ms": 175
+        },
+        {
+          "start_ms": 1242.2000000029802,
+          "duration_ms": 357
+        },
+        {
+          "start_ms": 1602.800000011921,
+          "duration_ms": 346
+        }
+      ],
+      "max_frame_gap_ms": 516.6999999999825,
+      "frame_count": 64,
+      "counters": {
+        "notifications": 12,
+        "nodeArrays": 2,
+        "edgeArrays": 2,
+        "nodeObjectChanges": 475,
+        "nodeDataChanges": 475,
+        "nodePositionChanges": 0,
+        "nodeDimensionChanges": 475,
+        "nodeSelectionChanges": 0,
+        "edgeObjectChanges": 87,
+        "edgeDataChanges": 0,
+        "edgeRouteChanges": 87,
+        "maxNodeDataChanges": 475,
+        "maxEdgeObjectChanges": 87,
+        "fullNodeDataWaves": 1,
+        "fullEdgeObjectWaves": 0,
+        "observerSelfMs": 0.4000000059604645,
+        "storeInstances": 2
+      },
+      "reference_change_waves": [
+        {
+          "at": 1508.300000011921,
+          "nodes": 475,
+          "edges": 873,
+          "nodeData": 475,
+          "edgeObjects": 0
+        },
+        {
+          "at": 1516.2000000029802,
+          "nodes": 475,
+          "edges": 873,
+          "nodeData": 0,
+          "edgeObjects": 87
+        }
+      ]
+    },
+    "state": {
+      "slug": "demand-sandbox",
+      "team_id": "",
+      "room": "kb-demand-sandbox",
+      "authenticated": true,
+      "synced": true,
+      "startup": "ready",
+      "document_guid": "e1401053-4fc4-4d95-997b-db4e0b5ffd4a",
+      "client_id": 1612739352,
+      "nodes": 475,
+      "edges": 873,
+      "mounted_nodes": 475,
+      "mounted_edges": 873,
+      "all_nodes_measured": true,
+      "all_handles_measured": true,
+      "all_subtitles_fresh": true,
+      "wiki_roots": 475,
+      "modal": false,
+      "auto_layout_started": null,
+      "persistence": "accepted",
+      "accepted_sequence": 0,
+      "applied_sequence": 0,
+      "ready": true,
+      "generation_sha256": "6abbeb17efaec8a1921aa80fdf5a4b03a723bd9d5f3494ce726d3a4334cac157"
+    },
+    "fetch_js_headers": [
+      {
+        "path": "/auth/kb-login",
+        "start_ms": 84.20000000298023,
+        "headers_ms": 335.80000001192093,
+        "status": 200
+      },
+      {
+        "path": "/auth/kb-login",
+        "start_ms": 367.5,
+        "headers_ms": 515.9000000059605,
+        "status": 200
+      },
+      {
+        "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+        "start_ms": 517.6000000089407,
+        "headers_ms": 862,
+        "status": 200
+      },
+      {
+        "path": "/startup-status/kb-demand-sandbox",
+        "start_ms": 517.1000000089407,
+        "headers_ms": 863.1000000089407,
+        "status": 200
+      }
+    ],
+    "wire_requests": [
+      {
+        "path": "/auth/kb-login",
+        "request_start_ms": 84.5199218839407,
+        "wire_headers_ms": 335.93192188441753,
+        "status": 200
+      },
+      {
+        "path": "/auth/kb-login",
+        "request_start_ms": 367.8980957120657,
+        "wire_headers_ms": 515.9770956933498,
+        "status": 200
+      },
+      {
+        "path": "/startup-status/kb-demand-sandbox",
+        "request_start_ms": 518.3700195401907,
+        "wire_headers_ms": 521.6590195298195,
+        "status": 204
+      },
+      {
+        "path": "/startup-status/kb-demand-sandbox",
+        "request_start_ms": 517.6261230558157,
+        "wire_headers_ms": 863.4191230535507,
+        "status": 200
+      },
+      {
+        "path": "/schema/knowledgebases/demand-sandbox/concept-types",
+        "request_start_ms": 518.1610351651907,
+        "wire_headers_ms": 862.3090351819992,
+        "status": 200
+      }
+    ],
+    "last_wire_headers_ms": 863.4191230535507,
+    "render_after_last_wire_headers_ms": 1115.3808769583702,
+    "exact": {
+      "exact_node_ids": true,
+      "exact_edge_ids": true,
+      "positions_exact_backend": true,
+      "all_wiki_roots_owned": true
+    },
+    "profiled": true,
+    "trace_summary": {
+      "origin": "http://localhost:5176",
+      "target_frame": "C89D5508B48EEF8F8A2D35C91603122E",
+      "renderer_pid": 14922,
+      "renderer_main_tid": 2734973,
+      "profile_nodes": 3233,
+      "target_cpu_samples": 72994,
+      "marked_action_cpu_samples": 66576,
+      "action_windows_us": [
+        {
+          "start": 82827948579,
+          "end": 82829927179
+        }
+      ],
+      "whole_capture_long_tasks": [
+        {
+          "ts": 82827772784,
+          "duration_ms": 121.97
+        },
+        {
+          "ts": 82827964083,
+          "duration_ms": 59.798
+        },
+        {
+          "ts": 82828943040,
+          "duration_ms": 70.233
+        },
+        {
+          "ts": 82829015697,
+          "duration_ms": 175.137
+        },
+        {
+          "ts": 82829190847,
+          "duration_ms": 357.448
+        },
+        {
+          "ts": 82829551344,
+          "duration_ms": 346.809
+        }
+      ],
+      "marked_action_long_tasks": [
+        {
+          "ts": 82827964083,
+          "duration_ms": 59.798
+        },
+        {
+          "ts": 82828943040,
+          "duration_ms": 70.233
+        },
+        {
+          "ts": 82829015697,
+          "duration_ms": 175.137
+        },
+        {
+          "ts": 82829190847,
+          "duration_ms": 357.448
+        },
+        {
+          "ts": 82829551344,
+          "duration_ms": 346.809
+        }
+      ],
+      "top_self_samples": [
+        {
+          "frame": "(program)||0:0",
+          "samples": 53988
+        },
+        {
+          "frame": "(idle)||0:0",
+          "samples": 6646
+        },
+        {
+          "frame": "(garbage collector)||0:0",
+          "samples": 1288
+        },
+        {
+          "frame": "getBBox||0:0",
+          "samples": 1012
+        },
+        {
+          "frame": "removeChild||0:0",
+          "samples": 374
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|260:182827",
+          "samples": 296
+        },
+        {
+          "frame": "Dw|http://localhost:5176/assets/index-Dnox_0QE.js|81:44880",
+          "samples": 121
+        },
+        {
+          "frame": "useMemo|http://localhost:5176/assets/index-Dnox_0QE.js|47:46455",
+          "samples": 102
+        },
+        {
+          "frame": "setAttribute||0:0",
+          "samples": 100
+        },
+        {
+          "frame": "b|http://localhost:5176/assets/index-Dnox_0QE.js|75:438",
+          "samples": 96
+        },
+        {
+          "frame": "hr|http://localhost:5176/assets/index-Dnox_0QE.js|75:1839",
+          "samples": 79
+        },
+        {
+          "frame": "querySelector||0:0",
+          "samples": 76
+        },
+        {
+          "frame": "ck|http://localhost:5176/assets/index-Dnox_0QE.js|48:27675",
+          "samples": 61
+        },
+        {
+          "frame": "nI|http://localhost:5176/assets/index-Dnox_0QE.js|59:86689",
+          "samples": 60
+        },
+        {
+          "frame": "wge|http://localhost:5176/assets/index-Dnox_0QE.js|80:16181",
+          "samples": 59
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|47:120294",
+          "samples": 57
+        },
+        {
+          "frame": "checkVisibility||0:0",
+          "samples": 56
+        },
+        {
+          "frame": "KA|http://localhost:5176/assets/index-Dnox_0QE.js|47:119854",
+          "samples": 53
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|80:16277",
+          "samples": 47
+        },
+        {
+          "frame": "(anonymous)|http://localhost:5176/assets/index-Dnox_0QE.js|80:38331",
+          "samples": 44
+        }
+      ],
+      "limitations": "Targetrenderer samples bounded by browserperformance marks. Wholecapture includes trace start/end + SVG diagnostics/restoration outsideaction. No CPUtimepercent claim."
+    },
+    "renderer_phases": {
+      "UpdateLayoutTree": {
+        "count": 34,
+        "total_ms": 231.286,
+        "max_ms": 110.063
+      },
+      "FunctionCall": {
+        "count": 51609,
+        "total_ms": 802.4479999983237,
+        "max_ms": 254.698
+      },
+      "FireAnimationFrame": {
+        "count": 133,
+        "total_ms": 86.618,
+        "max_ms": 63.534
+      },
+      "PrePaint": {
+        "count": 81,
+        "total_ms": 17.337,
+        "max_ms": 6.555
+      },
+      "MinorGC": {
+        "count": 19,
+        "total_ms": 36.389,
+        "max_ms": 4.826
+      },
+      "V8.GC_SCAVENGER": {
+        "count": 19,
+        "total_ms": 35.788999999999994,
+        "max_ms": 4.803
+      },
+      "Layout": {
+        "count": 12,
+        "total_ms": 31.723,
+        "max_ms": 15.198
+      },
+      "Paint": {
+        "count": 24,
+        "total_ms": 27.819000000000003,
+        "max_ms": 15.493
+      },
+      "MajorGC": {
+        "count": 2,
+        "total_ms": 29.89,
+        "max_ms": 15.541
+      },
+      "V8.GC_MARK_COMPACTOR": {
+        "count": 2,
+        "total_ms": 29.841,
+        "max_ms": 15.521
+      }
+    }
+  },
+  "allocation_sampling_before_isolation": [
+    {
+      "build": "phase2-final-matched",
+      "estimated_total_bytes": 125436260,
+      "top_allocation_sites": [
+        {
+          "frame": "keys||-1:-1",
+          "estimated_allocated_bytes": 4788672,
+          "parents": [
+            "forEach||-1:-1",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|75:1101",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|47:39063",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|75:664",
+            "hr|http://localhost:5174/assets/index-D0vVAgm3.js|75:1839"
+          ]
+        },
+        {
+          "frame": "zP|http://localhost:5174/assets/index-D0vVAgm3.js|633:16662",
+          "estimated_allocated_bytes": 3901312,
+          "parents": [
+            "PP|http://localhost:5174/assets/index-D0vVAgm3.js|633:12560",
+            "forEach||-1:-1",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|633:12745",
+            "HFe|http://localhost:5174/assets/index-D0vVAgm3.js|633:12358",
+            "write|http://localhost:5174/assets/index-D0vVAgm3.js|635:19314"
+          ]
+        },
+        {
+          "frame": "yge|http://localhost:5174/assets/index-D0vVAgm3.js|80:16705",
+          "estimated_allocated_bytes": 3378112,
+          "parents": [
+            "iz|http://localhost:5174/assets/index-D0vVAgm3.js|47:115993",
+            "$$|http://localhost:5174/assets/index-D0vVAgm3.js|47:103771",
+            "MA|http://localhost:5174/assets/index-D0vVAgm3.js|47:106847",
+            "m$|http://localhost:5174/assets/index-D0vVAgm3.js|47:73373",
+            "s$|http://localhost:5174/assets/index-D0vVAgm3.js|47:61323"
+          ]
+        },
+        {
+          "frame": "useSyncExternalStore|http://localhost:5174/assets/index-D0vVAgm3.js|47:47261",
+          "estimated_allocated_bytes": 3246896,
+          "parents": [
+            "MA|http://localhost:5174/assets/index-D0vVAgm3.js|47:106847",
+            "m$|http://localhost:5174/assets/index-D0vVAgm3.js|47:73373",
+            "s$|http://localhost:5174/assets/index-D0vVAgm3.js|47:61323",
+            "yge|http://localhost:5174/assets/index-D0vVAgm3.js|80:16705",
+            "hn|http://localhost:5174/assets/index-D0vVAgm3.js|75:2435"
+          ]
+        },
+        {
+          "frame": "Xge|http://localhost:5174/assets/index-D0vVAgm3.js|80:37502",
+          "estimated_allocated_bytes": 2657436,
+          "parents": [
+            "hm|http://localhost:5174/assets/index-D0vVAgm3.js|47:114224",
+            "iz|http://localhost:5174/assets/index-D0vVAgm3.js|47:115993",
+            "$$|http://localhost:5174/assets/index-D0vVAgm3.js|47:103771",
+            "MA|http://localhost:5174/assets/index-D0vVAgm3.js|47:106847",
+            "m$|http://localhost:5174/assets/index-D0vVAgm3.js|47:73373"
+          ]
+        },
+        {
+          "frame": "zA|http://localhost:5174/assets/index-D0vVAgm3.js|47:119860",
+          "estimated_allocated_bytes": 2524384,
+          "parents": [
+            "(root)||-1:-1",
+            "JA|http://localhost:5174/assets/index-D0vVAgm3.js|48:27002"
+          ]
+        },
+        {
+          "frame": "Oge|http://localhost:5174/assets/index-D0vVAgm3.js|80:24371",
+          "estimated_allocated_bytes": 1607428,
+          "parents": [
+            "hm|http://localhost:5174/assets/index-D0vVAgm3.js|47:114224",
+            "iz|http://localhost:5174/assets/index-D0vVAgm3.js|47:115993",
+            "$$|http://localhost:5174/assets/index-D0vVAgm3.js|47:103771",
+            "MA|http://localhost:5174/assets/index-D0vVAgm3.js|47:106847",
+            "m$|http://localhost:5174/assets/index-D0vVAgm3.js|47:73373"
+          ]
+        },
+        {
+          "frame": "fB|http://localhost:5174/assets/index-D0vVAgm3.js|47:38408",
+          "estimated_allocated_bytes": 1607108,
+          "parents": [
+            "$$|http://localhost:5174/assets/index-D0vVAgm3.js|47:103771",
+            "MA|http://localhost:5174/assets/index-D0vVAgm3.js|47:106847",
+            "m$|http://localhost:5174/assets/index-D0vVAgm3.js|47:73373",
+            "Xge|http://localhost:5174/assets/index-D0vVAgm3.js|80:37502",
+            "hn|http://localhost:5174/assets/index-D0vVAgm3.js|75:2435"
+          ]
+        },
+        {
+          "frame": "Ne|http://localhost:5174/assets/index-D0vVAgm3.js|47:51777",
+          "estimated_allocated_bytes": 1575392,
+          "parents": [
+            "MA|http://localhost:5174/assets/index-D0vVAgm3.js|47:106847",
+            "m$|http://localhost:5174/assets/index-D0vVAgm3.js|47:73373",
+            "Ai|http://localhost:5174/assets/index-D0vVAgm3.js|47:61252",
+            "Mn|http://localhost:5174/assets/index-D0vVAgm3.js|47:54523",
+            "It|http://localhost:5174/assets/index-D0vVAgm3.js|47:52954"
+          ]
+        },
+        {
+          "frame": "hn|http://localhost:5174/assets/index-D0vVAgm3.js|75:2435",
+          "estimated_allocated_bytes": 1573936,
+          "parents": [
+            "$$|http://localhost:5174/assets/index-D0vVAgm3.js|47:103771",
+            "MA|http://localhost:5174/assets/index-D0vVAgm3.js|47:106847",
+            "m$|http://localhost:5174/assets/index-D0vVAgm3.js|47:73373",
+            "s$|http://localhost:5174/assets/index-D0vVAgm3.js|47:61323",
+            "yge|http://localhost:5174/assets/index-D0vVAgm3.js|80:16705"
+          ]
+        },
+        {
+          "frame": "hn|http://localhost:5174/assets/index-D0vVAgm3.js|75:2435",
+          "estimated_allocated_bytes": 1508692,
+          "parents": [
+            "iz|http://localhost:5174/assets/index-D0vVAgm3.js|47:115993",
+            "$$|http://localhost:5174/assets/index-D0vVAgm3.js|47:103771",
+            "MA|http://localhost:5174/assets/index-D0vVAgm3.js|47:106847",
+            "m$|http://localhost:5174/assets/index-D0vVAgm3.js|47:73373",
+            "Xge|http://localhost:5174/assets/index-D0vVAgm3.js|80:37502"
+          ]
+        },
+        {
+          "frame": "|http://localhost:5174/assets/index-D0vVAgm3.js|47:120300",
+          "estimated_allocated_bytes": 1474992,
+          "parents": [
+            "(root)||-1:-1",
+            "JA|http://localhost:5174/assets/index-D0vVAgm3.js|48:27002",
+            "zA|http://localhost:5174/assets/index-D0vVAgm3.js|47:119860"
+          ]
+        },
+        {
+          "frame": "|http://localhost:5174/assets/index-D0vVAgm3.js|75:425",
+          "estimated_allocated_bytes": 1379732,
+          "parents": [
+            "m$|http://localhost:5174/assets/index-D0vVAgm3.js|47:73373",
+            "s$|http://localhost:5174/assets/index-D0vVAgm3.js|47:61323",
+            "yge|http://localhost:5174/assets/index-D0vVAgm3.js|80:16705",
+            "hn|http://localhost:5174/assets/index-D0vVAgm3.js|75:2435",
+            "useMemo|http://localhost:5174/assets/index-D0vVAgm3.js|47:46461"
+          ]
+        },
+        {
+          "frame": "|http://localhost:5174/assets/index-D0vVAgm3.js|260:181689",
+          "estimated_allocated_bytes": 1344556,
+          "parents": [
+            "$$|http://localhost:5174/assets/index-D0vVAgm3.js|47:103771",
+            "MA|http://localhost:5174/assets/index-D0vVAgm3.js|47:106847",
+            "m$|http://localhost:5174/assets/index-D0vVAgm3.js|47:73373",
+            "l$|http://localhost:5174/assets/index-D0vVAgm3.js|47:61975",
+            "oA|http://localhost:5174/assets/index-D0vVAgm3.js|47:63224"
+          ]
+        },
+        {
+          "frame": "|http://localhost:5174/assets/index-D0vVAgm3.js|80:16277",
+          "estimated_allocated_bytes": 1311520,
+          "parents": [
+            "r|http://localhost:5174/assets/index-D0vVAgm3.js|75:957",
+            "forEach||-1:-1",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|75:1101",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|47:39063",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|75:664"
+          ]
+        },
+        {
+          "frame": "A$|http://localhost:5174/assets/index-D0vVAgm3.js|47:90313",
+          "estimated_allocated_bytes": 1280512,
+          "parents": [
+            "cm|http://localhost:5174/assets/index-D0vVAgm3.js|47:101755",
+            "cm|http://localhost:5174/assets/index-D0vVAgm3.js|47:101755",
+            "cm|http://localhost:5174/assets/index-D0vVAgm3.js|47:101755",
+            "P$|http://localhost:5174/assets/index-D0vVAgm3.js|47:102553",
+            "A$|http://localhost:5174/assets/index-D0vVAgm3.js|47:90313"
+          ]
+        },
+        {
+          "frame": "z4e|http://localhost:5174/assets/index-D0vVAgm3.js|635:343038",
+          "estimated_allocated_bytes": 1216096,
+          "parents": [
+            "Dse.Ut.useMemo|http://localhost:5174/assets/index-D0vVAgm3.js|16:7198",
+            "IB|http://localhost:5174/assets/index-D0vVAgm3.js|47:42947",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|635:349525",
+            "flatMap||-1:-1",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|635:349612"
+          ]
+        },
+        {
+          "frame": "useSyncExternalStore|http://localhost:5174/assets/index-D0vVAgm3.js|47:47261",
+          "estimated_allocated_bytes": 1180504,
+          "parents": [
+            "$$|http://localhost:5174/assets/index-D0vVAgm3.js|47:103771",
+            "MA|http://localhost:5174/assets/index-D0vVAgm3.js|47:106847",
+            "m$|http://localhost:5174/assets/index-D0vVAgm3.js|47:73373",
+            "Xge|http://localhost:5174/assets/index-D0vVAgm3.js|80:37502",
+            "hn|http://localhost:5174/assets/index-D0vVAgm3.js|75:2435"
+          ]
+        },
+        {
+          "frame": "bq|http://localhost:5174/assets/index-D0vVAgm3.js|59:87932",
+          "estimated_allocated_bytes": 1180136,
+          "parents": [
+            "MA|http://localhost:5174/assets/index-D0vVAgm3.js|47:106847",
+            "m$|http://localhost:5174/assets/index-D0vVAgm3.js|47:73373",
+            "l$|http://localhost:5174/assets/index-D0vVAgm3.js|47:61975",
+            "oA|http://localhost:5174/assets/index-D0vVAgm3.js|47:63224",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|80:34675"
+          ]
+        },
+        {
+          "frame": "keys||-1:-1",
+          "estimated_allocated_bytes": 1114892,
+          "parents": [
+            "forEach||-1:-1",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|75:1101",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|47:39063",
+            "|http://localhost:5174/assets/index-D0vVAgm3.js|75:664",
+            "hr|http://localhost:5174/assets/index-D0vVAgm3.js|75:1839"
+          ]
+        }
+      ]
+    },
+    {
+      "build": "phase3-weak-validation-candidate",
+      "estimated_total_bytes": 142133928,
+      "top_allocation_sites": [
+        {
+          "frame": "eF|http://localhost:5176/assets/index-Dnox_0QE.js|633:16662",
+          "estimated_allocated_bytes": 8358588,
+          "parents": [
+            "XP|http://localhost:5176/assets/index-Dnox_0QE.js|633:12560",
+            "forEach||-1:-1",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|633:12745",
+            "dBe|http://localhost:5176/assets/index-Dnox_0QE.js|633:12358",
+            "write|http://localhost:5176/assets/index-Dnox_0QE.js|635:19314"
+          ]
+        },
+        {
+          "frame": "next||-1:-1",
+          "estimated_allocated_bytes": 5673356,
+          "parents": [
+            "forEach||-1:-1",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|633:12745",
+            "dBe|http://localhost:5176/assets/index-Dnox_0QE.js|633:12358",
+            "write|http://localhost:5176/assets/index-Dnox_0QE.js|635:19314",
+            "eF|http://localhost:5176/assets/index-Dnox_0QE.js|633:16662"
+          ]
+        },
+        {
+          "frame": "KA|http://localhost:5176/assets/index-Dnox_0QE.js|47:119854",
+          "estimated_allocated_bytes": 2393248,
+          "parents": [
+            "(root)||-1:-1",
+            "lk|http://localhost:5176/assets/index-Dnox_0QE.js|48:27002"
+          ]
+        },
+        {
+          "frame": "|http://localhost:5176/assets/index-Dnox_0QE.js|260:182162",
+          "estimated_allocated_bytes": 2360392,
+          "parents": [
+            "zA|http://localhost:5176/assets/index-Dnox_0QE.js|47:106841",
+            "_$|http://localhost:5176/assets/index-Dnox_0QE.js|47:73367",
+            "v$|http://localhost:5176/assets/index-Dnox_0QE.js|47:61969",
+            "vA|http://localhost:5176/assets/index-Dnox_0QE.js|47:63218",
+            "QT|http://localhost:5176/assets/index-Dnox_0QE.js|47:34239"
+          ]
+        },
+        {
+          "frame": "tpe|http://localhost:5176/assets/index-Dnox_0QE.js|80:37502",
+          "estimated_allocated_bytes": 2230708,
+          "parents": [
+            "W$|http://localhost:5176/assets/index-Dnox_0QE.js|47:103765",
+            "zA|http://localhost:5176/assets/index-Dnox_0QE.js|47:106841",
+            "_$|http://localhost:5176/assets/index-Dnox_0QE.js|47:73367",
+            "vA|http://localhost:5176/assets/index-Dnox_0QE.js|47:63218",
+            "QT|http://localhost:5176/assets/index-Dnox_0QE.js|47:34239"
+          ]
+        },
+        {
+          "frame": "Sge|http://localhost:5176/assets/index-Dnox_0QE.js|80:16705",
+          "estimated_allocated_bytes": 1835976,
+          "parents": [
+            "W$|http://localhost:5176/assets/index-Dnox_0QE.js|47:103765",
+            "zA|http://localhost:5176/assets/index-Dnox_0QE.js|47:106841",
+            "_$|http://localhost:5176/assets/index-Dnox_0QE.js|47:73367",
+            "g$|http://localhost:5176/assets/index-Dnox_0QE.js|47:61317",
+            "QT|http://localhost:5176/assets/index-Dnox_0QE.js|47:34239"
+          ]
+        },
+        {
+          "frame": "hr|http://localhost:5176/assets/index-Dnox_0QE.js|75:1839",
+          "estimated_allocated_bytes": 1638924,
+          "parents": [
+            "forEach||-1:-1",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:1101",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|47:39057",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:664",
+            "b|http://localhost:5176/assets/index-Dnox_0QE.js|75:438"
+          ]
+        },
+        {
+          "frame": "hr|http://localhost:5176/assets/index-Dnox_0QE.js|75:1839",
+          "estimated_allocated_bytes": 1606144,
+          "parents": [
+            "forEach||-1:-1",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:1101",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|47:39057",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:664",
+            "b|http://localhost:5176/assets/index-Dnox_0QE.js|75:438"
+          ]
+        },
+        {
+          "frame": "hr|http://localhost:5176/assets/index-Dnox_0QE.js|75:1839",
+          "estimated_allocated_bytes": 1507792,
+          "parents": [
+            "forEach||-1:-1",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:1101",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|47:39057",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:664",
+            "b|http://localhost:5176/assets/index-Dnox_0QE.js|75:438"
+          ]
+        },
+        {
+          "frame": "hr|http://localhost:5176/assets/index-Dnox_0QE.js|75:1839",
+          "estimated_allocated_bytes": 1442232,
+          "parents": [
+            "forEach||-1:-1",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:1101",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|47:39057",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:664",
+            "b|http://localhost:5176/assets/index-Dnox_0QE.js|75:438"
+          ]
+        },
+        {
+          "frame": "hr|http://localhost:5176/assets/index-Dnox_0QE.js|75:1839",
+          "estimated_allocated_bytes": 1343932,
+          "parents": [
+            "forEach||-1:-1",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:1101",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|47:39057",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:664",
+            "b|http://localhost:5176/assets/index-Dnox_0QE.js|75:438"
+          ]
+        },
+        {
+          "frame": "kq|http://localhost:5176/assets/index-Dnox_0QE.js|59:87932",
+          "estimated_allocated_bytes": 1311880,
+          "parents": [
+            "_$|http://localhost:5176/assets/index-Dnox_0QE.js|47:73367",
+            "v$|http://localhost:5176/assets/index-Dnox_0QE.js|47:61969",
+            "vA|http://localhost:5176/assets/index-Dnox_0QE.js|47:63218",
+            "QT|http://localhost:5176/assets/index-Dnox_0QE.js|47:34239",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|80:34675"
+          ]
+        },
+        {
+          "frame": "Ahe.Mk.useSyncExternalStoreWithSelector|http://localhost:5176/assets/index-Dnox_0QE.js|75:306",
+          "estimated_allocated_bytes": 1278640,
+          "parents": [
+            "_$|http://localhost:5176/assets/index-Dnox_0QE.js|47:73367",
+            "g$|http://localhost:5176/assets/index-Dnox_0QE.js|47:61317",
+            "QT|http://localhost:5176/assets/index-Dnox_0QE.js|47:34239",
+            "Sge|http://localhost:5176/assets/index-Dnox_0QE.js|80:16705",
+            "hn|http://localhost:5176/assets/index-Dnox_0QE.js|75:2435"
+          ]
+        },
+        {
+          "frame": "hr|http://localhost:5176/assets/index-Dnox_0QE.js|75:1839",
+          "estimated_allocated_bytes": 1245572,
+          "parents": [
+            "forEach||-1:-1",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:1101",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|47:39057",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:664",
+            "b|http://localhost:5176/assets/index-Dnox_0QE.js|75:438"
+          ]
+        },
+        {
+          "frame": "Bge|http://localhost:5176/assets/index-Dnox_0QE.js|80:24371",
+          "estimated_allocated_bytes": 1180416,
+          "parents": [
+            "W$|http://localhost:5176/assets/index-Dnox_0QE.js|47:103765",
+            "zA|http://localhost:5176/assets/index-Dnox_0QE.js|47:106841",
+            "_$|http://localhost:5176/assets/index-Dnox_0QE.js|47:73367",
+            "vA|http://localhost:5176/assets/index-Dnox_0QE.js|47:63218",
+            "QT|http://localhost:5176/assets/index-Dnox_0QE.js|47:34239"
+          ]
+        },
+        {
+          "frame": "hr|http://localhost:5176/assets/index-Dnox_0QE.js|75:1839",
+          "estimated_allocated_bytes": 1180028,
+          "parents": [
+            "forEach||-1:-1",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:1101",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|47:39057",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:664",
+            "b|http://localhost:5176/assets/index-Dnox_0QE.js|75:438"
+          ]
+        },
+        {
+          "frame": "_r|http://localhost:5176/assets/index-Dnox_0QE.js|40:8127",
+          "estimated_allocated_bytes": 1149184,
+          "parents": [
+            "fm|http://localhost:5176/assets/index-Dnox_0QE.js|47:101749",
+            "H$|http://localhost:5176/assets/index-Dnox_0QE.js|47:102547",
+            "I$|http://localhost:5176/assets/index-Dnox_0QE.js|47:90307",
+            "I$|http://localhost:5176/assets/index-Dnox_0QE.js|47:90307",
+            "I$|http://localhost:5176/assets/index-Dnox_0QE.js|47:90307"
+          ]
+        },
+        {
+          "frame": "hr|http://localhost:5176/assets/index-Dnox_0QE.js|75:1839",
+          "estimated_allocated_bytes": 1114452,
+          "parents": [
+            "forEach||-1:-1",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:1101",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|47:39057",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:664",
+            "b|http://localhost:5176/assets/index-Dnox_0QE.js|75:438"
+          ]
+        },
+        {
+          "frame": "|http://localhost:5176/assets/index-Dnox_0QE.js|47:120294",
+          "estimated_allocated_bytes": 1114424,
+          "parents": [
+            "(root)||-1:-1",
+            "lk|http://localhost:5176/assets/index-Dnox_0QE.js|48:27002",
+            "KA|http://localhost:5176/assets/index-Dnox_0QE.js|47:119854",
+            "dx|http://localhost:5176/assets/index-Dnox_0QE.js|47:9026"
+          ]
+        },
+        {
+          "frame": "hr|http://localhost:5176/assets/index-Dnox_0QE.js|75:1839",
+          "estimated_allocated_bytes": 1081680,
+          "parents": [
+            "forEach||-1:-1",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:1101",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|47:39057",
+            "|http://localhost:5176/assets/index-Dnox_0QE.js|75:664",
+            "b|http://localhost:5176/assets/index-Dnox_0QE.js|75:438"
+          ]
+        }
+      ]
+    }
+  ],
+  "limitations": "SamplesarecountsnotCPUtimepercent; allhistoricalmultiGraph allocation/CPU/tailcomparisons are not productcausal. CorrectedlastHTTPtail interpretation includesWebSocketdocument delivery."
+}

@@ -10,6 +10,7 @@ from jose import jwt
 
 
 from app.routers import auth as auth_router
+from app.services import example_data
 from app.utils.auth import (
     ALGORITHM,
     create_kb_access_token,
@@ -147,21 +148,43 @@ async def test_dev_users_reconciles_example_workspace_when_registry_has_other_us
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     backend_state.settings.allow_dev_login = True
-    reconcile_calls: list[bool] = []
-    monkeypatch.setattr(
-        auth_router,
-        "ensure_example_data",
-        lambda: reconcile_calls.append(True),
-    )
+    backend_state.settings.seed_example_data = True
+    backend_state.users.create_user("existing@example.com", "existing-password", "Existing user")
+    existing_team = backend_state.team_memberships.create_team("Existing workspace", "member")
+    existing_kb = backend_state.knowledgebases.create_kb("Existing archive", "music")
+    monkeypatch.setattr(example_data, "get_settings", lambda: backend_state.settings)
+    monkeypatch.setattr(example_data, "user_registry_service", backend_state.users)
+    monkeypatch.setattr(example_data, "team_membership_service", backend_state.team_memberships)
+    monkeypatch.setattr(example_data, "knowledgebase_service", backend_state.knowledgebases)
+    monkeypatch.setattr(example_data, "_seed_ready", False)
+    monkeypatch.setattr(example_data, "EXAMPLE_USERS", (
+        example_data.ExampleUser("alice@example.com", "Alice Bakker"),
+    ))
+    monkeypatch.setattr(example_data, "EXAMPLE_TEAMS", (
+        example_data.ExampleTeam("Music Curators", owners=("alice@example.com",)),
+    ))
+    monkeypatch.setattr(example_data, "EXAMPLE_KNOWLEDGEBASES", (
+        example_data.ExampleKnowledgebase("Jazz Archive", "music"),
+    ))
+    monkeypatch.setattr(example_data, "EXAMPLE_INVITATIONS", ())
 
     response = await client.get("/auth/dev-users?reconcile=true")
 
     assert response.status_code == 200
-    assert reconcile_calls == [True]
+    alice = backend_state.users.get_user_by_email("alice@example.com")
+    assert alice is not None
+    team = next(team for team in backend_state.team_memberships.list_teams() if team.name == "Music Curators")
+    assert backend_state.team_memberships.members[team.team_id] == {alice.user_id: True}
+    assert backend_state.knowledgebases.get_kb_by_slug("jazz-archive") is not None
+    assert backend_state.team_memberships.teams[existing_team.team_id] == existing_team
+    assert backend_state.knowledgebases.get_kb(existing_kb.kb_id) == existing_kb
+    assert backend_state.users.authenticate("existing@example.com", "existing-password") is not None
     assert {user["email"] for user in response.json()} == {
         "admin@example.com",
         "member@example.com",
         "outsider@example.com",
+        "existing@example.com",
+        "alice@example.com",
     }
 
 
@@ -412,6 +435,9 @@ async def test_guarded_test_endpoints_reject_non_admin_accounts(
 
 
 class _ControlResponse:
+    def __init__(self, payload: bytes) -> None:
+        self.payload = payload
+
     def __enter__(self) -> _ControlResponse:
         return self
 
@@ -419,7 +445,7 @@ class _ControlResponse:
         return None
 
     def read(self) -> bytes:
-        return b"{}"
+        return self.payload
 
 
 @pytest.mark.asyncio
@@ -427,7 +453,15 @@ async def test_guarded_test_reset_succeeds_for_admin_when_enabled(
     client: AsyncClient, backend_state: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     backend_state.settings.allow_test_reset = True
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *_args, **_kwargs: _ControlResponse())
+    old_member_token = _user_token(backend_state, "member")
+    backend_state.users.store_credential_token("old-token", "member@example.com", "reset", 9999999999)
+    registry_name = backend_state.settings.registry_database_name
+    removed_name = backend_state.typedb.config.database_name("old-workspace")
+    retained_name = "unrelated_database"
+    for name in (registry_name, removed_name, retained_name):
+        backend_state.typedb.ensure_named_database(name)
+        backend_state.typedb.graph_payloads[name] = {"concepts": [{"concept_uuid": name}], "arrows": []}
+    monkeypatch.setattr(urllib.request, "urlopen", lambda request, *_args, **_kwargs: _ControlResponse(request.data or b'{}'))
 
     response = await client.post(
         "/auth/test-reset",
@@ -439,6 +473,19 @@ async def test_guarded_test_reset_succeeds_for_admin_when_enabled(
     assert backend_state.users.reset_count == 1
     assert backend_state.team_memberships.mark_stale_count == 1
     assert backend_state.knowledgebases.mark_stale_count == 1
+    assert set(backend_state.users.users) == {"admin"}
+    assert backend_state.users.passwords == {"admin@example.com": "admin-password"}
+    assert backend_state.users.password_hashes == {"admin@example.com": "hashed:admin-password"}
+    assert backend_state.users.credential_tokens == {}
+    assert backend_state.typedb.databases == {registry_name, retained_name}
+    assert backend_state.typedb.graph_payloads == {
+        name: {"concepts": [{"concept_uuid": name}], "arrows": []}
+        for name in (registry_name, retained_name)
+    }
+    old_login = await client.post("/auth/login", json={"email": "member@example.com", "password": "member-password"})
+    old_session = await client.get("/auth/me", headers=_authorization(old_member_token))
+    assert old_login.status_code == 401
+    assert old_session.status_code == 401
 
 
 @pytest.mark.asyncio
@@ -446,7 +493,7 @@ async def test_guarded_test_reset_succeeds_for_admin_when_enabled(
     "control_error",
     [
         urllib.error.HTTPError(
-            "http://hocuspocus:1235/test-unload-all",
+            "http://hocuspocus:1235/maintenance/kb-music/acquire",
             500,
             "Internal Server Error",
             None,
@@ -456,7 +503,7 @@ async def test_guarded_test_reset_succeeds_for_admin_when_enabled(
     ],
     ids=["non-2xx", "unreachable"],
 )
-async def test_guarded_test_reset_fails_closed_when_rooms_cannot_be_unloaded(
+async def test_guarded_test_reset_fails_closed_when_stream_ownership_is_unavailable(
     client: AsyncClient,
     backend_state: Any,
     monkeypatch: pytest.MonkeyPatch,
@@ -476,7 +523,7 @@ async def test_guarded_test_reset_fails_closed_when_rooms_cannot_be_unloaded(
 
     assert response.status_code == 503
     assert response.json() == {
-        "detail": "Collaboration rooms could not be unloaded; registry reset was not started."
+        "detail": "Collaboration stream ownership failed; registry reset was not completed."
     }
     assert backend_state.users.reset_count == 0
     assert backend_state.team_memberships.mark_stale_count == 0

@@ -131,13 +131,8 @@ INTERNAL_REQUESTS = [
     ("GET", "/internal/knowledgebases/music/concepts/concept-1/wiki", None),
     (
         "POST",
-        "/internal/knowledgebases/music/graph",
-        {"concepts": [], "arrows": []},
-    ),
-    (
-        "POST",
-        "/internal/knowledgebases/music/wiki/bulk",
-        {"wikis": [{"concept_uuid": "concept-1", "wiki_content": "updated"}]},
+        "/internal/knowledgebases/music/delta",
+        {"format_version": 1, "kb_id": "kb-music", "data_epoch": "test-epoch", "sequence": 1, "batch_id": "auth-contract", "concepts": [], "arrows": []},
     ),
     ("GET", "/schema/internal/knowledgebases/music/concept-types", None),
 ]
@@ -170,13 +165,15 @@ async def test_internal_routes_accept_only_the_exact_service_bearer(
 
 
 @pytest.mark.asyncio
-async def test_internal_graph_get_and_post_use_the_service_boundary(
+async def test_internal_graph_read_and_delta_use_the_service_boundary(
     client: AsyncClient
 ) -> None:
     read_response = await client.get(
         "/internal/knowledgebases/music/graph", headers=SERVICE_HEADERS
     )
     payload = {
+        "format_version": 1, "kb_id": "kb-music", "data_epoch": "test-epoch",
+        "sequence": 1, "batch_id": "graph-contract",
         "concepts": [
             {
                 "concept_uuid": "concept-2",
@@ -187,7 +184,7 @@ async def test_internal_graph_get_and_post_use_the_service_boundary(
         "arrows": [],
     }
     write_response = await client.post(
-        "/internal/knowledgebases/music/graph",
+        "/internal/knowledgebases/music/delta",
         headers=SERVICE_HEADERS,
         json=payload,
     )
@@ -195,17 +192,20 @@ async def test_internal_graph_get_and_post_use_the_service_boundary(
     assert read_response.status_code == 200
     assert read_response.json()["concepts"][0]["label"] == "Miles Davis"
     assert write_response.status_code == 200
-    assert write_response.json() == payload
+    assert write_response.json()["checkpoint"]["applied_sequence"] == 1
+    assert "concepts" not in write_response.json()
 
 
 @pytest.mark.asyncio
-async def test_internal_wiki_get_and_bulk_use_the_service_boundary(
+async def test_internal_wiki_read_and_delta_use_the_service_boundary(
     client: AsyncClient
 ) -> None:
     write_response = await client.post(
-        "/internal/knowledgebases/music/wiki/bulk",
+        "/internal/knowledgebases/music/delta",
         headers=SERVICE_HEADERS,
         json={
+            "format_version": 1, "kb_id": "kb-music", "data_epoch": "test-epoch",
+            "sequence": 1, "batch_id": "wiki-contract",
             "wikis": [
                 {"concept_uuid": "concept-1", "wiki_content": "# Updated"}
             ]
@@ -217,7 +217,7 @@ async def test_internal_wiki_get_and_bulk_use_the_service_boundary(
     )
 
     assert write_response.status_code == 200
-    assert write_response.json() == {"status": "ok", "updated": 1}
+    assert write_response.json()["checkpoint"]["applied_batch_id"] == "wiki-contract"
     assert read_response.status_code == 200
     assert read_response.json() == {"wiki_content": "# Updated"}
 
@@ -300,3 +300,10 @@ async def test_internal_routes_return_not_found_for_unknown_kb(
     response = await client.get(path, headers=SERVICE_HEADERS)
 
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path,expected", [("/internal/knowledgebases/music/graph", 405), ("/internal/knowledgebases/music/wiki/bulk", 404)])
+async def test_obsolete_collaboration_snapshot_writers_are_unavailable(client: AsyncClient, path: str, expected: int) -> None:
+    response = await client.post(path, headers=SERVICE_HEADERS, json={"concepts": [], "arrows": [], "wikis": []})
+    assert response.status_code == expected

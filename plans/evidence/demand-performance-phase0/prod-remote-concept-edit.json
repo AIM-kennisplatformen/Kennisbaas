@@ -1,0 +1,24 @@
+{
+  "probe": {
+    "events": [],
+    "longTasks": [
+      {
+        "t": 447725.19999999925,
+        "duration": 174
+      }
+    ],
+    "frames": [
+      {
+        "t": 447599,
+        "gap": 66.70000000001164
+      },
+      {
+        "t": 447907.3,
+        "gap": 175
+      }
+    ]
+  },
+  "trace": "prod-remote-concept-edit-trace.json.gz",
+  "observedMs": 1487,
+  "confirmed": true
+}

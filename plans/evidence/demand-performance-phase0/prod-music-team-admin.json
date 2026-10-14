@@ -1,0 +1,69 @@
+{
+  "probe": {
+    "events": [
+      {
+        "t": 25032.10000000149,
+        "click": "identity-switch-option-__admin__-jazz-archive"
+      },
+      {
+        "t": 25192.5,
+        "slug": "/kb/jazz-archive",
+        "nodes": 34,
+        "edges": 53,
+        "doc": 2,
+        "provider": null,
+        "client": 3206238493,
+        "entities": 34,
+        "startup": "missing-doc-and-seeded",
+        "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra",
+        "layout": null,
+        "layoutStart": null
+      },
+      {
+        "t": 25400.8,
+        "slug": "/kb/jazz-archive",
+        "nodes": 34,
+        "edges": 53,
+        "doc": 2,
+        "provider": 5,
+        "client": 3206238493,
+        "entities": 34,
+        "startup": "missing-doc-and-seeded",
+        "generation": "XLiCRtWPu3rpmdXddGYt7cA1Lcs8xRra",
+        "layout": null,
+        "layoutStart": null
+      }
+    ],
+    "longTasks": [],
+    "frames": []
+  },
+  "network": [
+    {
+      "ts": 1791470936253,
+      "method": "POST",
+      "url": "http://localhost:8000/auth/kb-login",
+      "status": 200,
+      "durationMs": 144
+    },
+    {
+      "ts": 1791470936405,
+      "method": "GET",
+      "url": "http://localhost:1235/startup-status/kb-jazz-archive",
+      "status": 200,
+      "durationMs": 206
+    },
+    {
+      "ts": 1791470936405,
+      "method": "GET",
+      "url": "http://localhost:8000/schema/knowledgebases/jazz-archive/concept-types",
+      "status": 200,
+      "durationMs": 421
+    },
+    {
+      "ts": 1791470936910,
+      "method": "POST",
+      "url": "http://localhost:1235/confirm-persistence/kb-jazz-archive"
+    }
+  ],
+  "trace": "prod-music-team-admin-trace.json.gz"
+}

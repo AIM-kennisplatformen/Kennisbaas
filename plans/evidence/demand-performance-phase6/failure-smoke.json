@@ -1,0 +1,30 @@
+{
+  "date": "2026-10-09",
+  "full_storage": {
+    "method": "Real HFS+ disk image initially 16 MiB, grown to 24 MiB without deleting WAL; 32 MiB SQLite append below the 64 MiB pending-payload cap; 1 MiB reserve removed after FULL to permit recovery",
+    "filesystem_bytes": 25165824,
+    "free_before_failure_bytes": 23560192,
+    "sqlite_failure": "database or disk is full",
+    "first_durable_sequence": 1,
+    "recovered_sequence_after_failure": 1,
+    "recovered_position": 42,
+    "prior_wiki_preserved": true,
+    "pre_fix_acknowledged_tail_survived": true,
+    "successful_followup_sequence": 2,
+    "failed_before": "The original rollback attempt masked SQLITE_FULL with 'cannot rollback - no transaction is active'. No successful receipt was sent, but the error was wrong. The worker now preserves the primary error and records the rollback error as its cause.",
+    "environment_failure": "A second fresh-journal attempt could not open a new file while the volume remained full. The image was enlarged without deleting the acknowledged WAL, and the probe used a removable reserve to restore recovery headroom.",
+    "coverage": "Real SQLite append/rollback/reopen proof. This is not an end-to-end client disk-full UI test. Recovery from a completely full filesystem requires free space."
+  },
+  "lost_commit_response": {
+    "method": "Real backend HTTP/TypeDB commits; first successful /delta response is consumed then replaced with a transport error at the HP backend-client boundary",
+    "lost_response_committed_sequence": 1,
+    "delta_attempted_sequences": [1, 1, 2],
+    "graph_wiki_timestamps_and_checkpoint_unchanged_on_retry": true,
+    "final_applied_sequence": 2,
+    "final_concept_count": 1,
+    "newest_label_and_position_preserved": true,
+    "wiki_clear_applied": true,
+    "coverage": "No mocked database commits. Response-loss injection occurs at the transport consumer after a real successful commit; the coordinator receives an error and retries the same immutable batch."
+  },
+  "cleanup": "Probe journal and disk-image files are disposable test data. The uniquely created response-loss knowledgebase is removed after both accepted sequences are applied. Application journal volumes are not deleted."
+}

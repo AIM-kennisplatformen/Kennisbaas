@@ -1,0 +1,2377 @@
+[
+  {
+    "concept_uuid": "d841fc5c-dee1-5140-b798-7b91e14aa507",
+    "position_x": 706.341059573157,
+    "position_y": 1107.4858649725668
+  },
+  {
+    "concept_uuid": "97d8855e-5b62-5e97-95bc-af960b701626",
+    "position_x": 92.64374492359894,
+    "position_y": 950.5378520025338
+  },
+  {
+    "concept_uuid": "95404a86-a86b-5670-be8d-e21420a4a311",
+    "position_x": -100.49797647212506,
+    "position_y": 430.6584655038429
+  },
+  {
+    "concept_uuid": "f807bf81-a7e7-5a16-80a5-a5b68cdf3659",
+    "position_x": 532.9710599970317,
+    "position_y": 595.3094345045658
+  },
+  {
+    "concept_uuid": "d4608f4a-d26f-5a7f-8279-9d18e111c085",
+    "position_x": -584.3525397797573,
+    "position_y": 785.8559642628908
+  },
+  {
+    "concept_uuid": "e496adb1-b22d-589c-a03b-80be193a40b0",
+    "position_x": 136.22704062162387,
+    "position_y": 890.2807991073698
+  },
+  {
+    "concept_uuid": "385741a3-73bc-57d8-add0-546bde9f2226",
+    "position_x": 1922.8947992014191,
+    "position_y": 1633.34138181981
+  },
+  {
+    "concept_uuid": "1075b70b-552f-516c-a48f-699ebca5c332",
+    "position_x": 1764.2709353762248,
+    "position_y": 558.4083461156822
+  },
+  {
+    "concept_uuid": "ec57cff8-4b71-53f2-870a-eedddbcd45d6",
+    "position_x": 2225.156858170235,
+    "position_y": 1012.5531828280261
+  },
+  {
+    "concept_uuid": "65127a98-ba9b-5219-bb7a-5c6609191a40",
+    "position_x": 1743.0829061791105,
+    "position_y": 1509.160447291452
+  },
+  {
+    "concept_uuid": "284f7e45-31fc-56c9-9eb2-921dfec60ed0",
+    "position_x": 1169.7081696234447,
+    "position_y": 1108.417311444714
+  },
+  {
+    "concept_uuid": "76f81a04-3c89-523c-a724-4b2b69ebba30",
+    "position_x": 1882.0945972573404,
+    "position_y": 969.6309963277595
+  },
+  {
+    "concept_uuid": "4875f336-0c04-578c-9b95-f9082d3c0d25",
+    "position_x": 1322.919106443783,
+    "position_y": 709.9392020432745
+  },
+  {
+    "concept_uuid": "01318ff8-ed56-583a-b42b-3a67badb61b7",
+    "position_x": 1471.932237526949,
+    "position_y": 1390.9519918291198
+  },
+  {
+    "concept_uuid": "bb3bbbee-8d87-5d72-a349-13f100444674",
+    "position_x": 1030.2007465389968,
+    "position_y": 902.8980766039033
+  },
+  {
+    "concept_uuid": "9ee9f262-f8c2-5b36-9c9d-99b2d005e2e5",
+    "position_x": 1298.9897112432327,
+    "position_y": 1266.8544029516452
+  },
+  {
+    "concept_uuid": "53e0406f-2539-5840-b3c8-88858995cc8b",
+    "position_x": -338.7934327029744,
+    "position_y": 300.4518158432244
+  },
+  {
+    "concept_uuid": "e8881f3b-0174-57cf-8262-706844c060fc",
+    "position_x": 698.5379229364213,
+    "position_y": 350.06109224903855
+  },
+  {
+    "concept_uuid": "88847367-0a22-54c8-aa4f-08b9dc250621",
+    "position_x": 793.9931802280237,
+    "position_y": 644.0699363902721
+  },
+  {
+    "concept_uuid": "24fb56a4-76aa-544a-b874-8da54349aeba",
+    "position_x": -472.8451783010926,
+    "position_y": 619.5826946222048
+  },
+  {
+    "concept_uuid": "73b3f685-3e11-564c-a1bd-e2e3a0fd61b2",
+    "position_x": -356.1746287637678,
+    "position_y": 425.61393239376355
+  },
+  {
+    "concept_uuid": "d5e74624-3303-5419-9da3-18984cd24f0c",
+    "position_x": 147.4812192796178,
+    "position_y": 1135.566178970548
+  },
+  {
+    "concept_uuid": "ffe7e54d-5d8f-5fb9-8b5d-936484ba3007",
+    "position_x": 835.1213336431595,
+    "position_y": 795.5409187530082
+  },
+  {
+    "concept_uuid": "0c785a59-a5b5-58d7-a3bf-5e5691f1a1c9",
+    "position_x": -261.65472641450435,
+    "position_y": 162.835431785504
+  },
+  {
+    "concept_uuid": "99a55d95-f181-513e-a270-8e8806dabddb",
+    "position_x": 209.54899488242364,
+    "position_y": -986.9820719299731
+  },
+  {
+    "concept_uuid": "b4535b97-2308-556c-b4be-8ae226a78ca3",
+    "position_x": 910.7616654857071,
+    "position_y": 233.29439342789897
+  },
+  {
+    "concept_uuid": "e61d0e9d-ae78-58fd-a065-8b5f74e5e966",
+    "position_x": -112.08716002844051,
+    "position_y": -742.0143628919604
+  },
+  {
+    "concept_uuid": "34def9e1-3250-51ee-9bab-3c6220b7649b",
+    "position_x": -519.317534795859,
+    "position_y": -543.391252120029
+  },
+  {
+    "concept_uuid": "bf22e8aa-ead0-5ab3-a6ce-fbbfcdead4d2",
+    "position_x": -620.5441157531909,
+    "position_y": -808.5854020080878
+  },
+  {
+    "concept_uuid": "ee7ee0bf-950e-5350-b280-23df11f0e5b9",
+    "position_x": 613.891893733751,
+    "position_y": -578.468143673827
+  },
+  {
+    "concept_uuid": "3e9a2b06-0794-5cc7-8ebd-aac4a4daea35",
+    "position_x": -345.16242742198176,
+    "position_y": -616.8307974867487
+  },
+  {
+    "concept_uuid": "8989efc7-0a24-519a-a0d3-f12fd2b0a36b",
+    "position_x": 1709.197808777109,
+    "position_y": -30.290852731269922
+  },
+  {
+    "concept_uuid": "bbfc1d0a-01d5-5cef-9141-4cbce1db5c72",
+    "position_x": 536.3711383388263,
+    "position_y": 417.5977854506789
+  },
+  {
+    "concept_uuid": "ac5e0a64-1a1f-5261-9e69-ee825971b727",
+    "position_x": 1249.869954670804,
+    "position_y": 490.2079061670511
+  },
+  {
+    "concept_uuid": "9002d3e2-ec23-50f1-8e6a-f7fdc236cd84",
+    "position_x": 1709.9968878714817,
+    "position_y": 410.68781419755567
+  },
+  {
+    "concept_uuid": "c6920162-215a-5532-b93d-bebc69bd8eeb",
+    "position_x": -33.017549709407945,
+    "position_y": -60.77439896080253
+  },
+  {
+    "concept_uuid": "cb16db45-9159-56ac-b9c5-78dda1c30d6c",
+    "position_x": -106.91353812624288,
+    "position_y": -243.78405481351115
+  },
+  {
+    "concept_uuid": "c7194a89-64ad-5dde-89c9-57f77caee76e",
+    "position_x": 1445.6321654639532,
+    "position_y": 121.64312447368422
+  },
+  {
+    "concept_uuid": "c0cc457a-b034-5b49-b803-6647e874979c",
+    "position_x": 1442.1843212798863,
+    "position_y": -192.3106287041452
+  },
+  {
+    "concept_uuid": "d029728f-e83d-557c-86fc-57d5ef83a836",
+    "position_x": 538.7162793945239,
+    "position_y": -325.06147893399043
+  },
+  {
+    "concept_uuid": "1799b9aa-aab7-5cac-a712-64764e7d2ad9",
+    "position_x": -1560.797441596094,
+    "position_y": 507.786295301299
+  },
+  {
+    "concept_uuid": "983c648e-9684-5bb5-b244-2029e1416154",
+    "position_x": -1712.297510099299,
+    "position_y": 382.94413957316635
+  },
+  {
+    "concept_uuid": "b61d7b09-c441-591b-8f42-d4792097a88d",
+    "position_x": -1406.5765895079164,
+    "position_y": 364.7850740136952
+  },
+  {
+    "concept_uuid": "f0fc1412-79f1-5b71-89b3-91c9eb19ff31",
+    "position_x": -365.05352328423317,
+    "position_y": -56.65282462011754
+  },
+  {
+    "concept_uuid": "d421506b-39a6-5a60-90e5-e6ab9c56ec2f",
+    "position_x": -610.7834339073681,
+    "position_y": -261.50240905527505
+  },
+  {
+    "concept_uuid": "20187391-2fe7-57ff-b053-9017508a1d30",
+    "position_x": -963.6644751102606,
+    "position_y": -61.35452201609928
+  },
+  {
+    "concept_uuid": "eeb5f411-0959-5f31-b378-7c146528118f",
+    "position_x": -1317.1339158831884,
+    "position_y": -352.78916884864816
+  },
+  {
+    "concept_uuid": "c86b4509-e81a-5ab4-b40a-7adf1f2c42a0",
+    "position_x": -111.91193701348186,
+    "position_y": 209.75754540716463
+  },
+  {
+    "concept_uuid": "ff0fa4f2-ad80-5db0-af1c-a841c5fdb7df",
+    "position_x": -192.60488810176457,
+    "position_y": 308.25295703812594
+  },
+  {
+    "concept_uuid": "6a89eee0-19be-500a-8159-c6330debb260",
+    "position_x": -1560.555322607363,
+    "position_y": 265.6686693755125
+  },
+  {
+    "concept_uuid": "51754339-fbc5-52f7-9ccb-634197946e06",
+    "position_x": -112.86388054244458,
+    "position_y": 1054.3885157660516
+  },
+  {
+    "concept_uuid": "81471675-1d50-59e1-a8e4-b823f1dd8f81",
+    "position_x": 361.930384321985,
+    "position_y": 1006.8442311081635
+  },
+  {
+    "concept_uuid": "d6dd3e3a-3e36-5336-ba0f-928dd53f1e6f",
+    "position_x": -796.6262266322681,
+    "position_y": 384.31213384407624
+  },
+  {
+    "concept_uuid": "8d1b46b8-4cf6-51b1-8c04-29899eb4613c",
+    "position_x": -622.9475914799102,
+    "position_y": 510.0777425180951
+  },
+  {
+    "concept_uuid": "42481472-a61b-536f-a5a3-21b55fd9a303",
+    "position_x": -470.36459740243185,
+    "position_y": 217.35949526917807
+  },
+  {
+    "concept_uuid": "e10c1874-9749-5f01-a1f8-2f5a5fadc2d7",
+    "position_x": -85.91908905382661,
+    "position_y": 828.6515725462498
+  },
+  {
+    "concept_uuid": "e3686dfd-dac5-5c0e-b653-3a168d66dfca",
+    "position_x": 603.8091328960971,
+    "position_y": 278.13385807049127
+  },
+  {
+    "concept_uuid": "dc7e6590-0c94-5043-a39c-2efbe6ae53e4",
+    "position_x": -203.9792125529358,
+    "position_y": 648.7132433659375
+  },
+  {
+    "concept_uuid": "cec900ef-2087-54ea-a714-95f2f2dcf879",
+    "position_x": 23.60961801983717,
+    "position_y": -1036.2758044409075
+  },
+  {
+    "concept_uuid": "5188b684-3c62-5cb8-9a49-7fd1d7bcd066",
+    "position_x": 222.1282792843557,
+    "position_y": 628.8741899159029
+  },
+  {
+    "concept_uuid": "e15e4603-3f00-50b9-8006-8192cc86cc43",
+    "position_x": 401.9043422553609,
+    "position_y": 168.48286626417422
+  },
+  {
+    "concept_uuid": "7e51c8a5-111a-50b4-8eeb-67b13c419f63",
+    "position_x": -3300.755391166855,
+    "position_y": -145.40237565169667
+  },
+  {
+    "concept_uuid": "d0e210a9-f4ed-54d3-b497-fb5788db6288",
+    "position_x": -2249.2767989493873,
+    "position_y": -252.43931545770636
+  },
+  {
+    "concept_uuid": "8b59c0fb-233c-5f10-a1bb-8389c8f50d33",
+    "position_x": -3200.958485749708,
+    "position_y": 74.01375996716308
+  },
+  {
+    "concept_uuid": "56dfe922-ada0-573f-a548-63ed66ca18ea",
+    "position_x": -2299.090830502038,
+    "position_y": 472.00567386972546
+  },
+  {
+    "concept_uuid": "8d45ae8f-f487-50ac-b1fb-1687388f40f6",
+    "position_x": -2900.8800075201107,
+    "position_y": -701.7616219278659
+  },
+  {
+    "concept_uuid": "762e6f0e-45b3-5f1e-9dea-9260893a9ea3",
+    "position_x": -1484.4134015154978,
+    "position_y": 625.4070910732576
+  },
+  {
+    "concept_uuid": "af73062d-433f-5cff-bacf-68eb1e96141c",
+    "position_x": 359.3703925535757,
+    "position_y": 884.5951200182644
+  },
+  {
+    "concept_uuid": "ac80e05a-32fc-5ef3-91e4-cf5fb6751a8b",
+    "position_x": 413.1427774750939,
+    "position_y": 1842.4101818975332
+  },
+  {
+    "concept_uuid": "5c449980-c533-550c-a278-e38a85554435",
+    "position_x": -481.7987442198835,
+    "position_y": 352.06738287655503
+  },
+  {
+    "concept_uuid": "32f066d1-3871-56df-ae85-d5b1f63ee5cb",
+    "position_x": -1591.6958325407904,
+    "position_y": -9.35738901442673
+  },
+  {
+    "concept_uuid": "ae795a63-88cf-56c8-a377-6240a9162982",
+    "position_x": -2549.012650982303,
+    "position_y": -332.88942505240834
+  },
+  {
+    "concept_uuid": "55f87b44-beb0-5a38-8c61-40665167609d",
+    "position_x": 469.163408705541,
+    "position_y": -416.5912451148185
+  },
+  {
+    "concept_uuid": "3beb4a85-1876-5772-b6e8-232826b69b43",
+    "position_x": 674.7615021871063,
+    "position_y": 196.614323036987
+  },
+  {
+    "concept_uuid": "98da3cdb-93b7-53a7-aa18-e575f9d9433c",
+    "position_x": 1806.2145751195355,
+    "position_y": -138.2191969665375
+  },
+  {
+    "concept_uuid": "1783cf23-290d-5f97-a4e3-94e1437f5b7f",
+    "position_x": -254.48269823230737,
+    "position_y": -133.13114549071292
+  },
+  {
+    "concept_uuid": "a6029d8a-ae4d-558d-80ff-a5a13a398c2e",
+    "position_x": 445.7821980421928,
+    "position_y": 86.0504753288061
+  },
+  {
+    "concept_uuid": "010d17c8-1d78-52ff-8d91-0ec8cbba6840",
+    "position_x": 713.2092607634472,
+    "position_y": -492.5386669119398
+  },
+  {
+    "concept_uuid": "e3f7e26a-c938-5bbc-9df5-e0ae777faf79",
+    "position_x": -808.8789040517606,
+    "position_y": -908.7556085440434
+  },
+  {
+    "concept_uuid": "19ffde7b-4726-5a4e-9222-e0ee7a91348d",
+    "position_x": 326.93852781401694,
+    "position_y": -1474.823194839733
+  },
+  {
+    "concept_uuid": "cd087d1a-3964-56dd-ac8c-353d083eba69",
+    "position_x": -646.3551249225754,
+    "position_y": -1017.982670504005
+  },
+  {
+    "concept_uuid": "a6c83564-d639-503f-b8ff-69323e39c2d6",
+    "position_x": -1808.4308636158466,
+    "position_y": -1102.2553972245937
+  },
+  {
+    "concept_uuid": "bfcee0b6-cdaa-58ff-a4de-9f3270539610",
+    "position_x": -851.6486016316596,
+    "position_y": -1140.5016486146815
+  },
+  {
+    "concept_uuid": "f072a311-1b88-5a33-8f15-4ce59d2c4e62",
+    "position_x": 918.3295128226653,
+    "position_y": -725.4200396516119
+  },
+  {
+    "concept_uuid": "4c0088c6-5735-549f-b9fb-bc3c26ed4d0f",
+    "position_x": 463.9468178283571,
+    "position_y": -698.5336090442922
+  },
+  {
+    "concept_uuid": "0641b26a-cf2f-5be3-9070-0e76990f721b",
+    "position_x": 946.7583625009204,
+    "position_y": -451.8284009955186
+  },
+  {
+    "concept_uuid": "729dad0e-5eb9-548a-8b7f-6dee410ea220",
+    "position_x": 927.451620534744,
+    "position_y": -1361.131416667086
+  },
+  {
+    "concept_uuid": "1037f42a-517b-5ec4-bf4b-e99a6d1a035a",
+    "position_x": 1863.8372409106885,
+    "position_y": -691.6453132638168
+  },
+  {
+    "concept_uuid": "50d997dc-1297-5d46-a71e-0cdcf23c1871",
+    "position_x": 1500.4667056957642,
+    "position_y": -1464.3673660027468
+  },
+  {
+    "concept_uuid": "9680fe9d-9548-5cda-8851-647841e19b5d",
+    "position_x": 1895.5915000269665,
+    "position_y": -1543.7492233364399
+  },
+  {
+    "concept_uuid": "a8b25632-4b5e-59d1-8e05-bb1aa0aee4a8",
+    "position_x": 2114.0381752978883,
+    "position_y": -1187.5086842780388
+  },
+  {
+    "concept_uuid": "97a866b3-e67d-58da-a06a-912d8de01f8f",
+    "position_x": 2160.5912415794232,
+    "position_y": -1419.7122178411405
+  },
+  {
+    "concept_uuid": "5271c16b-ccc3-5867-9f6a-5b9120875df8",
+    "position_x": 1471.787061617752,
+    "position_y": -116.21887691882503
+  },
+  {
+    "concept_uuid": "6b1e7b5e-8a53-5974-9925-46473e7a5c3f",
+    "position_x": 1712.1219206331414,
+    "position_y": -251.55549041168808
+  },
+  {
+    "concept_uuid": "ee030bf9-84aa-5b32-8297-7bdd0c06aea9",
+    "position_x": 1086.0091579565317,
+    "position_y": -1046.6844308890168
+  },
+  {
+    "concept_uuid": "5164796a-f501-52ee-993f-05eb432ba0fc",
+    "position_x": 1675.4239780417713,
+    "position_y": -939.693542050277
+  },
+  {
+    "concept_uuid": "d0f3d063-657f-5ed1-9291-5342b94d708c",
+    "position_x": 2289.799619428117,
+    "position_y": -477.1899551023973
+  },
+  {
+    "concept_uuid": "71a4154c-f517-5c3f-a7dd-0d8e6794f2a3",
+    "position_x": 2291.5659726931412,
+    "position_y": -683.940196380133
+  },
+  {
+    "concept_uuid": "54d28fe4-a445-5673-9b6e-8c0b99801f69",
+    "position_x": 1508.522681439334,
+    "position_y": -1299.7065600329317
+  },
+  {
+    "concept_uuid": "3835ee04-08d9-57bb-a6df-4098e90d4228",
+    "position_x": 848.9577834827082,
+    "position_y": -1958.5454488731823
+  },
+  {
+    "concept_uuid": "5783bb1c-1ccd-5c23-a806-77430ba30555",
+    "position_x": 281.89427773180324,
+    "position_y": -1608.139073065257
+  },
+  {
+    "concept_uuid": "e0999168-3530-5fcb-a87b-7d465de32d02",
+    "position_x": 203.08406425226337,
+    "position_y": -1231.3988010335408
+  },
+  {
+    "concept_uuid": "d253bd40-ee5c-5891-a4fb-90c957f33207",
+    "position_x": 3128.294045703453,
+    "position_y": -285.2730004371201
+  },
+  {
+    "concept_uuid": "08a190f7-29bd-5965-b893-3c7d92cae4bd",
+    "position_x": 529.076814198354,
+    "position_y": -1356.9861861326701
+  },
+  {
+    "concept_uuid": "51d4c1b4-6ca5-5761-8920-1a839683e1a6",
+    "position_x": 2340.639682230412,
+    "position_y": -917.0243373202151
+  },
+  {
+    "concept_uuid": "34ff71fe-6bd9-5332-aacd-6fb40abefa03",
+    "position_x": 1707.3521173533127,
+    "position_y": -1684.9752770294365
+  },
+  {
+    "concept_uuid": "2a092b6e-d1cf-56fe-833e-c2a25506ff30",
+    "position_x": 2480.3517087746777,
+    "position_y": -1578.4904771686442
+  },
+  {
+    "concept_uuid": "0dc3a259-6c79-58ba-8022-852caac5cfd4",
+    "position_x": 2607.2362327882524,
+    "position_y": -720.7279055043103
+  },
+  {
+    "concept_uuid": "ad8c474f-8ff7-57b8-b1ed-a9c9123ccdf2",
+    "position_x": 884.8511764865866,
+    "position_y": -567.0939080625658
+  },
+  {
+    "concept_uuid": "87440454-ba73-5912-b483-0d32a31c0f84",
+    "position_x": 1621.6931215611378,
+    "position_y": 1109.9339977171092
+  },
+  {
+    "concept_uuid": "72ebe2e1-1a36-5e59-895b-f3e5f63d8c75",
+    "position_x": 172.61062620946444,
+    "position_y": 482.7804047485231
+  },
+  {
+    "concept_uuid": "41f11adb-5647-52bd-b4a8-52ee035d01a4",
+    "position_x": 173.79093000624567,
+    "position_y": -356.2597095551488
+  },
+  {
+    "concept_uuid": "9c6d9b65-0d4b-517d-892f-75521a2e23e5",
+    "position_x": 852.321007619357,
+    "position_y": 120.7926161798053
+  },
+  {
+    "concept_uuid": "0ce1a63b-142f-5659-8926-bfd9620c5a28",
+    "position_x": -863.5515358302725,
+    "position_y": 238.7026986809745
+  },
+  {
+    "concept_uuid": "ba09eb31-a246-5917-af91-7793ea787923",
+    "position_x": 54.237384081252344,
+    "position_y": 375.9379901175374
+  },
+  {
+    "concept_uuid": "014a2657-ff11-56d7-a7f7-c9f684631908",
+    "position_x": 2092.8394420865106,
+    "position_y": 2051.007153407419
+  },
+  {
+    "concept_uuid": "957cda8b-c356-5b40-9284-63e0d5cab825",
+    "position_x": 1785.5197107003328,
+    "position_y": 2042.6968839383694
+  },
+  {
+    "concept_uuid": "99ce6d98-0d51-5f0e-a97b-614ff2561314",
+    "position_x": 1500.1675930202402,
+    "position_y": 1924.1319935163042
+  },
+  {
+    "concept_uuid": "9bd098a1-b54c-5550-812c-a459d19c4c78",
+    "position_x": 2561.872504720449,
+    "position_y": 727.3929597124486
+  },
+  {
+    "concept_uuid": "3642fc4b-7978-5dd2-b239-164f2a44f6fc",
+    "position_x": 2495.450935558599,
+    "position_y": 608.8026982224685
+  },
+  {
+    "concept_uuid": "9f7c5421-b082-5b1b-b445-795cbed24b79",
+    "position_x": 2541.5362231009785,
+    "position_y": 443.40079062344205
+  },
+  {
+    "concept_uuid": "fea11ffe-95b2-5ff7-a1d3-f86619fc0735",
+    "position_x": 2613.6827021204253,
+    "position_y": 1316.5102576410934
+  },
+  {
+    "concept_uuid": "e60afa7f-26a5-5b07-97a1-e2b30bed7acc",
+    "position_x": 2853.773308705707,
+    "position_y": 1160.908650098191
+  },
+  {
+    "concept_uuid": "cd07b14f-7c80-55ad-af80-51c12b5f67ef",
+    "position_x": 2806.813458259867,
+    "position_y": 1009.0365129307943
+  },
+  {
+    "concept_uuid": "412304bd-0fe3-518e-bddd-d6ba7432e39a",
+    "position_x": 2120.4218033040984,
+    "position_y": 1827.2447698136114
+  },
+  {
+    "concept_uuid": "d3be0aaf-bef7-5a6c-9c6f-4b9b80c72124",
+    "position_x": 2325.0423022565483,
+    "position_y": 1662.5000540315775
+  },
+  {
+    "concept_uuid": "37e86aa4-46f6-5c02-af6c-80882960a009",
+    "position_x": 2287.397702070557,
+    "position_y": 1499.1269922859046
+  },
+  {
+    "concept_uuid": "dd577a15-7033-5f37-8b21-2a2c4d18bd5e",
+    "position_x": 1450.1160797853995,
+    "position_y": 1601.9297109913969
+  },
+  {
+    "concept_uuid": "6f468c65-362b-557f-b8cc-3e2aede42de0",
+    "position_x": 1176.4867640888517,
+    "position_y": 1497.631700283222
+  },
+  {
+    "concept_uuid": "1de52f85-dabe-5596-a5cc-85ed76af6c86",
+    "position_x": 1062.1788700154143,
+    "position_y": 1376.2669539603733
+  },
+  {
+    "concept_uuid": "0f526648-e061-53fa-b7a9-385a0a4ceb0d",
+    "position_x": 2507.7422303215903,
+    "position_y": 978.084530405851
+  },
+  {
+    "concept_uuid": "ad656ff5-daf3-5443-9b86-23d7df31588f",
+    "position_x": 2382.894989440505,
+    "position_y": 853.6337058909421
+  },
+  {
+    "concept_uuid": "9d57410b-51b3-5cfb-bf00-50ec777a6acf",
+    "position_x": 2261.4728968040663,
+    "position_y": 728.6016950067949
+  },
+  {
+    "concept_uuid": "a266e639-37e5-5147-948a-75c7ed56c229",
+    "position_x": 2070.811633108414,
+    "position_y": 849.8620583090674
+  },
+  {
+    "concept_uuid": "8993d727-2d61-5193-b356-0a98bf52346c",
+    "position_x": 1839.7925551821086,
+    "position_y": 729.1330656702544
+  },
+  {
+    "concept_uuid": "62a607f1-cf06-5ae4-98e2-a10292190214",
+    "position_x": 2027.7509975317166,
+    "position_y": 618.1677394874043
+  },
+  {
+    "concept_uuid": "7d7aaaf5-9105-58d6-9c7d-590a0bec670d",
+    "position_x": 2099.2556178560344,
+    "position_y": 1369.0675838367013
+  },
+  {
+    "concept_uuid": "bcc99a10-cf18-5d04-bd04-e6a5a10e8a1f",
+    "position_x": 2040.9106830739283,
+    "position_y": 1248.4113446131166
+  },
+  {
+    "concept_uuid": "31340333-7e7a-5d0b-9f75-6f4a4be8e8d9",
+    "position_x": 1914.2963957221318,
+    "position_y": 1123.5683155057677
+  },
+  {
+    "concept_uuid": "15c3a199-bee0-58a1-9624-4699377bd803",
+    "position_x": 915.0158716755843,
+    "position_y": 1458.4765726532198
+  },
+  {
+    "concept_uuid": "9ef33ab4-957e-58e4-8282-b23a2808bffa",
+    "position_x": 763.4752268112518,
+    "position_y": 1345.3080655517924
+  },
+  {
+    "concept_uuid": "e867a10f-2fcf-5eec-bf4f-afd86267cdd4",
+    "position_x": 981.7162960493517,
+    "position_y": 1234.7327895812111
+  },
+  {
+    "concept_uuid": "f613efd5-6263-5484-b10b-3d6e0b498175",
+    "position_x": 1591.110176332067,
+    "position_y": 1717.1260283673844
+  },
+  {
+    "concept_uuid": "805b96c0-b98b-540d-bcb8-79be90b9162d",
+    "position_x": 1211.0248086319866,
+    "position_y": 1739.9132921018277
+  },
+  {
+    "concept_uuid": "44204dec-d856-5620-9f15-2d5c7687e31b",
+    "position_x": 936.3948799313791,
+    "position_y": 1634.6268847762558
+  },
+  {
+    "concept_uuid": "8d8f7e01-87c0-5dde-9b8d-0a48889009fd",
+    "position_x": -320.1025299258075,
+    "position_y": 769.1068885041019
+  },
+  {
+    "concept_uuid": "6332ac30-a916-5539-9275-74dd71989348",
+    "position_x": -551.7108037331459,
+    "position_y": 669.7893930410149
+  },
+  {
+    "concept_uuid": "9b514f3e-9902-5983-9f9e-a78ce48abc3a",
+    "position_x": -800.868382229957,
+    "position_y": 753.5817424272717
+  },
+  {
+    "concept_uuid": "d5ae5584-b8e1-564c-b966-88dc63076acd",
+    "position_x": 1059.5034374061756,
+    "position_y": 719.68735616357
+  },
+  {
+    "concept_uuid": "a9adfe8a-fd89-5e66-9066-77009169169f",
+    "position_x": 1171.2308486613592,
+    "position_y": 602.4396109267418
+  },
+  {
+    "concept_uuid": "0f3980f6-9e5e-5303-a591-1cc688711881",
+    "position_x": 657.0004278168167,
+    "position_y": 734.2602289422215
+  },
+  {
+    "concept_uuid": "44274e6e-e477-58cf-bd87-9ea5ffeec00a",
+    "position_x": 1056.1199277072606,
+    "position_y": 321.6475094266327
+  },
+  {
+    "concept_uuid": "e78c793a-0a61-5d72-a175-998a9512e88e",
+    "position_x": 1557.7036395251673,
+    "position_y": 939.6861920332606
+  },
+  {
+    "concept_uuid": "96a09548-f9c6-5285-8f24-60afc32bc0d0",
+    "position_x": 1295.934878335799,
+    "position_y": 840.8969801643498
+  },
+  {
+    "concept_uuid": "7e2e6532-b2e0-5b13-b3ea-4ac92551202f",
+    "position_x": -1098.8475185425634,
+    "position_y": 841.3585039832074
+  },
+  {
+    "concept_uuid": "aac5f777-5960-59bc-b6bb-2f249b5a8fab",
+    "position_x": -1334.7771200761817,
+    "position_y": 745.5730762444379
+  },
+  {
+    "concept_uuid": "471432b5-395d-5016-ac0a-9f96d14a538f",
+    "position_x": -1005.9454416236326,
+    "position_y": 723.7937897045223
+  },
+  {
+    "concept_uuid": "b186922b-8395-5190-ae4c-ca4edc45f316",
+    "position_x": -887.4171141375887,
+    "position_y": -301.54747462163556
+  },
+  {
+    "concept_uuid": "ee7ee447-2d40-5a58-aa23-8e0040f5832d",
+    "position_x": -1052.943638731327,
+    "position_y": -366.8811558318685
+  },
+  {
+    "concept_uuid": "46645c45-8666-5176-962b-c0d772203ee2",
+    "position_x": -984.5597278080645,
+    "position_y": -481.10344233225317
+  },
+  {
+    "concept_uuid": "55d00e86-7b88-510a-8c17-c7d633019a6f",
+    "position_x": -694.470507105365,
+    "position_y": 639.9447481505202
+  },
+  {
+    "concept_uuid": "5a05219a-2766-5177-bc1b-3955ee729dd3",
+    "position_x": -1015.70510829826,
+    "position_y": 451.22072911272403
+  },
+  {
+    "concept_uuid": "a2a174d6-d189-51e2-90f0-5e77966044fa",
+    "position_x": -978.6257596506161,
+    "position_y": 528.7170749950817
+  },
+  {
+    "concept_uuid": "227c4647-4df5-5012-b058-c906a63de674",
+    "position_x": 292.3636104437888,
+    "position_y": 1691.3100288400192
+  },
+  {
+    "concept_uuid": "9706bdff-6394-5ae5-b070-71313ad41316",
+    "position_x": -154.7822637854872,
+    "position_y": 1595.0585687907178
+  },
+  {
+    "concept_uuid": "78a850f5-6c59-5831-af85-25d5ae6da8ec",
+    "position_x": -437.1378934863558,
+    "position_y": 1472.4091773035989
+  },
+  {
+    "concept_uuid": "9ac8fd27-a425-5a02-9469-07baf88e897d",
+    "position_x": 157.15010887481986,
+    "position_y": 314.0470124062597
+  },
+  {
+    "concept_uuid": "4d2cd85b-ba0d-53db-b2cd-37cb60fed25b",
+    "position_x": 1273.9694444431548,
+    "position_y": 5.665300906042148
+  },
+  {
+    "concept_uuid": "0f0c2f7f-646e-5a6a-b486-9d31fafc94e9",
+    "position_x": 1185.5934093274434,
+    "position_y": 129.01426292244344
+  },
+  {
+    "concept_uuid": "cbd4847c-5d02-5237-9c20-bf44c2aa2397",
+    "position_x": 665.6891248808857,
+    "position_y": 1232.8652513074176
+  },
+  {
+    "concept_uuid": "af80aaf1-6ebc-5913-928e-db7d4076aae6",
+    "position_x": 1371.5832481515563,
+    "position_y": 1005.4986069627478
+  },
+  {
+    "concept_uuid": "0332cc9d-db54-583d-a5fe-79c0eed783f9",
+    "position_x": 454.60999579358145,
+    "position_y": 1121.8819630800765
+  },
+  {
+    "concept_uuid": "ddf18901-bc8f-55a6-893d-95ede26daca3",
+    "position_x": -738.0258695140292,
+    "position_y": 58.373127813495046
+  },
+  {
+    "concept_uuid": "1770b55a-3b82-52d8-8008-a9c1c37684f7",
+    "position_x": -873.4076089946716,
+    "position_y": 11.499474919871858
+  },
+  {
+    "concept_uuid": "0f1271dd-d6c8-5246-b593-f1fc5f8fcd0d",
+    "position_x": -990.4173627229088,
+    "position_y": 174.79840888166763
+  },
+  {
+    "concept_uuid": "e4a64092-7d24-5ae8-8d86-ecdb5148bc59",
+    "position_x": -492.0131483394048,
+    "position_y": -157.4663914979095
+  },
+  {
+    "concept_uuid": "6627c00e-152a-52b0-a7a6-15fc7d47006b",
+    "position_x": -1001.6393806888971,
+    "position_y": 118.93001749193752
+  },
+  {
+    "concept_uuid": "50e274d1-9695-5a74-9ce7-b70a9ab6b7ee",
+    "position_x": -275.9689133803347,
+    "position_y": 533.3814255792363
+  },
+  {
+    "concept_uuid": "d5286592-f43b-5ce5-b67b-529a8e5cf6bb",
+    "position_x": 296.72693113176905,
+    "position_y": 528.87399471914
+  },
+  {
+    "concept_uuid": "fc534703-437e-5c3a-b9fa-fbb9d13fcd14",
+    "position_x": 982.8491499174843,
+    "position_y": 573.7254404840238
+  },
+  {
+    "concept_uuid": "126c4ef8-34a7-50f4-b1b0-dc029aafb77f",
+    "position_x": 54.09761672653451,
+    "position_y": 669.6142867307194
+  },
+  {
+    "concept_uuid": "20fd1a59-eec6-5102-8145-d3ffc87747df",
+    "position_x": -321.5503981817541,
+    "position_y": 950.6123679294567
+  },
+  {
+    "concept_uuid": "cf8e706f-f4fc-5a9f-aeb5-77023545f40d",
+    "position_x": 178.9945738846621,
+    "position_y": 738.5958471383617
+  },
+  {
+    "concept_uuid": "40e04756-1ae1-5f61-abb2-3600bac4c161",
+    "position_x": 310.135742769369,
+    "position_y": 1254.1238729124252
+  },
+  {
+    "concept_uuid": "05ec120d-0a15-5d3f-91b5-151344d5b790",
+    "position_x": 58.84788771246269,
+    "position_y": 1758.818435695718
+  },
+  {
+    "concept_uuid": "35fde89b-9f75-5791-b0a4-87ec00cb816b",
+    "position_x": 47.3057943602696,
+    "position_y": -1491.2599241220248
+  },
+  {
+    "concept_uuid": "3d83c079-250e-505a-9821-ea56ab6dbd9a",
+    "position_x": -225.74230344691307,
+    "position_y": -1400.5691688093573
+  },
+  {
+    "concept_uuid": "efe04ffb-9258-5b2b-add2-3d1f87915cce",
+    "position_x": 90.7049302630848,
+    "position_y": -1362.8034802022494
+  },
+  {
+    "concept_uuid": "2cb32e32-5d44-502b-a6af-824f78f7495b",
+    "position_x": 1714.7529102979895,
+    "position_y": 176.48296246284212
+  },
+  {
+    "concept_uuid": "0f7b05d1-091a-57e7-8604-39e827ed0bf5",
+    "position_x": 1583.0940537881897,
+    "position_y": 239.3660214559012
+  },
+  {
+    "concept_uuid": "40ee8af1-db00-566c-b492-7c03890cc3a5",
+    "position_x": 1546.864313254719,
+    "position_y": 50.50396793338564
+  },
+  {
+    "concept_uuid": "d98c697b-c081-5b1c-9c84-62e3872c591f",
+    "position_x": 1447.9882816009858,
+    "position_y": -871.6174287361009
+  },
+  {
+    "concept_uuid": "356e07d9-941f-5a66-bf97-789112d35f8c",
+    "position_x": 1404.116267362679,
+    "position_y": -955.8591737048727
+  },
+  {
+    "concept_uuid": "e1661905-81e8-5a42-b453-344ef9aca674",
+    "position_x": 562.2356437833452,
+    "position_y": -1174.2495110712155
+  },
+  {
+    "concept_uuid": "d43dd004-d6f6-5670-bc6b-b0c0f8e99f75",
+    "position_x": 371.7045214166338,
+    "position_y": -1040.084464952312
+  },
+  {
+    "concept_uuid": "e664aede-53df-559e-ba9d-b76bccd3db11",
+    "position_x": -86.01034327662171,
+    "position_y": -1253.8884500322652
+  },
+  {
+    "concept_uuid": "050641bb-e41e-5c48-b5ba-713203c0c76b",
+    "position_x": -327.0281368569424,
+    "position_y": -1178.4250783693824
+  },
+  {
+    "concept_uuid": "80ae3de6-4f8d-52c7-9fbe-e43482be5ad7",
+    "position_x": -1299.714845588165,
+    "position_y": -477.38572929820987
+  },
+  {
+    "concept_uuid": "24e2a0d0-2926-554b-918a-73be4225d9b8",
+    "position_x": -1333.4558979285841,
+    "position_y": -592.6228491486668
+  },
+  {
+    "concept_uuid": "58dc4fe3-9e07-5085-a6d7-3c850782250c",
+    "position_x": -1272.0973667424441,
+    "position_y": -870.3552571157329
+  },
+  {
+    "concept_uuid": "7f2589e9-86f7-5613-b56d-c2e05e94a8d6",
+    "position_x": -1365.8885040283844,
+    "position_y": -990.7900423180703
+  },
+  {
+    "concept_uuid": "27b142de-2a66-5f23-a74f-64322b51f688",
+    "position_x": -1060.5730672235534,
+    "position_y": -1007.1116145062401
+  },
+  {
+    "concept_uuid": "80dbaad9-ab73-5037-b80a-16a8a4618184",
+    "position_x": 755.2255889047896,
+    "position_y": -76.38429402091734
+  },
+  {
+    "concept_uuid": "274fd1bb-c4f5-5a25-9432-d6c037f994e9",
+    "position_x": 1123.0520478199535,
+    "position_y": -898.148404465874
+  },
+  {
+    "concept_uuid": "e9548b5e-c6a5-506e-8b3b-8b6f41a1ce51",
+    "position_x": 860.7519403225697,
+    "position_y": -932.5140504585285
+  },
+  {
+    "concept_uuid": "f98f7615-6d15-5017-8e8a-503878aaaaaa",
+    "position_x": -138.63553077370148,
+    "position_y": -1077.280481869971
+  },
+  {
+    "concept_uuid": "fdb364b4-eff9-59b4-bb65-a9f1f00250a0",
+    "position_x": -957.1626710348819,
+    "position_y": -661.4033478489936
+  },
+  {
+    "concept_uuid": "71cb842c-ce0e-52bd-9d20-f892f3155f88",
+    "position_x": 1635.7988081150218,
+    "position_y": -308.06376325184897
+  },
+  {
+    "concept_uuid": "ee3c673b-9d14-5bda-b295-34bd7f419698",
+    "position_x": 1543.683649511679,
+    "position_y": -377.74605266938136
+  },
+  {
+    "concept_uuid": "65484dfc-34ce-5d5e-9b62-c823d110cd10",
+    "position_x": 1385.3320410171846,
+    "position_y": -431.8905182689582
+  },
+  {
+    "concept_uuid": "5c1bdad8-e91c-56da-9695-3ab078a67388",
+    "position_x": -237.81996628032493,
+    "position_y": -570.9080794945475
+  },
+  {
+    "concept_uuid": "6132de10-53fb-5925-9fa6-ca5a65dbe096",
+    "position_x": -775.7729458436283,
+    "position_y": -453.247045475082
+  },
+  {
+    "concept_uuid": "7a15f296-e847-525c-967e-0c06deb77134",
+    "position_x": -468.2418000303362,
+    "position_y": -1126.1360931165586
+  },
+  {
+    "concept_uuid": "5486043a-5d84-5869-8754-04f1fe297986",
+    "position_x": -1063.4243741275307,
+    "position_y": -594.1094404175237
+  },
+  {
+    "concept_uuid": "195a45aa-3b46-5f7a-86d8-f7db92e4e25f",
+    "position_x": -848.42759883124,
+    "position_y": -782.8848419198578
+  },
+  {
+    "concept_uuid": "5e38279f-604d-58f6-ac27-826a9cbd6cd5",
+    "position_x": -990.0659430457042,
+    "position_y": -875.9119113503936
+  },
+  {
+    "concept_uuid": "9f77592a-b4d7-59fd-bf55-24216d08fba9",
+    "position_x": 414.395751019626,
+    "position_y": -336.3557243705492
+  },
+  {
+    "concept_uuid": "eba3e660-8de9-5f35-81b0-a6d4ad178cde",
+    "position_x": 347.57898263213974,
+    "position_y": -460.3314666888203
+  },
+  {
+    "concept_uuid": "7dd1e049-88de-57c6-89d4-9300b61e48dc",
+    "position_x": 197.11909732003147,
+    "position_y": -437.54913428953876
+  },
+  {
+    "concept_uuid": "b335bbf3-bf3a-5b39-9b3b-cf2062f6e2e9",
+    "position_x": 1719.7218487060848,
+    "position_y": -818.6130269713477
+  },
+  {
+    "concept_uuid": "b4aa018d-2825-52aa-b1da-c12754943130",
+    "position_x": 1218.0972995130455,
+    "position_y": -554.4035259372145
+  },
+  {
+    "concept_uuid": "7b48801e-ed20-506f-95f2-3e73d65a39ed",
+    "position_x": 1145.9425236405527,
+    "position_y": -660.4258444317627
+  },
+  {
+    "concept_uuid": "b0935c2b-f2dd-53de-b06e-05251f3e9e82",
+    "position_x": 168.1617858382349,
+    "position_y": -153.71651714688102
+  },
+  {
+    "concept_uuid": "ea24b09f-0740-51d6-8ed2-bbf8b24aea40",
+    "position_x": 710.354663711832,
+    "position_y": -32.05089643064679
+  },
+  {
+    "concept_uuid": "081005db-2ae7-5ea6-ae60-607354babc23",
+    "position_x": 837.3640699487925,
+    "position_y": -254.23996885495586
+  },
+  {
+    "concept_uuid": "120b5a14-8fed-5a5d-8399-35cb8e44abda",
+    "position_x": 852.2896523870277,
+    "position_y": -377.0554952986006
+  },
+  {
+    "concept_uuid": "8053c5f4-d2e1-5cb3-af24-cfc919afa9c3",
+    "position_x": 1050.4394467302875,
+    "position_y": -53.851499376975084
+  },
+  {
+    "concept_uuid": "954106a3-9be1-51c4-8247-b3d83c4cc52a",
+    "position_x": 550.5563496047454,
+    "position_y": -149.30437326748876
+  },
+  {
+    "concept_uuid": "db1fcee8-cfc1-5ccb-9f06-02e56cdcbc01",
+    "position_x": 1118.7622047815667,
+    "position_y": -361.50781333067306
+  },
+  {
+    "concept_uuid": "b4bf57eb-3e58-58f0-a5fb-811f1e7a0bc4",
+    "position_x": 708.6343998268105,
+    "position_y": -369.4965504274713
+  },
+  {
+    "concept_uuid": "4e8c2bc5-60c8-5308-9fe8-689a311be353",
+    "position_x": 355.95677925526434,
+    "position_y": -228.5537329221935
+  },
+  {
+    "concept_uuid": "d56cf437-6577-56d5-8850-e9cb5b3b27f1",
+    "position_x": 684.6677179388623,
+    "position_y": -260.0785431048409
+  },
+  {
+    "concept_uuid": "5de58e02-1c4c-55ec-85f7-7482c58804f9",
+    "position_x": 913.5888001606891,
+    "position_y": 1909.3389980146599
+  },
+  {
+    "concept_uuid": "0cfd16b0-cac2-5ca1-b7ff-6798d0fbe699",
+    "position_x": 2455.9496456977827,
+    "position_y": -48.42122140512376
+  },
+  {
+    "concept_uuid": "033ca9d0-9784-5624-80cd-e29c5c53fea9",
+    "position_x": 2345.07140655028,
+    "position_y": 73.5300883749643
+  },
+  {
+    "concept_uuid": "7bad768c-f4f7-5f26-b54d-bad1523d29b8",
+    "position_x": 2281.3249353612673,
+    "position_y": -321.77597062582515
+  },
+  {
+    "concept_uuid": "1787edcc-5771-5b9c-8aa6-64475b956516",
+    "position_x": 431.4828076337965,
+    "position_y": 824.0998895533337
+  },
+  {
+    "concept_uuid": "d073f1d5-02a0-596c-96f0-0d4e410c0ec4",
+    "position_x": 900.2347961682619,
+    "position_y": 992.4538585235198
+  },
+  {
+    "concept_uuid": "12c18e58-8b49-531d-9c21-923c8d340e8f",
+    "position_x": 701.6116824792801,
+    "position_y": 859.978746221374
+  },
+  {
+    "concept_uuid": "4da04a59-a128-585e-aefc-aaaa9b1bc211",
+    "position_x": 636.9938749668815,
+    "position_y": 942.784112518435
+  },
+  {
+    "concept_uuid": "8de5c7f5-bd03-5971-8b71-74c1b495a0ee",
+    "position_x": 1804.878129128625,
+    "position_y": 849.1540113253636
+  },
+  {
+    "concept_uuid": "f2ed9f14-872a-5bb0-b81e-b8b4f859e8be",
+    "position_x": 1560.8325727806073,
+    "position_y": 789.6563495782979
+  },
+  {
+    "concept_uuid": "373b79ab-8a99-5256-9d56-96adf81f1002",
+    "position_x": 2278.464318657143,
+    "position_y": 320.06434966531697
+  },
+  {
+    "concept_uuid": "3295e790-6140-581e-b9a8-06560fecbf08",
+    "position_x": 2272.392377546452,
+    "position_y": 492.25452122265403
+  },
+  {
+    "concept_uuid": "01adf168-0d85-5ff3-a8fb-b8cb950b7b05",
+    "position_x": 2517.677813114079,
+    "position_y": 198.85822103837432
+  },
+  {
+    "concept_uuid": "8cae216b-9e60-5b6c-b01f-26ccb48a9ec8",
+    "position_x": 1635.561289605038,
+    "position_y": -583.7194771267611
+  },
+  {
+    "concept_uuid": "54dd294a-bc70-5315-9af4-85bb4b5984ca",
+    "position_x": 1521.0405447477551,
+    "position_y": -500.71127614258944
+  },
+  {
+    "concept_uuid": "62cd0401-7a81-504e-b2d0-d3e8b295f124",
+    "position_x": 149.39012809409007,
+    "position_y": -539.4223887628966
+  },
+  {
+    "concept_uuid": "065c1679-d353-50fa-b2f8-8abec80d7dd9",
+    "position_x": -93.13571557351543,
+    "position_y": -456.6648693989479
+  },
+  {
+    "concept_uuid": "1a90fefd-1381-5ba9-b697-987a1fbe3038",
+    "position_x": -263.21373189245753,
+    "position_y": -458.3226666274715
+  },
+  {
+    "concept_uuid": "445afbf4-8bf6-50b3-a5a7-86545304edf4",
+    "position_x": -721.5064075657947,
+    "position_y": -170.28057698864728
+  },
+  {
+    "concept_uuid": "b08ff32b-f95e-590f-9377-91efd9f3d0fc",
+    "position_x": -232.5068859900814,
+    "position_y": -686.7843166968302
+  },
+  {
+    "concept_uuid": "97ab3bac-e46e-5725-b4f9-5114e936b64d",
+    "position_x": 1998.3259457417694,
+    "position_y": 425.3572373662555
+  },
+  {
+    "concept_uuid": "1c3c8984-9a65-589e-bf53-441542b49956",
+    "position_x": 1888.8410284408012,
+    "position_y": 300.34762459117974
+  },
+  {
+    "concept_uuid": "d4f7c41b-0bc3-5ac0-b09e-924c34767400",
+    "position_x": 2145.6107691636453,
+    "position_y": 197.99787087808937
+  },
+  {
+    "concept_uuid": "9f6df535-ae69-5f65-92c8-be5cc26757c9",
+    "position_x": 2185.042719030617,
+    "position_y": -160.78036640058497
+  },
+  {
+    "concept_uuid": "ccab561e-bed9-52a3-91ef-ba2be5177065",
+    "position_x": 2070.3179574301967,
+    "position_y": -36.09084846221202
+  },
+  {
+    "concept_uuid": "5d3e0244-2ac0-5f3d-821e-08708de361f4",
+    "position_x": 2014.7650940283002,
+    "position_y": -274.10919866548863
+  },
+  {
+    "concept_uuid": "4bf5f522-86fa-5399-bfff-51b0c0a4ac14",
+    "position_x": 866.2340251176013,
+    "position_y": -654.4785985317244
+  },
+  {
+    "concept_uuid": "f3bd9055-de09-5a59-ad37-e2b044f85476",
+    "position_x": 662.5871079282756,
+    "position_y": -1042.407595720038
+  },
+  {
+    "concept_uuid": "edb2b232-f5d7-57d6-827c-e7ed3919d9de",
+    "position_x": 646.3629385901561,
+    "position_y": -754.5631309904439
+  },
+  {
+    "concept_uuid": "1cde4974-fee0-58a2-80de-ad4c827a6a8e",
+    "position_x": 985.9749045297258,
+    "position_y": 11.412790312785575
+  },
+  {
+    "concept_uuid": "132cc9f1-3661-5ba6-8f9d-736a329cf889",
+    "position_x": 226.45554854078017,
+    "position_y": 253.78174979153573
+  },
+  {
+    "concept_uuid": "ccf40b3d-e4ac-5a08-bf16-1e06b4d88cbf",
+    "position_x": 622.3586254426222,
+    "position_y": 35.905145329127436
+  },
+  {
+    "concept_uuid": "a76d9484-79f7-50ff-8122-dc5ac13c0a2c",
+    "position_x": -58.52729956972814,
+    "position_y": -204.9515074243614
+  },
+  {
+    "concept_uuid": "69c1a581-c6d0-5425-bb9c-0d34975a3718",
+    "position_x": -225.96476769598848,
+    "position_y": -346.91805941872906
+  },
+  {
+    "concept_uuid": "94492b0e-dd0d-51e3-9874-0df764c64de7",
+    "position_x": -166.94881090722004,
+    "position_y": 47.10267820892949
+  },
+  {
+    "concept_uuid": "de6d4a67-c545-54e5-92c2-8746e983bc8c",
+    "position_x": 29.005151003390324,
+    "position_y": -641.288093152376
+  },
+  {
+    "concept_uuid": "5d1bc2c4-a543-5ad4-8ca1-6f75370da146",
+    "position_x": 62.10042904176623,
+    "position_y": -326.18023759791606
+  },
+  {
+    "concept_uuid": "fb67f780-fbad-5d4a-a136-5b614bac262f",
+    "position_x": -1378.2452837091703,
+    "position_y": 1101.6289209532388
+  },
+  {
+    "concept_uuid": "1a578c67-5e65-5552-bb63-fd995a2ef0b6",
+    "position_x": -1578.4581217506934,
+    "position_y": 985.3069104770404
+  },
+  {
+    "concept_uuid": "6c2be7ff-0267-5994-9f8c-46c173974d64",
+    "position_x": -1843.1395782937775,
+    "position_y": 1032.1140890387646
+  },
+  {
+    "concept_uuid": "f7cfac66-89bd-5448-828a-89b740c61691",
+    "position_x": -2045.2052896982414,
+    "position_y": 870.0756281669142
+  },
+  {
+    "concept_uuid": "6bd28514-f66a-579e-bb39-ca5ede3edcc1",
+    "position_x": -1935.6768751928971,
+    "position_y": 749.6602557375112
+  },
+  {
+    "concept_uuid": "4ca9170e-08a0-504b-b5c3-51140e471268",
+    "position_x": -2163.0370348078777,
+    "position_y": 611.1914752743637
+  },
+  {
+    "concept_uuid": "501ee980-d526-5806-a243-22b2dbcc133c",
+    "position_x": -1379.211494199432,
+    "position_y": -127.32025306636623
+  },
+  {
+    "concept_uuid": "f65e5a25-3a8c-5ca3-90ac-2147a6d2c707",
+    "position_x": -1422.5048067002667,
+    "position_y": 860.497699994598
+  },
+  {
+    "concept_uuid": "642451e0-2180-534d-a8ee-00c9c9ef275a",
+    "position_x": -1609.5630610165135,
+    "position_y": 743.9725092055588
+  },
+  {
+    "concept_uuid": "99a3ce20-b5ec-5701-a94c-ce5a4c5a219b",
+    "position_x": -1078.9847778765236,
+    "position_y": -134.73860001303356
+  },
+  {
+    "concept_uuid": "d335306d-4d37-568e-b110-db3d4cb0f5eb",
+    "position_x": -871.3211884182197,
+    "position_y": -245.3541255566402
+  },
+  {
+    "concept_uuid": "2d2655de-7a8b-57c0-8a1c-b0a2ccecfb7f",
+    "position_x": -1135.7389084213717,
+    "position_y": 11.338175721845573
+  },
+  {
+    "concept_uuid": "01ea3f6f-997d-5d93-8596-6b5294dd1428",
+    "position_x": -566.1639465496321,
+    "position_y": -655.0368196245779
+  },
+  {
+    "concept_uuid": "e785147b-3b3d-5575-88b5-b22d9a9719c8",
+    "position_x": -1158.9114125070037,
+    "position_y": -232.03682587403182
+  },
+  {
+    "concept_uuid": "75483371-499c-5c2f-9b0b-1b079c38aa90",
+    "position_x": -727.1152553242639,
+    "position_y": -704.2112346482207
+  },
+  {
+    "concept_uuid": "d37e7e93-96a2-5d38-845d-756ecc59ddaa",
+    "position_x": -1300.0833144301216,
+    "position_y": 465.8554282518063
+  },
+  {
+    "concept_uuid": "7e7720bb-1f1d-5172-a73e-cfc65c34cb80",
+    "position_x": -1728.0418129564987,
+    "position_y": -137.9823330966795
+  },
+  {
+    "concept_uuid": "6646e457-d416-5359-aa49-24d48318bcd4",
+    "position_x": -1593.3835346618857,
+    "position_y": -253.55863881646144
+  },
+  {
+    "concept_uuid": "61530b82-1868-5dac-a9b3-87483c904896",
+    "position_x": -1518.3133317572642,
+    "position_y": -709.3590081664083
+  },
+  {
+    "concept_uuid": "40997dff-fc92-54f1-b6ec-e55c5c078ef0",
+    "position_x": -1836.511854096926,
+    "position_y": -608.5622317000036
+  },
+  {
+    "concept_uuid": "2ace62ee-abe8-55ec-9e0a-2a5afc72f657",
+    "position_x": -1653.5665365997238,
+    "position_y": -827.0539041372883
+  },
+  {
+    "concept_uuid": "cd072d17-0088-503c-9408-71d4d99e9eb3",
+    "position_x": -682.9110058725273,
+    "position_y": -81.0770692605002
+  },
+  {
+    "concept_uuid": "543cdf50-e7a5-5e6f-8872-b343675a9791",
+    "position_x": -706.2941077725538,
+    "position_y": 310.4374706652193
+  },
+  {
+    "concept_uuid": "ed096b81-a2ab-5063-bad3-f404b246a4bf",
+    "position_x": -177.73789622967934,
+    "position_y": 877.378944342533
+  },
+  {
+    "concept_uuid": "99d8fd93-3bff-517b-bb6c-834f60f628b8",
+    "position_x": -214.71615019837316,
+    "position_y": 730.7134229720423
+  },
+  {
+    "concept_uuid": "321ea11e-773e-5d00-9fe2-4480d417ba52",
+    "position_x": -2055.7382299240394,
+    "position_y": 283.2306376093489
+  },
+  {
+    "concept_uuid": "9f650ccb-0aed-57dd-9b24-bb6be1b41bb6",
+    "position_x": -2196.292478525479,
+    "position_y": 146.03097630734322
+  },
+  {
+    "concept_uuid": "d4958857-6a15-52d5-b05b-77047da6698f",
+    "position_x": -2062.792102177422,
+    "position_y": -77.64608402271821
+  },
+  {
+    "concept_uuid": "9d403d5b-95d8-5500-b063-49eae7ceec36",
+    "position_x": -1919.6985316486011,
+    "position_y": 43.819881947656654
+  },
+  {
+    "concept_uuid": "ecbaaf82-7ffb-5704-bff7-ea15189f77d6",
+    "position_x": -2434.3813240494937,
+    "position_y": 312.62900267923646
+  },
+  {
+    "concept_uuid": "24758523-4f8a-5ff7-9a22-51bc194c859f",
+    "position_x": -2098.8185064378495,
+    "position_y": 400.2721763032081
+  },
+  {
+    "concept_uuid": "b0c3e336-ecbb-5695-977a-f6ecfbecccb0",
+    "position_x": -2253.874542125319,
+    "position_y": 759.7074296498782
+  },
+  {
+    "concept_uuid": "72740217-6de7-5fc5-b741-bd3a2897a937",
+    "position_x": -1649.3957743972428,
+    "position_y": 859.4283562081687
+  },
+  {
+    "concept_uuid": "9ddc9781-e812-50c8-8db2-bde57ac39cb5",
+    "position_x": -1488.0656621178632,
+    "position_y": 1280.5078898844272
+  },
+  {
+    "concept_uuid": "cfb42f08-d7be-510c-976c-d757cca00aab",
+    "position_x": -904.7754161243317,
+    "position_y": 572.5209775319342
+  },
+  {
+    "concept_uuid": "52f832dc-84d8-5fe8-b968-303f77379efc",
+    "position_x": -1800.7500481359352,
+    "position_y": 620.5554488903637
+  },
+  {
+    "concept_uuid": "58beb3e4-c311-5d2a-a0db-b132bb9b0f18",
+    "position_x": -702.683957652099,
+    "position_y": 133.4120019544858
+  },
+  {
+    "concept_uuid": "0156175e-4760-5a15-a443-04a6df42f963",
+    "position_x": -1186.724748011479,
+    "position_y": 202.5724520371823
+  },
+  {
+    "concept_uuid": "e7717821-f5df-5d9f-90b4-c00a7f2be370",
+    "position_x": -1285.1590364763017,
+    "position_y": 249.38229059282997
+  },
+  {
+    "concept_uuid": "edb0019c-8d97-5ce9-ae7d-c9a6ae99748a",
+    "position_x": -1476.4294799392405,
+    "position_y": 147.25315104150502
+  },
+  {
+    "concept_uuid": "96abf725-3c0b-516d-bce8-d4f9f9929669",
+    "position_x": -1326.2243030086672,
+    "position_y": 94.1643871782664
+  },
+  {
+    "concept_uuid": "7d79284e-49c6-538c-b0cc-c8e4b3b2282e",
+    "position_x": -678.3322107729616,
+    "position_y": 192.2773509834267
+  },
+  {
+    "concept_uuid": "42c5cb82-9e53-5f2c-8163-ccbe32764fc7",
+    "position_x": 214.1243970537194,
+    "position_y": 1573.0417809946225
+  },
+  {
+    "concept_uuid": "0fe530d6-7fdf-5899-92d0-02e1e5fa71f7",
+    "position_x": -690.3504517153197,
+    "position_y": 1338.0076866895556
+  },
+  {
+    "concept_uuid": "314b9198-1c30-553a-aa88-25f3e54b7df1",
+    "position_x": -55.68055757712443,
+    "position_y": 1468.0488304300814
+  },
+  {
+    "concept_uuid": "b56c3b91-1266-5f68-9c8c-fa86f33951df",
+    "position_x": 502.8920153095987,
+    "position_y": 1580.1028477263771
+  },
+  {
+    "concept_uuid": "894f3278-ba2b-5d01-9e79-892593fccd53",
+    "position_x": 472.49323328304285,
+    "position_y": 1367.765980884728
+  },
+  {
+    "concept_uuid": "eb41bf1e-3134-50dd-a14c-e0dda2ffc6b3",
+    "position_x": 667.6372083252236,
+    "position_y": 1496.9015506529818
+  },
+  {
+    "concept_uuid": "c0c11d80-ee94-5525-bac4-c765e771ba98",
+    "position_x": -1192.5124338317482,
+    "position_y": 981.6063974495141
+  },
+  {
+    "concept_uuid": "5893529f-6459-5c73-a246-817ab1595de9",
+    "position_x": -752.7468922121548,
+    "position_y": 933.903014060088
+  },
+  {
+    "concept_uuid": "593ad943-270c-5e7d-beb5-072e413d75b3",
+    "position_x": -925.5621984616159,
+    "position_y": 863.9662418143985
+  },
+  {
+    "concept_uuid": "19f4fd87-063d-51c0-b7bf-3c98cffdec1a",
+    "position_x": 478.10386440885543,
+    "position_y": -922.1091792127901
+  },
+  {
+    "concept_uuid": "a15d6dc7-2557-588b-b101-924c6467f2a8",
+    "position_x": 160.17311329306278,
+    "position_y": -759.7798982887015
+  },
+  {
+    "concept_uuid": "196cf4c9-a70f-5fc7-aad6-46fe856c25c2",
+    "position_x": 419.34458248900717,
+    "position_y": -866.4819257489147
+  },
+  {
+    "concept_uuid": "3319ff66-10c8-5ce0-afef-b0162d97802b",
+    "position_x": 1474.4377506916517,
+    "position_y": 294.6278121963725
+  },
+  {
+    "concept_uuid": "62ff4136-8251-5739-9081-c890a7b65b98",
+    "position_x": 766.568251738378,
+    "position_y": 506.59489107537706
+  },
+  {
+    "concept_uuid": "812f6359-6593-57c3-a476-b95e03681488",
+    "position_x": 1164.2125435298988,
+    "position_y": 195.20214332660174
+  },
+  {
+    "concept_uuid": "c4c9e2e1-9515-5d79-94c4-9fc9aec092db",
+    "position_x": -1168.0491162478802,
+    "position_y": 638.3891742698709
+  },
+  {
+    "concept_uuid": "1c0a0686-f3e2-59ea-823c-913a9f509582",
+    "position_x": -1247.0166134372014,
+    "position_y": 561.6116693411398
+  },
+  {
+    "concept_uuid": "666efee4-2446-5ad0-afd9-3450827ffe49",
+    "position_x": -565.8866920591045,
+    "position_y": 1035.5749920849958
+  },
+  {
+    "concept_uuid": "dcd0a8ed-1b1e-565a-9956-bc88ddb204d3",
+    "position_x": -486.7316161730075,
+    "position_y": 852.3225235204
+  },
+  {
+    "concept_uuid": "6664e1b7-4c67-5a63-b58c-cbd92c7976c7",
+    "position_x": -1063.273989783006,
+    "position_y": 309.11371201819975
+  },
+  {
+    "concept_uuid": "19239e9f-39dd-5893-b901-ad7af0e5732a",
+    "position_x": -1176.3831068414777,
+    "position_y": 374.98824750228425
+  },
+  {
+    "concept_uuid": "4f135cdb-0a6b-575b-8494-7a337f4bd3d9",
+    "position_x": 57.390141312763035,
+    "position_y": 1322.8373202579473
+  },
+  {
+    "concept_uuid": "aec497a0-c191-5b87-bb39-2b96bb6cab68",
+    "position_x": -218.64128193198383,
+    "position_y": 1358.8652525689395
+  },
+  {
+    "concept_uuid": "a39c4bc5-3ada-5720-9a97-e7ee0fe9498e",
+    "position_x": -418.8190725709766,
+    "position_y": 1254.8766382901147
+  },
+  {
+    "concept_uuid": "c32cad40-f410-532d-9789-8a9f08162c44",
+    "position_x": 1059.6861287212635,
+    "position_y": -239.77489137981001
+  },
+  {
+    "concept_uuid": "5f03e489-4b6d-58e2-a08d-2e4fb18a9c45",
+    "position_x": 1209.5976200711664,
+    "position_y": 376.42738882348533
+  },
+  {
+    "concept_uuid": "24e65d24-e169-5a21-9b6e-a31c910410f0",
+    "position_x": 459.21967357187145,
+    "position_y": 710.2137052638142
+  },
+  {
+    "concept_uuid": "f263971f-9daa-54ba-8315-83d6c46b27c3",
+    "position_x": -126.80319070159067,
+    "position_y": 1211.598131310541
+  },
+  {
+    "concept_uuid": "de79127c-4281-5539-887b-1b14cacb7812",
+    "position_x": -382.3588571706008,
+    "position_y": 1136.8129590388621
+  },
+  {
+    "concept_uuid": "a1235309-c021-523c-b9c4-4dd088d52444",
+    "position_x": -660.4840226701788,
+    "position_y": 1149.497588161586
+  },
+  {
+    "concept_uuid": "efd1bdfb-be36-53e6-8584-d64b965e685f",
+    "position_x": -91.69672646481854,
+    "position_y": 64.66999444054312
+  },
+  {
+    "concept_uuid": "6a7f51fc-d492-554a-970e-d82dfaffe69c",
+    "position_x": 913.5888001606891,
+    "position_y": 2047.3389980146599
+  },
+  {
+    "concept_uuid": "c3f67030-0ced-504f-afee-c2d9bf15c99c",
+    "position_x": -341.02021445520177,
+    "position_y": -342.50063790966743
+  },
+  {
+    "concept_uuid": "26a398cc-fb43-5928-adf3-c33cc8e5498a",
+    "position_x": 346.65125515426564,
+    "position_y": 371.8789940073683
+  },
+  {
+    "concept_uuid": "bfe4c52c-d7de-5d39-9116-979b5aa93056",
+    "position_x": 138.44034628236557,
+    "position_y": 89.80087073324898
+  },
+  {
+    "concept_uuid": "85255268-3101-5d30-9191-96e7eb02eab8",
+    "position_x": 964.4146310429587,
+    "position_y": 451.6111130733153
+  },
+  {
+    "concept_uuid": "254f39b2-1b8f-54f4-b048-918b1fff360b",
+    "position_x": 1649.9212693603858,
+    "position_y": 674.4358975528345
+  },
+  {
+    "concept_uuid": "405e74c3-0cbe-5f51-8dcd-47e653d70473",
+    "position_x": 1578.8983283443235,
+    "position_y": 520.079894963737
+  },
+  {
+    "concept_uuid": "3456a0b2-d99a-5189-bc96-dca682631be7",
+    "position_x": 1458.654512858992,
+    "position_y": 617.5588111246905
+  },
+  {
+    "concept_uuid": "94861d78-88e4-5064-b6c1-6b13d3018b43",
+    "position_x": 1477.745687648141,
+    "position_y": 407.2181073384095
+  },
+  {
+    "concept_uuid": "b04b854a-6160-5325-ba14-44786a457305",
+    "position_x": 1390.7742185448308,
+    "position_y": 246.4745266977401
+  },
+  {
+    "concept_uuid": "cb4ebdb0-c1b3-5fe1-ae7f-f6568e216a27",
+    "position_x": -43.05799374847186,
+    "position_y": 188.78235801339173
+  },
+  {
+    "concept_uuid": "64b3acd5-1d67-5886-b77e-3d22de690853",
+    "position_x": 237.0944353454933,
+    "position_y": 45.80325172840122
+  },
+  {
+    "concept_uuid": "ea60bc37-20a3-538a-b014-88d0d2a99c63",
+    "position_x": 915.796364261962,
+    "position_y": 74.59966618905855
+  },
+  {
+    "concept_uuid": "21d0de6d-0414-5ddf-9df7-210ffb53baed",
+    "position_x": -415.21852149957385,
+    "position_y": 95.36293821544967
+  },
+  {
+    "concept_uuid": "d8b4b94d-5be8-5d24-a468-d9b873eb42dc",
+    "position_x": -1235.126656047923,
+    "position_y": -17.264951768577333
+  },
+  {
+    "concept_uuid": "c8966efa-fc1c-5c77-8fdf-23982941c9ee",
+    "position_x": -502.90942589053475,
+    "position_y": -274.4941255207437
+  },
+  {
+    "concept_uuid": "3b785d7c-3086-5cf4-ab58-ed6976907b1e",
+    "position_x": -738.4218544734731,
+    "position_y": 443.28936666910124
+  },
+  {
+    "concept_uuid": "d2a87984-af66-55ba-8daa-5dfb1cba78f7",
+    "position_x": -919.9950718289363,
+    "position_y": 1057.2156548179848
+  },
+  {
+    "concept_uuid": "5150eeed-92ba-57a7-90f8-bd53b5f2c6a6",
+    "position_x": 1183.588800160689,
+    "position_y": 2047.3389980146599
+  },
+  {
+    "concept_uuid": "f0f9037b-9686-56e6-9a0b-24679b3012ff",
+    "position_x": 912.1669209451309,
+    "position_y": -144.19163171763952
+  },
+  {
+    "concept_uuid": "993cbf5c-ddbe-5d7c-b7fb-0cde26b204db",
+    "position_x": 1020.4584540906371,
+    "position_y": -172.8036544764248
+  },
+  {
+    "concept_uuid": "ec8f546e-bc58-5235-96f3-4b7183cf1e74",
+    "position_x": 1622.4336501147536,
+    "position_y": -677.0170005407817
+  },
+  {
+    "concept_uuid": "5b43a6d7-2666-5abc-ae45-34d10f88c79a",
+    "position_x": 1993.7596572331158,
+    "position_y": -920.1501222870113
+  },
+  {
+    "concept_uuid": "bc37dd48-3a28-5ac9-8942-ca727f17faef",
+    "position_x": 1406.8299425111422,
+    "position_y": -1066.9308531040465
+  },
+  {
+    "concept_uuid": "abc880ca-5ed5-579a-b3ab-ef9deab553bd",
+    "position_x": 1415.2508636234484,
+    "position_y": -1700.1779706780592
+  },
+  {
+    "concept_uuid": "6dcbf7a4-4093-56e0-be68-38cd01481187",
+    "position_x": 960.0311894761105,
+    "position_y": -1678.8577179772692
+  },
+  {
+    "concept_uuid": "4775b203-8bd6-50d2-8733-1d2a9741cb8c",
+    "position_x": 1652.6475238212433,
+    "position_y": -1811.2075913590118
+  },
+  {
+    "concept_uuid": "0e969947-8082-5f1f-80b1-23eaee973e34",
+    "position_x": 1224.5703273140257,
+    "position_y": -1026.5366465979805
+  },
+  {
+    "concept_uuid": "f6ab94ef-5a7f-530c-804f-2f0f01d29bcb",
+    "position_x": 1905.0531097652622,
+    "position_y": -394.2995785398231
+  },
+  {
+    "concept_uuid": "7388f507-fd6f-50fb-9a33-cffd018647d4",
+    "position_x": -450.2797408006661,
+    "position_y": -412.12496090571074
+  },
+  {
+    "concept_uuid": "25a86e7e-eb78-5d2c-8446-3dad3574de06",
+    "position_x": 657.6297254073429,
+    "position_y": -460.9118428131899
+  },
+  {
+    "concept_uuid": "dcc1e09e-342f-5b2f-895d-5c740369b9da",
+    "position_x": 2745.1010634847885,
+    "position_y": -902.6287646466869
+  },
+  {
+    "concept_uuid": "23e76ed7-686f-5471-9989-19affc0a24d6",
+    "position_x": -10.015343575390148,
+    "position_y": -576.2169273736372
+  },
+  {
+    "concept_uuid": "2e51475e-3a9a-5ee1-96c9-71f869ff9a8a",
+    "position_x": 2017.8258017427715,
+    "position_y": -573.5917946632962
+  },
+  {
+    "concept_uuid": "64c0a674-ca69-5f23-84be-469fa5953759",
+    "position_x": 598.7900026651032,
+    "position_y": -620.3067533838355
+  },
+  {
+    "concept_uuid": "d7aff95f-0936-52cd-a40b-20f9962d79e9",
+    "position_x": 1254.0183593475044,
+    "position_y": -129.29665530350576
+  },
+  {
+    "concept_uuid": "f0995632-c2ee-589d-9bc3-b5be8ffa1b5c",
+    "position_x": 58.300047292472755,
+    "position_y": 544.8972561512039
+  },
+  {
+    "concept_uuid": "209d7601-65d9-5d43-93d4-d3f53c98016c",
+    "position_x": -2729.8146830836263,
+    "position_y": -139.3704561054786
+  },
+  {
+    "concept_uuid": "75eeb914-c0af-5f2b-9c15-cdc77a37d76d",
+    "position_x": -2522.646422886244,
+    "position_y": 88.53671758945421
+  },
+  {
+    "concept_uuid": "22c04c06-4353-53a4-b0b4-8a69df3dc898",
+    "position_x": -2379.068957415089,
+    "position_y": -637.6073978623972
+  },
+  {
+    "concept_uuid": "2c9fcdcd-92b9-5962-b79d-74ddac9877c7",
+    "position_x": -3168.1730044073365,
+    "position_y": -352.6341381102317
+  },
+  {
+    "concept_uuid": "8613e422-31b2-5fb7-a4ed-460e34df8884",
+    "position_x": -1771.596988706643,
+    "position_y": 161.01297100334546
+  },
+  {
+    "concept_uuid": "dd65f14b-14e6-56e8-9b5f-770b9ad065a3",
+    "position_x": -3422.9792597838523,
+    "position_y": -704.4617049224647
+  },
+  {
+    "concept_uuid": "7e74e031-26d8-5c3d-9f6f-6edb752dc30a",
+    "position_x": 275.15685812781356,
+    "position_y": 1448.0876233519143
+  },
+  {
+    "concept_uuid": "310812bc-1505-5bfa-baea-f5c71d9923ae",
+    "position_x": 99.73637426796614,
+    "position_y": 2164.283473210723
+  },
+  {
+    "concept_uuid": "36616545-20ea-5a32-b199-3bb08e578e76",
+    "position_x": -1814.0920046171464,
+    "position_y": -400.8602285878927
+  },
+  {
+    "concept_uuid": "26c054a5-0ce7-5168-ae7c-d983bddced24",
+    "position_x": 119.60428227800077,
+    "position_y": -864.3449854754249
+  },
+  {
+    "concept_uuid": "e03dd761-c8db-5dfc-be7d-f4b5df0f6e69",
+    "position_x": -10.94139274144186,
+    "position_y": -804.6022026453816
+  },
+  {
+    "concept_uuid": "ff508fa1-367f-5390-8f30-b414a05e076b",
+    "position_x": 1173.1937584679672,
+    "position_y": -1479.8601047582645
+  },
+  {
+    "concept_uuid": "e01e5f3b-6a51-5e3c-b9ac-814acca7bdc4",
+    "position_x": 1407.3546715169196,
+    "position_y": -623.5356618732847
+  },
+  {
+    "concept_uuid": "5bd9346f-897c-5808-92cc-b3ce54cbedbe",
+    "position_x": 750.4159054882249,
+    "position_y": -2104.3931111339607
+  },
+  {
+    "concept_uuid": "e8b3a586-d7c5-523b-8bbd-a62b9b6a179f",
+    "position_x": 1113.9609331197457,
+    "position_y": -503.0665044226864
+  },
+  {
+    "concept_uuid": "231aab2c-cbc5-54bc-b404-0d0b40436e3f",
+    "position_x": -60.2643022489417,
+    "position_y": -916.658585375336
+  },
+  {
+    "concept_uuid": "f454621c-2a91-5058-9723-02b130f4171c",
+    "position_x": 4.930917366659855,
+    "position_y": -426.11596151102486
+  },
+  {
+    "concept_uuid": "4e8d930e-d257-57aa-b3ef-de0c0dce90ce",
+    "position_x": 167.04304590031,
+    "position_y": -918.6728970617393
+  },
+  {
+    "concept_uuid": "d15f19ed-90d7-588a-a3aa-3d7669fb0b04",
+    "position_x": 250.88477939722816,
+    "position_y": -578.4605789513494
+  },
+  {
+    "concept_uuid": "71015440-14f9-54a2-84e6-30e197d3153d",
+    "position_x": -530.3998548229829,
+    "position_y": -490.04184606937326
+  },
+  {
+    "concept_uuid": "6d8b2e9b-f129-5a82-b148-20d463fae27e",
+    "position_x": -661.3792269845817,
+    "position_y": -378.4779084308287
+  },
+  {
+    "concept_uuid": "8bdc45fd-4966-5651-bab8-b8c941ca7097",
+    "position_x": -788.6457910810122,
+    "position_y": -1380.4602032662256
+  },
+  {
+    "concept_uuid": "3ed8b829-6325-5e39-9d31-ddb396cf7ad4",
+    "position_x": 690.4899077246436,
+    "position_y": -813.7958437222239
+  },
+  {
+    "concept_uuid": "2095f6bb-f29c-56a1-bde3-475a53e37586",
+    "position_x": 405.3705288477059,
+    "position_y": -810.7317675585264
+  },
+  {
+    "concept_uuid": "136c2100-9e5f-566e-90f6-6ca3e417e3fc",
+    "position_x": -414.58345717983195,
+    "position_y": -1278.9779005714188
+  },
+  {
+    "concept_uuid": "4b4b0f10-417f-5717-ac2a-552e6749b71c",
+    "position_x": -1026.7358260148815,
+    "position_y": -1281.9985082518417
+  },
+  {
+    "concept_uuid": "3dd94a7d-0ca0-52d4-8ea1-7a0081f37ef1",
+    "position_x": -670.453077342137,
+    "position_y": -1541.3624939846752
+  },
+  {
+    "concept_uuid": "577984ba-f880-5b21-aa8c-71da6df664a0",
+    "position_x": -1230.9973214964461,
+    "position_y": -1128.0408178660507
+  },
+  {
+    "concept_uuid": "2d96962a-4dad-5c8e-8333-0006a8633707",
+    "position_x": -1523.7485088252215,
+    "position_y": -1463.507063174074
+  },
+  {
+    "concept_uuid": "95f9eb96-9585-5bb9-92ed-4b3ab6961dcf",
+    "position_x": -733.9007946048216,
+    "position_y": -581.6113953094045
+  },
+  {
+    "concept_uuid": "5abd772f-e73a-5118-8d6b-5ba517cd0e71",
+    "position_x": -329.0136067963183,
+    "position_y": -1015.0584264597878
+  },
+  {
+    "concept_uuid": "4c139fca-9b4f-5999-834f-8400b8d99694",
+    "position_x": -475.44593980692775,
+    "position_y": -12.676782092160124
+  },
+  {
+    "concept_uuid": "b96f50e3-eb26-5922-8127-d5a2956a0131",
+    "position_x": 125.15830552521112,
+    "position_y": -87.42331556739845
+  },
+  {
+    "concept_uuid": "07b98851-70bc-5b44-8089-a4e39698ff70",
+    "position_x": -1184.9720256630442,
+    "position_y": -752.5180227291419
+  },
+  {
+    "concept_uuid": "0dab5972-9a9b-52fa-96dd-36773c98c4b6",
+    "position_x": 457.5438398115365,
+    "position_y": -539.3333802860757
+  },
+  {
+    "concept_uuid": "99c3ab70-f8f2-5547-a2e4-daf7b3e0db00",
+    "position_x": 237.06398392846904,
+    "position_y": -245.50513951140618
+  },
+  {
+    "concept_uuid": "6314746b-177f-5e43-bd7c-c7865c55fdea",
+    "position_x": 370.81824653238954,
+    "position_y": -27.54941746463524
+  },
+  {
+    "concept_uuid": "2491a81a-89af-5bf3-8781-2671bb54fcfd",
+    "position_x": 436.25040959785065,
+    "position_y": -108.47894242845007
+  },
+  {
+    "concept_uuid": "8a816b13-ddf6-5184-8d81-bfcbd51c010c",
+    "position_x": 318.2371802139612,
+    "position_y": -39.55307162505156
+  },
+  {
+    "concept_uuid": "b206d7b4-813f-547a-b334-551e0527995a",
+    "position_x": 1663.2382649764954,
+    "position_y": -1084.3043869155715
+  },
+  {
+    "concept_uuid": "32e00367-4505-56e5-ab44-eb3f7e234d64",
+    "position_x": 945.1397336124367,
+    "position_y": -285.8745252313912
+  },
+  {
+    "concept_uuid": "673d3d08-f7d3-5117-8efc-35cacb3dced2",
+    "position_x": 1130.1152490592735,
+    "position_y": -1803.736083537907
+  },
+  {
+    "concept_uuid": "688b57dd-9f68-5a50-92f5-53235c42779b",
+    "position_x": 1978.5632531657284,
+    "position_y": -1784.3422811143578
+  },
+  {
+    "concept_uuid": "f63e9fe0-d946-50d3-9b3a-9e102458aa32",
+    "position_x": 2155.442891911144,
+    "position_y": -1039.2257049831971
+  },
+  {
+    "concept_uuid": "60e0d14b-f5b4-569c-af14-265180defe70",
+    "position_x": 3202.9792597838523,
+    "position_y": -1048.439212807135
+  },
+  {
+    "concept_uuid": "ff4711d2-68d5-5a39-a8e8-a7a820fe8f38",
+    "position_x": 1875.0229472383894,
+    "position_y": -1061.70121248519
+  },
+  {
+    "concept_uuid": "7fbf6841-4ab6-580e-bfb8-923a76f64185",
+    "position_x": 1010.8819288490645,
+    "position_y": -778.8520082400693
+  },
+  {
+    "concept_uuid": "580277f9-a76b-57c7-bba0-4db17dfd8fc5",
+    "position_x": 1343.5114707614903,
+    "position_y": -1921.4921212907038
+  },
+  {
+    "concept_uuid": "34bca5a1-4243-52f5-b6c2-44d749ca9861",
+    "position_x": 1470.4710737573173,
+    "position_y": -1186.9787448739844
+  },
+  {
+    "concept_uuid": "b4043e5d-b858-5906-895d-edbf7eec4175",
+    "position_x": 1147.3976943817242,
+    "position_y": -1149.744012434483
+  },
+  {
+    "concept_uuid": "47863fe6-4746-55f6-99db-09ef35da30ed",
+    "position_x": 959.9853018762115,
+    "position_y": -1159.019600818757
+  },
+  {
+    "concept_uuid": "3374424e-a92e-5df3-8159-5683347f40fb",
+    "position_x": 663.7635859569489,
+    "position_y": -981.580426030531
+  },
+  {
+    "concept_uuid": "bf0c888f-0446-5e1d-b9e5-3a977fe93144",
+    "position_x": 929.4804531829795,
+    "position_y": -992.7642067441008
+  },
+  {
+    "concept_uuid": "0966fe65-f80e-5de7-b77f-9ac78fc02544",
+    "position_x": 789.8168079083297,
+    "position_y": -1800.0316143390967
+  },
+  {
+    "concept_uuid": "ed7ecebe-2d19-5b70-87b8-6d70c056a4ee",
+    "position_x": 823.4197868517836,
+    "position_y": -1116.0016043008875
+  },
+  {
+    "concept_uuid": "73aca596-b50e-50bb-a690-9ce360450aff",
+    "position_x": 895.555180848536,
+    "position_y": -1536.34817842228
+  },
+  {
+    "concept_uuid": "c4852149-6bea-5b5a-a5a5-fd3df35154c8",
+    "position_x": 550.1275953564389,
+    "position_y": -1679.14968236042
+  },
+  {
+    "concept_uuid": "6d154207-f9c0-5909-a6ce-25b67824b7c2",
+    "position_x": 1140.843387252009,
+    "position_y": -1611.783092240919
+  },
+  {
+    "concept_uuid": "c63494ce-aa6f-57bf-a257-899f65c4d50a",
+    "position_x": 1768.7365948953257,
+    "position_y": -1193.5606701722104
+  },
+  {
+    "concept_uuid": "9dec12cb-d25c-56c3-a288-cd5f1a2593d6",
+    "position_x": 1762.5162172022071,
+    "position_y": -1418.2285657463988
+  },
+  {
+    "concept_uuid": "8ebe49c5-57f7-5d42-b6e2-1848cdbccae0",
+    "position_x": 1119.0038030840715,
+    "position_y": -2064.547647394016
+  },
+  {
+    "concept_uuid": "8b0238d8-46cc-528e-b43b-ee5decc13b5f",
+    "position_x": 629.1840512962525,
+    "position_y": -1557.6162887824692
+  },
+  {
+    "concept_uuid": "c7ff5785-4427-58d8-8c8a-2e3185429a1f",
+    "position_x": 1479.737523952359,
+    "position_y": -768.3092907354434
+  },
+  {
+    "concept_uuid": "0292c2a6-bf35-59ee-80b2-c12209029896",
+    "position_x": 1197.529940540002,
+    "position_y": -1278.7251359329148
+  },
+  {
+    "concept_uuid": "d674ae57-cdf3-59d4-a8bf-a8d8fab02897",
+    "position_x": 1317.6015619596828,
+    "position_y": -1357.9369750176538
+  },
+  {
+    "concept_uuid": "0a3c9b55-259f-558a-b9a6-c11cab60c719",
+    "position_x": 179.35955780856028,
+    "position_y": -1127.7988704433246
+  },
+  {
+    "concept_uuid": "e64ce491-4cab-5220-8954-3d8424fe6c64",
+    "position_x": 672.001653442356,
+    "position_y": -202.0947708913738
+  },
+  {
+    "concept_uuid": "30cb86b0-5c28-5474-b1e4-9dd6a5113e8b",
+    "position_x": 1741.8607172394431,
+    "position_y": -489.280101486621
+  },
+  {
+    "concept_uuid": "58ea86c0-5580-5aab-9359-69adceffd9b7",
+    "position_x": 1916.5370642706403,
+    "position_y": 81.05739347046705
+  },
+  {
+    "concept_uuid": "d0b7f256-fe24-59fd-b975-484cc4770a23",
+    "position_x": 433.6092748550385,
+    "position_y": -1125.5365063822705
+  },
+  {
+    "concept_uuid": "f22bfc35-6764-51d3-9ac4-c1f564485960",
+    "position_x": 1192.2861245161362,
+    "position_y": -837.0491862861063
+  },
+  {
+    "concept_uuid": "f70dfc3d-d22e-57c0-9f63-197c4864ac4f",
+    "position_x": 1251.9993306679867,
+    "position_y": -726.3475184138641
+  },
+  {
+    "concept_uuid": "05a4b8da-37b4-59cc-aaee-48b1c0592830",
+    "position_x": 388.6799929027521,
+    "position_y": -1283.1859710524332
+  },
+  {
+    "concept_uuid": "54cd2d60-0559-5569-b347-b8f22214b807",
+    "position_x": 1008.3937086536739,
+    "position_y": -1263.6529927564773
+  },
+  {
+    "concept_uuid": "d5c0dbcb-0d2f-55bd-82e8-7e4a63001f31",
+    "position_x": 223.03314534652162,
+    "position_y": -745.0176744937612
+  },
+  {
+    "concept_uuid": "a15a34a6-fdcc-5f67-b920-7013efe19c4d",
+    "position_x": 1285.4617859278617,
+    "position_y": -294.2396582404862
+  },
+  {
+    "concept_uuid": "0ce69de0-2c4c-5fbb-9cac-f845bda8572e",
+    "position_x": 806.2850874343312,
+    "position_y": -873.7741911874981
+  },
+  {
+    "concept_uuid": "19a04556-2e9c-59e3-925b-c77ee3a163b1",
+    "position_x": 2570.3526268263763,
+    "position_y": -353.6779376384683
+  },
+  {
+    "concept_uuid": "93457e5e-3bca-5e59-983e-fd8d82f63eb3",
+    "position_x": 2806.9773023816433,
+    "position_y": 30.742867238922003
+  },
+  {
+    "concept_uuid": "7c1b9f34-b872-5fd8-998d-6c63cff72b4b",
+    "position_x": -373.53638804468574,
+    "position_y": -901.6304514926436
+  },
+  {
+    "concept_uuid": "23df265a-3005-5b90-b803-b5f4ca1ac16d",
+    "position_x": 743.8068839289097,
+    "position_y": -1244.8747058131423
+  },
+  {
+    "concept_uuid": "e9e17a01-68ff-506c-bc4d-408f547d5177",
+    "position_x": 371.2302467764174,
+    "position_y": -642.3195799094867
+  },
+  {
+    "concept_uuid": "225e8ed9-a3cf-5e8c-9aaf-7d1583e3fad9",
+    "position_x": -425.60957018493013,
+    "position_y": -730.165156458137
+  },
+  {
+    "concept_uuid": "ea0b3cbd-fffe-5fc0-b43f-43d5adef9c7c",
+    "position_x": -246.52461834546716,
+    "position_y": -822.7149407657381
+  },
+  {
+    "concept_uuid": "8285a91b-4347-5014-8b07-5a8096e5ed3e",
+    "position_x": 1363.6596365185865,
+    "position_y": -1512.421300700904
+  },
+  {
+    "concept_uuid": "df13cee7-f48e-5286-b5d3-fa507a930462",
+    "position_x": 1662.4040740161988,
+    "position_y": -1572.9729900110647
+  },
+  {
+    "concept_uuid": "eb1cf005-ce28-55cd-88b6-ec0acf966435",
+    "position_x": 1431.6417106120007,
+    "position_y": -2132.7868941495262
+  },
+  {
+    "concept_uuid": "f23b877d-4e75-5ba4-af5a-1d3b69e095d3",
+    "position_x": 2123.1286142787485,
+    "position_y": -800.6982995177889
+  },
+  {
+    "concept_uuid": "2c2f62e8-ff0b-5347-8001-4d2ed36b0fad",
+    "position_x": 2031.9922595163143,
+    "position_y": -1306.4754747413117
+  },
+  {
+    "concept_uuid": "7ec5173b-1e08-5e7f-bfb5-326ade6be1fc",
+    "position_x": -161.05039339856717,
+    "position_y": -937.7691208363352
+  },
+  {
+    "concept_uuid": "382b574e-3404-5214-acd5-08e52f86e156",
+    "position_x": 477.8515661619999,
+    "position_y": -2151.4475253541314
+  },
+  {
+    "concept_uuid": "b53c46f5-9f92-51da-88bc-b1152bc10f6b",
+    "position_x": -296.15546246535246,
+    "position_y": -173.3656378619341
+  },
+  {
+    "concept_uuid": "d23fb5a1-7038-5c5b-8dcb-f6e1e2bb48d7",
+    "position_x": -27.093552991799243,
+    "position_y": -1605.9430420756846
+  },
+  {
+    "concept_uuid": "2c71823c-7dcd-52dc-b0bf-040bab50eb34",
+    "position_x": 2722.3920420194545,
+    "position_y": -1129.5379333304213
+  },
+  {
+    "concept_uuid": "245b8d14-5f29-500f-9618-e795a3423bd4",
+    "position_x": 745.6521983182704,
+    "position_y": -1446.2389885431428
+  },
+  {
+    "concept_uuid": "38e48c09-b7f9-5ad9-b742-543dd4845390",
+    "position_x": 1692.7984750140274,
+    "position_y": -2230.283473210723
+  }
+]

@@ -1,0 +1,69 @@
+{
+  "build": {
+    "image": "sha256:ef7425b7c608b1d1dd979fe9b6bc1f559b68c7894050c29658a0bc8058e372cb",
+    "bundle": "/assets/index-Dnox_0QE.js",
+    "sha256": "3d470748b67cbff46025b9510e02efa6caadfa8c4b39fd05cbece3c5a44bfa7b"
+  },
+  "focusedChecks": [
+    {
+      "command": "npm run test:unit -- tests/unit/graphProjection.test.js",
+      "passed": 15
+    },
+    {
+      "command": "npm run test:unit -- tests/unit/graphGeometryIndex.test.js",
+      "passed": 11
+    },
+    {
+      "command": "npm run test:unit -- tests/unit/graphRecordNormalizers.test.js",
+      "passed": 4
+    },
+    {
+      "command": "npm run test:unit -- tests/unit/schemaSessionUtilities.test.js",
+      "passed": 21
+    },
+    {
+      "command": "npm run test:unit -- tests/unit/nodeMeasurementQueue.test.js",
+      "passed": 7
+    },
+    {
+      "command": "npm run test:component -- tests/component/features/node-measurement.browser.test.jsx",
+      "passed": 1
+    },
+    {
+      "command": "npm run test:component -- tests/component/graph-mutation-context.browser.test.jsx",
+      "passed": 2
+    },
+    {
+      "command": "npm run test:component -- tests/component/features/collaboration-safety.browser.test.jsx -t 'Paused editing blocks graph and wiki mutation families'",
+      "passed": 1
+    },
+    {
+      "command": "npm run test:component -- tests/component/features/selection-model.browser.test.jsx -t 'Double-clicking one of several selected nodes renames only that node and clears the selection'",
+      "passed": 1
+    }
+  ],
+  "lint": "Final targeted lint reports only pre-existing CustomNode mixed helper/component exports and its data Effect dependency (one error, one warning); neither line changed. Other listed modules/test files are clean. An intermediate check caught and corrected a removed normalizer import before shipping.",
+  "geometryParity": {
+    "deterministicUpdates": 5000,
+    "result": "pass"
+  },
+  "intermediateProjectionBuild": {
+    "image": "sha256:e06a59fc8655115c6e2fb99fd86488b830868da6fd560d7cef473b7554394157",
+    "archive": "intermediate-projection-dist.tar.gz",
+    "role": "Failing-before evidence for four all-card context render waves; superseded by the shipping narrow mutation-context cutover"
+  },
+  "intermediateContextBuild": {
+    "image": "sha256:a507d2ebb9e1bad02c9ce2e8a47f5d0e689256f27bab3dc13db1c15b81f067c3",
+    "archive": "intermediate-context-dist.tar.gz",
+    "role": "Context-isolated executable before removing redundant selection notifications and reset allocations; superseded for shipping measurements"
+  },
+  "intermediateSelectionBuild": {
+    "image": "sha256:af70a7da17a213d03cccac263f5d9bc0369b30950311862e6d49409cb093b794",
+    "archive": "intermediate-selection-dist.tar.gz",
+    "role": "Selection-stable candidate for startup discrimination. Earlier apparent transition regression was confounded by simultaneous graph tabs and omitted WebSocket timing; isolated controls do not establish a product regression. Weak validation memo is retained for simpler cache lifetime, not a measured speedup."
+  },
+  "limitations": [
+    "Focused files were run individually; no whole feature, lane or suite was launched.",
+    "Vite large-bundle warning remains."
+  ]
+}

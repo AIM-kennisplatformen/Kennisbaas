@@ -1,9 +1,9 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { ReactFlow, ReactFlowProvider, SelectionMode, applyNodeChanges, useReactFlow } from '@xyflow/react';
+import { memo, useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { ReactFlow, ReactFlowProvider, SelectionMode, useReactFlow } from '@xyflow/react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import '@xyflow/react/dist/style.css';
 import './App.css';
-import { Provider, useAtomValue, useSetAtom } from 'jotai';
+import { Provider, useAtomValue, useSetAtom, useStore } from 'jotai';
 import { Button } from './components/ui/button';
 import {
   Dialog,
@@ -16,7 +16,9 @@ import {
 import { Checkbox } from './components/ui/checkbox';
 import { Label } from './components/ui/label';
 import { CustomNode } from './components/CustomNode';
+import { NodeMeasurementProvider } from './contexts/NodeMeasurementContext';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
+import { useGraphBounds } from './hooks/useGraphBounds';
 import { notifyUserSessionChanged, useUserSession } from './hooks/useUserSession';
 import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
@@ -33,14 +35,16 @@ import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
 import { PublicGraphView } from './public/PublicGraphView';
 import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
-import { calculateNodeDistances } from './utils/graphTraversal';
-import { isNodeUnfinished } from './utils/nodeValidation';
+import { applyNodeDistances, createGraphProjection, getVisibleGraphEntities } from './utils/graphProjection';
+import { applyFlowNodeChanges, applyNodeSelection, restoreNodePositions } from './utils/flowNodeChanges';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
-import { activeKnowledgebaseContextAtom } from './store/schemaAtom';
+import { activeKnowledgebaseContextAtom, getDefaultArrowTypeFromSchema, getSchemaContextIdentity, schemaReadinessAtom } from './store/schemaAtom';
+import { knowledgebaseTransitionAtom } from './store/knowledgebaseTransitionAtom';
+import { KnowledgebaseTransitionModal } from './components/KnowledgebaseTransitionModal';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
 import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
-import { YjsContext, useYjs } from './contexts/YjsContext';
+import { YjsProvider, useYjs } from './contexts/YjsContext';
 import { useSchemaDiscovery } from './hooks/useSchemaDiscovery';
 import { ForgotPasswordScreen } from './components/ForgotPasswordScreen';
 import { SetPasswordScreen } from './components/SetPasswordScreen';
@@ -84,17 +88,23 @@ import {
   DEFAULT_MIN_ZOOM,
   getDetailPanelFrame,
   getDynamicMinZoom,
-  getNodesFlowBounds,
   getPanTranslateExtent,
   getRelatedNodePlacement,
   hasCompleteStoredLayout,
 } from './utils/flowLayoutGeometry';
 import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from './utils/deleteConfirmationPreference';
+import { LAYOUT_CLAIM_KEY, LAYOUT_CLAIM_STALE_MS, claimLayout, ownsLayoutClaim, completeLayoutClaim, releaseLayoutClaim } from './utils/layoutClaim';
 
 // Register all built-in commands once, at module load time.
 registerBuiltinCommands();
 
 const DEBUG_GRAPH_PROJECTION = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GRAPH_PROJECTION === 'true';
+const FLOW_NODE_TYPES = { custom: CustomNode };
+const FLOW_PRO_OPTIONS = { hideAttribution: true };
+const FLOW_PAN_BUTTONS = [1];
+const MemoDetailPanel = memo(DetailPanel);
+const MemoTodoDrawer = memo(TodoDrawer);
+const MemoFloatingButtonBar = memo(FloatingButtonBar);
 
 
 // A management history entry carries only the selected record owned by its
@@ -134,63 +144,8 @@ function managementRecordSearchParams(searchParams, recordParam, value) {
   return next;
 }
 
-function readPositiveDimension(value, fallback) {
-  const dimension = Number(value);
-  return Number.isFinite(dimension) && dimension > 0 ? dimension : fallback;
-}
-
-function getSubtitleMeasurementKey(entity, attributeNames) {
-  return JSON.stringify(attributeNames.map((name) => [name, entity?.[name] ?? null]));
-}
-
 function getSubtitleMeasurementRequestKey(schemaKey, measurementKey) {
   return JSON.stringify([schemaKey, measurementKey]);
-}
-
-// Choose the shortest handle pair using each card's current React Flow
-// measurement. React Flow positions nodes by their top-left corner, while the
-// handle offsets below are relative to each card centre.
-function getEdgeHandles(sourceNode, targetNode) {
-  const sourceWidth = readPositiveDimension(sourceNode.measured?.width ?? sourceNode.width, 160);
-  const sourceHeight = readPositiveDimension(sourceNode.measured?.height ?? sourceNode.height, 80);
-  const targetWidth = readPositiveDimension(targetNode.measured?.width ?? targetNode.width, 160);
-  const targetHeight = readPositiveDimension(targetNode.measured?.height ?? targetNode.height, 80);
-  const sourceX = sourceNode.position.x + sourceWidth / 2;
-  const sourceY = sourceNode.position.y + sourceHeight / 2;
-  const targetX = targetNode.position.x + targetWidth / 2;
-  const targetY = targetNode.position.y + targetHeight / 2;
-
-  const sourceHandles = {
-    top: { x: sourceX, y: sourceNode.position.y, name: 'top' },
-    bottom: { x: sourceX, y: sourceNode.position.y + sourceHeight, name: 'bottom' },
-    left: { x: sourceNode.position.x, y: sourceY, name: 'left' },
-    right: { x: sourceNode.position.x + sourceWidth, y: sourceY, name: 'right' },
-  };
-  const targetHandles = {
-    top: { x: targetX, y: targetNode.position.y, name: 'target-top' },
-    bottom: { x: targetX, y: targetNode.position.y + targetHeight, name: 'target-bottom' },
-    left: { x: targetNode.position.x, y: targetY, name: 'target-left' },
-    right: { x: targetNode.position.x + targetWidth, y: targetY, name: 'target-right' },
-  };
-
-  let minDistance = Infinity;
-  let bestSourceHandle = 'right';
-  let bestTargetHandle = 'target-left';
-  Object.values(sourceHandles).forEach((sourceHandle) => {
-    Object.values(targetHandles).forEach((targetHandle) => {
-      const distance = Math.hypot(
-        targetHandle.x - sourceHandle.x,
-        targetHandle.y - sourceHandle.y,
-      );
-      if (distance < minDistance) {
-        minDistance = distance;
-        bestSourceHandle = sourceHandle.name;
-        bestTargetHandle = targetHandle.name;
-      }
-    });
-  });
-
-  return { sourceHandle: bestSourceHandle, targetHandle: bestTargetHandle };
 }
 
 // Helper function to calculate viewport for selected node and its neighbors
@@ -328,6 +283,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const [detailPanelWidth, setDetailPanelWidth] = useState(null);
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const hasAutoSeededLayoutRunRef = useRef(false);
+  const [layoutClaimVersion, setLayoutClaimVersion] = useState(0);
 
   // #32: confirmation dialog before a node (concept) is deleted. `resolve` is
   // the pending promise resolver supplied by confirmNodeDeletion(); the dialog
@@ -389,6 +345,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const {
     schema,
     loading: schemaLoading,
+    ready: schemaReady,
     graphSubset,
     getEntityStyle,
     getSubtitleAttributes,
@@ -426,6 +383,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     entitiesMap,
     syncAllPositions,
     isSynced,
+    roomGeneration,
     loadState,
     startupState,
     isSeededWorkspace,
@@ -486,46 +444,32 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // Jotai atoms for graph state
   const entities = useAtomValue(allEntitiesAtom);
   const graphEdges = useAtomValue(edgesDataAtom);
-  const visibleEntities = useMemo(() => {
-    if (!graphSubset.fieldName) return entities;
-    const allowed = new Set(graphSubset.assignedValues);
-    if (allowed.size === 0) return [];
-    return entities.filter((entity) => {
-      const raw = entity[graphSubset.fieldName];
-      const values = Array.isArray(raw) ? raw : raw ? [raw] : [];
-      // Unassigned concepts remain visible so the active team can finish newly
-      // created nodes. Assigned concepts are projected by intersection.
-      return values.length === 0 || values.some((value) => allowed.has(value));
-    });
-  }, [entities, graphSubset.assignedValues, graphSubset.fieldName]);
-  const visibleEntityIds = useMemo(
-    () => new Set(visibleEntities.map((entity) => String(entity.concept_uuid))),
-    [visibleEntities],
-  );
-  const normalizedGraphEdges = useMemo(
-    () => graphEdges.filter((edge) => (
-      visibleEntityIds.has(String(edge.source_concept_uuid))
-      && visibleEntityIds.has(String(edge.target_concept_uuid))
-    )).map((edge) => ({
-      ...edge,
-      id: String(edge.arrow_uuid),
-      source: String(edge.source_concept_uuid),
-      target: String(edge.target_concept_uuid),
-    })),
-    [graphEdges, visibleEntityIds],
-  );
-  const subtitleSchemaKey = useMemo(() => JSON.stringify(
-    (schema?.concept_types ?? []).map((conceptType) => [
-      conceptType.type_name,
-      Array.isArray(conceptType.subtitle_attributes) ? conceptType.subtitle_attributes : [],
-    ]),
-  ), [schema]);
-  const subtitleMeasurementKeysById = useMemo(() => new Map(
-    visibleEntities.map((entity) => [
-      String(entity.concept_uuid),
-      getSubtitleMeasurementKey(entity, getSubtitleAttributes(entity.type_name)),
-    ]),
-  ), [getSubtitleAttributes, visibleEntities]);
+  const graphProjectionRef = useRef(null);
+  if (!graphProjectionRef.current || graphProjectionRef.current.document !== ydoc) {
+    graphProjectionRef.current = { document: ydoc, projection: createGraphProjection() };
+  }
+  const graphProjection = graphProjectionRef.current.projection;
+  const projectionSnapshot = useMemo(() => graphProjection.prepare({
+    entities,
+    graphEdges,
+    schema,
+    schemaReady,
+    graphSubset,
+    getEntityStyle,
+    getSubtitleAttributes,
+  }), [entities, getEntityStyle, getSubtitleAttributes, graphEdges, graphProjection, graphSubset, schema, schemaReady]);
+  const {
+    visibleEntityIds,
+    normalizedGraphEdges,
+    topologyNodes,
+    topologyEdges,
+    subtitleSchemaKey,
+    subtitleMeasurementKeysById,
+  } = projectionSnapshot;
+  const selectedNodeId = selectedNode?.id == null ? null : String(selectedNode.id);
+  const nodeDistances = useMemo(() => graphProjection.getDistances(
+    { topologyNodes, topologyEdges }, selectedNodeId,
+  ), [graphProjection, selectedNodeId, topologyEdges, topologyNodes]);
   const subtitleMeasurementKeysRef = useRef(subtitleMeasurementKeysById);
   const subtitleSchemaKeyRef = useRef(subtitleSchemaKey);
   subtitleMeasurementKeysRef.current = subtitleMeasurementKeysById;
@@ -649,239 +593,57 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     });
   }, [setNodes]);
 
-  // Convert Y.js-backed entities to React Flow nodes
+  // Reconcile only changed source metadata/coordinates with controlled local
+  // React Flow state. Unrelated in-progress drags and measurements stay intact.
   useEffect(() => {
     setNodes((currentNodes) => {
-      const existingNodeMap = new Map(currentNodes.map((node) => [node.id, node]));
-      const mappingLog = DEBUG_GRAPH_PROJECTION ? [] : null;
-
-      const nextNodes = visibleEntities.map((entity) => {
-        const style = getEntityStyle(entity.type_name);
-
-        // Priority: 1. Position from entity (Y.js), 2. Existing local position, 3. Default (0,0)
-        // This ensures remote position changes from Y.js are applied to React Flow nodes
-        const nodeId = String(entity.concept_uuid);
-        const existingNode = existingNodeMap.get(nodeId);
-        const hasStoredPosition = Number.isFinite(entity.position_x) && Number.isFinite(entity.position_y);
-        const position = hasStoredPosition
-          ? { x: entity.position_x, y: entity.position_y }
-          : (existingNode ? existingNode.position : { x: 0, y: 0 });
-        const subtitleMeasurementRequestKey = getSubtitleMeasurementRequestKey(
-          subtitleSchemaKey,
-          subtitleMeasurementKeysById.get(nodeId) ?? '[]',
-        );
-
-        if (mappingLog) {
-          mappingLog.push({
-            id: nodeId,
-            positionSource: hasStoredPosition
-              ? 'yjs-stored'
-              : existingNode
-                ? 'existing-local'
-                : 'default-origin',
-            entityPosition: hasStoredPosition
-              ? { x: entity.position_x, y: entity.position_y }
-              : null,
-            existingLocalPosition: existingNode?.position ?? null,
-            resolvedPosition: position,
-          });
-        }
-
-        return {
-          id: nodeId,
-          type: 'custom',
-          position,
-          selected: existingNode?.selected ?? false,
-          // Keep the last footprint visible while subtitle content is waiting
-          // for React Flow's ResizeObserver/updateNodeInternals measurement.
-          measured: existingNode?.measured,
-          data: {
-            ...existingNode?.data,
-            label: entity.label ?? 'Untitled',
-            background: style.bg_color,
-            color: '#333',
-            icon: style.icon,
-            entityType: entity.type_name,
-            entityColor: style.color,
-            border: `2px solid ${style.color}`,
-            borderRadius: '8px',
-            padding: '8px',
-            fontSize: '12px',
-            width: 160,
-            whiteSpace: 'pre-wrap',
-            boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
-            isUnfinished: isNodeUnfinished(entity, schema),
-            onSubtitleMeasured: markSubtitleMeasurementFresh,
-            subtitleMeasurementRequestKey,
-          },
-        };
-      });
-
+      const nextNodes = graphProjection.projectNodes(
+        projectionSnapshot, currentNodes, markSubtitleMeasurementFresh,
+      );
       if (DEBUG_GRAPH_PROJECTION) {
         console.log('[FlowContent] entity-to-node projection', {
-          ydocClientId: ydoc?.clientID ?? null,
-          entityCount: visibleEntities.length,
-          existingNodeCount: currentNodes.length,
-          mappings: mappingLog,
+          entityCount: projectionSnapshot.visibleEntities.length,
+          renderedNodeCount: nextNodes.length,
+          changedNodeCount: nextNodes.reduce((count, node, index) => count + Number(node !== currentNodes[index]), 0),
         });
       }
-
       return nextNodes;
     });
-  }, [getEntityStyle, markSubtitleMeasurementFresh, schema, setNodes, subtitleMeasurementKeysById, subtitleSchemaKey, visibleEntities, ydoc]);
+  }, [graphProjection, markSubtitleMeasurementFresh, projectionSnapshot, setNodes]);
 
-  // Derive rendered edges directly from Y.js/Jotai-backed relationships and current node positions
-  const edges = useMemo(() => {
-    const nodeMap = new Map(nodes.map((node) => [node.id, node]));
-    const distances = selectedNode
-      ? calculateNodeDistances(selectedNode.id, nodes, normalizedGraphEdges)
-      : null;
+  // Geometry invalidates handles only on incident edges. Node/edge styles share
+  // one distance map whose identity depends only on topology and the CCN id.
+  const edges = useMemo(() => graphProjection.projectEdges(
+    { normalizedGraphEdges, topologyEdges }, nodes, nodeDistances, selectedNodeId,
+  ), [graphProjection, nodeDistances, nodes, normalizedGraphEdges, selectedNodeId, topologyEdges]);
 
-    return normalizedGraphEdges.flatMap((edge) => {
-      const sourceNode = nodeMap.get(edge.source);
-      const targetNode = nodeMap.get(edge.target);
-
-      if (!sourceNode || !targetNode) {
-        return [];
-      }
-
-      const { sourceHandle, targetHandle } = getEdgeHandles(sourceNode, targetNode);
-
-      const sourceDistance = distances?.get(edge.source) ?? Infinity;
-      const targetDistance = distances?.get(edge.target) ?? Infinity;
-      const isConnected = sourceDistance === 0 || targetDistance === 0;
-      const bothDistant = selectedNode ? sourceDistance > 1 && targetDistance > 1 : false;
-
-      let strokeColor = '#a8a29e'; // warm gray (stone-400)
-      if (isConnected) {
-        strokeColor = '#6b5e54'; // warm dark brown — connected edges
-      } else if (bothDistant) {
-        strokeColor = 'var(--distant-edge-color)';
-      }
-
-      // Story 014: Compute display label and marker placement based on flipped_direction
-      const isFlipped = edge.flipped_direction === true;
-      const displayLabel = isFlipped ? (edge.label_backward || '') : (edge.label_forward || '');
-      const markerColor = isConnected ? '#6b5e54' : bothDistant ? '#e6e6e6' : '#a8a29e';
-
-      return [{
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        label: displayLabel,
-        type: 'default',
-        animated: false,
-        sourceHandle,
-        targetHandle,
-        // When flipped, arrowhead points toward source (markerStart); otherwise toward target (markerEnd)
-        markerEnd: isFlipped ? undefined : {
-          type: 'arrowclosed',
-          color: markerColor,
-        },
-        markerStart: isFlipped ? {
-          type: 'arrowclosed',
-          color: markerColor,
-        } : undefined,
-        style: {
-          stroke: strokeColor,
-          strokeWidth: isConnected ? 2 : 1.5,
-        },
-        labelStyle: {
-          fill: '#666',
-          fontSize: '10px',
-          fontWeight: 'normal',
-          opacity: bothDistant ? 0 : 1,
-        },
-        labelBgStyle: {
-          fill: 'white',
-          fillOpacity: bothDistant ? 0 : 0.8,
-        },
-      }];
-    });
-  }, [nodes, normalizedGraphEdges, selectedNode]);
-
-  // Update node styling based on selection
+  const measuredCcnIdRef = useRef(null);
+  const pendingScaleIdsRef = useRef(new Set());
   useEffect(() => {
-    if (selectedNode) {
-      // Calculate distances from selected node
-      const distances = calculateNodeDistances(selectedNode.id, nodes, normalizedGraphEdges);
-      
-      // Track which nodes will change their scale (for updateNodeInternals)
-      const nodesNeedingUpdate = new Set();
-      
-      // Update nodes with distance information only (no width changes)
-      setNodes(currentNodes => {
-        const updatedNodes = currentNodes.map(node => {
-          const distance = distances.get(node.id) ?? Infinity;
-          const previousDistance = node.data.distance ?? null;
-          
-          // Track if this node's scale will change
-          const wasSelected = previousDistance === 0;
-          const isSelected = distance === 0;
-          if (wasSelected !== isSelected) {
-            nodesNeedingUpdate.add(node.id);
-          }
-          
-          return {
-            ...node,
-            data: {
-              ...node.data,
-              distance,
-            },
-          };
-        });
-
-        return updatedNodes;
-      });
-      
-      // Update React Flow's internal node measurements after state update
-      // This is done outside setNodes to avoid closure issues with updateNodeInternals
-      if (nodesNeedingUpdate.size > 0 && typeof updateNodeInternals === 'function') {
-        setTimeout(() => {
-          nodesNeedingUpdate.forEach(nodeId => {
-            updateNodeInternals(nodeId);
-          });
-        }, 50);
-      }
-    } else {
-      // Track which nodes were selected (for updateNodeInternals)
-      let nodesNeedingUpdate = [];
-      
-      // Reset all nodes to remove distance data
-      setNodes(currentNodes => {
-        const resetNodes = currentNodes.map(node => {
-          // Track if this node was selected before
-          if (node.data.distance === 0) {
-            nodesNeedingUpdate.push(node.id);
-          }
-          
-          return {
-            ...node,
-            data: {
-              ...node.data,
-              distance: null,
-            },
-          };
-        });
-
-        return resetNodes;
-      });
-      
-      // Update React Flow's internal node measurements after state update
-      // This is done outside setNodes to avoid closure issues with updateNodeInternals
-      if (nodesNeedingUpdate.length > 0 && typeof updateNodeInternals === 'function') {
-        setTimeout(() => {
-          nodesNeedingUpdate.forEach(nodeId => {
-            updateNodeInternals(nodeId);
-          });
-        }, 50);
-      }
+    setNodes((currentNodes) => applyNodeDistances(currentNodes, nodeDistances));
+    const nextCcnId = selectedNodeId != null && visibleEntityIds.has(selectedNodeId) ? selectedNodeId : null;
+    const previousCcnId = measuredCcnIdRef.current;
+    measuredCcnIdRef.current = nextCcnId;
+    if (previousCcnId !== nextCcnId) {
+      if (previousCcnId != null) pendingScaleIdsRef.current.add(previousCcnId);
+      if (nextCcnId != null) pendingScaleIdsRef.current.add(nextCcnId);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- Intentionally excluding 'nodes': we read them for distance calculation but also modify them, which would cause infinite loop
-  }, [selectedNode, normalizedGraphEdges, updateNodeInternals]);
+    for (const id of pendingScaleIdsRef.current) {
+      if (!visibleEntityIds.has(id)) pendingScaleIdsRef.current.delete(id);
+    }
+    if (pendingScaleIdsRef.current.size === 0 || typeof updateNodeInternals !== 'function') return undefined;
+    const changedScaleIds = Array.from(pendingScaleIdsRef.current);
+    const timeout = setTimeout(() => {
+      updateNodeInternals(changedScaleIds);
+      changedScaleIds.forEach((id) => pendingScaleIdsRef.current.delete(id));
+    }, 50);
+    return () => clearTimeout(timeout);
+  }, [nodeDistances, selectedNodeId, setNodes, updateNodeInternals, visibleEntityIds]);
 
   // Use the custom animation hook
-  const { applyFcosePositions, isAnimating } = useFlowAnimation(nodes, normalizedGraphEdges, setNodes);
+  const { applyFcosePositions, stopAnimation, isAnimating } = useFlowAnimation(nodes, normalizedGraphEdges, setNodes);
+  const layoutContextRef = useRef(null);
+  layoutContextRef.current = { ydoc, roomGeneration, teamSlug, teamId: entryContext?.teamId, schemaReady };
 
   useEffect(() => {
     updateLayoutMetrics({ isAnimating });
@@ -1070,7 +832,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           }
         }
         
-        let updatedNodes = applyNodeChanges(filteredChanges, nodesSnapshot);
+        let updatedNodes = applyFlowNodeChanges(filteredChanges, nodesSnapshot);
         const measuredNodeIds = new Set(
           changes.filter((change) => change.type === 'dimensions').map((change) => String(change.id)),
         );
@@ -1148,7 +910,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     // AC-1 (story 009): Create edge with '????' label
     createEdge({
       arrow_uuid: edgeId,
-      type_name: 'generic_arrow',
+      type_name: getDefaultArrowTypeFromSchema(schema),
       source_concept_uuid: sourceId,
       target_concept_uuid: targetId,
       label_forward: '????',
@@ -1161,7 +923,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     setTimeout(() => {
       setEditingEdgeId(edgeId);
     }, 120);
-  }, [createEdge, edgesMap]);
+  }, [createEdge, edgesMap, schema]);
 
   // Double-click on an edge label → enter inline edge label editing (AC-1)
   const onEdgeDoubleClick = useCallback((_event, edge) => {
@@ -1217,9 +979,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     }
 
     // 4) Undo the multi-selection so only the rename remains.
-    setNodes((ns) =>
-      ns.some((n) => n.selected) ? ns.map((n) => ({ ...n, selected: false })) : ns
-    );
+    setNodes((ns) => applyNodeSelection(ns));
 
     // 5) Enter inline rename on the double-clicked node.
     window.dispatchEvent(
@@ -1574,7 +1334,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       // AC-1 (story 009): Create edge with '????' label
       createEdge({
         arrow_uuid: edgeId,
-        type_name: 'generic_arrow',
+        type_name: getDefaultArrowTypeFromSchema(schema),
         source_concept_uuid: sourceId,
         target_concept_uuid: targetId,
         label_forward: '????',
@@ -1618,7 +1378,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       },
       {
         arrow_uuid: edgeId,
-        type_name: 'generic_arrow',
+        type_name: getDefaultArrowTypeFromSchema(schema),
         source_concept_uuid: String(sourceNodeId),
         target_concept_uuid: nodeId,
         label_forward: '????',
@@ -1649,7 +1409,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       setTsmCurrentTypeName('unidentified_flying_concept');
       setTsmOpen(true);
     }, 80);
-  }, [screenToFlowPosition, createEntityAndEdge, createEdge, edgesMap]);
+  }, [screenToFlowPosition, createEntityAndEdge, createEdge, edgesMap, schema]);
 
   // Prevent self-connections (same source and target node).
   const isValidConnection = useCallback((connection) => {
@@ -1657,40 +1417,16 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   }, []);
 
   // Track when dragging starts
-  const onNodeDragStart = useCallback((event, node) => {
+  const onNodeDragStart = useCallback((_event, node) => {
+    stopAnimation('drag-start');
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    console.log('[Drag] start', {
-      id: node.id,
-      position: node.position,
-      eventType: event?.type,
-    });
     setDraggingNodeId(node.id);
-  }, []);
+  }, [stopAnimation]);
 
-  // Track drag progress locally (avoid Y.js writes on every mouse move)
-  const onNodeDrag = useCallback((event, node) => {
-    console.log('[Drag] move', {
-      id: node.id,
-      position: node.position,
-      eventType: event?.type,
-    });
-    if (typeof window !== 'undefined') {
-      window.__lastDragUpdate = {
-        id: String(node.id),
-        position: node.position,
-        at: Date.now(),
-      };
-    }
-  }, []);
 
   // Track when dragging stops - sync position to Y.js
-  const onNodeDragStop = useCallback((event, node) => {
-    console.log('[Drag] stop', {
-      id: node.id,
-      position: node.position,
-      eventType: event?.type,
-    });
+  const onNodeDragStop = useCallback((_event, node) => {
     setDraggingNodeId(null);
 
     // Batch move (#17 AC-9/15): when the dragged node is part of a multi-
@@ -1709,11 +1445,13 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       : [draggedLive ?? node];
     const nodesToPersist = movedNodes.length > 0 ? movedNodes : [draggedLive ?? node];
 
-    nodesToPersist.forEach((n) => {
-      if (n?.position) {
-        updateEntityPosition(n.id, n.position);
-      }
-    });
+    const positions = nodesToPersist.filter((n) => n?.position)
+      .map(({ id, position }) => ({ id, position }));
+    if (syncAllPositions(positions) === false) {
+      const rejectedIds = new Set(positions.map(({ id }) => String(id)));
+      setNodes((current) => layoutContextRef.current.ydoc === ydoc
+        ? restoreNodePositions(current, rejectedIds, entitiesMap) : current);
+    }
 
     // Expose for E2E verification (the node actually under the cursor).
     if (typeof window !== 'undefined') {
@@ -1724,32 +1462,27 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         at: Date.now(),
       };
     }
-  }, [getNodes, updateEntityPosition]);
+  }, [entitiesMap, getNodes, setNodes, syncAllPositions, ydoc]);
 
-  // Issue #99: dynamic zoom-out limit. Recomputes from the CURRENT `nodes`
-  // array (positions + `measured` dimensions — real rendered footprint, not
-  // the fixed 160×80 assumption used elsewhere for layout math) and the
-  // measured React Flow pane size, so it reacts to node creation/deletion,
-  // layout completion, node-size changes, graph switching, and viewport
-  // resize (window resize / wiki panel resize-open-close, via
-  // `graphViewportSize`). See `getDynamicMinZoom` for the fit-fraction
-  // formula and the small-graph-ceiling judgment call.
+  // Track measured extrema incrementally. Pointer movement does not rescan
+  // every footprint, and selection count is independent of geometry changes.
+  const { bounds: graphBounds, selectedCount } = useGraphBounds(nodes);
   const dynamicMinZoom = useMemo(() => {
-    const bounds = getNodesFlowBounds(nodes);
+    const bounds = graphBounds;
     return getDynamicMinZoom({
       bounds,
       viewportWidth: graphViewportSize.width,
       viewportHeight: graphViewportSize.height,
       defaultMinZoom: DEFAULT_MIN_ZOOM,
     });
-  }, [nodes, graphViewportSize.width, graphViewportSize.height]);
+  }, [graphBounds, graphViewportSize.width, graphViewportSize.height]);
 
   const panTranslateExtent = useMemo(() => getPanTranslateExtent({
-    bounds: getNodesFlowBounds(nodes),
+    bounds: graphBounds,
     viewportWidth: graphViewportSize.width,
     viewportHeight: graphViewportSize.height,
     zoom: viewportZoom,
-  }), [nodes, graphViewportSize.height, graphViewportSize.width, viewportZoom]);
+  }), [graphBounds, graphViewportSize.height, graphViewportSize.width, viewportZoom]);
 
   const handleViewportMove = useCallback((_event, viewport) => {
     setViewportZoom((currentZoom) => (
@@ -1765,12 +1498,45 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       minZoom: dynamicMinZoom,
       viewportWidth: graphViewportSize.width,
       viewportHeight: graphViewportSize.height,
-      bounds: getNodesFlowBounds(nodes),
+      bounds: graphBounds,
     };
-  }, [dynamicMinZoom, graphViewportSize.width, graphViewportSize.height, nodes]);
+  }, [dynamicMinZoom, graphViewportSize.width, graphViewportSize.height, graphBounds]);
+
+  // React to the existing shared claim, including an abandoned owner's expiry.
+  useEffect(() => {
+    if (!ydoc) return undefined;
+    const meta = ydoc.getMap('layoutMeta');
+    let expiryTimer;
+    const changed = () => {
+      clearTimeout(expiryTimer);
+      setLayoutClaimVersion((version) => version + 1);
+      const claim = meta.get(LAYOUT_CLAIM_KEY);
+      if (claim?.status === 'running') {
+        const remaining = LAYOUT_CLAIM_STALE_MS + 1 - (Date.now() - Number(claim.startedAt ?? 0));
+        if (remaining > 0) expiryTimer = setTimeout(() => setLayoutClaimVersion((version) => version + 1), remaining);
+      }
+    };
+    meta.observe(changed);
+    changed();
+    return () => {
+      clearTimeout(expiryTimer);
+      meta.unobserve(changed);
+    };
+  }, [ydoc]);
 
   const handleFcoseLayout = useCallback((options = {}) => {
     const source = options.source ?? 'manual';
+    const context = layoutContextRef.current;
+    if (!context?.schemaReady || nodes.length === 0 || draggingNodeId != null) return false;
+    const claim = claimLayout(ydoc);
+    if (!claim) return false;
+    if (source === 'auto-seeded') hasAutoSeededLayoutRunRef.current = true;
+    const isCurrent = () => {
+      const current = layoutContextRef.current;
+      return current.ydoc === context.ydoc && current.teamSlug === context.teamSlug
+        && current.roomGeneration === context.roomGeneration && current.teamId === context.teamId
+        && current.schemaReady && ownsLayoutClaim(ydoc, claim);
+    };
     const startUpdates = {
       lastLayoutSource: source,
     };
@@ -1785,7 +1551,16 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     applyFcosePositions({
       source,
       randomize: options.randomize,
+      isCurrent,
+      expectedNodeIds: getVisibleGraphEntities([...ydoc.getMap('entities').values()], true, graphSubset)
+        .map((entity) => String(entity.concept_uuid)),
+      onCancel: ({ reason }) => {
+        releaseLayoutClaim(ydoc, claim);
+        if (source === 'auto-seeded' && layoutContextRef.current.ydoc === ydoc) hasAutoSeededLayoutRunRef.current = false;
+        updateLayoutMetrics({ lastLayoutCancelledSource: source, lastLayoutCancellationReason: reason });
+      },
       onComplete: ({ finalPositions }) => {
+        if (!completeLayoutClaim(ydoc, claim)) return;
         const completionUpdates = {
           lastLayoutCompletedSource: source,
           nodeCount: finalPositions.length,
@@ -1799,11 +1574,15 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         options.onComplete?.({ finalPositions, source });
       },
     });
-  }, [applyFcosePositions, updateLayoutMetrics]);
+    return true;
+  }, [applyFcosePositions, draggingNodeId, graphSubset, nodes.length, updateLayoutMetrics, ydoc]);
+
+  const handleCleanupLayout = useCallback(() => {
+    handleFcoseLayout({ source: 'cleanup-button' });
+  }, [handleFcoseLayout]);
 
   useEffect(() => {
-    const claimKey = 'auto-seeded-layout';
-    const existingClaim = ydoc?.getMap('layoutMeta').get(claimKey);
+    const existingClaim = ydoc?.getMap('layoutMeta').get(LAYOUT_CLAIM_KEY);
     const hasStoredLayout = hasCompleteStoredLayout(entities, existingClaim);
     const allNodesMeasured = !schemaLoading && nodes.length > 0 && nodes.every((node) => (
       node.data?.subtitleSchemaKey === subtitleSchemaKey
@@ -1827,46 +1606,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       return undefined;
     }
 
-    const layoutMeta = ydoc.getMap('layoutMeta');
-    const now = Date.now();
-    const isStaleClaim = existingClaim?.status === 'running'
-      && now - Number(existingClaim?.startedAt ?? 0) > 15000;
-
-    if (existingClaim && !isStaleClaim) {
-      console.log('[FlowContent] auto-seeded layout skipped', {
-        ydocClientId: ydoc.clientID,
-        reason: 'layout-already-claimed',
-        claim: existingClaim,
-      });
-      return undefined;
-    }
-
-    layoutMeta.set(claimKey, {
-      status: 'running',
-      clientId: ydoc.clientID,
-      startedAt: now,
-    });
-
-    // Measurements are already current at this point. Start synchronously with
-    // the Y.js claim so a later freshness/render update cannot cancel the only
-    // scheduled run while leaving a permanent `running` claim behind.
-    hasAutoSeededLayoutRunRef.current = true;
-    handleFcoseLayout({
-      source: 'auto-seeded',
-      // Seeded entities all start at position (0,0). fcose needs randomized
-      // initial positions to break that symmetry — with randomize:false it
-      // cannot separate identical points and collapses every node onto the
-      // y=x diagonal (heavy overlap). There are no meaningful starting
-      // positions to preserve here, so randomizing is strictly better.
-      randomize: true,
-      onComplete: () => {
-        layoutMeta.set(claimKey, {
-          status: 'complete',
-          clientId: ydoc.clientID,
-          completedAt: Date.now(),
-        });
-      },
-    });
+    // Stored seeds keep their coordinates. Only origin-only legacy seeds need
+    // randomized calculation, and they use the same owner as manual layout.
+    handleFcoseLayout({ source: 'auto-seeded', randomize: true });
     return undefined;
   }, [
     entities,
@@ -1874,6 +1616,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     isAnimating,
     isSeededWorkspace,
     isSynced,
+    layoutClaimVersion,
     nodes,
     schemaLoading,
     subtitleMeasurementKeysById,
@@ -1891,7 +1634,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     if (routeTeamSlug) navigate(`/kb/${encodeURIComponent(routeTeamSlug)}`);
     setSelectedNode(null);
     if (clearNodeSelection) {
-      setNodes((curr) => (curr.some((n) => n.selected) ? curr.map((n) => ({ ...n, selected: false })) : curr));
+      setNodes((curr) => applyNodeSelection(curr));
     }
   }, [routeTeamSlug, navigate, setNodes]);
 
@@ -2228,17 +1971,18 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // Accepts either a plain title string (legacy/external links) or a
   // { targetId, target } payload from wiki links (UUID-targeting, D-7 Option C).
   const handleWikiLinkClick = useCallback((payload) => {
+    const liveNodes = getNodes();
     const targetId = typeof payload === 'object' && payload !== null ? payload.targetId : null;
     const linkText = typeof payload === 'object' && payload !== null ? payload.target : payload;
 
     // Prefer rename-safe UUID resolution (node id === concept_uuid).
     let targetNode = targetId
-      ? nodes.find(node => String(node.id) === String(targetId))
+      ? liveNodes.find(node => String(node.id) === String(targetId))
       : null;
 
     // Fall back to case-insensitive title matching for legacy links.
     if (!targetNode && linkText) {
-      targetNode = nodes.find(node => {
+      targetNode = liveNodes.find(node => {
         const nodeTitle = getNodeTitle(node);
         return nodeTitle.toLowerCase() === String(linkText).toLowerCase();
       });
@@ -2246,12 +1990,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
     if (targetNode && targetNode.id !== selectedNode?.id) {
       // Programmatically select the node by updating nodes
-      setNodes(currentNodes => {
-        return currentNodes.map(n => ({
-          ...n,
-          selected: n.id === targetNode.id
-        }));
-      });
+      setNodes((currentNodes) => applyNodeSelection(currentNodes, targetNode.id));
       // Trigger the selection which will handle viewport animation
       setSelectedNode(targetNode);
       
@@ -2262,7 +2001,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       // Calculate viewport to show selected node and its neighbors
       const newViewport = calculateViewportForSelection(
         targetNode,
-        nodes,
+        liveNodes,
         normalizedGraphEdges,
         currentViewport,
         windowWidth,
@@ -2274,25 +2013,25 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         { duration: 500, easing: (t) => t * (2 - t) }
       );
     }
-  }, [nodes, normalizedGraphEdges, selectedNode, getViewport, setViewport, setNodes]);
+  }, [getNodes, normalizedGraphEdges, selectedNode, getViewport, setViewport, setNodes]);
 
   // Story 031: select a node as the CCN and animate the viewport to it. Used by
   // the URL→CCN reconciliation (back/forward, deep links) so a routed focus
   // looks identical to a click-driven one.
   const focusNodeId = useCallback((targetNode) => {
     if (!targetNode) return;
-    setNodes((curr) => curr.map((n) => ({ ...n, selected: n.id === targetNode.id })));
+    setNodes((curr) => applyNodeSelection(curr, targetNode.id));
     setSelectedNode(targetNode);
     const newViewport = calculateViewportForSelection(
       targetNode,
-      nodes,
+      getNodes(),
       normalizedGraphEdges,
       getViewport(),
       window.innerWidth,
       window.innerHeight,
     );
     setViewport(newViewport, { duration: 500, easing: (t) => t * (2 - t) });
-  }, [nodes, normalizedGraphEdges, getViewport, setViewport]);
+  }, [getNodes, normalizedGraphEdges, getViewport, setViewport]);
 
   // Story 031 (CCN→URL): when the CCN changes locally (node click, wiki-link
   // navigation) reflect it in the URL so each focus is its own browser-history
@@ -2357,7 +2096,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       prevRouteIdRef.current = null;
       hasAppliedInitialRouteRef.current = true;
       setSelectedNode((prev) => (prev ? null : prev));
-      setNodes((curr) => (curr.some((n) => n.selected) ? curr.map((n) => ({ ...n, selected: false })) : curr));
+      setNodes((curr) => applyNodeSelection(curr));
     }
   }, [routeConceptUuid, nodes, entities, isSynced, routeTeamSlug, navigate, focusNodeId, selectedNode?.id]);
 
@@ -2455,7 +2194,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       },
       {
         arrow_uuid: newEdgeId,
-        type_name: 'generic_arrow',
+        type_name: getDefaultArrowTypeFromSchema(schema),
         source_concept_uuid: ccnId,
         target_concept_uuid: newNodeId,
         label_forward: '????',
@@ -2493,6 +2232,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     detailPanelWidth,
     flowToScreenPosition,
     createEntityAndEdge,
+    schema,
   ]);
 
   // When a wiki link is created to an EXISTING concept, the wiki link and the
@@ -2510,7 +2250,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     // case-insensitive title match against the live nodes).
     let resolvedTargetId = targetId != null ? String(targetId) : null;
     if (!resolvedTargetId && targetTitle) {
-      const match = nodes.find((node) => getNodeTitle(node).toLowerCase() === String(targetTitle).toLowerCase());
+      const match = getNodes().find((node) => getNodeTitle(node).toLowerCase() === String(targetTitle).toLowerCase());
       resolvedTargetId = match ? String(match.id) : null;
     }
 
@@ -2537,7 +2277,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
     createEdge({
       arrow_uuid: newEdgeId,
-      type_name: 'generic_arrow',
+      type_name: getDefaultArrowTypeFromSchema(schema),
       source_concept_uuid: ccnId,
       target_concept_uuid: resolvedTargetId,
       label_forward: '????',
@@ -2545,19 +2285,15 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       flipped_direction: false,
       description: '',
     });
-  }, [selectedNode, nodes, graphEdges, createEdge]);
+  }, [selectedNode, getNodes, graphEdges, createEdge, schema]);
 
   // Handle todo item clicks - select node and highlight field
   const handleTodoSelect = useCallback((nodeId, fieldName) => {
-    const targetNode = nodes.find(n => n.id === String(nodeId));
+    const liveNodes = getNodes();
+    const targetNode = liveNodes.find(n => n.id === String(nodeId));
     if (targetNode) {
       // Select the node
-      setNodes(currentNodes =>
-        currentNodes.map(n => ({
-          ...n,
-          selected: n.id === targetNode.id
-        }))
-      );
+      setNodes((currentNodes) => applyNodeSelection(currentNodes, targetNode.id));
       setSelectedNode(targetNode);
       setFieldToHighlight(fieldName);
       
@@ -2568,7 +2304,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       // Calculate viewport to show selected node and its neighbors
       const newViewport = calculateViewportForSelection(
         targetNode,
-        nodes,
+        liveNodes,
         normalizedGraphEdges,
         currentViewport,
         windowWidth,
@@ -2580,7 +2316,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         { duration: 500, easing: (t) => t * (2 - t) }
       );
     }
-  }, [nodes, normalizedGraphEdges, getViewport, setViewport, setNodes]);
+  }, [getNodes, normalizedGraphEdges, getViewport, setViewport, setNodes]);
 
   // Clear field highlight after animation completes
   const handleHighlightComplete = useCallback(() => {
@@ -2635,7 +2371,11 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     return { currentUser: self, otherUsers: others };
   }, [connectedUsers, localClientId, identityUsername]);
 
-  const identityPanel = (
+  // The wiki opens from the selected card's pre-animation viewport. Later
+  // unrelated card movement must not rerender its editor with a new object.
+  const detailPanelViewport = useMemo(() => selectedNode ? getViewport() : null, [getViewport, selectedNode]);
+
+  const identityPanel = useMemo(() => (
     <IdentityPanel
       kbName={currentEntry.kbName || teamSlug}
       teamName={currentEntry.teamName}
@@ -2653,7 +2393,10 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       deleteConfirmSkipped={deleteConfirmSkipped}
       onReenableDeleteConfirm={handleReenableDeleteConfirm}
     />
-  );
+  ), [currentEntry.kbName, currentEntry.teamName, currentEntry.teamId, teamSlug,
+    routeTeamSlug, identityUsername, currentUser, otherUsers, onEnterKnowledgebase,
+    searchParams, setSearchParams, liveUserSession?.isAdmin, onLogout,
+    deleteConfirmSkipped, handleReenableDeleteConfirm]);
 
   return (
     <div style={{
@@ -2708,11 +2451,11 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       </div>
       <div ref={reactFlowContainerRef} style={{ flex: 1, position: 'relative' }}>
         {/* Todo Drawer - always rendered when there are unfinished nodes */}
-        <TodoDrawer onSelectNode={handleTodoSelect} />
+        <MemoTodoDrawer onSelectNode={handleTodoSelect} />
         
         {/* Detail Panel Overlay */}
         {selectedNode && (
-          <DetailPanel
+          <MemoDetailPanel
             key={selectedNode.id}
             nodeTitle={getNodeTitle(selectedNode)}
             onClose={handleClosePanel}
@@ -2724,7 +2467,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
             onCreateEdge={createEdge}
             nodeId={selectedNode.id}
             nodePosition={selectedNode.position}
-            viewport={getViewport()}
+            viewport={detailPanelViewport}
             fieldToHighlight={fieldToHighlight}
             onHighlightComplete={handleHighlightComplete}
             onPanelWidthChange={setDetailPanelWidth}
@@ -2732,8 +2475,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         )}
 
         {/* Floating Button Bar - positioned over the graph area (right half) */}
-        <FloatingButtonBar
-          onFcoseLayout={() => handleFcoseLayout({ source: 'cleanup-button' })}
+        <MemoFloatingButtonBar
+          onFcoseLayout={handleCleanupLayout}
           dispatch={dispatch}
           identityPanel={identityPanel}
           isAnimating={isAnimating}
@@ -2742,7 +2485,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         <ReactFlow
           nodes={nodes}
           edges={edges}
-          nodeTypes={{ custom: CustomNode }}
+          nodeTypes={FLOW_NODE_TYPES}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onBeforeDelete={onBeforeDelete}
@@ -2752,7 +2495,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onConnectEnd={onConnectEnd}
           isValidConnection={isValidConnection}
           onNodeDragStart={onNodeDragStart}
-          onNodeDrag={onNodeDrag}
           onNodeDragStop={onNodeDragStop}
           onDoubleClick={onPaneDoubleClick}
           onNodeDoubleClick={onNodeDoubleClick}
@@ -2772,7 +2514,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           // the add/remove-from-selection modifier; selectionKeyCode is disabled
           // so only a plain drag (not Shift-drag) starts a marquee.
           selectionOnDrag
-          panOnDrag={[1]}
+          panOnDrag={FLOW_PAN_BUTTONS}
           panOnScroll
           panActivationKeyCode="Space"
           selectionMode={SelectionMode.Partial}
@@ -2787,7 +2529,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           translateExtent={panTranslateExtent}
           onMove={handleViewportMove}
           attributionPosition="bottom-left"
-          proOptions={{ hideAttribution: true }}
+          proOptions={FLOW_PRO_OPTIONS}
         />
 
         {/* Inline Edge Label Input — positioned at the edge midpoint */}
@@ -2803,7 +2545,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         {/* Graph Context Menu — absolutely positioned at the right-click location */}
         <GraphContextMenu
           menuState={contextMenu}
-          selectedCount={nodes.reduce((acc, n) => (n.selected ? acc + 1 : acc), 0)}
+          selectedCount={selectedCount}
           onDeselectAll={handleContextDeselectAll}
           onClose={closeContextMenu}
           onFitMap={handleContextFitMap}
@@ -2844,12 +2586,14 @@ function KnowledgebaseRoom() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const setActiveKnowledgebaseContext = useSetAtom(activeKnowledgebaseContextAtom);
+  const store = useStore();
   const initialAuthSession = getStoredAuthSession();
   const [renewedToken, setRenewedToken] = useState(null);
   const [renewalFailed, setRenewalFailed] = useState(false);
   const [activeEntry, setActiveEntry] = useState(() => getCurrentEntry(slug));
-  const authSession = renewedToken
-    ? { ...initialAuthSession, token: renewedToken }
+  const currentRenewedToken = renewedToken?.kbSlug === slug ? renewedToken.token : null;
+  const authSession = currentRenewedToken
+    ? { ...initialAuthSession, token: currentRenewedToken }
     : initialAuthSession;
 
   useEffect(() => {
@@ -2867,6 +2611,7 @@ function KnowledgebaseRoom() {
       return;
     }
     let cancelled = false;
+    const controller = new AbortController();
     const currentEntry = getCurrentEntry(slug);
 
     const renewEntry = async () => {
@@ -2877,6 +2622,8 @@ function KnowledgebaseRoom() {
 
       try {
         await enterKnowledgebase({
+          store,
+          signal: controller.signal,
           kbSlug: slug,
           kbName: currentEntry.kbName || slug,
           teamId: currentEntry.teamId || undefined,
@@ -2884,10 +2631,11 @@ function KnowledgebaseRoom() {
           adminContext: !currentEntry.teamId,
         });
         if (!cancelled) {
-          setRenewedToken(getStoredAuthSession()?.token || null);
+          setRenewedToken({ kbSlug: slug, token: getStoredAuthSession()?.token || null });
           setActiveEntry(getCurrentEntry(slug));
         }
-      } catch {
+      } catch (error) {
+        if (error.name === 'AbortError') return;
         if (!cancelled) {
           clearStoredAuthToken();
           setRenewalFailed(true);
@@ -2898,8 +2646,9 @@ function KnowledgebaseRoom() {
     void renewEntry();
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [slug]);
+  }, [slug, store]);
 
   useEffect(() => {
     const context = slug && activeEntry?.kbSlug === slug
@@ -2907,10 +2656,10 @@ function KnowledgebaseRoom() {
       : null;
     setActiveKnowledgebaseContext(context);
 
-    return () => {
-      setActiveKnowledgebaseContext(null);
-    };
   }, [activeEntry, setActiveKnowledgebaseContext, slug]);
+  useEffect(() => () => {
+    setActiveKnowledgebaseContext(null);
+  }, [setActiveKnowledgebaseContext]);
   const handleEnterKnowledgebase = useCallback((nextSlug) => {
     if (nextSlug !== slug) {
       navigate(`/kb/${encodeURIComponent(nextSlug)}`);
@@ -2925,7 +2674,7 @@ function KnowledgebaseRoom() {
     }
 
     setRenewalFailed(false);
-    setRenewedToken(nextAuthSession.token);
+    setRenewedToken({ kbSlug: slug, token: nextAuthSession.token });
     setActiveEntry(nextEntry);
   }, [navigate, slug]);
 
@@ -2944,7 +2693,7 @@ function KnowledgebaseRoom() {
     return <Navigate to="/" replace />;
   }
 
-  if (!renewedToken && !renewalFailed) {
+  if (!currentRenewedToken && !renewalFailed) {
     return (
       <CollaborationStartupScreen
         startupState={StartupState.CHECKING}
@@ -2961,18 +2710,21 @@ function KnowledgebaseRoom() {
 
   return (
     <YjsInitializer
+      key={slug}
       teamSlug={slug}
       token={authSession.token}
       userName={authSession.username}
       onAuthFailure={handleAuthFailure}
     >
       <ReactFlowProvider>
-        <FlowContent
-          teamSlug={getDisplayTeamSlug(slug)}
-          entryContext={activeEntry}
-          onEnterKnowledgebase={handleEnterKnowledgebase}
-          onLogout={handleLogout}
-        />
+        <NodeMeasurementProvider>
+          <FlowContent
+            teamSlug={getDisplayTeamSlug(slug)}
+            entryContext={activeEntry}
+            onEnterKnowledgebase={handleEnterKnowledgebase}
+            onLogout={handleLogout}
+          />
+        </NodeMeasurementProvider>
       </ReactFlowProvider>
     </YjsInitializer>
   );
@@ -2983,12 +2735,14 @@ function RootAuthPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const setActiveKnowledgebaseContext = useSetAtom(activeKnowledgebaseContextAtom);
+  const setTransition = useSetAtom(knowledgebaseTransitionAtom);
   const existingSession = getStoredAuthSession();
   const forceTeamEntry = location.state?.forceTeamEntry === true || searchParams.get('forceTeamEntry') === '1';
 
   useEffect(() => {
     setActiveKnowledgebaseContext(null);
-  }, [setActiveKnowledgebaseContext]);
+    setTransition(null);
+  }, [setActiveKnowledgebaseContext, setTransition]);
 
   const userSession = useUserSession();
 
@@ -3073,7 +2827,7 @@ function RootAuthPage() {
           The schema is only asked when creating a new knowledgebase. */}
       <KnowledgebaseTeamChooser
         canCreate={userSession?.isAdmin === true}
-        autoEnter={!searchParams.get('panel')}
+        autoEnter={location.state?.accessError !== true && !searchParams.get('panel')}
         onEntered={(kbSlug) => navigate(`/kb/${encodeURIComponent(kbSlug)}`)}
       />
     </div>
@@ -3437,6 +3191,12 @@ function YjsInitializer({
 }) {
   const assignedColorRef = useRef(null);
   const hasSeededInitialWikisRef = useRef(false);
+  const store = useStore();
+  const transition = useAtomValue(knowledgebaseTransitionAtom);
+  const activeContext = useAtomValue(activeKnowledgebaseContextAtom);
+  const { ready: schemaReady, contextIdentity, error: schemaError } = useSchemaDiscovery();
+  const contextMatches = activeContext?.kbSlug === teamSlug
+    && contextIdentity === getSchemaContextIdentity(activeContext);
 
   // Use the Y.js provider for WebSocket connection
   const {
@@ -3459,11 +3219,37 @@ function YjsInitializer({
     editingState,
     persistenceState,
     editBlockAt,
+    readyForIdentity,
+    confirmPendingChanges,
+    requestProjectionStatus,
   } = useYjsProvider({ teamSlug, token });
+  // Mutation permission depends on editing/grace, not durable-save progress.
+  const mutationEditingSession = useMemo(() => ({
+    editing: collaborationSession.editing,
+    editBlockAt: collaborationSession.editBlockAt,
+  }), [collaborationSession.editing, collaborationSession.editBlockAt]);
   const userMutationGuard = useCallback(
-    (mutation, options) => runUserMutation(collaborationSession, mutation, options),
-    [collaborationSession],
+    (mutation, options) => {
+      const readiness = store.get(schemaReadinessAtom);
+      return runUserMutation(mutationEditingSession, mutation, {
+        ...options,
+        identityMatches: !store.get(knowledgebaseTransitionAtom) && readyForIdentity
+          && readiness.ready && readiness.contextIdentity === getSchemaContextIdentity(activeContext)
+          && store.get(activeKnowledgebaseContextAtom)?.kbSlug === teamSlug
+          && getStoredAuthSession()?.token === token,
+      });
+    },
+    [activeContext, mutationEditingSession, readyForIdentity, store, teamSlug, token],
   );
+
+  useEffect(() => {
+    if (transition?.phase !== 'applying' || transition.kbSlug !== teamSlug
+      || transition.teamId !== (activeContext?.teamId || '')) return;
+    if ((readyForIdentity && schemaReady && contextMatches) || schemaError
+      || startupState === StartupState.ERROR) {
+      store.set(knowledgebaseTransitionAtom, null);
+    }
+  }, [activeContext?.teamId, contextMatches, readyForIdentity, schemaError, schemaReady, startupState, store, teamSlug, transition]);
 
   const yjsBinding = useGraphYjsBinding(ydoc, userMutationGuard);
   const wikiYjsBinding = useWikiYjsBinding(ydoc, teamSlug);
@@ -3472,9 +3258,8 @@ function YjsInitializer({
 
   // Log connection state changes
   useEffect(() => {
-    console.log(`[YjsInitializer] Connection state: ${connectionState}`);
-    if (users.length > 0) {
-      console.log(`[YjsInitializer] Connected users:`, users.map(u => u.name || u.clientId));
+    if (DEBUG_GRAPH_PROJECTION) {
+      console.debug('[YjsInitializer] connection', { connectionState, userCount: users.length });
     }
   }, [connectionState, users]);
 
@@ -3577,14 +3362,24 @@ function YjsInitializer({
     editingState,
     persistenceState,
     editBlockAt,
+    confirmPendingChanges,
+    requestProjectionStatus,
     userMutationGuard,
-    canUserMutate: editingState !== 'blocked',
+    canUserMutate: !transition && readyForIdentity && schemaReady && contextMatches && editingState !== 'blocked',
   };
 
   return (
-    <YjsContext.Provider value={contextValue}>
+    <YjsProvider value={contextValue}>
       <CollaborationStatus session={collaborationSession} />
-      {errorKind === StartupErrorKind.AUTHENTICATION_FAILED ? null : startupState === StartupState.ERROR || startupState === StartupState.CHECKING || startupState === StartupState.CONNECTING ? (
+      {transition && transition.phase !== 'error' ? null : schemaError ? (
+        <CollaborationStartupScreen
+          startupState={StartupState.ERROR}
+          error={schemaError}
+          onRetry={() => store.set(activeKnowledgebaseContextAtom, { ...activeContext })}
+        />
+      ) : errorKind === StartupErrorKind.AUTHENTICATION_FAILED ? null : startupState === StartupState.ERROR ? (
+        <CollaborationStartupScreen startupState={startupState} error={error} onRetry={reconnect} />
+      ) : !schemaReady || !contextMatches || !readyForIdentity || startupState === StartupState.CHECKING || startupState === StartupState.CONNECTING ? (
         <CollaborationStartupScreen
           startupState={startupState}
           error={error}
@@ -3593,7 +3388,7 @@ function YjsInitializer({
       ) : (
         children
       )}
-    </YjsContext.Provider>
+    </YjsProvider>
   );
 }
 
@@ -3642,6 +3437,7 @@ export default function App({ store }) {
         <Route path="*" element={<Navigate to="/" replace state={{ forceTeamEntry: true }} />} />
       </Routes>
       <SessionExpiredDialog />
+      <KnowledgebaseTransitionModal />
     </Provider>
   );
 }

@@ -11,11 +11,13 @@ let onNavigate;
 
 async function renameTarget(nextTitle) {
   await screen.getByTestId('rf__node-entity-b').click();
+  await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-b');
   await screen.getByTestId('rf__node-entity-b').dblClick();
   await screen.getByLabelText('Rename The Neon Collective').fill(nextTitle);
   await screen.getByLabelText(`Rename ${nextTitle}`).click();
   await userEvent.keyboard('{Enter}');
   await screen.getByTestId('rf__node-entity-a').click();
+  await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
 }
 
 function wikiLink() {

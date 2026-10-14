@@ -1,0 +1,128 @@
+{
+  "probe": {
+    "events": [
+      {
+        "t": 173698.6000000015,
+        "click": "identity-switch-option-__admin__-demand-sandbox"
+      },
+      {
+        "t": 173861.2,
+        "slug": "/kb/demand-sandbox",
+        "nodes": 475,
+        "edges": 873,
+        "doc": 2,
+        "provider": 9,
+        "client": 209664266,
+        "entities": 475,
+        "startup": "missing-doc-and-seeded",
+        "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+        "layout": null,
+        "layoutStart": null
+      },
+      {
+        "t": 173877.9,
+        "slug": "/kb/demand-sandbox",
+        "nodes": 475,
+        "edges": 873,
+        "doc": 2,
+        "provider": null,
+        "client": 209664266,
+        "entities": 475,
+        "startup": "missing-doc-and-seeded",
+        "generation": "Yeptx-M4ytYUID4oNk0v2PjI7Trl5SAD",
+        "layout": null,
+        "layoutStart": null
+      }
+    ],
+    "longTasks": [
+      {
+        "t": 173532.30000000075,
+        "duration": 110
+      },
+      {
+        "t": 173868.5,
+        "duration": 147
+      },
+      {
+        "t": 174057.1000000015,
+        "duration": 63
+      },
+      {
+        "t": 174120.5,
+        "duration": 14463
+      }
+    ],
+    "frames": [
+      {
+        "t": 173636.2,
+        "gap": 116.70000000001164
+      },
+      {
+        "t": 174052.8,
+        "gap": 174.89999999999418
+      },
+      {
+        "t": 188573.6,
+        "gap": 14520.800000000017
+      }
+    ]
+  },
+  "network": [
+    {
+      "ts": 1791470731090,
+      "method": "POST",
+      "url": "http://localhost:8000/auth/kb-login",
+      "status": 200,
+      "durationMs": 143
+    },
+    {
+      "ts": 1791470731268,
+      "method": "OPTIONS",
+      "url": "http://localhost:1235/startup-status/kb-demand-sandbox",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "ts": 1791470731315,
+      "method": "GET",
+      "url": "http://localhost:1235/startup-status/kb-demand-sandbox",
+      "status": 401,
+      "durationMs": 14656
+    },
+    {
+      "ts": 1791470731315,
+      "method": "POST",
+      "url": "http://localhost:8000/auth/kb-login",
+      "status": 200,
+      "durationMs": 14657
+    },
+    {
+      "ts": 1791470746050,
+      "method": "GET",
+      "url": "http://localhost:1235/startup-status/kb-demand-sandbox",
+      "status": 200
+    },
+    {
+      "ts": 1791470746051,
+      "method": "OPTIONS",
+      "url": "http://localhost:1235/startup-status/kb-demand-sandbox",
+      "status": 204,
+      "durationMs": 5
+    },
+    {
+      "ts": 1791470746051,
+      "method": "OPTIONS",
+      "url": "http://localhost:8000/schema/knowledgebases/demand-sandbox/concept-types",
+      "status": 200,
+      "durationMs": 5
+    },
+    {
+      "ts": 1791470746068,
+      "method": "GET",
+      "url": "http://localhost:8000/schema/knowledgebases/demand-sandbox/concept-types",
+      "status": 200,
+      "durationMs": 412
+    }
+  ],
+  "trace": "prod-demand-kb-switch-trace.json.gz"
+}

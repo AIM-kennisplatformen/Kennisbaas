@@ -1,0 +1,577 @@
+{
+  "injection": {
+    "needle": "selectionKeyCode:null,fitView:!0,minZoom:Av,translateExtent:Eh",
+    "original_sha256": "5dbff1a8c3c92b73ba9f845f70ee925be43e7157c66416143b7f7f89cb568090",
+    "injected_sha256": "9d5f70e37e610fbc7625519c915e6478eb2c3bc7b64700ffbb5404c48381c6bf",
+    "exact_replacements": 1,
+    "config_only": "onlyRenderVisibleElements true; no repo changes"
+  },
+  "fresh_full_demand": {
+    "timeline": [
+      {
+        "at": 439.09999999403954,
+        "mounted": 0,
+        "total": 0,
+        "measured": 0,
+        "handles": 0
+      },
+      {
+        "at": 1490.5999999940395,
+        "mounted": 475,
+        "total": 475,
+        "measured": 0,
+        "handles": 0
+      }
+    ],
+    "readiness": {
+      "slug": "demand-research",
+      "team_id": "",
+      "room": "kb-demand-research",
+      "authenticated": true,
+      "synced": true,
+      "startup": "ready",
+      "document_guid": "500da689-81c5-44ce-bc72-02b9c12d4e87",
+      "client_id": 215800193,
+      "generation_sha256": "51b0353bb1dddb9ea0b615e06ff9cc10741f65c3de24095b889691a2f025232b",
+      "nodes": 475,
+      "edges": 873,
+      "mounted_nodes": 475,
+      "mounted_edges": 873,
+      "all_nodes_measured": true,
+      "all_handles_measured": true,
+      "all_subtitles_fresh": true,
+      "wiki_roots": 475,
+      "modal": false,
+      "auto_layout_started": null,
+      "persistence": "accepted",
+      "accepted_sequence": 52,
+      "applied_sequence": 52,
+      "ready": true
+    }
+  },
+  "culled_pan": {
+    "readiness": {
+      "slug": "demand-research",
+      "team_id": "",
+      "room": "kb-demand-research",
+      "authenticated": true,
+      "synced": true,
+      "startup": "ready",
+      "document_guid": "500da689-81c5-44ce-bc72-02b9c12d4e87",
+      "client_id": 215800193,
+      "generation_sha256": "51b0353bb1dddb9ea0b615e06ff9cc10741f65c3de24095b889691a2f025232b",
+      "nodes": 475,
+      "edges": 873,
+      "mounted_nodes": 40,
+      "mounted_edges": 85,
+      "all_nodes_measured": true,
+      "all_handles_measured": true,
+      "all_subtitles_fresh": true,
+      "wiki_roots": 475,
+      "modal": false,
+      "auto_layout_started": null,
+      "persistence": "accepted",
+      "accepted_sequence": 52,
+      "applied_sequence": 52,
+      "ready": false
+    },
+    "geometry": {
+      "checked_svg_edges": 85,
+      "missing_svg_edges": 788,
+      "max_endpoint_error_flow_px": 0.00007694151076392609,
+      "edge_label_mismatches": 0,
+      "edge_selection_mismatches": 0,
+      "failures": [],
+      "selected_nodes": [],
+      "selected_edges": [],
+      "exact_graph_bounds": {
+        "minX": -3645.622976544225,
+        "minY": -2257.165820034709,
+        "maxX": 3645.622976544225,
+        "maxY": 2257.165820034709
+      },
+      "translate_extent": [
+        [
+          -4835.622976544225,
+          -2907.165820034709
+        ],
+        [
+          4835.622976544225,
+          2907.165820034709
+        ]
+      ],
+      "min_zoom": 0.11849826566802675,
+      "transform": [
+        1291.1068382333788,
+        -829.0959973381123,
+        1
+      ],
+      "offscreen_nodes": 435
+    },
+    "timeline": [
+      {
+        "at": 439.09999999403954,
+        "mounted": 0,
+        "total": 0,
+        "measured": 0,
+        "handles": 0
+      },
+      {
+        "at": 1490.5999999940395,
+        "mounted": 475,
+        "total": 475,
+        "measured": 0,
+        "handles": 0
+      },
+      {
+        "at": 13439,
+        "mounted": 40,
+        "total": 475,
+        "measured": 475,
+        "handles": 475
+      }
+    ]
+  },
+  "offscreen_subtitle": {
+    "node_id": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+    "before": {
+      "mounted": false,
+      "measured": {
+        "width": 140,
+        "height": 90
+      },
+      "request": "[\"[[\\\"musician\\\",[]],[\\\"band\\\",[]],[\\\"song\\\",[\\\"release_year\\\",\\\"album\\\"]],[\\\"genre\\\",[]],[\\\"instrument\\\",[]],[\\\"unidentified_flying_concept\\\",[]]]\",\"[[\\\"release_year\\\",2018],[\\\"album\\\",\\\"Neon Nights\\\"]]\"]",
+      "completed": "[[\"release_year\",2018],[\"album\",\"Neon Nights\"]]",
+      "schema": "[[\"musician\",[]],[\"band\",[]],[\"song\",[\"release_year\",\"album\"]],[\"genre\",[]],[\"instrument\",[]],[\"unidentified_flying_concept\",[]]]",
+      "handles": {
+        "source": [
+          {
+            "id": "top",
+            "type": "source",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "top",
+            "x": 64.99991866373894,
+            "y": -4.999974240136772,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "right",
+            "type": "source",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "right",
+            "x": 134.99993833859511,
+            "y": 40.06241878543908,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "bottom",
+            "type": "source",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "bottom",
+            "x": 64.99991866373894,
+            "y": 85.1249385819954,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "left",
+            "type": "source",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "left",
+            "x": -5.000101011117227,
+            "y": 40.06241878543908,
+            "width": 10,
+            "height": 10
+          }
+        ],
+        "target": [
+          {
+            "id": "target-top",
+            "type": "target",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "top",
+            "x": 64.99991866373894,
+            "y": -4.999974240136772,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "target-right",
+            "type": "target",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "right",
+            "x": 134.99993833859511,
+            "y": 40.06241878543908,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "target-bottom",
+            "type": "target",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "bottom",
+            "x": 64.99991866373894,
+            "y": 85.1249385819954,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "target-left",
+            "type": "target",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "left",
+            "x": -5.000101011117227,
+            "y": 40.06241878543908,
+            "width": 10,
+            "height": 10
+          }
+        ]
+      }
+    },
+    "after": {
+      "mounted": false,
+      "measured": {
+        "width": 140,
+        "height": 90
+      },
+      "request": "[\"[[\\\"musician\\\",[]],[\\\"band\\\",[]],[\\\"song\\\",[\\\"release_year\\\",\\\"album\\\"]],[\\\"genre\\\",[]],[\\\"instrument\\\",[]],[\\\"unidentified_flying_concept\\\",[]]]\",\"[[\\\"release_year\\\",2018],[\\\"album\\\",\\\"An intentionally lengthy remote subtitle album value that creates several wrapped lines while this song remains outside the visible viewport\\\"]]\"]",
+      "completed": "[[\"release_year\",2018],[\"album\",\"Neon Nights\"]]",
+      "schema": "[[\"musician\",[]],[\"band\",[]],[\"song\",[\"release_year\",\"album\"]],[\"genre\",[]],[\"instrument\",[]],[\"unidentified_flying_concept\",[]]]",
+      "handles": {
+        "source": [
+          {
+            "id": "top",
+            "type": "source",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "top",
+            "x": 64.99991866373894,
+            "y": -4.999974240136772,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "right",
+            "type": "source",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "right",
+            "x": 134.99993833859511,
+            "y": 40.06241878543908,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "bottom",
+            "type": "source",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "bottom",
+            "x": 64.99991866373894,
+            "y": 85.1249385819954,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "left",
+            "type": "source",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "left",
+            "x": -5.000101011117227,
+            "y": 40.06241878543908,
+            "width": 10,
+            "height": 10
+          }
+        ],
+        "target": [
+          {
+            "id": "target-top",
+            "type": "target",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "top",
+            "x": 64.99991866373894,
+            "y": -4.999974240136772,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "target-right",
+            "type": "target",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "right",
+            "x": 134.99993833859511,
+            "y": 40.06241878543908,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "target-bottom",
+            "type": "target",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "bottom",
+            "x": 64.99991866373894,
+            "y": 85.1249385819954,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "target-left",
+            "type": "target",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "left",
+            "x": -5.000101011117227,
+            "y": 40.06241878543908,
+            "width": 10,
+            "height": 10
+          }
+        ]
+      },
+      "all_subtitles_fresh": false
+    },
+    "remounted": {
+      "mounted": true,
+      "measured": {
+        "width": 220,
+        "height": 136
+      },
+      "request": "[\"[[\\\"musician\\\",[]],[\\\"band\\\",[]],[\\\"song\\\",[\\\"release_year\\\",\\\"album\\\"]],[\\\"genre\\\",[]],[\\\"instrument\\\",[]],[\\\"unidentified_flying_concept\\\",[]]]\",\"[[\\\"release_year\\\",2018],[\\\"album\\\",\\\"An intentionally lengthy remote subtitle album value that creates several wrapped lines while this song remains outside the visible viewport\\\"]]\"]",
+      "completed": "[[\"release_year\",2018],[\"album\",\"An intentionally lengthy remote subtitle album value that creates several wrapped lines while this song remains outside the visible viewport\"]]",
+      "schema": "[[\"musician\",[]],[\"band\",[]],[\"song\",[\"release_year\",\"album\"]],[\"genre\",[]],[\"instrument\",[]],[\"unidentified_flying_concept\",[]]]",
+      "handles": {
+        "source": [
+          {
+            "id": "top",
+            "type": "source",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "top",
+            "x": 105,
+            "y": -5,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "right",
+            "type": "source",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "right",
+            "x": 215,
+            "y": 62.75,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "bottom",
+            "type": "source",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "bottom",
+            "x": 105,
+            "y": 130.5,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "left",
+            "type": "source",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "left",
+            "x": -5,
+            "y": 62.75,
+            "width": 10,
+            "height": 10
+          }
+        ],
+        "target": [
+          {
+            "id": "target-top",
+            "type": "target",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "top",
+            "x": 105,
+            "y": -5,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "target-right",
+            "type": "target",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "right",
+            "x": 215,
+            "y": 62.75,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "target-bottom",
+            "type": "target",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "bottom",
+            "x": 105,
+            "y": 130.5,
+            "width": 10,
+            "height": 10
+          },
+          {
+            "id": "target-left",
+            "type": "target",
+            "nodeId": "91c274f2-9a0d-5ce6-ac3d-7529f452df21",
+            "position": "left",
+            "x": -5,
+            "y": 62.75,
+            "width": 10,
+            "height": 10
+          }
+        ]
+      },
+      "geometry": {
+        "checked_svg_edges": 21,
+        "missing_svg_edges": 32,
+        "max_endpoint_error_flow_px": 0.000026062203033942725,
+        "edge_label_mismatches": 0,
+        "edge_selection_mismatches": 0,
+        "failures": [],
+        "selected_nodes": [],
+        "selected_edges": [],
+        "exact_graph_bounds": {
+          "minX": -1360.4450730765975,
+          "minY": -793.0870028618872,
+          "maxX": 1360.4450730765975,
+          "maxY": 793.0870028618872
+        },
+        "translate_extent": [
+          [
+            -2153.778406409931,
+            -1226.4203361952204
+          ],
+          [
+            2153.778406409931,
+            1226.4203361952204
+          ]
+        ],
+        "min_zoom": 0.31754313977781373,
+        "transform": [
+          322.3976377737774,
+          55.667362554112515,
+          1.5
+        ],
+        "offscreen_nodes": 26
+      },
+      "timeline": [
+        {
+          "at": 439.09999999403954,
+          "mounted": 0,
+          "total": 0,
+          "measured": 0,
+          "handles": 0
+        },
+        {
+          "at": 1490.5999999940395,
+          "mounted": 475,
+          "total": 475,
+          "measured": 0,
+          "handles": 0
+        },
+        {
+          "at": 13439,
+          "mounted": 40,
+          "total": 475,
+          "measured": 475,
+          "handles": 475
+        },
+        {
+          "at": 31687.29999999702,
+          "mounted": 0,
+          "total": 0,
+          "measured": 0,
+          "handles": 0
+        },
+        {
+          "at": 32717.09999999404,
+          "mounted": 34,
+          "total": 34,
+          "measured": 0,
+          "handles": 0
+        },
+        {
+          "at": 35001.20000000298,
+          "mounted": 5,
+          "total": 34,
+          "measured": 34,
+          "handles": 34
+        },
+        {
+          "at": 55504.20000000298,
+          "mounted": 8,
+          "total": 34,
+          "measured": 34,
+          "handles": 34
+        }
+      ]
+    },
+    "restoration": {
+      "exact_album_restored": true,
+      "exact_other_semantic_fields": true,
+      "accepted": 4,
+      "applied": 4
+    }
+  },
+  "recommendation": "Reject live cutover: initial all475 measurement succeeds due forceInitialRender, but offscreen remote subtitle stays stale with old90px dimensions/8old handle bounds until remount grows to actual content. Layout freshness/edge routing contract must include offscreen measurement before adopting culling.",
+  "library": {
+    "react": "12.8.5",
+    "system": "0.0.69"
+  },
+  "shipping_uncull_comparison": {
+    "before": {
+      "mounted": true,
+      "offscreen": true,
+      "measured": {
+        "width": 140,
+        "height": 90
+      }
+    },
+    "after": {
+      "mounted": true,
+      "offscreen": true,
+      "measured": {
+        "width": 220,
+        "height": 136
+      },
+      "all_subtitles_fresh": true,
+      "geometry": {
+        "checked_svg_edges": 53,
+        "missing_svg_edges": 0,
+        "max_endpoint_error_flow_px": 0.00006057791322881997,
+        "physical_handles_checked": 272,
+        "max_physical_handle_error_flow_px": 0.00027326076437361735,
+        "edge_label_mismatches": 0,
+        "edge_selection_mismatches": 0,
+        "failures": [],
+        "selected_nodes": [],
+        "selected_edges": [],
+        "exact_graph_bounds": {
+          "minX": -1360.4450730765975,
+          "minY": -793.0870028618872,
+          "maxX": 1360.4450730765975,
+          "maxY": 793.0870028618872
+        },
+        "translate_extent": [
+          [
+            -2153.778406409931,
+            -1226.4203361952204
+          ],
+          [
+            2153.778406409931,
+            1226.4203361952204
+          ]
+        ],
+        "min_zoom": 0.31754313977781373,
+        "transform": [
+          67.90891947651676,
+          1418.5477265633272,
+          1.5
+        ],
+        "offscreen_nodes": 29
+      }
+    },
+    "restoration": true
+  }
+}

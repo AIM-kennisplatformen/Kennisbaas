@@ -1,0 +1,165 @@
+{
+  "date": "2026-10-11",
+  "hash_algorithm": "SHA256",
+  "paths_relative_to": "plans/evidence/demand-performance-phase4",
+  "self_excluded": true,
+  "files": [
+    {
+      "path": "cancellation-smoke.json",
+      "bytes": 8117,
+      "sha256": "2db571b654d7be3c2ec5b5a2d452aedd272dc19de5076279307e94d1592a8268"
+    },
+    {
+      "path": "collaborative-layout-smoke.json",
+      "bytes": 4085,
+      "sha256": "896951f565df28a5db9c49754e5255b46a838602479279ea09c55657d806738a"
+    },
+    {
+      "path": "demand-enriched-overlap-detail.webp",
+      "bytes": 270408,
+      "sha256": "a62285314f794bd87a387412367d69c0a4425cbda107f8d4d8ade7cc3cd9a0cc"
+    },
+    {
+      "path": "demand-enriched-seed-before.png",
+      "bytes": 246460,
+      "sha256": "8dea2908246f4b1d2329edb14ea6bc0c0ded798e96d270438e68c557f0dd8599"
+    },
+    {
+      "path": "demand-retained-cleanup-overlaps.webp",
+      "bytes": 17588,
+      "sha256": "a66d5d4140ee58035e6ff04a6ceccef72db7e3ea28b10226f77318cdf6ae944e"
+    },
+    {
+      "path": "fixed-seed-smoke.json",
+      "bytes": 46331,
+      "sha256": "8fc2e285cda408a19172b3db5da154f25ccd1fb9ce9f7ca08378558ede12b890"
+    },
+    {
+      "path": "measured-demand.json",
+      "bytes": 1243587,
+      "sha256": "5c46a3c4033192eeec59b3625f4411b947f5daadf12042a2b2005940b9543133"
+    },
+    {
+      "path": "music-enriched-seed.webp",
+      "bytes": 12328,
+      "sha256": "2f32bb1b8845cd7ab35f24a7795fc09853dd97bba196ad34305911d64faea9a3"
+    },
+    {
+      "path": "ownership-reduced-motion-smoke.json",
+      "bytes": 60889,
+      "sha256": "12a01945a244b5daaefb5c9614520fec604ad18c5690edee79fa1721865fc6cd"
+    },
+    {
+      "path": "seed-geometry.json",
+      "bytes": 1791866,
+      "sha256": "782d30933e036d13497c6bdc3c97aba5836b5534373766bed70f213cf13c863c"
+    },
+    {
+      "path": "shipping-demand-layout.webp",
+      "bytes": 114262,
+      "sha256": "c21312d64b11f43a67bd68986c0243c2d62b74a166c6e0bcc11d662add9bc8b2"
+    },
+    {
+      "path": "shipping-fixed-demand-seed.webp",
+      "bytes": 121152,
+      "sha256": "af1a7bf8eec4a59e85352857e323d51d62790c115012004bd78e59685a817ec8"
+    },
+    {
+      "path": "solver-phases-600-1500.json",
+      "bytes": 2828,
+      "sha256": "7c13313617aff428f827620254c1a7e71d7fddf8d651939cb7c42ea51b96f2bf"
+    },
+    {
+      "path": "solver-phases-600-900.json",
+      "bytes": 2798,
+      "sha256": "d4049b5e8300e542c5c39b44d30e6f4e9db03abdab6d324294bba2988f5bdb6c"
+    },
+    {
+      "path": "verification.json",
+      "bytes": 4930,
+      "sha256": "74308e2e807a132cac8b39d6b427bcd3b21bebffe41cb3e971f3e2cb02d17a8d"
+    }
+  ],
+  "sources": {
+    "paths_relative_to": "repository root",
+    "files": [
+      {
+        "path": "my-react-flow-app/src/App.jsx",
+        "bytes": 134255,
+        "sha256": "531be0e086f431803e596128c613f96563d03a29e36f2a211c1074cdf097a4db"
+      },
+      {
+        "path": "my-react-flow-app/src/hooks/useFlowAnimation.js",
+        "bytes": 19083,
+        "sha256": "e788d81b499699897fe8bc09da5f1ef41eeb6c27b98c72f152ac5d88c8ce0067"
+      },
+      {
+        "path": "my-react-flow-app/src/utils/fcoseAnimation.js",
+        "bytes": 10052,
+        "sha256": "beb72bc40717fe2fa643204c31b3cc034541cea60811cb226bd30624cee3a00b"
+      },
+      {
+        "path": "my-react-flow-app/src/utils/layoutClaim.js",
+        "bytes": 1363,
+        "sha256": "5d4c2d2c9d04ac3903c1055cf49ad8853c4f280dbd4abe2d788805ee0727413a"
+      },
+      {
+        "path": "my-react-flow-app/src/utils/cytoscapeLayout.js",
+        "bytes": 8163,
+        "sha256": "da8ee074ceaaaff228e7c5d6e70a7fa7283d779e742347adefe0fc57b5be17da"
+      },
+      {
+        "path": "my-react-flow-app/src/utils/graphProjection.js",
+        "bytes": 17753,
+        "sha256": "9d1522a3741221a0b72f63f85e10b1ba3b5fc0745581c5cf94c7a41bd426bdbe"
+      },
+      {
+        "path": "knowledge-graph/demand-seed-data.json",
+        "bytes": 539867,
+        "sha256": "6e1d4dfb444f09fa5c562dccd4ddfc6c54189cd45c8f59da7003068dfbbd634b"
+      },
+      {
+        "path": "hocuspocus-server/test/seed-geometry.test.js",
+        "bytes": 1790,
+        "sha256": "2da085d61d189d6b75e51b92168e13ff61db31205f190f52790ffaa2b6b4b53a"
+      },
+      {
+        "path": "hocuspocus-server/test/fixtures/seed-card-footprints.json",
+        "bytes": 55529,
+        "sha256": "896f972d814ce79d5429ada6710e20fccca629831ecdb1dd64fd354c8fb72541"
+      },
+      {
+        "path": "my-react-flow-app/tests/component/flow-animation.browser.test.jsx",
+        "bytes": 16934,
+        "sha256": "594065bb614cc1feb4d4e30a7367f689541485f72ae190d315ea5dd08748eb77"
+      },
+      {
+        "path": "my-react-flow-app/tests/unit/layoutClaim.test.js",
+        "bytes": 2661,
+        "sha256": "de21e87cf8dbdc774d75a21fa55925e6b1577e4e44dd244efaf1dd53ff680602"
+      }
+    ]
+  },
+  "builds": {
+    "built_not_browser_served": [
+      {
+        "path": "my-react-flow-app/dist/assets/index-CH5WXUjF.js",
+        "bytes": 2203568,
+        "sha256": "7f30470182c49684dcf87dee6a63ba6abb475c484cc7171ba9bf23cd6f9ac2cf"
+      },
+      {
+        "path": "my-react-flow-app/dist/assets/index-CCuSoSXf.css",
+        "bytes": 117751,
+        "sha256": "7e8bb032c7afbfb28b7be30140f53fe272f82f791ddc8c07c441c7ca49c58f70"
+      }
+    ],
+    "browser_exercised": "Vite development source with the source hashes above"
+  },
+  "fixture_integrity": {
+    "demand_non_position_payload_sha256": "581c59f023d599e8545a47a7d7aee7ff864d4c0cda27cabb8e3c45bc82d0f6f1",
+    "music_seed_unchanged": true,
+    "existing_user_or_production_graphs_repositioned": false
+  },
+  "privacy": "Disposable local fixtures only; no bearer JWTs, passwords or production user data in evidence. Token-pattern scan of JSON records returned no matches.",
+  "cleanup": "Browser probes released their tabs. Stack owner stopped isolated demand-phase4 services, preserving its disposable volumes. Throwaway profiler removed."
+}

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
+import { createEdgeRecordIndex } from '../../src/utils/edgeRecordIndex';
 
 import { normalizeEdgeRecord, normalizeEntityRecord } from '../../src/utils/graphRecordNormalizers';
 
@@ -19,5 +21,45 @@ describe('legacy graph record defaults', () => {
       target_concept_uuid: 'entity-b',
       flipped_direction: false,
     }));
+  });
+});
+
+describe('incremental relationship records', () => {
+  it('applies a remote label and endpoint change without replacing unrelated records', () => {
+    const doc = new Y.Doc();
+    const edges = doc.getMap('edges');
+    edges.set('a', { source_concept_uuid: 'one', target_concept_uuid: 'two', label_forward: 'before' });
+    edges.set('b', { source_concept_uuid: 'two', target_concept_uuid: 'three', label_forward: 'stable' });
+    const index = createEdgeRecordIndex(edges);
+    const original = index.update();
+    let latest = original;
+    edges.observe((event) => { latest = index.update(event); });
+
+    edges.set('a', { ...edges.get('a'), target_concept_uuid: 'four', label_forward: 'after', flipped_direction: true });
+
+    expect(latest[0]).toMatchObject({ arrow_uuid: 'a', target_concept_uuid: 'four', label_forward: 'after', flipped_direction: true });
+    expect(latest[1]).toBe(original[1]);
+    doc.destroy();
+  });
+
+  it('removes deleted records and normalizes new records in a mixed transaction', () => {
+    const doc = new Y.Doc();
+    const edges = doc.getMap('edges');
+    edges.set('a', { source_concept_uuid: 'one', target_concept_uuid: 'two' });
+    edges.set('b', { source_concept_uuid: 'two', target_concept_uuid: 'three' });
+    const index = createEdgeRecordIndex(edges);
+    const original = index.update();
+    let latest = original;
+    edges.observe((event) => { latest = index.update(event); });
+
+    doc.transact(() => {
+      edges.delete('a');
+      edges.set('c', { source_concept_uuid: 'three', target_concept_uuid: 'four', label_backward: 'reverse' });
+    });
+
+    expect(latest.map((edge) => edge.arrow_uuid)).toEqual(['b', 'c']);
+    expect(latest[0]).toBe(original[1]);
+    expect(latest[1]).toMatchObject({ source_concept_uuid: 'three', target_concept_uuid: 'four', label_backward: 'reverse' });
+    doc.destroy();
   });
 });

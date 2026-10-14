@@ -182,8 +182,6 @@ __pycache__/
 .direnv/
 .envrc
 
-# graft's local graph cache — regenerable, not committed (run `graft build`).
-/graft/
 # Personal reference material, never committed (large PDFs and zips)
 docs/Second Brain/
 

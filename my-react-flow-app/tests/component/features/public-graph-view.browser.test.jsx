@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { render } from 'vitest-browser-react';
 import { http, HttpResponse } from 'msw';
 
-import { mswWorker } from '../setup';
+import { mswWorker } from '../msw-worker';
 
 import { PublicGraphView } from '@/public/PublicGraphView';
 
@@ -96,7 +96,13 @@ describeFeature(feature, ({ Scenario }) => {
       await screen.getByTestId('public-domain-confirm').click();
 
       await expect.element(screen.getByTestId('public-concept-c-jazz')).toBeVisible();
+      await expect.element(screen.getByTestId('public-concept-c-bebop')).toBeVisible();
+      expect(Array.from(document.querySelectorAll('[data-testid^="public-concept-"]'), (node) => node.dataset.testid).sort())
+        .toEqual(['public-concept-c-bebop', 'public-concept-c-jazz']);
       await expect.element(screen.getByTestId('public-concept-c-rock')).not.toBeInTheDocument();
+      await expect.element(screen.getByTestId('rf__edge-a-1')).toBeInTheDocument();
+      expect(Array.from(document.querySelectorAll('.react-flow__edge'), (edge) => edge.dataset.id))
+        .toEqual(['a-1']);
     });
   });
 
@@ -106,6 +112,8 @@ describeFeature(feature, ({ Scenario }) => {
 
       await screen.getByTestId('public-concept-c-jazz').click();
 
+      await expect.element(screen.getByTestId('public-wiki-panel')).toHaveAttribute('data-concept-uuid', 'c-jazz');
+      await expect.element(screen.getByTestId('public-wiki-content')).toHaveTextContent('Bebop');
       await expect.element(screen.getByTestId('public-wiki-content')).toHaveTextContent('An article.');
       // Read-only means there is nothing to type into and nothing to press.
       expect(document.querySelector('[contenteditable="true"]')).toBeNull();

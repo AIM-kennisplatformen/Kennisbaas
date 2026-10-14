@@ -1,0 +1,26 @@
+{
+  "denied": {
+    "path": "/",
+    "script": "http://localhost:5173/assets/index-oZsj2-8z.js",
+    "renderedNodes": 0,
+    "editableElements": 0,
+    "waitModal": false,
+    "musicChoiceAvailable": true
+  },
+  "restored": {
+    "path": "/kb/music",
+    "authenticated": true,
+    "synced": true,
+    "nodes": 34,
+    "edges": 53,
+    "state": {
+      "startupState": "ready",
+      "loadState": "loaded",
+      "errorKind": null,
+      "roomGeneration": "wuUhJ487I1mIdcgj3d3ltnE97b0dG0bv",
+      "acceptedSequence": 2,
+      "appliedSequence": 2,
+      "persistence": "accepted"
+    }
+  }
+}

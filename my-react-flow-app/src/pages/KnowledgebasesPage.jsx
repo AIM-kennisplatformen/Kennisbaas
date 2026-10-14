@@ -7,6 +7,7 @@ import { Input } from '../components/ui/input';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -436,7 +437,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
 
       {/* Create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="kb-paper" data-testid="kb-create-dialog">
+        <DialogContent className="kb-paper" data-testid="kb-create-dialog" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>New knowledgebase</DialogTitle>
           </DialogHeader>
@@ -513,10 +514,10 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
           <DialogHeader>
             <DialogTitle>Delete knowledgebase</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-stone-600">
+          <DialogDescription className="text-sm text-stone-600">
             Delete <span className="font-medium text-stone-800">{deleteTarget?.name}</span>? This drops
             its backing graph database and cannot be undone.
-          </p>
+          </DialogDescription>
           <DialogFooter>
             <Button
               variant="outline"
@@ -545,6 +546,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
         <DialogContent data-testid="kb-teams-dialog" className="kb-paper max-w-2xl">
           <DialogHeader>
             <DialogTitle>Teams for {manageTeamsFor?.name}</DialogTitle>
+            <DialogDescription>Choose which teams can access this knowledgebase.</DialogDescription>
           </DialogHeader>
           {subsetFieldName && (
             <section data-testid="kb-subset-manager" className="space-y-3 border-y border-[#e6dfd3] py-4">
