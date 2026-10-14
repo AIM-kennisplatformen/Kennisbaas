@@ -47,6 +47,11 @@ my-react-flow-app/
 └── CODEBASE_ANALYSIS.md           # Detailed technical documentation
 ```
 
+`main.jsx` creates the application root and its private Jotai store. Graph
+bindings use the mounted Provider for both entity IDs and entity records; they
+must not import the bootstrap module. Importing it can mount a second root under
+Vite's timestamped module URLs and leave document data outside the rendered store.
+
 ## 🚀 Getting Started
 
 ### Prerequisites
@@ -77,6 +82,12 @@ The app runs on `http://localhost:5173` by default.
 # Lint code
 npm run lint
 ```
+
+### Tests
+
+Chooser scenarios must provision every intended knowledgebase option before
+signing in. A single accessible option auto-enters and saves the knowledgebase
+session; opening `/` afterward restores that workspace instead of the chooser.
 
 ### Collaboration dependency patch
 

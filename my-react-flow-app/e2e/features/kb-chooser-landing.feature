@@ -19,9 +19,9 @@ Feature: Team-grouped knowledgebase chooser landing screen
   @smoke
   Scenario: The landing screen shows the knowledgebase chooser, not the old form
     Given a knowledgebase named "Music" with schema "music" exists
+    And a knowledgebase named "Cuisine" with schema "culinary" exists
     And auth storage is cleared for the test browser
     And the account is signed in as the bootstrap admin
-    And a knowledgebase named "Cuisine" with schema "culinary" exists
     When the user opens the root screen
     Then the combined team and knowledgebase chooser should be visible
     And the old team-entry form should not be visible

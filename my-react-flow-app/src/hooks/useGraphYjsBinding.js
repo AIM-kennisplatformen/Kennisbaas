@@ -1,6 +1,5 @@
 import { useEffect, useCallback, useRef, useMemo } from 'react';
 import { useSetAtom } from 'jotai';
-import { jotaiStore } from '../main';
 import {
   entityIdsAtom,
   applyEntityChangesAtom,
@@ -29,6 +28,7 @@ const DEBUG_GRAPH_BINDING = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GR
  */
 export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
   const setEntityIds = useSetAtom(entityIdsAtom);
+  const applyEntityChanges = useSetAtom(applyEntityChangesAtom);
   const setEdgesData = useSetAtom(edgesDataAtom);
   const setRelationships = useSetAtom(relationshipsAtom);
 
@@ -95,7 +95,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
             changes.push({ id: key, entity: null });
           }
         });
-        jotaiStore.set(applyEntityChangesAtom, changes);
+        applyEntityChanges(changes);
       } finally {
         isSyncingFromYjs.current = false;
       }
@@ -133,7 +133,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
         initialChanges.push({ id: normalizedId, entity });
       }
     });
-    jotaiStore.set(applyEntityChangesAtom, initialChanges);
+    applyEntityChanges(initialChanges);
     observeEdges();
 
 
@@ -142,7 +142,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
       entitiesMap.unobserve(observeEntities);
       edgesMap.unobserve(observeEdges);
     };
-  }, [ydoc, entitiesMap, entityIdsArray, edgesMap, setEntityIds, setEdgesData, setRelationships]);
+  }, [ydoc, entitiesMap, entityIdsArray, edgesMap, setEntityIds, applyEntityChanges, setEdgesData, setRelationships]);
 
   // ========================================
   // Jotai → Y.js sync (local changes)
