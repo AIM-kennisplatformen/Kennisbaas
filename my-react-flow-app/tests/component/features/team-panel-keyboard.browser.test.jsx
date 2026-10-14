@@ -5,7 +5,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 
 import { installComponentSession, ManagementShell } from '../renderers/render-management-shell';
-import { mswWorker } from '../setup';
+import { mswWorker } from '../msw-worker';
 
 const feature = await loadFeature('./team-panel-keyboard.feature');
 
@@ -55,7 +55,18 @@ async function renderTeams({ initialTeamId, spies = {}, slowMembers } = {}) {
   );
   const screen = await render(<ManagementShell initialPanel="teams" initialTeamId={initialTeamId} />);
   await expect.element(screen.getByTestId('team-detail-name')).toBeVisible();
+  // A slow team must still be loading when the test moves on, so do not wait.
+  if (!slowMembers) await expectDetailLoaded(screen);
   return screen;
+}
+
+// Every team lists the admin as a member, so the admin row appears once the
+// open team's members and invitations have arrived. Waiting for it keeps those
+// requests inside the test that started them; a request still in flight when
+// the test ends is reported as unexpected by the next one.
+async function expectDetailLoaded(screen) {
+  await expect.element(screen.getByTestId('team-member-user-admin')).toBeVisible();
+  await expect.element(screen.getByTestId('team-invitations-empty')).toBeVisible();
 }
 
 const teamRow = (screen, team) => screen.getByTestId(`teams-select-${team.name}`);
@@ -64,6 +75,7 @@ async function expectOpenTeam(screen, team) {
   await expect.element(teamRow(screen, team)).toHaveAttribute('aria-current', 'true');
   await expect.element(screen.getByTestId('team-detail-name')).toHaveTextContent(team.name);
   expect(document.activeElement).toBe(teamRow(screen, team).element());
+  await expectDetailLoaded(screen);
 }
 
 describeFeature(feature, ({ Scenario }) => {
@@ -124,6 +136,8 @@ describeFeature(feature, ({ Scenario }) => {
       await expect.poll(() => calls).toHaveLength(1);
       expect(calls[0]).toEqual({ teamId: TEAM_A.team_id, body: { email: 'eve@example.com' } });
       await expect.element(screen.getByTestId('team-invite-email-input')).toHaveValue('');
+      // Inviting reloads the team's details; the button stays busy until then.
+      await expect.element(screen.getByTestId('team-invite-submit')).not.toHaveAttribute('aria-disabled');
     });
   });
 
@@ -153,6 +167,8 @@ describeFeature(feature, ({ Scenario }) => {
 
       await expect.poll(() => calls).toHaveLength(1);
       expect(calls[0]).toEqual({ teamId: TEAM_C.team_id, body: { name: 'Quality Council' } });
+      // Renaming reloads the team list; the button stays busy until then.
+      await expect.element(screen.getByTestId('team-rename-submit')).not.toHaveAttribute('aria-disabled');
     });
   });
 

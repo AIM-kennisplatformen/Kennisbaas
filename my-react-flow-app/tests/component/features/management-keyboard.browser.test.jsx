@@ -5,7 +5,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 
 import { installComponentSession, ManagementShell } from '../renderers/render-management-shell';
-import { mswWorker } from '../setup';
+import { mswWorker } from '../msw-worker';
 
 const feature = await loadFeature('./management-keyboard.feature');
 
@@ -130,6 +130,9 @@ describeFeature(feature, ({ Scenario }) => {
 
       await expect.poll(() => calls).toHaveLength(1);
       expect(calls[0]).toEqual({ kbId: MUSIC.kb_id, body: { name: 'Jazz Library' } });
+      // Renaming reloads the knowledgebase list; let that finish inside this test.
+      await expect.element(screen.getByTestId('kb-rename-input')).not.toBeInTheDocument();
+      await expect.element(screen.getByTestId(`kb-row-${MUSIC.slug}`)).toBeVisible();
     });
   });
 

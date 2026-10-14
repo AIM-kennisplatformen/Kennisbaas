@@ -7,7 +7,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 
 import { installComponentSession, ManagementShell } from '../renderers/render-management-shell';
-import { mswWorker } from '../setup';
+import { mswWorker } from '../msw-worker';
 
 const feature = await loadFeature('./team-panel-accessibility.feature');
 
@@ -42,6 +42,9 @@ async function renderTeams() {
   );
   const screen = await render(<ManagementShell initialPanel="teams" />);
   await expect.element(screen.getByTestId('team-detail-name')).toHaveTextContent(TEAM_A.name);
+  // Members and invitations load after the team list. Waiting for them keeps
+  // those requests inside the test that started them.
+  await expect.element(screen.getByTestId('team-revoke-invitation-dana@example.com')).toBeVisible();
   return screen;
 }
 
@@ -143,6 +146,9 @@ describeFeature(feature, ({ Scenario }) => {
       await userEvent.keyboard('{ArrowDown}');
       await expect.element(row).toHaveAttribute('aria-current', 'true');
       expect(document.activeElement).toBe(row);
+      // Selecting Team B loads its members and invitations; the invitation row
+      // disappears until they arrive. Let that finish inside this test.
+      await expect.element(screen.getByTestId('team-revoke-invitation-dana@example.com')).toBeVisible();
 
       const background = paintedBackground(row);
       const ring = composite(focusIndicatorColour(row), background);
