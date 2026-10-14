@@ -93,11 +93,15 @@ export function trackDocumentChanges(document) {
       const rootName = `${WIKI_ROOT_PREFIX}${id}`;
       const root = document.share.get(rootName);
       if (root) document.__sharedTypeNames.set(root, rootName);
-      if (change.action !== 'delete' || !document.share.has(`${WIKI_ROOT_PREFIX}${id}`)) continue;
+      if (!root) continue;
       const version = document.__contentRevision + 1;
       document.__dirtyWikiRootVersions.set(String(id), version);
-      document.__wikiRegistryClears.set(String(id), version);
-      deleted.add(String(id));
+      if (change.action === 'delete') {
+        document.__wikiRegistryClears.set(String(id), version);
+        deleted.add(String(id));
+      } else {
+        document.__wikiRegistryClears.delete(String(id));
+      }
       changedTransactions.add(transaction);
     }
     deletedWikiTransactions.set(transaction, deleted);

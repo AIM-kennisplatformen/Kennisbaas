@@ -223,9 +223,8 @@ export function useYjsProvider({
     };
     const observeWikiRegistry = (event) => {
       if (!isContentTransaction(event.transaction)) return;
-      for (const [key, change] of event.changes.keys) {
-        if (change.action === 'delete' && entities.has(key)
-          && nextDocument.share.has(`wiki-root-${key}`)) {
+      for (const key of event.changes.keys.keys()) {
+        if (entities.has(key) && nextDocument.share.has(`wiki-root-${key}`)) {
           dirtyTransactions.add(event.transaction);
           break;
         }

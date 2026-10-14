@@ -587,3 +587,32 @@ test('registry bookkeeping without an existing wiki content root preserves accep
   expect(await captures.at(-1).confirmPendingChanges()).toBe(true);
   expect(first.requests.length).toBe(before);
 });
+
+test('restoring a wiki registry entry during acceptance cannot confirm only the deletion', async () => {
+  const { captures, first } = await readyProbe();
+  const document = captures.at(-1).ydoc;
+  await act(async () => {
+    document.getMap('entities').set('concept', { concept_uuid: 'concept', label: 'Wiki owner' });
+    document.getMap('wikis').set('concept', 'wiki-root-concept');
+    writeWiki(document, 'Retained article');
+    await captures.at(-1).confirmPendingChanges();
+  });
+  first.autoAccept = false;
+  await act(async () => document.getMap('wikis').delete('concept'));
+  let deleting;
+  await act(async () => {
+    deleting = captures.at(-1).confirmPendingChanges();
+  });
+  await act(async () => document.getMap('wikis').set('concept', 'wiki-root-concept'));
+  await act(async () => {
+    first.reply();
+    await deleting;
+  });
+  expect(captures.at(-1).persistenceState).toBe('unconfirmed');
+  expect(readWiki(document)).toBe('Retained article');
+  first.autoAccept = true;
+  await act(async () => {
+    expect(await captures.at(-1).confirmPendingChanges()).toBe(true);
+  });
+  expect(captures.at(-1).persistenceState).toBe('accepted');
+});

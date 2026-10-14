@@ -193,3 +193,25 @@ test('wiki edits arriving during append stay unconfirmed until their own capture
   assert.deepEqual(journal.batches[1].wikis, [{ concept_uuid: 'one', wiki_content: '# Later' }]);
   document.destroy();
 });
+
+test('restoring a wiki registry entry during acceptance supersedes the captured clear', async () => {
+  const blocked = Promise.withResolvers();
+  const journal = createJournal({
+    graph: { concepts: [{ concept_uuid: 'one', label: 'One', wiki_content: '# Stored' }], arrows: [] },
+    accept: () => blocked.promise,
+  });
+  const extension = createExtension(journal);
+  const document = new Y.Doc();
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+  const registry = document.getMap('wikis');
+  const entry = registry.get('one');
+  registry.delete('one');
+  const clearing = extension.acceptDocumentChanges('kb-music', document);
+  registry.set('one', entry);
+  blocked.resolve();
+  await clearing;
+  await extension.acceptDocumentChanges('kb-music', document);
+  assert.deepEqual(journal.batches[0].wikis, [{ concept_uuid: 'one', wiki_content: '' }]);
+  assert.deepEqual(journal.batches[1].wikis, [{ concept_uuid: 'one', wiki_content: '# Stored' }]);
+  document.destroy();
+});

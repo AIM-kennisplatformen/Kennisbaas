@@ -97,7 +97,7 @@ maintenance require this shared service credential, not an account token.
 
 ## Persistence ownership
 
-`typedb-sync.js` captures touched concept/arrow map keys and changed wiki roots. It strips derived `has_wiki` metadata, retains explicit deletions and clears, and clears captured dirty versions only when they still match. Seeds and final layout positions use the same coordinator as ordinary edits.
+`typedb-sync.js` captures touched concept/arrow map keys and changed wiki roots. It strips derived `has_wiki` metadata, retains explicit deletions and clears, and clears captured dirty versions only when they still match. Restoring a wiki registration with a surviving content root creates a new dirty version, even while its deletion is being accepted. The frontend also invalidates its saved checkpoint for that restoration. Seeds and final layout positions use the same coordinator as ordinary edits.
 
 `journal-coordinator.js` sends immutable batches to a worker-thread SQLite connection using WAL and `synchronous=FULL`. SQLite allocates stream sequences in the append transaction. The default bounds are 64 MiB of pending payload and 32 in-flight appends. Capacity or journal failures never return a successful durable receipt.
 
