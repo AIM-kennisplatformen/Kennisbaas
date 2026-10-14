@@ -337,6 +337,16 @@ The API will be available at `http://localhost:8000`.
 - `uv run pytest` - Run non-integration tests (after `uv sync --dev`)
 - `uv lock` - Update the lock file after changing dependencies
 
+On Linux with a uv-managed Python, `uv run pytest` can fail while importing
+`conftest.py` with `ImportError: libpython3.13.so.1.0: cannot open shared
+object file`. The native extension in the Linux `typedb-driver` wheels links
+against `libpython3.13.so.1.0` but does not record where to find it, and uv's
+standalone interpreters do not put that library on the loader path. Run
+`node scripts/run-backend-pytest.mjs [pytest arguments]` from the repository
+root instead: it prepends the interpreter's `LIBDIR` to `LD_LIBRARY_PATH` and
+then runs `uv run pytest`. `npm run test:all` and the `api-integration` runner
+do this automatically.
+
 Run backend integration tests from the repository root with
 `node scripts/run-test-stack.mjs api-integration`. The runner provisions the
 required services and selects tests marked `integration`, including real credential

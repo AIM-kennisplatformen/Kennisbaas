@@ -11,6 +11,7 @@ import {
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { BACKEND_ROOT, backendPytestEnvironment } from './run-backend-pytest.mjs';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../', import.meta.url));
 const FRONTEND_ROOT = path.join(REPOSITORY_ROOT, 'my-react-flow-app');
@@ -342,9 +343,9 @@ async function runTests(mode, commandArguments, smoke) {
   }
   const pytestArguments = ['-m', 'integration', ...commandArguments];
   return await run('uv', ['run', 'pytest', ...pytestArguments], {
-    cwd: path.join(REPOSITORY_ROOT, 'backend'),
+    cwd: BACKEND_ROOT,
     env: {
-      ...process.env,
+      ...await backendPytestEnvironment(process.env),
       TYPEDB_HOST: '127.0.0.1',
       TYPEDB_PORT: '1729',
     },
