@@ -106,8 +106,6 @@ services:
       E2E_STACK_FINGERPRINT: ${E2E_STACK_FINGERPRINT:-development}
       E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}
       ROOM_IDLE_MAX_WARM_DOCUMENTS: ${ROOM_IDLE_MAX_WARM_DOCUMENTS:-8}
-      # Enables POST /test-reset/<room> for the E2E per-worker knowledgebases.
-      ALLOW_TEST_RESET: "true"
     restart: "no"
 
   frontend:

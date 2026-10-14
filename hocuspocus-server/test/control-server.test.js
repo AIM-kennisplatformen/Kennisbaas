@@ -396,62 +396,6 @@ test('unload of a room that stays busy answers 409 ROOM_ACTIVE, not a server err
   assert.equal(body.errorCode, 'ROOM_ACTIVE');
 });
 
-function mountTestReset({ allowTestReset = true } = {}) {
-  const documents = new Map([
-    ['kb-worker-0', { destroy() {} }],
-    ['kb-worker-1', { destroy() {} }],
-  ]);
-  const persisted = [];
-  const evicted = [];
-  const handler = createControlRequestHandler({
-    documents,
-    isReady: () => true,
-    serviceToken: 'service-token',
-    backendClient: {
-      async inspectStartup() {},
-      async persistGraph(kbSlug, graph) { persisted.push({ kbSlug, graph }); },
-    },
-    verifyToken: async () => ({}),
-    fetchTemplates: async () => new Map(),
-    evictRoom: async (documentName, options) => {
-      evicted.push({ documentName, persisted: !options.skipPersistence });
-      documents.delete(documentName);
-      return true;
-    },
-    roomRecords: new Map([['kb-worker-0', {}], ['kb-worker-1', {}]]),
-    allowTestReset,
-  });
-  const request = async (url) => {
-    let status;
-    await handler(
-      { url, method: 'POST', headers: { authorization: 'Bearer service-token' } },
-      { writeHead(nextStatus) { status = nextStatus; }, end() {} },
-    );
-    return status;
-  };
-  return { documents, persisted, evicted, request };
-}
-
-test('test-reset discards one room without saving it and empties only that knowledgebase', async () => {
-  const control = mountTestReset();
-
-  assert.equal(await control.request('/test-reset/kb-worker-0'), 200);
-
-  assert.deepEqual(control.evicted, [{ documentName: 'kb-worker-0', persisted: false }]);
-  assert.deepEqual(control.persisted, [
-    { kbSlug: 'worker-0', graph: { concepts: [], arrows: [] } },
-  ]);
-  assert.equal(control.documents.has('kb-worker-1'), true);
-});
-
-test('test-reset is not routable unless the test reset flag is enabled', async () => {
-  const control = mountTestReset({ allowTestReset: false });
-
-  assert.equal(await control.request('/test-reset/kb-worker-0'), 404);
-  assert.deepEqual(control.persisted, []);
-  assert.equal(control.documents.has('kb-worker-0'), true);
-});
-
 test('test-unload-all unloads every room and removed or unknown routes stay 404', async (t) => {
   const documents = new Map([
     ['kb-one', { destroy() {} }],

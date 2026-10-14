@@ -122,17 +122,6 @@ Before navigation, `installEntry` writes the account token and last KB slug to
 local storage, and the KB-entry token and current entry to session storage.
 `GraphPage.goto()` refuses to navigate without an installed workspace.
 
-Scenarios that use `graphPage` ("a unique music knowledgebase") share one
-music knowledgebase per worker slot (`e2e-worker <project> <parallelIndex>`),
-not one per test. Creating a knowledgebase runs its schema migration, which
-takes seconds; before each test the worker fixture instead resets its
-knowledgebase through Hocuspocus `POST /test-reset/kb-<slug>`. That discards
-the room without saving it and empties the graph, so the page load reseeds the
-same seed data (same UUIDs) and reruns the first-open layout. Workers never
-share a knowledgebase. A restarted worker reuses its slot's knowledgebase, and a
-registry reset (`POST /auth/test-reset`) makes the next test recreate it. Worker
-teardown deletes it.
-
 Teardown closes pages and providers, then deletes factory-owned knowledgebases,
 teams, and users in reverse creation order. Each room is unloaded with one
 `POST /unload` call; a `409 ROOM_ACTIVE` is recorded as a cleanup failure.

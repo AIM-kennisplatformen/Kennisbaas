@@ -4,7 +4,7 @@ import { BrowserContext, Page, Browser, chromium, TestInfo } from '@playwright/t
 import { GraphPage } from './graph-page';
 import { logError, logInfo, logWarn, redactCredentials, shouldForwardBrowserConsole } from '../support/logging';
 import type { FlushKnowledgebaseResponse, JsonApiResponse, StructuredGraphPayload } from '../support/api-helpers';
-import { TestWorkspaceFactory, WorkerKnowledgebase, WorkspaceEntry } from '../support/test-workspace';
+import { TestWorkspaceFactory, WorkspaceEntry } from '../support/test-workspace';
 
 export interface CreateUserSessionOptions {
   kbKey?: string;
@@ -136,24 +136,8 @@ export const test = base.extend<{
   ) => Promise<UserSession>;
   apiState: ApiTestState;
   scenarioKey: object;
-}, {
-  workerKnowledgebase: WorkerKnowledgebase;
 }>({
-  // One knowledgebase per parallel slot, reset before every test that uses
-  // graphPage (see WorkerKnowledgebase). Scoped per project so the serial and
-  // isolation lanes never share a slot's knowledgebase with the parallel lane.
-  workerKnowledgebase: [async ({ playwright }, use, workerInfo) => {
-    const request = await playwright.request.newContext();
-    const knowledgebase = new WorkerKnowledgebase(
-      request,
-      `e2e-worker ${workerInfo.project.name} ${workerInfo.parallelIndex}`,
-    );
-    await use(knowledgebase);
-    await knowledgebase.dispose();
-    await request.dispose();
-  }, { scope: 'worker' }],
-
-  graphPage: async ({ page, workspaceFactory, workerKnowledgebase }, use, testInfo) => {
+  graphPage: async ({ page, workspaceFactory }, use, testInfo) => {
     const graphPage = new GraphPage(page);
     collectPageErrors(page, graphPage);
 
@@ -168,7 +152,7 @@ export const test = base.extend<{
     const graphPageWithState = graphPage as unknown as { graphStepState: GraphStepState };
     graphPageWithState.graphStepState = graphStepState;
 
-    const entry = await workerKnowledgebase.acquire();
+    const entry = await workspaceFactory.enterAsAdmin('isolated-music');
     await workspaceFactory.installEntry(page, entry);
     graphPage.setWorkspace(entry);
 
