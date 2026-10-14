@@ -362,6 +362,15 @@ Graph timestamps are generated with `datetime.now(timezone.utc)` and stored as
 timezone-naive UTC values to match the existing TypeDB datetime convention.
 Timezone information is removed only after selecting or converting to UTC.
 
+Knowledgebase provisioning and deletion take locks in the same order: maintenance
+ownership (for an existing graph DB), registry mutex, then graph-stream mutex.
+Creation and schema migration release the registry mutex before waiting for
+ownership. Provisioning rereads the immutable KB ID under the registry mutex
+before creating or changing its database, so a concurrent deletion or same-slug
+replacement cannot be resurrected. See the
+[maintenance recovery procedure](hocuspocus-server/README.md#recovering-interrupted-maintenance)
+for interrupted operations.
+
 #### TypeBridge dependency
 
 The backend uses [TypeBridge](https://github.com/ds1sqe/type-bridge), a Pythonic ORM for TypeDB. We use our own fork ([AIM-kennisplatformen/type-bridge-fork](https://github.com/AIM-kennisplatformen/type-bridge-fork)) which contains bug fixes on top of the upstream. This is configured in [`backend/pyproject.toml`](backend/pyproject.toml) via the `[tool.uv.sources]` section, which tells `uv` to fetch `type-bridge` from our fork's `master` branch instead of PyPI.

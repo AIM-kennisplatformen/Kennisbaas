@@ -203,17 +203,24 @@ class KnowledgebaseService:
 
     # ── Provisioning ─────────────────────────────────────────────
 
-    def _provision_graph_db(self, slug: str, schema_name: str) -> None:
+    def _provision_graph_db(self, record: KnowledgebaseRecord) -> None:
         """Ensure the KB's backing graph database exists and has its schema."""
 
         from app.services.graph_service import GraphService
 
-        record = self.get_kb_by_slug(slug)
-        if record is None:
-            raise KnowledgebaseNotFoundError(f"Knowledgebase '{slug}' was not found.")
+        slug, schema_name = record.slug, record.schema_name
         existed = typedb_service.database_exists(typedb_service.config.database_name(slug))
         ownership = stream_maintenance(slug, record.kb_id) if existed else nullcontext()
-        with ownership, graph_stream_lock(record.kb_id):
+        with ownership, self._lock, graph_stream_lock(record.kb_id):
+            with self._open() as registry_db:
+                current_kb = self._get_kb_by_slug(registry_db, slug)
+                current = self._record(current_kb) if current_kb is not None else None
+            if current is None or current.kb_id != record.kb_id:
+                raise KnowledgebaseNotFoundError(f"Knowledgebase '{record.kb_id}' was not found.")
+            if current.schema_name != schema_name:
+                raise KnowledgebaseError("Knowledgebase schema changed before provisioning.")
+            if not existed and typedb_service.database_exists(typedb_service.config.database_name(slug)):
+                raise KnowledgebaseError("Backing database changed before provisioning; retry with maintenance ownership.")
             db_name = typedb_service.ensure_database(slug)
             with Database(address=self._address(), database=db_name) as db:
                 register_schema(db, schema_name)
@@ -255,21 +262,20 @@ class KnowledgebaseService:
                 Knowledgebase.manager(db).put(kb)
                 record = self._record(kb)
 
-            # Provision the backing graph DB outside the registry connection but
-            # inside the write lock so concurrent creates don't race the slug. If
-            # provisioning fails, roll back the registry row so we never leave a
-            # knowledgebase without a backing database.
-            try:
-                self._provision_graph_db(record.slug, record.schema_name)
-            except Exception as exc:
+        # The committed registry row reserves the slug. Do not hold its lock
+        # while acquiring remote ownership or waiting for graph projection.
+        try:
+            self._provision_graph_db(record)
+        except Exception as exc:
+            with self._lock:
                 with self._open() as db:
                     orphan = self._get_kb(db, record.kb_id)
                     if orphan is not None:
                         Knowledgebase.manager(db).delete(orphan)
-                raise KnowledgebaseError(
-                    f"Could not provision the backing database for "
-                    f"'{record.slug}': {exc}"
-                ) from exc
+            raise KnowledgebaseError(
+                f"Could not provision the backing database for "
+                f"'{record.slug}': {exc}"
+            ) from exc
         try:
             from app.services.graph_subset import graph_subset_service
 
@@ -353,7 +359,7 @@ class KnowledgebaseService:
         if record is None:
             raise KnowledgebaseNotFoundError(f"Knowledgebase '{kb_id}' was not found.")
         slug = record.slug
-        with stream_maintenance(slug, kb_id), graph_stream_lock(kb_id), self._lock:
+        with stream_maintenance(slug, kb_id), self._lock, graph_stream_lock(kb_id):
 
             with self._open() as db:
                 kb = self._get_kb(db, kb_id)
@@ -737,9 +743,10 @@ class KnowledgebaseService:
                     )
                     TeamKnowledgebaseAssignment.manager(db).put(assignment)
                     created["assignments"] += 1
+                record = self._record(kb)
 
             # No registry transaction or lock is held while HP drains projection.
-            self._provision_graph_db(slug, schema_name)
+            self._provision_graph_db(record)
 
         return created
 
