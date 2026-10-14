@@ -138,9 +138,13 @@ Trace redaction parses JSON and JSONL records before masking credential fields,
 headers, URL credentials, and embedded JSON bodies. It serializes the records
 afterward, preserving escaped selectors, metadata types, binary resources, and
 empty HAR body placeholders and zero-byte resources for bodyless HTTP responses.
-Invalid non-empty structured entries fail with an entry/record diagnostic rather
-than being rewritten with raw-text regexes. Previously corrupted archives are
-not repaired.
+JSON MIME metadata also identifies extensionless JSON resources. Arbitrary opaque
+resources that merely resemble JSON remain text and receive textual credential
+redaction; malformed entries declared as JSON still fail with an entry/record
+diagnostic. On failure, the reporter removes the unsafe archive, its temporary
+rewrite, and its trace attachment, processes the remaining traces, and reports
+an aggregate error. Raw archives are not quarantined or published. Previously
+corrupted archives are not repaired.
 
 ## Schema-backed fixtures and layout assertions
 

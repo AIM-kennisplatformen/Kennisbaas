@@ -72,41 +72,66 @@ function redactJson(value: unknown, diagnostic: string, credentialContainer = fa
   return value;
 }
 
-function redactEntry(name: string, content: string): string {
+function collectJsonResources(value: unknown, resources: Set<string>): void {
+  if (!value || typeof value !== 'object') return;
+  const object = value as Record<string, unknown>;
+  if (typeof object.mimeType === 'string' && JSON_MIME_TYPE.test(object.mimeType) && typeof object._sha1 === 'string') {
+    resources.add(`resources/${object._sha1}`);
+  }
+  for (const item of Object.values(object)) collectJsonResources(item, resources);
+}
+
+function redactEntry(name: string, content: string, jsonResources: Set<string>): string {
   const diagnostic = `entry ${JSON.stringify(name)}`;
   if (name.startsWith('resources/') && !content.trim()) return content;
   if (/\.(?:trace|network)$/i.test(name)) {
     return content.split('\n').map((line, index) => {
       if (!line.trim()) return line;
       const recordDiagnostic = `${diagnostic}, record ${index + 1}`;
-      return JSON.stringify(redactJson(parseJson(line, recordDiagnostic), recordDiagnostic));
+      const record = parseJson(line, recordDiagnostic);
+      collectJsonResources(record, jsonResources);
+      return JSON.stringify(redactJson(record, recordDiagnostic));
     }).join('\n');
   }
-  if (/\.(?:json|stacks)$/i.test(name) || (name.startsWith('resources/') && JSON_CONTENT.test(content))) {
+  if (/\.(?:json|stacks)$/i.test(name) || jsonResources.has(name)) {
     const recordDiagnostic = `${diagnostic}, record 1`;
     return JSON.stringify(redactJson(parseJson(content, recordDiagnostic), recordDiagnostic));
+  }
+  if (name.startsWith('resources/') && JSON_CONTENT.test(content)) {
+    let value: unknown;
+    try { value = JSON.parse(content); } catch { return redactCredentials(content); }
+    return JSON.stringify(redactJson(value, diagnostic));
   }
   return redactCredentials(content);
 }
 
 export async function redactTraceArchive(archivePath: string): Promise<void> {
-  const entries = unzipSync(new Uint8Array(await readFile(archivePath)));
-  for (const [name, bytes] of Object.entries(entries)) {
-    if (!isUtf8(bytes)) {
-      if (/\.(?:trace|network|json|stacks)$/i.test(name)) {
-        throw new Error(`Cannot redact trace archive entry ${JSON.stringify(name)}: invalid UTF-8`);
-      }
-      continue;
-    }
-    const content = strFromU8(bytes);
-    const redacted = redactEntry(name, content);
-    if (redacted !== content) entries[name] = strToU8(redacted);
-  }
-
   const temporaryPath = `${archivePath}.redacting`;
   try {
+    const entries = unzipSync(new Uint8Array(await readFile(archivePath)));
+    const jsonResources = new Set<string>();
+    const redact = (name: string, bytes: Uint8Array): void => {
+      if (!isUtf8(bytes)) {
+        if (/\.(?:trace|network|json|stacks)$/i.test(name) || jsonResources.has(name)) {
+          throw new Error(`Cannot redact trace archive entry ${JSON.stringify(name)}: invalid UTF-8`);
+        }
+        return;
+      }
+      const content = strFromU8(bytes);
+      const redacted = redactEntry(name, content, jsonResources);
+      if (redacted !== content) entries[name] = strToU8(redacted);
+    };
+    for (const [name, bytes] of Object.entries(entries)) {
+      if (!name.startsWith('resources/')) redact(name, bytes);
+    }
+    for (const [name, bytes] of Object.entries(entries)) {
+      if (name.startsWith('resources/')) redact(name, bytes);
+    }
     await writeFile(temporaryPath, zipSync(entries, { level: 6 }));
     await rename(temporaryPath, archivePath);
+  } catch (error) {
+    await rm(archivePath, { force: true });
+    throw error;
   } finally {
     await rm(temporaryPath, { force: true });
   }
@@ -114,10 +139,16 @@ export async function redactTraceArchive(archivePath: string): Promise<void> {
 
 export default class RedactingReporter implements Reporter {
   async onTestEnd(_test: TestCase, result: TestResult): Promise<void> {
-    for (const attachment of result.attachments) {
-      if (attachment.name === 'trace' && attachment.path) {
+    const failures: unknown[] = [];
+    for (const attachment of [...result.attachments]) {
+      if (attachment.name !== 'trace' || !attachment.path) continue;
+      try {
         await redactTraceArchive(attachment.path);
+      } catch (error) {
+        result.attachments.splice(result.attachments.indexOf(attachment), 1);
+        failures.push(error);
       }
     }
+    if (failures.length) throw new AggregateError(failures, 'Trace redaction failed; unsafe attachments removed');
   }
 }

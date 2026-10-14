@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
-import { redactTraceArchive } from '../../e2e/support/redacting-reporter';
+import RedactingReporter, { redactTraceArchive } from '../../e2e/support/redacting-reporter';
 
 let directory;
 
@@ -219,19 +219,64 @@ describe('redactTraceArchive', () => {
     expect(entries['resources/empty.json']).toEqual(new Uint8Array());
   });
 
+  it.each(['{ value: 1 }', '[value, other]'])('preserves non-JSON resource syntax %s while redacting credentials', async (resource) => {
+    directory = await mkdtemp(path.join(tmpdir(), 'redacted-trace-'));
+    const archive = path.join(directory, 'trace.zip');
+    await writeFile(archive, zipSync({
+      'resources/script': strToU8(resource),
+      '0-trace.network': strToU8(JSON.stringify({ request: { headers: [{ name: 'Authorization', value: 'Bearer private-value' }] } })),
+    }));
+    await redactTraceArchive(archive);
+    const entries = unzipSync(new Uint8Array(await readFile(archive)));
+    expect(strFromU8(entries['resources/script'])).toBe(resource);
+    expect(JSON.parse(strFromU8(entries['0-trace.network'])).request.headers[0].value).toBe('[REDACTED]');
+  });
+
+  it('uses network MIME metadata to reject malformed extensionless JSON resources', async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'redacted-trace-'));
+    const archive = path.join(directory, 'trace.zip');
+    await writeFile(archive, zipSync({
+      'resources/body': strToU8('{ value: 1 }'),
+      '0-trace.network': strToU8(JSON.stringify({ snapshot: { response: {
+        content: { mimeType: 'application/json', _sha1: 'body' },
+      } } })),
+    }));
+    await expect(redactTraceArchive(archive)).rejects.toThrow(/resources\/body.*invalid JSON/);
+    await expect(readFile(archive)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('removes every unsafe trace attachment even when an earlier trace fails redaction', async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'redacted-trace-'));
+    const first = path.join(directory, 'first.zip');
+    const second = path.join(directory, 'second.zip');
+    const unsafe = zipSync({ 'broken.trace': strToU8('{"password":"private-value"') });
+    await writeFile(first, unsafe);
+    await writeFile(second, unsafe);
+    const screenshot = { name: 'screenshot', path: 'safe.png', contentType: 'image/png' };
+    const result = { attachments: [
+      { name: 'trace', path: first, contentType: 'application/zip' },
+      screenshot,
+      { name: 'trace', path: second, contentType: 'application/zip' },
+    ] };
+    await expect(new RedactingReporter().onTestEnd({}, result)).rejects.toThrow(/redact/);
+    expect(result.attachments).toEqual([screenshot]);
+    await expect(readFile(first)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(readFile(second)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it.each([
     ['broken.json', '{"password":"private-value"', 'record 1'],
     ['broken.stacks', '{"token":"private-value"', 'record 1'],
     ['broken.trace', '{"type":"before"}\n{"password":"private-value"', 'record 2'],
     ['broken.network', '{"type":"before"}\n{"token":"private-value"', 'record 2'],
-    ['resources/broken-body', '{"password":"private-value"', 'record 1'],
+    ['resources/broken-body.json', '{"password":"private-value"', 'record 1'],
     ['body.trace', JSON.stringify({ request: { postData: {
       mimeType: 'application/json', text: '{"password":"private-value"',
     } } }), 'record 1'],
     ['response.network', JSON.stringify({ response: { content: {
       mimeType: 'application/problem+json', text: '["private-value",',
     } } }), 'record 1'],
-  ])('rejects malformed structured entry %s without overwriting the archive or exposing its content', async (name, content, record) => {
+  ])('removes malformed structured entry %s without exposing its content', async (name, content, record) => {
     directory = await mkdtemp(path.join(tmpdir(), 'redacted-trace-'));
     const archive = path.join(directory, 'trace.zip');
     const original = zipSync({
@@ -246,7 +291,7 @@ describe('redactTraceArchive', () => {
     expect(failure.message).toContain(name);
     expect(failure.message).toContain(record);
     expect(failure.message).not.toContain('private-value');
-    expect(new Uint8Array(await readFile(archive))).toEqual(original);
+    await expect(readFile(archive)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(readFile(`${archive}.redacting`)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
@@ -258,6 +303,6 @@ describe('redactTraceArchive', () => {
 
     await expect(redactTraceArchive(archive)).rejects.toThrow(/broken\.json.*UTF-8/);
 
-    expect(new Uint8Array(await readFile(archive))).toEqual(original);
+    await expect(readFile(archive)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });
