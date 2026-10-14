@@ -5,6 +5,7 @@ import { Input } from '../components/ui/input';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -594,7 +595,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
 
       {/* Create-team dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent data-testid="teams-create-dialog">
+        <DialogContent data-testid="teams-create-dialog" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>Create a team</DialogTitle>
           </DialogHeader>
@@ -633,10 +634,10 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
           <DialogHeader>
             <DialogTitle>Delete team</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-stone-600">
+          <DialogDescription className="text-sm text-stone-600">
             Delete <span className="font-medium text-stone-800">{selectedTeam?.name}</span>? This
             removes the team and all of its memberships and invitations. This cannot be undone.
-          </p>
+          </DialogDescription>
           <DialogFooter>
             <Button
               type="button"
@@ -670,14 +671,14 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
           <DialogHeader>
             <DialogTitle>Remove member</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-stone-600">
+          <DialogDescription className="text-sm text-stone-600">
             Remove{' '}
             <span className="font-medium text-stone-800">
               {removalTarget ? memberLabel(removalTarget) : ''}
             </span>{' '}
             from <span className="font-medium text-stone-800">{selectedTeam?.name}</span>? They lose
             access to this team&apos;s knowledgebases. You can add them again later.
-          </p>
+          </DialogDescription>
           <DialogFooter>
             <Button
               type="button"

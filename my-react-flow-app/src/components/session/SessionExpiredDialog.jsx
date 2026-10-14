@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { SESSION_EVENT, SESSION_EXPIRED_EVENT } from '../../hooks/useUserSession';
 import { getStoredUserSession } from '../../utils/authSession';
 import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 
 export function SessionExpiredDialog() {
   const [open, setOpen] = useState(false);
@@ -48,9 +48,9 @@ export function SessionExpiredDialog() {
         <DialogHeader>
           <DialogTitle>Session expired</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-stone-600">
+        <DialogDescription className="text-sm text-stone-600">
           Sign in again to continue. Your current destination will be restored.
-        </p>
+        </DialogDescription>
         <DialogFooter>
           <Button
             onClick={handleSignInAgain}

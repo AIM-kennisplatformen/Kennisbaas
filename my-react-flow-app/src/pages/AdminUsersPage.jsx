@@ -6,6 +6,7 @@ import { Checkbox } from '../components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -301,7 +302,7 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
       </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>Add a user</DialogTitle>
           </DialogHeader>
@@ -385,10 +386,10 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
           <DialogHeader>
             <DialogTitle>Delete user</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-stone-600">
+          <DialogDescription className="text-sm text-stone-600">
             Delete <span className="font-medium text-stone-800">{deleteTarget?.email}</span>?
             This permanently removes the account and they can no longer sign in.
-          </p>
+          </DialogDescription>
           <DialogFooter>
             <Button
               type="button"
