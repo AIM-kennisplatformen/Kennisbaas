@@ -138,20 +138,12 @@ When('Alice restores her network connection', async ({ userSessions }) => {
 
 When('the Music collaboration room is explicitly evicted', async ({ userSessions }) => {
   const alice = sessionFor(userSessions, 'Alice');
-  const deadline = Date.now() + 5_000;
-  let response;
-  do {
-    response = await alice.page.request.post(
-      `${HOCUSPOCUS_CONTROL_URL}/unload/kb-${encodeURIComponent(alice.kbSlug)}`,
-      { headers: { Authorization: `Bearer ${resolveHocuspocusServiceToken()}` } },
-    );
-    if (response.status() === 200) break;
-    const { promise, resolve } = Promise.withResolvers<void>();
-    setTimeout(resolve, 100);
-    await promise;
-  } while (Date.now() < deadline);
-  expect(response?.status()).toBe(200);
-  expect(await response?.json()).toEqual(expect.objectContaining({ unloaded: true }));
+  const response = await alice.page.request.post(
+    `${HOCUSPOCUS_CONTROL_URL}/unload/kb-${encodeURIComponent(alice.kbSlug)}`,
+    { headers: { Authorization: `Bearer ${resolveHocuspocusServiceToken()}` } },
+  );
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toEqual(expect.objectContaining({ unloaded: true }));
 });
 
 Then('Alice reuses the same collaboration document and room generation', async ({ userSessions, scenarioKey }) => {

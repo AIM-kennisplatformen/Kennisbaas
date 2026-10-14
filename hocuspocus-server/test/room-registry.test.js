@@ -87,6 +87,7 @@ function createRegistry({
     maxWarmDocuments,
     pendingAuthenticationTtlMs: 20,
     storeSettleTimeoutMs: 30,
+    evictionDrainTimeoutMs: 50,
     now: clock.now,
     setTimer: clock.setTimer,
     clearTimer: clock.clearTimer,
@@ -189,4 +190,98 @@ test('shutdown unloads rooms after the persistence bound expires', async () => {
   await shutdown;
 
   assert.equal(hocuspocus.documents.size, 0);
+});
+
+async function connectBrowser(registry, room, socketId) {
+  registry.authenticate(room.documentName, room.generation, socketId);
+  await registry.connected({
+    context: { roomGeneration: room.generation },
+    document: room.document,
+    documentName: room.documentName,
+    socketId,
+    connection: {},
+  });
+}
+
+test('a draining eviction waits for a closing tab to disconnect, then unloads', async () => {
+  const { clock, hocuspocus, registry } = createRegistry();
+  const room = await registry.openForStartup('kb-music', {});
+  await connectBrowser(registry, room, 'socket-1');
+
+  let settled = false;
+  const eviction = registry.evict(room.documentName, { drain: true }).then((result) => {
+    settled = true;
+    return result;
+  });
+  await clock.advance(25);
+  assert.equal(settled, false);
+  assert.equal(room.state, 'active');
+
+  await registry.disconnected({ documentName: room.documentName, socketId: 'socket-1' });
+  await clock.advance(25);
+
+  assert.equal(await eviction, true);
+  assert.equal(hocuspocus.documents.has(room.documentName), false);
+  await registry.shutdown();
+});
+
+test('a draining eviction refuses a client that stays connected and leaves the room usable', async () => {
+  const { clock, hocuspocus, registry } = createRegistry();
+  const room = await registry.openForStartup('kb-music', {});
+  await connectBrowser(registry, room, 'socket-1');
+
+  const eviction = registry.evict(room.documentName, { drain: true });
+  await clock.advance(50);
+
+  assert.equal(await eviction, false);
+  assert.equal(hocuspocus.documents.get(room.documentName), room.document);
+  assert.notEqual(room.state, 'evicting');
+  assert.doesNotThrow(() => registry.beforeSync({
+    context: { roomGeneration: room.generation },
+    document: room.document,
+    documentName: room.documentName,
+  }));
+  await registry.shutdown();
+});
+
+test('a draining eviction blocks new work and waits for an in-flight protected operation', async () => {
+  const { clock, hocuspocus, registry } = createRegistry();
+  const room = await registry.openForStartup('kb-music', {});
+  room.protectedOperations = 1;
+
+  let settled = false;
+  const eviction = registry.evict(room.documentName, { drain: true }).then((result) => {
+    settled = true;
+    return result;
+  });
+  await clock.advance(25);
+  assert.equal(settled, false);
+  assert.equal(room.state, 'evicting');
+  assert.throws(
+    () => registry.authenticate(room.documentName, room.generation, 'socket-late'),
+    (error) => error.code === 'ROOM_GENERATION_CHANGED',
+  );
+
+  room.protectedOperations = 0;
+  await clock.advance(25);
+
+  assert.equal(await eviction, true);
+  assert.equal(hocuspocus.documents.has(room.documentName), false);
+  await registry.shutdown();
+});
+
+test('a draining eviction gives up on a stuck protected operation and restores the room', async () => {
+  const { clock, hocuspocus, registry } = createRegistry();
+  const room = await registry.openForStartup('kb-music', {});
+  room.protectedOperations = 1;
+
+  const eviction = registry.evict(room.documentName, { drain: true });
+  await clock.advance(30);
+  await clock.advance(50);
+
+  assert.equal(await eviction, false);
+  assert.equal(room.state, 'warm');
+  assert.equal(hocuspocus.documents.get(room.documentName), room.document);
+  room.protectedOperations = 0;
+  await registry.shutdown();
 });

@@ -4,6 +4,8 @@ const GENERATION_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 const DEFAULT_IDLE_TTL_MS = 600_000;
 const DEFAULT_PENDING_AUTH_TTL_MS = 10_000;
 const DEFAULT_STORE_SETTLE_TIMEOUT_MS = 30_000;
+const DEFAULT_EVICTION_DRAIN_TIMEOUT_MS = 5_000;
+const EVICTION_DRAIN_POLL_MS = 25;
 const DEFAULT_MAX_PENDING_AUTHENTICATIONS = 100;
 
 export const RoomFailureReason = Object.freeze({
@@ -68,6 +70,7 @@ export function createRoomRegistry({
   maxWarmDocuments,
   pendingAuthenticationTtlMs = DEFAULT_PENDING_AUTH_TTL_MS,
   storeSettleTimeoutMs = DEFAULT_STORE_SETTLE_TIMEOUT_MS,
+  evictionDrainTimeoutMs = DEFAULT_EVICTION_DRAIN_TIMEOUT_MS,
   maxPendingAuthentications = DEFAULT_MAX_PENDING_AUTHENTICATIONS,
   now = () => Date.now(),
   setTimer = (callback, delay) => setTimeout(callback, delay),
@@ -89,6 +92,7 @@ export function createRoomRegistry({
     'pendingAuthenticationTtlMs',
   );
   const settleTimeoutMs = positiveInteger(storeSettleTimeoutMs, 'storeSettleTimeoutMs');
+  const drainTimeoutMs = positiveInteger(evictionDrainTimeoutMs, 'evictionDrainTimeoutMs');
   const pendingLimit = positiveInteger(maxPendingAuthentications, 'maxPendingAuthentications');
   const rooms = new Map();
   const loadingRooms = new Map();
@@ -146,22 +150,62 @@ export function createRoomRegistry({
     await hocuspocus.hooks?.('afterUnloadDocument', { instance: hocuspocus, documentName });
   }
 
+  async function waitUntil(predicate, timeoutMs) {
+    const deadline = now() + timeoutMs;
+    while (!predicate()) {
+      if (now() >= deadline) return false;
+      await new Promise((resolve) => setTimer(resolve, EVICTION_DRAIN_POLL_MS));
+    }
+    return true;
+  }
+
   async function runEviction(
     record,
-    { force = false, reason = 'explicit', skipPersistence = false } = {},
+    {
+      force = false,
+      reason = 'explicit',
+      skipPersistence = false,
+      drain = false,
+    } = {},
   ) {
     if (rooms.get(record.documentName) !== record) return false;
+    if (drain && !force) {
+      // A tab that just closed stays registered until its socket close reaches
+      // onDisconnect. Wait for that without touching the room, so a client
+      // that really stays connected keeps syncing and the eviction is refused
+      // after a bounded delay.
+      await waitUntil(
+        () => record.browserConnections.size === 0 && record.pendingAuthentications.size === 0,
+        drainTimeoutMs,
+      );
+      if (rooms.get(record.documentName) !== record) return false;
+    }
     if (!force && (
       record.browserConnections.size > 0
       || record.pendingAuthentications.size > 0
-      || record.protectedOperations > 0
+      || (!drain && record.protectedOperations > 0)
     )) {
       return false;
     }
 
+    // `evicting` first: new authentications, syncs and confirmations are
+    // refused from here on, so the drain below can only shrink.
     record.state = 'evicting';
     record.evictionReason = reason;
     clearIdleTimer(record);
+
+    // A protected operation (an in-flight /confirm-persistence) outlives the
+    // tab that started it. Now that the room is evicting it bails at its next
+    // generation check and releases the room.
+    if (drain && !force && !await waitUntil(
+      () => record.protectedOperations === 0,
+      settleTimeoutMs,
+    )) {
+      record.state = 'warm';
+      record.evictionReason = null;
+      scheduleIdle(record);
+      return false;
+    }
 
     if (force) {
       for (const connection of record.browserConnections.values()) {

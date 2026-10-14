@@ -90,6 +90,14 @@ npm run test:e2e:headed -- --grep @collaboration
 | `ROOM_IDLE_MAX_WARM_DOCUMENTS` | required | Positive warm-room LRU capacity; production must set this after measuring heap use against the deployment memory limit |
 | `VITE_OFFLINE_EDIT_GRACE_MS` | `120000` | Frontend-only user editing grace after connection loss |
 
+### Control routes for eviction
+
+It needs the service bearer token (`HOCUSPOCUS_SERVICE_TOKEN`).
+
+| Route | Behaviour |
+|-------|-----------|
+| `POST /unload/kb-<slug>` | One draining eviction. It waits up to 5 s for tabs that are closing to disconnect and for in-flight `/confirm-persistence` calls to finish, then saves a final snapshot and unloads the room. `200` when unloaded (or not loaded); `409 {"errorCode":"ROOM_ACTIVE"}` when a client stays connected, so callers should not retry in a loop; `500` only for real failures. |
+
 ## Architecture
 
 ```

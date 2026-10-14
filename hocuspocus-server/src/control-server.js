@@ -436,14 +436,20 @@ export function createControlRequestHandler({
       }
 
       try {
-        await waitForStoreQuiescence(documentName);
         if (typeof evictRoom === 'function' && roomRecords?.has(documentName)) {
-          const unloaded = await evictRoom(documentName);
-          if (!unloaded) throw new Error('Room is active');
+          // runEviction settles stores itself: the final snapshot waits for
+          // quiet stores before and after persisting, and the lease release
+          // flushes the last debounced store before the document is destroyed.
+          const unloaded = await evictRoom(documentName, { drain: true });
+          if (!unloaded) {
+            writeJson(response, 409, { errorCode: 'ROOM_ACTIVE', documentName });
+            return;
+          }
         } else {
+          await waitForStoreQuiescence(documentName);
           await evictDocument(documents, documentName, document);
+          await waitForStoreQuiescence(documentName);
         }
-        await waitForStoreQuiescence(documentName);
         writeJson(response, 200, { status: 'ok', unloaded: true, documentName });
       } catch (error) {
         writeJson(response, 500, { error: error?.message ?? String(error) });

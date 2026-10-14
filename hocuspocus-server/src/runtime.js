@@ -326,6 +326,7 @@ export function createRuntime({
       reason: options.reason ?? 'explicit',
       force: options.force === true,
       skipPersistence: options.skipPersistence === true,
+      drain: options.drain === true,
     }),
     roomRecords: roomRegistry.rooms,
   });

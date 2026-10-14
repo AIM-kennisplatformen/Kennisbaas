@@ -99,9 +99,11 @@ local storage, and the KB-entry token and current entry to session storage.
 `GraphPage.goto()` refuses to navigate without an installed workspace.
 
 Teardown closes pages and providers, then deletes factory-owned knowledgebases,
-teams, and users in reverse creation order. Exact records belong to
-`POST /auth/test-reset` and are not individually deleted. Cleanup has its own
-10-second best-effort budget and never hides the original scenario failure.
+teams, and users in reverse creation order. Each room is unloaded with one
+`POST /unload` call; a `409 ROOM_ACTIVE` is recorded as a cleanup failure.
+Exact records belong to `POST /auth/test-reset` and are not individually
+deleted. Cleanup has its own 10-second best-effort budget and never hides the
+original scenario failure.
 
 On failure, the fixtures attach redacted base-entry and named-session diagnostics.
 They include URL, logical and physical KB/team context, provider room and status,

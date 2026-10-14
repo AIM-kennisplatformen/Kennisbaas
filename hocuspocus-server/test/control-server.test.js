@@ -361,6 +361,41 @@ test('absent-room unload still waits for the named store barrier', async () => {
   assert.equal(responseFinished, true);
 });
 
+function mountUnloadForRoom({ evictRoom } = {}) {
+  const documents = new Map([['kb-music', { destroy() {} }]]);
+  const handler = createControlRequestHandler({
+    documents,
+    isReady: () => true,
+    serviceToken: 'service-token',
+    backendClient: { async inspectStartup() {}, async persistGraph() {} },
+    verifyToken: async () => ({}),
+    fetchTemplates: async () => new Map(),
+    evictRoom,
+    roomRecords: new Map([['kb-music', {}]]),
+  });
+  return async () => {
+    let status;
+    let body;
+    await handler(
+      { url: '/unload/kb-music', method: 'POST', headers: { authorization: 'Bearer service-token' } },
+      {
+        writeHead(nextStatus) { status = nextStatus; },
+        end(payload) { body = JSON.parse(payload); },
+      },
+    );
+    return { status, body };
+  };
+}
+
+test('unload of a room that stays busy answers 409 ROOM_ACTIVE, not a server error', async () => {
+  const unload = mountUnloadForRoom({ evictRoom: async () => false });
+
+  const { status, body } = await unload();
+
+  assert.equal(status, 409);
+  assert.equal(body.errorCode, 'ROOM_ACTIVE');
+});
+
 test('test-unload-all unloads every room and removed or unknown routes stay 404', async (t) => {
   const documents = new Map([
     ['kb-one', { destroy() {} }],
