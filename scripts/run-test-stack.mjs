@@ -11,6 +11,7 @@ import {
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { BACKEND_ROOT, backendPytestEnvironment } from './run-backend-pytest.mjs';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../', import.meta.url));
 const FRONTEND_ROOT = path.join(REPOSITORY_ROOT, 'my-react-flow-app');
@@ -405,9 +406,9 @@ async function runTests(mode, commandArguments, smoke, endpoints) {
   }
   const pytestArguments = ['-m', 'integration', ...commandArguments];
   return await run('uv', ['run', 'pytest', ...pytestArguments], {
-    cwd: path.join(REPOSITORY_ROOT, 'backend'),
+    cwd: BACKEND_ROOT,
     env: {
-      ...process.env,
+      ...await backendPytestEnvironment(process.env),
       ...endpoints.apiEnvironment,
     },
     check: false,
@@ -443,12 +444,9 @@ export async function main(argv = process.argv.slice(2)) {
   process.env.COMPOSE_FILE = COMPOSE_FILES[frontendMode].join(path.delimiter);
   process.env.E2E_FRONTEND_MODE = frontendMode;
   console.log(`[test-stack] frontend: ${frontendMode}`);
-  const fingerprint = await stackFingerprint();
-  const endpoints = await resolveHostEndpoints();
   const environment = {
     ...process.env,
     E2E_DOCKER_RUN_ID: owner.runId,
-    E2E_STACK_FINGERPRINT: fingerprint,
     HOCUSPOCUS_SERVICE_TOKEN: process.env.HOCUSPOCUS_SERVICE_TOKEN?.trim() || LOCAL_SERVICE_TOKEN,
   };
   Object.assign(process.env, environment);
@@ -461,6 +459,9 @@ export async function main(argv = process.argv.slice(2)) {
   const cleanupFailures = [];
   await acquireLock(owner);
   try {
+    const fingerprint = await stackFingerprint();
+    process.env.E2E_STACK_FINGERPRINT = fingerprint;
+    const endpoints = await resolveHostEndpoints();
     if (process.env.E2E_REUSE_EXISTING_SERVER === 'true') {
       await waitForHealth(endpoints.healthUrls);
       await verifyComposeState(fingerprint);

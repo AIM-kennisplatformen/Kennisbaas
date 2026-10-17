@@ -183,16 +183,28 @@ class TypeDBService:
         """Drop test-created databases matching ``database_prefix``.
 
         The journals of ``excluded_names`` are kept with them.
+        Every matching database is attempted even when one cannot be deleted,
+        so a single stuck database does not leave the rest behind. The
+        failures are raised together once the sweep is complete.
         """
 
         kept = excluded_names | {journal_database_name(name) for name in excluded_names}
+        failures: list[Exception] = []
         with self._driver_lock:
             driver = self._get_driver()
             for database in driver.databases.all():
                 name = database.name
                 if name.startswith(database_prefix) and name not in kept:
-                    self._delete_database_handle(database)
-                    forget_applied(name)
+                    try:
+                        self._delete_database_handle(database)
+                        forget_applied(name)
+                    except Exception as exc:
+                        failures.append(exc)
+        if failures:
+            raise ExceptionGroup(
+                f"Could not drop {len(failures)} database(s) with prefix {database_prefix!r}",
+                failures,
+            )
 
 
 typedb_service = TypeDBService()

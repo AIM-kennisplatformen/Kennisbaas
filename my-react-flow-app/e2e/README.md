@@ -129,7 +129,11 @@ own context-close dependency. This ordering also covers tests using `page`
 directly, not just `graphPage`. Factory-owned knowledgebases, teams, and users are
 then deleted in reverse creation order. Exact records belong to
 `POST /auth/test-reset` and are not individually deleted. Cleanup has its own
-10-second best-effort budget and never hides the original scenario failure.
+10-second budget. If anything it owns cannot be deleted within that budget, the
+test fails with every cleanup failure listed: a leftover knowledgebase keeps its
+TypeDB databases open until the next registry reset, and enough of them exhaust
+TypeDB's file descriptors. Playwright reports the original scenario failure
+alongside the cleanup error, so a cleanup failure never hides it.
 
 Ordinary Hocuspocus unload can return HTTP 503 while connections, authentication,
 or protected operations settle. Cleanup retries those refusals (and HTTP 500)

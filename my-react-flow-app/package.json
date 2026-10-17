@@ -19,7 +19,7 @@
     "test:unit": "vitest run --project unit",
     "test:component": "vitest run --project component",
     "test:frontend": "npm run test:unit && npm run test:component",
-    "test:all": "npm run test:frontend && npm run test:awareness && npm run test:provider-retention && npm --prefix ../hocuspocus-server test && node --test ../scripts/*.test.mjs && uv --directory ../backend run pytest && node ../scripts/run-test-stack.mjs api-integration && npm run test:e2e",
+    "test:all": "npm run test:frontend && npm run test:awareness && npm run test:provider-retention && npm --prefix ../hocuspocus-server test && node --test ../scripts/*.test.mjs && node ../scripts/run-backend-pytest.mjs && node ../scripts/run-test-stack.mjs api-integration && npm run test:e2e",
     "test:awareness": "node --expose-gc --test tests/native/awareness-lifecycle.test.mjs && AWARENESS_MODULE_FORMAT=cjs node --expose-gc --test tests/native/awareness-lifecycle.test.mjs",
     "test:provider-retention": "node --test tests/native/provider-retention.test.mjs"
   },
@@ -89,5 +89,10 @@
     "vite": "^7.1.7",
     "vitest": "4.1.11",
     "vitest-browser-react": "2.2.0"
+  },
+  "allowScripts": {
+    "@tailwindcss/oxide@4.1.13": true,
+    "esbuild@0.25.10": true,
+    "msw@2.15.0": true
   }
 }

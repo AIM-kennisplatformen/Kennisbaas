@@ -216,16 +216,14 @@ class KnowledgebaseService:
                     graph.ensure_stream()
                     if existed:
                         graph.advance_epoch()
-            except Exception:
+            except BaseException as exc:
+                # A database this call created would otherwise outlive its
+                # removed registry row and reserve the slug permanently.
                 if not existed:
                     try:
                         typedb_service.drop_database(db_name)
-                    except Exception as drop_exc:
-                        logger.warning(
-                            "Could not drop partially provisioned database for %r: %s",
-                            slug,
-                            drop_exc,
-                        )
+                    except Exception as drop_error:
+                        exc.add_note(f"Could not drop partially provisioned database '{db_name}': {drop_error}")
                 raise
 
     # ── CRUD ─────────────────────────────────────────────────────

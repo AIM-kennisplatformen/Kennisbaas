@@ -128,15 +128,19 @@ resolve import "…"`), `.react-flow` never appears, and E2E tests fail in
 
 ## Branches and review
 
-`development` is the **integration branch and the branch deployed on the server** —
-feature branches target `development`, not `main`. Because merges do not land on
-the default branch, GitHub does **not** auto-close linked issues; close them by
-hand after merging.
+`development` is the **integration branch**: feature branches target
+`development`, not `main`. Because merges do not land on the default branch,
+GitHub does **not** auto-close linked issues; close them by hand after merging.
+
+`main` is the **deployed branch**: Dokploy deploys it automatically on every
+push. Nobody commits to `main` directly; it is moved forward to a tested
+`development` commit to release. A push to `development` deploys nothing.
+Before moving `main`, check the commits it gains for deployment steps that
+must run first (volume or data migrations, new build args).
 
 This branch was called `editing` until 3 Sep 2026. `main` was a stale February
-snapshot; it was reset to `development` at commit `4cf1a48` and is now a mirror
-rather than a branch anyone commits to. The old tip survives as the tag
-`archive/main-2026-02-26`.
+snapshot; it was reset to `development` at commit `4cf1a48`. The old tip
+survives as the tag `archive/main-2026-02-26`.
 
 Review is **risk-based**, so that delivery does not queue behind a single
 reviewer:

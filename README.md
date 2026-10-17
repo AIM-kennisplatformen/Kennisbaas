@@ -37,6 +37,8 @@ tests, script tests, backend non-integration tests, backend integration tests,
 then all E2E lanes. It stops at the first failure and returns that exit status.
 Both integration and E2E use the existing stack owner to manage local Compose
 services. Use test data: these suites mutate the local databases.
+The stack owner acquires its lock before fingerprinting source files, so a
+second runner rejects an active owner without scanning the source tree.
 
 When capturing output, enable `pipefail` so `tee` does not hide a failed test
 command's exit status:
@@ -328,6 +330,16 @@ The API will be available at `http://localhost:8000`.
 - `uv run pytest` - Run non-integration tests (after `uv sync --dev`)
 - `uv lock` - Update the lock file after changing dependencies
 
+On Linux with a uv-managed Python, `uv run pytest` can fail while importing
+`conftest.py` with `ImportError: libpython3.13.so.1.0: cannot open shared
+object file`. The native extension in the Linux `typedb-driver` wheels links
+against `libpython3.13.so.1.0` but does not record where to find it, and uv's
+standalone interpreters do not put that library on the loader path. Run
+`node scripts/run-backend-pytest.mjs [pytest arguments]` from the repository
+root instead: it prepends the interpreter's `LIBDIR` to `LD_LIBRARY_PATH` and
+then runs `uv run pytest`. `npm run test:all` and the `api-integration` runner
+do this automatically.
+
 Run backend integration tests from the repository root with
 `node scripts/run-test-stack.mjs api-integration`. The runner provisions the
 required services and selects tests marked `integration`, including real credential
@@ -356,6 +368,19 @@ that backup. Do not copy the old mis-mounted volume as the database source.
 Verify the restored databases before deleting the old container or backup. Keep
 the collaboration journal intact; do not use `docker compose down -v` for this
 migration.
+
+TypeDB keeps RocksDB files open for every database; a local stack measured 965
+open descriptors with 28 databases and 707 with 18. Every knowledgebase, the
+registry, and any TypeBridge `__tbv2_journal` companion counts as a database.
+Docker's default soft limit of 1024 therefore runs out at about 30 databases:
+TypeDB fails with `Too many open files`, knowledgebase provisioning returns 422,
+and registry reads return 503. Compose raises the `typedb` service's open-file
+limit (`ulimits.nofile`) to 65536. To check the limit and current usage of a
+running stack:
+
+```bash
+docker compose exec typedb sh -c 'grep "open files" /proc/1/limits; ls /proc/1/fd | wc -l'
+```
 
 Backend settings use Pydantic's `SettingsConfigDict` to load `.env`; environment
 variables override file values, and constructor arguments override both. The

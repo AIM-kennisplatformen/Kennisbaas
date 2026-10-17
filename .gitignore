@@ -163,6 +163,8 @@ playwright/.cache/
 test-results/
 .test-stack.lock/
 **/.vitest-attachments/
+# Captured `npm run test:all | tee test-output.txt` runs (see README)
+test-output.txt
 
 # playwright-bdd generated files
 **/e2e/.features-gen/

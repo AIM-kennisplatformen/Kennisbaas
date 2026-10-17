@@ -158,7 +158,6 @@ describe('E2E provisioning transport', () => {
 describe('E2E workspace cleanup diagnostics', () => {
   it.each([500, 503])('waits through an HTTP %s unload refusal before deleting the knowledgebase', async (status) => {
     vi.useFakeTimers();
-    const warning = vi.spyOn(logging, 'logWarn').mockImplementation(() => {});
     const { factory, request } = await ownedWorkspace();
     request.fetch.mockResolvedValueOnce(apiResponse(status, { errorCode: 'ROOM_ACTIVE_OR_UNCONFIRMED' }));
     request.fetch.mockResolvedValueOnce(apiResponse(200, { unloaded: true }));
@@ -166,57 +165,59 @@ describe('E2E workspace cleanup diagnostics', () => {
 
     const cleanup = factory.cleanup({ timeoutMs: 250 });
     await vi.advanceTimersByTimeAsync(100);
-    await cleanup;
+    await expect(cleanup).resolves.toBeUndefined();
 
     expect(request.fetch.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
       ['http://localhost:1235/unload/kb-owned-music', 'POST'],
       ['http://localhost:1235/unload/kb-owned-music', 'POST'],
       ['http://localhost:8000/registry/knowledgebases/owned-kb', 'DELETE'],
     ]);
-    expect(warning).not.toHaveBeenCalled();
   });
 
-  it('keeps repeated transient unload failures visible and stops at the total deadline', async () => {
+  it('fails with redacted transient unload refusals once the total deadline passes', async () => {
     vi.useFakeTimers();
-    const warning = vi.spyOn(logging, 'logWarn').mockImplementation(() => {});
     const { factory, request } = await ownedWorkspace();
     request.fetch.mockResolvedValue(apiResponse(503, { errorCode: 'ROOM_ACTIVE_OR_UNCONFIRMED', token: JWT }));
     const startedAt = Date.now();
 
-    const cleanup = factory.cleanup({ timeoutMs: 150 });
+    const cleanup = factory.cleanup({ timeoutMs: 150 }).catch((failure) => failure);
     await vi.advanceTimersByTimeAsync(150);
-    await cleanup;
+    const error = await cleanup;
 
     expect(Date.now() - startedAt).toBe(150);
     expect(request.fetch).toHaveBeenCalledTimes(2);
     expect(request.fetch.mock.calls.map(([, options]) => options.timeout)).toEqual([150, 50]);
-    expect(warning.mock.calls.flat().join('\n')).toContain('HTTP 503');
-    expect(warning.mock.calls.flat().join('\n')).toContain('ROOM_ACTIVE_OR_UNCONFIRMED');
-    expect(warning.mock.calls.flat().join('\n')).not.toContain(JWT);
+    expect(error.message).toContain('HTTP 503');
+    expect(error.message).toContain('ROOM_ACTIVE_OR_UNCONFIRMED');
+    expect(error.message).not.toContain(JWT);
     expect(request.fetch.mock.calls.every(([, options]) => options.method === 'POST')).toBe(true);
   });
 
-  it('does not retry permanent unload rejections or delete an unconfirmed room', async () => {
-    const warning = vi.spyOn(logging, 'logWarn').mockImplementation(() => {});
+  it('fails without retrying a permanent unload rejection or deleting the unconfirmed room', async () => {
     const { factory, request } = await ownedWorkspace();
     request.fetch.mockResolvedValue(apiResponse(401, { error: 'Service authentication is required' }));
 
-    await factory.cleanup();
+    await expect(factory.cleanup()).rejects.toThrow('HTTP 401');
 
     expect(request.fetch).toHaveBeenCalledTimes(1);
-    expect(warning.mock.calls.flat().join('\n')).toContain('HTTP 401');
   });
 
-  it('retains useful redacted transport diagnostics without retrying unload transport failures', async () => {
-    const warning = vi.spyOn(logging, 'logWarn').mockImplementation(() => {});
+  it('fails with redacted transport diagnostics without retrying unload transport failures', async () => {
     const { factory, request } = await ownedWorkspace();
     request.fetch.mockRejectedValue(new Error(`socket hang up Bearer ${JWT}`));
 
-    await factory.cleanup();
+    const error = await factory.cleanup().catch((failure) => failure);
 
-    const diagnostics = warning.mock.calls.flat().join('\n');
     expect(request.fetch).toHaveBeenCalledTimes(1);
-    expect(diagnostics).toContain('socket hang up');
-    expect(diagnostics).not.toContain(JWT);
+    expect(error.message).toContain('socket hang up');
+    expect(error.message).not.toContain(JWT);
+  });
+
+  it('fails when the knowledgebase deletion is refused after a confirmed unload', async () => {
+    const { factory, request } = await ownedWorkspace();
+    request.fetch.mockResolvedValueOnce(apiResponse(200, { unloaded: true }));
+    request.fetch.mockResolvedValueOnce(apiResponse(500, { detail: 'TypeDB unavailable' }));
+
+    await expect(factory.cleanup()).rejects.toThrow('knowledgebase owned-kb: HTTP 500');
   });
 });
