@@ -37,6 +37,8 @@ tests, script tests, backend non-integration tests, backend integration tests,
 then all E2E lanes. It stops at the first failure and returns that exit status.
 Both integration and E2E use the existing stack owner to manage local Compose
 services. Use test data: these suites mutate the local databases.
+The stack owner acquires its lock before fingerprinting source files, so a
+second runner rejects an active owner without scanning the source tree.
 
 When capturing output, enable `pipefail` so `tee` does not hide a failed test
 command's exit status:

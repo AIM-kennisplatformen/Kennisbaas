@@ -376,11 +376,9 @@ export async function main(argv = process.argv.slice(2)) {
   if (process.env.CI && !process.env.HOCUSPOCUS_SERVICE_TOKEN?.trim()) {
     throw new Error('CI requires an explicit HOCUSPOCUS_SERVICE_TOKEN.');
   }
-  const fingerprint = await stackFingerprint();
   const environment = {
     ...process.env,
     E2E_DOCKER_RUN_ID: owner.runId,
-    E2E_STACK_FINGERPRINT: fingerprint,
     HOCUSPOCUS_SERVICE_TOKEN: process.env.HOCUSPOCUS_SERVICE_TOKEN?.trim() || LOCAL_SERVICE_TOKEN,
   };
   Object.assign(process.env, environment);
@@ -393,6 +391,8 @@ export async function main(argv = process.argv.slice(2)) {
   const cleanupFailures = [];
   await acquireLock(owner);
   try {
+    const fingerprint = await stackFingerprint();
+    process.env.E2E_STACK_FINGERPRINT = fingerprint;
     if (process.env.E2E_REUSE_EXISTING_SERVER === 'true') {
       await waitForHealth();
       await verifyComposeState(fingerprint);
