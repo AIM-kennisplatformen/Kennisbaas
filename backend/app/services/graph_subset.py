@@ -126,39 +126,40 @@ class GraphSubsetService:
             return TeamSubsetContext(field_name, tuple(records), ())
 
     def list_values(self, kb_id: str) -> TeamSubsetContext:
-        self.initialize_defaults(kb_id, assign_existing_teams=True)
         return self.read_values(kb_id)
 
     def replace_values(self, kb_id: str, values: list[str]) -> TeamSubsetContext:
         clean_values = self._normalize_values(values)
         self.ensure_registry()
         with self._lock:
-            with self._open() as db:
-                kb = self._get_kb(db, kb_id)
+            with self._open() as db, db.transaction("write") as tx:
+                kb = self._get_kb(tx, kb_id)
                 if kb is None:
                     raise LookupError(f"Knowledgebase '{kb_id}' was not found.")
                 field_name = self._field_name(kb)
                 if field_name is None and clean_values:
                     raise GraphSubsetError("This knowledgebase schema has no subset field.")
 
-                existing = self._catalog_entities(db, kb)
+                existing = self._catalog_entities(tx, kb)
                 existing_by_key = {item.value.value.casefold(): item for item in existing}
                 desired_keys = {value.casefold() for value in clean_values}
+                removed = [
+                    item for item in existing if item.value.value.casefold() not in desired_keys
+                ]
+                self._refuse_stranding_teams(tx, kb, removed)
 
-                for item in existing:
-                    if item.value.value.casefold() in desired_keys:
-                        continue
-                    assignments = TeamSubsetAssignment.manager(db).filter(
+                for item in removed:
+                    assignments = TeamSubsetAssignment.manager(tx).filter(
                         knowledgebase=kb, subset_value=item
                     ).all()
                     for assignment in assignments:
-                        TeamSubsetAssignment.manager(db).delete(assignment)
-                    relation = KnowledgebaseSubsetValue.manager(db).filter(
+                        TeamSubsetAssignment.manager(tx).delete(assignment)
+                    relation = KnowledgebaseSubsetValue.manager(tx).filter(
                         knowledgebase=kb, subset_value=item
                     ).first()
                     if relation is not None:
-                        KnowledgebaseSubsetValue.manager(db).delete(relation)
-                    GraphSubsetValue.manager(db).delete(item)
+                        KnowledgebaseSubsetValue.manager(tx).delete(relation)
+                    GraphSubsetValue.manager(tx).delete(item)
 
                 for value in clean_values:
                     if value.casefold() in existing_by_key:
@@ -168,14 +169,19 @@ class GraphSubsetService:
                         field_name=GraphSubsetFieldName(field_name or ""),
                         value=GraphSubsetValueLabel(value),
                     )
-                    GraphSubsetValue.manager(db).put(entity)
-                    KnowledgebaseSubsetValue.manager(db).put(
+                    GraphSubsetValue.manager(tx).put(entity)
+                    KnowledgebaseSubsetValue.manager(tx).put(
                         KnowledgebaseSubsetValue(knowledgebase=kb, subset_value=entity)
                     )
         return self.list_values(kb_id)
 
     def team_context(self, kb_id: str, team_id: str | None) -> TeamSubsetContext:
-        self.initialize_defaults(kb_id, assign_existing_teams=True)
+        """Read a team's domains. Reading never writes: what is stored is the truth.
+
+        Every team keeps at least one domain because the writers refuse to take
+        away the last one (see replace_team_assignments / replace_values).
+        """
+
         self.ensure_registry()
         with self._open() as db:
             kb = self._get_kb(db, kb_id)
@@ -211,127 +217,155 @@ class GraphSubsetService:
         clean_values = self._normalize_values(values)
         self.ensure_registry()
         with self._lock:
-            with self._open() as db:
-                kb = self._get_kb(db, kb_id)
+            with self._open() as db, db.transaction("write") as tx:
+                kb = self._get_kb(tx, kb_id)
                 if kb is None:
                     raise LookupError(f"Knowledgebase '{kb_id}' was not found.")
-                team = self._get_team(db, team_id)
+                team = self._get_team(tx, team_id)
                 if team is None:
                     raise LookupError(f"Team '{team_id}' was not found.")
                 catalog = {
-                    item.value.value.casefold(): item for item in self._catalog_entities(db, kb)
+                    item.value.value.casefold(): item for item in self._catalog_entities(tx, kb)
                 }
                 unknown = [value for value in clean_values if value.casefold() not in catalog]
                 if unknown:
                     raise GraphSubsetError(f"Unknown subset value: {unknown[0]}")
+                field_name = self._field_name(kb)
+                if not clean_values and field_name and catalog:
+                    raise GraphSubsetError(
+                        f"{team.name.value} must keep at least one "
+                        f"{field_name}: a team without one sees nothing in "
+                        f"{kb.name.value}. Unassign the team instead to remove its access."
+                    )
 
-                manager = TeamSubsetAssignment.manager(db)
+                manager = TeamSubsetAssignment.manager(tx)
                 for assignment in manager.filter(knowledgebase=kb, team=team).all():
                     manager.delete(assignment)
-                for value in clean_values:
-                    manager.put(
-                        TeamSubsetAssignment(
-                            team=team,
-                            knowledgebase=kb,
-                            subset_value=catalog[value.casefold()],
-                            team_subset_assignment_id=TeamSubsetAssignmentId(
-                                new_team_subset_assignment_id()
-                            ),
-                        )
-                    )
+                self._grant(tx, kb, team, [catalog[value.casefold()] for value in clean_values])
         return self.team_context(kb_id, team_id)
 
-    def initialize_defaults(
-        self,
-        kb_id: str,
-        *,
-        assign_existing_teams: bool = False,
+    def _refuse_stranding_teams(
+        self, tx, kb: Knowledgebase, removed: list[GraphSubsetValue]
     ) -> None:
-        """Create a schema's default subset catalog once and grant it to existing teams."""
+        """Refuse removing catalog values that are some assigned team's only domains.
+
+        Runs inside the caller's write transaction, so the check and the delete
+        commit together or not at all. Only teams currently assigned to the
+        knowledgebase count: unassigning a team leaves its domain rows behind,
+        and those must not block removal.
+        """
+
+        if not removed:
+            return
+        removed_ids = {item.subset_value_id.value for item in removed}
+        assigned_ids = {
+            assignment.team.team_id.value
+            for assignment in TeamKnowledgebaseAssignment.manager(tx).filter(knowledgebase=kb).all()
+            if assignment.team is not None
+        }
+        remaining_by_team: dict[str, tuple[str, set[str], set[str]]] = {}
+        for assignment in TeamSubsetAssignment.manager(tx).filter(knowledgebase=kb).all():
+            if assignment.team is None or assignment.subset_value is None:
+                continue
+            team_id = assignment.team.team_id.value
+            if team_id not in assigned_ids:
+                continue
+            name, kept, lost = remaining_by_team.setdefault(
+                team_id, (assignment.team.name.value, set(), set())
+            )
+            label = assignment.subset_value.value.value
+            if assignment.subset_value.subset_value_id.value in removed_ids:
+                lost.add(label)
+            else:
+                kept.add(label)
+        stranded = sorted(
+            (name, sorted(lost))
+            for name, kept, lost in remaining_by_team.values()
+            if lost and not kept
+        )
+        if stranded:
+            field = self._field_name(kb) or "subset value"
+            details = "; ".join(f"{name} has only {', '.join(lost)}" for name, lost in stranded)
+            raise GraphSubsetError(
+                f"Cannot remove a {field} that a team relies on as its only one "
+                f"({details}). Give those teams another {field} first."
+            )
+
+    @staticmethod
+    def _grant(tx, kb: Knowledgebase, team: Team, values: list[GraphSubsetValue]) -> None:
+        manager = TeamSubsetAssignment.manager(tx)
+        for subset_value in values:
+            manager.put(
+                TeamSubsetAssignment(
+                    team=team,
+                    knowledgebase=kb,
+                    subset_value=subset_value,
+                    team_subset_assignment_id=TeamSubsetAssignmentId(
+                        new_team_subset_assignment_id()
+                    ),
+                )
+            )
+
+    def _create_default_catalog(self, tx, kb: Knowledgebase) -> None:
+        definition = require_schema_definition(kb.schema_name.value)
+        defaults = self._normalize_values(list(definition.default_graph_subset_values))
+        if not defaults or self._catalog_entities(tx, kb):
+            return
+        for value in defaults:
+            entity = GraphSubsetValue(
+                subset_value_id=GraphSubsetValueId(new_graph_subset_value_id()),
+                field_name=GraphSubsetFieldName(definition.graph_subset_field or ""),
+                value=GraphSubsetValueLabel(value),
+            )
+            GraphSubsetValue.manager(tx).put(entity)
+            KnowledgebaseSubsetValue.manager(tx).put(
+                KnowledgebaseSubsetValue(knowledgebase=kb, subset_value=entity)
+            )
+
+    def initialize_defaults(self, kb_id: str) -> None:
+        """Create a schema's default subset catalog once, when the knowledgebase has none.
+
+        Never assigns domains to teams: that happens once, when a team is first
+        assigned (assign_defaults_if_unassigned). An empty team assignment is
+        never filled in later, so reading cannot change who sees what.
+        """
 
         self.ensure_registry()
         with self._lock:
-            with self._open() as db:
-                kb = self._get_kb(db, kb_id)
+            with self._open() as db, db.transaction("write") as tx:
+                kb = self._get_kb(tx, kb_id)
                 if kb is None:
                     raise LookupError(f"Knowledgebase '{kb_id}' was not found.")
-                definition = require_schema_definition(kb.schema_name.value)
-                defaults = self._normalize_values(
-                    list(definition.default_graph_subset_values)
-                )
-                existing_subset_values = self._catalog_entities(db, kb)
-                if not defaults:
-                    return
-
-                subset_values = existing_subset_values
-                if not subset_values:
-                    subset_values = []
-                    for value in defaults:
-                        entity = GraphSubsetValue(
-                            subset_value_id=GraphSubsetValueId(new_graph_subset_value_id()),
-                            field_name=GraphSubsetFieldName(definition.graph_subset_field or ""),
-                            value=GraphSubsetValueLabel(value),
-                        )
-                        GraphSubsetValue.manager(db).put(entity)
-                        KnowledgebaseSubsetValue.manager(db).put(
-                            KnowledgebaseSubsetValue(knowledgebase=kb, subset_value=entity)
-                        )
-                        subset_values.append(entity)
-
-                if not assign_existing_teams:
-                    return
-
-                kb_assignments = TeamKnowledgebaseAssignment.manager(db).filter(
-                    knowledgebase=kb
-                ).all()
-                manager = TeamSubsetAssignment.manager(db)
-                for kb_assignment in kb_assignments:
-                    if kb_assignment.team is None:
-                        continue
-                    if manager.filter(
-                        knowledgebase=kb,
-                        team=kb_assignment.team,
-                    ).all():
-                        continue
-                    for subset_value in subset_values:
-                        manager.put(
-                            TeamSubsetAssignment(
-                                team=kb_assignment.team,
-                                knowledgebase=kb,
-                                subset_value=subset_value,
-                                team_subset_assignment_id=TeamSubsetAssignmentId(
-                                    new_team_subset_assignment_id()
-                                ),
-                            )
-                        )
+                self._create_default_catalog(tx, kb)
 
     def assign_defaults_if_unassigned(self, kb_id: str, team_id: str) -> None:
-        """Grant every catalog value when a team is first assigned to a subset KB."""
+        """Grant every catalog value when a team is first assigned to a subset KB.
 
-        self.initialize_defaults(kb_id)
+        Refuses when the knowledgebase has a subset field but no values to grant:
+        the team would start with no domain and see nothing. The default catalog
+        and the grant commit together, so a failure leaves neither behind.
+        """
+
         self.ensure_registry()
         with self._lock:
-            with self._open() as db:
-                kb = self._get_kb(db, kb_id)
-                team = self._get_team(db, team_id)
+            with self._open() as db, db.transaction("write") as tx:
+                kb = self._get_kb(tx, kb_id)
+                team = self._get_team(tx, team_id)
                 if kb is None:
                     raise LookupError(f"Knowledgebase '{kb_id}' was not found.")
                 if team is None:
                     raise LookupError(f"Team '{team_id}' was not found.")
-                manager = TeamSubsetAssignment.manager(db)
-                if manager.filter(knowledgebase=kb, team=team).all():
+                if TeamSubsetAssignment.manager(tx).filter(knowledgebase=kb, team=team).all():
                     return
-                for subset_value in self._catalog_entities(db, kb):
-                    manager.put(
-                        TeamSubsetAssignment(
-                            team=team,
-                            knowledgebase=kb,
-                            subset_value=subset_value,
-                            team_subset_assignment_id=TeamSubsetAssignmentId(
-                                new_team_subset_assignment_id()
-                            ),
-                        )
+                self._create_default_catalog(tx, kb)
+                catalog = self._catalog_entities(tx, kb)
+                field_name = self._field_name(kb)
+                if field_name and not catalog:
+                    raise GraphSubsetError(
+                        f"{kb.name.value} has no {field_name} yet. Add one before "
+                        f"assigning {team.name.value}: a team without one sees nothing."
                     )
+                self._grant(tx, kb, team, catalog)
 
     @staticmethod
     def _normalize_values(values: list[str]) -> list[str]:

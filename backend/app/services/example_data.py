@@ -314,8 +314,8 @@ def _validate_definitions() -> None:
                     f"unassigned team {team_name!r}."
                 )
             if not values:
-                # A team with zero assignments is re-granted the full catalog on
-                # the next read, so an "empty" slice is not a stable state.
+                # Every team keeps at least one domain: replacing a slice with
+                # none is refused, so an empty slice could never be applied.
                 raise ValueError(
                     f"Example subset slice for {team_name!r} in {kb.name!r} is empty."
                 )

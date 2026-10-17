@@ -80,9 +80,13 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
   const [subsetValues, setSubsetValues] = useState([]);
   const [subsetDraft, setSubsetDraft] = useState('');
   const [teamSubsetValues, setTeamSubsetValues] = useState({});
+  // Failures inside the team dialog are shown inside it: the panel banner sits
+  // behind the modal overlay, so an error there is invisible to the admin.
+  const [dialogError, setDialogError] = useState('');
 
   const closeManageTeams = useCallback(() => {
     setManageTeamsFor(null);
+    setDialogError('');
     if (initialSelectedKnowledgebaseId) {
       onSelectKnowledgebase?.(null);
     }
@@ -177,6 +181,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
 
   const openManageTeams = useCallback(async (kb) => {
     setManageTeamsFor(kb);
+    setDialogError('');
     try {
       const [teams, assigned, subsets] = await Promise.all([
         listTeams(),
@@ -231,8 +236,10 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
           await assignTeamToKnowledgebase(manageTeamsFor.kb_id, team.team_id);
         }
         await refreshAssigned(manageTeamsFor.kb_id);
+        setDialogError('');
       } catch (err) {
-        setError(err.message || 'Could not update the assignment.');
+        // The panel banner sits behind the modal overlay; show the refusal here.
+        setDialogError(err.message || 'Could not update the assignment.');
       } finally {
         setBusy(false);
       }
@@ -255,8 +262,9 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
       );
       setSubsetValues(context.values || []);
       setSubsetDraft('');
+      setDialogError('');
     } catch (err) {
-      setError(err.message || 'Could not add the subset value.');
+      setDialogError(err.message || 'Could not add the subset value.');
     } finally {
       setBusy(false);
     }
@@ -271,6 +279,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
         subsetValues.filter((item) => item.value !== value).map((item) => item.value),
       );
       setSubsetValues(context.values || []);
+      setDialogError('');
       setTeamSubsetValues((current) => Object.fromEntries(
         Object.entries(current).map(([teamId, values]) => [
           teamId,
@@ -278,7 +287,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
         ]),
       ));
     } catch (err) {
-      setError(err.message || 'Could not remove the subset value.');
+      setDialogError(err.message || 'Could not remove the subset value.');
     } finally {
       setBusy(false);
     }
@@ -287,6 +296,9 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
   const handleToggleTeamSubset = useCallback(async (teamId, value) => {
     if (!manageTeamsFor) return;
     const current = teamSubsetValues[teamId] || [];
+    // A team keeps at least one domain: the server refuses to take the last
+    // one away, and the chip says so before the click (see isOnlyDomain).
+    if (current.length === 1 && current[0] === value) return;
     const next = current.includes(value)
       ? current.filter((item) => item !== value)
       : [...current, value];
@@ -297,8 +309,9 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
         ...values,
         [teamId]: context.assigned_values || [],
       }));
+      setDialogError('');
     } catch (err) {
-      setError(err.message || 'Could not update team subsets.');
+      setDialogError(err.message || 'Could not update team subsets.');
     } finally {
       setBusy(false);
     }
@@ -548,6 +561,15 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
             <DialogTitle>Teams for {manageTeamsFor?.name}</DialogTitle>
             <DialogDescription>Choose which teams can access this knowledgebase.</DialogDescription>
           </DialogHeader>
+          {dialogError ? (
+            <p
+              role="alert"
+              data-testid="kb-teams-dialog-error"
+              className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
+            >
+              {dialogError}
+            </p>
+          ) : null}
           {subsetFieldName && (
             <section data-testid="kb-subset-manager" className="space-y-3 border-y border-[#e6dfd3] py-4">
               <div>
@@ -611,20 +633,31 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                   {isAssigned && subsetFieldName && (
                     <div className="flex max-w-[280px] flex-wrap justify-end gap-1">
                       {subsetValues.map((item) => {
-                        const selected = (teamSubsetValues[team.team_id] || []).includes(item.value);
+                        const assignedValues = teamSubsetValues[team.team_id] || [];
+                        const selected = assignedValues.includes(item.value);
+                        const isOnlyDomain = selected && assignedValues.length === 1;
+                        const hintId = `kb-only-domain-${team.team_id}`;
                         return (
                           <button
                             key={item.value_id}
                             type="button"
                             aria-pressed={selected}
+                            aria-disabled={isOnlyDomain || undefined}
+                            aria-describedby={isOnlyDomain ? hintId : undefined}
+                            title={isOnlyDomain ? `${team.name} must keep at least one ${subsetFieldName}.` : undefined}
                             disabled={busy}
                             onClick={() => handleToggleTeamSubset(team.team_id, item.value)}
-                            className={`rounded-full border px-2 py-1 text-[11px] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 ${selected ? 'border-stone-700 bg-stone-700 text-white' : 'border-[#d4cdc2] bg-transparent text-stone-700 hover:border-stone-500'}`}
+                            className={`rounded-full border px-2 py-1 text-[11px] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 ${selected ? 'border-stone-700 bg-stone-700 text-white' : 'border-[#d4cdc2] bg-transparent text-stone-700 hover:border-stone-500'} ${isOnlyDomain ? 'cursor-not-allowed' : ''}`}
                           >
                             {item.value}
                           </button>
                         );
                       })}
+                      {(teamSubsetValues[team.team_id] || []).length === 1 ? (
+                        <span id={`kb-only-domain-${team.team_id}`} className="sr-only">
+                          {`${team.name} must keep at least one ${subsetFieldName}.`}
+                        </span>
+                      ) : null}
                     </div>
                   )}
                   <Button

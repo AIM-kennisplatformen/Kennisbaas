@@ -754,9 +754,17 @@ class KnowledgebaseService:
                     TeamKnowledgebaseAssignment.manager(db).put(assignment)
                     created["assignments"] += 1
                 record = self._record(kb)
+                team_id = team.team_id.value
 
             # No registry transaction or lock is held while HP drains projection.
             self._provision_graph_db(record)
+
+            # Same domain set-up as assign_team: the default catalog and every
+            # value for a team that has none yet, committed together. It is
+            # idempotent, so re-running the migration is safe.
+            from app.services.graph_subset import graph_subset_service
+
+            graph_subset_service.assign_defaults_if_unassigned(record.kb_id, team_id)
 
         return created
 
