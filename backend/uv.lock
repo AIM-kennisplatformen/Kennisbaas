@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 
 [[package]]
@@ -385,8 +385,8 @@ requires-dist = [
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23.0" },
     { name = "pytest-bdd", marker = "extra == 'dev'", specifier = "==9.0.0" },
     { name = "python-jose", extras = ["cryptography"], specifier = ">=3.3.0" },
-    { name = "type-bridge", specifier = "==2.2.2" },
-    { name = "type-bridge-core", specifier = "==2.2.2" },
+    { name = "type-bridge", specifier = "==2.2.5" },
+    { name = "type-bridge-core", specifier = "==2.2.5" },
     { name = "typedb-driver", specifier = ">=3.13.6,<3.14" },
     { name = "uvicorn", specifier = ">=0.27.0" },
     { name = "watchfiles", specifier = ">=0.21.0" },
@@ -762,7 +762,7 @@ wheels = [
 
 [[package]]
 name = "type-bridge"
-version = "2.2.2"
+version = "2.2.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "isodate" },
@@ -772,22 +772,22 @@ dependencies = [
     { name = "typer" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/70/3a/0f167ec40659f992fa4ac8c7dd053c599af6346dbaf7fa5fa493cb2179e7/type_bridge-2.2.2.tar.gz", hash = "sha256:0f26c12139d229365cd470eda3fb70675a6a23370e74f29fcad481020d779fd7", size = 194194, upload-time = "2026-09-14T22:49:47.284Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4d/a0/e41df6cfdf1dd269dc94edf5e860537949a5aa62775394d9e1a681324d4a/type_bridge-2.2.5.tar.gz", hash = "sha256:dd4113e05711555cf7028714f5d77db0e6703eb51bdfb8adc32b63e36f0258b4", size = 194189, upload-time = "2026-10-15T05:51:41.214Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6b/73/75a0f8bcb495c88a8985e18b806846de2544cddf067a7e92def7e303209d/type_bridge-2.2.2-py3-none-any.whl", hash = "sha256:4c40b4dca69ba6f914ecb64eac5827f8cbccec82f85b23fa890056bb175728b9", size = 248132, upload-time = "2026-09-14T22:49:45.44Z" },
+    { url = "https://files.pythonhosted.org/packages/84/94/bcf8edddc690f419bc1748b76cd2ede7cc44e10d7512f755d1e4fa9fd39e/type_bridge-2.2.5-py3-none-any.whl", hash = "sha256:6e57ac63917b941b3e8b903f78e2a4e99b0897561cebaf162666cb1a7cdd1625", size = 248136, upload-time = "2026-10-15T05:51:39.569Z" },
 ]
 
 [[package]]
 name = "type-bridge-core"
-version = "2.2.2"
+version = "2.2.5"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/03/20/e7a95d8e8d460d01ae2438ec52c9e073408499e1d892dc4ac43d3c1c46a7/type_bridge_core-2.2.2.tar.gz", hash = "sha256:5cc6814eb70f447345333d928347a495687a4f7870752329a1ff1e28bf0bbc2c", size = 3063446, upload-time = "2026-09-14T22:38:06.427Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/39/2a/a6bdab8dcaf0f78692ddff12ed4108c61931ce4417306ea536f61b428aca/type_bridge_core-2.2.5.tar.gz", hash = "sha256:a4e99e2bfd77e210f6b161c6ca9930d7e58d8b514081aba53090cb215db05ee7", size = 3070539, upload-time = "2026-10-15T05:50:28.915Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/71/77/7e93decb97926e907dd5514482376985438a7e22f9e5451629c013af050b/type_bridge_core-2.2.2-cp312-abi3-macosx_10_12_x86_64.whl", hash = "sha256:23ea1117364859f36f6f55b3db0e6e7cbcf586bcd238820f89601be80da6e86c", size = 20182551, upload-time = "2026-09-14T22:37:53.679Z" },
-    { url = "https://files.pythonhosted.org/packages/44/72/c1e478b67c8827f94883904a13de5e6810cdcf0a020c4c117c71cba87246/type_bridge_core-2.2.2-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:1328ab31f999c7f399d8d85e034c3d5b32156be7a0c1f47671746da66b1886e9", size = 19242380, upload-time = "2026-09-14T22:37:56.301Z" },
-    { url = "https://files.pythonhosted.org/packages/73/66/34ba237ca4778fae28407127c50ae100327df3ed85c5c5b81e7c688909ed/type_bridge_core-2.2.2-cp312-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:69abc2cce7cd342e9a00c2ff27f6be9ffac26799579e9ce3be75a7ab0ce18847", size = 20664398, upload-time = "2026-09-14T22:37:59.126Z" },
-    { url = "https://files.pythonhosted.org/packages/ab/b1/2a651a05468400201a8ae66c6e8c2c9412c4860e5ecd74738920a2298350/type_bridge_core-2.2.2-cp312-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:d0accd9622fcc678cb9aa8ad81d0e6b74e7ff8c9d6382ad6143c605e4fc948e0", size = 21221872, upload-time = "2026-09-14T22:38:01.537Z" },
-    { url = "https://files.pythonhosted.org/packages/fc/35/e5320dbcb8d58e18ea0a94ff0222c331af0f0c2f13f82883b6f873921008/type_bridge_core-2.2.2-cp312-abi3-win_amd64.whl", hash = "sha256:4b674445114bfb11d2e43683aa50776b8a350fd14e2d777fe75b2d91b77fba35", size = 19885788, upload-time = "2026-09-14T22:38:04.26Z" },
+    { url = "https://files.pythonhosted.org/packages/4e/d5/3a31b32ae70ef5ee5bd944ebe0d62c2c3c4040135ed9a0b819a3e6c1b7aa/type_bridge_core-2.2.5-cp312-abi3-macosx_10_12_x86_64.whl", hash = "sha256:d1fd7b2193fdb956d28ef13932b20cc79bbf3cc74d6724d9b3f5e849c3182f32", size = 20184303, upload-time = "2026-10-15T05:50:13.517Z" },
+    { url = "https://files.pythonhosted.org/packages/e3/01/ea2219d3035c6031496766d208d0c22d21eda1ad9cd5c488789ed95c7594/type_bridge_core-2.2.5-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:9d35f511d3e3b8114c507d2270da48a87e69305669048969893b25657f713965", size = 19250897, upload-time = "2026-10-15T05:50:16.701Z" },
+    { url = "https://files.pythonhosted.org/packages/a3/a0/1c9bd6c559e5963fb9f864e6041d6adf8dc9276a46e41a9d3635da76fd23/type_bridge_core-2.2.5-cp312-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:8d0230d7136afc377203c45172542382e501f8090730b8e720dd6d3b7bffbe27", size = 20688936, upload-time = "2026-10-15T05:50:19.644Z" },
+    { url = "https://files.pythonhosted.org/packages/43/ba/f53b40b7f4c2ebd56879213b15d4a4405a641e8d92b53c920f24c89900f8/type_bridge_core-2.2.5-cp312-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:0fe8d118ed9dab8d5f52a12b4625168f93b0d1c5e980205b379631eeada7e326", size = 21243700, upload-time = "2026-10-15T05:50:23.203Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/b9/88bb129560bdd7d58d5995734d1a6ee65a1bd4fb217a8a6fbc96c9832e95/type_bridge_core-2.2.5-cp312-abi3-win_amd64.whl", hash = "sha256:c7b3d51c30947367c64f5f3e562055f50add782e04ec230438f69598837feee1", size = 19916931, upload-time = "2026-10-15T05:50:26.373Z" },
 ]
 
 [[package]]

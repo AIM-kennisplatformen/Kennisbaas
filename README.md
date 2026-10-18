@@ -40,13 +40,13 @@ services. Use test data: these suites mutate the local databases.
 The stack owner acquires its lock before fingerprinting source files, so a
 second runner rejects an active owner without scanning the source tree.
 
-When capturing output, enable `pipefail` so `tee` does not hide a failed test
-command's exit status:
+The command mirrors combined stdout and stderr to the terminal and overwrites
+`my-react-flow-app/test-output.txt` on each run. It uses Bash's `pipefail` so a
+failed test still produces a nonzero exit status even when `tee` succeeds.
 
 ```bash
 cd my-react-flow-app
-set -o pipefail
-npm run test:all 2>&1 | tee test-output.txt
+npm run test:all
 ```
 
 ## Running the Full Stack with Docker Compose
@@ -293,6 +293,12 @@ and the emailed link opens `/reset-password?token=…`. Invited accounts land on
 Admin user creation (`POST /admin/users`) accepts `"invite": true` (or an
 omitted password) to provision an account with a random password and email an
 invite instead of setting a password directly.
+
+Unhandled TypeBridge connection-probe and schema-provisioning failures return
+JSON HTTP 503 without exposing database details; the exception is logged on the
+server. They do not expire the user's session. CORS wraps the entire application,
+including its error handler, so allowed origins can read error responses,
+including unexpected HTTP 500s. The origin allowlist is unchanged.
 
 ## Project Structure
 

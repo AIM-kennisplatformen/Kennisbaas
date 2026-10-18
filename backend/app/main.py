@@ -1,9 +1,10 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, status
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from type_bridge_core import VersionError
 
 from app.config import get_settings
 
@@ -16,6 +17,7 @@ from app.routers.teams import router as teams_router
 from app.services.knowledgebase import knowledgebase_service
 from app.services.example_data import ensure_example_data
 from app.services.graph_subset import graph_subset_service
+from app.services.schema_provisioning import SchemaProvisioningError
 from app.services.team_membership import team_membership_service
 from app.services.typedb import typedb_service
 from app.services.user_registry import user_registry_service
@@ -69,19 +71,22 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
+@app.exception_handler(VersionError)
+@app.exception_handler(SchemaProvisioningError)
+async def database_unavailable(_request: Request, exc: Exception) -> JSONResponse:
+    logger.error("Database service unavailable", exc_info=(type(exc), exc, exc.__traceback__))
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": "Database services are temporarily unavailable."},
+    )
+
 allow_origins = (
     [origin.strip() for origin in settings.allowed_origins.split(",") if origin.strip()]
     if settings.allowed_origins
     else ["*"]
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=allow_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"]
-)
 
 
 @app.get("/health")
@@ -115,3 +120,13 @@ app.include_router(
 app.include_router(schema_router)
 app.include_router(graph_v2.router, tags=["graph-v2"])
 app.include_router(public.router, tags=["public-site"])
+
+
+# Wrap the error handler too, so unexpected 500 responses retain CORS headers.
+app = CORSMiddleware(
+    app,
+    allow_origins=allow_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)

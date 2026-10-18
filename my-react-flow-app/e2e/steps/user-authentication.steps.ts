@@ -124,7 +124,12 @@ Given('the user is viewing protected destination {string}', async ({ page }, des
   await expect(page).toHaveURL(new RegExp(destination.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'));
 });
 
-When('the active user session expires', async ({ page, workspaceFactory }) => {
+When('their session expires and they try to create a team', async ({ page, workspaceFactory }) => {
+  await expect(page.getByTestId('teams-empty')).toBeVisible();
+  await page.getByTestId('teams-create-button').click();
+  await expect(page.getByTestId('teams-create-dialog')).toBeVisible();
+  await page.getByTestId('teams-create-name-input').fill('Session recovery');
+
   const admin = await workspaceFactory.getAdminAccount();
   const reset = await page.request.post(`${BACKEND_URL}/auth/test-reset`, {
     headers: { Authorization: `Bearer ${admin.token}` },
@@ -145,15 +150,14 @@ When('the active user session expires', async ({ page, workspaceFactory }) => {
     },
   });
   expect(recreated.status()).toBe(201);
-  const responsePromise = page.waitForResponse((response) => (
-    new URL(response.url()).pathname === '/auth/me' && response.status() === 401
-  ));
-  await page.evaluate(async () => {
-    // Browser-context import is required: the page must execute its own production client instance.
-    const { authedFetch } = await import('/src/utils/apiClient.js');
-    await authedFetch('/auth/me');
-  });
-  await responsePromise;
+  await Promise.all([
+    page.waitForResponse((response) => (
+      new URL(response.url()).pathname === '/registry/teams'
+      && response.request().method() === 'POST'
+      && response.status() === 401
+    )),
+    page.getByTestId('teams-create-submit').click(),
+  ]);
   await expect(page.getByTestId('session-expired-dialog')).toBeVisible();
 });
 

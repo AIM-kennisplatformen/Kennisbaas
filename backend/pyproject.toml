@@ -20,9 +20,9 @@ dependencies = [
     # and `type-bridge migration apply` (run by app.services.schema_provisioning)
     # creates each database. The core embeds its own drivers for TypeDB
     # 3.11–3.12 and rejects 3.13+ servers at connect.
-    "type-bridge==2.2.2",
+    "type-bridge==2.2.5",
     # Pin core in lockstep with the Python facade and the generated packages.
-    "type-bridge-core==2.2.2",
+    "type-bridge-core==2.2.5",
     "httpx>=0.26.0",
     "python-jose[cryptography]>=3.3.0",
     # Password hashing for the users registry (issue #82). bcrypt embeds a

@@ -29,6 +29,15 @@ Feature: External links in the wiki editor
     And I submit URL "mailto:hello@example.com"
     Then an editable external link "external-link-mail" points to "mailto:hello@example.com"
 
+  Scenario: Collaborative URL changes keep the appropriate browsing behavior
+    Given a mailto link in the shared wiki
+    When the shared link changes to a web address with same-window metadata
+    Then the web link opens safely in a new tab
+    When the shared link changes back to a mailto address
+    Then the mailto link keeps its shared browsing metadata
+    When the shared browsing metadata is removed
+    Then the mailto link has no target or rel attributes
+
   Scenario: Clicking into an external link shows the edit popover with Open and Unlink
     Given an external link "external-link-edit" points to "https://example.com/edit"
     When I place a real caret inside external link "external-link-edit"

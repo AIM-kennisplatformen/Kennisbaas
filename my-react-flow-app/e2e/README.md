@@ -156,6 +156,9 @@ signed-in session replaces it. Closing the dialog does not reset that recovery;
 late notifications cannot reopen it or replace the return address with `/login`.
 A 401 may clear only the identity used by that request, not a newer signed-in
 identity. Anonymous 401 responses do not start session recovery.
+The expiry scenario invalidates the account and submits the Teams create form,
+so the production bundle handles a real 401 before restoring the Teams route.
+It does not import source modules from the development server.
 
 On failure, the fixtures attach redacted base-entry and named-session diagnostics.
 They include URL, logical and physical KB/team context, provider room and status,
@@ -196,6 +199,9 @@ room, and does not use the removed graph-snapshot or wiki-bulk POST routes.
 Demand seed titles and codes are separate fields. Resolve the node by its title
 `Data Governance`; `DG S0` is its code, not a prefix in the title. Reference-link
 scenarios still assert the display text, destination, and new-tab attributes.
+HTTP(S) link attributes are enforced after each rendered link is reconciled,
+including collaborative hydration and updates that skip node transforms.
+Non-HTTP links retain their shared target and rel metadata.
 
 For relative layout assertions, read both elements' rectangles in one browser
 evaluation and retry the layout invariant during animated panel transitions.

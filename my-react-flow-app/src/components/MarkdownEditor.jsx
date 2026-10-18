@@ -12,6 +12,7 @@ import { CodeNode } from '@lexical/code';
 import { LinkNode, $isLinkNode } from '@lexical/link';
 import {
   $getNearestNodeFromDOMNode,
+  $getNodeByKey,
   $getRoot,
   BLUR_COMMAND,
   COMMAND_PRIORITY_EDITOR,
@@ -494,17 +495,26 @@ function WhitespaceAwarePlaceholder({ text = 'Enter wiki text...' }) {
 function ExternalLinkSafetyPlugin() {
   const [editor] = useLexicalComposerContext();
 
-  useEffect(() => editor.registerNodeTransform(LinkNode, (node) => {
-    if (!/^https?:\/\//i.test(node.getURL())) {
-      return;
-    }
-    if (node.getTarget() !== '_blank') {
-      node.setTarget('_blank');
-    }
-    if (node.getRel() !== 'noopener noreferrer') {
-      node.setRel('noopener noreferrer');
-    }
-  }), [editor]);
+  // Yjs hydration and remote updates skip node transforms. Apply this DOM-only
+  // policy after each link is reconciled, without changing its serialized state.
+  useEffect(() => editor.registerMutationListener(LinkNode, (mutations) => {
+    editor.getEditorState().read(() => {
+      for (const [key, mutation] of mutations) {
+        if (mutation === 'destroyed') continue;
+        const node = $getNodeByKey(key);
+        const anchor = editor.getElementByKey(key);
+        if (!$isLinkNode(node) || !(anchor instanceof HTMLAnchorElement)) continue;
+
+        const isWebLink = /^https?:\/\//i.test(node.getURL());
+        const target = isWebLink ? '_blank' : node.getTarget();
+        const rel = isWebLink ? 'noopener noreferrer' : node.getRel();
+        if (target) anchor.setAttribute('target', target);
+        else anchor.removeAttribute('target');
+        if (rel) anchor.setAttribute('rel', rel);
+        else anchor.removeAttribute('rel');
+      }
+    });
+  }, { skipInitialization: false }), [editor]);
 
   return null;
 }

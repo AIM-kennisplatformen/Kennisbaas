@@ -8,6 +8,7 @@ import { IS_MAC } from '@/utils/platform';
 
 const feature = await loadFeature('./wiki-external-link.feature');
 let screen;
+let sharedDocument;
 
 function editorElement() {
   const element = document.querySelector('[data-testid="component-detail-panel"] [contenteditable="true"]');
@@ -108,7 +109,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   AfterEachScenario(() => cleanup());
   Background(({ Given }) => {
     Given('an isolated editable wiki', async () => {
-      screen = await render(<GraphWorkspace initialWiki="" />);
+      screen = await render(<GraphWorkspace initialWiki="" onDocumentReady={(document) => { sharedDocument = document; }} />);
       await expect.element(screen.getByTestId('component-detail-panel').getByRole('textbox')).toBeEnabled();
     });
   });
@@ -156,6 +157,52 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     Then('an editable external link "external-link-mail" points to "mailto:hello@example.com"', () => (
       expectEditableExternalLink('external-link-mail', 'mailto:hello@example.com', 'mailto:edited@example.com')
     ));
+  });
+
+  Scenario('Collaborative URL changes keep the appropriate browsing behavior', ({ Given, When, Then }) => {
+    let sharedLink;
+    Given('a mailto link in the shared wiki', async () => {
+      await typeAndSelect('shared-link');
+      await openWithModifier();
+      await screen.getByTestId('wiki-link-autocomplete-url').click();
+      await submitUrl('mailto:hello@example.com');
+      await expect.element(exactLink('shared-link')).toHaveAttribute('href', 'mailto:hello@example.com');
+      const links = sharedDocument.getXmlElement('wiki-root-entity-a').toArray()
+        .flatMap((paragraph) => paragraph.toArray())
+        .filter((node) => node.nodeName === 'link');
+      expect(links).toHaveLength(1);
+      [sharedLink] = links;
+    });
+    When('the shared link changes to a web address with same-window metadata', () => {
+      sharedDocument.transact(() => {
+        sharedLink.setAttribute('__url', 'https://example.com/shared');
+        sharedLink.setAttribute('__target', '_self');
+        sharedLink.setAttribute('__rel', 'author');
+      });
+    });
+    Then('the web link opens safely in a new tab', async () => {
+      await expect.element(exactLink('shared-link')).toHaveAttribute('href', 'https://example.com/shared');
+      await expect.element(exactLink('shared-link')).toHaveAttribute('target', '_blank');
+      await expect.element(exactLink('shared-link')).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+    When('the shared link changes back to a mailto address', () => {
+      sharedLink.setAttribute('__url', 'mailto:hello@example.com');
+    });
+    Then('the mailto link keeps its shared browsing metadata', async () => {
+      await expect.element(exactLink('shared-link')).toHaveAttribute('href', 'mailto:hello@example.com');
+      await expect.element(exactLink('shared-link')).toHaveAttribute('target', '_self');
+      await expect.element(exactLink('shared-link')).toHaveAttribute('rel', 'author');
+    });
+    When('the shared browsing metadata is removed', () => {
+      sharedDocument.transact(() => {
+        sharedLink.removeAttribute('__target');
+        sharedLink.removeAttribute('__rel');
+      });
+    });
+    Then('the mailto link has no target or rel attributes', async () => {
+      await expect.element(exactLink('shared-link')).not.toHaveAttribute('target');
+      await expect.element(exactLink('shared-link')).not.toHaveAttribute('rel');
+    });
   });
 
   Scenario('Clicking into an external link shows the edit popover with Open and Unlink', ({ Given, When, Then }) => {

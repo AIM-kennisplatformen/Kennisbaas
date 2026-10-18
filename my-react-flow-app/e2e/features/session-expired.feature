@@ -9,7 +9,7 @@ Feature: Recovering from an expired session
   Scenario: Sign in again exposes the login form and restores the destination
     Given the user has logged in with email "member@example.com" and password "Sup3rSecret!"
     And the user is viewing protected destination "/?panel=teams"
-    When the active user session expires
+    When their session expires and they try to create a team
     And they choose to sign in again
     Then the session-expired dialog should not be visible
     And the login form should be interactive
