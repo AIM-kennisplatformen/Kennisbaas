@@ -15,6 +15,11 @@ link out to deeper docs rather than duplicating them.
 | `docker-compose.override.yml` | **Auto-merged by `docker compose up`** for local dev/tests; repoints the frontend at the local containers. Dokploy ignores it. |
 | `docker-compose.e2e-production.yml` | E2E-only overlay: serves a production build of the frontend. Applied by the stack runner by default; nothing else reads it. |
 
+## Database schema migrations
+
+Read [MIGRATING.md](MIGRATING.md) before changing schema sources, authoring
+migrations, or deploying schema changes to existing databases.
+
 ## Demo vs local configuration
 
 `docker-compose.yml` builds a production static frontend served by Nginx on
