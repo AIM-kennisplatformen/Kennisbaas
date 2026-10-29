@@ -128,7 +128,8 @@ test('self avatar is emphasized and still identifies the current user', async ()
   await expect.element(screen.getByRole('tooltip')).toHaveTextContent('Alice');
 });
 
-test('the single Clean-up layout control dispatches prep commands and runs fcose', async () => {
+// Disabled while the Clean-up layout button is hidden.
+test.skip('the single Clean-up layout control dispatches prep commands and runs fcose', async () => {
   const dispatch = vi.fn();
   const onFcoseLayout = vi.fn();
   const screen = await render(

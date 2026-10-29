@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-react';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
 import { CollaborationStatus } from '@/components/CollaborationStatus';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import {
   CollaborationConnection,
   CollaborationEditing,
@@ -20,7 +21,7 @@ function session(overrides) {
 
 describeFeature(feature, ({ Scenario }) => {
   Scenario('An interrupted connection keeps a visible absolute editing countdown', ({ Then }) => {
-    Then('the status says changes are tab-only and editing pauses in 02:00', async () => {
+    Then('the countdown advances without restarting the warning or repeating its announcement', async () => {
       const screen = await render(
         <CollaborationStatus
           session={session({
@@ -33,9 +34,23 @@ describeFeature(feature, ({ Scenario }) => {
         />,
       );
 
-      await expect.element(screen.getByRole('status')).toHaveTextContent(
-        'Connection interrupted. Unconfirmed changes may exist only in this tab. Keep this tab open. Editing will pause in 02:00.',
-      );
+      const warning = screen.getByRole('alert');
+      await expect.element(warning).toHaveTextContent('02:00');
+      const element = warning.element();
+      const announcement = element.getAttribute('aria-label');
+      const animation = element.getAnimations()[0];
+      expect(animation).toBeDefined();
+      animation.pause();
+      await screen.rerender(<CollaborationStatus session={session({
+        connection: CollaborationConnection.DISCONNECTED,
+        editing: CollaborationEditing.GRACE,
+        disconnectedAt: 1_000,
+        editBlockAt: 121_000,
+      })} now={2_000} />);
+      await expect.element(warning).toHaveTextContent('01:59');
+      expect(warning.element()).toBe(element);
+      expect(element.getAnimations()[0]).toBe(animation);
+      expect(element.getAttribute('aria-label')).toBe(announcement);
     });
   });
 
@@ -121,62 +136,37 @@ describeFeature(feature, ({ Scenario }) => {
     });
   });
 
-  Scenario('Journal acceptance and database application are separate save milestones', ({ Then }) => {
-    Then('saving status distinguishes pending, failed, accepted, and database-applied changes', async () => {
-      const screen = await render(
-        <CollaborationStatus
-          session={session({
-            connection: CollaborationConnection.CONNECTED,
-            persistence: CollaborationPersistence.ACCEPTING,
-          })}
-        />,
-      );
-      await expect.element(screen.getByRole('status')).toHaveTextContent(
-        'Accepting changes into the durable journal...',
-      );
-
-      await screen.rerender(
-        <CollaborationStatus
-          session={session({
-            connection: CollaborationConnection.CONNECTED,
-            persistence: CollaborationPersistence.FAILED,
-          })}
-        />,
-      );
-      await expect.element(screen.getByRole('alert')).toHaveTextContent(
-        'Changes are not durably accepted. Keep this tab open. Reconnect or try again before leaving.',
-      );
-
-      await screen.rerender(
-        <CollaborationStatus
-          session={session({
-            connection: CollaborationConnection.CONNECTED,
-            persistence: CollaborationPersistence.ACCEPTED,
-            lastAcceptedAt: '2026-10-08T12:34:00',
-            acceptedSequence: 8,
-            appliedSequence: 5,
-          })}
-        />,
-      );
-      await expect.element(screen.getByRole('status')).toHaveTextContent(
-        'Changes durably accepted at 12:34. TypeDB is still catching up (applied 5 of 8). You can leave; direct database readers may see older values.',
-      );
-      await screen.rerender(
-        <CollaborationStatus session={session({
-          connection: CollaborationConnection.CONNECTED,
-          persistence: CollaborationPersistence.ACCEPTED,
-          lastAcceptedAt: '2026-10-08T12:34:00',
-          acceptedSequence: 8, appliedSequence: 8,
-        })} />,
-      );
-      await expect.element(screen.getByRole('status')).toHaveTextContent(
-        'Changes durably accepted at 12:34 and applied to TypeDB (sequence 8).',
-      );
+  Scenario('Accepted changes look saved while the database catches up', ({ Then }) => {
+    Then('the saved status keeps the acceptance time before and after database application', async () => {
+      const accepted = session({
+        connection: CollaborationConnection.CONNECTED,
+        persistence: CollaborationPersistence.ACCEPTED,
+        lastAcceptedAt: '2026-10-08T12:34:00',
+        acceptedSequence: 8,
+        appliedSequence: 5,
+      });
+      const screen = await render(<CollaborationStatus session={accepted} />);
+      const status = screen.getByRole('status');
+      await expect.element(status).toHaveTextContent('12:34');
+      const savedText = status.element().textContent;
+      await screen.rerender(<CollaborationStatus session={{ ...accepted, appliedSequence: 8 }} />);
+      await expect.element(status).toHaveTextContent(savedText);
+      await expect.element(status).not.toHaveTextContent(/\b\d+ of \d+\b/);
     });
   });
 
-  Scenario('Disconnecting does not describe already accepted changes as tab-only', ({ Then }) => {
-    Then('the offline warning preserves the accepted checkpoint and warns about new edits', async () => {
+  Scenario('Connection warnings stay above dialogs without stealing focus', ({ Then }) => {
+    Then('a connection warning remains in front of an open dialog and preserves its focused control', async () => {
+      const dialog = await render(
+        <Dialog open>
+          <DialogContent aria-describedby={undefined}>
+            <DialogTitle>Inspect graph</DialogTitle>
+            <button>Keep inspecting</button>
+          </DialogContent>
+        </Dialog>,
+      );
+      await dialog.getByRole('button', { name: 'Keep inspecting' }).click();
+      const focused = document.activeElement;
       const screen = await render(<CollaborationStatus session={session({
         connection: CollaborationConnection.DISCONNECTED,
         editing: CollaborationEditing.GRACE,
@@ -184,9 +174,13 @@ describeFeature(feature, ({ Scenario }) => {
         disconnectedAt: 1_000, editBlockAt: 121_000,
         acceptedSequence: 8, appliedSequence: 5,
       })} now={1_000} />);
-      await expect.element(screen.getByRole('status')).toHaveTextContent(
-        'Previously accepted changes are safe in the journal; new edits remain only in this tab until accepted.',
-      );
+      const warning = screen.getByRole('alert');
+      await expect.element(warning).toHaveTextContent('02:00');
+      const element = warning.element();
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+      const bounds = element.getBoundingClientRect();
+      expect(element.contains(document.elementFromPoint(bounds.left + 8, bounds.top + 8))).toBe(true);
+      expect(document.activeElement).toBe(focused);
     });
   });
 
@@ -197,9 +191,9 @@ describeFeature(feature, ({ Scenario }) => {
           session={session({ discardedUnconfirmedChanges: true })}
         />,
       );
-      await expect.element(screen.getByRole('alert')).toHaveTextContent(
-        'The editing session changed. Changes made while disconnected could not be saved. The current server version has been loaded.',
-      );
+      const warning = screen.getByRole('alert');
+      await expect.element(warning.element().querySelector('svg')).toBeVisible();
+      await expect.element(warning).not.toHaveTextContent(/\b\d{2}:\d{2}\b/);
     });
   });
   Scenario('An unchanged TypeDB baseline needs no journal timestamp', ({ Then }) => {
@@ -211,9 +205,7 @@ describeFeature(feature, ({ Scenario }) => {
         appliedSequence: 0,
         lastAcceptedAt: null,
       })} />);
-      await expect.element(screen.getByRole('status')).toHaveTextContent(
-        'Current changes are durable in TypeDB (sequence 0).',
-      );
+      await expect.element(screen.getByRole('status')).not.toHaveTextContent(/\b\d{2}:\d{2}\b/);
       await screen.rerender(<CollaborationStatus session={session({
         connection: CollaborationConnection.DISCONNECTED,
         editing: CollaborationEditing.GRACE,

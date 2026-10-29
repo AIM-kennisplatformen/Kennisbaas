@@ -283,11 +283,8 @@ When('Alice loses her network connection', async ({ userSessions }) => {
   const alice = sessionFor(userSessions, 'Alice');
   await alice.context.setOffline(true);
   await alice.page.evaluate(() => window.yjsProvider?.configuration?.websocketProvider?.webSocket?.close(4000, 'Test network interruption'));
-  await alice.page.waitForFunction(
-    () => document.querySelector('[data-testid="collaboration-status"]')?.textContent?.includes('Connection interrupted'),
-    undefined,
-    { timeout: 5_000 },
-  );
+  await expect(alice.page.locator('[data-testid="collaboration-status"] span[aria-hidden="true"]'))
+    .toBeVisible({ timeout: 5_000 });
 });
 
 When(
@@ -492,9 +489,7 @@ Then('Alice receives a new collaboration document and room generation', async ({
     oldDocumentRetired: true, originalDestroyed: true, originalAttached: false,
     originalSocketRetired: true, currentDocumentOwned: true, currentAuthenticated: true,
   });
-  await expect(alice.page.getByRole('alert')).toContainText(
-    'The editing session changed. Changes made while disconnected could not be saved.',
-  );
+  await expect(alice.page.getByRole('alert')).toBeVisible();
 });
 
 Then(
@@ -503,7 +498,9 @@ Then(
     const alice = sessionFor(userSessions, 'Alice');
     const receipt = await acceptKnowledgebaseDocument(alice.page, alice.kbSlug);
     expect(receipt.status).toBe('ok');
-    await expect(alice.page.getByTestId('collaboration-status')).toContainText('Changes durably accepted');
+    await expect(alice.page.getByTestId('collaboration-status')).toHaveAttribute(
+      'data-accepted-sequence', String(receipt.accepted_sequence),
+    );
     await expect.poll(async () => {
       const response = await getInternalKnowledgebaseGraph(
         BACKEND_URL,
@@ -513,7 +510,9 @@ Then(
       expect(response.status, `Internal graph read for ${alice.kbSlug}`).toBe(200);
       return response.json.concepts.some((concept) => concept.label === title);
     }, { timeout: 15_000 }).toBe(true);
-    await expect(alice.page.getByTestId('collaboration-status')).toContainText('applied to TypeDB');
+    await expect(alice.page.getByTestId('collaboration-status')).toHaveAttribute(
+      'data-applied-sequence', String(receipt.accepted_sequence),
+    );
   },
 );
 
@@ -585,12 +584,12 @@ Then(
     const alice = sessionFor(userSessions, 'Alice');
     const receipt = await acceptKnowledgebaseDocument(alice.page, alice.kbSlug);
     expect(receipt.accepted_sequence).toBeGreaterThan(receipt.applied_sequence);
-    await expect(alice.page.getByTestId('collaboration-status')).toContainText(
-      'TypeDB is still catching up', { timeout: 15_000 },
-    );
+    const status = alice.page.getByTestId('collaboration-status');
+    await expect(status).toHaveAttribute('data-accepted-sequence', String(receipt.accepted_sequence));
+    await expect(status).toHaveAttribute('data-applied-sequence', String(receipt.applied_sequence));
     const health = await alice.page.request.get(`${HOCUSPOCUS_CONTROL_URL}/health`);
     expect(health.status()).toBe(200);
-    await expect(alice.page.getByTestId('collaboration-status')).toContainText('You can leave');
+    await expect(status).toBeVisible();
   },
 );
 

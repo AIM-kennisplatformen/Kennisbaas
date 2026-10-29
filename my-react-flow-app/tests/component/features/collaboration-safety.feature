@@ -2,7 +2,7 @@
 Feature: Preventive collaboration safety
 
   Scenario: An interrupted connection keeps a visible absolute editing countdown
-    Then the status says changes are tab-only and editing pauses in 02:00
+    Then the countdown advances without restarting the warning or repeating its announcement
 
   Scenario: Editing pauses without moving focus or disabling inspection
     Then the focused inspection control remains focused and the pause is announced as an alert
@@ -14,11 +14,11 @@ Feature: Preventive collaboration safety
   Scenario: Paused editing preserves navigation, selection, inspection, and copying
     Then a concept can still be opened and its wiki text selected and copied
 
-  Scenario: Journal acceptance and database application are separate save milestones
-    Then saving status distinguishes pending, failed, accepted, and database-applied changes
+  Scenario: Accepted changes look saved while the database catches up
+    Then the saved status keeps the acceptance time before and after database application
 
-  Scenario: Disconnecting does not describe already accepted changes as tab-only
-    Then the offline warning preserves the accepted checkpoint and warns about new edits
+  Scenario: Connection warnings stay above dialogs without stealing focus
+    Then a connection warning remains in front of an open dialog and preserves its focused control
 
   Scenario: A changed room generation reports discarded unconfirmed edits
     Then the status alerts that the current server version replaced the disconnected session

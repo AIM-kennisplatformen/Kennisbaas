@@ -8,11 +8,28 @@
 - **Smart Edge Routing** with automatic handle selection for optimal connections
 - **Responsive Layout** that adapts to window size
 
+Routine collaboration status appears as small grey text, 4px from the bottom-left
+corner, with no background, border, or padding. Journal acceptance displays
+"Saved at HH:mm." even while TypeDB application is pending, or "Saved." when no
+acceptance time is available. Status messages omit sequence suffixes.
+
+Save failures, connection loss with unconfirmed or previously accepted edits,
+and discarded edits appear as yellow warning notifications above dialogs, with
+a warning icon and larger black text. Warnings slide in from the bottom-left
+once per warning type and remain visible without an exit animation. Countdown
+ticks do not restart the animation or repeat the screen-reader announcement;
+reduced-motion settings disable the slide. The unchanged saved-baseline
+disconnection, editing-paused, and capacity messages keep their existing treatment.
+
 ### Layout Algorithms
 - **fCoSE Layout** (default) - Force-directed with collision detection
 - **Cola Layout** - Constraint-based force simulation
 - **AVSDF Layout** - Circular arrangement algorithm
 - **Random Layout** - Scattered positioning for contrast
+
+The "Clean-up layout" toolbar button is temporarily hidden. Its implementation
+is retained, and its component and back-navigation tests are skipped until the
+button is re-enabled.
 
 ### Advanced Animations
 - **Smooth 60fps Animations** using requestAnimationFrame

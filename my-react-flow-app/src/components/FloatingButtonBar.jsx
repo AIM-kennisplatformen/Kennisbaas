@@ -92,11 +92,12 @@ export function FloatingButtonBar({
           <Maximize className="w-4 h-4" />
           <span>Fit Map</span>
         </Button>
+        {/* Temporarily hidden; retain the control and handler for re-enabling. */}
         <Button
           type="button"
           variant="outline"
           data-testid="cleanup-layout-button"
-          className="bg-white/95 backdrop-blur-sm shadow-lg hover:bg-white border-gray-200"
+          className="hidden bg-white/95 backdrop-blur-sm shadow-lg hover:bg-white border-gray-200"
           onClick={handleCleanupLayout}
           disabled={isAnimating}
         >

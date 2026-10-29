@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { TriangleAlert } from 'lucide-react';
 
 import {
   CollaborationConnection,
@@ -28,7 +30,8 @@ function statusContent(session, currentTime) {
   if (session.discardedUnconfirmedChanges) {
     return {
       alert: true,
-      text: 'The editing session changed. Changes made while disconnected could not be saved. The current server version has been loaded.',
+      warning: 'session-replaced',
+      text: 'Connection broke. Some changes got lost. Resumed with latest server version.',
     };
   }
   if (session.editing === CollaborationEditing.BLOCKED) {
@@ -45,13 +48,14 @@ function statusContent(session, currentTime) {
     const announcedCountdown = formatCountdown(
       Math.max(0, (session.editBlockAt ?? 0) - (session.disconnectedAt ?? currentTime)),
     );
-    const prefix = session.persistence === CollaborationPersistence.ACCEPTED
-      ? session.acceptedSequence === 0 && session.appliedSequence === 0 && !session.lastAcceptedAt
-        ? 'Connection interrupted. Current changes are durable in TypeDB; new edits remain only in this tab until accepted. Keep this tab open. Editing will pause in '
-        : 'Connection interrupted. Previously accepted changes are safe in the journal; new edits remain only in this tab until accepted. Keep this tab open. Editing will pause in '
-      : 'Connection interrupted. Unconfirmed changes may exist only in this tab. Keep this tab open. Editing will pause in ';
+    const hasSavedBaseline = session.persistence === CollaborationPersistence.ACCEPTED
+      && session.acceptedSequence === 0 && session.appliedSequence === 0 && !session.lastAcceptedAt;
+    const prefix = hasSavedBaseline
+      ? 'Connection interrupted. Current changes are durable in TypeDB; new edits remain only in this tab until accepted. Keep this tab open. Editing will pause in '
+      : "Connection lost, retrying. Don't close this page. Editing will get disabled in ";
     return {
-      alert: false,
+      alert: !hasSavedBaseline,
+      warning: hasSavedBaseline ? null : 'connection-lost',
       prefix,
       countdown: visibleCountdown,
       text: `${prefix}${visibleCountdown}.`,
@@ -61,7 +65,8 @@ function statusContent(session, currentTime) {
   if (session.persistence === CollaborationPersistence.FAILED) {
     return {
       alert: true,
-      text: 'Changes are not durably accepted. Keep this tab open. Reconnect or try again before leaving.',
+      warning: 'save-failed',
+      text: 'Not saved. Reconnect or try again before closing this page.',
     };
   }
   if (
@@ -71,24 +76,21 @@ function statusContent(session, currentTime) {
     return {
       alert: false,
       text: session.persistence === CollaborationPersistence.ACCEPTING
-        ? 'Accepting changes into the durable journal...'
-        : 'Changes are waiting for durable journal acceptance. Keep this tab open.',
+        ? 'Saving...'
+        : "Not saved yet; don't close this page.",
     };
   }
   if (
     session.connection === CollaborationConnection.CONNECTED
     && session.persistence === CollaborationPersistence.ACCEPTED
   ) {
-    const accepted = session.lastAcceptedAt
-      ? `Changes durably accepted at ${formatSavedTime(session.lastAcceptedAt)}`
-      : 'Changes durably accepted';
+    const savedAt = session.lastAcceptedAt ? formatSavedTime(session.lastAcceptedAt) : null;
+    const savedText = session.lastAcceptedAt ? `Saved at ${savedAt}.` : 'Saved.';
     return {
       alert: false,
-      text: session.appliedSequence < session.acceptedSequence
-        ? `${accepted}. TypeDB is still catching up (applied ${session.appliedSequence} of ${session.acceptedSequence}). You can leave; direct database readers may see older values.`
-        : session.lastAcceptedAt
-          ? `${accepted} and applied to TypeDB (sequence ${session.appliedSequence}).`
-          : `Current changes are durable in TypeDB (sequence ${session.appliedSequence}).`,
+      text: session.lastAcceptedAt || session.appliedSequence < session.acceptedSequence
+        ? savedText
+        : 'Current changes are durable in TypeDB.',
     };
   }
   return { alert: false, text: '' };
@@ -113,8 +115,9 @@ export function CollaborationStatus({ session, now, capacityError = null }) {
   }, [now, session.connection, session.editing]);
 
   const content = statusContent(session, now ?? clock);
-  return (
+  const status = (
     <div
+      key={content.warning ?? 'status'}
       role={content.alert || capacityError ? 'alert' : 'status'}
       aria-live={content.alert || capacityError ? 'assertive' : 'polite'}
       aria-atomic="true"
@@ -123,16 +126,22 @@ export function CollaborationStatus({ session, now, capacityError = null }) {
       data-accepted-sequence={session.acceptedSequence ?? undefined}
       data-applied-sequence={session.appliedSequence ?? undefined}
       hidden={!content.text && !capacityError}
-      className="fixed bottom-4 left-1/2 z-20 max-w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 rounded-md border border-slate-300 bg-white/95 px-4 py-2 text-sm leading-5 text-slate-800 shadow-sm"
+      className={content.warning
+        ? 'pointer-events-auto fixed bottom-2 left-2 z-[1400] flex max-w-[min(32rem,calc(100vw-1rem))] items-start gap-3 rounded-md bg-yellow-100 p-4 text-base leading-6 text-black shadow-lg animate-in fade-in-0 slide-in-from-bottom-8 slide-in-from-left-8 duration-300 ease-out motion-reduce:animate-none'
+        : 'fixed bottom-1 left-1 z-20 max-w-[min(44rem,calc(100vw-9rem))] text-xs leading-4 text-slate-500'}
     >
-      {content.countdown ? (
-        <>
-          {content.prefix}
-          <span aria-hidden="true">{content.countdown}</span>
-          .
-        </>
-      ) : content.text}
-      {capacityError && <p>{capacityError}</p>}
+      {content.warning && <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />}
+      <div>
+        {content.countdown ? (
+          <>
+            {content.prefix}
+            <span aria-hidden="true">{content.countdown}</span>
+            .
+          </>
+        ) : content.text}
+        {capacityError && <p>{capacityError}</p>}
+      </div>
     </div>
   );
+  return content.warning ? createPortal(status, document.body) : status;
 }
