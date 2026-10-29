@@ -489,7 +489,7 @@ Then('Alice receives a new collaboration document and room generation', async ({
     oldDocumentRetired: true, originalDestroyed: true, originalAttached: false,
     originalSocketRetired: true, currentDocumentOwned: true, currentAuthenticated: true,
   });
-  await expect(alice.page.getByRole('alert')).toBeVisible();
+  await expect(alice.page.getByRole('alert')).toContainText(/\bchanges\b.*\blost\b/i);
 });
 
 Then(

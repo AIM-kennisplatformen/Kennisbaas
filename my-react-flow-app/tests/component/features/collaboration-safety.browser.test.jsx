@@ -188,12 +188,33 @@ describeFeature(feature, ({ Scenario }) => {
     Then('the status alerts that the current server version replaced the disconnected session', async () => {
       const screen = await render(
         <CollaborationStatus
-          session={session({ discardedUnconfirmedChanges: true })}
+          session={session({
+            connection: CollaborationConnection.CONNECTED,
+            persistence: CollaborationPersistence.FAILED,
+          })}
         />,
       );
       const warning = screen.getByRole('alert');
+      const failureText = warning.element().textContent;
+      const discarded = session({
+        connection: CollaborationConnection.CONNECTED,
+        persistence: CollaborationPersistence.ACCEPTED,
+        lastAcceptedAt: '2026-10-08T12:34:00',
+        acceptedSequence: 8,
+        appliedSequence: 8,
+        discardedUnconfirmedChanges: true,
+      });
+      await screen.rerender(<CollaborationStatus session={discarded} />);
       await expect.element(warning.element().querySelector('svg')).toBeVisible();
       await expect.element(warning).not.toHaveTextContent(/\b\d{2}:\d{2}\b/);
+      await expect.element(warning).toHaveTextContent(/\bchanges\b.*\blost\b/i);
+      await expect.element(warning).not.toHaveTextContent(failureText);
+      const discardedText = warning.element().textContent;
+      await screen.rerender(<CollaborationStatus session={{
+        ...discarded,
+        persistence: CollaborationPersistence.FAILED,
+      }} />);
+      await expect.element(warning).toHaveTextContent(discardedText);
     });
   });
   Scenario('An unchanged TypeDB baseline needs no journal timestamp', ({ Then }) => {
