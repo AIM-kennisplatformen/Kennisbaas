@@ -1,5 +1,4 @@
 import { memo, useState, useRef, useEffect, useCallback } from 'react';
-import { Handle, Position } from '@xyflow/react';
 import { useAtomValue } from 'jotai';
 import { entityAtomFamily } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished } from '../utils/nodeValidation';
@@ -11,17 +10,73 @@ import { useNodeMeasurementRefresh } from '../contexts/NodeMeasurementContext';
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
 import { BorderBeam } from './ui/border-beam';
 
-// `!z-10` keeps the connectable handles above the node's content. Handles sit
-// centred on the node border, so their inner half overlaps the content div;
-// without an explicit stacking order that content (which has pointer-events)
-// paints on top and swallows the pointerdown, so a drag from the handle never
-// starts a connection. This is most visible when zoomed out (handles render
-// only a few pixels wide), and affects real users — not just E2E drags.
-const handleBaseClass =
-  '!w-2.5 !h-2.5 !border-0 !rounded-full transition-all duration-200 !opacity-0 group-hover:!opacity-100 !z-10';
+// Connection handles (plans/g6-port-contract.md §5): plain DOM dots centred on
+// the card border, read by src/graph/connection/ConnectionLayer.jsx through
+// their data attributes. 10px circles, hidden until the card is hovered.
+//
+// The z-index keeps them above the node's content. Handles sit centred on the
+// node border, so their inner half overlaps the content div; without an
+// explicit stacking order that content (which has pointer-events) paints on
+// top and swallows the pointerdown, so a drag from the handle never starts a
+// connection. This is most visible when zoomed out (handles render only a few
+// pixels wide), and affects real users — not just E2E drags.
+//
+// Source and target handles share each border position. The source handle is
+// stacked above the target handle (z-20 over z-10) so a press lands on the
+// source: the edge then runs from the card the drag started on to the card it
+// is dropped on, which is what users got under React Flow too. (A drag from a
+// target handle connects in reverse, so a target on top would flip every new
+// edge.) Target handles remain the drop targets the layer prefers.
+const HANDLE_POSITIONS = ['top', 'right', 'bottom', 'left'];
 
-const sourceHandleClass = `${handleBaseClass} !bg-sky-400/70 hover:!bg-sky-400 hover:!shadow-[0_0_10px_rgba(56,189,248,0.6)]`;
-const targetHandleClass = `${handleBaseClass} !bg-violet-400/70 hover:!bg-violet-400 hover:!shadow-[0_0_10px_rgba(167,139,250,0.6)]`;
+const handlePositionClass = {
+  top: 'left-1/2 top-0',
+  right: 'left-full top-1/2',
+  bottom: 'left-1/2 top-full',
+  left: 'left-0 top-1/2',
+};
+
+const handleBaseClass =
+  'absolute w-2.5 h-2.5 border-0 rounded-full -translate-x-1/2 -translate-y-1/2 cursor-crosshair transition-all duration-200 opacity-0 group-hover:opacity-100';
+
+const sourceHandleClass = `${handleBaseClass} z-20 bg-sky-400/70 hover:bg-sky-400 hover:shadow-[0_0_10px_rgba(56,189,248,0.6)]`;
+const targetHandleClass = `${handleBaseClass} z-10 bg-violet-400/70 hover:bg-violet-400 hover:shadow-[0_0_10px_rgba(167,139,250,0.6)]`;
+
+function stopNativePropagation(event) {
+  event.stopPropagation();
+}
+
+// Native listeners, not React props: G6 forwards DOM events from the node's
+// HTML container to its drag/click behaviours with listeners on that container,
+// which run before React's delegated handlers at the root. Only a listener on
+// the element itself stops the event first. (When the ConnectionLayer is
+// enabled it claims handle presses even earlier, in the capture phase.)
+function guardEvents(element, eventTypes) {
+  eventTypes.forEach((type) => element.addEventListener(type, stopNativePropagation));
+  return () => eventTypes.forEach((type) => element.removeEventListener(type, stopNativePropagation));
+}
+
+const HANDLE_GUARDED_EVENTS = ['pointerdown', 'mousedown'];
+const RENAME_INPUT_GUARDED_EVENTS = ['pointerdown', 'mousedown', 'mouseup', 'click'];
+
+function guardHandlePress(element) {
+  return element ? guardEvents(element, HANDLE_GUARDED_EVENTS) : undefined;
+}
+
+function ConnectionHandle({ type, position }) {
+  const handleId = type === 'source' ? position : `target-${position}`;
+  return (
+    <div
+      ref={guardHandlePress}
+      data-handle
+      data-handle-type={type}
+      data-handle-position={position}
+      data-handleid={handleId}
+      data-testid={`node-${type}-handle-${position}`}
+      className={`${type === 'source' ? sourceHandleClass : targetHandleClass} ${handlePositionClass[position]}`}
+    />
+  );
+}
 
 function formatSubtitleValue(value) {
   if (value == null) {
@@ -39,6 +94,8 @@ function formatSubtitleValue(value) {
   return String(value);
 }
 
+// Exported for tests/unit/nodeSubtitles.test.js; it is pure and only used here.
+// eslint-disable-next-line react-refresh/only-export-components
 export function getSubtitleLines(entity, attributeNames) {
   if (!entity || !Array.isArray(attributeNames)) {
     return [];
@@ -49,6 +106,9 @@ export function getSubtitleLines(entity, attributeNames) {
   });
 }
 
+// Rendered by GraphCanvas through a portal into the node's host element
+// (`[data-graph-node]`), with the React-Flow-style props `{ id, data, selected,
+// dragging }`; `dragging` is not used by the card.
 export function CustomNode({ id, data, selected }) {
   return <NodeCard id={id} data={data} selected={selected} />;
 }
@@ -65,6 +125,17 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
   // Ref mirrors editValue for use in callbacks without stale closures
   const editValueRef = useRef('');
   const inputRef = useRef(null);
+  // The rename input must never start a node drag, canvas pan or node click
+  // (see guardEvents); keep `inputRef` pointing at it for focus handling.
+  const attachRenameInput = useCallback((element) => {
+    inputRef.current = element;
+    if (!element) return undefined;
+    const release = guardEvents(element, RENAME_INPUT_GUARDED_EVENTS);
+    return () => {
+      release();
+      inputRef.current = null;
+    };
+  }, []);
   const titleRef = useRef(null);
   // Store the title value at the moment editing started, for Escape revert
   const originalTitleRef = useRef('');
@@ -90,12 +161,14 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
   const subtitleSignature = JSON.stringify(subtitleLines);
   const subtitleMeasurementRequestKey = data.subtitleMeasurementRequestKey ?? subtitleSignature;
 
-  // Subtitle values and schema metadata arrive outside React Flow's node
-  // measurement cycle. Refresh after the DOM changes so both dimensions and
-  // the four handle positions reflect the current rendered content.
+  // Subtitle values and schema metadata arrive outside the canvas's node
+  // measurement cycle. Refresh after the DOM changes so the measured
+  // dimensions (and with them the edge anchors on the card boundary) reflect
+  // the current rendered content.
+  const onSubtitleMeasured = data.onSubtitleMeasured;
   useEffect(() => requestMeasurement(String(id), () => {
-    data.onSubtitleMeasured?.(String(id), subtitleMeasurementRequestKey);
-  }), [data.onSubtitleMeasured, id, requestMeasurement, subtitleMeasurementRequestKey]);
+    onSubtitleMeasured?.(String(id), subtitleMeasurementRequestKey);
+  }), [onSubtitleMeasured, id, requestMeasurement, subtitleMeasurementRequestKey]);
 
   // Sync remote Y.js changes into local edit value while editing
   // (so collaborator edits appear in the input)
@@ -170,7 +243,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
   }, [id, updateEntityField]);
 
   const handleKeyDown = useCallback((e) => {
-    // Stop propagation to prevent React Flow keyboard shortcuts
+    // Stop propagation to prevent the canvas's keyboard shortcuts
     e.stopPropagation();
 
     if (e.key === 'Enter') {
@@ -187,11 +260,6 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
       revertEdit();
     }
   }, [exitEditMode, revertEdit]);
-
-  // Prevent mouse events from triggering node drag or canvas pan
-  const stopMousePropagation = useCallback((e) => {
-    e.stopPropagation();
-  }, []);
 
   // Focus and select on initial edit entry
   const hasSelectedOnEntryRef = useRef(false);
@@ -252,33 +320,18 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
       role="group"
       aria-label={`${formatTypeName(entityType)}: ${title}`}
     >
-      <Handle
-        type="source"
-        position={Position.Top}
-        id="top"
-        data-testid="node-source-handle-top"
-        className={sourceHandleClass}
-      />
-      <Handle type="source" position={Position.Right} id="right" className={sourceHandleClass} />
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        id="bottom"
-        data-testid="node-source-handle-bottom"
-        className={sourceHandleClass}
-      />
-      <Handle type="source" position={Position.Left} id="left" className={sourceHandleClass} />
-
-      <Handle type="target" position={Position.Top} id="target-top" className={targetHandleClass} />
-      <Handle type="target" position={Position.Right} id="target-right" className={targetHandleClass} />
-      <Handle type="target" position={Position.Bottom} id="target-bottom" className={targetHandleClass} />
-      <Handle type="target" position={Position.Left} id="target-left" className={targetHandleClass} />
+      {HANDLE_POSITIONS.map((position) => (
+        <ConnectionHandle key={`source-${position}`} type="source" position={position} />
+      ))}
+      {HANDLE_POSITIONS.map((position) => (
+        <ConnectionHandle key={`target-${position}`} type="target" position={position} />
+      ))}
 
       <div
-        // Test anchor for node-drag E2E: the whole card is draggable by React
-        // Flow (only the rename input / handles opt out via `nodrag`), so this
-        // is the element tests grab to move a node. Purely an attribute — no
-        // visual or behavioural effect.
+        // Test anchor for node-drag E2E: the whole card is draggable by the
+        // canvas (only the rename input and the handles opt out, by stopping
+        // their presses), so this is the element tests grab to move a node.
+        // Purely an attribute — no visual or behavioural effect.
         data-testid="node-drag-handle"
         className={`
           relative min-w-[140px] max-w-[220px] overflow-hidden rounded-xl
@@ -325,14 +378,10 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
         <div className="flex min-h-[48px] flex-col items-center justify-center px-3 pb-2.5 pt-1.5">
           {isEditing ? (
             <input
-              ref={inputRef}
+              ref={attachRenameInput}
               value={editValue}
               onChange={handleChange}
               onKeyDown={handleKeyDown}
-              onMouseDown={stopMousePropagation}
-              onMouseUp={stopMousePropagation}
-              onClick={stopMousePropagation}
-              onPointerDown={stopMousePropagation}
               aria-label={`Rename ${title}`}
               className="nodrag nopan nowheel w-full bg-transparent border-b-2 border-primary/60 px-0 py-0.5 text-center text-[13px] font-semibold tracking-[-0.015em] text-foreground outline-none"
               style={{ caretColor: entityColor, ...fontStyle }}

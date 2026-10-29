@@ -11,7 +11,7 @@ e2e/
 ├── features/                       # Gherkin behavior specifications
 ├── steps/                          # Global step definitions
 ├── fixtures/                       # Playwright fixtures and GraphPage
-├── support/                        # API, Y.js, workspace, and logging helpers
+├── support/                        # API, Y.js, graph canvas, workspace, and logging helpers
 ├── global-teardown.ts              # Stops only a stack owned by this run
 └── .features-gen/                  # Generated specs; never edit by hand
 ```
@@ -177,6 +177,54 @@ diagnostic. On failure, the reporter removes the unsafe archive, its temporary
 rewrite, and its trace attachment, processes the remaining traces, and reports
 an aggregate error. Raw archives are not quarantined or published. Previously
 corrupted archives are not repaired.
+
+## Graph canvas (AntV G6)
+
+The editor and the public site draw the graph with `src/graph/GraphCanvas.jsx`
+on AntV G6. Node cards are React DOM inside G6 html nodes. Edges, edge labels,
+the viewport and empty-canvas hit testing are drawn on a `<canvas>`, so they have
+no DOM. `e2e/support/graph-helpers.ts` holds the selectors and readers below.
+`GraphPage` builds on them. The full contract is in
+`plans/g6-port-contract.md` §6 and §7.
+
+| What | How tests reach it |
+| --- | --- |
+| Canvas root | `[data-testid="graph-canvas"]`; `data-graph-ready="true"` once the first draw completed |
+| Empty canvas | `[data-testid="graph-pane"]` (G6's main-layer `<canvas>`) |
+| Node | `[data-graph-node]`, `[data-graph-node][data-id="<uuid>"]`; the card's own test ids live inside |
+| Selection | `[data-graph-node][data-selected="true"]` (`"false"` when not selected) |
+| Handles | `[data-handle][data-handle-type="source\|target"][data-handleid="…"]` |
+| Connection drag | `[data-testid="connection-preview"]` (SVG, present only while dragging) |
+| Marquee | `[data-testid="selection-box"]` (DOM, present only while dragging) |
+| Viewport | `getViewport(page)` → `window.__graphApi.getViewport()`, `{ x, y, zoom }` in flow semantics |
+| Edges | `getRenderedEdges(page)` → `window.__graph.getEdgeData()` |
+| Edge label | `clickEdgeLabel(page, id)` clicks at `window.__graphApi.getEdgeLabelScreenPosition(id)` |
+
+`window.__graph` is the G6 `Graph` of the most recently mounted `GraphCanvas`.
+`window.__graphApi` is its api object. Both are cleared on unmount. The
+`Window` typings are declared once in `graph-helpers.ts`, so steps need no
+`@ts-expect-error` for them. The readers fail closed: a missing or detached
+graph throws. It never yields an identity viewport or an empty edge list.
+
+Pointer rules:
+
+- Drive the canvas with `page.mouse` and intermediate `steps`. Do not use
+  `dragTo()`: G6's drag behaviours are driven by `pointermove` events, and
+  `dragTo()` sends a single move to the target's centre.
+- Interaction matrix: a plain left-drag on empty canvas draws a marquee. A
+  middle-button drag (or Space + drag) pans, as does a plain wheel. Ctrl + wheel
+  zooms. Shift + left-drag does nothing.
+- `elementFromPoint` cannot tell an edge from empty canvas, because both return
+  the `<canvas>`. `findEmptyCanvasPoint` accepts a point only when it hits the
+  pane and the pane pixels around it are fully transparent, so nothing is
+  drawn there.
+  Use `GraphPage.clickEmptyCanvas()`, `contextClickEmptyCanvas()` or
+  `doubleClickCanvasAt()` for blank-canvas actions. A raw coordinate may land
+  on an edge.
+- Viewport waits poll `window.__graphApi.getViewport()`.
+  `waitForAnimationComplete` needs three reads within ±0.5 px and ±0.001 zoom.
+  `GraphPage.waitForViewportStable` needs two identical reads. A timeout is a
+  failure.
 
 ## Schema-backed fixtures and layout assertions
 

@@ -6,6 +6,7 @@ import {
   waitForYjsEntities,
   waitForYjsReady,
 } from '../support/yjs-helpers';
+import { GRAPH_NODE } from '../support/graph-helpers';
 
 /**
  * Common Step Definitions
@@ -61,17 +62,17 @@ When('I wait for the graph to stabilize', async ({ graphPage, page }) => {
   let previous: string | null = null;
   let stableReads = 0;
   await expect.poll(async () => {
-    const snapshot = await page.evaluate(() => {
+    const snapshot = await page.evaluate((nodeSelector) => {
       if (window.__layoutMetrics?.isAnimating) return null;
-      const nodes = [...document.querySelectorAll('.react-flow__node')].map((node) => {
+      const nodes = [...document.querySelectorAll(nodeSelector)].map((node) => {
         const { x, y, width, height } = node.getBoundingClientRect();
         return [node.getAttribute('data-id'), x, y, width, height];
       }).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
       if (nodes.length === 0) return null;
-      const viewport = document.querySelector('.react-flow__viewport');
-      if (!viewport) return null;
-      return JSON.stringify([getComputedStyle(viewport).transform, nodes]);
-    });
+      const api = window.__graphApi;
+      if (!api?.isAttached()) return null;
+      return JSON.stringify([api.getViewport(), nodes]);
+    }, GRAPH_NODE);
     stableReads = snapshot !== null && snapshot === previous ? stableReads + 1 : 0;
     previous = snapshot;
     return stableReads;

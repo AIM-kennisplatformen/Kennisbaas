@@ -1,19 +1,24 @@
 import { expect, type Page } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
-import { getViewport, waitForAnimationComplete } from '../support/react-flow-helpers';
+import {
+  GRAPH_CANVAS,
+  GRAPH_NODE,
+  getViewport,
+  waitForAnimationComplete,
+} from '../support/graph-helpers';
 
 /**
  * Step definitions for issue #99 — the dynamic zoom-out limit.
  *
  * At the zoom-out limit, the graph's complete bounding box should occupy
- * ~60% of the available React Flow viewport (whichever axis is the tighter
+ * ~60% of the available graph viewport (whichever axis is the tighter
  * fit): `minZoom = 0.6 * min(Vw/Bw, Vh/Bh)`, clamped so it never exceeds the
  * app's normal default of 0.5 (small graphs are not force-zoomed-out).
  *
  * Test data helper: rather than relying on the (currently broken — issue
  * #101) auto-seeded fcose layout, these steps write additional entities
  * directly into the Y.js `entities` map at deterministic flow-space
- * positions spread across a multiple of the React Flow pane's own pixel
+ * positions spread across a multiple of the graph canvas's own pixel
  * dimensions (1 flow unit == 1 CSS px at zoom 1), so the resulting graph
  * bounds are large/predictable regardless of how the pre-existing seeded
  * nodes ended up positioned.
@@ -31,9 +36,9 @@ type PanBoundaryMeasurement = {
 const panBoundaryOverlaps = new WeakMap<Page, PanBoundaryMeasurement[]>();
 
 async function readGraphOverlap(page: Page, axis: 'x' | 'y'): Promise<PanBoundaryMeasurement> {
-  return page.evaluate((selectedAxis) => {
-    const paneRect = document.querySelector('.react-flow')?.getBoundingClientRect();
-    const nodeRects = Array.from(document.querySelectorAll('.react-flow__node'))
+  return page.evaluate(({ selectedAxis, canvasSelector, nodeSelector }) => {
+    const paneRect = document.querySelector(canvasSelector)?.getBoundingClientRect();
+    const nodeRects = Array.from(document.querySelectorAll(nodeSelector))
       .map((element) => element.getBoundingClientRect());
     if (!paneRect || nodeRects.length === 0) throw new Error('Graph bounds are unavailable.');
     const graphStart = Math.min(...nodeRects.map((rect) => selectedAxis === 'x' ? rect.left : rect.top));
@@ -45,7 +50,7 @@ async function readGraphOverlap(page: Page, axis: 'x' | 'y'): Promise<PanBoundar
       edge: graphStart <= paneStart ? 'start' : graphEnd >= paneEnd ? 'end' : 'inside',
       overlap: Math.max(0, Math.min(graphEnd, paneEnd) - Math.max(graphStart, paneStart)),
     };
-  }, axis);
+  }, { selectedAxis: axis, canvasSelector: GRAPH_CANVAS, nodeSelector: GRAPH_NODE });
 }
 
 async function panToBoundary(
@@ -53,10 +58,11 @@ async function panToBoundary(
   deltaX: number,
   deltaY: number,
 ): Promise<void> {
-  const pane = page.locator('.react-flow');
+  const pane = page.locator(GRAPH_CANVAS);
   const box = await pane.boundingBox();
-  if (!box) throw new Error('Could not find React Flow canvas.');
+  if (!box) throw new Error('Could not find the graph canvas.');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // A plain wheel pans the graph (interaction matrix, contract §3).
   for (let tick = 0; tick < 12; tick += 1) {
     await page.mouse.wheel(deltaX, deltaY);
   }
@@ -71,13 +77,13 @@ async function addSpreadNodes(
 ): Promise<void> {
   const batchLabel = `Zoom Test ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await page.evaluate(
-    ({ count: nodeCount, spanMultiplier: multiplier, batchLabel: labelPrefix }) => {
+    ({ count: nodeCount, spanMultiplier: multiplier, batchLabel: labelPrefix, canvasSelector }) => {
       // @ts-expect-error - window.ydoc is exposed by the app
       const ydoc = window.ydoc;
       if (!ydoc) throw new Error('window.ydoc is not available');
 
-      const paneEl = document.querySelector('.react-flow');
-      if (!paneEl) throw new Error('.react-flow pane not found');
+      const paneEl = document.querySelector(canvasSelector);
+      if (!paneEl) throw new Error(`${canvasSelector} not found`);
       const rect = paneEl.getBoundingClientRect();
 
       const entitiesMap = ydoc.getMap('entities');
@@ -108,44 +114,43 @@ async function addSpreadNodes(
         }
       });
     },
-    { count, spanMultiplier, batchLabel },
+    { count, spanMultiplier, batchLabel, canvasSelector: GRAPH_CANVAS },
   );
 
-  await expect.poll(() => page.evaluate((labelPrefix) => {
-    const addedNodes = Array.from(document.querySelectorAll('.react-flow__node'))
+  await expect.poll(() => page.evaluate(({ labelPrefix, nodeSelector }) => {
+    const addedNodes = Array.from(document.querySelectorAll(nodeSelector))
       .filter((node) => node.textContent?.includes(labelPrefix));
     return addedNodes.filter((node) => {
       const rect = node.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0;
     }).length;
-  }, batchLabel), { timeout: 5_000, message: 'Spread nodes never mounted with measured bounds' })
+  }, { labelPrefix: batchLabel, nodeSelector: GRAPH_NODE }), { timeout: 5_000, message: 'Spread nodes never mounted with measured bounds' })
     .toBe(count);
 }
 
 async function zoomOutToLimit(page: Page): Promise<void> {
-  const canvas = page.locator('.react-flow');
+  const canvas = page.locator(GRAPH_CANVAS);
 
   // New nodes are added directly into Y.js (bypassing the "Fit Map"/initial
   // `fitView` that only ran once, at mount, for the original seeded graph),
   // so the current viewport can be stale — centered on a smaller/older graph
   // — and might not even show the newly-added nodes. Center on the CURRENT
   // full graph bounds first so zooming out around the pane's center keeps the
-  // whole graph centered (a d3-zoom `scaleTo` around a screen point keeps
-  // that point's world coordinate fixed, so centering first is what makes
+  // whole graph centered (zooming around a screen point keeps that point's
+  // world coordinate fixed, so centering first is what makes
   // "zoom out around pane-center" converge on "whole graph fits without
   // clipping" rather than drifting off to one side).
   await page.getByRole('button', { name: /fit map/i }).click();
   await waitForAnimationComplete(page, 3000);
 
   const box = await canvas.boundingBox();
-  if (!box) throw new Error('Could not find React Flow canvas');
+  if (!box) throw new Error('Could not find the graph canvas');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 
-  // Hold the platform zoom-activation key (Control — the Playwright Desktop
-  // Chrome device profile always reports a non-Mac user agent, so React
-  // Flow's `zoomActivationKeyCode` default resolves to 'Control' regardless
-  // of the host OS) so wheel events zoom instead of panning
-  // (`panOnScroll` is enabled on this app's `<ReactFlow>`).
+  // Hold Control so wheel events zoom around the pointer instead of panning:
+  // a plain wheel pans, Ctrl/Cmd + wheel zooms (interaction matrix, contract
+  // §3). Control works on every host OS because the Playwright Desktop Chrome
+  // profile reports a non-Mac user agent.
   await page.keyboard.down('Control');
   try {
     let previousZoom = Number.POSITIVE_INFINITY;
@@ -177,10 +182,10 @@ async function getGraphBoundsOccupancy(page: Page): Promise<{
   nodeCount: number;
   clipped: boolean;
 }> {
-  return page.evaluate(() => {
-    const paneEl = document.querySelector('.react-flow');
+  return page.evaluate(({ canvasSelector, nodeSelector }) => {
+    const paneEl = document.querySelector(canvasSelector);
     const paneRect = paneEl?.getBoundingClientRect();
-    const nodeRects = Array.from(document.querySelectorAll('.react-flow__node'))
+    const nodeRects = Array.from(document.querySelectorAll(nodeSelector))
       .map((el) => el.getBoundingClientRect());
 
     if (!paneRect || nodeRects.length === 0) {
@@ -216,7 +221,7 @@ async function getGraphBoundsOccupancy(page: Page): Promise<{
       nodeCount: nodeRects.length,
       clipped,
     };
-  });
+  }, { canvasSelector: GRAPH_CANVAS, nodeSelector: GRAPH_NODE });
 }
 
 // ─────────────────────────────────────────────────

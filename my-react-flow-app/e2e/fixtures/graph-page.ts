@@ -1,17 +1,40 @@
 import { Page, Locator, expect } from '@playwright/test';
 import type { WorkspaceEntry } from '../support/test-workspace';
 import { redactCredentials, redactDiagnosticUrl } from '../support/logging';
-import { getViewport } from '../support/react-flow-helpers';
+import {
+  CONNECTION_PREVIEW,
+  EXACT_VIEWPORT,
+  GRAPH_CANVAS,
+  GRAPH_CANVAS_READY,
+  GRAPH_NODE,
+  GRAPH_PANE,
+  SELECTED_GRAPH_NODE,
+  SELECTION_BOX,
+  SOURCE_HANDLE,
+  TARGET_HANDLE,
+  findEmptyCanvasPoint,
+  fractionGridPoints,
+  getRenderedEdgeCount,
+  getViewport,
+  graphNodeSelector,
+  isPaneAt,
+  sourceHandleSelector,
+  targetHandleSelector,
+  waitForStableViewport,
+  type ScreenPoint,
+} from '../support/graph-helpers';
 
 /**
- * Page Object for the React Flow knowledge graph.
+ * Page Object for the knowledge graph canvas (`GraphCanvas`, AntV G6).
  *
  * This class encapsulates all interactions with the graph UI,
  * providing a clean API for step definitions to use.
  *
  * Key features:
- * - Locators for graph elements (canvas, nodes, edges)
- * - Custom drag simulation using `page.mouse` API (required for React Flow)
+ * - Locators for graph elements (canvas root, node hosts, handles); edges have
+ *   no DOM and are read from `window.__graph` (see support/graph-helpers.ts)
+ * - Pointer simulation through the `page.mouse` API with intermediate moves
+ * - Empty-canvas hit testing that also avoids edges drawn on the canvas
  * - Y.js state verification helpers
  */
 export class GraphPage {
@@ -35,8 +58,8 @@ export class GraphPage {
   constructor(page: Page) {
     this.page = page;
 
-    // React Flow renders inside a div with class "react-flow"
-    this.graphCanvas = page.locator('.react-flow');
+    // The GraphCanvas root (plans/g6-port-contract.md §6).
+    this.graphCanvas = page.locator(GRAPH_CANVAS);
 
     // Detail panel selector (adjust based on actual component)
     this.detailPanel = page.locator('[data-testid="detail-panel"]');
@@ -67,12 +90,12 @@ export class GraphPage {
   }
 
   /**
-   * Wait for the graph to finish loading.
-   * This checks for the presence of nodes in the React Flow canvas.
+   * Wait for the graph to finish loading: Y.js synced with entities, the
+   * GraphCanvas root reports its first completed draw, and a node card exists.
    */
   async waitForGraphLoaded(timeoutMs = 30_000): Promise<void> {
     try {
-      await this.page.waitForFunction(() => {
+      await this.page.waitForFunction(({ readySelector, nodeSelector }) => {
         // @ts-expect-error test diagnostics are intentionally exposed by the app.
         const startup = window.yjsStartup;
         // @ts-expect-error provider is intentionally exposed by the app.
@@ -85,8 +108,9 @@ export class GraphPage {
           && provider?.configuration?.websocketProvider?.status === 'connected'
           && provider?.synced === true
           && ydoc?.getMap('entities').size > 0
-          && document.querySelector('.react-flow__node') !== null;
-      }, undefined, { timeout: timeoutMs });
+          && document.querySelector(readySelector) !== null
+          && document.querySelector(nodeSelector) !== null;
+      }, { readySelector: GRAPH_CANVAS_READY, nodeSelector: GRAPH_NODE }, { timeout: timeoutMs });
     } catch (error) {
       const diagnostics = await this.entryDiagnostics();
       throw new Error(
@@ -111,7 +135,7 @@ export class GraphPage {
     }
 
     try {
-      const browserState = await this.page.evaluate((kbSlug) => {
+      const browserState = await this.page.evaluate(({ kbSlug, canvasSelector, nodeSelector }) => {
         // @ts-expect-error - provider is intentionally exposed for E2E diagnostics.
         const provider = window.yjsProvider ?? null;
         // @ts-expect-error - startup state is intentionally exposed for E2E diagnostics.
@@ -136,7 +160,10 @@ export class GraphPage {
             chooser: Boolean(document.querySelector('[data-testid="kb-team-chooser"]')),
             loading: Boolean(document.querySelector('[data-testid="collaboration-loading"]')),
             error: document.querySelector('[data-testid="collaboration-error"]')?.textContent || '',
-            graph: Boolean(document.querySelector('.react-flow')),
+            graph: Boolean(document.querySelector(canvasSelector)),
+            graphReady: document.querySelector(canvasSelector)?.getAttribute('data-graph-ready') === 'true',
+            graphApiAttached: window.__graphApi?.isAttached() === true,
+            renderedNodes: document.querySelectorAll(nodeSelector).length,
           },
           startup: {
             state: startup?.startupState ?? null,
@@ -157,7 +184,7 @@ export class GraphPage {
             entitiesMapSize,
           },
         };
-      }, this.kbSlug);
+      }, { kbSlug: this.kbSlug, canvasSelector: GRAPH_CANVAS, nodeSelector: GRAPH_NODE });
       return {
         ...browserState,
         url: redactDiagnosticUrl(browserState.url),
@@ -182,7 +209,7 @@ export class GraphPage {
    * the same default position (0,0) and therefore renders stacked on top of
    * one another. Any interaction that targets a *specific* node by screen
    * position (e.g. dragging a handle from node A onto node B) is unreliable
-   * while nodes overlap, because the topmost node in z-order — not the DOM
+   * while nodes overlap, because the topmost card in z-order — not the DOM
    * `.nth(n)` node — receives the drop.
    *
    * This helper polls the rendered node bounding boxes and resolves once the
@@ -193,9 +220,9 @@ export class GraphPage {
     await expect
       .poll(
         async () =>
-          this.page.evaluate((min) => {
+          this.page.evaluate(({ min, nodeSelector }) => {
             const nodes = Array.from(
-              document.querySelectorAll('.react-flow__node'),
+              document.querySelectorAll(nodeSelector),
             ).slice(0, Math.max(min, 5));
             if (nodes.length < min) return 0;
             const positions = new Set(
@@ -206,7 +233,7 @@ export class GraphPage {
               }),
             );
             return positions.size;
-          }, minDistinct),
+          }, { min: minDistinct, nodeSelector: GRAPH_NODE }),
         {
           timeout,
           message: `Graph nodes did not reach ${minDistinct} distinct positions (layout never settled)`,
@@ -219,7 +246,7 @@ export class GraphPage {
    * Get all visible nodes in the graph.
    */
   getNodes(): Locator {
-    return this.page.locator('.react-flow__node');
+    return this.page.locator(GRAPH_NODE);
   }
 
   /**
@@ -227,7 +254,7 @@ export class GraphPage {
    */
   getNodeByLabel(label: string): Locator {
     const exactTitle = this.page.getByTestId('node-title').getByText(label, { exact: true });
-    return this.page.locator('.react-flow__node').filter({ has: exactTitle });
+    return this.page.locator(GRAPH_NODE).filter({ has: exactTitle });
   }
 
   async resolveNodeUuidByTitle(label: string): Promise<string> {
@@ -246,10 +273,10 @@ export class GraphPage {
   }
 
   /**
-   * Get a node by its ID (the data-id attribute).
+   * Get a node host by its ID (the data-id attribute).
    */
   getNodeById(id: string): Locator {
-    return this.page.locator(`.react-flow__node[data-id="${id}"]`);
+    return this.page.locator(graphNodeSelector(id));
   }
 
   /**
@@ -279,23 +306,21 @@ export class GraphPage {
   }
 
   /**
-   * Drag a node by a specified offset.
+   * Drag a node by a specified offset in screen pixels.
    *
-   * CRITICAL: Playwright's built-in `dragTo()` does NOT work with React Flow
-   * because it doesn't properly trigger the drag events that React Flow listens for.
+   * CRITICAL: do not use Playwright's `dragTo()` for graph nodes. G6's
+   * `drag-element` behaviour is driven by the pointer events the card
+   * forwards; `dragTo()` sends a single move to the target element's centre
+   * instead of a stepped drag by an offset.
    *
    * This method uses the low-level `page.mouse` API to:
-   * 1. Move to the drag handle area (left side of node, NOT the .nodrag content area)
+   * 1. Move to the centre of the card body (`node-drag-handle`)
    * 2. Press mouse down
-   * 3. Move incrementally (with steps) to trigger drag events
+   * 3. Move incrementally (with steps) so every move fires a drag event
    * 4. Release mouse
    *
-   * The `steps` parameter is crucial - React Flow needs intermediate move events
-   * to properly track the drag.
-   *
-   * Strategy: Target the left edge of the node where the drag handle is located
-   * (24px wide strip). This is more reliable than finding the nested handle element
-   * which may have bounding box issues due to CSS transforms.
+   * Screen deltas divide by the viewport zoom to give flow deltas; the zoom is
+   * read from `window.__graphApi` before the drag.
    *
    * @param node - The Locator for the node to drag
    * @param deltaX - Horizontal pixels to drag (positive = right)
@@ -314,7 +339,7 @@ export class GraphPage {
       throw new Error('Could not get drag handle bounding box for drag operation');
     }
     const { zoom } = await getViewport(this.page);
-    if (!Number.isFinite(zoom) || zoom <= 0) throw new Error(`Invalid React Flow zoom ${zoom}`);
+    if (!Number.isFinite(zoom) || zoom <= 0) throw new Error(`Invalid graph zoom ${zoom}`);
 
     const startX = rect.x + rect.width / 2;
     const startY = rect.y + rect.height / 2;
@@ -364,112 +389,67 @@ export class GraphPage {
   }
 
   /**
-   * Wait for the React Flow viewport transform to stop changing, so a focus
-   * animation does not drift a node under a point between measuring and clicking.
+   * Wait for the graph viewport to stop changing, so a focus animation does
+   * not drift a node under a point between measuring and clicking. Reads
+   * `window.__graphApi.getViewport()`; throws when it does not settle in time.
    */
   async waitForViewportStable(timeout = 3000): Promise<void> {
-    const viewport = this.page.locator('.react-flow__viewport');
-    const start = Date.now();
-    let last: string | null = null;
-    while (Date.now() - start < timeout) {
-      const current = await viewport
-        .evaluate((el) => (el as HTMLElement).style.transform)
-        .catch(() => null);
-      if (current !== null && current === last) return;
-      last = current;
-      await this.page.waitForTimeout(120);
-    }
+    await waitForStableViewport(this.page, {
+      timeout,
+      intervalMs: 120,
+      requiredStableReads: 1,
+      tolerance: EXACT_VIEWPORT,
+      description: 'Graph viewport',
+    });
+  }
 
-    throw new Error(`React Flow viewport did not stabilize within ${timeout}ms`);
+  /** The scan used for blank-canvas clicks: the area right of the detail panel. */
+  private async blankCanvasScanPoints(): Promise<ScreenPoint[]> {
+    const box = await this.graphCanvas.boundingBox();
+    if (!box) throw new Error('Cannot get graph canvas bounding box');
+    return fractionGridPoints(box, { from: 0.45, to: 0.9, step: 0.04 }, { from: 0.3, to: 0.85, step: 0.04 });
   }
 
   /**
-   * Click an empty area of the canvas so the click lands on the React Flow pane
-   * (not a node, edge, the detail panel, or a floating control). Waits for the
-   * viewport to settle, then picks a point whose neighbourhood is all pane
-   * (margin guard) so an animation/sub-pixel drift cannot put a node under it.
+   * Click an empty area of the canvas so the click lands on the bare canvas
+   * (not a node card, an edge or its label, the detail panel, or a floating
+   * control). Waits for the viewport to settle, then picks a point whose
+   * neighbourhood is all pane (margin guard) and has nothing drawn around it,
+   * so an animation/sub-pixel drift cannot put a node or edge under it.
    * (story 031 — clearing the CCN)
    */
   async clickEmptyCanvas(): Promise<void> {
     await this.waitForViewportStable();
-    const point = await this.page.evaluate(() => {
-      const canvas = document.querySelector('.react-flow');
-      if (!canvas) return null;
-      const cb = canvas.getBoundingClientRect();
-      const isPane = (x: number, y: number) => {
-        const el = document.elementFromPoint(x, y);
-        return !!el && el.classList?.contains('react-flow__pane');
-      };
-      const m = 16;
-      const clear = (x: number, y: number) =>
-        isPane(x, y) && isPane(x - m, y) && isPane(x + m, y) && isPane(x, y - m) && isPane(x, y + m);
-      // Scan the area to the right of the detail panel; pane shows through where
-      // no node/edge overlaps.
-      for (let fy = 0.3; fy <= 0.85; fy += 0.04) {
-        for (let fx = 0.45; fx <= 0.9; fx += 0.04) {
-          const x = cb.left + cb.width * fx;
-          const y = cb.top + cb.height * fy;
-          if (clear(x, y)) return { x, y };
-        }
-      }
-      return null;
-    });
+    const point = await findEmptyCanvasPoint(this.page, await this.blankCanvasScanPoints(), { margin: 16 });
     if (!point) throw new Error('Could not find an empty pane region to click');
     await this.page.mouse.click(point.x, point.y);
   }
 
   async doubleClickCanvasAt(xRatio = 0.7, yRatio = 0.7): Promise<void> {
     await this.waitForViewportStable();
-    const point = await this.page.evaluate(({ xRatio, yRatio }) => {
-      const pane = document.querySelector('.react-flow__pane');
-      if (!pane) return null;
-      const rect = pane.getBoundingClientRect();
-      const preferred = {
-        x: rect.left + rect.width * xRatio,
-        y: rect.top + rect.height * yRatio,
-      };
-      if (document.elementFromPoint(preferred.x, preferred.y)?.classList.contains('react-flow__pane')) {
-        return preferred;
+    const rect = await this.page.locator(GRAPH_PANE).boundingBox();
+    if (!rect) throw new Error('Cannot get graph pane bounding box');
+    const candidates: ScreenPoint[] = [{
+      x: rect.x + rect.width * xRatio,
+      y: rect.y + rect.height * yRatio,
+    }];
+    for (let y = rect.y + 80; y < rect.y + rect.height - 80; y += 60) {
+      for (let x = rect.x + rect.width * 0.45; x < rect.x + rect.width - 80; x += 60) {
+        candidates.push({ x, y });
       }
-      for (let y = rect.top + 80; y < rect.bottom - 80; y += 60) {
-        for (let x = rect.left + rect.width * 0.45; x < rect.right - 80; x += 60) {
-          if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) {
-            return { x, y };
-          }
-        }
-      }
-      return null;
-    }, { xRatio, yRatio });
+    }
+    const point = await findEmptyCanvasPoint(this.page, candidates);
     if (!point) throw new Error('Could not find an empty pane region to double-click');
     await this.page.mouse.dblclick(point.x, point.y);
   }
 
   /**
    * Right-click an empty area of the canvas so the context menu opens on the
-   * React Flow pane (mirrors clickEmptyCanvas but with the secondary button).
+   * bare canvas (mirrors clickEmptyCanvas but with the secondary button).
    */
   async contextClickEmptyCanvas({ control = false } = {}): Promise<void> {
     await this.waitForViewportStable();
-    const point = await this.page.evaluate(() => {
-      const canvas = document.querySelector('.react-flow');
-      if (!canvas) return null;
-      const cb = canvas.getBoundingClientRect();
-      const isPane = (x: number, y: number) => {
-        const el = document.elementFromPoint(x, y);
-        return !!el && el.classList?.contains('react-flow__pane');
-      };
-      const m = 16;
-      const clear = (x: number, y: number) =>
-        isPane(x, y) && isPane(x - m, y) && isPane(x + m, y) && isPane(x, y - m) && isPane(x, y + m);
-      for (let fy = 0.3; fy <= 0.85; fy += 0.04) {
-        for (let fx = 0.45; fx <= 0.9; fx += 0.04) {
-          const x = cb.left + cb.width * fx;
-          const y = cb.top + cb.height * fy;
-          if (clear(x, y)) return { x, y };
-        }
-      }
-      return null;
-    });
+    const point = await findEmptyCanvasPoint(this.page, await this.blankCanvasScanPoints(), { margin: 16 });
     if (!point) throw new Error('Could not find an empty pane region to right-click');
     if (control) await this.page.keyboard.down('Control');
     try {
@@ -483,10 +463,12 @@ export class GraphPage {
   }
 
   /**
-   * Draw a rubber-band selection box on the pane between two fractional points
-   * of the canvas (Miro-style marquee). Relies on `selectionOnDrag` so a plain
-   * left-drag on the pane selects instead of panning. The start point must be on
-   * empty pane; callers typically place known nodes first (spreadTwoNodesForDrag).
+   * Draw a rubber-band selection box on the canvas between two fractional
+   * points of the canvas (Miro-style marquee). A plain left-drag on empty
+   * canvas selects instead of panning (interaction matrix, contract §3). The
+   * start point must be on empty canvas; callers typically place known nodes
+   * first (spreadTwoNodesForDrag). The DOM marquee must be visible mid-drag,
+   * which proves the gesture was a selection and not a pan or a node drag.
    */
   async dragSelectionBox(
     fromXFrac: number,
@@ -497,88 +479,72 @@ export class GraphPage {
     await this.waitForViewportStable();
     const box = await this.graphCanvas.boundingBox();
     if (!box) throw new Error('Cannot get canvas bounding box');
-    let fx = box.x + box.width * fromXFrac;
-    let fy = box.y + box.height * fromYFrac;
+    const requested = { x: box.x + box.width * fromXFrac, y: box.y + box.height * fromYFrac };
     const tx = box.x + box.width * toXFrac;
     const ty = box.y + box.height * toYFrac;
 
-    // Guard: the marquee must START on empty pane (a left-drag that begins on a
-    // node would drag the node instead). If the requested start sits on a node or
-    // control, scan outward for a nearby point that is the bare pane.
-    const startPoint = await this.page.evaluate(
-      ({ x, y }) => {
-        const isPane = (px: number, py: number) => {
-          const el = document.elementFromPoint(px, py);
-          return !!el && el.classList?.contains('react-flow__pane');
-        };
-        if (isPane(x, y)) return { x, y };
-        for (let r = 12; r <= 160; r += 12) {
-          for (const [dx, dy] of [[0, -r], [r, 0], [0, r], [-r, 0], [r, r], [-r, r], [r, -r], [-r, -r]]) {
-            if (isPane(x + dx, y + dy)) return { x: x + dx, y: y + dy };
-          }
-        }
-        return null;
-      },
-      { x: fx, y: fy },
-    );
-    if (!startPoint) throw new Error('Could not find an empty pane point to start the marquee');
-    fx = startPoint.x;
-    fy = startPoint.y;
+    // Guard: the marquee must START on empty canvas (a left-drag that begins on
+    // a node would drag the node, one on an edge would not start a marquee). If
+    // the requested start is covered, scan outward for a nearby empty point.
+    const candidates: ScreenPoint[] = [requested];
+    for (let r = 12; r <= 160; r += 12) {
+      for (const [dx, dy] of [[0, -r], [r, 0], [0, r], [-r, 0], [r, r], [-r, r], [r, -r], [-r, -r]]) {
+        candidates.push({ x: requested.x + dx, y: requested.y + dy });
+      }
+    }
+    const start = await findEmptyCanvasPoint(this.page, candidates);
+    if (!start) throw new Error('Could not find an empty pane point to start the marquee');
 
-    await this.page.mouse.move(fx, fy);
+    await this.page.mouse.move(start.x, start.y);
     await this.page.mouse.down();
-    // Intermediate moves so React Flow registers a selection drag, not a click.
-    await this.page.mouse.move(fx + (tx - fx) / 2, fy + (ty - fy) / 2, { steps: 10 });
-    await this.page.mouse.move(tx, ty, { steps: 10 });
-    ;
-    await this.page.mouse.up();
-    ;
+    try {
+      // Intermediate moves so the canvas registers a selection drag, not a click.
+      await this.page.mouse.move(start.x + (tx - start.x) / 2, start.y + (ty - start.y) / 2, { steps: 10 });
+      await expect(
+        this.page.locator(SELECTION_BOX),
+        'A plain left-drag on empty canvas must draw the selection marquee',
+      ).toBeVisible();
+      await this.page.mouse.move(tx, ty, { steps: 10 });
+    } finally {
+      await this.page.mouse.up();
+    }
   }
 
   /**
-   * Click empty space *inside* the selection's bounds (the union of the selected
-   * nodes' rectangles) but NOT on any node. Miro-style this must clear the
-   * selection just like clicking bare canvas (#17) — the NodesSelection overlay
-   * is hidden after a marquee, so the click lands on the pane directly. Scans
-   * the selection bounds for a point that is bare pane before clicking it.
+   * Click empty canvas *inside* the selection's bounds (the union of the
+   * selected nodes' rectangles) but NOT on any node, edge or edge label.
+   * Miro-style this must clear the selection just like clicking bare canvas
+   * (#17). React Flow drew a NodesSelection rectangle over that area; the G6
+   * canvas has none (contract §6), so the gap is plain canvas and the click is
+   * a canvas click at a point between the selected cards.
    */
   async clickSelectionOverlayGap(): Promise<void> {
-    const point = await this.page.evaluate(() => {
-      const selected = Array.from(document.querySelectorAll('.react-flow__node.selected'));
-      if (selected.length === 0) return null;
-      const rects = selected.map((n) => n.getBoundingClientRect());
-      const rb = {
-        left: Math.min(...rects.map((r) => r.left)),
-        top: Math.min(...rects.map((r) => r.top)),
-        right: Math.max(...rects.map((r) => r.right)),
-        bottom: Math.max(...rects.map((r) => r.bottom)),
-      };
-      const width = rb.right - rb.left;
-      const height = rb.bottom - rb.top;
-      const isPane = (x: number, y: number) => {
-        const el = document.elementFromPoint(x, y);
-        return !!el && el.classList?.contains('react-flow__pane');
-      };
-      // Scan the selection bounds (centre row first) for a bare-pane point.
-      for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8]) {
-        for (let fx = 0.1; fx <= 0.9; fx += 0.05) {
-          const x = rb.left + width * fx;
-          const y = rb.top + height * fy;
-          if (isPane(x, y)) return { x, y };
-        }
+    const rects = await this.page.locator(SELECTED_GRAPH_NODE).evaluateAll((nodes) => nodes.map((node) => {
+      const rect = node.getBoundingClientRect();
+      return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+    }));
+    if (rects.length === 0) throw new Error('No selected nodes: there is no selection to click inside');
+    const left = Math.min(...rects.map((r) => r.left));
+    const top = Math.min(...rects.map((r) => r.top));
+    const width = Math.max(...rects.map((r) => r.right)) - left;
+    const height = Math.max(...rects.map((r) => r.bottom)) - top;
+    // Scan the selection bounds (centre row first) for an empty canvas point.
+    const candidates: ScreenPoint[] = [];
+    for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+      for (let fx = 0.1; fx <= 0.9; fx += 0.05) {
+        candidates.push({ x: left + width * fx, y: top + height * fy });
       }
-      return null;
-    });
+    }
+    const point = await findEmptyCanvasPoint(this.page, candidates);
     if (!point) throw new Error('No empty pane point found inside the selection bounds');
     await this.page.mouse.click(point.x, point.y);
-    ;
   }
 
   /**
-   * Count nodes currently marked selected by React Flow (`.selected` class).
+   * Count node hosts currently marked selected (`data-selected="true"`).
    */
   async getSelectedNodeCount(): Promise<number> {
-    return this.page.locator('.react-flow__node.selected').count();
+    return this.page.locator(SELECTED_GRAPH_NODE).count();
   }
 
   /**
@@ -634,29 +600,21 @@ export class GraphPage {
   }
 
   /**
-   * Get the current node position from the DOM (transform style).
+   * Get the node's rendered position in flow coordinates: the host's on-screen
+   * top-left corner converted with `window.__graphApi.screenToFlowPosition`.
+   * This observes what G6 actually draws, so it also catches a renderer-only
+   * move that never reached the model.
    */
   async getNodePosition(node: Locator): Promise<{ x: number; y: number }> {
-    const transform = await node.evaluate((el) => {
-      return window.getComputedStyle(el).transform;
+    await node.waitFor({ state: 'attached' });
+    return node.evaluate((element) => {
+      const api = window.__graphApi;
+      if (!api?.isAttached()) {
+        throw new Error('window.__graphApi is not attached; cannot convert the node position to flow coordinates');
+      }
+      const rect = element.getBoundingClientRect();
+      return api.screenToFlowPosition({ x: rect.left, y: rect.top });
     });
-
-    // Parse transform matrix: matrix(a, b, c, d, tx, ty)
-    // We want tx and ty (translation values)
-    const match = transform.match(/matrix\([^,]+,[^,]+,[^,]+,[^,]+,\s*([^,]+),\s*([^)]+)\)/);
-    if (match) {
-      return {
-        x: parseFloat(match[1]),
-        y: parseFloat(match[2]),
-      };
-    }
-
-    // Fallback: try to get from bounding box
-    const box = await node.boundingBox();
-    return {
-      x: box?.x ?? 0,
-      y: box?.y ?? 0,
-    };
   }
 
   // ─────────────────────────────────────────────────
@@ -664,46 +622,45 @@ export class GraphPage {
   // ─────────────────────────────────────────────────
 
   /**
-   * Get source handles on a node (type="source").
-   * React Flow renders handles as elements with class `.react-flow__handle-source`.
+   * Get source handles on a node (`[data-handle][data-handle-type="source"]`).
    */
   getSourceHandles(node: Locator): Locator {
-    return node.locator('.react-flow__handle.source');
+    return node.locator(SOURCE_HANDLE);
   }
 
   /**
-   * Get target handles on a node (type="target").
+   * Get target handles on a node (`[data-handle][data-handle-type="target"]`).
    */
   getTargetHandles(node: Locator): Locator {
-    return node.locator('.react-flow__handle.target');
+    return node.locator(TARGET_HANDLE);
   }
 
   /**
    * Get a specific source handle by position ID (top, right, bottom, left).
    */
   getSourceHandle(node: Locator, position: string): Locator {
-    return node.locator(`.react-flow__handle.source[data-handleid="${position}"]`);
+    return node.locator(sourceHandleSelector(position));
   }
 
   /**
    * Get a specific target handle by position ID (target-top, target-right, etc.).
    */
   getTargetHandle(node: Locator, position: string): Locator {
-    return node.locator(`.react-flow__handle.target[data-handleid="${position}"]`);
+    return node.locator(targetHandleSelector(position));
   }
 
   /**
    * Get the first node on the canvas.
    */
   getFirstNode(): Locator {
-    return this.page.locator('.react-flow__node').first();
+    return this.page.locator(GRAPH_NODE).first();
   }
 
   /**
    * Get the second node on the canvas.
    */
   getSecondNode(): Locator {
-    return this.page.locator('.react-flow__node').nth(1);
+    return this.page.locator(GRAPH_NODE).nth(1);
   }
 
   /**
@@ -766,8 +723,8 @@ export class GraphPage {
   private async getNodeRects(): Promise<
     Array<{ id: string; x: number; y: number; w: number; h: number }>
   > {
-    return this.page.evaluate(() =>
-      Array.from(document.querySelectorAll('.react-flow__node'))
+    return this.page.evaluate((nodeSelector) =>
+      Array.from(document.querySelectorAll(nodeSelector))
         .map((el) => {
           const r = el.getBoundingClientRect();
           return {
@@ -779,7 +736,7 @@ export class GraphPage {
           };
         })
         .filter((n) => n.id),
-    );
+    GRAPH_NODE);
   }
 
   /**
@@ -871,7 +828,7 @@ export class GraphPage {
     await expect
       .poll(
         async () =>
-          this.page.evaluate(() => {
+          this.page.evaluate((nodeSelector) => {
             // @ts-expect-error - exposed by App.jsx
             const m = window.__layoutMetrics;
             if (!m) return false;
@@ -880,7 +837,7 @@ export class GraphPage {
               m.lastLayoutCompletedSource === 'auto-seeded' || Boolean(m.autoFcoseCompletedAt);
             if (completed) return true;
             // Fallback: layout effectively done if nodes already distinct.
-            const nodes = Array.from(document.querySelectorAll('.react-flow__node'));
+            const nodes = Array.from(document.querySelectorAll(nodeSelector));
             if (nodes.length < 2) return false;
             const positions = new Set(
               nodes.map((n) => {
@@ -889,7 +846,7 @@ export class GraphPage {
               }),
             );
             return positions.size >= 2;
-          }),
+          }, GRAPH_NODE),
         { timeout, message: 'Auto-seeded layout did not complete in time' },
       )
       .toBe(true);
@@ -916,11 +873,11 @@ export class GraphPage {
     // Gate on the auto-layout so it cannot clobber the positions we write.
     await this.waitForAutoLayoutSettled();
 
-    const allIds = await this.page.evaluate(() =>
-      Array.from(document.querySelectorAll('.react-flow__node'))
+    const allIds = await this.page.evaluate((nodeSelector) =>
+      Array.from(document.querySelectorAll(nodeSelector))
         .map((el) => el.getAttribute('data-id'))
         .filter((id): id is string => Boolean(id)),
-    );
+    GRAPH_NODE);
     if (allIds.length < 2) throw new Error('Need at least two nodes to place for drag');
     const [firstId, secondId] = allIds;
 
@@ -929,28 +886,16 @@ export class GraphPage {
     const rightScreen = { x: canvasBox.x + canvasBox.width * 0.7, y: canvasBox.y + canvasBox.height * 0.45 };
 
     await this.page.evaluate(
-      ({ firstNodeId, secondNodeId, left, right, canvas, canvasW, canvasH }) => {
+      ({ firstNodeId, secondNodeId, left, right, canvas }) => {
         // @ts-expect-error - window.ydoc exposed by the app
         const ydoc = window.ydoc;
         if (!ydoc) throw new Error('ydoc not available');
         const entitiesMap = ydoc.getMap('entities');
 
-        const viewportEl = document.querySelector('.react-flow__viewport');
-        const transform = viewportEl ? window.getComputedStyle(viewportEl).transform : 'none';
-        let zoom = 1;
-        let tx = 0;
-        let ty = 0;
-        const mm = transform.match(/matrix\(([^)]+)\)/);
-        if (mm) {
-          const parts = mm[1].split(',').map((s) => parseFloat(s.trim()));
-          zoom = parts[0] || 1;
-          tx = parts[4] || 0;
-          ty = parts[5] || 0;
-        }
-        const toFlow = (screen: { x: number; y: number }) => ({
-          x: (screen.x - canvas.x - tx) / zoom,
-          y: (screen.y - canvas.y - ty) / zoom,
-        });
+        // Client coordinates -> flow coordinates through the live G6 viewport.
+        const api = window.__graphApi;
+        if (!api?.isAttached()) throw new Error('window.__graphApi is not attached; cannot place nodes on screen');
+        const toFlow = (screen: { x: number; y: number }) => api.screenToFlowPosition(screen);
 
         const setPos = (id: string, x: number, y: number) => {
           const existing = entitiesMap.get(id);
@@ -981,8 +926,6 @@ export class GraphPage {
         left: leftScreen,
         right: rightScreen,
         canvas: { x: canvasBox.x, y: canvasBox.y },
-        canvasW: canvasBox.width,
-        canvasH: canvasBox.height,
       },
     );
 
@@ -1016,8 +959,9 @@ export class GraphPage {
   /**
    * Drag from a source handle on one node to a target handle on another node.
    *
-   * Uses a combination of hover (to trigger group-hover CSS) and
-   * low-level mouse API to simulate the drag sequence React Flow expects.
+   * Uses a combination of hover (to trigger group-hover CSS) and the
+   * low-level mouse API, so the ConnectionLayer receives pointerdown on the
+   * handle, a stream of pointermoves and a pointerup over the target card.
    */
   async dragHandleToHandle(
     sourceNode: Locator,
@@ -1143,24 +1087,23 @@ export class GraphPage {
     await this.page.mouse.down();
     ;
 
-    // Choose a hit-tested pane point rather than assuming a canvas corner is empty.
-    const pane = this.graphCanvas.locator('.react-flow__pane');
-    const drop = await pane.evaluate((el) => {
-      const box = el.getBoundingClientRect();
-      for (let row = 1; row < 10; row += 1) {
-        for (let column = 1; column < 10; column += 1) {
-          const x = Math.round(box.left + box.width * column / 10);
-          const y = Math.round(box.top + box.height * row / 10);
-          if (document.elementFromPoint(x, y) === el) return { x, y };
-        }
+    // Choose a hit-tested empty canvas point rather than assuming a corner is empty.
+    const paneBox = await this.page.locator(GRAPH_PANE).boundingBox();
+    if (!paneBox) throw new Error('Cannot get graph pane bounding box');
+    const candidates: ScreenPoint[] = [];
+    for (let row = 1; row < 10; row += 1) {
+      for (let column = 1; column < 10; column += 1) {
+        candidates.push({
+          x: Math.round(paneBox.x + paneBox.width * column / 10),
+          y: Math.round(paneBox.y + paneBox.height * row / 10),
+        });
       }
-      throw new Error('No empty React Flow pane point is available for the handle drop');
-    });
+    }
+    const drop = await findEmptyCanvasPoint(this.page, candidates);
+    if (!drop) throw new Error('No empty graph canvas point is available for the handle drop');
     await this.page.mouse.move(drop.x, drop.y, { steps: 15 });
-    const targetIsPane = await pane.evaluate((el, point) => (
-      document.elementFromPoint(point.x, point.y) === el
-    ), drop);
-    if (!targetIsPane) throw new Error('The handle drop target is no longer the empty React Flow pane');
+    const targetIsPane = await isPaneAt(this.page, drop);
+    if (!targetIsPane) throw new Error('The handle drop target is no longer the empty graph canvas');
     await this.page.mouse.up();
     return { ...drop, startedAt, targetIsPane };
   }
@@ -1178,18 +1121,20 @@ export class GraphPage {
   }
 
   /**
-   * Get the current number of edges rendered in the DOM.
+   * Get the current number of edges G6 renders. Edges have no DOM; this reads
+   * `window.__graph.getEdgeData()` and throws when no graph is mounted.
    */
   async getRenderedEdgeCount(): Promise<number> {
-    return this.page.locator('.react-flow__edge').count();
+    return getRenderedEdgeCount(this.page);
   }
 
   /**
-   * Check if an edge connection preview line is visible.
-   * React Flow renders a `.react-flow__connection` element during handle drag.
+   * Check if an edge connection preview line is visible. The ConnectionLayer
+   * draws it in `<svg data-testid="connection-preview">` during a handle drag.
    */
   async isConnectionPreviewVisible(): Promise<boolean> {
-    return this.page.locator('.react-flow__connection path').evaluateAll((paths) => paths.some((path) => {
+    const lines = this.page.locator(CONNECTION_PREVIEW).locator('path, line, polyline');
+    return lines.evaluateAll((paths) => paths.some((path) => {
       if (!(path instanceof SVGGeometryElement) || path.getTotalLength() <= 0) return false;
       const box = path.getBoundingClientRect();
       if ((box.width <= 0 && box.height <= 0) || box.right <= 0 || box.bottom <= 0

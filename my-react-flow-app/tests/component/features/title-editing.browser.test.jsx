@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { graphNode, graphPane } from '../graph-dom';
 
 const feature = await loadFeature('./title-editing.feature');
 let screen;
@@ -11,7 +12,38 @@ let ydoc;
 const captureDocument = (document) => { ydoc = document; };
 
 function node(id) {
-  return screen.getByTestId(`rf__node-${id}`);
+  return graphNode(id);
+}
+
+/**
+ * Everything that would move if a press on the rename input became a node drag
+ * or a pan: the viewport, the position the canvas shows for the node (the api
+ * overlays a dragged position until the model answers) and the top-left corner
+ * G6 draws the node at (centre minus half its size). None of these includes
+ * the CCN card's CSS scale or depends on the frame in which they are read.
+ */
+function canvasPlacement(id) {
+  const api = window.__graphApi;
+  expect(api?.isAttached()).toBe(true);
+  const { x, y, size } = window.__graph.getNodeData(id).style;
+  return {
+    viewport: api.getViewport(),
+    shownPosition: api.getNodes().find((item) => item.id === id)?.position,
+    drawnTopLeft: { x: x - size[0] / 2, y: y - size[1] / 2 },
+  };
+}
+
+/**
+ * The card's host (never scaled; the CCN scale sits on the card body inside it)
+ * must settle with its top-left on `position`. Polled because G applies a
+ * resized node's html offset and its transform in different frames.
+ */
+async function expectHostOnScreenAt(id, position) {
+  await expect.poll(() => {
+    const rect = node(id).element().getBoundingClientRect();
+    const expected = window.__graphApi.flowToScreenPosition(position);
+    return { left: Math.abs(rect.left - expected.x) <= 1, top: Math.abs(rect.top - expected.y) <= 1 };
+  }).toEqual({ left: true, top: true });
 }
 
 function stored(id) {
@@ -138,8 +170,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   Scenario('Clicking away from the canvas rename input commits the new value', ({ When, Then }) => {
     When('I rename UUID "entity-a" to "Luna Click Away" and click the real canvas', async () => {
       await renameCanvas('entity-a', 'Luna Rivers', 'Luna Click Away');
-      const pane = document.querySelector('.react-flow__pane');
-      expect(pane).toBeInstanceOf(HTMLElement);
+      const pane = graphPane();
+      expect(pane).toBeInstanceOf(HTMLCanvasElement);
       const bounds = pane.getBoundingClientRect();
       expect(document.elementFromPoint(bounds.left + 250, bounds.top + 620)).toBe(pane);
       await userEvent.click(pane, { position: { x: 250, y: 620 } });
@@ -163,10 +195,12 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     When('I drag across the exact rename input for UUID "entity-a"', async () => {
       const input = await startCanvasRename('entity-a', 'Luna Rivers');
       before = {
-        viewport: document.querySelector('.react-flow__viewport').style.transform,
+        ...canvasPlacement('entity-a'),
         position: { x: stored('entity-a').position_x, y: stored('entity-a').position_y },
-        nodeTransform: node('entity-a').element().style.transform,
       };
+      expect(before.shownPosition).toEqual(before.position);
+      expect(before.drawnTopLeft).toEqual(before.position);
+      await expectHostOnScreenAt('entity-a', before.position);
       const bounds = input.element().getBoundingClientRect();
       await input.click({ position: { x: 2, y: bounds.height / 2 } });
       expect(input.element().selectionStart).toBe(input.element().selectionEnd);
@@ -175,13 +209,16 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
         targetPosition: { x: bounds.width - 2, y: bounds.height / 2 },
       });
     });
-    Then('its text is selected and the node and viewport transforms are unchanged', () => {
+    Then('its text is selected and the node and viewport transforms are unchanged', async () => {
       const input = screen.getByLabelText('Rename Luna Rivers').element();
       expect(input.selectionStart).toBe(0);
       expect(input.selectionEnd).toBe(input.value.length);
-      expect(document.querySelector('.react-flow__viewport').style.transform).toBe(before.viewport);
+      const after = canvasPlacement('entity-a');
+      expect(after.viewport).toEqual(before.viewport);
       expect({ x: stored('entity-a').position_x, y: stored('entity-a').position_y }).toEqual(before.position);
-      expect(node('entity-a').element().style.transform).toBe(before.nodeTransform);
+      expect(after.shownPosition).toEqual(before.shownPosition);
+      expect(after.drawnTopLeft).toEqual(before.drawnTopLeft);
+      await expectHostOnScreenAt('entity-a', before.position);
     });
   });
 

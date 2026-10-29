@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { When, Then } from '../fixtures/test';
 import type { GraphPage } from '../fixtures/graph-page';
-import { waitForAnimationComplete } from '../support/react-flow-helpers';
+import { SELECTED_GRAPH_NODE, SELECTION_BOX, waitForAnimationComplete } from '../support/graph-helpers';
 import {
   expectPositionChangedByLabel,
   getEntityPosition,
@@ -15,8 +15,9 @@ import {
  * Step definitions for the Selection Model (Kennisbaas #17) with Miro-style
  * interaction.
  *
- * Selection lives in React Flow's local `node.selected` state (the `.selected`
- * class on `.react-flow__node`). The CCN (focused wiki) is a separate concept
+ * Selection lives in the App's local `node.selected` model state, rendered as
+ * `data-selected="true"` on the node host (`[data-graph-node]`). The CCN
+ * (focused wiki) is a separate concept
  * asserted via the detail panel — see back-navigation.steps.ts. Generic
  * click/drag/delete/position steps are reused from graph.steps.ts,
  * node-deletion.steps.ts and back-navigation.steps.ts; only selection-specific
@@ -150,13 +151,9 @@ When('I shift-click the node titled {string}', async ({ graphPage, page }, title
   await revealStableSelectionTarget(graphPage, page, node);
   const position = await reachablePointerPosition(node);
   if (!position) throw new Error(`Node ${title} has no reachable pointer position`);
-  const wasSelected = await node.evaluate((element) => element.classList.contains('selected'));
+  const wasSelected = await node.evaluate((element) => element.getAttribute('data-selected') === 'true');
   await node.click({ modifiers: ['Shift'], position });
-  if (wasSelected) {
-    await expect(node).not.toHaveClass(/selected/);
-  } else {
-    await expect(node).toHaveClass(/selected/);
-  }
+  await expect(node).toHaveAttribute('data-selected', wasSelected ? 'false' : 'true');
 });
 
 When('I double-click the node titled {string}', async ({ graphPage, page }, title: string) => {
@@ -183,9 +180,9 @@ When('I marquee-select across the canvas', async ({ graphPage, scenarioKey }) =>
 });
 
 When('I double-click the first selected node', async ({ page }) => {
-  // Whichever node the marquee selected first. The NodesSelection overlay is
-  // hidden after a marquee, so the double-click reaches the node directly.
-  const node = page.locator('.react-flow__node.selected').first();
+  // Whichever node the marquee selected first. No group overlay covers a
+  // multi-selection, so the double-click reaches the node directly.
+  const node = page.locator(SELECTED_GRAPH_NODE).first();
   await node.waitFor({ state: 'visible' });
   await node.dblclick();
 });
@@ -202,7 +199,7 @@ When(
   'I drag the first selected node by {int}, {int} pixels',
   async ({ page, scenarioKey }, deltaX: number, deltaY: number) => {
     const state = getSelectionModelState(scenarioKey);
-    const selectedIds = await page.$$eval('.react-flow__node.selected', (els) =>
+    const selectedIds = await page.$$eval(SELECTED_GRAPH_NODE, (els) =>
       els.map((el) => el.getAttribute('data-id')).filter((id): id is string => Boolean(id)),
     );
     state.groupDragBaselines = [];
@@ -211,7 +208,7 @@ When(
       if (pos) state.groupDragBaselines.push({ id, x: pos.x, y: pos.y });
     }
 
-    const node = page.locator('.react-flow__node.selected').first();
+    const node = page.locator(SELECTED_GRAPH_NODE).first();
     await node.waitFor({ state: 'visible' });
     const box = await node.boundingBox();
     if (!box) throw new Error('Selected node has no bounding box');
@@ -268,13 +265,13 @@ Then('at least {int} nodes should be selected', async ({ page, scenarioKey }, co
   const expectedIds = getSelectionModelState(scenarioKey).marqueeIds;
   if (!expectedIds) throw new Error('No enclosed marquee node identities were recorded');
   expect(expectedIds.length).toBeGreaterThanOrEqual(count);
-  await expect.poll(() => page.locator('.react-flow__node.selected').evaluateAll(
+  await expect.poll(() => page.locator(SELECTED_GRAPH_NODE).evaluateAll(
     (nodes) => nodes.map((node) => node.getAttribute('data-id')).sort(),
   ), POLL).toEqual(expectedIds);
 });
 
 Then('the node titled {string} should not be selected', async ({ graphPage }, title: string) => {
-  await expect(graphPage.getNodeByLabel(title).first()).not.toHaveClass(/selected/);
+  await expect(graphPage.getNodeByLabel(title).first()).toHaveAttribute('data-selected', 'false');
 });
 
 Then('the node titled {string} should be in rename mode', async ({ page }, title: string) => {
@@ -311,10 +308,12 @@ Then('the browser context menu event should not be prevented', async ({ page }) 
 });
 
 Then('no selection bounding box should be visible', async ({ page }) => {
-  // The NodesSelection overlay may exist in the DOM (React Flow renders it for
-  // a multi-selection) but must not be visible to the user (#17 follow-up:
-  // Miro-style, only the per-node highlight marks a made selection).
-  await expect(page.locator('.react-flow__nodesselection-rect')).toBeHidden();
+  // Once the marquee is released, no box may remain around the selection (#17
+  // follow-up: Miro-style, only the per-node highlight marks a made selection).
+  // GraphCanvas draws no group rectangle (contract §6); the only box it draws is
+  // the DOM marquee, which dragSelectionBox saw while dragging and which must
+  // be gone now.
+  await expect(page.locator(SELECTION_BOX)).toBeHidden();
 });
 
 Then('the selected nodes should have moved together', async ({ page, scenarioKey }) => {
@@ -358,7 +357,7 @@ When(
     if (!session) throw new Error(`User ${userName} not found`);
 
     const baselines = getSelectionModelState(scenarioKey).collaborationBaselines;
-    const selectedIds = await session.page.$$eval('.react-flow__node.selected', (els) =>
+    const selectedIds = await session.page.$$eval(SELECTED_GRAPH_NODE, (els) =>
       els.map((el) => el.getAttribute('data-id')).filter((id): id is string => Boolean(id)),
     );
     for (const id of selectedIds) {
@@ -382,7 +381,7 @@ Then('{string} should see {int} selected nodes', async ({ userSessions }, userNa
 Then('{string} should see no selected nodes', async ({ userSessions }, userName: string) => {
   const session = userSessions.get(userName);
   if (!session) throw new Error(`User ${userName} not found`);
-  // Selection is local-only: a collaborator must never see a `.selected` node.
+  // Selection is local-only: a collaborator must never see a selected node.
   // Assert it holds steadily, not just at one instant.
   await expect.poll(() => session.graphPage.getSelectedNodeCount(), POLL).toBe(0);
   await session.page.waitForTimeout(500);

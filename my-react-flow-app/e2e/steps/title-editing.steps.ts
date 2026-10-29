@@ -8,6 +8,7 @@ import {
   waitForYjsEntities,
   waitForYjsEntityByLabel,
 } from '../support/yjs-helpers';
+import { getViewport, type Viewport } from '../support/graph-helpers';
 
 /**
  * Step definitions for concept title editing (Kennisbaas #100 regression /
@@ -25,7 +26,7 @@ const PANEL_TITLE_INPUT = 'input[aria-label="Edit concept title"]';
 const HOCUSPOCUS_HEALTH_URL = process.env.HOCUSPOCUS_HEALTH_URL || 'http://localhost:1235';
 
 type TitleEditingState = {
-  viewportTransform?: string | null;
+  viewport?: Viewport;
   nodePositions: Map<string, { x: number; y: number }>;
   entityId?: string;
   expectedPrefixes?: string[];
@@ -114,10 +115,7 @@ When('the knowledgebase document is flushed to the backend', async ({ graphPage 
 });
 
 When('I note the current viewport', async ({ page, scenarioKey }) => {
-  getTitleEditingState(scenarioKey).viewportTransform = await page
-    .locator('.react-flow__viewport')
-    .evaluate((el) => (el as HTMLElement).style.transform)
-    .catch(() => null);
+  getTitleEditingState(scenarioKey).viewport = await getViewport(page);
 });
 
 When('I note the position of node {string}', async ({ page, scenarioKey }, title: string) => {
@@ -132,8 +130,8 @@ When('I select text in the rename input by dragging', async ({ page }) => {
   const box = await input.boundingBox();
   if (!box) throw new Error('Rename input has no bounding box');
   // Drag from the left edge to the right edge of the input to select text —
-  // this must stay inside the input (which opts out via `nodrag`/`nopan`) and
-  // must not start a node drag or a canvas pan.
+  // this must stay inside the input (which opts out of node dragging) and
+  // must not start a node drag, a marquee or a canvas pan.
   await page.mouse.move(box.x + 4, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width - 4, box.y + box.height / 2, { steps: 8 });
@@ -249,14 +247,12 @@ Then('the rename input text should be fully selected', async ({ page }) => {
 
 Then('the viewport should not have changed', async ({ page, scenarioKey }) => {
   const state = getTitleEditingState(scenarioKey);
-  if (!('viewportTransform' in state)) {
+  if (!state.viewport) {
     throw new Error('No viewport was recorded. Use "I note the current viewport" first.');
   }
-  const current = await page
-    .locator('.react-flow__viewport')
-    .evaluate((el) => (el as HTMLElement).style.transform)
-    .catch(() => null);
-  expect(current).toBe(state.viewportTransform);
+  // Exact comparison, like the CSS transform string it replaces: any pan or
+  // zoom caused by the text-selection drag is a failure.
+  expect(await getViewport(page)).toEqual(state.viewport);
 });
 
 Then('node {string} should not have moved', async ({ page, scenarioKey }, title: string) => {

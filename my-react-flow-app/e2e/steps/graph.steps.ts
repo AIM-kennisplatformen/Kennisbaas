@@ -8,12 +8,12 @@ import {
   getYjsEntityPosition,
   waitForYjsEntityByLabel,
 } from '../support/yjs-helpers';
-import { getViewport } from '../support/react-flow-helpers';
+import { getViewport } from '../support/graph-helpers';
 
 /**
  * Graph-specific Step Definitions
  *
- * These steps handle interactions with the React Flow graph:
+ * These steps handle interactions with the graph canvas:
  * - Viewing the canvas and nodes
  * - Clicking on nodes
  * - Dragging nodes
@@ -145,8 +145,8 @@ Then('I should see a node titled {string}', async ({ graphPage }, title: string)
 
 Then('the node titled {string} should be selected', async ({ graphPage }, title: string) => {
   const node = graphPage.getNodeByLabel(title);
-  // React Flow adds 'selected' class to selected nodes
-  await expect(node).toHaveClass(/selected/);
+  // GraphCanvas marks selected node hosts with data-selected="true".
+  await expect(node).toHaveAttribute('data-selected', 'true');
 });
 
 Then('the detail panel should be visible', async ({ graphPage }) => {

@@ -17,6 +17,7 @@ import {
   waitForYjsEntities,
 } from '../support/yjs-helpers';
 import { logInfo } from '../support/logging';
+import { renderedEdgeExists } from '../support/graph-helpers';
 
 // ─────────────────────────────────────────────────
 // Per-scenario state
@@ -376,7 +377,7 @@ Then(
   async ({ graphPage, scenarioKey }) => {
     const expectedDrop = getState(scenarioKey).emptyDrop;
     if (!expectedDrop) throw new Error('No empty-pane drag action was recorded for this scenario');
-    expect(expectedDrop.targetIsPane, 'The drag must actually target the empty React Flow pane').toBe(true);
+    expect(expectedDrop.targetIsPane, 'The drag must actually target the empty graph canvas').toBe(true);
     const connectEnd = await graphPage.page.evaluate(() => {
       // @ts-expect-error - exposed by App.jsx onConnectEnd handler
       return window.__lastConnectEnd ?? null;
@@ -436,23 +437,13 @@ Then('client B should see the new edge on the canvas', async ({ userSessions, sc
   ).toBe(true);
 
   // Also verify that same edge is rendered on Bob's canvas, not just present in
-  // Y.js. This app's React Flow edge elements expose the source/target pair via
-  // their accessible label ("Edge from <source> to <target>"), not via
-  // data-source/data-target attributes.
+  // Y.js. Edges are drawn by G6 and have no DOM, so read the edge data of Bob's
+  // mounted graph (`window.__graph.getEdgeData()`); either orientation counts,
+  // as above.
   await expect.poll(
-    async () => session.page.evaluate(
-      ({ firstId, secondId }) => {
-        const labels = Array.from(document.querySelectorAll('[aria-label]'))
-          .map((el) => el.getAttribute('aria-label'));
-        return labels.filter(
-          (label) => label === `Edge from ${firstId} to ${secondId}`
-            || label === `Edge from ${secondId} to ${firstId}`,
-        ).length;
-      },
-      { firstId: firstNodeId, secondId: secondNodeId },
-    ),
+    async () => renderedEdgeExists(session.page, firstNodeId, secondNodeId),
     { timeout: 15000, intervals: [250, 500, 1000, 2000] },
-  ).toBeGreaterThan(0);
+  ).toBe(true);
 
   logInfo(`[Handles] Bob sees the collaborative edge ${firstNodeId}<->${secondNodeId}`);
 });

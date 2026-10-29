@@ -66,8 +66,8 @@ class ExtremumHeap {
 }
 
 /**
- * Per-canvas bounds and multi-selection for immutable React Flow nodes with
- * unique IDs. Each new array needs one identity pass; only replaced records
+ * Per-canvas bounds and multi-selection for immutable graph nodes with
+ * unique IDs (`applyNodeChanges` copies a record instead of mutating it). Each new array needs one identity pass; only replaced records
  * read geometry/selection and repair extrema in O(log n). Membership changes
  * additionally sweep removed records. Memory stays proportional to live nodes.
  */

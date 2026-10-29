@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { graphCanvas, graphNode } from '../graph-dom';
 import { CollaborationStatus } from '@/components/CollaborationStatus';
 import {
   CollaborationConnection,
@@ -73,17 +74,20 @@ describeFeature(feature, ({ Scenario }) => {
         />,
       );
       const originalTitle = ydoc.getMap('entities').get('entity-a').label;
-      await screen.getByTestId('rf__node-entity-a').dblClick();
+      await graphNode('entity-a').dblClick();
       const renameInput = screen.getByLabelText(`Rename ${originalTitle}`);
       await renameInput.fill('Blocked title');
       expect(ydoc.getMap('entities').get('entity-a').label).toBe(originalTitle);
 
       await userEvent.keyboard('{Escape}');
       await userEvent.keyboard('{Shift>}');
-      await screen.getByTestId('rf__node-entity-a').click();
+      await graphNode('entity-a').click();
       await userEvent.keyboard('{/Shift}');
-      await expect.poll(() => screen.getByTestId('rf__node-entity-a').element().classList.contains('selected')).toBe(true);
-      screen.getByTestId('rf__node-entity-a').element().focus();
+      await expect.element(graphNode('entity-a')).toHaveAttribute('data-selected', 'true');
+      // The canvas root is the graph's focusable element (React Flow focused
+      // the node wrapper); Backspace there asks to delete the selection.
+      graphCanvas().element().focus();
+      await expect.element(graphCanvas()).toHaveFocus();
       await userEvent.keyboard('{Backspace}');
       expect(ydoc.getMap('entities').has('entity-a')).toBe(true);
       expect(document.querySelector('[contenteditable="true"]')).toBeNull();
@@ -93,13 +97,13 @@ describeFeature(feature, ({ Scenario }) => {
   Scenario('Paused editing preserves navigation, selection, inspection, and copying', ({ Then }) => {
     Then('a concept can still be opened and its wiki text selected and copied', async () => {
       const onNavigate = vi.fn();
-      const screen = await render(
+      await render(
         <GraphWorkspace editingState={CollaborationEditing.BLOCKED} onNavigate={onNavigate} />,
       );
-      await screen.getByTestId('rf__node-entity-b').click();
+      await graphNode('entity-b').click();
       await expect.poll(() => onNavigate.mock.calls).toContainEqual(['entity-b']);
 
-      await screen.getByTestId('rf__node-entity-a').click();
+      await graphNode('entity-a').click();
       await expect.poll(() => document.querySelector('[contenteditable="false"]')?.textContent).toBe('Luna Rivers');
       const wiki = document.querySelector('[contenteditable="false"]');
       const selection = window.getSelection();

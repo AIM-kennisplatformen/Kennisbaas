@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page, type Route } from '@playwright/test';
 import { Given, When, Then, test } from '../fixtures/test';
 import type { WorkspaceEntry } from '../support/test-workspace';
+import { GRAPH_NODE } from '../support/graph-helpers';
 import {
   flushKnowledgebaseDocument,
   resolveHocuspocusServiceToken,
@@ -137,7 +138,7 @@ async function expectProjection(
   state: SameKnowledgebaseSwitchState,
   visibleTeam: ProjectionTeam,
 ): Promise<void> {
-  await expect.poll(() => page.locator('.react-flow__node').evaluateAll(
+  await expect.poll(() => page.locator(GRAPH_NODE).evaluateAll(
     (nodes) => nodes.map((node) => node.getAttribute('data-id')).sort(),
   ), { timeout: 15_000 }).toEqual(state.expectedVisibleIds[visibleTeam]);
 }
@@ -373,7 +374,7 @@ When(
 Then('only the World Cuisine graph data should be rendered', async ({ page }) => {
   await expect
     .poll(
-      async () => page.evaluate(() => {
+      async () => page.evaluate((nodeSelector) => {
         const entities = window.ydoc?.getMap('entities');
         const entityIds = window.ydoc?.getArray('entityIds');
         const edges = window.ydoc?.getMap('edges');
@@ -381,9 +382,9 @@ Then('only the World Cuisine graph data should be rendered', async ({ page }) =>
           entities: entities?.size ?? 0,
           entityIds: entityIds?.length ?? 0,
           edges: edges?.size ?? 0,
-          renderedNodes: document.querySelectorAll('.react-flow__node').length,
+          renderedNodes: document.querySelectorAll(nodeSelector).length,
         };
-      }),
+      }, GRAPH_NODE),
       {
         timeout: 20_000,
         message: 'The switched graph did not converge to the World Cuisine seed only',
@@ -396,9 +397,9 @@ Then('only the World Cuisine graph data should be rendered', async ({ page }) =>
       renderedNodes: 34,
     });
 
-  await expect(page.locator('.react-flow__node').filter({ hasText: 'Luna Rivers' })).toHaveCount(0);
+  await expect(page.locator(GRAPH_NODE).filter({ hasText: 'Luna Rivers' })).toHaveCount(0);
   await expect(
-    page.locator('.react-flow__node').filter({
+    page.locator(GRAPH_NODE).filter({
       hasText: 'Margaux Delacroix',
     }),
   ).toHaveCount(1);
@@ -583,7 +584,7 @@ Then('a blocking wait modal should hide the graph until the projection is ready'
   await state.heldSchema;
   const modal = page.getByTestId('knowledgebase-transition-modal');
   await expect(modal).toBeVisible();
-  await expect(page.locator('.react-flow__node')).toHaveCount(0);
+  await expect(page.locator(GRAPH_NODE)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(modal).toBeVisible();
   await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);

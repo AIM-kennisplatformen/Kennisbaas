@@ -18,8 +18,10 @@ export function createNodeMeasurementQueue(refresh, {
     pending = new Map();
     if (batch.size === 0) return;
 
-    // React Flow queues its actual measurement for the next frame. Queue one
-    // completion after it, rather than announcing fresh geometry immediately.
+    // The canvas re-measures the hosts now, but the resulting `dimensions`
+    // changes still have to pass through React state and the next canvas sync.
+    // Queue one completion a frame later, rather than announcing fresh
+    // geometry immediately.
     refresh([...batch.keys()]);
     const frame = requestFrame(() => {
       completionFrames.delete(frame);

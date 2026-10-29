@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { When, Then } from '../fixtures/test';
 import { getYjsEntityByLabel, waitForYjsEntityByLabel, waitForYjsReady } from '../support/yjs-helpers';
+import { SELECTED_GRAPH_NODE } from '../support/graph-helpers';
 import {
   flushKnowledgebaseDocument,
   resolveHocuspocusServiceToken,
@@ -9,7 +10,7 @@ import {
 /**
  * Step definitions for node deletion (issues #32 and #35).
  *
- * These drive React Flow's built-in Backspace/Delete via the confirmation
+ * These drive the graph canvas's Backspace/Delete flow via the confirmation
  * dialog (`onBeforeDelete`) and assert that the removal persists to Y.js
  * (`onNodesDelete`). Reusable focus/URL/CCN assertions live in
  * back-navigation.steps.ts; only deletion-specific steps are defined here.
@@ -18,7 +19,7 @@ import {
 const POLL = { timeout: 15_000 } as const;
 
 async function deletionTargetIds(page: Page): Promise<string[]> {
-  const selectedIds = await page.locator('.react-flow__node.selected').evaluateAll((nodes) =>
+  const selectedIds = await page.locator(SELECTED_GRAPH_NODE).evaluateAll((nodes) =>
     nodes
       .map((node) => node.getAttribute('data-id'))
       .filter((id): id is string => Boolean(id)),
@@ -45,15 +46,7 @@ async function waitForDeletion(page: Page, ids: string[]): Promise<void> {
 When('I select the node titled {string}', async ({ graphPage, page }, title: string) => {
   await waitForYjsEntityByLabel(page, title, 15_000);
   await graphPage.clickNodeByLabel(title);
-  await expect
-    .poll(async () => {
-      const cls = await graphPage.getNodeByLabel(title)
-        .first()
-        .getAttribute('class')
-        .catch(() => '');
-      return (cls ?? '').includes('selected');
-    }, POLL)
-    .toBe(true);
+  await expect(graphPage.getNodeByLabel(title).first()).toHaveAttribute('data-selected', 'true', POLL);
   await graphPage.waitForViewportStable();
 });
 When('I press Backspace and confirm the deletion', async ({ graphPage, page }) => {
@@ -77,8 +70,9 @@ When('I press Backspace twice and confirm the deletion', async ({ page }) => {
   await page.keyboard.press('Backspace');
   const dialog = page.getByTestId('delete-confirm-dialog');
   await expect(dialog).toBeVisible();
-  // The dialog button has focus now; React Flow still sees this key press. The
-  // re-entrancy guard must keep it a no-op: exactly one dialog, same target.
+  // The dialog button has focus now; the graph canvas still sees this key press
+  // (focus is not in a text field). The re-entrancy guard must keep it a
+  // no-op: exactly one dialog, same target.
   await page.keyboard.press('Backspace');
   await expect(dialog).toHaveCount(1);
   await page.getByTestId('delete-confirm-button').click();

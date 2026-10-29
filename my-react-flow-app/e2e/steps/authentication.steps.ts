@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
+import { GRAPH_CANVAS_READY, GRAPH_NODE } from '../support/graph-helpers';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
   BOOTSTRAP_ADMIN_PASSWORD,
@@ -41,8 +42,8 @@ When('they log out', async ({ page }) => {
 });
 
 Then('the graph should become usable', async ({ page }) => {
-  await expect(page.locator('.react-flow')).toBeVisible({ timeout: 15000 });
-  await expect(page.locator('.react-flow__node').first()).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(GRAPH_CANVAS_READY)).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(GRAPH_NODE).first()).toBeVisible({ timeout: 15000 });
 });
 
 Then('the canonical root chooser URL should be {string}', async ({ page }, path: string) => {

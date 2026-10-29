@@ -1,34 +1,17 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { useReactFlow, useOnViewportChange } from '@xyflow/react';
+import { useGraphApi } from '@/graph/GraphApiContext';
+import { useViewportChange } from '@/graph/useViewportChange';
 import { useYjs } from '../contexts/YjsContext';
 
-/**
- * Read the screen-space bounding box of an edge's label from the DOM.
- * React Flow renders each edge inside `[data-testid="rf__edge-{id}"]`.
- * The label text sits inside a `<text>` or `<tspan>` element there,
- * but the visible rectangle is the `<rect>` sibling (label background).
- * Falling back to the `<text>` element, then to node-midpoint math.
- */
-function getEdgeLabelScreenRect(edgeId) {
-  // React Flow's edge wrapper: data-testid="rf__edge-{id}"
-  const edgeGroup = document.querySelector(`[data-testid="rf__edge-${edgeId}"]`);
-  if (!edgeGroup) return null;
+// Size of a card before the canvas measured it (GraphCanvas uses the same
+// default, plans/g6-port-contract.md §3).
+const DEFAULT_NODE_WIDTH = 160;
+const DEFAULT_NODE_HEIGHT = 80;
 
-  // The label background <rect> inside .react-flow__edge-textbg
-  const textBg = edgeGroup.querySelector('.react-flow__edge-textbg');
-  if (textBg) {
-    const rect = textBg.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) return rect;
-  }
-
-  // Fallback: the <text> element itself
-  const textEl = edgeGroup.querySelector('.react-flow__edge-text');
-  if (textEl) {
-    const rect = textEl.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) return rect;
-  }
-
-  return null;
+function nodeCenter(node) {
+  const width = node.measured?.width ?? node.width ?? DEFAULT_NODE_WIDTH;
+  const height = node.measured?.height ?? node.height ?? DEFAULT_NODE_HEIGHT;
+  return { x: node.position.x + width / 2, y: node.position.y + height / 2 };
 }
 
 /**
@@ -43,7 +26,7 @@ function getEdgeLabelScreenRect(edgeId) {
  *
  * @param {Object} props
  * @param {string|null} props.edgeId - The ID of the edge being edited, or null if inactive
- * @param {Array} props.nodes - Current React Flow nodes (for fallback midpoint calculation)
+ * @param {Array} props.nodes - Current graph nodes (for fallback midpoint calculation)
  * @param {Array} props.edges - Current graph edges (normalised, with source/target UUIDs)
  * @param {function} props.onClose - Callback when editing ends
  * @param {string|null} [props.tabFocusNodeId] - If set, Tab moves focus to this node's title (story 010 compound creation)
@@ -51,7 +34,7 @@ function getEdgeLabelScreenRect(edgeId) {
  */
 export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNodeId, onTabComplete }) {
   const { updateEdgeField, edgesMap } = useYjs();
-  const { flowToScreenPosition } = useReactFlow();
+  const graphApi = useGraphApi();
 
   // Local edit value for instant feedback
   const [editValue, setEditValue] = useState('');
@@ -73,14 +56,16 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
 
   // --- Position calculation ---
 
-  // Try DOM-first positioning, fall back to node-midpoint math
+  // Edges are drawn on the canvas and have no DOM: ask the graph for the
+  // label's position, fall back to node-midpoint math. Both are client
+  // coordinates, which is what the `position: fixed` overlay needs.
   const computeScreenPos = useCallback(() => {
     if (!edgeId) return;
 
-    // 1) Try to read the real label position from the DOM
-    const domRect = getEdgeLabelScreenRect(edgeId);
-    if (domRect) {
-      setScreenPos({ x: domRect.x + domRect.width / 2, y: domRect.y + domRect.height / 2 });
+    // 1) The rendered label centre (or edge midpoint) from the canvas
+    const labelPosition = graphApi.getEdgeLabelScreenPosition(String(edgeId));
+    if (labelPosition) {
+      setScreenPos({ x: labelPosition.x, y: labelPosition.y });
       return;
     }
 
@@ -95,18 +80,17 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
     const targetNode = nodes.find((n) => n.id === targetId);
     if (!sourceNode || !targetNode) return;
 
-    const NODE_WIDTH = 160;
-    const NODE_HEIGHT = 80;
+    const sourceCenter = nodeCenter(sourceNode);
+    const targetCenter = nodeCenter(targetNode);
     const midFlow = {
-      x: (sourceNode.position.x + targetNode.position.x) / 2 + NODE_WIDTH / 2,
-      y: (sourceNode.position.y + targetNode.position.y) / 2 + NODE_HEIGHT / 2,
+      x: (sourceCenter.x + targetCenter.x) / 2,
+      y: (sourceCenter.y + targetCenter.y) / 2,
     };
-    const screen = flowToScreenPosition(midFlow);
-    setScreenPos(screen);
-  }, [edgeId, nodes, edges, flowToScreenPosition]);
+    setScreenPos(graphApi.flowToScreenPosition(midFlow));
+  }, [edgeId, nodes, edges, graphApi]);
 
   // Recompute screen position on viewport change (AC-2)
-  useOnViewportChange({ onChange: computeScreenPos });
+  useViewportChange(computeScreenPos);
 
   // --- Initialisation: runs ONCE when edgeId changes ---
   useEffect(() => {
@@ -118,7 +102,7 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
     setEditValue(label);
     editValueRef.current = label;
 
-    // Position immediately (needs a frame for DOM to have the edge label rendered)
+    // Position after a frame, so the canvas has drawn the edge and its label
     requestAnimationFrame(() => {
       computeScreenPos();
       // Focus + select after position is settled
@@ -139,19 +123,8 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
     }
   }, [edgeId]);
 
-  // --- Hide the default React Flow label while editing (AC visual) ---
-  useEffect(() => {
-    if (!edgeId) return;
-    const edgeGroup = document.querySelector(`[data-testid="rf__edge-${edgeId}"]`);
-    if (edgeGroup) {
-      edgeGroup.classList.add('edge-label-hidden');
-    }
-    return () => {
-      if (edgeGroup) {
-        edgeGroup.classList.remove('edge-label-hidden');
-      }
-    };
-  }, [edgeId]);
+  // The edge's own label stays drawn underneath: the input's opaque
+  // background covers it (edges have no DOM to hide with CSS any more).
 
   // --- Editing actions ---
 
@@ -208,8 +181,9 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
             onTabComplete?.();
           }, 100);
         } else {
-          const pane = document.querySelector('.react-flow__pane');
-          pane?.focus();
+          const pane = document.querySelector('[data-testid="graph-pane"]')
+            ?? document.querySelector('[data-testid="graph-canvas"]');
+          pane?.focus?.({ preventScroll: true });
         }
       } else if (e.key === 'Escape') {
         e.preventDefault();

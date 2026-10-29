@@ -3,6 +3,7 @@ import { Given, When, Then } from '../fixtures/test';
 import type { WorkspaceEntry } from '../support/test-workspace';
 import { flushKnowledgebaseDocument, resolveHocuspocusServiceToken } from '../support/api-helpers';
 import { getYjsEntityByLabel } from '../support/yjs-helpers';
+import { GRAPH_CANVAS } from '../support/graph-helpers';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
@@ -236,7 +237,7 @@ When('I read the active knowledgebase schema', async ({ page, scenarioKey }) => 
 
 When('I open the subset knowledgebase', async ({ graphPage, page }) => {
   await graphPage.goto();
-  await expect(page.locator('.react-flow')).toBeVisible();
+  await expect(page.locator(GRAPH_CANVAS)).toBeVisible();
 });
 
 When(

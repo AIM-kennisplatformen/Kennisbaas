@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { graphCanvas, graphNode } from '../graph-dom';
 import { writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
 
 const feature = await loadFeature('./keyboard-shortcuts.feature');
@@ -17,8 +18,16 @@ async function setup(realDetailPanel = false) {
   return { screen, ydoc };
 }
 
+/**
+ * Escape, then Backspace, with the keyboard in the graph: the canvas root is
+ * its focusable element (React Flow focused a node wrapper). UUID "entity-a"
+ * is the focused concept, the one whose panel the workspace opens first.
+ */
 async function backspaceFocused(screen) {
-  screen.getByTestId('rf__node-entity-a').element().focus();
+  await expect.element(graphNode('entity-a')).toBeVisible();
+  await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
+  graphCanvas().element().focus();
+  await expect.element(graphCanvas()).toHaveFocus();
   await userEvent.keyboard('{Escape}{Backspace}');
 }
 
@@ -29,7 +38,7 @@ describeFeature(feature, ({ Scenario }) => {
       const { screen, ydoc } = await setup();
       await backspaceFocused(screen);
       await screen.getByTestId('delete-confirm-button').click();
-      await expect.element(screen.getByTestId('rf__node-entity-a')).not.toBeInTheDocument();
+      await expect.element(graphNode('entity-a')).not.toBeInTheDocument();
       await expect.element(screen.getByTestId('component-detail-panel')).not.toHaveAttribute('data-node-id');
       expect(ydoc.getMap('entities').has('entity-a')).toBe(false);
     });
@@ -41,7 +50,7 @@ describeFeature(feature, ({ Scenario }) => {
       const { screen, ydoc } = await setup();
       await backspaceFocused(screen);
       await screen.getByTestId('delete-cancel-button').click();
-      await expect.element(screen.getByTestId('rf__node-entity-a')).toBeVisible();
+      await expect.element(graphNode('entity-a')).toBeVisible();
       await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
       expect(ydoc.getMap('entities').has('entity-a')).toBe(true);
     });
@@ -51,8 +60,8 @@ describeFeature(feature, ({ Scenario }) => {
     Then('Backspace in the exact rename input edits its value without opening deletion confirmation', async () => {
       writeSkipDeleteConfirm(false);
       const { screen, ydoc } = await setup();
-      await screen.getByTestId('rf__node-entity-a').click();
-      await screen.getByTestId('rf__node-entity-a').dblClick();
+      await graphNode('entity-a').click();
+      await graphNode('entity-a').dblClick();
       const input = screen.getByLabelText('Rename Luna Rivers');
       await input.click();
       await userEvent.keyboard('{End}{Backspace}');

@@ -18,6 +18,7 @@ export default mergeConfig(viteConfig, defineConfig({
         extends: true,
         optimizeDeps: {
           include: [
+            '@antv/g6',
             '@hocuspocus/provider',
             '@amiceli/vitest-cucumber/browser',
             '@lexical/code',
@@ -38,7 +39,6 @@ export default mergeConfig(viteConfig, defineConfig({
             '@radix-ui/react-menubar',
             '@radix-ui/react-popover',
             '@radix-ui/react-tooltip',
-            '@xyflow/react',
             'fuzzysort',
             'jotai',
             'jotai-family',

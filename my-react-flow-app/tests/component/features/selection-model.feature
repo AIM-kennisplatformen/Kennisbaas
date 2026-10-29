@@ -32,4 +32,4 @@ Feature: Deterministic graph selection model
     Then the real canvas context menu has no Deselect action without selected IDs
 
   Scenario: Deleting with several nodes selected removes them all (batch delete)
-    Then Delete removes exactly the two selected UUIDs from Y.js and React Flow
+    Then Delete removes exactly the two selected UUIDs from Y.js and the graph canvas

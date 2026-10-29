@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { When, Then } from '../fixtures/test';
 import type { GraphPage } from '../fixtures/graph-page';
 import { getYjsEntityByLabel, waitForYjsEntityByLabel } from '../support/yjs-helpers';
+import { GRAPH_CANVAS } from '../support/graph-helpers';
 
 /**
  * Step definitions for story 031 — Back-Navigation via Client-Side Routing.
@@ -188,7 +189,7 @@ Then('no node is the current central node', async ({ graphPage }) => {
 Then('no application error is shown', async ({ graphPage, page }) => {
   await expect(page.getByTestId('collaboration-error-state')).toHaveCount(0);
   await expect(page.getByTestId('session-expired-dialog')).toHaveCount(0);
-  await expect(page.locator('.react-flow')).toBeVisible();
+  await expect(page.locator(GRAPH_CANVAS)).toBeVisible();
   expect(graphPage.pageErrors).toEqual([]);
   expect(graphPage.unexpectedDialogs).toEqual([]);
   // Browser ResizeObserver delivery warnings are not application failures;

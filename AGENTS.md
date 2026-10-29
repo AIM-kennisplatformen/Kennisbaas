@@ -7,7 +7,7 @@ link out to deeper docs rather than duplicating them.
 
 | Path | What it is |
 | --- | --- |
-| `my-react-flow-app/` | React 19 + Vite frontend (React Flow graph + Lexical wiki editor). See [`my-react-flow-app/CLAUDE.md`](my-react-flow-app/CLAUDE.md) for architecture and the mandatory lowest-proving-layer test-first rule. |
+| `my-react-flow-app/` | React 19 + Vite frontend (AntV G6 graph canvas with React DOM node cards + Lexical wiki editor). See [`my-react-flow-app/CLAUDE.md`](my-react-flow-app/CLAUDE.md) for architecture and the mandatory lowest-proving-layer test-first rule. |
 | `backend/` | FastAPI + TypeDB backend (Python 3.13, `uv`). |
 | `hocuspocus-server/` | Y.js collaboration server (headless Lexical ↔ Y.js V2 serializer). |
 | `knowledge-graph/` | Sample schema + seed data. |
@@ -102,7 +102,8 @@ docker compose up --build -d frontend
 ```
 
 Symptom of a skipped rebuild: Vite 500 (`[plugin:vite:import-analysis] Failed to
-resolve import "…"`), `.react-flow` never appears, and E2E tests fail in
+resolve import "…"`), the graph canvas (`[data-testid="graph-canvas"]`) never
+appears or never reaches `data-graph-ready="true"`, and E2E tests fail in
 `beforeEach` while backend and hocuspocus logs stay clean.
 
 ## Lexical / collaborative editing

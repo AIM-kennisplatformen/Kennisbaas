@@ -11,8 +11,16 @@ function samePosition(left, right) {
   return left?.x === right?.x && left?.y === right?.y;
 }
 
+// The graph api lands a requested viewport within ±0.5 px and ±0.001 zoom
+// (G6 port contract §7), so "the canvas still shows our last frame" cannot be
+// exact float equality. A user pan or zoom moves far more than that.
+const VIEWPORT_PIXEL_TOLERANCE = 0.5;
+const VIEWPORT_ZOOM_TOLERANCE = 0.001;
+
 function sameViewport(left, right) {
-  return left.x === right.x && left.y === right.y && left.zoom === right.zoom;
+  return Math.abs(left.x - right.x) <= VIEWPORT_PIXEL_TOLERANCE
+    && Math.abs(left.y - right.y) <= VIEWPORT_PIXEL_TOLERANCE
+    && Math.abs(left.zoom - right.zoom) <= VIEWPORT_ZOOM_TOLERANCE;
 }
 
 function edgeEndpoints(edge) {

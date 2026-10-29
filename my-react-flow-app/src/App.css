@@ -36,58 +36,18 @@
   color: #888;
 }
 
-/* React Flow background dot pattern */
-.react-flow__renderer {
+/* Editor canvas: a static dot pattern that does not follow the viewport. It is
+   scoped to the editor because the public view draws its own
+   viewport-following dots (GraphCanvas `background`). The canvas cursors
+   (#17: plain arrow on empty canvas, crosshair while drawing a marquee), the
+   z-order of selected and dragged cards and the absence of a group box around
+   a multi-selection are GraphCanvas's own (src/graph/), and so is the root's
+   own stacking context (`.graph-canvas { z-index: 0 }`), which keeps the
+   connection preview (z-index 1001) under the wiki panel, the todo drawer and
+   the button bar. */
+.graph-canvas--editor {
   background-image: radial-gradient(circle, #f3f3f3 0.8px, transparent 0.8px);
   background-size: 8px 8px;
-}
-
-/* React Flow specific styles */
-.react-flow__node.selected {
-  z-index: 1000 !important;
-}
-
-/* Remove React Flow's default selection box-shadow (gray border) */
-.react-flow {
-  --xy-node-boxshadow-selected: none;
-}
-
-/* Cursor (#17, Miro-style): the canvas should show the normal arrow by default.
-   Enabling `selectionOnDrag` puts the pane in React Flow's "selection" mode,
-   whose default style is `cursor: pointer` — that is the stray "finger" cursor
-   over empty canvas. We only want a pointer on actually-clickable things
-   (nodes carry their own `cursor-pointer`, edges/links too). Panning still shows
-   the grab/grabbing hand because `.draggable`/`.dragging` keep their own rules. */
-.react-flow__pane,
-.react-flow__pane.selection {
-  cursor: default;
-}
-
-/* While actively dragging a marquee box, a crosshair makes the selection
-   gesture legible without reintroducing the finger on idle canvas. */
-.react-flow__pane.selection.dragging {
-  cursor: crosshair;
-}
-
-/* After a marquee selection React Flow drops a `NodesSelection` overlay
-   (`.react-flow__nodesselection-rect`) on top of the selected nodes. Miro-style
-   we don't want a lingering box once the selection is made — the blue per-node
-   highlight alone marks the selection (the marquee rectangle while dragging is
-   a different element, `.react-flow__selection`, and stays). Hiding the rect
-   also removes its pointer-events, so clicks/double-clicks reach the nodes and
-   pane directly (double-click = rename, click empty space = deselect). Group
-   moves are done by dragging any selected node (batch move), not the box. */
-.react-flow__nodesselection-rect {
-  display: none;
-}
-
-/* Ensure edges animate smoothly */
-.react-flow__edge-path {
-  transition: stroke 300ms ease-out, stroke-width 300ms ease-out;
-}
-
-.react-flow__edge-text {
-  transition: opacity 300ms ease-out;
 }
 
 @keyframes presence-avatar-fade-out {
@@ -772,13 +732,6 @@
 
 .inline-edge-label-input-overlay {
   pointer-events: auto;
-}
-
-/* Hide the default React Flow edge label while the inline input is active */
-.edge-label-hidden .react-flow__edge-text,
-.edge-label-hidden .react-flow__edge-textbg {
-  opacity: 0 !important;
-  pointer-events: none !important;
 }
 
 /* Lexical collaboration cursors are rendered as nested spans into the

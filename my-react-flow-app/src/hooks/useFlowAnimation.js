@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { useReactFlow } from '@xyflow/react';
+import { useGraphApi } from '../graph/GraphApiContext';
 import { applyAvsdfLayout, applyColaLayout, applyFcoseLayout } from '../utils/cytoscapeLayout';
 import { useYjs } from '../contexts/YjsContext';
 import { createFcoseAnimation } from '../utils/fcoseAnimation';
@@ -17,7 +17,7 @@ function positiveDimension(...values) {
 /**
  * Calculate the viewport needed to fit nodes at their target positions using
  * each node's current measured footprint.
- * @param {Array} nodes - React Flow nodes carrying measured dimensions
+ * @param {Array} nodes - Graph nodes carrying measured dimensions
  * @param {Array} positions - Array of target {x, y} top-left positions
  * @param {number} viewportWidth - Width of the viewport container
  * @param {number} viewportHeight - Height of the viewport container
@@ -68,7 +68,10 @@ function calculateFitViewport(nodes, positions, viewportWidth, viewportHeight, p
 }
 
 /**
- * Custom hook to handle node position animations in React Flow
+ * Custom hook to handle node position animations on the graph canvas.
+ * Every frame writes local node positions and an instant viewport
+ * (`setViewport(..., { duration: 0 })`); shared coordinates are written once,
+ * after the final frame.
  * @param {Array} nodes - Current nodes array
  * @param {Array} edges - Current edges array
  * @param {Function} setNodes - Function to update nodes
@@ -77,7 +80,12 @@ function calculateFitViewport(nodes, positions, viewportWidth, viewportHeight, p
 export function useFlowAnimation(nodes, edges, setNodes) {
   const graphRef = useRef({ nodes, edges });
   graphRef.current = { nodes, edges };
-  const { setViewport, getViewport } = useReactFlow();
+  const api = useGraphApi();
+  // Call through the api object: its methods are not guaranteed to be free of
+  // `this`. Per frame the promise from setViewport is not awaited, as with
+  // React Flow; a duration-0 viewport is read back by the next getViewport().
+  const getViewport = useCallback(() => api.getViewport(), [api]);
+  const setViewport = useCallback((viewport, options) => api.setViewport(viewport, options), [api]);
   const animationFrameRef = useRef(null);
   const [isAnimating, setIsAnimating] = useState(false);
   const fcoseAnimationRef = useRef(null);

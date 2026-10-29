@@ -1,0 +1,110 @@
+/* GraphCanvas (plans/g6-port-contract.md §5/§6). The root replaces
+   `.react-flow`: it fills its parent and is the positioning context of the G6
+   surface, the marquee and the connection preview. `z-index: 0` makes it its
+   own stacking context, as React Flow's root was, so inner layers (the
+   connection preview is z-index 1001) never paint over panels and drawers
+   that are siblings of the canvas. */
+.graph-canvas {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  outline: none;
+}
+
+.graph-canvas__surface-host,
+.graph-canvas__surface,
+.graph-canvas__background {
+  position: absolute;
+  inset: 0;
+}
+
+.graph-canvas__overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.graph-node {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  pointer-events: auto;
+}
+
+/* React Flow's marquee look (`.react-flow__selection`). */
+.graph-selection-box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  background: rgba(0, 89, 220, 0.08);
+  border: 1px dotted rgba(0, 89, 220, 0.8);
+}
+
+/* Empty canvas shows the plain arrow (#17); G sets an inline cursor on the
+   canvas while hovering edges, so the gesture cursors need !important. */
+.graph-canvas .graph-pane {
+  cursor: default;
+}
+
+.graph-canvas[data-space-pan='true'] .graph-pane {
+  cursor: grab !important;
+}
+
+.graph-canvas[data-gesture='panning'] .graph-pane {
+  cursor: grabbing !important;
+}
+
+.graph-canvas[data-gesture='selecting'] .graph-pane {
+  cursor: crosshair !important;
+}
+
+.graph-canvas__default-node {
+  min-width: 120px;
+  padding: 10px 14px;
+  border: 1px solid #b1b1b7;
+  border-radius: 6px;
+  background: white;
+  font-size: 12px;
+  text-align: center;
+}
+
+.graph-controls {
+  position: absolute;
+  left: 15px;
+  bottom: 15px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 0 2px 1px rgba(0, 0, 0, 0.08);
+}
+
+.graph-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+  border: none;
+  border-bottom: 1px solid #eee;
+  background: #fefefe;
+  color: #555;
+  cursor: pointer;
+}
+
+.graph-controls button:last-child {
+  border-bottom: none;
+}
+
+.graph-controls button:hover {
+  background: #f4f4f4;
+}
+
+.graph-controls svg {
+  width: 12px;
+  height: 12px;
+}

@@ -6,8 +6,8 @@ Feature: Selection model collaboration
   So that collaborators are never disturbed by my selection but always see my edits
 
   # Kennisbaas #17 AC-14 (selection is local only) and AC-15 (collaborative batch
-  # move sync). Selection lives in React Flow's local `node.selected` state and is
-  # never written to Y.js; the resulting mutations (batch move/delete) do sync.
+  # move sync). Selection lives in the editor's local `node.selected` state and
+  # is never written to Y.js; the resulting mutations (batch move/delete) do sync.
 
   Background:
     Given the users registry has been reset to the bootstrap admin

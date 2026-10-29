@@ -1,5 +1,6 @@
 import { expect, type ElementHandle, type JSHandle, type Page } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
+import { GRAPH_CANVAS } from '../support/graph-helpers';
 import type { TestWorkspaceFactory, WorkspaceEntry } from '../support/test-workspace';
 
 interface ManagementScenarioState {
@@ -85,7 +86,7 @@ async function openWorkspace(
   stateByPage.set(page, { entry });
   await page.goto(`/kb/${encodeURIComponent(entry.knowledgebase.slug)}`);
   await expect(page.getByTestId('identity-panel')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('.react-flow')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(GRAPH_CANVAS)).toBeVisible({ timeout: 15_000 });
 }
 
 function scenarioState(page: Page): ManagementScenarioState {

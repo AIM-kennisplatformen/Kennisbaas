@@ -1,60 +1,77 @@
 import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
-import { Handle, Position, ReactFlow, ReactFlowProvider, useStoreApi } from '@xyflow/react';
 import { expect } from 'vitest';
 import { render } from 'vitest-browser-react';
-import '@xyflow/react/dist/style.css';
 
 import { NodeMeasurementProvider, useNodeMeasurementRefresh } from '@/contexts/NodeMeasurementContext';
+import { GraphApiProvider, useGraphApi } from '@/graph/GraphApiContext';
+import { GraphCanvas } from '@/graph/GraphCanvas';
 
 const feature = await loadFeature('./node-measurement.feature');
 
+// The canvas anchors an edge on the card's rectangle, not on a handle (plans/
+// g6-port-contract.md §1/§5). Like CustomNode's, these connection handles sit
+// at the middle of the card's top and bottom border, so they relocate when the
+// card is resized, and the shared edge moves with the new rectangle. Each card
+// asks for a measurement after every resize; the completion reports where the
+// canvas then believes the handles are (half its measured width), or `null`
+// when the canvas had not attached yet (its first draw is asynchronous, so the
+// cards' mount-time requests can complete before there is any canvas geometry).
+const HANDLE = { position: 'absolute', left: '50%', width: 10, height: 10, transform: 'translate(-50%, -50%)' };
+const CARD_HEIGHT = 80;
+
 function MeasurementNode({ id, data }) {
   const requestMeasurement = useNodeMeasurementRefresh();
-  const store = useStoreApi();
+  const api = useGraphApi();
+  const { onReady, width } = data;
   useEffect(() => requestMeasurement(id, () => {
-    const node = store.getState().nodeLookup.get(id);
-    const source = node.internals.handleBounds.source[0];
-    data.onReady({ id, percent: data.percent, measuredCenter: source.x + source.width / 2 });
-  }), [data.onReady, data.percent, id, requestMeasurement, store]);
+    const graph = api.getGraph();
+    const measuredWidth = graph ? graph.getNodeData(id).style.size[0] : null;
+    onReady({ id, width, measuredCenter: measuredWidth === null ? null : measuredWidth / 2 });
+  }), [api, id, onReady, requestMeasurement, width]);
   return (
-    <div style={{ width: 200, height: 80 }}>
-      <Handle id="target" type="target" position={Position.Top} style={{ left: `${data.percent}%` }} />
+    <div style={{ position: 'relative', width, height: CARD_HEIGHT, boxSizing: 'border-box' }}>
+      <div data-handle data-handle-type="target" data-handle-position="top" style={{ ...HANDLE, top: 0 }} />
       {id}
-      <Handle id="source" type="source" position={Position.Bottom} style={{ left: `${data.percent}%` }} />
+      <div data-handle data-handle-type="source" data-handle-position="bottom" style={{ ...HANDLE, top: '100%' }} />
     </div>
   );
 }
 
 const nodeTypes = { measurement: MeasurementNode };
-const edges = [{ id: 'a-b', source: 'a', target: 'b', sourceHandle: 'source', targetHandle: 'target' }];
+const edges = [{ id: 'a-b', source: 'a', target: 'b', sourceHandle: 'bottom', targetHandle: 'target-top' }];
 
 function MeasurementCanvas({ onReady }) {
   const [moved, setMoved] = useState(false);
   const report = useCallback((measurement) => onReady(measurement), [onReady]);
   const nodes = [
-    { id: 'a', type: 'measurement', position: { x: 80, y: 80 }, data: { percent: moved ? 80 : 10, onReady: report } },
-    { id: 'b', type: 'measurement', position: { x: 400, y: 240 }, data: { percent: moved ? 20 : 90, onReady: report } },
+    { id: 'a', type: 'measurement', position: { x: 80, y: 80 }, data: { width: moved ? 320 : 200, onReady: report } },
+    { id: 'b', type: 'measurement', position: { x: 400, y: 240 }, data: { width: moved ? 120 : 200, onReady: report } },
   ];
   return (
     <>
       <button onClick={() => setMoved(true)}>Relocate both handles</button>
       <div style={{ width: 760, height: 480 }}>
-        <ReactFlowProvider>
+        <GraphApiProvider>
           <NodeMeasurementProvider>
-            <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} />
+            <GraphCanvas nodes={nodes} edges={edges} nodeTypes={nodeTypes} />
           </NodeMeasurementProvider>
-        </ReactFlowProvider>
+        </GraphApiProvider>
       </div>
     </>
   );
 }
 
+/**
+ * The drawn edge's end points in flow coordinates, rounded to whole pixels.
+ * Edges have no DOM, so read the line G6 drew (its key shape).
+ */
 function edgeEndpoints() {
-  const path = document.querySelector('.react-flow__edge-path')?.getAttribute('d');
-  if (!path) return null;
-  const coordinates = path.match(/[-+]?\d*\.?\d+(?:e[-+]?\d+)?/gi).map(Number);
-  return { sourceX: coordinates[0], targetX: coordinates.at(-2) };
+  const path = window.__graph?.context?.element?.getElement('a-b')?.getShape('key');
+  if (!path || path.destroyed) return null;
+  const start = path.getPoint(0, true);
+  const end = path.getPoint(1, true);
+  return { source: [Math.round(start.x), Math.round(start.y)], target: [Math.round(end.x), Math.round(end.y)] };
 }
 
 describeFeature(feature, ({ Scenario }) => {
@@ -62,14 +79,21 @@ describeFeature(feature, ({ Scenario }) => {
     Then('relocating both connection handles updates the shared edge and completes only with current geometry', async () => {
       const completed = [];
       const screen = await render(<StrictMode><MeasurementCanvas onReady={(measurement) => completed.push(measurement)} /></StrictMode>);
-      await expect.poll(() => edgeEndpoints()).toEqual({ sourceX: 100, targetX: 580 });
-      await expect.poll(() => completed.find((entry) => entry.id === 'a' && entry.percent === 10)?.measuredCenter).toBeCloseTo(20, 3);
+      // a: 200 × 80 at (80, 80); b: 200 × 80 at (400, 240). The centre line
+      // leaves a through its bottom side and enters b through its top side.
+      await expect.poll(() => edgeEndpoints()).toEqual({ source: [260, 160], target: [420, 240] });
+      await expect.poll(() => completed.some((entry) => entry.id === 'a' && entry.width === 200)).toBe(true);
+      // Never stale: before the canvas attached there is no geometry at all,
+      // afterwards only the current one (never the 160 px default footprint).
+      expect(completed.filter((entry) => entry.width === 200)
+        .every((entry) => entry.measuredCenter === null || Math.abs(entry.measuredCenter - 100) < 0.001)).toBe(true);
       await screen.getByRole('button', { name: 'Relocate both handles' }).click();
-      await expect.poll(() => edgeEndpoints()).toEqual({ sourceX: 240, targetX: 440 });
-      await expect.poll(() => completed.find((entry) => entry.id === 'a' && entry.percent === 80)?.measuredCenter).toBeCloseTo(160, 3);
-      await expect.poll(() => completed.find((entry) => entry.id === 'b' && entry.percent === 20)?.measuredCenter).toBeCloseTo(40, 3);
-      expect(completed.filter((entry) => entry.percent === 80).every((entry) => Math.abs(entry.measuredCenter - 160) < 0.001)).toBe(true);
-      expect(completed.filter((entry) => entry.percent === 20).every((entry) => Math.abs(entry.measuredCenter - 40) < 0.001)).toBe(true);
+      // a: 320 wide, b: 120 wide.
+      await expect.poll(() => edgeEndpoints()).toEqual({ source: [295, 160], target: [405, 240] });
+      await expect.poll(() => completed.find((entry) => entry.id === 'a' && entry.width === 320)?.measuredCenter).toBeCloseTo(160, 3);
+      await expect.poll(() => completed.find((entry) => entry.id === 'b' && entry.width === 120)?.measuredCenter).toBeCloseTo(60, 3);
+      expect(completed.filter((entry) => entry.width === 320).every((entry) => Math.abs(entry.measuredCenter - 160) < 0.001)).toBe(true);
+      expect(completed.filter((entry) => entry.width === 120).every((entry) => Math.abs(entry.measuredCenter - 60) < 0.001)).toBe(true);
     });
   });
 });

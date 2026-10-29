@@ -6,7 +6,8 @@ export const DETAIL_PANEL_LEFT_PX = 24;
 export const DETAIL_PANEL_TOP_PX = 32;
 export const DETAIL_PANEL_DEFAULT_GAP_PX = 56;
 
-// Issue #99: React Flow's built-in default. Used as both the ceiling (small
+// Issue #99: the graph canvas's default `minZoom` (React Flow's built-in
+// default, which `GraphCanvas` keeps). Used as both the ceiling (small
 // graphs never get a *tighter* zoom-out limit than this) and the safe
 // fallback for empty/degenerate graphs and pre-measurement transitional
 // states.
@@ -29,21 +30,20 @@ export function hasCompleteStoredLayout(entities, autoLayoutClaim = null) {
 }
 
 /**
- * Compute the bounding box (in flow-space units) of a set of React Flow
- * nodes, using each node's REAL measured footprint
- * (`node.measured.{width,height}`) rather than a fixed assumption. Falls
- * back to `FLOW_NODE_WIDTH`/`FLOW_NODE_HEIGHT` only for nodes that have not
- * been measured yet (e.g. the first render after a graph switch, before
- * React Flow's ResizeObserver has reported real dimensions) so the result is
+ * Compute the bounding box (in flow-space units) of a set of graph nodes,
+ * using each node's REAL measured footprint (`node.measured.{width,height}`)
+ * rather than a fixed assumption. Falls back to
+ * `FLOW_NODE_WIDTH`/`FLOW_NODE_HEIGHT` only for nodes that have not been
+ * measured yet (e.g. the first render after a graph switch, before the node
+ * host's ResizeObserver has reported a `dimensions` change) so the result is
  * always finite rather than collapsing the node to zero size.
  *
- * Mirrors `@xyflow/react`'s internal `getNodesBounds` logic closely enough
- * for our purposes, but works directly off the plain `nodes` array/state
- * already held by the app (no store/nodeLookup access required), so it
- * updates reactively whenever that state updates (position drags, dimension
- * measurements, node add/remove, graph switches).
+ * Works directly off the plain `nodes` array/state already held by the app
+ * (no renderer access required), so it updates reactively whenever that
+ * state updates (position drags, dimension measurements, node add/remove,
+ * graph switches).
  *
- * @param {Array} nodes - React Flow nodes (each with `.position` and
+ * @param {Array} nodes - Graph nodes (each with a top-left `.position` and
  *   optionally `.measured.{width,height}`).
  * @returns {{x:number,y:number,width:number,height:number}} Bounding box.
  *   `width`/`height` are 0 when there are no visible/measurable nodes.
@@ -84,9 +84,10 @@ export function getNodesFlowBounds(nodes) {
 }
 
 /**
- * Expand graph bounds just enough that React Flow's viewport constraint lets
- * the user pan to a 250px graph overlap, but no farther. `translateExtent` is
- * expressed in flow-space, so the screen-space allowance is divided by zoom.
+ * Expand graph bounds just enough that the canvas's `translateExtent`
+ * viewport constraint lets the user pan to a 250px graph overlap, but no
+ * farther. `translateExtent` is expressed in flow-space, so the screen-space
+ * allowance is divided by zoom.
  */
 export function getPanTranslateExtent({
   bounds,
@@ -126,7 +127,7 @@ export function getPanTranslateExtent({
 }
 
 /**
- * Compute the dynamic zoom-out limit (React Flow `minZoom`) for the current
+ * Compute the dynamic zoom-out limit (the canvas `minZoom`) for the current
  * graph bounds and available viewport (issue #99).
  *
  * At the returned zoom level, the graph's complete bounding box occupies
@@ -151,7 +152,7 @@ export function getPanTranslateExtent({
  * @param {{width:number,height:number}} params.bounds - Graph bounding box
  *   in flow-space units (see `getNodesFlowBounds`).
  * @param {number} params.viewportWidth - Available graph viewport width in
- *   pixels (the full React Flow pane; panels/overlays are NOT subtracted).
+ *   pixels (the full graph canvas; panels/overlays are NOT subtracted).
  * @param {number} params.viewportHeight - Available graph viewport height.
  * @param {number} [params.defaultMinZoom] - Ceiling / fallback value.
  * @returns {number} A finite, safe `minZoom` value.
@@ -232,7 +233,8 @@ export const RELATED_NODE_PLACEMENT_OFFSETS = [
  * @param {{x:number,y:number}} sourcePosition - Source node flow position (top-left).
  * @param {object} [options]
  * @param {(flowPos:{x:number,y:number}) => {x:number,y:number}} [options.flowToScreen]
- *   Projector from flow space to screen space (e.g. ReactFlow.flowToScreenPosition).
+ *   Projector from flow space to screen space (e.g. the graph api's
+ *   `flowToScreenPosition`).
  * @param {{left:number,top:number,right:number,bottom:number}} [options.visibleArea]
  *   Screen-space rectangle the node must fall within to count as "visible".
  * @returns {{x:number,y:number,quadrant:string}}

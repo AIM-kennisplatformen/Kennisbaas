@@ -6,6 +6,7 @@ import {
   resolveHocuspocusServiceToken,
 } from '../support/api-helpers';
 import { getYjsEntityByLabel } from '../support/yjs-helpers';
+import { GRAPH_NODE, graphNodeSelector } from '../support/graph-helpers';
 import { SEED_TOTAL_ENTITY_COUNT } from '../support/seed-data';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
@@ -36,6 +37,8 @@ type NodeGeometry = {
   cardHeight: number;
   topHandleOffset: number;
   bottomHandleOffset: number;
+  /** The graph model's `node.measured.height`, fed by GraphCanvas dimensions changes. */
+  measuredHeight: number;
 };
 
 
@@ -61,9 +64,9 @@ async function getNodeIdByLabel(page: Page, label: string): Promise<string> {
 }
 
 async function readNodeGeometry(page: Page, nodeId: string): Promise<NodeGeometry> {
-  const node = page.locator(`.react-flow__node[data-id="${nodeId}"]`);
+  const node = page.locator(graphNodeSelector(nodeId));
   await expect(node).toBeVisible();
-  return node.evaluate((element) => {
+  return node.evaluate((element, id) => {
     const card = element.querySelector<HTMLElement>('[data-testid="node-drag-handle"]');
     const topHandle = element.querySelector<HTMLElement>('[data-testid="node-source-handle-top"]');
     const bottomHandle = element.querySelector<HTMLElement>('[data-testid="node-source-handle-bottom"]');
@@ -71,11 +74,15 @@ async function readNodeGeometry(page: Page, nodeId: string): Promise<NodeGeometr
       throw new Error('Node card or source handles were not rendered');
     }
 
-    const viewport = document.querySelector<HTMLElement>('.react-flow__viewport');
-    const transform = viewport ? getComputedStyle(viewport).transform : 'none';
-    const zoom = transform === 'none' ? 1 : Math.abs(new DOMMatrixReadOnly(transform).a);
+    const api = window.__graphApi;
+    if (!api?.isAttached()) throw new Error('window.__graphApi is not attached; cannot read the viewport zoom');
+    const { zoom } = api.getViewport();
     if (!Number.isFinite(zoom) || zoom <= 0) {
-      throw new Error(`Invalid React Flow viewport zoom: ${zoom}`);
+      throw new Error(`Invalid graph viewport zoom: ${zoom}`);
+    }
+    const measuredHeight = api.getNode(id)?.measured?.height;
+    if (typeof measuredHeight !== 'number' || !Number.isFinite(measuredHeight) || measuredHeight <= 0) {
+      throw new Error(`Graph node ${id} has no measured height in the graph model`);
     }
 
     const nodeRect = element.getBoundingClientRect();
@@ -89,8 +96,9 @@ async function readNodeGeometry(page: Page, nodeId: string): Promise<NodeGeometr
       cardHeight: cardRect.height / zoom,
       topHandleOffset: (topHandleCenter - cardRect.top) / zoom,
       bottomHandleOffset: (bottomHandleCenter - cardRect.bottom) / zoom,
+      measuredHeight,
     };
-  });
+  }, nodeId);
 }
 
 function getNamedSession(userSessions: Map<string, UserSession>, userName: string): UserSession {
@@ -265,7 +273,7 @@ Then(
     const session = getNamedSession(userSessions, userName);
     const nodeId = await getNodeIdByLabel(session.page, nodeLabel);
     await expect(
-      session.page.locator(`.react-flow__node[data-id="${nodeId}"]`).getByTestId('node-subtitle-line'),
+      session.page.locator(graphNodeSelector(nodeId)).getByTestId('node-subtitle-line'),
     ).toHaveCount(0);
   },
 );
@@ -277,7 +285,7 @@ Then(
     const nodeId = await getNodeIdByLabel(session.page, nodeLabel);
     const expectedLines = dataTable.raw().flat();
     const lines = session.page
-      .locator(`.react-flow__node[data-id="${nodeId}"]`)
+      .locator(graphNodeSelector(nodeId))
       .getByTestId('node-subtitle-line');
     await expect(lines).toHaveText(expectedLines, { timeout: 2_000 });
     await expect(lines).toHaveCount(expectedLines.length);
@@ -292,7 +300,7 @@ Then(
   async ({ userSessions }, userName: string, nodeLabel: string) => {
     const session = getNamedSession(userSessions, userName);
     const nodeId = await getNodeIdByLabel(session.page, nodeLabel);
-    const node = session.page.locator(`.react-flow__node[data-id="${nodeId}"]`);
+    const node = session.page.locator(graphNodeSelector(nodeId));
     const title = node.getByTestId('node-title');
     const firstSubtitle = node.getByTestId('node-subtitle-line').first();
 
@@ -334,8 +342,14 @@ Then(
 
     await expect.poll(
       async () => (await readNodeGeometry(session.page, nodeId)).nodeHeight,
-      { timeout: 10_000, message: 'React Flow node height did not grow after subtitles rendered' },
+      { timeout: 10_000, message: 'Graph node host height did not grow after subtitles rendered' },
     ).toBeGreaterThan(initial.nodeHeight + 1);
+    // The canvas sizes the G6 node (and anchors its edges) from the model's
+    // measured dimensions, so the growth must also reach the model.
+    await expect.poll(
+      async () => (await readNodeGeometry(session.page, nodeId)).measuredHeight,
+      { timeout: 10_000, message: 'The graph model did not receive the grown node height (dimensions change)' },
+    ).toBeGreaterThan(initial.measuredHeight + 1);
     await expect.poll(
       async () => (await readNodeGeometry(session.page, nodeId)).cardHeight,
       { timeout: 10_000, message: 'Rendered card height did not grow after subtitles rendered' },
@@ -416,12 +430,11 @@ Then(
     }
 
     await expect.poll(
-      async () => session.page.evaluate(() => {
-        const viewport = document.querySelector('.react-flow__viewport');
-        const transform = viewport ? getComputedStyle(viewport).transform : '';
-        const matrix = transform.match(/matrix\(([^)]+)\)/);
-        const zoom = matrix ? Math.abs(Number(matrix[1].split(',')[0])) : 1;
-        const rects = Array.from(document.querySelectorAll('.react-flow__node'))
+      async () => session.page.evaluate((nodeSelector) => {
+        const api = window.__graphApi;
+        if (!api?.isAttached()) return -1;
+        const { zoom } = api.getViewport();
+        const rects = Array.from(document.querySelectorAll(nodeSelector))
           .map((node) => node.getBoundingClientRect());
 
         if (!Number.isFinite(zoom) || zoom <= 0 || rects.length < 2) {
@@ -440,7 +453,7 @@ Then(
         }
 
         return minimum;
-      }),
+      }, GRAPH_NODE),
       {
         timeout: 20_000,
         message: `Node cards did not reach ${minimumClearance} flow units of clearance`,

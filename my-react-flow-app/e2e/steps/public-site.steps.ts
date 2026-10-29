@@ -9,6 +9,7 @@ import {
   resolveHocuspocusServiceToken,
 } from '../support/api-helpers';
 import { waitForYjsConnection } from '../support/yjs-helpers';
+import { graphNodeSelector } from '../support/graph-helpers';
 
 const PUBLIC_CONCEPT_UUID = '01a06666-0000-7000-8000-00000000c001';
 const PUBLIC_NEIGHBOUR_UUID = '01a06666-0000-7000-8000-00000000c002';
@@ -273,7 +274,7 @@ When('the user enters the knowledgebase {string}', async ({ page, scenarioKey },
 Then('the graph should be rendered from the collaborative document', async ({ page, scenarioKey }) => {
   // Publishing must not change anything for a signed-in user: they still get
   // the collaborative room, not the public reader.
-  await expect(page.getByTestId('rf__wrapper')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('graph-canvas')).toBeVisible({ timeout: 30000 });
   const slug = state(scenarioKey).collaborativeSlug;
   if (!slug) throw new Error('No collaborative knowledgebase was entered.');
   const connection = await waitForYjsConnection(page, 30000);
@@ -291,7 +292,7 @@ Then('the graph should be rendered from the collaborative document', async ({ pa
     }, concept.concept_uuid)).toEqual(expect.objectContaining({
       concept_uuid: concept.concept_uuid, label: concept.label, type_name: concept.type_name,
     }));
-    await expect(page.locator(`.react-flow__node[data-id="${concept.concept_uuid}"]`)).toContainText(concept.label);
+    await expect(page.locator(graphNodeSelector(concept.concept_uuid))).toContainText(concept.label);
   }
   await expect(page.getByTestId('public-graph-view')).toHaveCount(0);
   await expect(page.getByTestId('public-domain-chooser')).toHaveCount(0);

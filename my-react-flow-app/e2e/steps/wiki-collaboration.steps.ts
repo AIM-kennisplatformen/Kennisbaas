@@ -564,7 +564,7 @@ Then(
         }
 
         const node = targetId
-          ? document.querySelector(`.react-flow__node[data-id="${targetId}"] [data-unplaced="true"]`)
+          ? document.querySelector(`[data-graph-node][data-id="${targetId}"] [data-unplaced="true"]`)
           : null;
         const link = targetId
           ? document.querySelector(`[data-testid="detail-panel"] .wiki-link[data-wiki-target-id="${targetId}"]`)

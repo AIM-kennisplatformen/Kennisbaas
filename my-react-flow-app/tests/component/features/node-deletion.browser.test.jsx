@@ -6,20 +6,26 @@ import { render } from 'vitest-browser-react';
 import { IdentityPanel } from '@/components/IdentityPanel';
 import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { graphCanvas, graphNode } from '../graph-dom';
 
 const feature = await loadFeature('./node-deletion.feature');
 
 async function setup(onDocumentReady) {
   const screen = await render(<GraphWorkspace confirmDeletes onDocumentReady={onDocumentReady} />);
-  await expect.element(screen.getByTestId('rf__node-entity-a')).toBeVisible();
+  await expect.element(graphNode('entity-a')).toBeVisible();
   return screen;
 }
 
+/**
+ * Backspace with the keyboard in the graph. React Flow's node wrappers were
+ * focusable; on the canvas the root is the focusable element, and the focused
+ * concept is the one whose panel is open (UUID `id` must be that concept).
+ */
 async function requestFocusedDelete(screen, id = 'entity-a') {
-  const node = screen.getByTestId(`rf__node-${id}`);
-  await expect.element(node).toBeVisible();
-  node.element().focus();
-  await expect.element(node).toHaveFocus();
+  await expect.element(graphNode(id)).toBeVisible();
+  await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', id);
+  graphCanvas().element().focus();
+  await expect.element(graphCanvas()).toHaveFocus();
   await userEvent.keyboard('{Backspace}');
 }
 
@@ -35,7 +41,7 @@ describeFeature(feature, ({ Scenario }) => {
       await screen.getByTestId('delete-cancel-button').click();
       await expect.element(screen.getByTestId('delete-confirm-dialog')).not.toBeInTheDocument();
       expect(ydoc.getMap('entities').get('entity-a')).toEqual(before);
-      await expect.element(screen.getByTestId('rf__node-entity-a')).toBeVisible();
+      await expect.element(graphNode('entity-a')).toBeVisible();
     });
   });
 
@@ -49,7 +55,7 @@ describeFeature(feature, ({ Scenario }) => {
       await expect.poll(() => dialog.element().contains(document.activeElement)).toBe(true);
       await userEvent.keyboard('{Backspace}');
       expect(document.querySelectorAll('[data-testid="delete-confirm-dialog"]')).toHaveLength(1);
-      await expect.element(screen.getByTestId('rf__node-entity-a')).toBeVisible();
+      await expect.element(graphNode('entity-a')).toBeVisible();
     });
   });
 
@@ -63,11 +69,11 @@ describeFeature(feature, ({ Scenario }) => {
       await screen.getByTestId('delete-confirm-button').click();
       expect(readSkipDeleteConfirm()).toBe(true);
       expect(ydoc.getMap('entities').has('entity-a')).toBe(false);
-      await screen.getByTestId('rf__node-entity-b').click();
+      await graphNode('entity-b').click();
       await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-b');
       await requestFocusedDelete(screen, 'entity-b');
       await expect.element(screen.getByTestId('delete-confirm-dialog')).not.toBeInTheDocument();
-      await expect.element(screen.getByTestId('rf__node-entity-b')).not.toBeInTheDocument();
+      await expect.element(graphNode('entity-b')).not.toBeInTheDocument();
       expect(ydoc.getMap('entities').has('entity-b')).toBe(false);
     });
   });
@@ -78,7 +84,7 @@ describeFeature(feature, ({ Scenario }) => {
       const screen = await setup();
       await requestFocusedDelete(screen);
       await expect.element(screen.getByTestId('delete-confirm-dialog')).not.toBeInTheDocument();
-      await expect.element(screen.getByTestId('rf__node-entity-a')).not.toBeInTheDocument();
+      await expect.element(graphNode('entity-a')).not.toBeInTheDocument();
     });
   });
 

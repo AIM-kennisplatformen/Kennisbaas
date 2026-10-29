@@ -11,12 +11,12 @@ cytoscape.use(fcose);
 const FCOSE_NODE_CLEARANCE = 48;
 
 /**
- * Convert React Flow nodes and edges to Cytoscape format
- * @param {Array} nodes - React Flow nodes
- * @param {Array} edges - React Flow edges
+ * Convert graph nodes and edges to Cytoscape format
+ * @param {Array} nodes - Graph nodes (top-left `position`, optional `measured`)
+ * @param {Array} edges - Graph edges
  * @returns {Array} Cytoscape elements array
  */
-function reactFlowToCytoscape(nodes, edges, includeNodeSize = false) {
+function toCytoscapeElements(nodes, edges, includeNodeSize = false) {
   const cytoscapeElements = [];
   
   // Convert nodes
@@ -28,12 +28,14 @@ function reactFlowToCytoscape(nodes, edges, includeNodeSize = false) {
       // Feed fcose the node's REAL rendered footprint so its overlap-removal /
       // tiling step leaves enough room and nodes don't end up overlapping.
       //
-      // React Flow (@xyflow/react v12) records the measured size on
-      // `node.measured.{width,height}`. Previously this passed a hardcoded
-      // 160×80, but the custom node renders at roughly ~200×120 (max-w-[220px]
-      // with multi-line content), so fcose packed nodes far too tightly and
-      // produced heavily-overlapping clusters. Prefer the measured size, then
-      // any explicit node/data size, then a realistic default.
+      // The node host reports the card's rendered size as a `dimensions`
+      // change, stored on `node.measured.{width,height}`. Previously this
+      // passed a hardcoded 160×80, but the custom node renders at roughly
+      // ~200×120 (max-w-[220px] with multi-line content), so fcose packed
+      // nodes far too tightly and produced heavily-overlapping clusters.
+      // Prefer the measured size, then any explicit node/data size, then a
+      // realistic default (deliberately larger than the 160×80 used for
+      // bounds before measurement).
       const firstFinite = (...vals) => {
         for (const v of vals) {
           const n = Number(v);
@@ -52,7 +54,7 @@ function reactFlowToCytoscape(nodes, edges, includeNodeSize = false) {
     
     const position = includeNodeSize
       ? {
-          // React Flow positions nodes by their top-left corner; Cytoscape
+          // Graph nodes are positioned by their top-left corner; Cytoscape
           // positions them by their centre.
           x: node.position.x + nodeData.width / 2,
           y: node.position.y + nodeData.height / 2,
@@ -83,8 +85,8 @@ function reactFlowToCytoscape(nodes, edges, includeNodeSize = false) {
 
 /**
  * Apply avsdf layout using cytoscape.js in headless mode
- * @param {Array} nodes - React Flow nodes
- * @param {Array} edges - React Flow edges
+ * @param {Array} nodes - Graph nodes
+ * @param {Array} edges - Graph edges
  * @param {Object} options - Layout options (optional)
  * @returns {Object} Map of node IDs to new positions
  */
@@ -92,7 +94,7 @@ export function applyAvsdfLayout(nodes, edges, options = {}) {
   // Create headless cytoscape instance
   const cy = cytoscape({
     headless: true,
-    elements: reactFlowToCytoscape(nodes, edges)
+    elements: toCytoscapeElements(nodes, edges)
   });
   
   // Run avsdf layout with options
@@ -122,8 +124,8 @@ export function applyAvsdfLayout(nodes, edges, options = {}) {
 }
 
 /**
- * Update React Flow nodes with new positions from layout
- * @param {Array} nodes - Original React Flow nodes
+ * Update graph nodes with new positions from layout
+ * @param {Array} nodes - Original graph nodes
  * @param {Object} newPositions - Map of node IDs to positions
  * @returns {Array} Updated nodes array
  */
@@ -137,8 +139,8 @@ export function updateNodePositions(nodes, newPositions) {
 /**
  * Apply cola layout using cytoscape.js in headless mode
  * Cola is a continuous/iterative layout that runs all iterations synchronously when animate is false
- * @param {Array} nodes - React Flow nodes
- * @param {Array} edges - React Flow edges
+ * @param {Array} nodes - Graph nodes
+ * @param {Array} edges - Graph edges
  * @param {Object} options - Layout options (optional)
  * @returns {Object} Map of node IDs to new positions
  */
@@ -146,7 +148,7 @@ export function applyColaLayout(nodes, edges, options = {}) {
   // Create headless cytoscape instance
   const cy = cytoscape({
     headless: true,
-    elements: reactFlowToCytoscape(nodes, edges)
+    elements: toCytoscapeElements(nodes, edges)
   });
   
   // Run cola layout with options
@@ -185,14 +187,14 @@ export function applyColaLayout(nodes, edges, options = {}) {
 /**
  * Apply fcose layout using cytoscape.js in headless mode
  * fCoSE (fast Compound Spring Embedder) is a fast, high-quality layout algorithm
- * @param {Array} nodes - React Flow nodes
- * @param {Array} edges - React Flow edges
+ * @param {Array} nodes - Graph nodes
+ * @param {Array} edges - Graph edges
  * @param {Object} options - Layout options (optional)
  * @returns {Object} Map of node IDs to new positions
  */
 export function applyFcoseLayout(nodes, edges, options = {}) {
   // Headless Cytoscape disables styles by default, which makes every node's
-  // layout dimensions 1×1. Enable styles and map the React Flow measurements
+  // layout dimensions 1×1. Enable styles and map the measured card sizes
   // stored in data onto Cytoscape's actual node geometry so fCoSE can keep the
   // rendered cards apart.
   const cy = cytoscape({
@@ -212,7 +214,7 @@ export function applyFcoseLayout(nodes, edges, options = {}) {
         },
       },
     ],
-    elements: reactFlowToCytoscape(nodes, edges, true) // Include node sizes
+    elements: toCytoscapeElements(nodes, edges, true) // Include node sizes
   });
   
   // Run fcose layout with options
@@ -229,7 +231,7 @@ export function applyFcoseLayout(nodes, edges, options = {}) {
     nestingFactor: options.nestingFactor || 0.1,
     gravity: options.gravity || 0.25,
     numIter: options.numIter || 2500,
-    // Respect the per-node width/height supplied by reactFlowToCytoscape so the
+    // Respect the per-node width/height supplied by toCytoscapeElements so the
     // layout's overlap-removal / tiling step keeps nodes clear of one another.
     nodeDimensionsIncludeLabels: false,
     uniformNodeDimensions: false,
@@ -245,7 +247,7 @@ export function applyFcoseLayout(nodes, edges, options = {}) {
   cy.nodes().forEach(node => {
     const pos = node.position();
     newPositions[node.id()] = {
-      // Convert Cytoscape's centre position back to React Flow's top-left
+      // Convert Cytoscape's centre position back to the graph's top-left
       // position using the same dimensions supplied to the layout.
       x: pos.x - node.data('width') / 2,
       y: pos.y - node.data('height') / 2,

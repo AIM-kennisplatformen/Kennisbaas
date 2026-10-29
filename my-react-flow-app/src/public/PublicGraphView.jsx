@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ReactFlow, Background, Controls, ReactFlowProvider } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
+
+import { GraphApiProvider } from '@/graph/GraphApiContext';
+import { GraphCanvas } from '@/graph/GraphCanvas';
 
 import { PublicConceptNode } from './PublicConceptNode';
 import { DomainChooser } from './DomainChooser';
@@ -286,8 +287,12 @@ export function PublicGraphView({
   return (
     <div data-testid="public-graph-view" className="flex h-full w-full" style={{ height: '100%', width: '100%', display: 'flex' }}>
       <div className="relative flex-1" style={{ flex: 1, minWidth: 0, height: '100%' }}>
-        <ReactFlowProvider>
-          <ReactFlow
+        <GraphApiProvider>
+          {/* A reader: nothing to select, drag or connect, but the canvas
+              navigates the way React Flow's defaults did here (left-drag pans,
+              the wheel zooms, double click zooms in). The key remounts the
+              canvas per projection, so each new domain pick is fitted afresh. */}
+          <GraphCanvas
             key={projectionKey}
             nodes={nodes}
             edges={flow.edges}
@@ -295,14 +300,14 @@ export function PublicGraphView({
             nodesDraggable={false}
             nodesConnectable={false}
             elementsSelectable={false}
-            edgesFocusable={false}
-            onNodeClick={NOOP}
+            panOnDrag
+            zoomOnScroll
+            zoomOnDoubleClick
             fitView
-          >
-            <Background />
-            <Controls showInteractive={false} />
-          </ReactFlow>
-        </ReactFlowProvider>
+            background
+            controls
+          />
+        </GraphApiProvider>
       </div>
       {readConcept && (
         <aside

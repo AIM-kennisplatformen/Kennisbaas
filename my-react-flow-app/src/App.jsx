@@ -1,7 +1,5 @@
 import { memo, useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { ReactFlow, ReactFlowProvider, SelectionMode, useReactFlow } from '@xyflow/react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import '@xyflow/react/dist/style.css';
 import './App.css';
 import { Provider, useAtomValue, useSetAtom, useStore } from 'jotai';
 import { Button } from './components/ui/button';
@@ -31,6 +29,8 @@ import { TypeSelectorMenu } from './components/TypeSelectorMenu';
 import { GraphContextMenu } from './components/GraphContextMenu';
 import { DeleteConfirmationDialog } from './components/DeleteConfirmationDialog';
 import { InlineEdgeLabelInput } from './components/InlineEdgeLabelInput';
+import { GraphCanvas } from './graph/GraphCanvas';
+import { GraphApiProvider, useGraphApi } from './graph/GraphApiContext';
 import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
 import { PublicGraphView } from './public/PublicGraphView';
@@ -99,9 +99,7 @@ import { LAYOUT_CLAIM_KEY, LAYOUT_CLAIM_STALE_MS, claimLayout, ownsLayoutClaim, 
 registerBuiltinCommands();
 
 const DEBUG_GRAPH_PROJECTION = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GRAPH_PROJECTION === 'true';
-const FLOW_NODE_TYPES = { custom: CustomNode };
-const FLOW_PRO_OPTIONS = { hideAttribution: true };
-const FLOW_PAN_BUTTONS = [1];
+const GRAPH_NODE_TYPES = { custom: CustomNode };
 const MemoDetailPanel = memo(DetailPanel);
 const MemoTodoDrawer = memo(TodoDrawer);
 const MemoFloatingButtonBar = memo(FloatingButtonBar);
@@ -341,7 +339,17 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // clearCcn is defined further down; hold it in a ref so earlier callbacks
   // (onNodeDoubleClick) can use it without a temporal-dead-zone reference.
   const clearCcnRef = useRef(null);
-  const { setViewport, getViewport, getNodes, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
+  const {
+    setViewport,
+    getViewport,
+    getNodes,
+    getEdges,
+    updateNodeInternals,
+    screenToFlowPosition,
+    flowToScreenPosition,
+    fitView,
+    deselectEdges,
+  } = useGraphApi();
   const {
     schema,
     loading: schemaLoading,
@@ -425,19 +433,24 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // selects multiple nodes at once), selection should NOT trigger CCN.
   const shiftKeyRef = useRef(false);
 
-  // True while the user is dragging a marquee selection box. React Flow adds
-  // nodes to the selection one change-batch at a time as the box grows, so each
-  // batch looks like a single new selection; without this flag onNodesChange
-  // would treat every step as a fresh single click and collapse the marquee to
-  // one node (#17 AC-4).
+  // True while the user is dragging a marquee selection box. GraphCanvas adds
+  // nodes to the selection one change-batch per pointer move as the box grows,
+  // so each batch looks like a single new selection; without this flag
+  // onNodesChange would treat every step as a fresh single click and collapse
+  // the marquee to one node (#17 AC-4).
   const boxSelectingRef = useRef(false);
 
-  // Issue #99: the React Flow pane's own container — measured via
+  // Ids of the edges GraphCanvas reports as selected (a click on an edge draws
+  // a halo). The canvas owns edge selection; App mirrors it only so the
+  // Delete-key fallback can tell "an edge is selected" from "nothing is".
+  const selectedEdgeIdsRef = useRef(new Set());
+
+  // Issue #99: the graph canvas's own container — measured via
   // ResizeObserver so the "available graph viewport" used for the dynamic
   // zoom-out limit tracks window resize AND wiki-panel resize/open/close (the
   // panel is an absolutely-positioned overlay INSIDE this container, so per
   // the acceptance criteria it must NOT reduce the measured size).
-  const reactFlowContainerRef = useRef(null);
+  const graphContainerRef = useRef(null);
   const [graphViewportSize, setGraphViewportSize] = useState({ width: 0, height: 0 });
   const [viewportZoom, setViewportZoom] = useState(1);
 
@@ -533,16 +546,16 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     setDetailPanelWidth(null);
   }, [selectedNode?.id]);
 
-  // Issue #99: track the React Flow pane's own rendered size (NOT
+  // Issue #99: track the graph canvas's own rendered size (NOT
   // window.innerWidth/innerHeight) so the dynamic zoom-out limit reacts to
   // window resize, and stays correct if the graph area's own size ever
   // changes independently of the window (it currently does not — the wiki
   // DetailPanel is an absolutely-positioned overlay drawn on top of the pane,
   // not a layout sibling that shrinks it — but observing the actual container
-  // is the robust choice and matches the issue's "measured React Flow node
-  // bounds, not fixed assumptions" spirit applied to the viewport side too).
+  // is the robust choice and matches the issue's "measured node bounds, not
+  // fixed assumptions" spirit applied to the viewport side too).
   useEffect(() => {
-    const el = reactFlowContainerRef.current;
+    const el = graphContainerRef.current;
     if (!el || typeof ResizeObserver === 'undefined') {
       return undefined;
     }
@@ -593,8 +606,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     });
   }, [setNodes]);
 
-  // Reconcile only changed source metadata/coordinates with controlled local
-  // React Flow state. Unrelated in-progress drags and measurements stay intact.
+  // Reconcile only changed source metadata/coordinates with the controlled
+  // local node state. Unrelated in-progress drags and measurements stay intact.
   useEffect(() => {
     setNodes((currentNodes) => {
       const nextNodes = graphProjection.projectNodes(
@@ -661,14 +674,16 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     };
   }, []);
 
-  // Clear the multi-selection (React Flow's local `node.selected` state) without
+  // Clear the multi-selection (the local `node.selected` state) without
   // touching the CCN. Shared by the Escape shortcut and the canvas context menu's
-  // "Deselect N concepts" item. (#17 AC-6/7/11)
+  // "Deselect N concepts" item. (#17 AC-6/7/11) A clicked edge is selected inside
+  // the canvas; clear it too, so a later Backspace cannot delete it.
   const deselectAllNodes = useCallback(() => {
     setNodes((ns) => (ns.some((n) => n.selected)
       ? ns.map((n) => (n.selected ? { ...n, selected: false } : n))
       : ns));
-  }, [setNodes]);
+    deselectEdges();
+  }, [setNodes, deselectEdges]);
 
   // Context-dependent Escape (#17 AC-11, #18 AC-6). Priority, top down:
   //  - a sub-UI already handled it (wiki floating toolbar, link popover, wiki
@@ -815,8 +830,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           // Filter out all selection changes during drag to preserve selection state
           filteredChanges = changes.filter((change) => change.type !== 'select');
         } else if (isMultiSelect) {
-          // Multi-select mode: let React Flow handle selection naturally,
-          // do NOT force single selection.
+          // Multi-select mode: apply GraphCanvas's selection changes as they
+          // are, do NOT force single selection.
           filteredChanges = changes;
         } else {
           // Not dragging, not multi-select — enforce single selection
@@ -844,8 +859,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
               ...node,
               data: {
                 ...node.data,
-                // Freshness advances only after React Flow reports the new DOM
-                // dimensions; the projection above never hides a stale card.
+                // Freshness advances only after GraphCanvas reports the card's
+                // new DOM dimensions; the projection above never hides a stale card.
                 subtitleMeasurementKey: subtitleMeasurementKeysById.get(nodeId) ?? '[]',
                 subtitleSchemaKey,
               },
@@ -874,9 +889,17 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     },
     [draggingNodeId, normalizedGraphEdges, getViewport, setViewport, subtitleMeasurementKeysById, subtitleSchemaKey],
   );
+  // GraphCanvas reports edge selection (`select`) and keyboard deletion of a
+  // selected edge (`remove`, after onBeforeDelete). Selection is only
+  // mirrored; removals are persisted to Y.js.
   const onEdgesChange = useCallback((changes) => {
     changes.forEach((change) => {
-      if (change.type === 'remove') {
+      const edgeId = String(change.id);
+      if (change.type === 'select') {
+        if (change.selected) selectedEdgeIdsRef.current.add(edgeId);
+        else selectedEdgeIdsRef.current.delete(edgeId);
+      } else if (change.type === 'remove') {
+        selectedEdgeIdsRef.current.delete(edgeId);
         deleteEdge(change.id);
       }
     });
@@ -1009,7 +1032,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   useEffect(() => {
     const onPointerDown = (e) => {
       const t = e.target;
-      if (!(t instanceof Element) || !t.closest('.react-flow__node')) return;
+      if (!(t instanceof Element) || !t.closest('[data-graph-node]')) return;
       prevNodeDownAtRef.current = lastNodeDownAtRef.current;
       lastNodeDownAtRef.current = Date.now();
     };
@@ -1072,9 +1095,11 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const onPaneDoubleClick = useCallback((event) => {
     contextMenuOpenRef.current = false;
     setContextMenu(null);
-    // Only trigger when clicking the pane background, not nodes/edges
-    const target = event.target;
-    if (!target.classList?.contains('react-flow__pane')) return;
+    // Only trigger on the pane background, not on nodes/edges. GraphCanvas
+    // already calls onDoubleClick only for empty canvas, with the G6 `<canvas>`
+    // (data-testid="graph-pane") as the target; this creates a persisted
+    // concept, so fail closed on any other target anyway.
+    if (event.target?.dataset?.testid !== 'graph-pane') return;
 
     const screenX = event.clientX;
     const screenY = event.clientY;
@@ -1267,8 +1292,19 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     }
   }, []);
 
-  // Story 010: When a handle drag ends, check if it was dropped on empty canvas
-  const onConnectEnd = useCallback((event) => {
+  // Story 010: When a handle drag ends, check if it was dropped on empty canvas.
+  // `event` is the native pointerup. ConnectionLayer also ends a drag the user
+  // abandons (Escape, pointercancel) with `connectionState.cancelled`; then
+  // `event` can be a KeyboardEvent without coordinates, and there is no drop to
+  // act on (its (0, 0) would otherwise create a UFC node in the top-left
+  // corner). A cancel is not a drop, so it leaves `__lastConnectEnd` alone.
+  const onConnectEnd = useCallback((event, connectionState) => {
+    if (connectionState?.cancelled) {
+      connectingNodeIdRef.current = null;
+      connectionMadeRef.current = false;
+      return;
+    }
+
     const clientX = event?.clientX ?? event?.changedTouches?.[0]?.clientX ?? 0;
     const clientY = event?.clientY ?? event?.changedTouches?.[0]?.clientY ?? 0;
 
@@ -1294,16 +1330,16 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     if (!sourceNodeId) return;
 
     // Check if the drop landed on a node via:
-    // 1. Direct DOM target check (the event target is inside an RF node)
-    // 2. Hit-test: any .react-flow__node under the mouse at the drop position
-    //    (covers the case where React Flow's connection overlay captures the event
-    //    even though the mouse is visually on top of a node — e.g. quick clicks)
+    // 1. Direct DOM target check (ConnectionLayer does not capture the pointer,
+    //    so the pointerup target is the element under it, e.g. a card)
+    // 2. Hit-test: any node card under the pointer at the drop position
+    //    (covers a drop whose target is an element layered above the card)
     const targetNodeEl =
-      event?.target?.closest?.('.react-flow__node') ??
+      event?.target?.closest?.('[data-graph-node]') ??
       document
         .elementsFromPoint(clientX, clientY)
-        .find((el) => el.closest?.('.react-flow__node'))
-        ?.closest?.('.react-flow__node');
+        .find((el) => el.closest?.('[data-graph-node]'))
+        ?.closest?.('[data-graph-node]');
 
     if (targetNodeEl) {
       // --- Story 009: Drop on existing node → create edge to that node ---
@@ -1436,13 +1472,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     setDraggingNodeId(null);
 
     // Batch move (#17 AC-9/15): when the dragged node is part of a multi-
-    // selection, React Flow moves every selected node together. Persist the
+    // selection, GraphCanvas moves every selected node together. Persist the
     // final position of ALL moved nodes to Y.js, not just the one under the
-    // cursor. Read fresh positions from the store so we never write stale
-    // closure state. A solo drag (no selection) falls back to the dragged node.
+    // cursor. Read fresh positions from the graph api (it already holds the
+    // final drag positions) so we never write stale closure state. A solo drag
+    // (no selection) falls back to the dragged node.
     const liveNodes = getNodes();
     const draggedLive = liveNodes.find((n) => n.id === node.id);
-    // React Flow only moves the whole selection when the dragged node is itself
+    // GraphCanvas only moves the whole selection when the dragged node is itself
     // part of it; dragging an unselected node moves only that node. Persist
     // accordingly so we never write stationary (selected-but-not-moved) nodes.
     const draggedIsSelected = !!draggedLive?.selected;
@@ -1657,7 +1694,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const confirmNodeDeletion = useCallback((count) => {
     // #32 follow-up: the user opted out — delete straight away, no dialog.
     if (skipDeleteConfirmRef.current) return Promise.resolve(true);
-    // Non-re-entrant: React Flow processes Backspace even while a Radix dialog
+    // Non-re-entrant: GraphCanvas processes Backspace even while a Radix dialog
     // button is focused (a <button> is not an input/contenteditable), so a
     // second delete can fire mid-confirmation. Ignoring it keeps the first
     // request's target intact and avoids leaking the pending resolver — without
@@ -1696,9 +1733,16 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     setSkipDeleteConfirm(false);
   }, [setSkipDeleteConfirm]);
 
-  // Persist selected concepts before React Flow mutates its local node state.
-  // Waiting until onNodesDelete can race the controlled-node reconstruction,
-  // which may reintroduce the entity before the Y.js observer clears Jotai.
+  // Persist selected concepts before GraphCanvas emits its node `remove`
+  // changes. Waiting until onNodesDelete can race the controlled-node
+  // reconstruction, which may reintroduce the entity before the Y.js observer
+  // clears Jotai.
+  //
+  // Edges: GraphCanvas makes edges selectable (click → halo), so Backspace or
+  // Delete on a selected relation arrives here as `{ nodes: [], edges }`. It
+  // proceeds without a dialog, exactly like the edge context menu's "Delete"
+  // (CMD_EDGE_DELETE, unconfirmed): the #32 confirmation guards concepts and
+  // their wikis, a relation is cheap to recreate. onEdgesChange persists it.
   const onBeforeDelete = useCallback(
     async ({ nodes: nodesToDelete }) => {
       if (!nodesToDelete || nodesToDelete.length === 0) return true;
@@ -1710,9 +1754,10 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     [confirmNodeDeletion, deleteEntities],
   );
 
-  // #35: persist Backspace/Delete node removals to Y.js. React Flow only mutates
-  // local React state for node removals (onNodesChange), so without this the
-  // entity stays in the Y.js maps and the node reappears after a refresh.
+  // #35: persist Backspace/Delete node removals to Y.js. GraphCanvas reports
+  // node removals only as `remove` changes for the local React state
+  // (onNodesChange), so without this the entity stays in the Y.js maps and the
+  // node reappears after a refresh.
   // #32: also close the wiki/DetailPanel and clear the route when the deleted
   // set contains the currently central node.
   const onNodesDelete = useCallback(
@@ -1730,7 +1775,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         clearCcn();
       }
       // Persist entity removal (cascade-deletes connected edges in one Y.js
-      // transaction). Idempotent w.r.t. the edge 'remove' changes React Flow
+      // transaction). Idempotent w.r.t. the edge 'remove' changes GraphCanvas
       // also emits for the same cascade.
       deleteEntities(deletedIds);
     },
@@ -1927,19 +1972,44 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   }, [dispatch, confirmNodeDeletion]);
 
   // Delete/Backspace with nothing selected removes the focused concept (#18
-  // AC-2). React Flow's built-in delete only takes nodes carrying `selected`,
+  // AC-2). GraphCanvas's built-in delete only takes selected nodes and edges,
   // so after an Escape-deselect the still-open wiki's concept had no keyboard
   // route to deletion. Same confirmation and command as the context menu.
   useEffect(() => {
+    // A selected node or edge belongs to GraphCanvas's own delete path, which
+    // listens on `document` and so runs before this `window` listener. For a
+    // real key press the browser runs microtasks between the two listeners,
+    // so an unconfirmed deletion (an edge, or nodes with "don't ask again")
+    // can already have removed the selection we would test. Read the
+    // selection in the capture phase, before any canvas listener; otherwise
+    // Backspace on a selected edge would delete the edge AND then offer to
+    // delete the focused concept.
+    let selectionAtKeyDown = null; // { event, hasSelection }
+    const canvasHasSelection = () => {
+      if (getNodes().some((n) => n.selected)) return true;
+      const selectedEdgeIds = selectedEdgeIdsRef.current;
+      if (selectedEdgeIds.size === 0) return false;
+      // GraphCanvas silently drops the selection of an edge that another
+      // client removed, so only count edges that still exist.
+      return getEdges().some((edge) => selectedEdgeIds.has(String(edge.id)));
+    };
+    const onDeleteKeyCapture = (e) => {
+      if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+      selectionAtKeyDown = { event: e, hasSelection: canvasHasSelection() };
+    };
     const onDeleteKey = async (e) => {
       if (e.key !== 'Backspace' && e.key !== 'Delete') return;
-      // No `defaultPrevented` guard here: React Flow's own key watcher already
+      const hasCanvasSelection = selectionAtKeyDown?.event === e
+        ? selectionAtKeyDown.hasSelection
+        : canvasHasSelection();
+      selectionAtKeyDown = null;
+      // No `defaultPrevented` guard here: GraphCanvas's own key handler already
       // calls preventDefault on every canvas Backspace (to stop the browser
       // navigating back), so it says nothing about whether anything was deleted.
       // AC-3: inside a text field the key edits text, never a concept.
       if (keyTargetKind(e) !== 'canvas') return;
-      // A multi-selection is React Flow's own path; don't delete twice.
-      if (getNodes().some((n) => n.selected)) return;
+      // A node or edge selection is GraphCanvas's own path; don't delete twice.
+      if (hasCanvasSelection) return;
       const ccn = selectedNodeRef.current;
       if (!ccn) return;
       // The deferred CCN timer must not resurrect a node we are deleting.
@@ -1952,9 +2022,13 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       if (!confirmed) return;
       dispatch(CMD_NODE_DELETE, { nodeId: ccn.id });
     };
+    window.addEventListener('keydown', onDeleteKeyCapture, true);
     window.addEventListener('keydown', onDeleteKey);
-    return () => window.removeEventListener('keydown', onDeleteKey);
-  }, [getNodes, confirmNodeDeletion, dispatch]);
+    return () => {
+      window.removeEventListener('keydown', onDeleteKeyCapture, true);
+      window.removeEventListener('keydown', onDeleteKey);
+    };
+  }, [getNodes, getEdges, confirmNodeDeletion, dispatch]);
 
   const handleContextEditLabel = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
@@ -2087,8 +2161,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         focusNodeId(targetNode);
       } else if (isSynced && entities.length > 0 && !entities.some((e) => String(e.concept_uuid) === routeId)) {
         // AC-7: the graph is hydrated and the concept genuinely does not exist
-        // (checked against the Y.js source data, not the possibly-lagging React
-        // Flow `nodes` state). Fall back to the team root without focusing
+        // (checked against the Y.js source data, not the possibly-lagging local
+        // `nodes` state). Fall back to the team root without focusing
         // anything and without surfacing an error.
         prevRouteIdRef.current = null;
         hasAppliedInitialRouteRef.current = true;
@@ -2457,7 +2531,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         </div>
         {nodes.length > 0 && null}
       </div>
-      <div ref={reactFlowContainerRef} style={{ flex: 1, position: 'relative' }}>
+      <div ref={graphContainerRef} style={{ flex: 1, position: 'relative' }}>
         {/* Todo Drawer - always rendered when there are unfinished nodes */}
         <MemoTodoDrawer onSelectNode={handleTodoSelect} />
         
@@ -2490,10 +2564,11 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           isAnimating={isAnimating}
         />
         
-        <ReactFlow
+        <GraphCanvas
+          className="graph-canvas--editor"
           nodes={nodes}
           edges={edges}
-          nodeTypes={FLOW_NODE_TYPES}
+          nodeTypes={GRAPH_NODE_TYPES}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onBeforeDelete={onBeforeDelete}
@@ -2513,31 +2588,24 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onPaneContextMenu={onPaneContextMenu}
           onNodeContextMenu={onNodeContextMenu}
           onEdgeContextMenu={onEdgeContextMenu}
-          zoomOnDoubleClick={false}
-          selectNodesOnDrag={false}
-          // Miro-style interaction (#17): a plain left-drag on the canvas draws a
-          // marquee selection box instead of panning. Panning is done with the
-          // middle mouse button (panOnDrag={[1]}), trackpad/scroll (panOnScroll),
-          // or by holding Space while dragging (panActivationKeyCode). Shift is
-          // the add/remove-from-selection modifier; selectionKeyCode is disabled
-          // so only a plain drag (not Shift-drag) starts a marquee.
-          selectionOnDrag
-          panOnDrag={FLOW_PAN_BUTTONS}
-          panOnScroll
-          panActivationKeyCode="Space"
-          selectionMode={SelectionMode.Partial}
-          multiSelectionKeyCode="Shift"
-          selectionKeyCode={null}
+          // Miro-style interaction (#17) is GraphCanvas's built-in default, so
+          // no props select it: a plain left-drag on empty canvas draws a
+          // marquee selection box (a node is selected as soon as the box
+          // overlaps it) instead of panning. Panning is the middle mouse button,
+          // the wheel/trackpad, or Space + drag; Ctrl/Cmd + wheel or a pinch
+          // zooms. Shift is the add/remove-from-selection modifier and a
+          // Shift-drag starts no marquee. Dragging a card never changes the
+          // selection, and a double click on empty canvas never zooms (it
+          // creates a concept, see onPaneDoubleClick).
           fitView
-          // Issue #99: dynamic zoom-out limit — React Flow applies this to
-          // wheel, trackpad, pinch, and control-button zoom uniformly (it is
-          // the same `minZoom` the store's d3-zoom scaleExtent uses for all
-          // of them), so no separate wiring is needed per input method.
+          // Issue #99: dynamic zoom-out limit — GraphCanvas applies this to
+          // wheel, trackpad and pinch zoom uniformly, so no separate wiring is
+          // needed per input method. Layout animations and the fit/zoom
+          // commands set the viewport programmatically and are deliberately not
+          // clamped.
           minZoom={dynamicMinZoom}
           translateExtent={panTranslateExtent}
           onMove={handleViewportMove}
-          attributionPosition="bottom-left"
-          proOptions={FLOW_PRO_OPTIONS}
         />
 
         {/* Inline Edge Label Input — positioned at the edge midpoint */}
@@ -2724,7 +2792,9 @@ function KnowledgebaseRoom() {
       userName={authSession.username}
       onAuthFailure={handleAuthFailure}
     >
-      <ReactFlowProvider>
+      {/* The graph api must sit above NodeMeasurementProvider (it refreshes
+          card geometry through it) and FlowContent (useGraphApi). */}
+      <GraphApiProvider>
         <NodeMeasurementProvider>
           <FlowContent
             teamSlug={getDisplayTeamSlug(slug)}
@@ -2733,7 +2803,7 @@ function KnowledgebaseRoom() {
             onLogout={handleLogout}
           />
         </NodeMeasurementProvider>
-      </ReactFlowProvider>
+      </GraphApiProvider>
     </YjsInitializer>
   );
 }

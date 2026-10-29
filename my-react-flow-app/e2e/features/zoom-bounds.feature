@@ -7,7 +7,7 @@ Feature: Dynamic zoom-out limit
 
   At the zoom-out limit, the graph's complete bounding box occupies
   approximately 60% of the available graph viewport (whichever axis is the
-  tighter fit). Below a certain graph size the limit stays at React Flow's
+  tighter fit). Below a certain graph size the limit stays at the canvas's
   normal default of 0.5 so small graphs are not force-zoomed-out.
 
   Background:
@@ -21,7 +21,7 @@ Feature: Dynamic zoom-out limit
     Then the graph bounding box should occupy approximately 60% of the available viewport
     And no node should be clipped by the viewport
 
-  Scenario: A large graph can zoom out below React Flow's default minimum of 0.5
+  Scenario: A large graph can zoom out below the default minimum zoom of 0.5
     Given the graph has been expanded with many widely spread nodes
     When I zoom out repeatedly with the mouse wheel
     Then the reached zoom level should be below 0.5

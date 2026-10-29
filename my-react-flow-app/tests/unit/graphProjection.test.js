@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyNodeChanges } from '@xyflow/react';
 import { getStyleFromSchema, getSubtitleAttributesFromSchema } from '../../src/store/schemaAtom';
 import { applyNodeDistances, createGraphProjection, getEdgeHandles } from '../../src/utils/graphProjection';
-import { applyFlowNodeChanges, applyNodeSelection, restoreNodePositions } from '../../src/utils/flowNodeChanges';
+import {
+  applyFlowNodeChanges, applyNodeChanges, applyNodeSelection, restoreNodePositions,
+} from '../../src/utils/flowNodeChanges';
 
 const schema = {
   concept_types: [{

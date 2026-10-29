@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { render } from 'vitest-browser-react';
 import { http, HttpResponse } from 'msw';
 
+import { renderedGraphEdges } from '../graph-dom';
 import { mswWorker } from '../msw-worker';
 
 import { PublicGraphView } from '@/public/PublicGraphView';
@@ -100,9 +101,8 @@ describeFeature(feature, ({ Scenario }) => {
       expect(Array.from(document.querySelectorAll('[data-testid^="public-concept-"]'), (node) => node.dataset.testid).sort())
         .toEqual(['public-concept-c-bebop', 'public-concept-c-jazz']);
       await expect.element(screen.getByTestId('public-concept-c-rock')).not.toBeInTheDocument();
-      await expect.element(screen.getByTestId('rf__edge-a-1')).toBeInTheDocument();
-      expect(Array.from(document.querySelectorAll('.react-flow__edge'), (edge) => edge.dataset.id))
-        .toEqual(['a-1']);
+      // Edges are drawn on the canvas, so the canvas's graph is the authority.
+      await expect.poll(renderedGraphEdges).toEqual([{ id: 'a-1', source: 'c-jazz', target: 'c-bebop' }]);
     });
   });
 
@@ -150,8 +150,8 @@ describeFeature(feature, ({ Scenario }) => {
       expect(document.querySelector('[data-testid="context-menu-delete-concept"]')).toBeNull();
       expect(document.querySelector('input[aria-label^="Rename"]')).toBeNull();
       // No mutating control exists in any state — the point is absence, so a
-      // disabled one would fail this just as a live one would. (React Flow's
-      // own zoom buttons may disable at the zoom limits; those mutate nothing.)
+      // disabled one would fail this just as a live one would. (The canvas's
+      // own zoom and fit buttons only move the view; they mutate nothing.)
       const mutating = '[data-testid*="delete"], [data-testid*="rename"], [data-testid*="create"],'
         + ' [aria-label*="Delete"], [aria-label*="Rename"], [contenteditable]';
       expect(document.querySelectorAll(mutating).length).toBe(0);
@@ -277,10 +277,13 @@ describeFeature(feature, ({ Scenario }) => {
       await expect.element(screen.getByTestId('public-concept-c-jazz')).not.toBeInTheDocument();
       rockGraph.resolve({ concepts: [GRAPH['c-rock']], arrows: [] });
       await expect.element(screen.getByTestId('public-concept-c-rock')).toBeVisible();
-      const nodeBounds = screen.getByTestId('public-concept-c-rock').element().getBoundingClientRect();
-      const viewBounds = screen.getByTestId('public-graph-view').element().getBoundingClientRect();
-      expect(nodeBounds.left).toBeGreaterThanOrEqual(viewBounds.left);
-      expect(nodeBounds.right).toBeLessThanOrEqual(viewBounds.right);
+      // The concept sits at (5000, 5000); only fitting the new projection brings
+      // it into view. Card DOM follows the canvas camera on its next frame.
+      await expect.poll(() => {
+        const nodeBounds = screen.getByTestId('public-concept-c-rock').element().getBoundingClientRect();
+        const viewBounds = screen.getByTestId('public-graph-view').element().getBoundingClientRect();
+        return { startsInside: nodeBounds.left >= viewBounds.left, endsInside: nodeBounds.right <= viewBounds.right };
+      }).toEqual({ startsInside: true, endsInside: true });
     });
   });
 

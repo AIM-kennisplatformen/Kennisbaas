@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 
+import { GRAPH_CANVAS } from './graph-helpers';
+
 /** Shared account-authentication helpers for chooser and management scenarios. */
 
 export const BOOTSTRAP_ADMIN_EMAIL =
@@ -9,9 +11,9 @@ export const BOOTSTRAP_ADMIN_PASSWORD =
 
 // Current shell states that indicate client-side routing has settled.
 const SETTLED_SELECTOR =
-  '[data-testid="login-screen"], [data-testid="kb-team-chooser"], [data-testid="collaboration-loading"], [data-testid="collaboration-error"], .react-flow';
+  `[data-testid="login-screen"], [data-testid="kb-team-chooser"], [data-testid="collaboration-loading"], [data-testid="collaboration-error"], ${GRAPH_CANVAS}`;
 const AUTHENTICATED_SHELL_SELECTOR =
-  '[data-testid="kb-team-chooser"], [data-testid="collaboration-loading"], [data-testid="collaboration-error"], .react-flow';
+  `[data-testid="kb-team-chooser"], [data-testid="collaboration-loading"], [data-testid="collaboration-error"], ${GRAPH_CANVAS}`;
 
 /**
  * Sign in with the bootstrap admin credentials if the Stage-1 login screen is

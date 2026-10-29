@@ -4,19 +4,20 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { graphNode } from '../graph-dom';
 const feature = await loadFeature('./wiki-link-uuid.feature');
 
 let screen;
 let onNavigate;
 
 async function renameTarget(nextTitle) {
-  await screen.getByTestId('rf__node-entity-b').click();
+  await graphNode('entity-b').click();
   await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-b');
-  await screen.getByTestId('rf__node-entity-b').dblClick();
+  await graphNode('entity-b').dblClick();
   await screen.getByLabelText('Rename The Neon Collective').fill(nextTitle);
   await screen.getByLabelText(`Rename ${nextTitle}`).click();
   await userEvent.keyboard('{Enter}');
-  await screen.getByTestId('rf__node-entity-a').click();
+  await graphNode('entity-a').click();
   await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
 }
 

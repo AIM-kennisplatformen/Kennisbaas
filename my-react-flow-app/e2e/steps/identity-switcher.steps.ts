@@ -1,5 +1,6 @@
 import { expect, Page, Route } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
+import { GRAPH_CANVAS_READY, GRAPH_NODE } from '../support/graph-helpers';
 
 /**
  * Step definitions for issue #98 — the unified knowledgebase/team switcher
@@ -37,8 +38,8 @@ import { Given, When, Then } from '../fixtures/test';
 // user_id) that force-logged the browser out to `/login`. Do not add
 // `graphPage` back to this step's fixtures.
 Given('the graph is visible', async ({ page }) => {
-  await page.locator('.react-flow').waitFor({ state: 'visible', timeout: 15000 });
-  await page.locator('.react-flow__node').first().waitFor({ state: 'visible' });
+  await page.locator(GRAPH_CANVAS_READY).waitFor({ state: 'visible', timeout: 15000 });
+  await page.locator(GRAPH_NODE).first().waitFor({ state: 'visible' });
 });
 
 const MY_ACCESS_PATTERN = '**/registry/knowledgebases/my-access';

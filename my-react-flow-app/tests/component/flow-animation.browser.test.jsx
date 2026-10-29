@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { act } from './react-act';
-import { ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
-import '@xyflow/react/dist/style.css';
 
 import { YjsProvider } from '../../src/contexts/YjsContext';
+import { GraphApiProvider, useGraphApi } from '../../src/graph/GraphApiContext';
+import { GraphCanvas } from '../../src/graph/GraphCanvas';
 import { useFlowAnimation } from '../../src/hooks/useFlowAnimation';
 import { applyFcoseLayout } from '../../src/utils/cytoscapeLayout';
 
@@ -54,10 +54,12 @@ function Probe({ initialNodes, initialEdges, capture }) {
   const [nodes, setNodes] = useState(initialNodes);
   const [edges, setEdges] = useState(initialEdges);
   const animation = useFlowAnimation(nodes, edges, setNodes);
-  const flow = useReactFlow();
+  // The live graph api: getNodes() and getViewport() answer only once the
+  // canvas below has attached, so the fixture waits for that.
+  const flow = useGraphApi();
   capture({ ...animation, nodes, edges, setNodes, setEdges, flow });
   useEffect(() => { capture({ ...animation, nodes, edges, setNodes, setEdges, flow }); }, [animation, capture, nodes, edges, flow]);
-  return <div style={{ width: 800, height: 600 }}><ReactFlow nodes={nodes} edges={edges} /></div>;
+  return <div style={{ width: 800, height: 600 }}><GraphCanvas nodes={nodes} edges={edges} /></div>;
 }
 
 async function fixture({ reducedMotion = false, blockedPublication = false } = {}) {
@@ -83,7 +85,7 @@ async function fixture({ reducedMotion = false, blockedPublication = false } = {
   }
   const state = { api: null };
   const capture = (api) => { state.api = api; };
-  const tree = (document) => <YjsProvider value={context(document)}><ReactFlowProvider><Probe initialNodes={makeNodes()} initialEdges={[EDGE]} capture={capture} /></ReactFlowProvider></YjsProvider>;
+  const tree = (document) => <YjsProvider value={context(document)}><GraphApiProvider><Probe initialNodes={makeNodes()} initialEdges={[EDGE]} capture={capture} /></GraphApiProvider></YjsProvider>;
   const screen = await render(tree(doc));
   await expect.poll(() => state.api.flow.getNodes().length).toBe(2);
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');

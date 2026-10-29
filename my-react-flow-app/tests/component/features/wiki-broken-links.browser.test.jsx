@@ -5,6 +5,7 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { graphNode, graphPane, renderedGraphEdges } from '../graph-dom';
 import { mswWorker } from '../msw-worker';
 
 const feature = await loadFeature('./wiki-broken-links.feature');
@@ -18,17 +19,31 @@ function wikiLink() {
 }
 
 async function deleteNode() {
-  await screen.getByTestId('rf__node-entity-b').click({ button: 'right' });
+  await graphNode('entity-b').click({ button: 'right' });
   await screen.getByTestId('context-menu-delete-concept').click();
-  await expect.element(screen.getByTestId('rf__node-entity-b')).not.toBeInTheDocument();
+  await expect.element(graphNode('entity-b')).not.toBeInTheDocument();
 }
 
+const RENDERED_EDGE = { id: 'edge-a-b', source: 'entity-a', target: 'entity-b' };
+
+/**
+ * Edges are drawn on the canvas and cannot take focus, so the focused-edge
+ * action is a click on the drawn edge (which selects it) followed by Delete.
+ */
 async function deleteEdge() {
-  const edge = document.querySelector('[data-testid="rf__edge-edge-a-b"]');
-  expect(edge).toBeInstanceOf(SVGGElement);
-  edge.focus();
+  await expect.poll(renderedGraphEdges).toEqual([RENDERED_EDGE]);
+  const pane = graphPane();
+  expect(pane).toBeInstanceOf(HTMLCanvasElement);
+  // The edge has no label here, so this is the midpoint of the drawn line.
+  const point = window.__graphApi.getEdgeLabelScreenPosition('edge-a-b');
+  expect(point).not.toBeNull();
+  // Nothing (no card) covers that point of the line.
+  expect(document.elementFromPoint(point.x, point.y)).toBe(pane);
+  const bounds = pane.getBoundingClientRect();
+  await userEvent.click(pane, { position: { x: point.x - bounds.left, y: point.y - bounds.top } });
   await userEvent.keyboard('{Delete}');
-  await expect.element(screen.getByTestId('rf__edge-edge-a-b')).not.toBeInTheDocument();
+  await expect.poll(renderedGraphEdges).toEqual([]);
+  expect(ydoc.getMap('edges').has('edge-a-b')).toBe(false);
 }
 
 async function openRepair(status) {
@@ -94,7 +109,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     });
     Then('the UUID-bound link is healthy and exactly one rendered edge exists', async () => {
       await expect.element(wikiLink()).not.toHaveAttribute('data-link-status');
-      expect(document.querySelectorAll('.react-flow__edge')).toHaveLength(1);
+      await expect.poll(() => renderedGraphEdges()?.map(({ source, target }) => ({ source, target })))
+        .toEqual([{ source: 'entity-a', target: 'entity-b' }]);
       expect([...ydoc.getMap('edges').values()][0].type_name).toBe('generic_arrow');
     });
   });

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Provider as JotaiProvider, createStore } from 'jotai';
-import { applyEdgeChanges, Background, ReactFlow, ReactFlowProvider } from '@xyflow/react';
 import * as Y from 'yjs';
-import '@xyflow/react/dist/style.css';
 
 import { CustomNode } from '@/components/CustomNode';
+import { GraphApiProvider } from '@/graph/GraphApiContext';
+import { GraphCanvas } from '@/graph/GraphCanvas';
 import { NodeMeasurementProvider } from '@/contexts/NodeMeasurementContext';
 import { GraphContextMenu } from '@/components/GraphContextMenu';
 import { DetailPanel } from '@/components/DetailPanel';
@@ -50,6 +50,40 @@ function createAwareness() {
 }
 
 const NOOP = () => {};
+const NODE_TYPES = { concept: CustomNode };
+const DECLINE_CANVAS_DELETE = async () => false;
+
+/**
+ * Applies the canvas's edge changes to the stored relations, which are keyed by
+ * `arrow_uuid`. GraphCanvas emits only `select` and `remove` edge changes
+ * (plans/g6-port-contract.md §3). React Flow's `applyEdgeChanges` matched by
+ * `id`, which these records lack, so edge selection used to stay set until the
+ * next edge click; now a node or pane click clears it, as on the canvas.
+ */
+function applyEdgeChanges(changes, edges) {
+  const selection = new Map();
+  const removed = new Set();
+  for (const change of changes) {
+    if (change.type === 'select') selection.set(String(change.id), change.selected === true);
+    else if (change.type === 'remove') removed.add(String(change.id));
+  }
+  let changed = false;
+  const next = [];
+  for (const edge of edges) {
+    const id = String(edge.arrow_uuid);
+    if (removed.has(id)) {
+      changed = true;
+      continue;
+    }
+    if (selection.has(id) && (edge.selected === true) !== selection.get(id)) {
+      changed = true;
+      next.push({ ...edge, selected: selection.get(id) });
+    } else {
+      next.push(edge);
+    }
+  }
+  return changed ? next : edges;
+}
 
 export function GraphWorkspace({
   initialEntities = DEFAULT_ENTITIES,
@@ -306,73 +340,85 @@ export function GraphWorkspace({
             }
           }}
         >
-          <ReactFlowProvider>
+          <GraphApiProvider>
             <NodeMeasurementProvider>
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={{ concept: CustomNode }}
-              onNodeClick={(event, node) => {
-                clearTimeout(pendingNavigationRef.current);
-                pendingNavigationRef.current = null;
-                if (event.shiftKey) {
-                  setSelectedIds((current) => {
-                    const next = new Set(current);
-                    if (next.has(node.id)) next.delete(node.id); else next.add(node.id);
-                    return next;
-                  });
-                  return;
-                }
-                // Match App's deferred CCN activation so a real double-click can
-                // rename without the preceding click opening the wiki.
-                pendingNavigationRef.current = setTimeout(() => {
-                  pendingNavigationRef.current = null;
-                  setSelectedId(node.id);
-                  setSelectedIds((current) => current.size === 0 ? current : new Set());
-                  onNavigate(node.id);
-                }, 250);
-              }}
-              onNodeDoubleClick={(_event, node) => {
-                clearTimeout(pendingNavigationRef.current);
-                pendingNavigationRef.current = null;
-                setSelectedIds(new Set());
-                window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId: node.id } }));
-              }}
-              onNodeContextMenu={(event, node) => {
-                event.preventDefault();
-                setMenuState({ type: 'node', nodeId: node.id, position: { x: event.clientX, y: event.clientY } });
-              }}
-              onEdgesDelete={(deletedEdges) => deletedEdges.forEach((edge) => deleteEdge(edge.id))}
-              onEdgesChange={(changes) => setEdgesState((current) => applyEdgeChanges(changes, current))}
-              onEdgeContextMenu={(event, edge) => {
-                event.preventDefault();
-                setMenuState({ type: 'edge', edgeId: edge.id, position: { x: event.clientX, y: event.clientY } });
-              }}
-              onPaneClick={() => { setMenuState(null); setSelectedIds(new Set()); }}
-              onPaneContextMenu={(event) => {
-                event.preventDefault();
-                setMenuState({ type: 'canvas', position: { x: event.clientX, y: event.clientY }, flowPosition: { x: 0, y: 0 } });
-              }}
-              onEdgeClick={(_event, selectedEdge) => {
-                setEdgesState((current) => current.map((edge) => ({
-                  ...edge,
-                  selected: String(edge.arrow_uuid) === String(selectedEdge.id),
-                })));
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') setSelectedIds(new Set());
-                if (event.key !== 'Delete' && event.key !== 'Backspace') return;
-                const edgeId = event.target.closest?.('.react-flow__edge')?.getAttribute('data-id');
-                if (edgeId) deleteEdge(edgeId);
-                else if (selectedIds.size > 0) requestNodeDeletion([...selectedIds]);
-                else if (selectedId) requestNodeDeletion([selectedId]);
-              }}
-              fitView
-            >
-              <Background />
-            </ReactFlow>
+              {/* React Flow forwarded key presses from its focusable node and edge
+                  wrappers. The canvas root is the graph's focusable element now
+                  (a click on a card focuses it), so its key presses bubble here. */}
+              <div
+                style={{ minWidth: 0, minHeight: 0, height: '100%' }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setSelectedIds(new Set());
+                  if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+                  // Edges are drawn on the canvas and cannot take focus; the
+                  // edge a click selected is the one the key acts on.
+                  const selectedEdge = edgesState.find((edge) => edge.selected === true);
+                  if (selectedEdge) deleteEdge(selectedEdge.arrow_uuid);
+                  else if (selectedIds.size > 0) requestNodeDeletion([...selectedIds]);
+                  else if (selectedId) requestNodeDeletion([selectedId]);
+                }}
+              >
+                <GraphCanvas
+                  nodes={nodes}
+                  edges={edges}
+                  nodeTypes={NODE_TYPES}
+                  onNodeClick={(event, node) => {
+                    clearTimeout(pendingNavigationRef.current);
+                    pendingNavigationRef.current = null;
+                    if (event.shiftKey) {
+                      setSelectedIds((current) => {
+                        const next = new Set(current);
+                        if (next.has(node.id)) next.delete(node.id); else next.add(node.id);
+                        return next;
+                      });
+                      return;
+                    }
+                    // Match App's deferred CCN activation so a real double-click can
+                    // rename without the preceding click opening the wiki.
+                    pendingNavigationRef.current = setTimeout(() => {
+                      pendingNavigationRef.current = null;
+                      setSelectedId(node.id);
+                      setSelectedIds((current) => current.size === 0 ? current : new Set());
+                      onNavigate(node.id);
+                    }, 250);
+                  }}
+                  onNodeDoubleClick={(_event, node) => {
+                    clearTimeout(pendingNavigationRef.current);
+                    pendingNavigationRef.current = null;
+                    setSelectedIds(new Set());
+                    window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId: node.id } }));
+                  }}
+                  onNodeContextMenu={(event, node) => {
+                    event.preventDefault();
+                    setMenuState({ type: 'node', nodeId: node.id, position: { x: event.clientX, y: event.clientY } });
+                  }}
+                  // Delete and Backspace belong to the onKeyDown above, the one
+                  // path that honours the confirmation dialog. The canvas's own
+                  // delete flow would remove a selected node's edges before the
+                  // dialog is answered, so it is declined here.
+                  onBeforeDelete={DECLINE_CANVAS_DELETE}
+                  onEdgesChange={(changes) => setEdgesState((current) => applyEdgeChanges(changes, current))}
+                  onEdgeContextMenu={(event, edge) => {
+                    event.preventDefault();
+                    setMenuState({ type: 'edge', edgeId: edge.id, position: { x: event.clientX, y: event.clientY } });
+                  }}
+                  onPaneClick={() => { setMenuState(null); setSelectedIds(new Set()); }}
+                  onPaneContextMenu={(event) => {
+                    event.preventDefault();
+                    setMenuState({ type: 'canvas', position: { x: event.clientX, y: event.clientY }, flowPosition: { x: 0, y: 0 } });
+                  }}
+                  onEdgeClick={(_event, selectedEdge) => {
+                    setEdgesState((current) => current.map((edge) => ({
+                      ...edge,
+                      selected: String(edge.arrow_uuid) === String(selectedEdge.id),
+                    })));
+                  }}
+                  fitView
+                  background
+                />
+              </div>
             </NodeMeasurementProvider>
-          </ReactFlowProvider>
+          </GraphApiProvider>
           <GraphContextMenu
             menuState={menuState}
             onClose={() => setMenuState(null)}
