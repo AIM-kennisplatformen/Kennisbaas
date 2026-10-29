@@ -146,6 +146,10 @@ function getSubtitleMeasurementRequestKey(schemaKey, measurementKey) {
   return JSON.stringify([schemaKey, measurementKey]);
 }
 
+// Selecting a node fits it and its neighbours in the graph area, zooming in up
+// to this level (100%) so a small neighbourhood becomes readable.
+const SELECTION_MAX_ZOOM = 1;
+
 // Helper function to calculate viewport for selected node and its neighbors
 function calculateViewportForSelection(selectedNode, allNodes, allEdges, currentViewport, windowWidth, windowHeight) {
   const NODE_WIDTH = 160;
@@ -218,8 +222,10 @@ function calculateViewportForSelection(selectedNode, allNodes, allEdges, current
   const zoomToFitHeight = availableHeight / bbHeight;
   const zoomToFit = Math.min(zoomToFitWidth, zoomToFitHeight);
   
-  // Only zoom out if needed, never zoom in
-  const newZoom = Math.min(currentViewport.zoom, zoomToFit);
+  // Fit the selected node and its neighbours in the graph area: zoom in as
+  // well as out, but never past 100% (a lone node would otherwise fill the
+  // screen) and never below the canvas's zoom-out limit.
+  const newZoom = Math.min(zoomToFit, SELECTION_MAX_ZOOM);
   
   // Calculate bounding box size in screen coordinates at new zoom
   const bbScreenWidth = bbWidth * newZoom;

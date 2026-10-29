@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calculateControlOffset,
+  getBezierEdgePoints,
+  sideOfHandle,
+} from '../../src/graph/edgeGeometry';
+import {
   DEFAULT_NODE_HEIGHT,
   DEFAULT_NODE_WIDTH,
   createAppliedState,
@@ -167,7 +172,7 @@ describe('syncGraphData: nodes', () => {
 describe('syncGraphData: edges', () => {
   const nodes = [node('a'), node('b', { position: { x: 400, y: 0 } })];
 
-  it('maps a projected React Flow edge to a G6 line edge', () => {
+  it('maps a projected React Flow edge to a G6 bezier edge anchored on its handle sides', () => {
     const projected = edge('e1', 'a', 'b', {
       label: 'member of',
       sourceHandle: 'right',
@@ -182,11 +187,14 @@ describe('syncGraphData: edges', () => {
       id: 'e1',
       source: 'a',
       target: 'b',
-      type: 'line',
+      type: 'flow-bezier',
       style: edgeStyleOf(projected, { resolveColor: identityColor, fontFamily: 'sans-serif' }),
       states: [],
     }]);
     expect(result.addEdges[0].style).toMatchObject({
+      sourceSide: 'right',
+      targetSide: 'left',
+      curvature: 0.25,
       stroke: '#6b5e54',
       lineWidth: 2,
       endArrow: true,
@@ -207,6 +215,19 @@ describe('syncGraphData: edges', () => {
       labelFontFamily: 'sans-serif',
     });
     expect(result.addEdges[0].style.increasedLineWidthForHitTesting).toBeGreaterThanOrEqual(12);
+  });
+
+  it('patches only the sides when the projection picks other handles', () => {
+    const e1 = edge('e1', 'a', 'b', { sourceHandle: 'right', targetHandle: 'target-left' });
+    const first = sync({ nodes, edges: [e1] });
+    const turned = { ...e1, sourceHandle: 'bottom', targetHandle: 'target-top' };
+    const result = sync({ nodes, edges: [turned] }, { nodes, edges: [e1] }, { applied: first.applied });
+    expect(result.updateEdges).toEqual([{ id: 'e1', style: { sourceSide: 'bottom', targetSide: 'top' } }]);
+  });
+
+  it('falls back to React Flow\'s bottom → top sides for an edge without handles', () => {
+    const style = sync({ nodes, edges: [edge('e1', 'a', 'b')] }).addEdges[0].style;
+    expect(style).toMatchObject({ sourceSide: 'bottom', targetSide: 'top' });
   });
 
   it('draws the arrow at the source for a flipped edge (markerStart)', () => {
@@ -276,5 +297,60 @@ describe('syncGraphData: edges', () => {
     const result = sync({ nodes: [nodes[0]], edges: [e2] }, { nodes, edges: [e1, e2] }, { applied: first.applied });
     expect(result.removeEdgeIds.sort()).toEqual(['e1', 'e2']);
     expect(result.removeNodeIds).toEqual(['b']);
+  });
+});
+
+describe('flow bezier geometry (React Flow getBezierPath, curvature 0.25)', () => {
+  const card = (x, y, width = 100, height = 50) => ({ x, y, width, height });
+
+  it.each([
+    ['right', 'right'], ['left', 'left'], ['top', 'top'], ['bottom', 'bottom'],
+    ['target-right', 'right'], ['target-left', 'left'], ['target-top', 'top'], ['target-bottom', 'bottom'],
+  ])('reads handle %s as side %s', (handle, side) => {
+    expect(sideOfHandle(handle, 'top')).toBe(side);
+  });
+
+  it('falls back for missing or unknown handles', () => {
+    expect(sideOfHandle(undefined, 'bottom')).toBe('bottom');
+    expect(sideOfHandle('target-middle', 'top')).toBe('top');
+  });
+
+  it('offsets half the distance forwards and 6.25·√distance backwards', () => {
+    expect(calculateControlOffset(200, 0.25)).toBe(100);
+    expect(calculateControlOffset(0, 0.25)).toBe(0);
+    expect(calculateControlOffset(-300, 0.25)).toBeCloseTo(0.25 * 25 * Math.sqrt(300), 10);
+  });
+
+  it('leaves the right side and enters the left side perpendicularly', () => {
+    expect(getBezierEdgePoints({
+      source: card(0, 0), sourceSide: 'right', target: card(300, 100), targetSide: 'left',
+    })).toEqual({
+      sourcePoint: { x: 100, y: 25 },
+      sourceControl: { x: 200, y: 25 },
+      targetControl: { x: 200, y: 125 },
+      targetPoint: { x: 300, y: 125 },
+    });
+  });
+
+  it('loops outwards when the target lies behind the source side', () => {
+    const points = getBezierEdgePoints({
+      source: card(0, 0), sourceSide: 'right', target: card(-200, 100), targetSide: 'left',
+    });
+    const offset = 0.25 * 25 * Math.sqrt(300);
+    expect(points.sourcePoint).toEqual({ x: 100, y: 25 });
+    expect(points.sourceControl.x).toBeCloseTo(100 + offset, 10);
+    expect(points.targetPoint).toEqual({ x: -200, y: 125 });
+    expect(points.targetControl.x).toBeCloseTo(-200 - offset, 10);
+  });
+
+  it('uses each endpoint\'s own side for vertical handles', () => {
+    expect(getBezierEdgePoints({
+      source: card(0, 0), sourceSide: 'bottom', target: card(300, 100), targetSide: 'top',
+    })).toEqual({
+      sourcePoint: { x: 50, y: 50 },
+      sourceControl: { x: 50, y: 75 },
+      targetControl: { x: 350, y: 75 },
+      targetPoint: { x: 350, y: 100 },
+    });
   });
 });

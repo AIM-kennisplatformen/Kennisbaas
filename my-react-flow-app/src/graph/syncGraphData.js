@@ -6,11 +6,19 @@
  * the previous and next arrays plus what it last wrote to G6 (`applied`), and
  * applies the returned calls before one `graph.draw()`.
  *
+ * Edges are drawn as React Flow's default bezier (`flowBezierEdge.js`): they
+ * leave and enter the cards perpendicular to the sides named by
+ * `sourceHandle` / `targetHandle`, which `graphProjection.projectEdges`
+ * re-chooses per geometry change.
+ *
  * Coordinates: the model's `node.position` is the card's top-left corner
  * (React Flow); G6 positions a node by its centre. The html node therefore gets
  * `x = position.x + w/2`, `y = position.y + h/2` and `dx = -w/2`, `dy = -h/2`,
  * which puts the html container's top-left back on `position`.
  */
+
+import { DEFAULT_CURVATURE, sideOfHandle } from './edgeGeometry';
+import { FLOW_BEZIER_EDGE } from './flowBezierEdgeType';
 
 export const DEFAULT_NODE_WIDTH = 160;
 export const DEFAULT_NODE_HEIGHT = 80;
@@ -114,8 +122,8 @@ function arrowStyle(prefix, marker, fallbackColor, resolveColor) {
 
 /**
  * G6 style for a React-Flow-shaped edge (what `graphProjection.projectEdges`
- * emits). `sourceHandle`/`targetHandle` are ignored: G6 anchors a line edge on
- * the card rectangle's boundary.
+ * emits). `sourceHandle`/`targetHandle` pick the card sides the bezier leaves
+ * and enters (React Flow's defaults without handles: bottom → top).
  */
 export function edgeStyleOf(edge, { resolveColor, fontFamily }) {
   const stroke = resolveColor(edge.style?.stroke ?? DEFAULT_EDGE_STROKE);
@@ -125,6 +133,9 @@ export function edgeStyleOf(edge, { resolveColor, fontFamily }) {
   const labelBgStyle = edge.labelBgStyle ?? {};
   const [padX, padY] = Array.isArray(edge.labelBgPadding) ? edge.labelBgPadding : [2, 4];
   const style = {
+    sourceSide: sideOfHandle(edge.sourceHandle, 'bottom'),
+    targetSide: sideOfHandle(edge.targetHandle, 'top'),
+    curvature: DEFAULT_CURVATURE,
     stroke,
     lineWidth: Number(edge.style?.strokeWidth ?? 1),
     ...arrowStyle('endArrow', edge.markerEnd, stroke, resolveColor),
@@ -279,7 +290,7 @@ export function syncGraphData({
     }
     const record = { id, source, target, selected, style: edgeStyleOf(edge, { resolveColor, fontFamily }) };
     if (!current) {
-      result.addEdges.push({ id, source, target, type: 'line', style: record.style, states: statesOf(selected) });
+      result.addEdges.push({ id, source, target, type: FLOW_BEZIER_EDGE, style: record.style, states: statesOf(selected) });
       result.applied.edges.set(id, record);
       continue;
     }

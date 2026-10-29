@@ -175,7 +175,8 @@ Reasons, all verified in `node_modules`:
     `{ id, type, data, selected, dragging, isConnectable }`.
     `onNodeDragStart` gets `{ ...node, dragging: true }`. `onNodeDragStop` gets
     `{ ...node, position: final, dragging: false }`.
-18. **Edge styling.**
+18. **Edge styling** (edge geometry: see "Edges are React Flow beziers again"
+    below).
     - Labels use the root's computed `font-family`.
     - Label padding is `[2, 4]` (React Flow `labelBgPadding`).
     - Labels have no auto-rotation and no width truncation.
@@ -242,6 +243,43 @@ npx vitest run --project component tests/component/graph-canvas.browser.test.jsx
 Red runs: both unit files failed with "module not found" before the
 implementation existed. The overlay case in `syncGraphData.test.js` failed red
 before `positionOverrides` existed.
+
+### Edges are React Flow beziers again (user feedback)
+
+The contract said `sourceHandle`/`targetHandle` are ignored and edges are G6
+`line`s anchored on the card boundary. That is **superseded**:
+
+- Each edge is drawn as React Flow's default bezier. It leaves the source card
+  perpendicular to the side named by `sourceHandle`, at the middle of that side,
+  and enters the target perpendicular to the `targetHandle` side
+  (`'target-left'` → left).
+- Control points follow `getBezierPath` / `getControlWithCurvature` with
+  curvature 0.25: forward half the gap, backwards `6.25·√distance`.
+- An edge without handles falls back to bottom → top, as in React Flow.
+- Endpoints are the side middles of the measured rectangle. React Flow put
+  them at the outer edge of the handle element, a few px outside the border.
+
+Implementation:
+
+- **`src/graph/edgeGeometry.js`** holds the pure maths.
+- **`src/graph/flowBezierEdge.js`** registers a G6 edge type, `flow-bezier`.
+  It extends `BaseEdge` and computes the path from the live card rectangles
+  on every redraw. G6's default `update-related-edges` transform redraws
+  incident edges whenever a node moves or is resized, so curves follow drags
+  and measurements with no per-frame edge-data writes. Static `controlPoints`
+  on G6's `cubic` would go stale on every move.
+- **Everything else comes from `BaseEdge`:** labels at the path midpoint,
+  arrow markers along the end tangent, hit-testing on the curve, and the halo.
+- **`graph.getEdgeData()[i].type`** is now `'flow-bezier'`. The style carries
+  `sourceSide`, `targetSide` and `curvature`. A handle change from the
+  projection is a style patch.
+- **The `getEdgeHandles()` work in `graphProjection` is used again.**
+- **Tests changed:**
+  - Unit: bezier maths and the mapping.
+  - Component: the exact path segments, a handle change, and drag-follow.
+  - E2's `tests/component/features/node-measurement.browser.test.jsx`: the
+    expected endpoints are now side middles, (180, 160) → (500, 240) and
+    (240, 160) → (460, 240). They are still exact, with a comment.
 
 ### Follow-ups from the App integration (E1)
 

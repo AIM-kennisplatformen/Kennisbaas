@@ -62,6 +62,7 @@ function Harness({ initialNodes, initialEdges, log, callbacks, canvasProps, cont
   const [edges, setEdges] = useState(initialEdges);
   const [size, setSize] = useState(ROOT);
   controls.setNodes = setNodes;
+  controls.setEdges = setEdges;
   controls.setSize = setSize;
   const onNodesChange = useCallback((changes) => {
     log.nodeChanges.push(changes);
@@ -155,6 +156,26 @@ function sizeOf(id) {
   const datum = graph()?.getNodeData().find((item) => item.id === id);
   const size = datum?.style?.size;
   return Array.isArray(size) && size[0] === CARD.width && size[1] === CARD.height ? size : null;
+}
+
+/** The drawn edge path (edges have no DOM): its key shape in flow coordinates. */
+function edgePath(id) {
+  return graph().context.element.getElement(id).getShape('key');
+}
+
+/** `[['M', x, y], ['C', c1x, c1y, c2x, c2y, x, y]]` as plain numbers. */
+function edgeSegments(id) {
+  const { d } = edgePath(id).attributes;
+  if (Array.isArray(d)) return d.map((segment) => [...segment]);
+  const numbers = String(d).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi).map(Number);
+  return [['M', numbers[0], numbers[1]], ['C', ...numbers.slice(2, 8)]];
+}
+
+function expectSegments(actual, expected, tolerance = 0.01) {
+  expect(actual.map((segment) => segment[0])).toEqual(expected.map((segment) => segment[0]));
+  actual.forEach((segment, i) => segment.slice(1).forEach((value, j) => {
+    expect(Math.abs(value - expected[i][j + 1])).toBeLessThanOrEqual(tolerance);
+  }));
 }
 
 function nextFrame() {
@@ -316,6 +337,29 @@ describe('coordinates (§1/§7)', () => {
     }
   });
 
+  test('draws React Flow\'s bezier between the handle sides and follows a handle change', async () => {
+    const { controls } = await mount();
+    // a (40, 60) and b (400, 300), both 120 × 60; handles right → target-left.
+    expectSegments(edgeSegments('e1'), [['M', 160, 90], ['C', 280, 90, 280, 330, 400, 330]]);
+    const start = edgePath('e1').getPoint(0, true);
+    const end = edgePath('e1').getPoint(1, true);
+    expect([start.x, start.y]).toEqual([160, 90]);
+    expect([end.x, end.y]).toEqual([400, 330]);
+
+    controls.setEdges((current) => current.map((item) => ({ ...item, sourceHandle: 'bottom', targetHandle: 'target-top' })));
+    await expect.poll(() => edgeSegments('e1')[0].slice(1)).toEqual([100, 120]);
+    expectSegments(edgeSegments('e1'), [['M', 100, 120], ['C', 100, 210, 460, 210, 460, 300]]);
+  });
+
+  test('keeps the bezier attached while a card is dragged', async () => {
+    await mount();
+    const from = centerOf(card('a'));
+    drag(from, { x: from.x + 60, y: from.y + 20 });
+    // a now at (100, 80): its right side centre is (220, 110).
+    await expect.poll(() => edgeSegments('e1')[0].slice(1)).toEqual([220, 110]);
+    expectSegments(edgeSegments('e1'), [['M', 220, 110], ['C', 310, 110, 310, 330, 400, 330]]);
+  });
+
   test('returns the edge label centre between the two cards', async () => {
     const { api } = await mount();
     const label = api.getEdgeLabelScreenPosition('e1');
@@ -345,14 +389,11 @@ describe('measurement (§4 dimensions)', () => {
     const bounds = graph().getElementRenderBounds('a');
     expect(Math.abs(bounds.min[0] - 40)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(bounds.max[0] - 240)).toBeLessThanOrEqual(0.5);
-    // The edge leaves card a on its new right side and ends at card b's left
-    // side (render bounds would include the hit-test stroke, so read the path).
-    const path = graph().context.element.getElement('e1').getShape('key');
-    const start = path.getPoint(0, true);
-    const end = path.getPoint(1, true);
-    expect(Math.abs(start.x - 240)).toBeLessThanOrEqual(3);
-    expect(end.x).toBeGreaterThanOrEqual(400 - 12);
-    expect(end.x).toBeLessThanOrEqual(400 + 1);
+    // The edge leaves the middle of card a's new right side and enters the
+    // middle of card b's left side (render bounds would include the hit-test
+    // stroke, so read the path). React Flow bezier: controls half the gap out.
+    await expect.poll(() => edgeSegments('e1')[0].slice(1).map(Math.round)).toEqual([240, 105]);
+    expectSegments(edgeSegments('e1'), [['M', 240, 105], ['C', 320, 105, 320, 90, 400, 90]]);
   });
 
   test('updateNodeInternals re-measures a host and emits only real changes', async () => {

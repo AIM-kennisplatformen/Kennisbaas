@@ -9,10 +9,11 @@ import { GraphCanvas } from '@/graph/GraphCanvas';
 
 const feature = await loadFeature('./node-measurement.feature');
 
-// The canvas anchors an edge on the card's rectangle, not on a handle (plans/
-// g6-port-contract.md §1/§5). Like CustomNode's, these connection handles sit
-// at the middle of the card's top and bottom border, so they relocate when the
-// card is resized, and the shared edge moves with the new rectangle. Each card
+// The canvas anchors an edge at the middle of the card side its handle names
+// (React Flow's bezier edge, src/graph/edgeGeometry.js), computed from the
+// measured rectangle. Like CustomNode's, these connection handles sit at the
+// middle of the card's top and bottom border, so they relocate when the card is
+// resized, and the shared edge moves with the new rectangle. Each card
 // asks for a measurement after every resize; the completion reports where the
 // canvas then believes the handles are (half its measured width), or `null`
 // when the canvas had not attached yet (its first draw is asynchronous, so the
@@ -79,17 +80,19 @@ describeFeature(feature, ({ Scenario }) => {
     Then('relocating both connection handles updates the shared edge and completes only with current geometry', async () => {
       const completed = [];
       const screen = await render(<StrictMode><MeasurementCanvas onReady={(measurement) => completed.push(measurement)} /></StrictMode>);
-      // a: 200 × 80 at (80, 80); b: 200 × 80 at (400, 240). The centre line
-      // leaves a through its bottom side and enters b through its top side.
-      await expect.poll(() => edgeEndpoints()).toEqual({ source: [260, 160], target: [420, 240] });
+      // a: 200 × 80 at (80, 80); b: 200 × 80 at (400, 240). The edge leaves the
+      // middle of a's bottom side ('bottom') and enters the middle of b's top
+      // side ('target-top'). Before the bezier port these were the straight
+      // centre line's border crossings, (260, 160) and (420, 240).
+      await expect.poll(() => edgeEndpoints()).toEqual({ source: [180, 160], target: [500, 240] });
       await expect.poll(() => completed.some((entry) => entry.id === 'a' && entry.width === 200)).toBe(true);
       // Never stale: before the canvas attached there is no geometry at all,
       // afterwards only the current one (never the 160 px default footprint).
       expect(completed.filter((entry) => entry.width === 200)
         .every((entry) => entry.measuredCenter === null || Math.abs(entry.measuredCenter - 100) < 0.001)).toBe(true);
       await screen.getByRole('button', { name: 'Relocate both handles' }).click();
-      // a: 320 wide, b: 120 wide.
-      await expect.poll(() => edgeEndpoints()).toEqual({ source: [295, 160], target: [405, 240] });
+      // a: 320 wide, b: 120 wide: the side middles move with the new widths.
+      await expect.poll(() => edgeEndpoints()).toEqual({ source: [240, 160], target: [460, 240] });
       await expect.poll(() => completed.find((entry) => entry.id === 'a' && entry.width === 320)?.measuredCenter).toBeCloseTo(160, 3);
       await expect.poll(() => completed.find((entry) => entry.id === 'b' && entry.width === 120)?.measuredCenter).toBeCloseTo(60, 3);
       expect(completed.filter((entry) => entry.width === 320).every((entry) => Math.abs(entry.measuredCenter - 160) < 0.001)).toBe(true);

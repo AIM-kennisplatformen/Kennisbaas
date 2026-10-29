@@ -15,6 +15,7 @@
  * canvas and the camera.
  */
 import { BaseEdge, Graph, GraphEvent } from '@antv/g6';
+import { registerFlowBezierEdge } from './flowBezierEdge';
 import { createAppliedState, resolveNodeSize, syncGraphData } from './syncGraphData';
 import {
   INFINITE_EXTENT,
@@ -131,6 +132,7 @@ export function createCanvasController({ root, surface, selectionLayer, api, get
   container.className = 'graph-canvas__surface';
   surface.appendChild(container);
 
+  registerFlowBezierEdge();
   const initialSize = rootSize();
   const initialProps = getProps();
   const graph = new Graph({
