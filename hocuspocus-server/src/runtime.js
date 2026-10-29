@@ -12,6 +12,7 @@ import {
 import { createRoomRegistry } from './room-registry.js';
 import { createAcceptanceOperation, acceptanceError } from './acceptance-operation.js';
 import { createJournalCoordinator } from './journal-coordinator.js';
+import { createGraphCapacityGuard } from './graph-capacity.js';
 
 const ALLOWED_DEBUG_HEADERS = new Set([
   'host',
@@ -160,6 +161,7 @@ export function createRuntime({
     acceptDocumentChanges: syncExtension.acceptDocumentChanges,
     deadlineMs: storeSettleTimeoutMs ?? 30_000,
   });
+  const graphCapacity = createGraphCapacityGuard();
   const server = serverFactory({
     name: 'hocuspocus-collab-server',
     port: Number.parseInt(process.env.PORT || '1234', 10),
@@ -171,6 +173,8 @@ export function createRuntime({
     flushDelay: false,
     unloadImmediately: true,
     quiet: process.env.NODE_ENV === 'production',
+    beforeHandleMessage: graphCapacity.beforeHandleMessage,
+    afterHandleMessage: graphCapacity.afterHandleMessage,
 
     async onAuthenticate({
       token,
@@ -202,6 +206,7 @@ export function createRuntime({
     beforeSync(payload) {
       assertWritable(payload.documentName);
       roomRegistry.beforeSync(payload);
+      graphCapacity.beforeSync(payload);
     },
 
     onStateless,

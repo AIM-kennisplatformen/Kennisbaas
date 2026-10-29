@@ -163,6 +163,7 @@ export function useYjsProvider({
   const [users, setUsers] = useState([]);
   const [error, setError] = useState(null);
   const [connectionAttempt, setConnectionAttempt] = useState(0);
+  const [capacityError, setCapacityError] = useState(null);
   const [documentKnowledgebase, setDocumentKnowledgebase] = useState(teamSlug);
   const [attemptOwner, setAttemptOwner] = useState(null);
   const [readyIdentity, setReadyIdentity] = useState(null);
@@ -439,6 +440,7 @@ export function useYjsProvider({
     attemptOwnerRef.current = owner;
     setAttemptOwner(owner);
     if (identityChanged) {
+      setCapacityError(null);
       hasEverSyncedRef.current = false;
       syncedRef.current = false;
       setReadyIdentity(null);
@@ -511,7 +513,8 @@ export function useYjsProvider({
       const requiresPreflight = reason === 'STALE_DOCUMENT'
         || reason === 'ROOM_GENERATION_CHANGED'
         || reason === 'STARTUP_STATUS_UNAVAILABLE'
-        || reason === 'GRAPH_DATA_UNAVAILABLE' || reason === 'GRAPH_LOAD_FAILED';
+        || reason === 'GRAPH_DATA_UNAVAILABLE' || reason === 'GRAPH_LOAD_FAILED'
+        || reason === 'GRAPH_LIMIT_EXCEEDED';
       if (!lossHandled) {
         lossHandled = true;
         cancelStatelessRequests();
@@ -527,6 +530,13 @@ export function useYjsProvider({
       // Ordinary socket loss uses the provider's authenticated sync handshake.
       // A fenced/failed room must instead recheck its generation before syncing.
       if (requiresPreflight) {
+        if (reason === 'GRAPH_LIMIT_EXCEEDED') {
+          // The rejected CRDT update must not be replayed on reconnect, even
+          // though the authoritative room generation itself has not changed.
+          generationRef.current = null;
+          setReadyIdentity(null);
+          setCapacityError('The server rejected an addition that exceeded the 10,000-node-and-edge limit. That change was not saved.');
+        }
         recoveryPending = true;
         ownedProvider.disconnect();
         scheduleReconnect(attemptIdentity);
@@ -767,6 +777,7 @@ export function useYjsProvider({
     readyForIdentity,
     users: ownsAttempt ? users : [],
     error: ownsAttempt ? error : null,
+    capacityError: ownsAttempt ? capacityError : null,
     confirmPendingChanges: requestConfirmation,
     requestProjectionStatus,
     setLocalUser,

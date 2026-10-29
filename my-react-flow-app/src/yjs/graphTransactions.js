@@ -1,4 +1,5 @@
 import { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
+import { canAddGraphRecords } from './graphCapacity';
 
 /**
  * Create one entity and its connecting edge as a single collaborative change.
@@ -10,7 +11,7 @@ export function createEntityAndEdgeTransaction(
   edgeData,
   { registerWiki = false } = {},
 ) {
-  if (!ydoc) return;
+  if (!canAddGraphRecords(ydoc, [entityData.concept_uuid], [edgeData.arrow_uuid])) return false;
 
   ydoc.transact(() => {
     const conceptUuid = String(entityData.concept_uuid);
@@ -31,4 +32,5 @@ export function createEntityAndEdgeTransaction(
       ydoc.getXmlElement(`wiki-root-${conceptUuid}`);
     }
   });
+  return true;
 }

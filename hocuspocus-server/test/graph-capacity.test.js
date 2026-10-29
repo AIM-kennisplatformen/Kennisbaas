@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as Y from 'yjs';
+import { createGraphCapacityGuard } from '../src/graph-capacity.js';
+
+function graph(nodes, edges) {
+  const document = new Y.Doc();
+  document.transact(() => {
+    for (let i = 0; i < nodes; i += 1) document.getMap('entities').set(`n${i}`, { label: `Node ${i}` });
+    for (let i = 0; i < edges; i += 1) document.getMap('edges').set(`e${i}`, { label_forward: 'Related' });
+  });
+  return document;
+}
+
+function fork(document) {
+  const client = new Y.Doc();
+  Y.applyUpdate(client, Y.encodeStateAsUpdate(document));
+  return client;
+}
+
+function change(document, mutate) {
+  const vector = Y.encodeStateVector(document);
+  document.transact(mutate);
+  return Y.encodeStateAsUpdate(document, vector);
+}
+
+async function receive(guard, document, payload) {
+  const message = { document, connection: {} };
+  await guard.beforeHandleMessage(message);
+  try {
+    guard.beforeSync({ document, type: 2, payload });
+    Y.applyUpdate(document, payload);
+  } finally {
+    guard.afterHandleMessage(message);
+  }
+}
+
+const overLimit = (error) => error.reason === 'GRAPH_LIMIT_EXCEEDED';
+
+test('node-and-edge creation is atomic, the last slot is usable, and existing records remain editable', async () => {
+  const document = graph(5_000, 4_999);
+  const client = fork(document);
+  const guard = createGraphCapacityGuard();
+  try {
+    const pair = change(client, () => {
+      client.getMap('entities').set('new-node', { label: 'New' });
+      client.getMap('edges').set('new-edge', {});
+    });
+    await assert.rejects(receive(guard, document, pair), overLimit);
+    assert.equal(document.getMap('entities').has('new-node'), false);
+    assert.equal(document.getMap('edges').has('new-edge'), false);
+
+    const validClient = fork(document);
+    try {
+      await receive(guard, document, change(validClient, () => validClient.getMap('entities').set('last', { label: 'Last' })));
+      await receive(guard, document, change(validClient, () => {
+        validClient.getMap('entities').set('last', { label: 'Renamed' });
+        validClient.getMap('edges').set('e0', { label_forward: 'Updated' });
+      }));
+      assert.equal(document.getMap('entities').get('last').label, 'Renamed');
+      assert.equal(document.getMap('edges').get('e0').label_forward, 'Updated');
+      assert.equal(document.getMap('entities').size + document.getMap('edges').size, 10_000);
+    } finally { validClient.destroy(); }
+  } finally { client.destroy(); document.destroy(); }
+});
+
+test('simultaneous clients cannot both consume the final slot', async () => {
+  const document = graph(5_000, 4_999);
+  const first = fork(document);
+  const second = fork(document);
+  const guard = createGraphCapacityGuard();
+  try {
+    const results = await Promise.allSettled([
+      receive(guard, document, change(first, () => first.getMap('entities').set('first', {}))),
+      receive(guard, document, change(second, () => second.getMap('edges').set('second', {}))),
+    ]);
+    assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+    assert.ok(overLimit(results.find((result) => result.status === 'rejected').reason));
+    assert.equal(document.getMap('entities').size + document.getMap('edges').size, 10_000);
+  } finally { first.destroy(); second.destroy(); document.destroy(); }
+});
+
+test('deleting and replacing a record in the same update does not require an extra slot', async () => {
+  const document = graph(5_000, 5_000);
+  const client = fork(document);
+  try {
+    await receive(createGraphCapacityGuard(), document, change(client, () => {
+      client.getMap('entities').delete('n0');
+      client.getMap('edges').set('replacement', {});
+    }));
+    assert.equal(document.getMap('entities').has('n0'), false);
+    assert.equal(document.getMap('edges').has('replacement'), true);
+    assert.equal(document.getMap('entities').size + document.getMap('edges').size, 10_000);
+  } finally { client.destroy(); document.destroy(); }
+});
+
+test('out-of-order updates cannot hide additions in pending Yjs structs', async () => {
+  const document = graph(5_000, 4_999);
+  const client = new Y.Doc();
+  const guard = createGraphCapacityGuard();
+  try {
+    const first = change(client, () => client.getMap('entities').set('first', {}));
+    const second = change(client, () => client.getMap('entities').set('second', {}));
+    await receive(guard, document, second);
+    await assert.rejects(receive(guard, document, first), overLimit);
+    assert.equal(document.getMap('entities').has('first'), false);
+    assert.equal(document.getMap('entities').has('second'), false);
+  } finally { client.destroy(); document.destroy(); }
+});

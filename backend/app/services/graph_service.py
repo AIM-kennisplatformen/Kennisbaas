@@ -43,8 +43,16 @@ class GraphStreamConflict(ValueError):
         super().__init__(error_code)
 
 
-# Graph reads are bounded; TypeBridge typed queries require an explicit limit.
-GRAPH_QUERY_LIMIT = 100_000
+MAX_GRAPH_RECORDS = 10_000
+# Rows per snapshot query. TypeBridge charges every row up to offset + limit
+# against fixed per-query budgets (about 65,536 hydrated attribute values), so
+# reads continue after the last key instead of reading 10,000 rows at once.
+GRAPH_PAGE_SIZE = 1_000
+
+
+class GraphCapacityExceeded(ValueError):
+    def __init__(self):
+        super().__init__("GRAPH_LIMIT_EXCEEDED: A knowledgebase can contain at most 10,000 nodes and edges combined.")
 
 # Base concept fields settable through update payloads (API names).
 BASE_CONCEPT_FIELDS = ("label", "description", "wiki_content", "position_x", "position_y", "is_unplaced")
@@ -314,6 +322,12 @@ class GraphService:
                         self._replace_attributes(concept, {"wiki_content": wiki_content}, touch=True)
                     for concept_uuid in batch.get("deleted_concepts", []):
                         self.delete_concept(concept_uuid)
+                    if new_concepts or new_arrows:
+                        count = self._conn.execute(
+                            "match { $record isa concept; } or { $record isa arrow; }; reduce $count = count;"
+                        )[0]["count"]["value"]
+                        if count > MAX_GRAPH_RECORDS:
+                            raise GraphCapacityExceeded()
                     self._replace_attributes(stream, {"applied_sequence": sequence, "applied_batch_id": batch["batch_id"]})
                     self._manager(applied_cls).insert(applied_cls(**self._wrap_values(applied_cls, {
                         "applied_batch_id": batch["batch_id"],
@@ -505,9 +519,7 @@ class GraphService:
             for concept_cls in self.schema.concept_classes:
                 concepts.extend(self._manager(concept_cls).all())
             return concepts
-        session = self.schema.concept_root.query(self._conn)
-        concept = session.subtypes(self.schema.concept_root)
-        return session.query(concept).rows(limit=GRAPH_QUERY_LIMIT)
+        return self._all_by_key(self.schema.concept_root, "concept_uuid")
 
     def _all_arrow_entities(self) -> list[Any]:
         """Every arrow, hydrated as its concrete generated class with its players."""
@@ -517,9 +529,28 @@ class GraphService:
             for arrow_cls in self.schema.arrow_classes:
                 arrows.extend(self._manager(arrow_cls).all())
             return arrows
-        session = self.schema.arrow_root.query(self._conn)
-        arrow = session.subtypes(self.schema.arrow_root)
-        return session.query(arrow).rows(limit=GRAPH_QUERY_LIMIT)
+        return self._all_by_key(self.schema.arrow_root, "arrow_uuid")
+
+    def _all_by_key(self, root: type[Any], key: str) -> list[Any]:
+        """Every instance of ``root``'s subtypes, read in key-ordered pages."""
+
+        if self._conn is self.db:
+            # Pages must share one snapshot so concurrent writes cannot shift rows.
+            with self._transaction("read"):
+                return self._all_by_key(root, key)
+        results: list[Any] = []
+        while True:
+            session = root.query(self._conn)
+            record = session.subtypes(root)
+            key_field = record.field(getattr(root, key))
+            query = session.query(record)
+            if results:
+                query = query.where(key_field.gt(getattr(results[-1], key)))
+            rows = query.rows(limit=GRAPH_PAGE_SIZE, order_by=[key_field.asc()])
+            results.extend(rows)
+            # Past the capacity the caller rejects the read; stop scanning.
+            if len(rows) < GRAPH_PAGE_SIZE or len(results) > MAX_GRAPH_RECORDS:
+                return results
 
     def _concept_class_for(self, type_name: str) -> tuple[type[Any], bool]:
         """Concrete class for ``type_name`` and whether its attributes apply."""
@@ -849,6 +880,8 @@ class GraphService:
             len(concepts),
         )
         arrows = self.get_all_arrows()
+        if len(concepts) + len(arrows) > MAX_GRAPH_RECORDS:
+            raise GraphCapacityExceeded()
         logger.info(
             "GraphService.get_full_graph: arrow phase completed with %d arrows",
             len(arrows),

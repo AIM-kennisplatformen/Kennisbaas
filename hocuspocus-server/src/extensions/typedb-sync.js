@@ -5,6 +5,7 @@ import {
   markdownHasVisibleText,
   markdownEqualsTemplate,
 } from '../lexical/wiki-serializer.js';
+import { assertGraphCapacity } from '../graph-capacity.js';
 
 
 
@@ -252,6 +253,10 @@ export function graphHasData(graph) {
  *   skipped so the stored projection can be diagnosed without duplicating state.
  */
 export function populateYDocFromGraph(document, concepts = [], arrows = [], templateFor = null, origin = HYDRATE_ORIGIN) {
+  assertGraphCapacity(
+    new Set(concepts.map((concept) => String(concept.concept_uuid))).size
+    + new Set(arrows.map((arrow) => String(arrow.arrow_uuid))).size,
+  );
   const entitiesMap = document.getMap('entities');
   const entityIdsArray = document.getArray('entityIds');
   const edgesMap = document.getMap('edges');
@@ -411,6 +416,11 @@ export function createDocumentChangeAcceptor({ journalCoordinator, onMemorySnaps
     }
     if ((document.__pendingAcceptanceCount ?? 0) >= maxPendingAcceptances) {
       return Promise.reject(Object.assign(new Error('Acceptance capacity exceeded'), { code: 'CAPACITY_EXCEEDED' }));
+    }
+    try {
+      assertGraphCapacity(document.getMap('entities').size + document.getMap('edges').size);
+    } catch (error) {
+      return Promise.reject(error);
     }
     const startedAt = performance.now();
     const captured = captureDocumentChanges(document);

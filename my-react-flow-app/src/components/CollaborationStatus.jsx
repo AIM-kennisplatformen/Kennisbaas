@@ -94,7 +94,7 @@ function statusContent(session, currentTime) {
   return { alert: false, text: '' };
 }
 
-export function CollaborationStatus({ session, now }) {
+export function CollaborationStatus({ session, now, capacityError = null }) {
   const [clock, setClock] = useState(() => now ?? Date.now());
 
   useEffect(() => {
@@ -115,14 +115,14 @@ export function CollaborationStatus({ session, now }) {
   const content = statusContent(session, now ?? clock);
   return (
     <div
-      role={content.alert ? 'alert' : 'status'}
-      aria-live={content.alert ? 'assertive' : 'polite'}
+      role={content.alert || capacityError ? 'alert' : 'status'}
+      aria-live={content.alert || capacityError ? 'assertive' : 'polite'}
       aria-atomic="true"
-      aria-label={(content.announcement ?? content.text) || undefined}
+      aria-label={[content.announcement ?? content.text, capacityError].filter(Boolean).join(' ') || undefined}
       data-testid="collaboration-status"
       data-accepted-sequence={session.acceptedSequence ?? undefined}
       data-applied-sequence={session.appliedSequence ?? undefined}
-      hidden={!content.text}
+      hidden={!content.text && !capacityError}
       className="fixed bottom-4 left-1/2 z-20 max-w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 rounded-md border border-slate-300 bg-white/95 px-4 py-2 text-sm leading-5 text-slate-800 shadow-sm"
     >
       {content.countdown ? (
@@ -132,6 +132,7 @@ export function CollaborationStatus({ session, now }) {
           .
         </>
       ) : content.text}
+      {capacityError && <p>{capacityError}</p>}
     </div>
   );
 }

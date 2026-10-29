@@ -222,6 +222,19 @@ test.each(['STALE_DOCUMENT', 'ROOM_GENERATION_CHANGED', 'GRAPH_DATA_UNAVAILABLE'
   expect(captures.at(-1).isSynced).toBe(false);
 });
 
+test('GRAPH_LIMIT_EXCEEDED discards the rejected document even when the room generation is unchanged', async () => {
+  const { captures, first } = await readyProbe();
+  const rejected = captures.at(-1).ydoc;
+  await act(async () => rejected.getMap('entities').set('over-limit', { concept_uuid: 'over-limit' }));
+  await act(async () => first.options.onClose({ event: { reason: 'GRAPH_LIMIT_EXCEEDED' } }));
+  await expect.poll(() => transport.instances.length).toBe(2);
+  expect(first.destroyed).toBe(true);
+  await expect.poll(() => captures.at(-1).ydoc).not.toBe(rejected);
+  expect(transport.instances[1].options.document).not.toBe(rejected);
+  expect(captures.at(-1).ydoc.getMap('entities').has('over-limit')).toBe(false);
+  expect(captures.at(-1).capacityError).toContain('10,000-node-and-edge limit');
+});
+
 test('authentication failure blocks editing and never resumes the rejected transport', async () => {
   const { captures, first } = await readyProbe();
   await act(async () => first.options.onAuthenticationFailed({ reason: 'TOKEN_EXPIRED' }));

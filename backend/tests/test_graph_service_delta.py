@@ -293,3 +293,70 @@ def test_mixed_delta_preserves_existing_records_and_connects_new_records(delta_s
     assert arrows["new-edge"]["source_concept_uuid"] == "four"
     assert arrows["new-edge"]["target_concept_uuid"] == "three"
     assert after["checkpoint"]["applied_sequence"] == 2
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("add_node,add_edge", [(True, False), (False, True), (True, True)])
+def test_combined_graph_capacity_rejects_the_whole_overflowing_batch(
+    delta_service: GraphService, monkeypatch: pytest.MonkeyPatch,
+    add_node: bool, add_edge: bool,
+) -> None:
+    from app.services import graph_service
+
+    monkeypatch.setattr(graph_service, "MAX_GRAPH_RECORDS", 5, raising=False)
+    seed(delta_service)  # Three nodes and one edge.
+    before = delta_service.get_snapshot()
+    change = batch(
+        delta_service, 2,
+        concepts=[{"concept_uuid": "four", "type_name": "solution", "label": "Four"}] if add_node else [],
+        arrows=[{"arrow_uuid": "new-edge", "source_concept_uuid": "two", "target_concept_uuid": "three"}] if add_edge else [],
+        wikis=[{"concept_uuid": "one", "wiki_content": "Changed"}],
+    )
+    if add_node and add_edge:
+        with pytest.raises(ValueError, match="GRAPH_LIMIT_EXCEEDED"):
+            delta_service.apply_delta(change)
+        assert delta_service.get_snapshot() == before
+    else:
+        delta_service.apply_delta(change)
+        after = delta_service.get_snapshot()
+        assert len(after["concepts"]) + len(after["arrows"]) == 5
+        assert after["checkpoint"]["applied_sequence"] == 2
+        assert delta_service.get_wiki_content("one") == "Changed"
+
+
+@pytest.mark.integration
+def test_capacity_accounts_for_cascaded_deletions_before_rejecting_growth(
+    delta_service: GraphService, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services import graph_service
+
+    monkeypatch.setattr(graph_service, "MAX_GRAPH_RECORDS", 4, raising=False)
+    seed(delta_service)
+    delta_service.apply_delta(batch(
+        delta_service, 2, deleted_concepts=["one"],
+        concepts=[
+            {"concept_uuid": "four", "type_name": "solution", "label": "Four"},
+            {"concept_uuid": "five", "type_name": "solution", "label": "Five"},
+        ],
+    ))
+    after = delta_service.get_snapshot()
+    assert {record["concept_uuid"] for record in after["concepts"]} == {"two", "three", "four", "five"}
+    assert after["arrows"] == []
+    assert after["checkpoint"]["applied_sequence"] == 2
+
+
+@pytest.mark.integration
+def test_snapshot_returns_every_record_when_the_graph_spans_several_pages(
+    delta_service: GraphService, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services import graph_service
+
+    seed(delta_service)
+    delta_service.apply_delta(batch(delta_service, 2, arrows=[
+        {"arrow_uuid": "edge-2", "type_name": "demand_arrow", "source_concept_uuid": "two", "target_concept_uuid": "three"},
+    ]))
+    monkeypatch.setattr(graph_service, "GRAPH_PAGE_SIZE", 1)
+    snapshot = delta_service.get_snapshot()
+    assert sorted(record["concept_uuid"] for record in snapshot["concepts"]) == ["one", "three", "two"]
+    assert sorted(record["arrow_uuid"] for record in snapshot["arrows"]) == ["edge", "edge-2"]
+    assert snapshot["checkpoint"]["applied_sequence"] == 2

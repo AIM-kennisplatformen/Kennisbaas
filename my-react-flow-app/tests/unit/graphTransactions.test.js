@@ -45,3 +45,30 @@ it('publishes a wiki-created entity, edge, and empty wiki registry as one Y.js u
 
   ydoc.destroy();
 });
+
+it.each([
+  { nodes: 4_999, edges: 5_000, allowed: false, total: 9_999 },
+  { nodes: 4_999, edges: 4_999, allowed: true, total: 10_000 },
+])('creates a node and edge only when both fit ($nodes nodes, $edges edges)', ({ nodes, edges, allowed, total }) => {
+  const ydoc = new Y.Doc();
+  try {
+    ydoc.transact(() => {
+      for (let i = 0; i < nodes; i += 1) ydoc.getMap('entities').set(`n${i}`, {});
+      for (let i = 0; i < edges; i += 1) ydoc.getMap('edges').set(`e${i}`, {});
+    });
+    const result = createEntityAndEdgeTransaction(
+      ydoc,
+      { concept_uuid: 'new', label: 'New' },
+      { arrow_uuid: 'new-edge', source_concept_uuid: 'n0', target_concept_uuid: 'new' },
+      { registerWiki: true },
+    );
+    expect(result).toBe(allowed);
+    expect(ydoc.getMap('entities').has('new')).toBe(allowed);
+    expect(ydoc.getMap('edges').has('new-edge')).toBe(allowed);
+    expect(ydoc.getMap('wikis').has('new')).toBe(allowed);
+    expect(ydoc.getArray('entityIds').toArray()).toEqual(allowed ? ['new'] : []);
+    expect(ydoc.getMap('entities').size + ydoc.getMap('edges').size).toBe(total);
+  } finally {
+    ydoc.destroy();
+  }
+});

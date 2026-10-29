@@ -218,11 +218,17 @@ class TeamMembershipService:
     def _pending_invitations_for_team_email(
         db, team: R.Team, normalized_email: str
     ) -> list[R.Invitation]:
+        # Email and status are filtered by the database, so the result holds at
+        # most one pending invitation per team instead of the team's whole history.
+        # TypeBridge 2 managers cannot filter on the team role player itself.
+        matches = R.Invitation.manager(db).filter(
+            target_email=normalized_email,
+            status=INVITATION_PENDING,
+        ).all()
         return [
             invitation
-            for invitation in relations_with_players(db, R.Invitation, team=team)
-            if invitation.target_email.value == normalized_email
-            and invitation.status.value == INVITATION_PENDING
+            for invitation in matches
+            if invitation.team is not None and invitation.team.team_id.value == team.team_id.value
         ]
 
     @classmethod

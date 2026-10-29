@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from type_bridge import Database
 
 from app.models.schemas import require_graph_schema
-from app.services.graph_service import GraphService, GraphStreamConflict
+from app.services.graph_service import GraphCapacityExceeded, GraphService, GraphStreamConflict, MAX_GRAPH_RECORDS
 from app.services.knowledgebase import knowledgebase_service
 from app.services.schema_provisioning import apply_schema
 from app.services.typedb import typedb_service
@@ -277,6 +277,11 @@ async def apply_internal_kb_delta(
 ):
     try:
         return await run_in_threadpool(service.apply_delta, body.model_dump())
+    except GraphCapacityExceeded as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"errorCode": "GRAPH_LIMIT_EXCEEDED", "limit": MAX_GRAPH_RECORDS},
+        ) from exc
     except GraphStreamConflict as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"errorCode": exc.error_code}) from exc
     except LookupError as exc:

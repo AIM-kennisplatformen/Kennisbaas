@@ -10,6 +10,8 @@ TypeDB can lag behind accepted edits. The UI and receipt distinguish `accepted_s
 
 The guarantee covers HP/process crashes and container replacement with the journal volume intact. It does not cover permanent host, disk, or volume loss, unjournaled edits, or preservation of original Yjs history. See the [journal ADR](../docs/adr/0001-journal-first-collaboration-persistence.md) and the [Phase 6 evidence](../plans/evidence/demand-performance-phase6/measurements.json).
 
+A knowledgebase holds at most 10,000 nodes and edges combined. The frontend refuses additions that do not fit, and a node created together with its edge either fits completely or is not created. The server enforces the limit authoritatively in `beforeSync`, serializing concurrent clients so they cannot both take the final slot, and closes the connection with `GRAPH_LIMIT_EXCEEDED` without applying the update. The client then reloads the current server document instead of replaying the rejected change. Edits, moves and deletions of existing records remain possible at the limit. The backend rejects an overflowing delta batch atomically with HTTP 409 `GRAPH_LIMIT_EXCEEDED`.
+
 ## Quick Start
 
 ### Local Development

@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useRef, useMemo } from 'react';
+import { useEffect, useCallback, useRef, useMemo, useState } from 'react';
 import { useSetAtom } from 'jotai';
 import {
   entityIdsAtom,
@@ -9,6 +9,7 @@ import {
 import { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
 import { createEntityAndEdgeTransaction } from '../yjs/graphTransactions';
 import { createEdgeRecordIndex } from '../utils/edgeRecordIndex';
+import { canAddGraphRecords, GRAPH_CAPACITY_MESSAGE, MAX_GRAPH_RECORDS } from '../yjs/graphCapacity';
 export { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
 
 
@@ -32,15 +33,23 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
   const setEdgesData = useSetAtom(edgesDataAtom);
   const setRelationships = useSetAtom(relationshipsAtom);
 
+  const [capacityError, setCapacityError] = useState(null);
   // Track if we're currently syncing from Y.js to prevent loops
   const isSyncingFromYjs = useRef(false);
   const mutate = useCallback((mutation, options) => {
+    if (options?.entityIds || options?.edgeIds) {
+      if (!canAddGraphRecords(ydoc, options.entityIds, options.edgeIds)) {
+        setCapacityError(GRAPH_CAPACITY_MESSAGE);
+        return false;
+      }
+      setCapacityError(null);
+    }
     if (typeof userMutationGuard === 'function') {
       return userMutationGuard(mutation, options);
     }
     mutation();
     return true;
-  }, [userMutationGuard]);
+  }, [ydoc, userMutationGuard]);
 
   // Get Y.js shared types from the document
   // Memoize to avoid recreating on every render
@@ -60,6 +69,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
   // ========================================
   useEffect(() => {
     if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
+    setCapacityError(null);
 
     const edgeIndex = createEdgeRecordIndex(edgesMap);
     if (DEBUG_GRAPH_BINDING) {
@@ -155,6 +165,11 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
    */
   const initializeYjs = useCallback(({ entities, edges }) => {
     if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
+    if (new Set(entities.map((entity) => String(entity.concept_uuid))).size
+      + new Set(edges.map((edge) => String(edge.arrow_uuid))).size > MAX_GRAPH_RECORDS) {
+      setCapacityError(GRAPH_CAPACITY_MESSAGE);
+      return false;
+    }
 
     ydoc.transact(() => {
       // Clear existing data
@@ -177,6 +192,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
         edgesMap.set(arrowUuid, normalizeEdgeRecord(arrowUuid, edge));
       }
     });
+    return true;
   }, [ydoc, entitiesMap, entityIdsArray, edgesMap]);
 
   /**
@@ -187,7 +203,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
     if (!entitiesMap) return;
     const normalizedId = String(entityId);
     entitiesMap.set(normalizedId, normalizeEntityRecord(normalizedId, entityData));
-  }), [entitiesMap, mutate]);
+  }, { entityIds: [entityId] }), [entitiesMap, mutate]);
 
   /**
    * Update a single field of an entity.
@@ -257,7 +273,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
       entitiesMap.set(conceptUuid, normalizeEntityRecord(conceptUuid, entityData));
       entityIdsArray.push([conceptUuid]);
     });
-  }), [ydoc, entitiesMap, entityIdsArray, mutate]);
+  }, { entityIds: [entityData.concept_uuid] }), [ydoc, entitiesMap, entityIdsArray, mutate]);
 
   /**
    * Delete one or more entities and cascade-delete all connected edges.
@@ -306,7 +322,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
     if (!edgesMap) return;
     const arrowUuid = String(edgeData.arrow_uuid);
     edgesMap.set(arrowUuid, normalizeEdgeRecord(arrowUuid, edgeData));
-  }), [edgesMap, mutate]);
+  }, { edgeIds: [edgeData.arrow_uuid] }), [edgesMap, mutate]);
 
   /**
    * Atomically create a new entity and edge. Wiki-created concepts may also
@@ -315,7 +331,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
   const createEntityAndEdge = useCallback((entityData, edgeData, options) => mutate(() => {
     if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
     createEntityAndEdgeTransaction(ydoc, entityData, edgeData, options);
-  }), [ydoc, entitiesMap, entityIdsArray, edgesMap, mutate]);
+  }, { entityIds: [entityData.concept_uuid], edgeIds: [edgeData.arrow_uuid] }), [ydoc, entitiesMap, entityIdsArray, edgesMap, mutate]);
 
   /**
    * Delete an edge.
@@ -332,7 +348,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
     if (!edgesMap) return;
     const normalizedId = String(edgeId);
     edgesMap.set(normalizedId, normalizeEdgeRecord(normalizedId, edgeData));
-  }), [edgesMap, mutate]);
+  }, { edgeIds: [edgeId] }), [edgesMap, mutate]);
 
   /**
    * Update a single field of an edge.
@@ -348,6 +364,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
   }), [edgesMap, mutate]);
 
   return {
+    capacityError,
     // Initialization
     initializeYjs,
 

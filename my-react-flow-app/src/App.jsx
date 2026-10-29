@@ -908,7 +908,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
     // AC-1 (story 009): Create edge with '????' label
-    createEdge({
+    const created = createEdge({
       arrow_uuid: edgeId,
       type_name: getDefaultArrowTypeFromSchema(schema),
       source_concept_uuid: sourceId,
@@ -918,6 +918,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       flipped_direction: false,
       description: '',
     });
+    if (created === false) return;
 
     // AC-2 (story 009): Edge label enters inline edit mode with "????" selected
     setTimeout(() => {
@@ -1044,7 +1045,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       ? crypto.randomUUID()
       : `entity-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
-    createEntity({
+    const created = createEntity({
       concept_uuid: conceptUuid,
       type_name: 'unidentified_flying_concept',
       label: '????',
@@ -1054,6 +1055,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       has_wiki: false,
       is_unplaced: false,
     });
+    if (created === false) return null;
 
     return conceptUuid;
   }, [createEntity]);
@@ -1083,6 +1085,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     // Offset: a bit left and above the click point so the TSM sits over the node.
     const nodePos = { x: flowPos.x - 30, y: flowPos.y - 20 };
     const nodeId = createImmediateUfcNode(nodePos);
+    if (!nodeId) return;
 
     tsmFlowPositionRef.current = nodePos;
     tsmPendingNodeRef.current = nodeId;
@@ -1203,7 +1206,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         ? crypto.randomUUID()
         : `entity-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
-      createEntity({
+      const created = createEntity({
         concept_uuid: conceptUuid,
         type_name: typeName,
         label: '????',
@@ -1216,6 +1219,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           ? { [graphSubset.fieldName]: graphSubset.assignedValues.length === 1 ? [graphSubset.assignedValues[0]] : [] }
           : {}),
       });
+      if (created === false) return;
 
       if (typeof window !== 'undefined') {
         window.__lastTsmSelection = { typeName, conceptUuid, position: flowPos, at: Date.now() };
@@ -1332,7 +1336,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
       // AC-1 (story 009): Create edge with '????' label
-      createEdge({
+      const created = createEdge({
         arrow_uuid: edgeId,
         type_name: getDefaultArrowTypeFromSchema(schema),
         source_concept_uuid: sourceId,
@@ -1342,6 +1346,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         flipped_direction: false,
         description: '',
       });
+      if (created === false) return;
 
       // AC-2 (story 009): Edge label enters inline edit mode with "????" selected
       setTimeout(() => {
@@ -1365,7 +1370,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       ? crypto.randomUUID()
       : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
-    createEntityAndEdge(
+    const created = createEntityAndEdge(
       {
         concept_uuid: nodeId,
         type_name: 'unidentified_flying_concept',
@@ -1387,6 +1392,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         description: '',
       },
     );
+    if (created === false) return;
 
     // Store the edge creation context for handleTsmSelect (with pre-created IDs)
     tsmEdgeCreationContextRef.current = {
@@ -1866,6 +1872,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     // Create UFC node immediately (same offset as double-click)
     const nodePos = { x: flowPosition.x - 30, y: flowPosition.y - 20 };
     const nodeId = createImmediateUfcNode(nodePos);
+    if (!nodeId) return;
 
     tsmFlowPositionRef.current = nodePos;
     tsmPendingNodeRef.current = nodeId;
@@ -2181,7 +2188,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       ? crypto.randomUUID()
       : `edge-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
-    createEntityAndEdge(
+    const created = createEntityAndEdge(
       {
         concept_uuid: newNodeId,
         type_name: 'unidentified_flying_concept',
@@ -2204,6 +2211,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       },
       { registerWiki: true },
     );
+    if (created === false) return null;
 
     // Open the TSM (creation mode) so the user can refine the concept's type.
     // The node already exists; handleTsmSelect will update its type_name.
@@ -3210,6 +3218,7 @@ function YjsInitializer({
     error,
     errorKind,
     users,
+    capacityError: serverCapacityError,
     setLocalUser,
     reconnect,
     disconnect,
@@ -3370,7 +3379,7 @@ function YjsInitializer({
 
   return (
     <YjsProvider value={contextValue}>
-      <CollaborationStatus session={collaborationSession} />
+      <CollaborationStatus session={collaborationSession} capacityError={yjsBinding.capacityError ?? serverCapacityError} />
       {transition && transition.phase !== 'error' ? null : schemaError ? (
         <CollaborationStartupScreen
           startupState={StartupState.ERROR}

@@ -113,10 +113,12 @@ resolve import "…"`), `.react-flow` never appears, and E2E tests fail in
   is used on both sides — **any Lexical version bump must change both
   `package.json` files together**, or collaborative documents will desync/corrupt.
 - **WebSocket close reasons are a contract between the two packages.** The server
- closes a room with `STALE_DOCUMENT` (client's Y.Doc no longer matches the room)
- or `GRAPH_DATA_UNAVAILABLE` (server could not read the stored graph); the
+ closes a room with `STALE_DOCUMENT` (client's Y.Doc no longer matches the room),
+ `GRAPH_DATA_UNAVAILABLE` (server could not read the stored graph) or
+ `GRAPH_LIMIT_EXCEEDED` (an update would exceed 10,000 nodes and edges combined); the
  frontend keys its recovery and its error copy off those exact strings. They are
- declared twice — `hocuspocus-server/src/extensions/typedb-sync.js` and
+ declared twice — `hocuspocus-server/src/extensions/typedb-sync.js` (the limit in
+ `hocuspocus-server/src/graph-capacity.js`) and
  `my-react-flow-app/src/hooks/useYjsProvider.js` — and each side has its own
  test asserting the literal, so **nothing fails if you change only one side**.
  Treat a rename like a Lexical bump: change both, or neither.
