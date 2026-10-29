@@ -82,6 +82,10 @@ async function resolveHostEndpoints() {
   const hocuspocusControl = `http://localhost:${hostPort('hocuspocus', 1235)}`;
   const frontend = `http://localhost:${hostPort('frontend', 5173)}`;
   const mailpit = `http://localhost:${hostPort('mailpit', 8025)}`;
+  const roomTimeoutEnvironment = Object.fromEntries(
+    ['ROOM_EVICTION_DRAIN_TIMEOUT_MS', 'ROOM_STORE_SETTLE_TIMEOUT_MS']
+      .map((key) => [key, String(config.services.hocuspocus.environment[key])]),
+  );
   return {
     healthUrls: [
       ['Backend', `${backend}/health`],
@@ -92,6 +96,7 @@ async function resolveHostEndpoints() {
     ],
     // Names already read by the Playwright steps and config.
     e2eEnvironment: {
+      ...roomTimeoutEnvironment,
       BACKEND_URL: backend,
       HOCUSPOCUS_CONTROL_URL: hocuspocusControl,
       HOCUSPOCUS_HEALTH_URL: hocuspocusControl,
@@ -101,6 +106,7 @@ async function resolveHostEndpoints() {
     // HOCUSPOCUS_CONTROL_URL is deliberately absent: it is also a backend
     // Settings field, and pytest runs parts of the backend in-process.
     apiEnvironment: {
+      ...roomTimeoutEnvironment,
       BACKEND_URL: backend,
       HOCUSPOCUS_HEALTH_URL: hocuspocusControl,
       MAILPIT_URL: mailpit,

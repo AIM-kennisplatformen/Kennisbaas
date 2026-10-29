@@ -63,6 +63,8 @@ A shared graph change needs a migration and regenerated bindings for each of
 
    These commands are offline. They do not change a running database. Generate
    bindings after authoring the migration so their embedded history is current.
+   A second generation without source changes should leave the package unchanged,
+   including its embedded migration history.
    Review the new `.tbmigration.json` manifest and its referenced TypeQL resources
    under `migrations/music/v2/`, including the safety classification, operations,
    and dependencies. Unexpected removals or constraint changes must be resolved
@@ -121,6 +123,9 @@ for test-run ownership and [the E2E guide](my-react-flow-app/e2e/README.md) for 
 - Ordinary graph access only calls the migration helper when the backing database
   is missing. It does not upgrade an existing graph database on every access.
 - The helper caches successful workspace/database pairs within its process.
+- Failed migration attempts, including CLI timeouts, are not cached as successful.
+  Temporary manifests are removed on failure. The helper does not retry
+  automatically; a later explicit attempt can run again after the cause is resolved.
 
 The implementation is in
 [`schema_provisioning.py`](backend/app/services/schema_provisioning.py),

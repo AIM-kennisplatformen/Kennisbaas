@@ -294,11 +294,12 @@ Admin user creation (`POST /admin/users`) accepts `"invite": true` (or an
 omitted password) to provision an account with a random password and email an
 invite instead of setting a password directly.
 
-Unhandled TypeBridge connection-probe and schema-provisioning failures return
-JSON HTTP 503 without exposing database details; the exception is logged on the
-server. They do not expire the user's session. CORS wraps the entire application,
-including its error handler, so allowed origins can read error responses,
-including unexpected HTTP 500s. The origin allowlist is unchanged.
+Unhandled TypeBridge connection-probe and schema-provisioning failures, including
+migration CLI timeouts, return JSON HTTP 503 without exposing database details;
+the exception is logged on the server. They do not expire the user's session.
+CORS wraps the entire application, including its error handler, so allowed origins
+can read error responses, including unexpected HTTP 500s. The origin allowlist is
+unchanged.
 
 ## Project Structure
 
@@ -418,6 +419,15 @@ for interrupted operations.
 See [MIGRATING.md](MIGRATING.md) for schema changes, migration authoring, verification,
 and deployment to existing databases. It also covers backfills, destructive
 approvals, and paired database/journal backups.
+
+Graph snapshots use UUID-keyset pages within one read transaction so concepts,
+arrows, and their checkpoint share a consistent view without exceeding a single
+large query's hydration budget. Registry role-player lookups constrain matches
+in the database before hydrating them, including keyless relations and lookups
+inside write transactions.
+
+For room eviction, maintenance, shutdown, and their caller deadlines, see the
+[collaboration lifecycle contract](hocuspocus-server/README.md#control-route-for-eviction).
 
 ### knowledge-graph/
 

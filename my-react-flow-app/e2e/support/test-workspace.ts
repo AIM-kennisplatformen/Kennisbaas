@@ -8,6 +8,14 @@ import {
   BOOTSTRAP_ADMIN_PASSWORD,
 } from './auth-helpers';
 import { redactCredentials, redactDiagnosticUrl } from './logging';
+import {
+  ROOM_UNLOAD_REQUEST_TIMEOUT_MS,
+  ROOM_MAINTENANCE_REQUEST_TIMEOUT_MS,
+} from '../../../hocuspocus-server/src/room-registry.js';
+
+const CLEANUP_DELETE_TIMEOUT_MS = 8_000;
+// KB deletion acquires and releases maintenance ownership before/after TypeDB work.
+const KNOWLEDGEBASE_DELETE_TIMEOUT_MS = 2 * ROOM_MAINTENANCE_REQUEST_TIMEOUT_MS + CLEANUP_DELETE_TIMEOUT_MS;
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
@@ -566,7 +574,12 @@ export class TestWorkspaceFactory {
     return (await response.json()) as TestSubsetContext;
   }
 
-  async cleanup({ timeoutMs = 10_000 }: { timeoutMs?: number } = {}): Promise<void> {
+  cleanupTimeoutMs(): number {
+    return this.ownedKnowledgebases.length * (ROOM_UNLOAD_REQUEST_TIMEOUT_MS + KNOWLEDGEBASE_DELETE_TIMEOUT_MS)
+      + (this.ownedTeams.length + this.ownedAccounts.length) * CLEANUP_DELETE_TIMEOUT_MS;
+  }
+
+  async cleanup({ timeoutMs = this.cleanupTimeoutMs() }: { timeoutMs?: number } = {}): Promise<void> {
     if (
       this.ownedKnowledgebases.length === 0
       && this.ownedTeams.length === 0
@@ -583,10 +596,14 @@ export class TestWorkspaceFactory {
     const failures: string[] = [];
     const deadline = Date.now() + Math.max(1, timeoutMs);
     let budgetFailureRecorded = false;
-    const requestTimeout = (phase: string): number | undefined => {
-      const remaining = deadline - Date.now();
+    const requestTimeout = (
+      phase: string,
+      limit = CLEANUP_DELETE_TIMEOUT_MS,
+      phaseDeadline = deadline,
+    ): number | undefined => {
+      const remaining = Math.min(deadline, phaseDeadline) - Date.now();
       if (remaining > 0) {
-        return Math.max(1, Math.min(8000, remaining));
+        return Math.max(1, Math.min(limit, remaining));
       }
       if (!budgetFailureRecorded) {
         failures.push(`teardown budget exhausted before ${phase}`);
@@ -595,7 +612,8 @@ export class TestWorkspaceFactory {
       return undefined;
     };
     const remove = async (kind: string, id: string, url: string): Promise<boolean> => {
-      const timeout = requestTimeout(`${kind} ${id} deletion`);
+      const timeout = requestTimeout(`${kind} ${id} deletion`,
+        kind === 'knowledgebase' ? KNOWLEDGEBASE_DELETE_TIMEOUT_MS : CLEANUP_DELETE_TIMEOUT_MS);
       if (typeof timeout === 'undefined') return false;
 
       try {
@@ -616,8 +634,10 @@ export class TestWorkspaceFactory {
     };
     const unload = async (knowledgebase: TestKnowledgebase): Promise<boolean> => {
       let lastRefusal = 'no unload response';
-      while (Date.now() < deadline) {
-        const timeout = requestTimeout(`knowledgebase ${knowledgebase.kbId} unload`);
+      const unloadDeadline = Math.min(deadline, Date.now() + ROOM_UNLOAD_REQUEST_TIMEOUT_MS);
+      while (Date.now() < unloadDeadline) {
+        const timeout = requestTimeout(`knowledgebase ${knowledgebase.kbId} unload`,
+          ROOM_UNLOAD_REQUEST_TIMEOUT_MS, unloadDeadline);
         if (typeof timeout === 'undefined') return false;
 
         try {
@@ -643,7 +663,7 @@ export class TestWorkspaceFactory {
         }
 
         const { promise, resolve } = Promise.withResolvers<void>();
-        setTimeout(resolve, Math.min(100, Math.max(0, deadline - Date.now())));
+        setTimeout(resolve, Math.min(100, Math.max(0, unloadDeadline - Date.now())));
         await promise;
       }
       failures.push(`knowledgebase ${knowledgebase.kbId} unload: timed out; last refusal: ${lastRefusal}`);

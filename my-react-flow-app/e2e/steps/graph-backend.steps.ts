@@ -1,6 +1,6 @@
 import { expect, type APIResponse, type Page } from '@playwright/test';
 
-import { Given, When, Then } from '../fixtures/test';
+import { Given, When, Then, test } from '../fixtures/test';
 import type { ApiTestState, UserSession } from '../fixtures/test';
 import {
   flushKnowledgebaseDocument,
@@ -16,6 +16,7 @@ import {
   waitForYjsEntities,
   waitForYjsEntityByLabel,
 } from '../support/yjs-helpers';
+import { ROOM_UNLOAD_REQUEST_TIMEOUT_MS } from '../../../hocuspocus-server/src/room-registry.js';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
@@ -249,6 +250,7 @@ Then('a fresh backend read matches every coordinate by concept UUID', async ({ a
 When(
   'the collaboration room is unloaded and {string} reconnects in a fresh browser context',
   async ({ createUserSession, request, userSessions }, alias: string) => {
+    test.setTimeout(test.info().timeout + ROOM_UNLOAD_REQUEST_TIMEOUT_MS);
     const previous = userSessions.get(alias);
     if (!previous) throw new Error(`No user session exists for "${alias}"`);
     const previousContext = previous.context;
@@ -267,7 +269,7 @@ When(
     // Context closure retires transports, but the server's disconnect/protected
     // operations can still settle. Use the existing bounded unload polling
     // pattern, restricted to the documented ordinary-room refusal.
-    const deadline = Date.now() + 5_000;
+    const deadline = Date.now() + ROOM_UNLOAD_REQUEST_TIMEOUT_MS;
     let response: APIResponse | undefined;
     let responseBody: unknown;
     do {

@@ -3,8 +3,18 @@ import crypto from 'node:crypto';
 const GENERATION_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 const DEFAULT_IDLE_TTL_MS = 600_000;
 const DEFAULT_PENDING_AUTH_TTL_MS = 10_000;
-const DEFAULT_STORE_SETTLE_TIMEOUT_MS = 30_000;
-const DEFAULT_EVICTION_DRAIN_TIMEOUT_MS = 5_000;
+// Shared with the Node E2E callers; backend Settings mirrors these environment keys.
+export const ROOM_STORE_SETTLE_TIMEOUT_MS = positiveInteger(
+  process.env.ROOM_STORE_SETTLE_TIMEOUT_MS ?? 30_000, 'ROOM_STORE_SETTLE_TIMEOUT_MS',
+);
+export const ROOM_EVICTION_DRAIN_TIMEOUT_MS = positiveInteger(
+  process.env.ROOM_EVICTION_DRAIN_TIMEOUT_MS ?? 5_000, 'ROOM_EVICTION_DRAIN_TIMEOUT_MS',
+);
+export const ROOM_UNLOAD_TIMEOUT_MS = ROOM_EVICTION_DRAIN_TIMEOUT_MS + 2 * ROOM_STORE_SETTLE_TIMEOUT_MS;
+export const ROOM_FORCE_EVICTION_TIMEOUT_MS = ROOM_UNLOAD_TIMEOUT_MS + ROOM_STORE_SETTLE_TIMEOUT_MS;
+export const ROOM_UNLOAD_REQUEST_TIMEOUT_MS = ROOM_UNLOAD_TIMEOUT_MS + 5_000;
+// journal.acquire uses the coordinator's existing 30 s projection-drain window.
+export const ROOM_MAINTENANCE_REQUEST_TIMEOUT_MS = ROOM_FORCE_EVICTION_TIMEOUT_MS + ROOM_STORE_SETTLE_TIMEOUT_MS + 30_000 + 5_000;
 const EVICTION_DRAIN_POLL_MS = 25;
 const DEFAULT_MAX_PENDING_AUTHENTICATIONS = 100;
 
@@ -68,8 +78,8 @@ export function createRoomRegistry({
   idleTtlMs = DEFAULT_IDLE_TTL_MS,
   maxWarmDocuments,
   pendingAuthenticationTtlMs = DEFAULT_PENDING_AUTH_TTL_MS,
-  storeSettleTimeoutMs = DEFAULT_STORE_SETTLE_TIMEOUT_MS,
-  evictionDrainTimeoutMs = DEFAULT_EVICTION_DRAIN_TIMEOUT_MS,
+  storeSettleTimeoutMs = ROOM_STORE_SETTLE_TIMEOUT_MS,
+  evictionDrainTimeoutMs = ROOM_EVICTION_DRAIN_TIMEOUT_MS,
   maxPendingAuthentications = DEFAULT_MAX_PENDING_AUTHENTICATIONS,
   now = () => Date.now(),
   setTimer = (callback, delay) => setTimeout(callback, delay),
@@ -96,6 +106,7 @@ export function createRoomRegistry({
   const rooms = new Map();
   const loadingRooms = new Map();
   let stopped = false;
+  let shutdownPromise = null;
 
   function clearIdleTimer(record) {
     if (record.idleTimer !== null) {
@@ -124,12 +135,12 @@ export function createRoomRegistry({
     }, ttlMs);
   }
 
-  function withSettleTimeout(promise) {
+  function withSettleTimeout(promise, timeoutMs) {
     let timer;
     return Promise.race([
       promise,
       new Promise((_, reject) => {
-        timer = setTimer(() => reject(roomError('TIMEOUT')), settleTimeoutMs);
+        timer = setTimer(() => reject(roomError('TIMEOUT')), timeoutMs);
       }),
     ]).finally(() => clearTimer(timer));
   }
@@ -153,7 +164,7 @@ export function createRoomRegistry({
     const deadline = now() + timeoutMs;
     while (!predicate()) {
       if (now() >= deadline) return false;
-      await new Promise((resolve) => setTimer(resolve, EVICTION_DRAIN_POLL_MS));
+      await new Promise((resolve) => setTimer(resolve, Math.min(EVICTION_DRAIN_POLL_MS, deadline - now())));
     }
     return true;
   }
@@ -166,6 +177,7 @@ export function createRoomRegistry({
       skipPersistence = false,
       drain = false,
     } = {},
+    deadline = now() + drainTimeoutMs + 2 * settleTimeoutMs,
   ) {
     if (rooms.get(record.documentName) !== record) return false;
     if (drain && !force) {
@@ -175,7 +187,7 @@ export function createRoomRegistry({
       // after a bounded delay.
       await waitUntil(
         () => record.browserConnections.size === 0 && record.pendingAuthentications.size === 0,
-        drainTimeoutMs,
+        Math.max(0, Math.min(drainTimeoutMs, deadline - now())),
       );
       if (rooms.get(record.documentName) !== record) return false;
     }
@@ -198,7 +210,7 @@ export function createRoomRegistry({
     // evicting it fails its next beforeSync check and releases the room.
     if (drain && !force && !await waitUntil(
       () => record.protectedOperations === 0,
-      settleTimeoutMs,
+      Math.max(0, Math.min(settleTimeoutMs, deadline - now())),
     )) {
       record.state = 'warm';
       record.evictionReason = null;
@@ -220,13 +232,12 @@ export function createRoomRegistry({
       }
     }
 
-    if (skipPersistence && force) {
-      record.document.__forceRoomUnload = true;
-      record.document.removeDirectConnection();
-      record.lease.document = null;
-    } else {
+    if (!(skipPersistence && force)) {
       try {
-        await withSettleTimeout(acceptDocumentChanges(record.documentName, record.document));
+        await withSettleTimeout(
+          acceptDocumentChanges(record.documentName, record.document),
+          Math.max(0, Math.min(settleTimeoutMs, deadline - now())),
+        );
       } catch (error) {
         record.lastPersistenceFailure = {
           at: now(),
@@ -237,39 +248,49 @@ export function createRoomRegistry({
           + record.lastPersistenceFailure.code,
         );
         if (!force || reason !== 'shutdown') {
+          record.state = 'warm';
+          record.evictionReason = null;
           scheduleIdle(record);
           return false;
         }
       }
 
-      record.document.__forceRoomUnload = true;
-      try {
-        await record.lease.disconnect({ unloadImmediately: false });
-      } catch (error) {
-        logError(
-          `[RoomRegistry] Lease release failed for "${record.documentName}": ${safeFailureCode(error)}`,
-        );
-      }
-
     }
+    // DirectConnection.disconnect invokes another (unbounded) onStoreDocument.
+    // Final acceptance is already settled or deliberately timed out above; release
+    // the lease directly, just as maintenance does, without starting a second store.
+    record.document.__forceRoomUnload = true;
+    record.document.removeDirectConnection();
+    record.lease.document = null;
     await forceActualUnload(record);
 
     if (hocuspocus.documents.get(record.documentName) !== record.document) {
-      rooms.delete(record.documentName);
+      if (rooms.get(record.documentName) === record) rooms.delete(record.documentName);
       return true;
     }
     return false;
   }
 
-  function evict(documentName, options = {}) {
-    const record = rooms.get(documentName);
-    if (!record) return Promise.resolve(false);
-    if (record.evictionPromise) return record.evictionPromise;
-
-    record.evictionPromise = runEviction(record, options).finally(() => {
+  function evictRecord(record, options, deadline) {
+    if (rooms.get(record.documentName) !== record) return Promise.resolve(true);
+    if (record.evictionPromise) {
+      if (!options.force) return record.evictionPromise;
+      // Preserve this request's persistence policy instead of inheriting an
+      // ordinary refusal (or merging maintenance's skip with shutdown's accept).
+      // Capture the record, not its name: a later generation is never a target.
+      return record.evictionPromise.catch(() => false).then(() => evictRecord(record, options, deadline));
+    }
+    record.evictionPromise = runEviction(record, options, deadline).finally(() => {
       record.evictionPromise = null;
     });
     return record.evictionPromise;
+  }
+
+  function evict(documentName, options = {}) {
+    const record = rooms.get(documentName);
+    if (!record) return Promise.resolve(false);
+    const budget = drainTimeoutMs + (options.force ? 3 : 2) * settleTimeoutMs;
+    return evictRecord(record, options, now() + budget);
   }
 
   function eligibleWarmRooms(exceptDocumentName = null) {
@@ -442,21 +463,26 @@ export function createRoomRegistry({
     }
   }
 
-  async function shutdown() {
-    if (stopped) return;
+  function shutdown() {
+    if (shutdownPromise) return shutdownPromise;
     stopped = true;
-    for (const record of rooms.values()) {
-      clearIdleTimer(record);
-      for (const socketId of [...record.pendingAuthentications.keys()]) {
-        releasePendingAuthentication(record, socketId);
+    shutdownPromise = (async () => {
+      if (loadingRooms.size > 0) await Promise.allSettled([...loadingRooms.values()]);
+      for (const record of rooms.values()) {
+        clearIdleTimer(record);
+        for (const socketId of [...record.pendingAuthentications.keys()]) {
+          releasePendingAuthentication(record, socketId);
+        }
       }
-    }
-    await Promise.allSettled(
-      [...rooms.keys()].map((documentName) => evict(documentName, {
-        force: true,
-        reason: 'shutdown',
-      })),
-    );
+      await Promise.all(
+        [...rooms.keys()].map(async (documentName) => {
+          if (!await evict(documentName, { force: true, reason: 'shutdown' })) {
+            throw roomError('UNLOAD_FAILED');
+          }
+        }),
+      );
+    })();
+    return shutdownPromise;
   }
 
   return {

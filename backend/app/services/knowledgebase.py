@@ -414,7 +414,7 @@ class KnowledgebaseService:
                         "Authorization": f"Bearer {settings.hocuspocus_service_token}"
                     },
                 )
-                with urllib.request.urlopen(request, timeout=3) as resp:  # noqa: S310
+                with urllib.request.urlopen(request, timeout=settings.hocuspocus_unload_timeout_seconds) as resp:  # noqa: S310
                     resp.read()
             except (urllib.error.URLError, OSError, ValueError) as exc:
                 # Hocuspocus may be down or the room never loaded — that's fine,

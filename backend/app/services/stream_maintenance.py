@@ -21,7 +21,7 @@ def _control(slug: str, action: str, payload: dict[str, str]) -> dict[str, objec
         headers={"Authorization": f"Bearer {settings.hocuspocus_service_token}", "Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=settings.hocuspocus_maintenance_timeout_seconds) as response:  # noqa: S310
             result = json.loads(response.read())
     except (OSError, ValueError) as exc:
         raise StreamMaintenanceError(f"Collaboration stream ownership {action} failed for '{slug}'") from exc

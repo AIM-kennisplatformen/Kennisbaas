@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Document } from '@hocuspocus/server';
+import { Document, Hocuspocus } from '@hocuspocus/server';
 
 import { createRoomRegistry } from '../src/room-registry.js';
 
@@ -77,6 +77,8 @@ function createRegistry({
   hocuspocus = createHocuspocusFake(),
   maxWarmDocuments = 2,
   acceptDocumentChanges = async () => ({}),
+  storeSettleTimeoutMs = 30,
+  evictionDrainTimeoutMs = 50,
 } = {}) {
   let generation = 0;
   const registry = createRoomRegistry({
@@ -85,8 +87,8 @@ function createRegistry({
     idleTtlMs: 10,
     maxWarmDocuments,
     pendingAuthenticationTtlMs: 20,
-    storeSettleTimeoutMs: 30,
-    evictionDrainTimeoutMs: 50,
+    storeSettleTimeoutMs,
+    evictionDrainTimeoutMs,
     now: clock.now,
     setTimer: clock.setTimer,
     clearTimer: clock.clearTimer,
@@ -283,4 +285,256 @@ test('a draining eviction gives up on a stuck protected operation and restores t
   assert.equal(hocuspocus.documents.get(room.documentName), room.document);
   room.protectedOperations = 0;
   await registry.shutdown();
+});
+
+test('forced maintenance does not inherit a refused ordinary drain or persist again', async () => {
+  let accepted = 0;
+  let closed = 0;
+  const { clock, registry, hocuspocus } = createRegistry({
+    acceptDocumentChanges: async () => { accepted += 1; },
+  });
+  const room = await registry.openForStartup('kb-music', {});
+  await connectBrowser(registry, room, 'browser');
+  room.browserConnections.set('browser', { close: () => { closed += 1; } });
+  registry.authenticate(room.documentName, room.generation, 'pending');
+
+  const ordinary = registry.evict(room.documentName, { drain: true });
+  const forced = registry.evict(room.documentName, {
+    force: true, skipPersistence: true, reason: 'maintenance',
+  });
+  assert.notEqual(forced, ordinary);
+  await clock.advance(50);
+
+  assert.equal(await ordinary, false);
+  assert.equal(await forced, true);
+  assert.equal(accepted, 0);
+  assert.equal(closed, 1);
+  assert.equal(room.pendingAuthentications.size, 0);
+  assert.equal(room.document.directConnectionsCount, 0);
+  assert.equal(hocuspocus.documents.size, 0);
+  await registry.shutdown();
+});
+
+test('shutdown overlapping an ordinary drain still accepts and releases the direct lease', async () => {
+  let accepted = 0;
+  const { clock, registry, hocuspocus } = createRegistry({
+    acceptDocumentChanges: async () => { accepted += 1; },
+  });
+  const room = await registry.openForStartup('kb-music', {});
+  await connectBrowser(registry, room, 'browser');
+  const ordinary = registry.evict(room.documentName, { drain: true });
+  const shutdown = registry.shutdown();
+  await clock.advance(50);
+  assert.equal(await ordinary, false);
+  await shutdown;
+
+  assert.equal(accepted, 1);
+  assert.equal(room.document.directConnectionsCount, 0);
+  assert.equal(room.lease.document, null);
+  assert.equal(hocuspocus.documents.size, 0);
+});
+
+test('queued force requests never unload a replacement room generation', async () => {
+  const { clock, registry, hocuspocus } = createRegistry();
+  const oldRoom = await registry.openForStartup('kb-music', {});
+  await connectBrowser(registry, oldRoom, 'browser');
+  const ordinary = registry.evict(oldRoom.documentName, { drain: true });
+  const firstForce = registry.evict(oldRoom.documentName, {
+    force: true, skipPersistence: true, reason: 'maintenance',
+  });
+  const secondForce = registry.evict(oldRoom.documentName, { force: true, reason: 'shutdown' });
+  const replacement = firstForce.then(() => registry.openForStartup(oldRoom.documentName, {}));
+  await clock.advance(50);
+
+  assert.equal(await ordinary, false);
+  assert.equal(await firstForce, true);
+  assert.equal(await secondForce, true);
+  const newRoom = await replacement;
+  assert.notEqual(newRoom.generation, oldRoom.generation);
+  assert.equal(registry.rooms.get(newRoom.documentName), newRoom);
+  assert.equal(hocuspocus.documents.get(newRoom.documentName), newRoom.document);
+  assert.equal(newRoom.document.directConnectionsCount, 1);
+  await registry.shutdown();
+});
+
+test('unload covers browser drain, protected work and final acceptance within its compound bound', async () => {
+  const clock = createClock();
+  let finalAcceptanceStarted = false;
+  const { registry, hocuspocus } = createRegistry({
+    clock,
+    storeSettleTimeoutMs: 30_000,
+    evictionDrainTimeoutMs: 5_000,
+    acceptDocumentChanges: () => {
+      finalAcceptanceStarted = true;
+      return new Promise((resolve) => clock.setTimer(resolve, 29_975));
+    },
+  });
+  const room = await registry.openForStartup('kb-music', {});
+  await connectBrowser(registry, room, 'browser');
+  room.protectedOperations = 1;
+  const eviction = registry.evict(room.documentName, { drain: true });
+  await clock.advance(4_975);
+  await registry.disconnected({ documentName: room.documentName, socketId: 'browser' });
+  await clock.advance(25);
+  await clock.advance(29_975);
+  room.protectedOperations = 0;
+  await clock.advance(25);
+  assert.equal(finalAcceptanceStarted, true);
+  await clock.advance(29_975);
+
+  assert.equal(await eviction, true);
+  assert.equal(clock.now(), 64_975);
+  assert.equal(hocuspocus.documents.size, 0);
+  await registry.shutdown();
+});
+
+test('a stuck final acceptance refuses unload at the compound deadline without releasing its lease', async () => {
+  const { clock, registry, hocuspocus } = createRegistry({
+    acceptDocumentChanges: () => new Promise(() => {}),
+  });
+  const room = await registry.openForStartup('kb-music', {});
+  const eviction = registry.evict(room.documentName, { drain: true });
+  await clock.advance(0);
+  await clock.advance(30);
+
+  assert.equal(await eviction, false);
+  assert.equal(hocuspocus.documents.get(room.documentName), room.document);
+  assert.equal(room.document.directConnectionsCount, 1);
+  assert.equal(room.state, 'warm');
+  const shutdown = registry.shutdown();
+  await clock.advance(30);
+  await shutdown;
+  assert.equal(room.document.directConnectionsCount, 0);
+});
+
+test('shutdown keeps its final acceptance when a later maintenance force requests skipping persistence', async () => {
+  let accepted = 0;
+  const { clock, registry } = createRegistry({
+    acceptDocumentChanges: async () => { accepted += 1; },
+  });
+  const room = await registry.openForStartup('kb-music', {});
+  await connectBrowser(registry, room, 'browser');
+  const ordinary = registry.evict(room.documentName, { drain: true });
+  const shutdown = registry.shutdown();
+  const maintenance = registry.evict(room.documentName, {
+    force: true, skipPersistence: true, reason: 'maintenance',
+  });
+  await clock.advance(50);
+
+  assert.equal(await ordinary, false);
+  await shutdown;
+  assert.equal(await maintenance, true);
+  assert.equal(accepted, 1);
+  assert.equal(room.document.directConnectionsCount, 0);
+});
+
+test('shutdown releases the direct lease without starting another unbounded disconnect store', async () => {
+  const { clock, registry, hocuspocus } = createRegistry({
+    acceptDocumentChanges: () => new Promise(() => {}),
+  });
+  const room = await registry.openForStartup('kb-music', {});
+  let duplicateStores = 0;
+  room.lease.disconnect = () => {
+    duplicateStores += 1;
+    return new Promise(() => {});
+  };
+  let completed = false;
+  const shutdown = registry.shutdown().then(() => { completed = true; });
+  await clock.advance(30);
+
+  assert.equal(completed, true);
+  assert.equal(duplicateStores, 0);
+  assert.equal(room.document.directConnectionsCount, 0);
+  assert.equal(room.lease.document, null);
+  assert.equal(hocuspocus.documents.size, 0);
+  await shutdown;
+});
+
+test('concurrent shutdown callers wait for the same lease release', async () => {
+  const { clock, registry } = createRegistry({
+    acceptDocumentChanges: () => new Promise(() => {}),
+  });
+  const room = await registry.openForStartup('kb-music', {});
+  const first = registry.shutdown();
+  const second = registry.shutdown();
+  assert.equal(first, second);
+  assert.equal(room.document.directConnectionsCount, 1);
+  await clock.advance(30);
+  await second;
+  assert.equal(room.document.directConnectionsCount, 0);
+});
+
+test('real Hocuspocus releases its lease after bounded shutdown without another onStoreDocument', { timeout: 1_000 }, async () => {
+  let stores = 0;
+  const hocuspocus = new Hocuspocus({
+    onLoadDocument({ document }) { document.__loadState = 'loaded'; },
+    onStoreDocument() {
+      stores += 1;
+      return new Promise(() => {});
+    },
+  });
+  const { clock, registry } = createRegistry({
+    hocuspocus,
+    acceptDocumentChanges: () => new Promise(() => {}),
+  });
+  const room = await registry.openForStartup('kb-music', {});
+  const shutdown = registry.shutdown();
+  await clock.advance(30);
+  await shutdown;
+
+  assert.equal(stores, 0);
+  assert.equal(room.document.directConnectionsCount, 0);
+  assert.equal(room.lease.document, null);
+  assert.equal(room.document.isDestroyed, true);
+  assert.equal(hocuspocus.documents.size, 0);
+});
+
+test('shutdown also releases a lease whose room was still loading when shutdown began', async () => {
+  const hocuspocus = createHocuspocusFake();
+  const opened = Promise.withResolvers();
+  const releaseLoad = Promise.withResolvers();
+  const open = hocuspocus.openDirectConnection.bind(hocuspocus);
+  hocuspocus.openDirectConnection = async (documentName) => {
+    const lease = await open(documentName);
+    opened.resolve();
+    await releaseLoad.promise;
+    return lease;
+  };
+  const { registry } = createRegistry({ hocuspocus });
+  const loading = registry.openForStartup('kb-music', {});
+  await opened.promise;
+  const shutdown = registry.shutdown();
+  releaseLoad.resolve();
+  const room = await loading;
+  await shutdown;
+
+  assert.equal(room.document.directConnectionsCount, 0);
+  assert.equal(hocuspocus.documents.size, 0);
+});
+
+test('a queued shutdown bounds the ordinary drain and its own final acceptance together', async () => {
+  let accepted = 0;
+  const { clock, registry, hocuspocus } = createRegistry({
+    acceptDocumentChanges: () => { accepted += 1; return new Promise(() => {}); },
+  });
+  const room = await registry.openForStartup('kb-music', {});
+  await connectBrowser(registry, room, 'browser');
+  room.protectedOperations = 1;
+  const ordinary = registry.evict(room.documentName, { drain: true });
+  const shutdown = registry.shutdown();
+  await clock.advance(49);
+  await registry.disconnected({ documentName: room.documentName, socketId: 'browser' });
+  await clock.advance(1);
+  await clock.advance(29);
+  room.protectedOperations = 0;
+  await clock.advance(1);
+  await clock.advance(30);
+  assert.equal(await ordinary, false);
+  await clock.advance(30);
+  await shutdown;
+
+  assert.equal(clock.now(), 140); // D + 3*S = 50 + 3*30.
+  assert.equal(accepted, 2);
+  assert.equal(room.document.directConnectionsCount, 0);
+  assert.equal(hocuspocus.documents.size, 0);
 });

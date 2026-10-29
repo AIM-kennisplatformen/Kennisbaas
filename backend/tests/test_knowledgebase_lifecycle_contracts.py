@@ -170,8 +170,8 @@ def test_room_unload_posts_to_kb_room_with_service_authentication(
 ) -> None:
     requests: list[urllib.request.Request] = []
 
-    def urlopen(request: urllib.request.Request, timeout: int) -> _UnloadResponse:
-        assert timeout == 3
+    def urlopen(request: urllib.request.Request, timeout: float) -> _UnloadResponse:
+        assert timeout == 70
         requests.append(request)
         return _UnloadResponse()
 
@@ -192,8 +192,8 @@ def test_room_unload_is_best_effort_when_control_server_is_unavailable(
 ) -> None:
     requests: list[urllib.request.Request] = []
 
-    def unavailable(request: urllib.request.Request, timeout: int) -> None:
-        assert timeout == 3
+    def unavailable(request: urllib.request.Request, timeout: float) -> None:
+        assert timeout == 70
         requests.append(request)
         raise urllib.error.URLError("offline")
 

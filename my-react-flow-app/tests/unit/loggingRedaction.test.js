@@ -5,6 +5,10 @@ import { request as playwrightRequest } from '@playwright/test';
 import { redactCredentials, redactDiagnosticUrl } from '../../e2e/support/logging';
 import * as logging from '../../e2e/support/logging';
 import { TestWorkspaceFactory } from '../../e2e/support/test-workspace';
+import {
+  ROOM_UNLOAD_REQUEST_TIMEOUT_MS,
+  ROOM_MAINTENANCE_REQUEST_TIMEOUT_MS,
+} from '../../../hocuspocus-server/src/room-registry.js';
 
 vi.mock('node:http', async (importOriginal) => ({
   ...await importOriginal(),
@@ -156,6 +160,74 @@ describe('E2E provisioning transport', () => {
 });
 
 describe('E2E workspace cleanup diagnostics', () => {
+  it('waits for an 8.2 second protected unload before deleting the knowledgebase', async () => {
+    vi.useFakeTimers();
+    const { factory, request } = await ownedWorkspace();
+    let unloaded = false;
+    let deleted = false;
+    request.fetch.mockImplementation((_url, options) => new Promise((resolve, reject) => {
+      if (options.method === 'POST') {
+        setTimeout(() => { unloaded = true; resolve(apiResponse(200, { unloaded: true })); }, 8_225);
+        setTimeout(() => reject(new Error('request deadline exceeded')), options.timeout);
+      } else {
+        expect(unloaded).toBe(true);
+        deleted = true;
+        resolve(apiResponse(204));
+      }
+    }));
+
+    const cleanup = factory.cleanup();
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(deleted).toBe(false);
+    await vi.advanceTimersByTimeAsync(225);
+    await expect(cleanup).resolves.toBeUndefined();
+    expect(deleted).toBe(true);
+    expect(request.fetch.mock.calls[0][1].timeout).toBe(ROOM_UNLOAD_REQUEST_TIMEOUT_MS);
+  });
+
+  it('reserves a full unload and maintenance-backed deletion budget for every owned knowledgebase', async () => {
+    vi.useFakeTimers();
+    const { factory, request } = await ownedWorkspace();
+    request.fetch.mockResolvedValueOnce(apiResponse(201, {
+      kb_id: 'second-kb', name: 'Second', slug: 'second-music', schema_name: 'music',
+    }));
+    await factory.getOrCreateKnowledgebase('Second');
+    request.fetch.mockClear();
+    const deleted = [];
+    const unloadDelay = ROOM_UNLOAD_REQUEST_TIMEOUT_MS - 1;
+    const deleteDelay = 2 * ROOM_MAINTENANCE_REQUEST_TIMEOUT_MS + 7_999;
+    request.fetch.mockImplementation((url, options) => new Promise((resolve, reject) => {
+      const delay = options.method === 'POST' ? unloadDelay : deleteDelay;
+      setTimeout(() => {
+        if (options.method === 'DELETE') deleted.push(url);
+        resolve(apiResponse(options.method === 'POST' ? 200 : 204, { unloaded: true }));
+      }, delay);
+      setTimeout(() => reject(new Error('request deadline exceeded')), options.timeout);
+    }));
+
+    const cleanup = factory.cleanup();
+    await vi.advanceTimersByTimeAsync(2 * (unloadDelay + deleteDelay));
+    await expect(cleanup).resolves.toBeUndefined();
+    expect(deleted).toEqual([
+      'http://localhost:8000/registry/knowledgebases/second-kb',
+      'http://localhost:8000/registry/knowledgebases/owned-kb',
+    ]);
+  });
+
+  it('fails a blocked unload at its bounded request deadline and never deletes the room', async () => {
+    vi.useFakeTimers();
+    const { factory, request } = await ownedWorkspace();
+    request.fetch.mockImplementation((_url, options) => new Promise((_resolve, reject) => {
+      setTimeout(() => reject(new Error('request deadline exceeded')), options.timeout);
+    }));
+
+    const cleanup = factory.cleanup().catch((error) => error);
+    await vi.advanceTimersByTimeAsync(ROOM_UNLOAD_REQUEST_TIMEOUT_MS);
+    expect((await cleanup).message).toContain('request deadline exceeded');
+    expect(request.fetch).toHaveBeenCalledTimes(1);
+    expect(request.fetch.mock.calls[0][1].method).toBe('POST');
+  });
+
   it.each([500, 503])('waits through an HTTP %s unload refusal before deleting the knowledgebase', async (status) => {
     vi.useFakeTimers();
     const { factory, request } = await ownedWorkspace();

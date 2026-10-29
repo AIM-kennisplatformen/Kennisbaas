@@ -6,6 +6,8 @@ import urllib.request
 
 import pytest
 
+from app.config import Settings
+from app.services import stream_maintenance as maintenance_module
 from app.services.knowledgebase import KnowledgebaseRecord, KnowledgebaseService
 from app.services.stream_maintenance import StreamMaintenanceError, stream_maintenance
 
@@ -70,3 +72,22 @@ def test_lost_acquisition_response_cancels_the_known_owner_without_mutation(monk
             mutated = True
     assert not mutated
     assert owners == set()
+
+
+def test_maintenance_http_deadline_includes_capture_projection_and_queued_eviction(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = Settings(room_eviction_drain_timeout_ms=2_000, room_store_settle_timeout_ms=10_000)
+    monkeypatch.setattr(maintenance_module, "get_settings", lambda: settings)
+    deadlines: list[float] = []
+
+    def control(request: urllib.request.Request, timeout: float) -> ControlResponse:
+        deadlines.append(timeout)
+        return ControlResponse(request.data or b'{}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", control)
+    with stream_maintenance("music", "immutable-kb"):
+        pass
+
+    # Browser 2 + protected 10 + final accept 10 + transport 5,
+    # queued force acceptance 10 + maintenance capture 10 + projection 30.
+    assert settings.hocuspocus_unload_timeout_seconds == 27
+    assert deadlines == [77, 77]

@@ -173,12 +173,14 @@ export const test = base.extend<{
     }
   },
 
-  workspaceFactory: async ({ request }, use) => {
+  workspaceFactory: async ({ request }, use, testInfo) => {
     const factory = new TestWorkspaceFactory(request);
     await use(factory);
     // A failure here fails the test: a knowledgebase left behind keeps its
     // TypeDB databases until the next registry reset.
-    await factory.cleanup({ timeoutMs: 10_000 });
+    const cleanupTimeoutMs = factory.cleanupTimeoutMs();
+    testInfo.setTimeout(testInfo.timeout + cleanupTimeoutMs);
+    await factory.cleanup({ timeoutMs: cleanupTimeoutMs });
   },
 
   userSessions: async ({ workspaceFactory: _workspaceFactory }, use, testInfo) => {

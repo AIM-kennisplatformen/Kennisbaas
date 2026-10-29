@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pydantic import PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +29,20 @@ class Settings(BaseSettings):
     # Shared only by the backend and Hocuspocus for internal graph/schema/wiki
     # persistence calls. Override this value in every deployed environment.
     hocuspocus_service_token: str = "dev-hocuspocus-service-token"
+    # Match HP's room timeout environment keys. A normal unload can spend each
+    # window once: browser drain + protected operations + final acceptance.
+    room_eviction_drain_timeout_ms: PositiveInt = 5_000
+    room_store_settle_timeout_ms: PositiveInt = 30_000
+
+    @property
+    def hocuspocus_unload_timeout_seconds(self) -> float:
+        return (self.room_eviction_drain_timeout_ms + 2 * self.room_store_settle_timeout_ms + 5_000) / 1_000
+
+    @property
+    def hocuspocus_maintenance_timeout_seconds(self) -> float:
+        # Capture + projection can precede a queued forced eviction, which may
+        # itself wait for ordinary drain and then perform final acceptance.
+        return self.hocuspocus_unload_timeout_seconds + 2 * self.room_store_settle_timeout_ms / 1_000 + 30
 
     # First-admin bootstrap (AC-7). When the registry is empty on startup, an
     # admin account is created from these credentials. Document overriding them

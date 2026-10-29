@@ -5,7 +5,7 @@ import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { expect, type JSHandle } from '@playwright/test';
 import type { Doc } from 'yjs';
 
-import { After, Given, Then, When, type UserSession } from '../fixtures/test';
+import { After, Given, Then, When, test, type UserSession } from '../fixtures/test';
 import {
   acceptKnowledgebaseDocument,
   flushKnowledgebaseDocument,
@@ -15,6 +15,7 @@ import {
 import type { AcceptanceReceipt, StructuredGraphPayload } from '../support/api-helpers';
 import { SEED_TOTAL_ENTITY_COUNT } from '../support/seed-data';
 import { waitForYjsConnection } from '../support/yjs-helpers';
+import { ROOM_UNLOAD_REQUEST_TIMEOUT_MS } from '../../../hocuspocus-server/src/room-registry.js';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
@@ -398,17 +399,21 @@ Then('Alice can edit the recovered Music graph', async ({ userSessions }) => {
 });
 
 When('the Music collaboration room is explicitly evicted', async ({ userSessions, scenarioKey }) => {
+  test.setTimeout(test.info().timeout + ROOM_UNLOAD_REQUEST_TIMEOUT_MS);
   const alice = sessionFor(userSessions, 'Alice');
-  const deadline = Date.now() + 5_000;
+  const deadline = Date.now() + ROOM_UNLOAD_REQUEST_TIMEOUT_MS;
   let response;
   do {
     response = await alice.page.request.post(
       `${HOCUSPOCUS_CONTROL_URL}/unload/kb-${encodeURIComponent(alice.kbSlug)}`,
-      { headers: { Authorization: `Bearer ${resolveHocuspocusServiceToken()}` } },
+      {
+        headers: { Authorization: `Bearer ${resolveHocuspocusServiceToken()}` },
+        timeout: Math.max(1, deadline - Date.now()),
+      },
     );
     if (response.status() === 200) break;
     const { promise, resolve } = Promise.withResolvers<void>();
-    setTimeout(resolve, 100);
+    setTimeout(resolve, Math.min(100, Math.max(0, deadline - Date.now())));
     await promise;
   } while (Date.now() < deadline);
   expect(response?.status()).toBe(200);

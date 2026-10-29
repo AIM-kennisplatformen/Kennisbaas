@@ -80,6 +80,8 @@ services:
       # Backend → Hocuspocus HTTP control plane (room eviction on KB delete, #44).
       HOCUSPOCUS_CONTROL_URL: http://hocuspocus:1235
       HOCUSPOCUS_SERVICE_TOKEN: ${HOCUSPOCUS_SERVICE_TOKEN:-dev-hocuspocus-service-token}
+      ROOM_EVICTION_DRAIN_TIMEOUT_MS: ${ROOM_EVICTION_DRAIN_TIMEOUT_MS:-5000}
+      ROOM_STORE_SETTLE_TIMEOUT_MS: ${ROOM_STORE_SETTLE_TIMEOUT_MS:-30000}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@example.com}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-change-me-admin}
       BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Bootstrap Admin}
@@ -139,6 +141,8 @@ services:
       # Required in deployment after measuring Hocuspocus heap use against the
       # actual container memory limit. No production default is safe here.
       ROOM_IDLE_MAX_WARM_DOCUMENTS: ${ROOM_IDLE_MAX_WARM_DOCUMENTS:-}
+      ROOM_EVICTION_DRAIN_TIMEOUT_MS: ${ROOM_EVICTION_DRAIN_TIMEOUT_MS:-5000}
+      ROOM_STORE_SETTLE_TIMEOUT_MS: ${ROOM_STORE_SETTLE_TIMEOUT_MS:-30000}
       BACKEND_URL: http://backend:8000
       HOCUSPOCUS_SERVICE_TOKEN: ${HOCUSPOCUS_SERVICE_TOKEN:-dev-hocuspocus-service-token}
       JOURNAL_PATH: /app/data/journal.sqlite

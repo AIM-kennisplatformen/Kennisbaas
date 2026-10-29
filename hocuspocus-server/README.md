@@ -86,6 +86,8 @@ Complete features and suites are user-owned runs. The focused scenario stops Typ
 | `MEMORY_LOG_DETAIL` | `false` | Log every graph store phase; default logging keeps periodic, lifecycle, hydration, queue-pressure, and wiki-serialization snapshots |
 | `ROOM_IDLE_TTL_MS` | `600000` | Warm-room retention after the final browser disconnect |
 | `ROOM_IDLE_MAX_WARM_DOCUMENTS` | required | Positive warm-room LRU capacity; production must set this after measuring heap use against the deployment memory limit |
+| `ROOM_EVICTION_DRAIN_TIMEOUT_MS` | `5000` | Browser/pending-auth drain window; use the same value in HP, backend and E2E workers |
+| `ROOM_STORE_SETTLE_TIMEOUT_MS` | `30000` | Each protected-operation/final-acceptance window; use the same value in HP, backend and E2E workers |
 | `BACKEND_URL` | local backend in standalone configuration | Backend graph/schema and delta endpoint origin |
 | `HOCUSPOCUS_SERVICE_TOKEN` | required | Service-to-service credential; never stored in journal batches |
 | `JOURNAL_PATH` | `./data/journal.sqlite` | SQLite file on a persistent local filesystem; Compose uses `/app/data/journal.sqlite` |
@@ -99,12 +101,52 @@ maintenance require this shared service credential, not an account token.
 
 ### Control route for eviction
 
-`POST /unload/kb-<slug>` is one draining eviction. It waits up to 5 s for tabs
-that are closing to disconnect, then for in-flight stateless acceptance or
-projection-status requests to finish, accepts the room's last changes and
-unloads it. It answers `200` when unloaded (`unloaded: false` when the room was
-not loaded) and `503 {"errorCode":"ROOM_ACTIVE_OR_UNCONFIRMED"}` when a client
-stays connected or the last changes could not be accepted.
+`POST /unload/kb-<slug>` is one draining eviction. It waits for closing tabs
+and pending authentications, then for in-flight stateless acceptance or
+projection-status requests, accepts the room's last changes and unloads it.
+It answers `200` when unloaded (`unloaded: false` when already absent) and
+`503 {"errorCode":"ROOM_ACTIVE_OR_UNCONFIRMED"}` when a client stays connected,
+protected work does not settle, or final acceptance fails. Refusal retains the
+room and direct lease; callers may retry that refusal, but must not delete an
+unconfirmed room or treat an HTTP timeout as successful unload.
+
+Let `D = ROOM_EVICTION_DRAIN_TIMEOUT_MS`, `S = ROOM_STORE_SETTLE_TIMEOUT_MS`,
+`P = 30000` (the journal coordinator's existing projection-drain window), and
+`M = 5000` for response/transport margin. The lifecycle budgets are:
+
+- Ordinary unload: `U = D + S + S = 65000 ms` maximum bounded waiting.
+- Forced eviction overlapping an ordinary request: `F = U + S = 95000 ms`.
+  Each forced caller retains its own absolute deadline and persistence policy,
+  waits for the current attempt and, if needed, retries only its captured room
+  record. Maintenance's skip-persistence intent cannot suppress shutdown's final
+  acceptance, and an old request never evicts a replacement generation.
+- Unload HTTP deadline: `H = U + M = 70000 ms`.
+- Maintenance acquire/release HTTP deadline: `A = S + P + F + M = 160000 ms`.
+  This allows capture, projection drain and an overlapping forced attempt;
+  release may need to wait for an interrupted acquisition before cancellation.
+- E2E cleanup: `Nkb * (H + 2*A + 8000) + (Nteam + Naccount) * 8000 ms`.
+  Each KB reserves both its unload and maintenance-backed DELETE; the latter
+  includes acquire/release plus the existing 8 s deletion allowance. With the
+  defaults that is `398000 ms` per KB plus 8 s per team/account. These are worst
+  case ceilings, not sleeps; normal cleanup remains immediate. Explicit cleanup
+  deadlines still fail closed when exhausted. Fixture teardown adds this computed
+  resource budget rather than cutting it off at the scenario's 60 s timeout.
+
+The JS policy lives in `src/room-registry.js`; backend `Settings` mirrors the
+same environment keys. Consumers are the runtime's maintenance acquisition and
+shutdown, ordinary `/unload` and sequential `/test-unload-all`, backend
+`stream_maintenance` and team-room unloads, `TestWorkspaceFactory.cleanup`, and
+the explicit-unload/fresh-context E2E steps. `/test-unload-all` has no in-repo
+HTTP caller and runs forced evictions sequentially, so external callers must
+budget `F` per loaded room. Unauthorized-unload probes need no drain allowance.
+
+Shutdown accepts once within its remaining bound and releases every direct
+lease, even if acceptance times out. It does not call `DirectConnection.disconnect`
+after final acceptance: that API starts another unbounded store. A shutdown that
+cannot unload a room rejects instead of silently completing. Already-started
+room loads are included in shutdown. These bounds cover lifecycle waits, not
+arbitrary event-loop stalls, graph-loading I/O or worker failure; maintenance
+remains fenced and reports uncertain ownership when its HTTP deadline expires.
 
 ## Persistence ownership
 

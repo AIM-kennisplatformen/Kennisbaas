@@ -1,5 +1,6 @@
 import { getKnowledgebaseSlug } from './extensions/typedb-sync.js';
 import { createAcceptanceOperation, acceptanceError } from './acceptance-operation.js';
+import { ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
 
 const CONTROL_HEADERS = {
   'access-control-allow-origin': '*',
@@ -61,7 +62,7 @@ function operationFailure(response, error) {
 export function createControlRequestHandler({
   documents, isReady, serviceToken, backendClient, verifyToken,
   acceptDocumentChanges, journalCoordinator,
-  flushDeadlineMs = 30_000, openRoom = null, evictRoom = null, roomRecords = null,
+  flushDeadlineMs = ROOM_STORE_SETTLE_TIMEOUT_MS, openRoom = null, evictRoom = null, roomRecords = null,
   acquireMaintenance, releaseMaintenance, maintenanceOwnership,
 }) {
   if (!documents || typeof documents.get !== 'function') throw new Error('documents map is required');

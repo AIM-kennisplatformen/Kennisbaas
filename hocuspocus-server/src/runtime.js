@@ -9,7 +9,7 @@ import {
   getKnowledgebaseSlug,
   populateYDocFromGraph,
 } from './extensions/typedb-sync.js';
-import { createRoomRegistry } from './room-registry.js';
+import { createRoomRegistry, ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
 import { createAcceptanceOperation, acceptanceError } from './acceptance-operation.js';
 import { createJournalCoordinator } from './journal-coordinator.js';
 import { createGraphCapacityGuard } from './graph-capacity.js';
@@ -66,7 +66,8 @@ export function createRuntime({
   roomIdleTtlMs = process.env.ROOM_IDLE_TTL_MS || 600_000,
   roomIdleMaxWarmDocuments = process.env.ROOM_IDLE_MAX_WARM_DOCUMENTS,
   pendingAuthenticationTtlMs,
-  storeSettleTimeoutMs,
+  storeSettleTimeoutMs = ROOM_STORE_SETTLE_TIMEOUT_MS,
+  evictionDrainTimeoutMs,
 } = {}) {
   if (!backendClient) {
     throw new Error('backendClient is required');
@@ -159,7 +160,7 @@ export function createRuntime({
   });
   const acceptRevision = createAcceptanceOperation({
     acceptDocumentChanges: syncExtension.acceptDocumentChanges,
-    deadlineMs: storeSettleTimeoutMs ?? 30_000,
+    deadlineMs: storeSettleTimeoutMs,
   });
   const graphCapacity = createGraphCapacityGuard();
   const server = serverFactory({
@@ -416,6 +417,7 @@ export function createRuntime({
     maxWarmDocuments: roomIdleMaxWarmDocuments,
     pendingAuthenticationTtlMs,
     storeSettleTimeoutMs,
+    evictionDrainTimeoutMs,
   });
   const fetchTemplates = (kbSlug) => fetchKnowledgebaseConceptTemplates(backendClient, kbSlug);
   const controlHandler = createControlRequestHandler({
@@ -428,6 +430,7 @@ export function createRuntime({
     acquireMaintenance,
     releaseMaintenance,
     maintenanceOwnership,
+    flushDeadlineMs: storeSettleTimeoutMs,
     verifyToken,
     openRoom: async (documentName, auth) => {
       assertWritable(documentName);

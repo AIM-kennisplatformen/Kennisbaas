@@ -7,14 +7,15 @@ relation plus each constrained player and returns just the relations.
 
 Typed queries run only on a ``Database`` or a read transaction; TypeBridge
 rejects them inside a write transaction, and for relations that own no key
-(``knowledgebase_subset_value``). In those cases the relations are read
-through the manager (which hydrates role players) and matched on player iids.
+(``knowledgebase_subset_value``). Those lookups match player iids in raw TypeQL
+before hydrating only the matching relation iids in the same transaction.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from type_bridge.query import QueryBuilder
 from type_bridge.session import TransactionContext
 from typedb.driver import TransactionType
 
@@ -43,21 +44,17 @@ def relations_with_players(
     for role, player in players.items():
         if player.iid is None:
             raise ValueError(f"{role} player must be a stored model with an iid")
-    if _scan_only(conn, relation_cls):
-        return [
-            relation
-            for relation in relation_cls.manager(conn).all()
-            if all(
-                getattr(relation, role) is not None and getattr(relation, role).iid == player.iid
-                for role, player in players.items()
-            )
-        ]
+    keyed = bool(relation_cls.__projection__["reference_read"]["key_fields"])
+    in_write_transaction = (
+        isinstance(conn, TransactionContext) and conn.tx_type != TransactionType.READ
+    )
+    lookup = _all_pages if keyed and not in_write_transaction else _by_player_iids
     if isinstance(conn, TransactionContext):
-        return _all_pages(conn, relation_cls, players)
+        return lookup(conn, relation_cls, players)
     # One read transaction gives every page the same snapshot, so concurrent
     # writes cannot shift rows between pages.
     with conn.transaction("read") as tx:
-        return _all_pages(tx, relation_cls, players)
+        return lookup(tx, relation_cls, players)
 
 
 def _all_pages(conn: Any, relation_cls: type[Any], players: dict[str, Any]) -> list[Any]:
@@ -84,12 +81,23 @@ def _all_pages(conn: Any, relation_cls: type[Any], players: dict[str, Any]) -> l
             return results
 
 
-def _scan_only(conn: Any, relation_cls: type[Any]) -> bool:
-    in_write_transaction = (
-        isinstance(conn, TransactionContext) and conn.tx_type != TransactionType.READ
-    )
-    keyless = not relation_cls.__projection__["reference_read"]["key_fields"]
-    return in_write_transaction or keyless
+def _by_player_iids(conn: Any, relation_cls: type[Any], players: dict[str, Any]) -> list[Any]:
+    variables = {role: f"$player_{index}" for index, role in enumerate(players)}
+    query = QueryBuilder.match_relation(relation_cls, "$r", role_players=variables)
+    for role, player in players.items():
+        query.match(f"{variables[role]} iid {player.iid}")
+    rows = conn.execute(f'{query.build()}\nfetch {{"iid": iid($r)}};')
+    # Match all identities without hydrating unrelated tenants. Deduplication
+    # also covers relations with several players in a constrained role.
+    iids = sorted({row["iid"] for row in rows})
+    manager = relation_cls.manager(conn)
+    results = []
+    for iid in iids:
+        relation = manager.get_by_iid(iid)
+        if relation is None:
+            raise RuntimeError(f"Registry relation {iid} could not be hydrated in its lookup transaction")
+        results.append(relation)
+    return results
 
 
 def first_relation_with_players(conn: Any, relation_cls: type[Any], **players: Any) -> Any | None:

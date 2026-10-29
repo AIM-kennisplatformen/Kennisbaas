@@ -124,6 +124,11 @@ def _run_apply(workspace: str, db_name: str) -> None:
             timeout=_APPLY_TIMEOUT_SECONDS,
             check=False,
         )
+    except subprocess.TimeoutExpired as exc:
+        raise SchemaProvisioningError(
+            f"type-bridge migration apply ({workspace} -> {db_name}) "
+            f"timed out after {_APPLY_TIMEOUT_SECONDS} seconds"
+        ) from exc
     finally:
         manifest.unlink(missing_ok=True)
 
