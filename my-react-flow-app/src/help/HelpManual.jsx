@@ -34,13 +34,18 @@ function Markup({ text }) {
   });
 }
 
-// Overpass sets its middle dot tight against the next word, so headings space
-// it explicitly; screen readers hear a comma instead.
+// Overpass draws its middle dot off-centre, so a typed "·" hugs the next word
+// whatever its margins. The dot is drawn instead, with equal space either side;
+// screen readers hear a comma.
 function Sep() {
   return (
     <>
       <span className="sr-only">, </span>
-      <span aria-hidden="true" className="mx-1.5 text-stone-400">·</span>
+      <span
+        aria-hidden="true"
+        data-help-sep=""
+        className="mx-2 inline-block size-[3px] shrink-0 rounded-full bg-stone-400 align-middle"
+      />
     </>
   );
 }

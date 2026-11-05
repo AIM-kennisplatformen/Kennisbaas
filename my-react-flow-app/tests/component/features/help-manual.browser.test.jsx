@@ -219,7 +219,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       const results = screen.getByTestId('help-search-results');
       await expect.element(results.getByText('Direction', { exact: true })).toBeVisible();
       const crumb = results.getByTestId('help-result-crumb').first().element();
-      expect(crumb.textContent.replace(/[,\s]+/g, ' ')).toMatch(/^Basics ?· ?Relations$/);
+      expect(crumb.textContent).toBe('Basics, Relations');
     });
     And('no tab looks selected while the results show', () => {
       for (const tab of manual().getByRole('tab').elements()) {
@@ -430,6 +430,33 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       for (const tab of manual().getByRole('tab').elements()) {
         const controls = tab.getAttribute('aria-controls');
         if (controls) expect(document.getElementById(controls), controls).not.toBeNull();
+      }
+    });
+  });
+
+  // Overpass draws its middle dot off-centre in its advance box, so a typed "·"
+  // hugs the next word whatever margins it gets. A drawn dot is its own ink box.
+  Scenario('Separators in headings are drawn dots with even space on both sides', ({ Given, And, Then }) => {
+    const separators = () => [
+      ...screen.getByTestId(`help-release-${RELEASES[0].version}`).element().querySelectorAll('[data-help-sep]'),
+    ];
+    Given('the editor\'s floating buttons are on screen', () => renderChrome());
+    And('I opened the manual on the Releases tab', openOnReleases);
+    Then('every separator in the release headings is a drawn dot, not a font glyph', () => {
+      const seps = separators();
+      expect(seps).toHaveLength(2);
+      for (const sep of seps) {
+        expect(sep.textContent).toBe('');
+        const box = sep.getBoundingClientRect();
+        expect(box.width).toBeGreaterThan(0);
+        expect(box.width).toBe(box.height);
+      }
+    });
+    And('each separator has the same space on its left and its right', () => {
+      for (const sep of separators()) {
+        const style = getComputedStyle(sep);
+        expect(parseFloat(style.marginLeft)).toBeGreaterThan(0);
+        expect(style.marginLeft).toBe(style.marginRight);
       }
     });
   });
