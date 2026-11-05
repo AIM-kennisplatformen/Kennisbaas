@@ -342,3 +342,12 @@ Changes from the sections above, from implementation and the Phase 1 review:
 - **Keyboard**: `keyTargetKind` lives in `src/utils/keyTargetKind.js` and returns `'dialog'` inside `[role="dialog"]`/`[role="alertdialog"]`, so Delete, Escape and the clipboard shortcuts ignore keys pressed in dialogs. The focused-concept Delete key became `useFocusedConceptDeleteKey`, so component tests run the production listener.
 - **Sink focus**: the keydown handler moves focus to the `position: fixed` sink but never restores it. The clipboard event handler restores it, and a `setTimeout(0)` acts as fallback. The sink has no `aria-hidden`: Chromium warns about focus on hidden elements, and focus leaves it within the same task.
 - **Component tests**: vitest-cucumber runs each step as its own test, so the feature renders with `vitest-browser-react/pure` and cleans up per scenario. The test workspace's opt-in `clipboard` mode mirrors only the entity, id and edge collections, never wiki edits (mirroring every transaction looped with the wiki plugins).
+- **Second review round**:
+  - Restores rewrite links in live wikis to a concept whose title took a suffix.
+  - A pending cut, or a copy whose system clipboard write failed, survives foreign copies and pastes; only its restore, a new graph copy or cut, or logout drop it.
+  - Cuts that could not paste back are refused, and a single long wiki text is bounded by the wiki cap.
+  - Entries from other tabs must validate.
+  - Restoring focus after a shortcut no longer auto-pans React Flow.
+  - Shortcuts fall back to `event.code` on non-Latin layouts, and held-down paste, cut and duplicate are ignored.
+  - Delete works next to Backspace.
+  - The wiring around `useGraphClipboard` lives in `useCanvasClipboard`, which App and the component-test workspace both mount. The pending paste selection settles within 2 s.
