@@ -9,6 +9,7 @@ import { EDITOR_NODES } from '../../src/lexical/editorNodes';
 import { $createWikiLinkNode } from '../../src/nodes/WikiLinkNode';
 import {
   assertWikiSnapshotImportable,
+  normalizeWikiSnapshot,
   readWikiSnapshot,
   writeWikiSnapshot,
 } from '../../src/clipboard/wikiSnapshot';
@@ -200,5 +201,27 @@ describe('assertWikiSnapshotImportable', () => {
     expect(() => assertWikiSnapshotImportable({
       root: { type: 'root', children: [{ type: 'evil-node', version: 1, children: [] }] },
     })).toThrow();
+  });
+});
+
+describe('normalizeWikiSnapshot', () => {
+  it('returns the editor\u2019s own export of the imported wiki', () => {
+    const text = { type: 'text', version: 1, text: 'Plain', format: 0, style: '', mode: 'normal', detail: 0 };
+    const normalized = normalizeWikiSnapshot({
+      root: {
+        type: 'root', version: 1, direction: null, format: '', indent: 0,
+        children: [{
+          type: 'paragraph', version: 1, direction: null, format: '', indent: 0,
+          children: [{ ...text, notALexicalField: 'dropped' }],
+        }],
+      },
+    });
+    expect(normalized.root.children[0].children[0]).toEqual({
+      type: 'text', version: 1, text: 'Plain', format: 0, style: '', mode: 'normal', detail: 0,
+    });
+  });
+
+  it('throws for content the editor cannot hold, such as text directly under the root', () => {
+    expect(() => normalizeWikiSnapshot({ root: { type: 'root', children: [{ type: 'text', text: 'loose' }] } })).toThrow();
   });
 });

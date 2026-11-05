@@ -77,19 +77,27 @@ export function readWikiSnapshot(ydoc, conceptId) {
 }
 
 /**
- * Throw if Lexical cannot import `state`. Runs in a detached editor so it can
- * be called before a transaction: a failure must never happen half-way
- * through one, because Yjs keeps the writes made before a throw.
+ * Import `state` into a detached editor and return the editor's own export of
+ * it, which is what gets written. Throws when Lexical cannot hold the
+ * content. Runs outside any document, so call it before a transaction: a
+ * failure must never happen half-way through one, because Yjs keeps the
+ * writes made before a throw.
  */
-export function assertWikiSnapshotImportable(state) {
+export function normalizeWikiSnapshot(state) {
   const editor = createHeadlessEditor();
   editor.update(() => $appendSerializedChildren(state), { discrete: true });
+  return editor.getEditorState().toJSON();
+}
+
+/** Throw if Lexical cannot import `state` (see {@link normalizeWikiSnapshot}). */
+export function assertWikiSnapshotImportable(state) {
+  normalizeWikiSnapshot(state);
 }
 
 /**
  * Replace the concept's wiki root with `state`. Call inside `ydoc.transact`
  * (with no `typedb:hydrate` origin, or the server will not persist it), and
- * only with a state that passed {@link assertWikiSnapshotImportable}.
+ * only with a state returned by {@link normalizeWikiSnapshot}.
  */
 export function writeWikiSnapshot(ydoc, conceptId, state) {
   const rootName = wikiRootName(conceptId);

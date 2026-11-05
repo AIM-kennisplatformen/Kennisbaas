@@ -15,7 +15,7 @@ import {
   toPayloadRelation,
 } from './graphClipboardFormat';
 import { decidePasteMode, planGraphPaste } from './graphPastePlan';
-import { assertWikiSnapshotImportable, readWikiSnapshot } from './wikiSnapshot';
+import { normalizeWikiSnapshot, readWikiSnapshot } from './wikiSnapshot';
 
 const DEFAULT_NODE_SIZE = { width: 160, height: 80 };
 
@@ -49,7 +49,9 @@ function orderedEntities(ydoc) {
  * @param {object} input.schema source knowledgebase schema
  * @param {string} input.kbSlug
  * @param {() => string} [input.createId]
- * @returns {null | {payload: object, html: string, text: string, boundaryRelations: object[], origin: {x:number,y:number}}}
+ * @returns {null | {payload: object, html: string, text: string, boundaryRelations: object[],
+ *   createdAt: {concepts: object, relations: object}, origin: {x:number,y:number}}}
+ *   `boundaryRelations` and `createdAt` are for a cut's restore and stay in memory.
  */
 export function buildCopyFragment({ ydoc, nodes, targetIds, schema, kbSlug, createId = () => crypto.randomUUID() }) {
   const wanted = new Set(targetIds.map(String));
@@ -87,11 +89,20 @@ export function buildCopyFragment({ ydoc, nodes, targetIds, schema, kbSlug, crea
   const boundaryRelations = edges
     .filter((edge) => conceptIds.has(String(edge.source_concept_uuid)) !== conceptIds.has(String(edge.target_concept_uuid)))
     .map((edge) => toPayloadRelation(edge, schema));
+  const createdAt = { concepts: {}, relations: {} };
+  for (const { record } of concepts) {
+    if (typeof record.created_at === 'string') createdAt.concepts[String(record.concept_uuid)] = record.created_at;
+  }
+  for (const edge of edges) {
+    const touches = conceptIds.has(String(edge.source_concept_uuid)) || conceptIds.has(String(edge.target_concept_uuid));
+    if (touches && typeof edge.created_at === 'string') createdAt.relations[String(edge.arrow_uuid)] = edge.created_at;
+  }
   const bounds = computeFragmentBounds(concepts);
   return {
     payload,
     ...serializeClipboardPayload(payload),
     boundaryRelations,
+    createdAt,
     origin: { x: bounds.x, y: bounds.y },
   };
 }
@@ -130,14 +141,17 @@ export function preparePaste({ ydoc, payload, cutRecord, kbSlug, schema, graphSu
     topLeft,
     ...(createId ? { createId } : {}),
     boundaryRelations: mode === 'restore' ? cutRecord?.boundaryRelations ?? [] : [],
+    createdAt: mode === 'restore' ? cutRecord?.createdAt ?? null : null,
   });
-  for (const { state } of plan.wikis) {
+  // Dry-run the remapped wikis and keep the editor's own export of each.
+  const wikis = [];
+  for (const wiki of plan.wikis) {
     try {
-      assertWikiSnapshotImportable(state);
+      wikis.push({ ...wiki, state: normalizeWikiSnapshot(wiki.state) });
     } catch {
       return { ok: false, reason: 'invalid-wiki' };
     }
   }
-  return { ok: true, plan };
+  return { ok: true, plan: { ...plan, wikis } };
 }
 

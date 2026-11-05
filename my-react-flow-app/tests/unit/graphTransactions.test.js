@@ -167,6 +167,24 @@ describe('insertGraphFragmentTransaction', () => {
     ydoc.destroy();
   });
 
+  it('writes nothing at all when a wiki cannot be imported, not even the concepts before it', () => {
+    const ydoc = new Y.Doc();
+    const updates = [];
+    ydoc.on('update', (update) => updates.push(update));
+
+    const result = insertGraphFragmentTransaction(ydoc, fragment({
+      wikis: [
+        { conceptId: 'copy-a', keepExistingRoot: false, state: paragraphState('Fine') },
+        { conceptId: 'copy-b', keepExistingRoot: false, state: { root: { type: 'root', children: [{ type: 'text', text: 'loose' }] } } },
+      ],
+    }));
+
+    expect(result).toBe(false);
+    expect(updates).toHaveLength(0);
+    expect(ydoc.getMap('entities').size).toBe(0);
+    ydoc.destroy();
+  });
+
   it('does not list an id twice in entityIds', () => {
     const ydoc = new Y.Doc();
     ydoc.getArray('entityIds').push(['copy-a']);

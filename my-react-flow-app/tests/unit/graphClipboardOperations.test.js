@@ -153,7 +153,11 @@ describe('preparePaste', () => {
       ydoc, nodes: flowNodes(ydoc), targetIds: ['miles', 'jazz'], schema: SCHEMA, kbSlug: 'music', createId: () => 'payload-1',
     });
     removeConcepts(ydoc, ['miles', 'jazz']);
-    const cutRecord = { payloadId: 'payload-1', kbSlug: 'music', boundaryRelations: fragment.boundaryRelations, consumed: false };
+    expect(fragment.createdAt.concepts).toEqual({ miles: '2020-01-01T00:00:00Z' });
+    const cutRecord = {
+      payloadId: 'payload-1', kbSlug: 'music', boundaryRelations: fragment.boundaryRelations,
+      createdAt: fragment.createdAt, consumed: false,
+    };
 
     const restore = preparePaste({
       ydoc, payload: fragment.payload, cutRecord, kbSlug: 'music', schema: SCHEMA, graphSubset: NO_SUBSET,
@@ -161,7 +165,9 @@ describe('preparePaste', () => {
     });
     expect(restore.plan.mode).toBe('restore');
     insertGraphFragmentTransaction(ydoc, restore.plan);
-    expect(ydoc.getMap('entities').get('miles').label).toBe('Miles Davis');
+    expect(ydoc.getMap('entities').get('miles')).toEqual(expect.objectContaining({
+      label: 'Miles Davis', created_at: '2020-01-01T00:00:00Z',
+    }));
     expect(ydoc.getMap('edges').get('rock-jazz')).toEqual(expect.objectContaining({ source_concept_uuid: 'rock', target_concept_uuid: 'jazz' }));
     // The live root survived the cut (same room), so it is kept as it was.
     expect(readWikiSnapshot(ydoc, 'miles')).toEqual(wikiBeforeCut);
@@ -192,6 +198,22 @@ describe('preparePaste', () => {
     expect(result.plan.entities[0]).not.toHaveProperty('instrument');
     expect(result.plan.notices.missingConceptTypes).toEqual([{ typeName: 'musician', count: 1 }]);
     expect(linkOf(result.plan.wikis[0].state).targetId).toBeNull();
+  });
+
+  it('plans the wiki exactly as the editor exports it after remapping', () => {
+    const ydoc = createGraph();
+    const { payload } = buildCopyFragment({
+      ydoc, nodes: flowNodes(ydoc), targetIds: ['miles', 'jazz'], schema: SCHEMA, kbSlug: 'music', createId: () => 'payload-1',
+    });
+    linkOf(payload.concepts[0].wiki).notALexicalField = 'dropped';
+
+    const { plan } = preparePaste({
+      ydoc, payload, cutRecord: null, kbSlug: 'music', schema: SCHEMA, graphSubset: NO_SUBSET,
+      topLeft: { x: 0, y: 0 }, createId: sequentialIds('new'),
+    });
+
+    expect(linkOf(plan.wikis[0].state)).not.toHaveProperty('notALexicalField');
+    expect(linkOf(plan.wikis[0].state)).toEqual(expect.objectContaining({ targetId: 'new-2', target: 'Jazz (copy)' }));
   });
 
   it('refuses a payload whose wiki Lexical cannot import, before anything is written', () => {
