@@ -367,11 +367,20 @@ export function planGraphPaste({
     }
   }
 
+  // Restored concepts whose title took a suffix: links to them in wikis that
+  // were kept as they are must follow, or a reload resolves them by the old title.
+  const retitled = restore
+    ? payload.concepts
+      .map((concept, index) => ({ id: concept.id, from: labels[index], to: titles[index] }))
+      .filter(({ from, to }) => from !== to)
+    : [];
+
   return {
     mode,
     entities,
     edges,
     wikis,
+    retitled,
     idMap,
     conceptIds: entities.map(({ concept_uuid: id }) => id),
     edgeIds: edges.map(({ arrow_uuid: id }) => id),

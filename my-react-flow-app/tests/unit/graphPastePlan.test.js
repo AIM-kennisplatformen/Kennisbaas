@@ -345,6 +345,7 @@ describe('restore details', () => {
     const result = plan({ mode: 'restore', existingEntities: [{ concept_uuid: 'new-jazz', label: 'Jazz' }] });
     expect(result.conceptIds).toEqual(['miles', 'jazz']);
     expect(result.entities.map(({ label }) => label)).toEqual(['Miles Davis', 'Jazz (copy)']);
+    expect(result.retitled).toEqual([{ id: 'jazz', from: 'Jazz', to: 'Jazz (copy)' }]);
     expect(wikiLinks(result.wikis[0].state)[0]).toEqual(expect.objectContaining({ targetId: 'jazz', target: 'Jazz (copy)' }));
   });
 

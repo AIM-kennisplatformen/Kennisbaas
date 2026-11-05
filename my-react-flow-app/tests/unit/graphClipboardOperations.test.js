@@ -202,6 +202,56 @@ describe('preparePaste', () => {
     expect(again.plan.entities.map(({ label }) => label)).toEqual(['Miles Davis (copy)', 'Jazz (copy)']);
   });
 
+  it('retitles links in kept live wikis when a restored concept had to take a suffix', () => {
+    const ydoc = createGraph();
+    const link = (target, targetId, displayText = null) => ({
+      type: 'wiki-link', version: 1, target, targetId, displayText, entityType: null, direction: null, format: '', indent: 0,
+      children: [{ type: 'text', version: 1, text: displayText ?? target, format: 2, style: '', mode: 'normal', detail: 0 }],
+    });
+    const paragraphOf = (...children) => ({
+      root: {
+        type: 'root', version: 1, direction: null, format: '', indent: 0,
+        children: [{ type: 'paragraph', version: 1, direction: null, format: '', indent: 0, children }],
+      },
+    });
+    ydoc.transact(() => {
+      // Miles (cut) links to Jazz (cut) by UUID, by title only, and with custom text.
+      writeWikiSnapshot(ydoc, 'miles', paragraphOf(link('Jazz', 'jazz'), link('Jazz', null), link('Jazz', 'jazz', 'the genre')));
+      // Rock (not cut) links to Jazz by UUID and by title only.
+      writeWikiSnapshot(ydoc, 'rock', paragraphOf(link('Jazz', 'jazz'), link('Jazz', null)));
+      ydoc.getMap('wikis').set('rock', 'registered');
+    });
+    const fragment = buildCopyFragment({
+      ydoc, nodes: flowNodes(ydoc), targetIds: ['miles', 'jazz'], schema: SCHEMA, kbSlug: 'music', createId: () => 'payload-1',
+    });
+    removeConcepts(ydoc, ['miles', 'jazz']);
+    // Meanwhile someone creates an unrelated "Jazz".
+    ydoc.transact(() => {
+      ydoc.getMap('entities').set('new-jazz', { concept_uuid: 'new-jazz', type_name: 'genre', label: 'Jazz', position_x: 0, position_y: 0 });
+      ydoc.getArray('entityIds').push(['new-jazz']);
+    });
+
+    const { plan } = preparePaste({
+      ydoc, payload: fragment.payload, kbSlug: 'music', schema: SCHEMA, graphSubset: NO_SUBSET, topLeft: { x: 0, y: 0 },
+      cutRecord: { payloadId: 'payload-1', kbSlug: 'music', boundaryRelations: fragment.boundaryRelations, consumed: false },
+    });
+    expect(plan.mode).toBe('restore');
+    expect(insertGraphFragmentTransaction(ydoc, plan)).toBe(true);
+
+    expect(ydoc.getMap('entities').get('jazz').label).toBe('Jazz (copy)');
+    const linksIn = (id) => readWikiSnapshot(ydoc, id).root.children[0].children
+      .map(({ target, targetId, displayText, children }) => ({ target, targetId, displayText, text: children[0].text, format: children[0].format }));
+    expect(linksIn('miles')).toEqual([
+      { target: 'Jazz (copy)', targetId: 'jazz', displayText: null, text: 'Jazz (copy)', format: 2 },
+      { target: 'Jazz (copy)', targetId: 'jazz', displayText: null, text: 'Jazz (copy)', format: 2 },
+      { target: 'Jazz (copy)', targetId: 'jazz', displayText: 'the genre', text: 'the genre', format: 2 },
+    ]);
+    expect(linksIn('rock')).toEqual([
+      { target: 'Jazz (copy)', targetId: 'jazz', displayText: null, text: 'Jazz (copy)', format: 2 },
+      { target: 'Jazz', targetId: null, displayText: null, text: 'Jazz', format: 2 },
+    ]);
+  });
+
   it('projects a paste into a knowledgebase with another schema and reports what was left out', () => {
     const source = createGraph();
     const { payload } = buildCopyFragment({

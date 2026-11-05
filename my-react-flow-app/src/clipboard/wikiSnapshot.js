@@ -122,3 +122,60 @@ export function writeWikiSnapshot(ydoc, conceptId, state) {
     stop();
   }
 }
+
+const WIKI_ROOT_PREFIX = 'wiki-root-';
+
+function* wikiLinkElements(element) {
+  for (const child of element.toArray()) {
+    if (!(child instanceof Y.XmlElement)) continue;
+    if (child.nodeName === 'wiki-link') yield child;
+    yield* wikiLinkElements(child);
+  }
+}
+
+/** Point one wiki-link element at a new title, keeping its text formatting. */
+function retitleLinkElement(link, { id, to }) {
+  const oldTarget = link.getAttribute('__target');
+  if (link.getAttribute('__targetId') !== id) link.setAttribute('__targetId', id);
+  if (oldTarget !== to) link.setAttribute('__target', to);
+  const displayText = link.getAttribute('__displayText');
+  if (displayText != null && displayText !== oldTarget) return; // custom text stays
+  if (displayText != null) link.removeAttribute('__displayText');
+  const children = link.toArray();
+  if (children.length !== 1 || !(children[0] instanceof Y.XmlText)) return;
+  const text = children[0];
+  if (text.toString() === to) return;
+  const attributes = text.toDelta()[0]?.attributes ?? {};
+  text.delete(0, text.length);
+  text.insert(0, to, attributes);
+}
+
+/**
+ * After a restore gave concepts new titles, rewrite the wiki links that point
+ * at them in every live wiki root: by UUID everywhere, and by their old title
+ * inside the restored concepts' own wikis (where that title meant them). Only
+ * the matching links change, so collaborators' other edits are untouched.
+ * Plain Y.js operations on the Collab V2 layout: safe inside a transaction.
+ *
+ * @param {Y.Doc} ydoc
+ * @param {Array<{id: string, from: string, to: string}>} renames
+ * @param {{titleOnlyRootIds?: string[]}} [options]
+ */
+export function retitleWikiLinks(ydoc, renames, { titleOnlyRootIds = [] } = {}) {
+  if (renames.length === 0) return;
+  const byId = new Map(renames.map((rename) => [rename.id, rename]));
+  const byOldTitle = new Map(renames.map((rename) => [rename.from.toLowerCase(), rename]));
+  const titleOnlyRoots = new Set(titleOnlyRootIds.map(String));
+  for (const name of [...ydoc.share.keys()]) {
+    if (!name.startsWith(WIKI_ROOT_PREFIX)) continue;
+    const rootId = name.slice(WIKI_ROOT_PREFIX.length);
+    const root = ydoc.get(name, Y.XmlElement);
+    for (const link of wikiLinkElements(root)) {
+      const targetId = link.getAttribute('__targetId');
+      const rename = targetId
+        ? byId.get(String(targetId))
+        : titleOnlyRoots.has(rootId) && byOldTitle.get(String(link.getAttribute('__target') ?? '').toLowerCase());
+      if (rename) retitleLinkElement(link, rename);
+    }
+  }
+}

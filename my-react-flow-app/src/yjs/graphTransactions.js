@@ -1,7 +1,7 @@
 import * as Y from 'yjs';
 
 import { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
-import { normalizeWikiSnapshot, writeWikiSnapshot } from '../clipboard/wikiSnapshot';
+import { normalizeWikiSnapshot, retitleWikiLinks, writeWikiSnapshot } from '../clipboard/wikiSnapshot';
 import { canAddGraphRecords } from './graphCapacity';
 
 /**
@@ -51,7 +51,7 @@ export function createEntityAndEdgeTransaction(
  * @returns {boolean} false when the fragment would exceed the graph capacity
  *   or a wiki cannot be imported; nothing is written then
  */
-export function insertGraphFragmentTransaction(ydoc, { entities, edges, wikis }) {
+export function insertGraphFragmentTransaction(ydoc, { entities, edges, wikis, retitled = [] }) {
   const entityIds = entities.map((entity) => String(entity.concept_uuid));
   const edgeIds = edges.map((edge) => String(edge.arrow_uuid));
   if (!canAddGraphRecords(ydoc, entityIds, edgeIds)) return false;
@@ -93,6 +93,9 @@ export function insertGraphFragmentTransaction(ydoc, { entities, edges, wikis })
       wikisMap.set(id, 'registered');
       if (normalized) writeWikiSnapshot(ydoc, id, normalized);
     }
+
+    // A restored concept that took a suffix: kept live wikis must follow it.
+    retitleWikiLinks(ydoc, retitled, { titleOnlyRootIds: entityIds });
   });
   return true;
 }
