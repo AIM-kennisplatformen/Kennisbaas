@@ -15,6 +15,7 @@ import { IS_MAC, formatShortcut } from '@/utils/platform';
 import {
   COPY_FAILED_MESSAGE,
   COPY_IN_TAB_MESSAGE,
+  CUT_CHANGED_MESSAGE,
   CUT_IN_TAB_MESSAGE,
   CUT_TOO_LARGE_MESSAGE,
 } from '@/hooks/useGraphClipboard';
@@ -761,6 +762,46 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     });
     Then('"The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"', async () => {
       await expectNeonRestored(context.ydoc);
+    });
+  });
+
+  Scenario('A cut is called off when its concepts change while the clipboard is written', ({ Given, When, Then }) => {
+    let context;
+    let writeSpy;
+    Given('a canvas where a collaborator adds a relation to "The Neon Collective" while the system clipboard is written', async () => {
+      context = await setup();
+      writeSpy = spyForScenario(navigator.clipboard, 'write').mockImplementation(async () => {
+        context.ydoc.transact(() => {
+          context.ydoc.getMap('edges').set('edge-b-a', {
+            arrow_uuid: 'edge-b-a',
+            source_concept_uuid: 'entity-b',
+            target_concept_uuid: 'entity-a',
+            label_forward: 'backs',
+            label_backward: 'backed by',
+            type_name: 'generic_arrow',
+            flipped_direction: false,
+          });
+        }, 'collaborator');
+      });
+    });
+    When('I cut "The Neon Collective" from its node menu', async () => {
+      await context.screen.getByTestId('rf__node-entity-b').click({ button: 'right' });
+      await context.screen.getByTestId('context-menu-cut').click();
+    });
+    Then('"entity-b" and the new relation are still there and the message says nothing was cut', async () => {
+      await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent(CUT_CHANGED_MESSAGE);
+      expect(writeSpy).toHaveBeenCalledTimes(1);
+      writeSpy.mockRestore();
+      expect(context.ydoc.getMap('entities').has('entity-b')).toBe(true);
+      expect([...context.ydoc.getMap('edges').keys()].sort()).toEqual(['edge-a-b', 'edge-b-a']);
+    });
+    When('I choose "Paste Here" at a point on the canvas', async () => {
+      await openCanvasMenu(context.screen);
+      await context.screen.getByTestId('context-menu-paste-here').click();
+    });
+    Then('a copy titled "The Neon Collective (copy)" is added', async () => {
+      await expect.poll(() => entityTitled(context.ydoc, 'The Neon Collective (copy)')).not.toBeNull();
+      expect(context.ydoc.getMap('entities').get('entity-b').label).toBe('The Neon Collective');
     });
   });
 

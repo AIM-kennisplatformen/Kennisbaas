@@ -113,6 +113,30 @@ export function buildCopyFragment({ ydoc, nodes, targetIds, schema, kbSlug, crea
 }
 
 /**
+ * What a cut deletes and its restore must bring back: the concepts' records,
+ * every relation touching them, and their wiki registration. Equal signatures
+ * mean none of that changed in between. Wiki text is left out on purpose: a
+ * cut leaves the wiki root alone and a restore keeps a live root as it is.
+ *
+ * @param {import('yjs').Doc} ydoc
+ * @param {string[]} conceptIds
+ * @returns {string}
+ */
+export function cutSourceSignature(ydoc, conceptIds) {
+  const ids = [...new Set(conceptIds.map(String))].sort();
+  const wanted = new Set(ids);
+  const entities = ydoc.getMap('entities');
+  const wikis = ydoc.getMap('wikis');
+  const relations = [...ydoc.getMap('edges').entries()]
+    .filter(([, edge]) => wanted.has(String(edge?.source_concept_uuid)) || wanted.has(String(edge?.target_concept_uuid)))
+    .sort(([a], [b]) => (a < b ? -1 : Number(a > b)));
+  return JSON.stringify({
+    concepts: ids.map((id) => [id, entities.get(id) ?? null, wikis.get(id) ?? null]),
+    relations,
+  });
+}
+
+/**
  * Everything a paste needs before its transaction.
  *
  * @param {object} input

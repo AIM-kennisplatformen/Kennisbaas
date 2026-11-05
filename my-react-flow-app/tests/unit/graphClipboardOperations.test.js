@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
-import { buildCopyFragment, preparePaste } from '../../src/clipboard/graphClipboardOperations';
+import { buildCopyFragment, cutSourceSignature, preparePaste } from '../../src/clipboard/graphClipboardOperations';
 import { extractClipboardPayload } from '../../src/clipboard/graphClipboardFormat';
 import { readWikiSnapshot, writeWikiSnapshot } from '../../src/clipboard/wikiSnapshot';
 import { insertGraphFragmentTransaction } from '../../src/yjs/graphTransactions';
@@ -298,5 +298,40 @@ describe('preparePaste', () => {
     expect(preparePaste({
       ydoc, payload, cutRecord: null, kbSlug: 'music', schema: SCHEMA, graphSubset: NO_SUBSET, topLeft: { x: 0, y: 0 },
     })).toEqual({ ok: false, reason: 'invalid-wiki' });
+  });
+});
+
+describe('cutSourceSignature', () => {
+  const CUT = ['miles', 'jazz'];
+  const relation = (id, source, target, label = 'related') => ({
+    arrow_uuid: id, type_name: 'generic_arrow', source_concept_uuid: source, target_concept_uuid: target,
+    label_forward: label, label_backward: '', flipped_direction: false, description: '',
+  });
+
+  it.each([
+    ['a field of a cut concept changes', (ydoc) => ydoc.getMap('entities').set('jazz', { ...ydoc.getMap('entities').get('jazz'), position_x: 999 })],
+    ['a cut concept is deleted', (ydoc) => removeConcepts(ydoc, ['jazz'])],
+    ['a relation to a cut concept is added', (ydoc) => ydoc.getMap('edges').set('jazz-rock', relation('jazz-rock', 'jazz', 'rock'))],
+    ['a relation of a cut concept changes', (ydoc) => ydoc.getMap('edges').set('rock-jazz', relation('rock-jazz', 'rock', 'jazz', 'became'))],
+    ['a relation between cut concepts is deleted', (ydoc) => ydoc.getMap('edges').delete('miles-jazz')],
+    ['a cut concept gets its wiki registered', (ydoc) => ydoc.getMap('wikis').set('jazz', 'registered')],
+  ])('changes when %s', (_name, change) => {
+    const ydoc = createGraph();
+    const before = cutSourceSignature(ydoc, CUT);
+    change(ydoc);
+    expect(cutSourceSignature(ydoc, CUT)).not.toBe(before);
+  });
+
+  it.each([
+    ['another concept changes', (ydoc) => ydoc.getMap('entities').set('rock', { ...ydoc.getMap('entities').get('rock'), label: 'Punk' })],
+    ['a relation between other concepts is added', (ydoc) => ydoc.getMap('edges').set('rock-rock', relation('rock-rock', 'rock', 'rock'))],
+    ['another concept gets its wiki registered', (ydoc) => ydoc.getMap('wikis').set('rock', 'registered')],
+    // A restore keeps a live wiki root, and a cut never removes one.
+    ['the wiki text of a cut concept changes', (ydoc) => ydoc.get('wiki-root-miles', Y.XmlElement).insert(0, [new Y.XmlText('edited')])],
+  ])('stays the same when %s', (_name, change) => {
+    const ydoc = createGraph();
+    const before = cutSourceSignature(ydoc, CUT);
+    change(ydoc);
+    expect(cutSourceSignature(ydoc, CUT)).toBe(before);
   });
 });

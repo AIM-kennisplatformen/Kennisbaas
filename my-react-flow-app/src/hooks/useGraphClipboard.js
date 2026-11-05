@@ -4,7 +4,7 @@ import { useStoreApi } from '@xyflow/react';
 import { graphClipboardStore } from '../clipboard/graphClipboardStore';
 import { clipboardShortcut } from '../clipboard/clipboardShortcuts';
 import { extractClipboardPayload } from '../clipboard/graphClipboardFormat';
-import { buildCopyFragment, preparePaste } from '../clipboard/graphClipboardOperations';
+import { buildCopyFragment, cutSourceSignature, preparePaste } from '../clipboard/graphClipboardOperations';
 import {
   PASTE_CASCADE_PX,
   formatPasteCapacityMessage,
@@ -21,6 +21,7 @@ export const COPY_IN_TAB_MESSAGE = "Copied in this tab; the system clipboard was
 export const COPY_FAILED_MESSAGE = 'The concepts could not be copied.';
 export const CUT_FAILED_MESSAGE = 'The concepts could not be cut.';
 export const CUT_IN_TAB_MESSAGE = 'Cut. The system clipboard was not available, so use Paste Here in this tab to put the concepts back.';
+export const CUT_CHANGED_MESSAGE = 'These concepts changed while you were cutting them, so nothing was cut. Try again.';
 
 const FLOW_SELECTOR = '.react-flow';
 
@@ -265,16 +266,30 @@ export function useGraphClipboard(options) {
     }
     current.notify(null);
     const entry = entryOf(fragment);
+    const conceptIds = fragment.payload.concepts.map(({ id }) => id);
+    const source = { ydoc: current.ydoc, signature: cutSourceSignature(current.ydoc, conceptIds) };
+    // Nothing is cut: the concepts stay where they are and still paste as copies.
+    const keepAsCopy = (systemClipboardHolds) => {
+      graphClipboardStore.setCopy(entry);
+      if (!systemClipboardHolds) graphClipboardStore.protect(entry.payload.id);
+    };
     const removeOriginals = (systemClipboardHolds) => {
       const latest = optionsRef.current;
-      const conceptIds = fragment.payload.concepts.map(({ id }) => id);
       if (!latest.canMutate) {
-        graphClipboardStore.setCopy(entry);
+        keepAsCopy(systemClipboardHolds);
+        return;
+      }
+      // The context menu waits for the clipboard write. A collaborator's edit
+      // or new relation meanwhile is not in the snapshot, and deleting it
+      // would lose it for good: call the cut off instead.
+      if (latest.ydoc !== source.ydoc || cutSourceSignature(latest.ydoc, conceptIds) !== source.signature) {
+        keepAsCopy(systemClipboardHolds);
+        latest.notify(CUT_CHANGED_MESSAGE);
         return;
       }
       latest.onBeforeRemove?.(conceptIds);
       if (latest.deleteEntities(conceptIds) === false) {
-        graphClipboardStore.setCopy(entry);
+        keepAsCopy(systemClipboardHolds);
         return;
       }
       graphClipboardStore.setCut(entry, {
