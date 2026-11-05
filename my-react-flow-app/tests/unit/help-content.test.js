@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { commandRegistry, registerBuiltinCommands } from '../../src/commands';
+import { Figure } from '../../src/help/figures';
 import { MANUAL_TABS, keysMarkup, manualRows } from '../../src/help/manual';
 import { parseInline, plainText } from '../../src/help/markup';
 import {
@@ -11,7 +12,7 @@ import {
 } from '../../src/help/releases';
 import { searchManual } from '../../src/help/search';
 import { isReleaseUnseen } from '../../src/help/seenRelease';
-import { shouldOpenHelp } from '../../src/help/helpShortcut';
+import { shouldFocusSearchOnOpen, shouldOpenHelp } from '../../src/help/helpShortcut';
 import { SHORTCUTS } from '../../src/help/shortcuts';
 import { displayKeys, spokenKeys } from '../../src/utils/platform';
 
@@ -145,6 +146,12 @@ describe('manual', () => {
     }
   });
 
+  it('draws every figure a row asks for, and no figure nobody uses', () => {
+    const used = manualRows().map(({ row }) => row.figure).filter(Boolean);
+    for (const id of used) expect(Figure.ids, id).toContain(id);
+    for (const id of Figure.ids) expect(used, id).toContain(id);
+  });
+
   it('documents every command a person can trigger', () => {
     registerBuiltinCommands();
     const documented = new Set(manualRows().flatMap(({ row }) => row.commands ?? []));
@@ -170,6 +177,23 @@ describe('manual search', () => {
     expect(searchManual('   ')).toEqual([]);
   });
 
+  it.each(['ctrl', 'control', 'cmd', 'command', '⌘'])('finds a ⌘/Ctrl shortcut by "%s"', (word) => {
+    expect(searchManual(word).map(({ row }) => row.id)).toContain('key-bold');
+  });
+
+  it.each(['esc', 'escape'])('finds Escape by "%s"', (word) => {
+    expect(searchManual(word).map(({ row }) => row.id)).toContain('key-close');
+  });
+
+  it('finds Shift by its name and its Mac symbol', () => {
+    expect(searchManual('shift').map(({ row }) => row.id)).toContain('key-shift-click');
+    expect(searchManual('⇧').map(({ row }) => row.id)).toContain('key-bullet-list');
+  });
+
+  it('never matches the internal key name "mod"', () => {
+    expect(searchManual('mod').map(({ row }) => row.id)).not.toContain('key-bold');
+  });
+
   it('tells where each result lives', () => {
     const [first] = searchManual('flip');
     expect(first.tab.id).toBeTruthy();
@@ -179,8 +203,7 @@ describe('manual search', () => {
 
 describe('the ? key', () => {
   const page = { querySelector: () => null };
-  const pageWithOpenDialog = { querySelector: (selector) => (selector.includes('data-state="open"') ? {} : null) };
-  const canvas = { tagName: 'DIV', isContentEditable: false, closest: () => null };
+  const canvas = { tagName: 'DIV', isContentEditable: false };
   const press = (overrides = {}) => ({
     key: '?', shiftKey: true, ctrlKey: false, metaKey: false, altKey: false,
     repeat: false, isComposing: false, defaultPrevented: false, target: canvas, ...overrides,
@@ -192,11 +215,6 @@ describe('the ? key', () => {
 
   it.each([
     ['another key', press({ key: '/' })],
-    ['a text field', press({ target: { ...canvas, tagName: 'INPUT' } })],
-    ['a text area', press({ target: { ...canvas, tagName: 'TEXTAREA' } })],
-    ['a select', press({ target: { ...canvas, tagName: 'SELECT' } })],
-    ['the wiki', press({ target: { ...canvas, isContentEditable: true } })],
-    ['another dialog or popover', press({ target: { ...canvas, closest: () => ({}) } })],
     ['IME composition', press({ isComposing: true })],
     ['a held key', press({ repeat: true })],
     ['a handled event', press({ defaultPrevented: true })],
@@ -210,10 +228,11 @@ describe('the ? key', () => {
     expect(shouldOpenHelp(press({ ctrlKey: true, altKey: true }), { document: page })).toBe(true);
   });
 
-  it('stays quiet while a dialog is open or the manual already is', () => {
-    expect(shouldOpenHelp(press(), { document: pageWithOpenDialog })).toBe(false);
+  it('stays quiet while the manual is already open', () => {
     expect(shouldOpenHelp(press(), { document: page, manualOpen: true })).toBe(false);
   });
+  // Text fields, the wiki and other dialogs, menus and popovers are checked
+  // against real elements in tests/component/help-shortcut.browser.test.jsx.
 });
 
 describe('new release cue', () => {
@@ -225,5 +244,21 @@ describe('new release cue', () => {
 
   it('never shows when the browser cannot remember a dismissal', () => {
     expect(isReleaseUnseen(null, '0.17')).toBe(false);
+  });
+});
+
+describe('first focus in the manual', () => {
+  const media = (coarse) => (query) => ({ matches: coarse && query === '(pointer: coarse)' });
+
+  it('puts the cursor in the search field with a mouse or trackpad', () => {
+    expect(shouldFocusSearchOnOpen(media(false))).toBe(true);
+  });
+
+  it('keeps the soft keyboard closed on touch screens', () => {
+    expect(shouldFocusSearchOnOpen(media(true))).toBe(false);
+  });
+
+  it('defaults to the search field where media queries are unavailable', () => {
+    expect(shouldFocusSearchOnOpen(undefined)).toBe(true);
   });
 });

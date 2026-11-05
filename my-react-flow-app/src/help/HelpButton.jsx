@@ -37,8 +37,14 @@ export function HelpButton({ className }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState('basics');
   const [seen, setSeen] = useState(readSeenRelease);
+  const [tooltipOpen, setTooltipOpen] = useState(false);
   const buttonRef = useRef(null);
+  // Where focus goes when the manual closes: an element, or null for "leave
+  // it on the page" (the ? key pressed with nothing focused).
   const returnFocusRef = useRef(null);
+  // Focus put back on "?" by the dialog must not open its tooltip: an open
+  // tooltip would swallow the next Escape, and Space would reopen the manual.
+  const quietFocusRef = useRef(false);
   const openRef = useRef(false);
   const tabRef = useRef(tab);
   const inRouter = useInRouterContext();
@@ -48,12 +54,12 @@ export function HelpButton({ className }) {
     tabRef.current = nextTab;
     setTab(nextTab);
     if (nextTab === 'releases') {
-      writeSeenRelease(CURRENT_VERSION);
-      setSeen((current) => (current === null ? current : CURRENT_VERSION));
+      const stored = writeSeenRelease(CURRENT_VERSION);
+      setSeen((current) => (current === null || stored === null ? null : CURRENT_VERSION));
     }
   }, []);
 
-  const openManual = useCallback((nextTab = null, returnFocusTo = null) => {
+  const openManual = useCallback((nextTab = null, returnFocusTo = buttonRef.current) => {
     returnFocusRef.current = returnFocusTo;
     openRef.current = true;
     setOpen(true);
@@ -76,10 +82,15 @@ export function HelpButton({ className }) {
   return (
     <>
       {inRouter && <HelpDeepLink onOpen={openManual} />}
-      <Tooltip>
+      <Tooltip
+        open={tooltipOpen}
+        onOpenChange={(nextOpen) => setTooltipOpen(nextOpen && !quietFocusRef.current)}
+      >
         <TooltipTrigger asChild>
           <Button
             ref={buttonRef}
+            onPointerEnter={() => { quietFocusRef.current = false; }}
+            onBlur={() => { quietFocusRef.current = false; }}
             type="button"
             variant="outline"
             size="icon"
@@ -88,7 +99,7 @@ export function HelpButton({ className }) {
             aria-expanded={open}
             aria-keyshortcuts="?"
             data-testid="help-button"
-            onClick={() => openManual()}
+            onClick={() => openManual(null, buttonRef.current)}
             className={cn(
               'relative border-gray-200 bg-white/95 text-stone-600 shadow-lg backdrop-blur-sm hover:bg-white hover:text-stone-900',
               className,
@@ -125,7 +136,9 @@ export function HelpButton({ className }) {
           event.preventDefault();
           const target = returnFocusRef.current;
           returnFocusRef.current = null;
-          (target?.isConnected ? target : buttonRef.current)?.focus();
+          if (!target?.isConnected) return;
+          if (target === buttonRef.current) quietFocusRef.current = true;
+          target.focus();
         }}
       />
     </>

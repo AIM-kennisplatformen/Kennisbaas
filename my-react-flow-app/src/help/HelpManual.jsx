@@ -5,11 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { Figure } from './figures';
 import { Keys } from './Keys';
 import { MANUAL_TABS, sectionNumbers } from './manual';
 import { parseInline } from './markup';
 import { CURRENT_VERSION, OPEN_RELEASES, RELEASES, formatReleaseDate } from './releases';
 import { searchManual } from './search';
+import { shouldFocusSearchOnOpen } from './helpShortcut';
 import { SHORTCUTS } from './shortcuts';
 
 const TABS = [...MANUAL_TABS.map(({ id, label }) => ({ id, label })), { id: 'releases', label: 'Releases' }];
@@ -30,6 +32,17 @@ function Markup({ text }) {
     }
     return <Fragment key={key}>{segment.value}</Fragment>;
   });
+}
+
+// Overpass sets its middle dot tight against the next word, so headings space
+// it explicitly; screen readers hear a comma instead.
+function Sep() {
+  return (
+    <>
+      <span className="sr-only">, </span>
+      <span aria-hidden="true" className="mx-1.5 text-stone-400">·</span>
+    </>
+  );
 }
 
 function RolePills({ roles = [] }) {
@@ -56,7 +69,8 @@ function ManualRow({ row, divided = true }) {
         <Markup text={row.term} />
         <RolePills roles={row.roles} />
       </dt>
-      <dd className="m-0 min-w-0 text-sm leading-6 text-stone-700">
+      <dd className="m-0 flow-root min-w-0 text-sm leading-6 text-stone-700">
+        {row.figure && <Figure id={row.figure} className="mb-2 block sm:float-right sm:mb-1 sm:ml-4" />}
         <Markup text={row.body} />
       </dd>
     </div>
@@ -68,7 +82,7 @@ function ManualSection({ section, number }) {
   return (
     <section aria-labelledby={headingId} className="border-t border-[#e6dfd3] pt-5 first:border-t-0 first:pt-0">
       <h3 id={headingId} className="mb-3 text-base font-semibold leading-6 text-stone-800">
-        {number ? `${number} · ${section.title}` : section.title}
+        {number ? <>{number}<Sep />{section.title}</> : section.title}
         <RolePills roles={section.roles} />
       </h3>
       <dl className="m-0">
@@ -83,7 +97,7 @@ function ReleaseSection({ release }) {
   return (
     <section data-testid={`help-release-${release.version}`} aria-labelledby={headingId}>
       <h3 id={headingId} className="text-base font-semibold leading-6 text-stone-800">
-        {`${release.version} · ${formatReleaseDate(release.date)} · ${release.title}`}
+        {release.version}<Sep />{formatReleaseDate(release.date)}<Sep />{release.title}
       </h3>
       <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-6 text-stone-700 marker:text-stone-400">
         {release.changes.map((change) => <li key={change}><Markup text={change} /></li>)}
@@ -117,14 +131,18 @@ function ReleasesPane() {
   );
 }
 
-function SearchResults({ query }) {
-  const results = searchManual(query);
+function searchSummary(query, results) {
+  return results.length === 0
+    ? `Nothing matches “${query.trim()}”. Try a shorter word.`
+    : `${results.length} ${results.length === 1 ? 'match' : 'matches'}`;
+}
+
+function SearchResults({ query, results }) {
   return (
     <div data-testid="help-search-results">
-      <p role="status" className="mb-3 text-sm leading-6 text-stone-600">
-        {results.length === 0
-          ? `Nothing matches “${query.trim()}”. Try a shorter word.`
-          : `${results.length} ${results.length === 1 ? 'match' : 'matches'}`}
+      {/* Visible only; the permanent live region in the header announces it. */}
+      <p aria-hidden="true" className="mb-3 text-sm leading-6 text-stone-600">
+        {searchSummary(query, results)}
       </p>
       {results.map(({ tab, section, row }) => (
         <div key={row.id} className="border-t border-[#e6dfd3] pt-3">
@@ -138,7 +156,10 @@ function SearchResults({ query }) {
   );
 }
 
-function CloseButton() {
+// The close button's tooltip advertises Esc, so Esc must act while that
+// tooltip is showing too: Radix gives Escape to the topmost layer (the tooltip),
+// which hands it on.
+function CloseButton({ onEscape }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -155,7 +176,7 @@ function CloseButton() {
           </Button>
         </DialogClose>
       </TooltipTrigger>
-      <TooltipContent side="bottom" sideOffset={6} className="flex items-center gap-2">
+      <TooltipContent side="bottom" sideOffset={6} className="flex items-center gap-2" onEscapeKeyDown={onEscape}>
         <span>Close</span>
         <Keys combo={SHORTCUTS.close} tone="tooltip" />
       </TooltipContent>
@@ -170,8 +191,20 @@ function CloseButton() {
 export function HelpManual({ open, onOpenChange, tab, onTabChange, unseenRelease = false, onCloseAutoFocus }) {
   const [query, setQuery] = useState('');
   const tabRefs = useRef(new Map());
+  const contentRef = useRef(null);
   const numbers = sectionNumbers();
   const searching = query.trim() !== '';
+  const results = searching ? searchManual(query) : [];
+
+  const close = () => {
+    setQuery('');
+    onOpenChange(false);
+  };
+  // One Escape: clears a search first, otherwise closes the manual.
+  const handleEscape = () => {
+    if (query !== '') setQuery('');
+    else close();
+  };
   const activeManualTab = MANUAL_TABS.find((manualTab) => manualTab.id === tab);
 
   const selectTab = (id) => {
@@ -213,12 +246,16 @@ export function HelpManual({ open, onOpenChange, tab, onTabChange, unseenRelease
         // affected.
         onKeyDown={(event) => event.stopPropagation()}
         onEscapeKeyDown={(event) => {
-          if (query !== '') {
-            event.preventDefault();
-            setQuery('');
-          }
+          event.preventDefault();
+          handleEscape();
+        }}
+        onOpenAutoFocus={(event) => {
+          if (shouldFocusSearchOnOpen()) return;
+          event.preventDefault();
+          contentRef.current?.focus();
         }}
         onCloseAutoFocus={onCloseAutoFocus}
+        ref={contentRef}
         className="kb-paper flex h-[min(46rem,calc(100dvh-2rem))] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-xl border-[#ddd5c8] bg-[#f7f3ed] p-0 text-stone-800 shadow-[0_10px_15px_-3px_rgb(0_0_0/0.1),0_4px_6px_-4px_rgb(0_0_0/0.1)] motion-reduce:animate-none! sm:w-[min(46rem,calc(100vw-2rem))] sm:max-w-none"
       >
         <header className="shrink-0 px-4 pt-5 pb-3 sm:px-6">
@@ -236,9 +273,12 @@ export function HelpManual({ open, onOpenChange, tab, onTabChange, unseenRelease
                 data-testid="help-search"
                 className="h-9 w-full min-w-0 rounded-md border border-[#d4cdc2] bg-[rgba(247,243,237,0.88)] px-3 text-sm text-stone-800 shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] outline-none transition-[color,box-shadow] placeholder:text-stone-500 focus-visible:border-[#b8ad9e] focus-visible:ring-[3px] focus-visible:ring-[rgba(107,94,84,0.18)] sm:w-56"
               />
-              <CloseButton />
+              <CloseButton onEscape={handleEscape} />
             </div>
           </div>
+          <p role="status" data-testid="help-search-status" className="sr-only">
+            {searching ? searchSummary(query, results) : ''}
+          </p>
           <DialogDescription className="mt-2 max-w-[64ch] text-sm leading-6 text-stone-600">
             Kennisbaas is a wiki and a knowledge graph in one: every concept is a card on the map and a page of text.
             Everything you change is saved and shared with your team as you go.
@@ -263,7 +303,7 @@ export function HelpManual({ open, onOpenChange, tab, onTabChange, unseenRelease
                 type="button"
                 role="tab"
                 id={`help-tab-${item.id}`}
-                aria-controls="help-tabpanel"
+                aria-controls={searching ? undefined : 'help-tabpanel'}
                 aria-selected={selected}
                 tabIndex={selected ? 0 : -1}
                 data-testid={`help-tab-${item.id}`}
@@ -296,9 +336,12 @@ export function HelpManual({ open, onOpenChange, tab, onTabChange, unseenRelease
           })}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6">
+        {/* relative: screen-reader-only text inside is absolutely positioned and
+            must stay inside this scroll region, or the fixed dialog itself
+            becomes scrollable and can hide its own header. */}
+        <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6">
           {searching ? (
-            <SearchResults query={query} />
+            <SearchResults query={query} results={results} />
           ) : (
             <div
               role="tabpanel"

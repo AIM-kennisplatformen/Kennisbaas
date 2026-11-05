@@ -18,3 +18,12 @@ export function shouldOpenHelp(event, { manualOpen = false, document: page = glo
   if (page?.querySelector?.(OPEN_MODALS)) return false;
   return true;
 }
+
+/**
+ * The manual opens with the cursor in its search field, except on touch
+ * screens, where that would pull up the soft keyboard over the manual.
+ */
+export function shouldFocusSearchOnOpen(matchMedia = globalThis.matchMedia) {
+  if (typeof matchMedia !== 'function') return true;
+  return !matchMedia('(pointer: coarse)').matches;
+}

@@ -88,4 +88,44 @@ Feature: The in-app manual and its release notes
     And the editor's floating buttons are on screen
     And I opened the manual with the help button
     Then the manual has no sideways scrolling
+    And only its content scrolls, so the title and tabs stay in view
     And each row puts its explanation under its name
+
+  Scenario: Closing the manual does not leave a tooltip open
+    Given the editor's floating buttons are on screen
+    And I opened the manual with the help button
+    When I close the manual with its close button
+    Then the help button has focus
+    And no tooltip is showing
+    And the next Escape reaches the editor
+
+  Scenario: After closing with Escape, Space on the map does not reopen the manual
+    Given the editor's floating buttons are on screen
+    When I press "?" with nothing focused
+    And I press Escape
+    Then the help button does not have focus
+    When I press Space
+    Then the manual is closed
+
+  Scenario: One Escape closes the manual while the close button shows its tooltip
+    Given the editor's floating buttons are on screen
+    And I opened the manual with the help button
+    When I move to the close button with Tab
+    Then the close button's tooltip is showing
+    When I press Escape
+    Then the manual is closed
+
+  Scenario: Without storage there is no dot that could never be dismissed
+    Given this browser cannot store anything
+    And the editor's floating buttons are on screen
+    Then the help button shows no new-release dot
+    When I open the manual on the Releases tab
+    Then the Releases tab shows no new-release dot either
+
+  Scenario: The number of search results is announced
+    Given the editor's floating buttons are on screen
+    And I opened the manual with the help button
+    Then the manual has an empty live region for search results
+    When I search the manual for "flip"
+    Then the live region says how many rows match
+    And no tab points at a panel that is not shown

@@ -4,10 +4,18 @@ import { CURRENT_VERSION } from './releases';
 // only; nothing is sent to the server.
 export const SEEN_RELEASE_STORAGE_KEY = 'kb:help-seen-release';
 
-/** The stored version, '' when nothing is stored yet, or null when storage is unavailable. */
+const PROBE_KEY = 'kb:help-storage-probe';
+
+/**
+ * The stored version, '' when nothing is stored yet, or null when this browser
+ * cannot store it: reading alone is not enough, a dismissal has to stick.
+ */
 export function readSeenRelease() {
   try {
-    return window.localStorage.getItem(SEEN_RELEASE_STORAGE_KEY) ?? '';
+    const storage = window.localStorage;
+    storage.setItem(PROBE_KEY, '1');
+    storage.removeItem(PROBE_KEY);
+    return storage.getItem(SEEN_RELEASE_STORAGE_KEY) ?? '';
   } catch {
     return null;
   }

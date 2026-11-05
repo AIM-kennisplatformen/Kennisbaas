@@ -16,6 +16,7 @@ export const SHORTCUTS = {
   italic: ['Mod', 'I'],
   bulletList: ['Mod', 'Shift', '8'],
   numberedList: ['Mod', 'Shift', '7'],
+  // Both open the same link suggestions (concepts, plus Link to URL…).
   linkConcept: ['Mod', 'Shift', 'K'],
-  insertLink: ['Mod', 'K'],
+  linkConceptShort: ['Mod', 'K'],
 };

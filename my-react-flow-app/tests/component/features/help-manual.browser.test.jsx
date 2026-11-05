@@ -1,6 +1,6 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
@@ -12,6 +12,8 @@ import { writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
 
 const feature = await loadFeature('./help-manual.feature');
+let keysThatEscapedTheManual = [];
+let stopRecording = () => {};
 const DEFAULT_VIEWPORT = { width: window.innerWidth, height: window.innerHeight };
 let screen;
 
@@ -63,6 +65,10 @@ async function openOnReleases() {
 
 describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
   AfterEachScenario(async () => {
+    stopRecording();
+    stopRecording = () => {};
+    keysThatEscapedTheManual = [];
+    vi.restoreAllMocks();
     await cleanup();
     window.localStorage.removeItem(SEEN_RELEASE_STORAGE_KEY);
     await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height);
@@ -236,6 +242,17 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     And('the editor\'s floating buttons are on screen', () => expect.element(screen.getByTestId('help-button')).toBeVisible());
     And('I opened the manual with the help button', openWithButton);
     When('I press Backspace on a manual tab', async () => {
+      const record = (event) => {
+        if (event.target instanceof Element && event.target.closest('[data-testid="help-manual"]')) {
+          keysThatEscapedTheManual.push(event.key);
+        }
+      };
+      window.addEventListener('keydown', record);
+      document.addEventListener('keydown', record);
+      stopRecording = () => {
+        window.removeEventListener('keydown', record);
+        document.removeEventListener('keydown', record);
+      };
       manual().getByRole('tab', { name: 'Basics' }).element().focus();
       await userEvent.keyboard('{Backspace}');
     });
@@ -243,6 +260,10 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       // Give a window listener every chance to open the confirmation.
       await new Promise((resolve) => { setTimeout(resolve, 150); });
       expect(document.querySelector('[data-testid="delete-confirm-dialog"]')).toBeNull();
+      // This guards bubble-phase listeners on window and document (App.jsx's
+      // Escape and Delete handlers, React Flow's key watchers). A capture-phase
+      // listener runs before the manual sees the key and must guard itself.
+      expect(keysThatEscapedTheManual).toEqual([]);
     });
     When('I press Escape', () => userEvent.keyboard('{Escape}'));
     Then('the manual is closed', expectManualClosed);
@@ -272,11 +293,116 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
         }
       }
     });
+    And('only its content scrolls, so the title and tabs stay in view', () => {
+      const dialog = manual().element();
+      expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight + 1);
+      const panel = document.getElementById('help-tabpanel').parentElement;
+      expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
+    });
     And('each row puts its explanation under its name', () => {
       const row = screen.getByTestId('help-row-fit-map').element();
       const term = row.querySelector('dt').getBoundingClientRect();
       const body = row.querySelector('dd').getBoundingClientRect();
       expect(body.top).toBeGreaterThanOrEqual(term.bottom - 1);
+    });
+  });
+  Scenario('Closing the manual does not leave a tooltip open', ({ Given, And, When, Then }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome());
+    And('I opened the manual with the help button', openWithButton);
+    When('I close the manual with its close button', async () => {
+      await screen.getByTestId('help-manual-close').click();
+      await expectManualClosed();
+    });
+    Then('the help button has focus', () => expect.element(screen.getByTestId('help-button')).toHaveFocus());
+    And('no tooltip is showing', async () => {
+      await new Promise((resolve) => { setTimeout(resolve, 200); });
+      expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();
+    });
+    And('the next Escape reaches the editor', async () => {
+      const seen = [];
+      const listener = (event) => { if (event.key === 'Escape') seen.push(event.defaultPrevented); };
+      window.addEventListener('keydown', listener);
+      try {
+        await userEvent.keyboard('{Escape}');
+      } finally {
+        window.removeEventListener('keydown', listener);
+      }
+      expect(seen).toEqual([false]);
+    });
+  });
+
+  Scenario('After closing with Escape, Space on the map does not reopen the manual', ({ Given, When, And, Then }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome());
+    When('I press "?" with nothing focused', async () => {
+      document.activeElement?.blur?.();
+      await userEvent.keyboard('?');
+      await expect.element(manual()).toBeVisible();
+    });
+    And('I press Escape', async () => {
+      await userEvent.keyboard('{Escape}');
+      await expectManualClosed();
+    });
+    Then('the help button does not have focus', async () => {
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      expect(document.activeElement).not.toBe(screen.getByTestId('help-button').element());
+    });
+    When('I press Space', () => userEvent.keyboard(' '));
+    Then('the manual is closed', async () => {
+      await new Promise((resolve) => { setTimeout(resolve, 200); });
+      expect(document.querySelector('[data-testid="help-manual"]')).toBeNull();
+    });
+  });
+
+  Scenario('One Escape closes the manual while the close button shows its tooltip', ({ Given, And, When, Then }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome());
+    And('I opened the manual with the help button', openWithButton);
+    When('I move to the close button with Tab', async () => {
+      await expect.element(manual().getByRole('searchbox', { name: 'Search the manual' })).toHaveFocus();
+      await userEvent.tab();
+      await expect.element(screen.getByTestId('help-manual-close')).toHaveFocus();
+    });
+    Then('the close button\'s tooltip is showing', async () => {
+      await expect.poll(() => document.querySelector('[data-slot="tooltip-content"]')?.textContent ?? '').toContain('Close');
+    });
+    When('I press Escape', () => userEvent.keyboard('{Escape}'));
+    Then('the manual is closed', expectManualClosed);
+  });
+
+  Scenario('Without storage there is no dot that could never be dismissed', ({ Given, And, Then, When }) => {
+    Given('this browser cannot store anything', () => {
+      window.localStorage.removeItem(SEEN_RELEASE_STORAGE_KEY);
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('Storage is full');
+      });
+    });
+    And('the editor\'s floating buttons are on screen', () => renderChrome());
+    Then('the help button shows no new-release dot', async () => {
+      await expect.element(screen.getByTestId('help-new-release-dot')).not.toBeInTheDocument();
+      await expect.element(screen.getByTestId('help-button')).toHaveAccessibleName('Help and manual');
+    });
+    When('I open the manual on the Releases tab', openOnReleases);
+    Then('the Releases tab shows no new-release dot either', () => (
+      expect.element(manual().getByRole('tab', { name: /^Releases/ })).not.toHaveTextContent('(new)')
+    ));
+  });
+
+  Scenario('The number of search results is announced', ({ Given, And, Then, When }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome());
+    And('I opened the manual with the help button', openWithButton);
+    Then('the manual has an empty live region for search results', async () => {
+      const region = screen.getByTestId('help-search-status');
+      await expect.element(region).toHaveAttribute('role', 'status');
+      expect(region.element().textContent).toBe('');
+    });
+    When('I search the manual for "flip"', () => manual().getByRole('searchbox', { name: 'Search the manual' }).fill('flip'));
+    Then('the live region says how many rows match', () => (
+      expect.element(screen.getByTestId('help-search-status')).toHaveTextContent(/^\d+ match(es)?$/)
+    ));
+    And('no tab points at a panel that is not shown', () => {
+      for (const tab of manual().getByRole('tab').elements()) {
+        const controls = tab.getAttribute('aria-controls');
+        if (controls) expect(document.getElementById(controls), controls).not.toBeNull();
+      }
     });
   });
 });
