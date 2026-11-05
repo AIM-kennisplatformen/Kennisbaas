@@ -19,6 +19,8 @@ import { CustomNode } from './components/CustomNode';
 import { NodeMeasurementProvider } from './contexts/NodeMeasurementContext';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { useGraphBounds } from './hooks/useGraphBounds';
+import { useFocusedConceptDeleteKey } from './hooks/useFocusedConceptDeleteKey';
+import { keyTargetKind } from './utils/keyTargetKind';
 import { notifyUserSessionChanged, useUserSession } from './hooks/useUserSession';
 import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
@@ -257,23 +259,6 @@ function calculateViewportForSelection(selectedNode, allNodes, allEdges, current
   const newViewportY = targetScreenY - (bbCenterY * newZoom);
   
   return { x: newViewportX, y: newViewportY, zoom: newZoom };
-}
-
-/**
- * Where a key press landed: the wiki editor (the app's only contenteditable),
- * some other text field, or the canvas.
- *
- * Classify by the event's target, never by `document.activeElement`: Chromium
- * routes a key press to whatever holds the selection, and after a programmatic
- * caret placement `activeElement` can still report `<body>` while the keys
- * genuinely reach the editor.
- */
-function keyTargetKind(e) {
-  const el = e.composedPath?.()[0] ?? e.target;
-  if (el?.isContentEditable) return 'wiki';
-  const tag = el?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA') return 'input';
-  return 'canvas';
 }
 
 function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout }) {
@@ -676,6 +661,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   //  - inside the wiki editor: close the editor panel.
   //  - inside any other text field (inline rename, edge label, panel title):
   //    leave it to that field, which reverts its own edit.
+  //  - inside a dialog: leave it to the dialog.
   //  - otherwise: clear the multi-selection.
   useEffect(() => {
     const onEscape = (e) => {
@@ -687,7 +673,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         if (selectedNodeRef.current) clearCcnRef.current?.();
         return;
       }
-      if (kind === 'input') return;
+      if (kind === 'input' || kind === 'dialog') return;
       deselectAllNodes();
     };
     window.addEventListener('keydown', onEscape);
@@ -1927,21 +1913,11 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   }, [dispatch, confirmNodeDeletion]);
 
   // Delete/Backspace with nothing selected removes the focused concept (#18
-  // AC-2). React Flow's built-in delete only takes nodes carrying `selected`,
-  // so after an Escape-deselect the still-open wiki's concept had no keyboard
-  // route to deletion. Same confirmation and command as the context menu.
-  useEffect(() => {
-    const onDeleteKey = async (e) => {
-      if (e.key !== 'Backspace' && e.key !== 'Delete') return;
-      // No `defaultPrevented` guard here: React Flow's own key watcher already
-      // calls preventDefault on every canvas Backspace (to stop the browser
-      // navigating back), so it says nothing about whether anything was deleted.
-      // AC-3: inside a text field the key edits text, never a concept.
-      if (keyTargetKind(e) !== 'canvas') return;
-      // A multi-selection is React Flow's own path; don't delete twice.
-      if (getNodes().some((n) => n.selected)) return;
-      const ccn = selectedNodeRef.current;
-      if (!ccn) return;
+  // AC-2), with the same confirmation and command as the context menu.
+  useFocusedConceptDeleteKey({
+    hasSelection: () => getNodes().some((n) => n.selected),
+    getFocusedConceptId: () => selectedNodeRef.current?.id ?? null,
+    onDeleteFocused: async (nodeId) => {
       // The deferred CCN timer must not resurrect a node we are deleting.
       if (pendingSelectionTimerRef.current) {
         clearTimeout(pendingSelectionTimerRef.current);
@@ -1950,11 +1926,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       }
       const confirmed = await confirmNodeDeletion(1);
       if (!confirmed) return;
-      dispatch(CMD_NODE_DELETE, { nodeId: ccn.id });
-    };
-    window.addEventListener('keydown', onDeleteKey);
-    return () => window.removeEventListener('keydown', onDeleteKey);
-  }, [getNodes, confirmNodeDeletion, dispatch]);
+      dispatch(CMD_NODE_DELETE, { nodeId });
+    },
+  });
 
   const handleContextEditLabel = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
