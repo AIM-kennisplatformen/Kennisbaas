@@ -1,0 +1,111 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { createGraphClipboardStore } from '../../src/clipboard/graphClipboardStore';
+
+/** BroadcastChannel double: every channel with the same name hears the others. */
+function createChannelNetwork() {
+  const channels = new Set();
+  return () => {
+    const channel = {
+      onmessage: null,
+      postMessage(data) {
+        for (const other of channels) {
+          if (other !== channel) other.onmessage?.({ data: structuredClone(data) });
+        }
+      },
+      close() {
+        channels.delete(channel);
+      },
+    };
+    channels.add(channel);
+    return channel;
+  };
+}
+
+const ENTRY = { payload: { id: 'payload-1', concepts: [] }, html: '<div></div>', text: 'Jazz' };
+const OTHER = { payload: { id: 'payload-2', concepts: [] }, html: '<p></p>', text: 'Rock' };
+
+describe('graphClipboardStore', () => {
+  it('holds a copied entry without a cut record', () => {
+    const store = createGraphClipboardStore({ createChannel: () => null });
+    store.setCopy(ENTRY);
+    expect(store.getEntry()).toEqual(ENTRY);
+    expect(store.getCutRecord()).toBeNull();
+  });
+
+  it('remembers a cut until its first restore', () => {
+    const store = createGraphClipboardStore({ createChannel: () => null });
+    store.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [{ id: 'edge' }] });
+    expect(store.getCutRecord()).toEqual({
+      payloadId: 'payload-1', kbSlug: 'music', boundaryRelations: [{ id: 'edge' }], consumed: false,
+    });
+    store.consumeCut('other-payload');
+    expect(store.getCutRecord().consumed).toBe(false);
+    store.consumeCut('payload-1');
+    expect(store.getCutRecord().consumed).toBe(true);
+  });
+
+  it('replaces a cut record with the next copy', () => {
+    const store = createGraphClipboardStore({ createChannel: () => null });
+    store.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [] });
+    store.setCopy(OTHER);
+    expect(store.getCutRecord()).toBeNull();
+  });
+
+  it('notifies subscribers and stops after unsubscribe', () => {
+    const store = createGraphClipboardStore({ createChannel: () => null });
+    const listener = vi.fn();
+    const unsubscribe = store.subscribe(listener);
+    store.setCopy(ENTRY);
+    store.clear();
+    unsubscribe();
+    store.setCopy(OTHER);
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares the latest copy with other tabs but keeps the cut record local', () => {
+    const createChannel = createChannelNetwork();
+    const tabA = createGraphClipboardStore({ createChannel });
+    const tabB = createGraphClipboardStore({ createChannel });
+    tabB.getEntry(); // subscribe tab B to the channel
+
+    tabA.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [] });
+
+    expect(tabB.getEntry()).toEqual(ENTRY);
+    expect(tabB.getCutRecord()).toBeNull();
+    expect(tabA.getCutRecord()).not.toBeNull();
+  });
+
+  it('clears every tab when one of them copies something else', () => {
+    const createChannel = createChannelNetwork();
+    const tabA = createGraphClipboardStore({ createChannel });
+    const tabB = createGraphClipboardStore({ createChannel });
+    tabB.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [] });
+    const listener = vi.fn();
+    tabB.subscribe(listener);
+
+    tabA.clear();
+
+    expect(tabB.getEntry()).toBeNull();
+    expect(tabB.getCutRecord()).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores malformed channel messages', () => {
+    const createChannel = createChannelNetwork();
+    const tabB = createGraphClipboardStore({ createChannel });
+    tabB.setCopy(ENTRY);
+    const intruder = createChannel();
+    intruder.postMessage({ type: 'set', entry: { html: 42 } });
+    intruder.postMessage('nonsense');
+    expect(tabB.getEntry()).toEqual(ENTRY);
+  });
+
+  it('closes its channel when disposed', () => {
+    const close = vi.fn();
+    const store = createGraphClipboardStore({ createChannel: () => ({ postMessage() {}, close, onmessage: null }) });
+    store.setCopy(ENTRY);
+    store.dispose();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+});
