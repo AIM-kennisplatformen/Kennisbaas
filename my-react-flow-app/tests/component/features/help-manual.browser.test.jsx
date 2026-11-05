@@ -1,7 +1,7 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { expect } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { FloatingButtonBar } from '@/components/FloatingButtonBar';
@@ -12,6 +12,7 @@ import { writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
 
 const feature = await loadFeature('./help-manual.feature');
+const DEFAULT_VIEWPORT = { width: window.innerWidth, height: window.innerHeight };
 let screen;
 
 function LocationProbe() {
@@ -64,6 +65,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
   AfterEachScenario(async () => {
     await cleanup();
     window.localStorage.removeItem(SEEN_RELEASE_STORAGE_KEY);
+    await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height);
   });
 
   Scenario('The help button opens the manual on Basics', ({ Given, When, Then }) => {
@@ -247,6 +249,34 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     And('the concept is still open and the other concept still selected', async () => {
       await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
       await expect.element(screen.getByTestId('rf__node-entity-b')).toHaveClass('selected');
+    });
+  });
+
+  Scenario('The manual fits a phone screen', ({ Given, And, Then }) => {
+    Given('the screen is as narrow as a phone', () => page.viewport(375, 740));
+    And('the editor\'s floating buttons are on screen', () => renderChrome());
+    And('I opened the manual with the help button', openWithButton);
+    Then('the manual has no sideways scrolling', () => {
+      const dialog = manual().element();
+      const frame = dialog.getBoundingClientRect();
+      expect(frame.left).toBeGreaterThanOrEqual(0);
+      expect(frame.right).toBeLessThanOrEqual(window.innerWidth);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+      for (const element of [dialog, ...dialog.querySelectorAll('*')]) {
+        const scrolls = element === dialog || ['auto', 'scroll'].includes(getComputedStyle(element).overflowX);
+        if (scrolls && element.scrollWidth > element.clientWidth + 1) {
+          throw new Error(`Sideways scrolling in <${element.tagName.toLowerCase()}>`);
+        }
+        if (element.getBoundingClientRect().right > frame.right + 1) {
+          throw new Error(`<${element.tagName.toLowerCase()}> sticks out of the manual`);
+        }
+      }
+    });
+    And('each row puts its explanation under its name', () => {
+      const row = screen.getByTestId('help-row-fit-map').element();
+      const term = row.querySelector('dt').getBoundingClientRect();
+      const body = row.querySelector('dd').getBoundingClientRect();
+      expect(body.top).toBeGreaterThanOrEqual(term.bottom - 1);
     });
   });
 });

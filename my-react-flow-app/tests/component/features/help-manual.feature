@@ -82,3 +82,10 @@ Feature: The in-app manual and its release notes
     When I press Escape
     Then the manual is closed
     And the concept is still open and the other concept still selected
+
+  Scenario: The manual fits a phone screen
+    Given the screen is as narrow as a phone
+    And the editor's floating buttons are on screen
+    And I opened the manual with the help button
+    Then the manual has no sideways scrolling
+    And each row puts its explanation under its name
