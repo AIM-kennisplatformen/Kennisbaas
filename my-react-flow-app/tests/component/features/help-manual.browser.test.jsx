@@ -1,0 +1,252 @@
+import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { expect } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { cleanup, render } from 'vitest-browser-react/pure';
+
+import { FloatingButtonBar } from '@/components/FloatingButtonBar';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { CURRENT_VERSION, OPEN_RELEASES, RELEASES } from '@/help/releases';
+import { SEEN_RELEASE_STORAGE_KEY } from '@/help/seenRelease';
+import { writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
+import { GraphWorkspace } from '../renderers/render-graph-workspace';
+
+const feature = await loadFeature('./help-manual.feature');
+let screen;
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location-search">{location.search}</output>;
+}
+
+// The real FloatingButtonBar is what App.jsx mounts; rendering it proves the
+// manual is reachable from the editor without App.jsx knowing about it.
+function EditorChrome({ entries = ['/kb/music'], children = null }) {
+  return (
+    <MemoryRouter initialEntries={entries}>
+      <LocationProbe />
+      {children}
+      <FloatingButtonBar dispatch={() => {}} onFcoseLayout={() => {}} />
+    </MemoryRouter>
+  );
+}
+
+async function renderChrome(props = {}) {
+  screen = await render(<EditorChrome {...props} />);
+  await expect.element(screen.getByTestId('help-button')).toBeVisible();
+}
+
+function manual() {
+  return screen.getByRole('dialog', { name: 'How Kennisbaas works' });
+}
+
+async function expectManualOn(label) {
+  await expect.element(manual()).toBeVisible();
+  await expect.element(manual().getByRole('tab', { name: new RegExp(`^${label}`) })).toHaveAttribute('aria-selected', 'true');
+}
+
+async function expectManualClosed() {
+  await expect.poll(() => document.querySelector('[data-testid="help-manual"]')).toBeNull();
+}
+
+async function openWithButton() {
+  await screen.getByTestId('help-button').click();
+  await expect.element(manual()).toBeVisible();
+}
+
+async function openOnReleases() {
+  await openWithButton();
+  await manual().getByRole('tab', { name: /^Releases/ }).click();
+  await expectManualOn('Releases');
+}
+
+describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
+  AfterEachScenario(async () => {
+    await cleanup();
+    window.localStorage.removeItem(SEEN_RELEASE_STORAGE_KEY);
+  });
+
+  Scenario('The help button opens the manual on Basics', ({ Given, When, Then }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome());
+    When('I click the help button', () => screen.getByTestId('help-button').click());
+    Then('the manual is open on the "Basics" tab', () => expectManualOn('Basics'));
+  });
+
+  Scenario('Pressing ? on the map opens the manual', ({ Given, When, Then }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome());
+    When('I press "?" with nothing focused', async () => {
+      document.activeElement?.blur?.();
+      await userEvent.keyboard('?');
+    });
+    Then('the manual is open on the "Basics" tab', () => expectManualOn('Basics'));
+  });
+
+  Scenario('Pressing ? while typing types a question mark', ({ Given, And, When, Then }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome({ children: <input aria-label="Notes" /> }));
+    And('a text field has focus', () => screen.getByLabelText('Notes').click());
+    When('I type "?"', () => userEvent.keyboard('?'));
+    Then('the text field contains "?"', () => expect.element(screen.getByLabelText('Notes')).toHaveValue('?'));
+    And('the manual is closed', expectManualClosed);
+  });
+
+  Scenario('Pressing ? does nothing while another dialog is open', ({ Given, And, When, Then }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome({
+      children: (
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>Delete concept?</DialogTitle>
+            <DialogDescription>Another dialog</DialogDescription>
+            <button type="button">Inside</button>
+          </DialogContent>
+        </Dialog>
+      ),
+    }));
+    And('another dialog is open', () => expect.element(screen.getByRole('dialog', { name: 'Delete concept?' })).toBeVisible());
+    When('I press "?" inside that dialog', async () => {
+      screen.getByRole('button', { name: 'Inside' }).element().focus();
+      await userEvent.keyboard('?');
+    });
+    Then('the manual is closed', expectManualClosed);
+  });
+
+  Scenario('Escape closes the manual and returns focus to the help button', ({ Given, And, When, Then }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome());
+    And('I opened the manual with the help button', openWithButton);
+    When('I press Escape', () => userEvent.keyboard('{Escape}'));
+    Then('the manual is closed', expectManualClosed);
+    And('the help button has focus', () => expect.element(screen.getByTestId('help-button')).toHaveFocus());
+  });
+
+  Scenario('A manual opened with ? returns focus to where it was', ({ Given, And, When, Then }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome({ children: <button type="button">Elsewhere</button> }));
+    And('a button elsewhere on the page has focus', () => screen.getByRole('button', { name: 'Elsewhere' }).element().focus());
+    When('I press "?"', async () => {
+      await userEvent.keyboard('?');
+      await expect.element(manual()).toBeVisible();
+    });
+    And('I press Escape', async () => {
+      await userEvent.keyboard('{Escape}');
+      await expectManualClosed();
+    });
+    Then('that button has focus again', () => expect.element(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus());
+  });
+
+  Scenario('Arrow keys move between tabs and the Releases tab shows the version', ({ Given, And, When, Then }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome());
+    And('I opened the manual with the help button', openWithButton);
+    When('I move to the last tab with the arrow keys', async () => {
+      manual().getByRole('tab', { name: 'Basics' }).element().focus();
+      await userEvent.keyboard('{ArrowLeft}');
+    });
+    Then('the "Releases" tab is selected', async () => {
+      await expectManualOn('Releases');
+      await expect.element(manual().getByRole('tab', { name: /^Releases/ })).toHaveFocus();
+    });
+    And('the Releases tab shows the current version', () => (
+      expect.element(manual().getByRole('tab', { name: /^Releases/ })).toHaveTextContent(`Releases ${CURRENT_VERSION}`)
+    ));
+  });
+
+  Scenario('The two newest releases are open and earlier releases are folded', ({ Given, And, Then }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome());
+    And('I opened the manual on the Releases tab', openOnReleases);
+    Then('the two newest releases are visible', async () => {
+      expect(OPEN_RELEASES).toBe(2);
+      for (const release of RELEASES.slice(0, OPEN_RELEASES)) {
+        await expect.element(screen.getByTestId(`help-release-${release.version}`)).toBeVisible();
+      }
+    });
+    And('the earlier releases are folded under "Earlier releases"', async () => {
+      const earlier = screen.getByTestId('help-earlier-releases');
+      const oldest = RELEASES.at(-1).version;
+      const newestFolded = RELEASES[OPEN_RELEASES].version;
+      await expect.element(earlier).not.toHaveAttribute('open');
+      await expect.element(earlier.getByText(`Earlier releases · ${oldest} to ${newestFolded}`)).toBeVisible();
+      await expect.element(screen.getByTestId(`help-release-${newestFolded}`)).not.toBeVisible();
+    });
+  });
+
+  Scenario('An unseen release shows a dot until the Releases tab has been opened', ({ Given, And, Then, When }) => {
+    Given('this browser has not seen the current release', () => {
+      window.localStorage.removeItem(SEEN_RELEASE_STORAGE_KEY);
+    });
+    And('the editor\'s floating buttons are on screen', () => renderChrome());
+    Then('the help button shows a new-release dot', async () => {
+      await expect.element(screen.getByTestId('help-new-release-dot')).toBeInTheDocument();
+      await expect.element(screen.getByTestId('help-button')).toHaveAccessibleName(`Help and manual, new release ${CURRENT_VERSION}`);
+    });
+    When('I open the manual on the Releases tab', openOnReleases);
+    And('I close the manual', async () => {
+      await userEvent.keyboard('{Escape}');
+      await expectManualClosed();
+    });
+    Then('the help button shows no new-release dot', async () => {
+      await expect.element(screen.getByTestId('help-new-release-dot')).not.toBeInTheDocument();
+      await expect.element(screen.getByTestId('help-button')).toHaveAccessibleName('Help and manual');
+    });
+    And('the dot stays gone after the editor is opened again', async () => {
+      await cleanup();
+      await renderChrome();
+      await expect.element(screen.getByTestId('help-new-release-dot')).not.toBeInTheDocument();
+      expect(window.localStorage.getItem(SEEN_RELEASE_STORAGE_KEY)).toBe(CURRENT_VERSION);
+    });
+  });
+
+  Scenario('Search finds rows from any tab and the first Escape clears it', ({ Given, And, When, Then }) => {
+    Given('the editor\'s floating buttons are on screen', () => renderChrome());
+    And('I opened the manual with the help button', openWithButton);
+    When('I search the manual for "flip"', () => manual().getByRole('searchbox', { name: 'Search the manual' }).fill('flip'));
+    Then('the results include "Direction" from "Basics"', async () => {
+      const results = screen.getByTestId('help-search-results');
+      await expect.element(results.getByText('Direction', { exact: true })).toBeVisible();
+      await expect.element(results.getByText('Basics · Relations')).toBeVisible();
+    });
+    When('I press Escape', () => userEvent.keyboard('{Escape}'));
+    Then('the search is empty and the manual is still open', async () => {
+      await expect.element(manual().getByRole('searchbox', { name: 'Search the manual' })).toHaveValue('');
+      await expect.element(manual()).toBeVisible();
+    });
+  });
+
+  Scenario('A help address opens the manual on Releases', ({ Given, Then, And }) => {
+    Given('the editor is opened at an address asking for the Releases help tab', () => (
+      renderChrome({ entries: ['/kb/music?help=releases'] })
+    ));
+    Then('the manual is open on the "Releases" tab', () => expectManualOn('Releases'));
+    And('the address no longer asks for help', async () => {
+      const probe = screen.getByTestId('location-search').element();
+      await expect.poll(() => probe.textContent).toBe('');
+    });
+  });
+
+  Scenario('Keys pressed inside the manual never act on the map', ({ Given, And, When, Then }) => {
+    Given('a concept is open on the map with another concept selected', async () => {
+      writeSkipDeleteConfirm(false);
+      screen = await render(
+        <>
+          <GraphWorkspace confirmDeletes appKeyboard initialSelectedIds={['entity-b']} />
+          <EditorChrome />
+        </>,
+      );
+      await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
+      await expect.element(screen.getByTestId('rf__node-entity-b')).toHaveClass('selected');
+    });
+    And('the editor\'s floating buttons are on screen', () => expect.element(screen.getByTestId('help-button')).toBeVisible());
+    And('I opened the manual with the help button', openWithButton);
+    When('I press Backspace on a manual tab', async () => {
+      manual().getByRole('tab', { name: 'Basics' }).element().focus();
+      await userEvent.keyboard('{Backspace}');
+    });
+    Then('no delete confirmation appears', async () => {
+      // Give a window listener every chance to open the confirmation.
+      await new Promise((resolve) => { setTimeout(resolve, 150); });
+      expect(document.querySelector('[data-testid="delete-confirm-dialog"]')).toBeNull();
+    });
+    When('I press Escape', () => userEvent.keyboard('{Escape}'));
+    Then('the manual is closed', expectManualClosed);
+    And('the concept is still open and the other concept still selected', async () => {
+      await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
+      await expect.element(screen.getByTestId('rf__node-entity-b')).toHaveClass('selected');
+    });
+  });
+});

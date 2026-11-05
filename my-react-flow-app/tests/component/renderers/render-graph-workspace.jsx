@@ -67,6 +67,10 @@ export function GraphWorkspace({
   // scenarios that assert on the todo list should pay for that.
   realTodoDrawer = false,
   editingState = CollaborationEditing.ENABLED,
+  // Opt-in: mirror App.jsx's window-level Escape and Delete listeners, which
+  // see every keydown that bubbles up to window and treat anything that is not
+  // a text field as the canvas.
+  appKeyboard = false,
 }) {
   const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
   const [entitiesState, setEntitiesState] = useState(initialEntities);
@@ -286,6 +290,31 @@ export function GraphWorkspace({
     setDeleteRequest((current) => current.open ? current : { open: true, ids: [...ids] });
     setDontAskAgain(false);
   };
+
+  const appKeyboardRef = useRef(null);
+  useEffect(() => {
+    appKeyboardRef.current = (event) => {
+      const element = event.composedPath?.()[0] ?? event.target;
+      const kind = element?.isContentEditable ? 'wiki'
+        : (element?.tagName === 'INPUT' || element?.tagName === 'TEXTAREA') ? 'input' : 'canvas';
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (kind === 'wiki') setSelectedId(null);
+        else if (kind === 'canvas') setSelectedIds(new Set());
+      }
+      if ((event.key === 'Backspace' || event.key === 'Delete') && kind === 'canvas') {
+        // A selection stands in for React Flow's own delete key; otherwise App
+        // deletes the open concept.
+        if (selectedIds.size > 0) requestNodeDeletion([...selectedIds]);
+        else if (selectedId) requestNodeDeletion([selectedId]);
+      }
+    };
+  });
+  useEffect(() => {
+    if (!appKeyboard) return undefined;
+    const onKeyDown = (event) => appKeyboardRef.current?.(event);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [appKeyboard]);
 
   const edges = edgesState.map((edge) => ({
     id: String(edge.arrow_uuid),

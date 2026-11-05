@@ -1,4 +1,5 @@
 import { Button } from './ui/button';
+import { HelpButton } from '../help/HelpButton';
 import {
   CMD_VIEW_FIT_MAP,
   CMD_NAV_DESELECT_ALL,
@@ -104,6 +105,8 @@ export function FloatingButtonBar({
           <Sparkles className="w-4 h-4" />
           <span>{isAnimating ? 'Animating…' : 'Clean-up layout'}</span>
         </Button>
+        {/* Help and manual, in the outer corner; it owns the `?` key and its dialog. */}
+        <HelpButton />
       </div>
     </>
   );

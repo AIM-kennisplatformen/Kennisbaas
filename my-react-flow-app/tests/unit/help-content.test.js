@@ -10,6 +10,8 @@ import {
   formatReleaseDate,
 } from '../../src/help/releases';
 import { searchManual } from '../../src/help/search';
+import { isReleaseUnseen } from '../../src/help/seenRelease';
+import { shouldOpenHelp } from '../../src/help/helpShortcut';
 import { SHORTCUTS } from '../../src/help/shortcuts';
 import { displayKeys, spokenKeys } from '../../src/utils/platform';
 
@@ -172,5 +174,56 @@ describe('manual search', () => {
     const [first] = searchManual('flip');
     expect(first.tab.id).toBeTruthy();
     expect(first.section.title).toBeTruthy();
+  });
+});
+
+describe('the ? key', () => {
+  const page = { querySelector: () => null };
+  const pageWithOpenDialog = { querySelector: (selector) => (selector.includes('data-state="open"') ? {} : null) };
+  const canvas = { tagName: 'DIV', isContentEditable: false, closest: () => null };
+  const press = (overrides = {}) => ({
+    key: '?', shiftKey: true, ctrlKey: false, metaKey: false, altKey: false,
+    repeat: false, isComposing: false, defaultPrevented: false, target: canvas, ...overrides,
+  });
+
+  it('opens the manual from the map', () => {
+    expect(shouldOpenHelp(press(), { document: page })).toBe(true);
+  });
+
+  it.each([
+    ['another key', press({ key: '/' })],
+    ['a text field', press({ target: { ...canvas, tagName: 'INPUT' } })],
+    ['a text area', press({ target: { ...canvas, tagName: 'TEXTAREA' } })],
+    ['a select', press({ target: { ...canvas, tagName: 'SELECT' } })],
+    ['the wiki', press({ target: { ...canvas, isContentEditable: true } })],
+    ['another dialog or popover', press({ target: { ...canvas, closest: () => ({}) } })],
+    ['IME composition', press({ isComposing: true })],
+    ['a held key', press({ repeat: true })],
+    ['a handled event', press({ defaultPrevented: true })],
+    ['the command key', press({ metaKey: true })],
+    ['Ctrl without Alt', press({ ctrlKey: true })],
+  ])('ignores %s', (_label, event) => {
+    expect(shouldOpenHelp(event, { document: page })).toBe(false);
+  });
+
+  it('accepts ? typed with AltGr (Ctrl+Alt) on layouts that need it', () => {
+    expect(shouldOpenHelp(press({ ctrlKey: true, altKey: true }), { document: page })).toBe(true);
+  });
+
+  it('stays quiet while a dialog is open or the manual already is', () => {
+    expect(shouldOpenHelp(press(), { document: pageWithOpenDialog })).toBe(false);
+    expect(shouldOpenHelp(press(), { document: page, manualOpen: true })).toBe(false);
+  });
+});
+
+describe('new release cue', () => {
+  it('shows until this browser has seen the current release', () => {
+    expect(isReleaseUnseen('', '0.17')).toBe(true);
+    expect(isReleaseUnseen('0.16', '0.17')).toBe(true);
+    expect(isReleaseUnseen('0.17', '0.17')).toBe(false);
+  });
+
+  it('never shows when the browser cannot remember a dismissal', () => {
+    expect(isReleaseUnseen(null, '0.17')).toBe(false);
   });
 });

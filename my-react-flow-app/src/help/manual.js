@@ -196,6 +196,9 @@ export const MANUAL_TABS = [
   },
 ];
 
+/** Tab ids the manual can open on, including the Releases tab; also the values of `?help=`. */
+export const HELP_TAB_IDS = [...MANUAL_TABS.map((tab) => tab.id), 'releases'];
+
 /** Every row with the tab and section it belongs to, in manual order. */
 export function manualRows(tabs = MANUAL_TABS) {
   return tabs.flatMap((tab) => tab.sections.flatMap((section) => (
