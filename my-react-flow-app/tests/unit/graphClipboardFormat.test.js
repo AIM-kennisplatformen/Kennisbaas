@@ -287,7 +287,96 @@ describe('validateClipboardPayload', () => {
     expect(validateClipboardPayload(raw)).toEqual({ ok: false, reason: 'invalid-relation' });
   });
 
+  it('skips prototype keys in attributes instead of changing the object prototype', () => {
+    const raw = JSON.parse(JSON.stringify(valid()).replace('"attributes":{"instrument"', '"attributes":{"__proto__":{"polluted":true},"constructor":1,"instrument"'));
+    const { payload } = validateClipboardPayload(raw);
+    const { attributes } = payload.concepts[0];
+    expect(Object.getPrototypeOf(attributes)).toBe(Object.prototype);
+    expect(attributes.polluted).toBeUndefined();
+    expect(Object.keys(attributes)).toEqual(['instrument', 'subsets']);
+  });
+
+  it.each([
+    ['a far-away position', (raw) => { raw.concepts[0].x = 2 * CLIPBOARD_LIMITS.maxCoordinate; }, 'invalid-concept'],
+    ['an enormous fragment size', (raw) => { raw.size.width = 5 * CLIPBOARD_LIMITS.maxCoordinate; }, 'invalid-size'],
+  ])('rejects %s', (_name, mutate, reason) => {
+    const raw = valid();
+    mutate(raw);
+    expect(validateClipboardPayload(raw)).toEqual({ ok: false, reason });
+  });
+
   it.each([null, 'text', 42, []])('rejects a non-object payload (%j)', (raw) => {
     expect(validateClipboardPayload(raw).ok).toBe(false);
+  });
+});
+
+describe('wiki sanitising', () => {
+  function withWiki(children) {
+    const raw = structuredClone(buildSample());
+    raw.concepts[0].wiki = { root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children } };
+    return raw;
+  }
+
+  function paragraph(...children) {
+    return { type: 'paragraph', version: 1, direction: null, format: '', indent: 0, textFormat: 0, textStyle: '', children };
+  }
+
+  function text(value, extra = {}) {
+    return { type: 'text', version: 1, text: value, format: 0, style: '', mode: 'normal', detail: 0, ...extra };
+  }
+
+  function sanitized(children) {
+    const result = validateClipboardPayload(withWiki(children));
+    return result.ok ? result.payload.concepts[0].wiki.root.children : result.reason;
+  }
+
+  it.each([
+    ['a heading tag that is not h1 to h6', [{ type: 'heading', tag: 'h1 onclick=x', version: 1, children: [] }]],
+    ['a text node directly under the root', [text('loose')]],
+    ['a list item outside a list', [{ type: 'listitem', version: 1, value: 1, children: [] }]],
+    ['an unknown list type', [{ type: 'list', listType: 'spiral', start: 1, version: 1, children: [] }]],
+    ['children under a text node', [paragraph({ ...text('x'), children: [] })]],
+    ['a non-numeric text format', [paragraph(text('x', { format: 'bold' }))]],
+    ['an out-of-range indent', [{ ...paragraph(), indent: 9999 }]],
+    ['an unknown text mode', [paragraph(text('x', { mode: 'evil' }))]],
+    ['a block inside a paragraph', [paragraph(paragraph())]],
+  ])('rejects %s', (_name, children) => {
+    expect(sanitized(children)).toBe('invalid-wiki');
+  });
+
+  it('drops inline styles, node state and unknown keys', () => {
+    const [result] = sanitized([{
+      ...paragraph(text('x', { style: 'background:url(https://evil.example)', $: { evil: 1 }, onclick: 'x' })),
+      textStyle: 'color:red',
+      $: { state: true },
+    }]);
+    expect(result.textStyle).toBe('');
+    expect(result).not.toHaveProperty('$');
+    expect(result.children[0]).toEqual(text('x'));
+  });
+
+  it('turns a non-string wiki-link entity type into null', () => {
+    const [result] = sanitized([paragraph({
+      type: 'wiki-link', version: 1, target: 'Jazz', targetId: null, displayText: null, entityType: { evil: true },
+      direction: null, format: '', indent: 0, children: [text('Jazz')],
+    })]);
+    expect(result.children[0].entityType).toBeNull();
+  });
+
+  it('keeps every field the editor writes for headings, lists, quotes, code and links', () => {
+    const children = [
+      { type: 'heading', tag: 'h2', version: 1, direction: 'ltr', format: 'center', indent: 0, children: [text('Title')] },
+      {
+        type: 'list', listType: 'number', start: 3, tag: 'ol', version: 1, direction: null, format: '', indent: 0,
+        children: [{ type: 'listitem', value: 3, version: 1, direction: null, format: '', indent: 1, children: [text('One')] }],
+      },
+      { type: 'quote', version: 1, direction: null, format: '', indent: 0, children: [text('Q'), { type: 'linebreak', version: 1 }] },
+      { type: 'code', language: 'js', version: 1, direction: null, format: '', indent: 0, children: [text('x()')] },
+      paragraph({
+        type: 'link', url: 'https://example.com', rel: 'noreferrer', target: null, title: null,
+        version: 1, direction: null, format: '', indent: 0, children: [text('site', { format: 1 })],
+      }),
+    ];
+    expect(sanitized(structuredClone(children))).toEqual(children);
   });
 });

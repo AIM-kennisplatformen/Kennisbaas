@@ -27,6 +27,8 @@ export const CLIPBOARD_LIMITS = Object.freeze({
   /** Serialized JSON characters of one concept's wiki. */
   maxWikiLength: 4 * 1024 * 1024,
   maxWikiDepth: 100,
+  /** Flow coordinates (relative positions and fragment size) stay within this. */
+  maxCoordinate: 1_000_000,
 });
 
 // Mirrors normalizeEntityRecord's default for records without a type.
@@ -291,9 +293,14 @@ function readString(value, reason, fallback = undefined) {
 }
 
 function readFinite(value, reason) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) fail(reason);
+  if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > CLIPBOARD_LIMITS.maxCoordinate) {
+    fail(reason);
+  }
   return value;
 }
+
+/** Keys that would change an object's prototype or shadow its constructor. */
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function isScalar(value) {
   return value === null
@@ -307,6 +314,7 @@ function readAttributes(value, reason) {
   if (!isPlainObject(value)) fail(reason);
   const attributes = {};
   for (const [name, item] of Object.entries(value)) {
+    if (UNSAFE_KEYS.has(name)) continue;
     if (name.length === 0 || name.length > 256) fail(reason);
     if (Array.isArray(item)) {
       if (!item.every(isScalar)) fail(reason);
@@ -320,28 +328,164 @@ function readAttributes(value, reason) {
   return attributes;
 }
 
+// --- Wiki sanitising ---------------------------------------------------------
+//
+// Every node is rebuilt from an allow-list of the fields the wiki editor
+// writes, with values checked by type and range. Wrong values reject the
+// payload; inline styles become '' (the app never writes them, and a style can
+// fetch remote resources for every viewer); node state and unknown keys go.
+// Missing fields get Lexical's defaults: its importJSON copies them as-is, and
+// an undefined property would otherwise be synced into the Y.js tree.
+
+const ELEMENT_FORMATS = new Set(['', 'left', 'start', 'center', 'right', 'end', 'justify']);
+const DIRECTIONS = new Set(['ltr', 'rtl']);
+const TEXT_MODES = new Set(['normal', 'token', 'segmented']);
+const HEADING_TAGS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+const LIST_TYPES = new Set(['bullet', 'number', 'check']);
+const MAX_TEXT_FORMAT = 2047; // every Lexical text format bit (bold … capitalize)
+const MAX_INDENT = 50;
+
+const BLOCK_TYPES = new Set(['paragraph', 'heading', 'quote', 'list', 'code']);
+const INLINE_TYPES = new Set(['text', 'linebreak', 'tab', 'link', 'wiki-link']);
+const ALLOWED_CHILDREN = {
+  root: BLOCK_TYPES,
+  paragraph: INLINE_TYPES,
+  heading: INLINE_TYPES,
+  quote: INLINE_TYPES,
+  code: new Set(['text', 'linebreak', 'tab']),
+  list: new Set(['listitem']),
+  listitem: new Set([...INLINE_TYPES, 'list']),
+  link: new Set(['text', 'linebreak', 'tab']),
+  'wiki-link': new Set(['text']),
+};
+
+function wikiInteger(value, min, max) {
+  if (!Number.isInteger(value) || value < min || value > max) fail('invalid-wiki');
+  return value;
+}
+
+function wikiStringOrNull(value, maxLength = 2048) {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string' || value.length > maxLength) fail('invalid-wiki');
+  return value;
+}
+
+/** Copy `field` through `check` only when the node has it. */
+function copyOptional(target, node, field, check) {
+  if (Object.hasOwn(node, field)) target[field] = check(node[field]);
+}
+
+/** Copy `field` through `check`, or the editor's default when it is missing. */
+function copyOrDefault(target, node, field, check, fallback) {
+  target[field] = node[field] === undefined ? fallback : check(node[field]);
+}
+
+function sanitizeElementBase(node, target) {
+  copyOrDefault(target, node, 'direction', (value) => {
+    if (value !== null && !DIRECTIONS.has(value)) fail('invalid-wiki');
+    return value;
+  }, null);
+  copyOrDefault(target, node, 'format', (value) => {
+    if (!ELEMENT_FORMATS.has(value)) fail('invalid-wiki');
+    return value;
+  }, '');
+  copyOrDefault(target, node, 'indent', (value) => wikiInteger(value, 0, MAX_INDENT), 0);
+  copyOptional(target, node, 'textFormat', (value) => wikiInteger(value, 0, MAX_TEXT_FORMAT));
+  copyOptional(target, node, 'textStyle', () => '');
+}
+
+function sanitizeTextFields(node, target) {
+  copyOrDefault(target, node, 'format', (value) => wikiInteger(value, 0, MAX_TEXT_FORMAT), 0);
+  copyOrDefault(target, node, 'detail', (value) => wikiInteger(value, 0, 3), 0);
+  copyOrDefault(target, node, 'mode', (value) => {
+    if (!TEXT_MODES.has(value)) fail('invalid-wiki');
+    return value;
+  }, 'normal');
+  target.style = '';
+}
+
+function sanitizeWikiNode(node, depth) {
+  if (!isPlainObject(node) || depth > CLIPBOARD_LIMITS.maxWikiDepth) fail('invalid-wiki');
+  const { type } = node;
+  if (typeof type !== 'string' || !EDITOR_NODE_TYPES.has(type)) fail('invalid-wiki');
+  const target = { type };
+  copyOrDefault(target, node, 'version', (value) => wikiInteger(value, 0, 1000), 1);
+
+  switch (type) {
+    case 'text':
+    case 'tab':
+      if (typeof node.text !== 'string' || node.text.length > CLIPBOARD_LIMITS.maxStringLength) fail('invalid-wiki');
+      target.text = type === 'tab' ? '\t' : node.text;
+      sanitizeTextFields(node, target);
+      break;
+    case 'linebreak':
+      break;
+    case 'heading':
+      if (!HEADING_TAGS.has(node.tag)) fail('invalid-wiki');
+      target.tag = node.tag;
+      break;
+    case 'list':
+      if (!LIST_TYPES.has(node.listType)) fail('invalid-wiki');
+      target.listType = node.listType;
+      copyOrDefault(target, node, 'start', (value) => wikiInteger(value, 0, 1_000_000), 1);
+      target.tag = node.listType === 'number' ? 'ol' : 'ul';
+      break;
+    case 'listitem':
+      copyOrDefault(target, node, 'value', (value) => wikiInteger(value, 0, 1_000_000), 1);
+      copyOptional(target, node, 'checked', (value) => {
+        if (value !== undefined && typeof value !== 'boolean') fail('invalid-wiki');
+        return value;
+      });
+      break;
+    case 'code':
+      copyOptional(target, node, 'language', (value) => (
+        typeof value === 'string' && /^[A-Za-z0-9_+#.-]{0,32}$/.test(value) ? value : null
+      ));
+      break;
+    case 'link':
+      if (typeof node.url !== 'string' || node.url.length > 2048) fail('invalid-wiki');
+      target.url = node.url;
+      for (const field of ['rel', 'target', 'title']) {
+        copyOrDefault(target, node, field, (value) => wikiStringOrNull(value, 256), null);
+      }
+      break;
+    case 'wiki-link':
+      if (typeof node.target !== 'string' || node.target.length > CLIPBOARD_LIMITS.maxStringLength) fail('invalid-wiki');
+      target.target = node.target;
+      if (node.targetId != null && !isValidId(node.targetId)) fail('invalid-wiki');
+      target.targetId = node.targetId ?? null;
+      target.displayText = wikiStringOrNull(node.displayText, CLIPBOARD_LIMITS.maxStringLength);
+      copyOrDefault(target, node, 'entityType', (value) => (
+        typeof value === 'string' && value.length <= 256 ? value : null
+      ), null);
+      break;
+    default:
+      break;
+  }
+
+  const allowedChildren = ALLOWED_CHILDREN[type];
+  if (!allowedChildren) {
+    if (node.children !== undefined) fail('invalid-wiki');
+    return target;
+  }
+  if (type !== 'linebreak') sanitizeElementBase(node, target);
+  if (node.children === undefined) {
+    target.children = [];
+    return target;
+  }
+  if (!Array.isArray(node.children)) fail('invalid-wiki');
+  target.children = node.children.map((child) => {
+    if (!isPlainObject(child) || !allowedChildren.has(child.type)) fail('invalid-wiki');
+    return sanitizeWikiNode(child, depth + 1);
+  });
+  return target;
+}
+
 function validateWiki(wiki) {
   if (wiki === null || wiki === undefined) return null;
   if (!isPlainObject(wiki) || !isPlainObject(wiki.root) || wiki.root.type !== 'root') fail('invalid-wiki');
   if (JSON.stringify(wiki).length > CLIPBOARD_LIMITS.maxWikiLength) fail('invalid-wiki');
-  const stack = [[wiki.root, 1]];
-  while (stack.length > 0) {
-    const [node, depth] = stack.pop();
-    if (!isPlainObject(node) || depth > CLIPBOARD_LIMITS.maxWikiDepth) fail('invalid-wiki');
-    if (typeof node.type !== 'string' || !EDITOR_NODE_TYPES.has(node.type)) fail('invalid-wiki');
-    if (node.type === 'root' && depth !== 1) fail('invalid-wiki');
-    if (node.type === 'text' && typeof node.text !== 'string') fail('invalid-wiki');
-    if (node.type === 'wiki-link') {
-      if (typeof node.target !== 'string') fail('invalid-wiki');
-      if (node.targetId != null && !isValidId(node.targetId)) fail('invalid-wiki');
-      if (node.displayText != null && typeof node.displayText !== 'string') fail('invalid-wiki');
-    }
-    if (node.children !== undefined) {
-      if (!Array.isArray(node.children)) fail('invalid-wiki');
-      for (const child of node.children) stack.push([child, depth + 1]);
-    }
-  }
-  return structuredClone(wiki);
+  return { root: sanitizeWikiNode(wiki.root, 1) };
 }
 
 function validateConcept(raw, seenIds) {
@@ -401,9 +545,10 @@ export function validateClipboardPayload(raw) {
     if (!isValidId(raw.id)) fail('invalid-id');
     const source = isPlainObject(raw.source) ? raw.source : {};
     const size = raw.size;
+    const maxSize = 2 * CLIPBOARD_LIMITS.maxCoordinate;
     if (!isPlainObject(size)
-      || typeof size.width !== 'number' || !Number.isFinite(size.width) || size.width < 0
-      || typeof size.height !== 'number' || !Number.isFinite(size.height) || size.height < 0) {
+      || typeof size.width !== 'number' || !Number.isFinite(size.width) || size.width < 0 || size.width > maxSize
+      || typeof size.height !== 'number' || !Number.isFinite(size.height) || size.height < 0 || size.height > maxSize) {
       fail('invalid-size');
     }
     if (!Array.isArray(raw.concepts) || raw.concepts.length === 0) fail('invalid-concepts');
