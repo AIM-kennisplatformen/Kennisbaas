@@ -35,9 +35,10 @@ describe('graphClipboardStore', () => {
 
   it('remembers a cut until its first restore', () => {
     const store = createGraphClipboardStore({ createChannel: () => null });
-    store.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [{ id: 'edge' }] });
+    const createdAt = { concepts: { a: '2020-01-01T00:00:00' }, relations: {} };
+    store.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [{ id: 'edge' }], createdAt });
     expect(store.getCutRecord()).toEqual({
-      payloadId: 'payload-1', kbSlug: 'music', boundaryRelations: [{ id: 'edge' }], consumed: false,
+      payloadId: 'payload-1', kbSlug: 'music', boundaryRelations: [{ id: 'edge' }], createdAt, consumed: false,
     });
     store.consumeCut('other-payload');
     expect(store.getCutRecord().consumed).toBe(false);

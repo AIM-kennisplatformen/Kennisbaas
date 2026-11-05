@@ -142,7 +142,7 @@ describe('planGraphPaste in copy mode', () => {
       description: 'd',
       weight: 0.5,
     }]);
-    expect(result.bounds).toEqual({ x: 1000, y: 500, width: 400, height: 100 });
+    expect(result.bounds).toEqual({ x: 1000, y: 500, width: 300 + 160, height: 40 + 80 });
     expect(result.idMap.get('miles')).toBe('new-1');
   });
 
@@ -196,6 +196,20 @@ describe('schema projection', () => {
     ['a boolean string', { active: 'true' }, { active: true }],
     ['a parseable datetime', { debut: '1945-11-26T00:00:00Z' }, { debut: '1945-11-26T00:00:00Z' }],
     ['an unparseable datetime', { debut: 'yesterday-ish' }, {}],
+    ['a bare number as a datetime', { debut: '1' }, {}],
+    ['a month-name datetime', { debut: 'March 5' }, {}],
+    ['a slash-separated datetime', { debut: '2020/03/05' }, {}],
+    ['an RFC 1123 datetime', { debut: 'Thu, 05 Mar 2020 00:00:00 GMT' }, {}],
+    ['an impossible calendar date', { debut: '2020-02-30' }, {}],
+    ['hour 24', { debut: '2020-03-05T24:00' }, {}],
+    ['a date-only ISO value', { debut: '2020-03-05' }, { debut: '2020-03-05' }],
+    ['an ISO value with minutes', { debut: '2020-03-05T10:15' }, { debut: '2020-03-05T10:15' }],
+    ['an ISO value with microseconds and a space', { debut: '2020-03-05 10:15:30.123456' }, { debut: '2020-03-05 10:15:30.123456' }],
+    ['an ISO value with an offset', { debut: '2020-03-05T10:15:30+02:00' }, { debut: '2020-03-05T10:15:30+02:00' }],
+    ['an unsafe integer', { born: 1e21 }, {}],
+    ['an unsafe integer string', { born: '9007199254740993' }, {}],
+    ['a padded integer string', { born: ' 12' }, {}],
+    ['a decimal integer string', { born: '1.0' }, {}],
     ['a value outside the options', { era: 'fusion' }, {}],
     ['a value inside the options', { era: 'cool' }, { era: 'cool' }],
     ['a scalar into a multi-valued field', { subsets: 'team-b' }, { subsets: ['team-b'] }],
@@ -214,6 +228,11 @@ describe('schema projection', () => {
     const { entities, notices } = project({ instrument: 'sax', bpm: 120, label_name: 'Blue Note' });
     expect(entities[0]).not.toHaveProperty('bpm');
     expect(notices.droppedFields).toEqual(['bpm', 'label_name']);
+  });
+
+  it('reports values that do not fit the target field, but not empty ones', () => {
+    const { notices } = project({ era: 'fusion', born: 'nineteen', rating: '', instrument: null });
+    expect(notices.droppedValues).toEqual(['era', 'born']);
   });
 
   it('turns a concept of a missing type into an unidentified concept without attributes', () => {
@@ -317,6 +336,46 @@ describe('planGraphPaste in restore mode', () => {
   });
 });
 
+describe('restore details', () => {
+  it('keeps the original ids but suffixes a title someone reused meanwhile', () => {
+    const result = plan({ mode: 'restore', existingEntities: [{ concept_uuid: 'new-jazz', label: 'Jazz' }] });
+    expect(result.conceptIds).toEqual(['miles', 'jazz']);
+    expect(result.entities.map(({ label }) => label)).toEqual(['Miles Davis', 'Jazz (copy)']);
+    expect(wikiLinks(result.wikis[0].state)[0]).toEqual(expect.objectContaining({ targetId: 'jazz', target: 'Jazz (copy)' }));
+  });
+
+  it('keeps the original creation times of restored concepts and relations, never of copies', () => {
+    const createdAt = {
+      concepts: { miles: '2020-01-01T00:00:00', jazz: 'not a date' },
+      relations: { 'miles-jazz': '2021-06-01T12:00:00Z' },
+    };
+    const restored = plan({ mode: 'restore', existingEntities: [], createdAt });
+    expect(restored.entities[0].created_at).toBe('2020-01-01T00:00:00');
+    expect(restored.entities[1]).not.toHaveProperty('created_at');
+    expect(restored.edges[0].created_at).toBe('2021-06-01T12:00:00Z');
+    const copied = plan({ mode: 'copy', createdAt });
+    expect(copied.entities[0]).not.toHaveProperty('created_at');
+    expect(copied.edges[0]).not.toHaveProperty('created_at');
+  });
+
+  it('never throws on legacy boundary relations (self-loops, duplicate pairs, missing ends)', () => {
+    const boundaryRelations = [
+      { id: 'loop', source: 'jazz', target: 'jazz', type_name: 'generic_arrow', label_forward: '', label_backward: '', flipped_direction: false, description: '', attributes: {} },
+      { id: 'twin-1', source: 'outside', target: 'jazz', type_name: 'generic_arrow', label_forward: '', label_backward: '', flipped_direction: false, description: '', attributes: {} },
+      { id: 'twin-2', source: 'jazz', target: 'outside', type_name: 'generic_arrow', label_forward: '', label_backward: '', flipped_direction: false, description: '', attributes: {} },
+      { id: 'void', source: 'nowhere', target: 'jazz', type_name: 'generic_arrow', label_forward: '', label_backward: '', flipped_direction: false, description: '', attributes: {} },
+    ];
+    expect(() => plan({ mode: 'restore', existingEntities: [{ concept_uuid: 'outside', label: 'Bebop' }], boundaryRelations })).not.toThrow();
+  });
+});
+
+describe('planned bounds', () => {
+  it('derive from the planned positions, not from the payload\u2019s claimed size', () => {
+    const result = plan({ payload: payload({ size: { width: 900_000, height: 900_000 } }) });
+    expect(result.bounds).toEqual({ x: 1000, y: 500, width: 300 + 160, height: 40 + 80 });
+  });
+});
+
 describe('decidePasteMode', () => {
   const cutRecord = { payloadId: 'payload-1', kbSlug: 'music', consumed: false, boundaryRelations: [{ id: 'rock-jazz' }] };
   const free = { hasEntity: () => false, hasEdge: () => false };
@@ -347,6 +406,14 @@ describe('assignUniqueTitles', () => {
     ['leaves placeholders alone', ['????', ''], ['????', ''], ['????', '']],
   ])('%s', (_name, labels, existing, expected) => {
     expect(assignUniqueTitles(labels, existing)).toEqual(expected);
+  });
+
+  it('stays fast for thousands of identical titles', () => {
+    const started = performance.now();
+    const titles = assignUniqueTitles(Array.from({ length: 9_999 }, () => 'Jazz'), ['Jazz']);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(titles.at(-1)).toBe('Jazz (copy 9999)');
+    expect(new Set(titles.map((title) => title.toLowerCase())).size).toBe(9_999);
   });
 });
 
@@ -405,6 +472,13 @@ describe('getRevealViewport', () => {
       .toEqual({ x: 900 - 3050 * 0.5, y: 400 - 3050 * 0.5, zoom: 0.5 });
   });
 
+  it('never zooms beyond the canvas zoom limits', () => {
+    const tiny = getRevealViewport({ bounds: { x: 0, y: 0, width: 1e9, height: 1e9 }, viewport: { x: 0, y: 0, zoom: 1 }, area, minZoom: 0.25, maxZoom: 2 });
+    expect(tiny.zoom).toBe(0.25);
+    const far = getRevealViewport({ bounds: { x: 5000, y: 5000, width: 10, height: 10 }, viewport: { x: 0, y: 0, zoom: 3 }, area, minZoom: 0.25, maxZoom: 2 });
+    expect(far.zoom).toBe(2);
+  });
+
   it('zooms out only as far as needed to fit large bounds', () => {
     const result = getRevealViewport({ bounds: { x: 0, y: 0, width: 1840, height: 100 }, viewport: { x: 0, y: 0, zoom: 1 }, area, padding: 40 });
     expect(result.zoom).toBeCloseTo(0.5);
@@ -417,6 +491,7 @@ describe('messages', () => {
     expect(formatPasteNotice({
       missingConceptTypes: [{ typeName: 'Album', count: 2 }],
       droppedFields: ['bpm', 'label_name'],
+      droppedValues: [],
       missingRelationTypes: [],
       droppedRelations: 0,
     }, 5)).toBe(
@@ -424,10 +499,28 @@ describe('messages', () => {
     );
   });
 
+  it('names values that did not fit in a second sentence', () => {
+    expect(formatPasteNotice({
+      missingConceptTypes: [],
+      droppedFields: [],
+      droppedValues: ['era'],
+      missingRelationTypes: [],
+      droppedRelations: 0,
+    }, 2)).toBe(`Pasted 2 concepts. Left out because they don't fit here: the value of "era".`);
+    expect(formatPasteNotice({
+      missingConceptTypes: [],
+      droppedFields: ['bpm'],
+      droppedValues: ['era', 'born'],
+      missingRelationTypes: [],
+      droppedRelations: 0,
+    }, 1)).toBe(`Pasted 1 concept. Left out because this knowledgebase doesn't have them: field "bpm". Left out because they don't fit here: the values of "era", "born".`);
+  });
+
   it('names relation types and dropped relations in singular and plural', () => {
     expect(formatPasteNotice({
       missingConceptTypes: [{ typeName: 'a', count: 1 }, { typeName: 'b', count: 2 }],
       droppedFields: ['bpm'],
+      droppedValues: [],
       missingRelationTypes: ['influenced_by'],
       droppedRelations: 1,
     }, 1)).toBe(

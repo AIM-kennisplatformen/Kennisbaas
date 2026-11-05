@@ -68,7 +68,7 @@ export function createGraphClipboardStore({ createChannel = defaultCreateChannel
       return entry;
     },
 
-    /** @returns {{payloadId: string, kbSlug: string, boundaryRelations: object[], consumed: boolean} | null} */
+    /** @returns {{payloadId: string, kbSlug: string, boundaryRelations: object[], createdAt: object|null, consumed: boolean} | null} */
     getCutRecord() {
       return cutRecord;
     },
@@ -80,9 +80,9 @@ export function createGraphClipboardStore({ createChannel = defaultCreateChannel
       emit();
     },
 
-    setCut(nextEntry, { kbSlug, boundaryRelations }) {
+    setCut(nextEntry, { kbSlug, boundaryRelations, createdAt = null }) {
       entry = nextEntry;
-      cutRecord = { payloadId: nextEntry.payload.id, kbSlug, boundaryRelations, consumed: false };
+      cutRecord = { payloadId: nextEntry.payload.id, kbSlug, boundaryRelations, createdAt, consumed: false };
       broadcast({ type: 'set', entry: nextEntry });
       emit();
     },

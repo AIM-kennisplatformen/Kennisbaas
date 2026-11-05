@@ -15,6 +15,8 @@ import { MAX_GRAPH_RECORDS } from '../yjs/graphCapacity';
 export const UNIDENTIFIED_TYPE = 'unidentified_flying_concept';
 /** Screen distance between repeated pastes, and of a duplicate from its original. */
 export const PASTE_CASCADE_PX = 24;
+/** Footprint assumed for a pasted card before React Flow has measured it. */
+export const PLANNED_NODE_SIZE = Object.freeze({ width: 160, height: 80 });
 
 const COPY_SUFFIX = / \(copy(?: \d+)?\)$/;
 
@@ -37,6 +39,8 @@ function quoteList(names) {
 export function assignUniqueTitles(labels, existingTitles) {
   const taken = new Set();
   for (const title of existingTitles) if (title) taken.add(String(title).toLowerCase());
+  // Next suffix to try per base title, so repeated titles stay linear.
+  const nextSuffix = new Map();
   return labels.map((label) => {
     if (!label || label.includes('????')) return label;
     if (!taken.has(label.toLowerCase())) {
@@ -44,10 +48,12 @@ export function assignUniqueTitles(labels, existingTitles) {
       return label;
     }
     const base = label.replace(COPY_SUFFIX, '');
-    for (let count = 1; ; count += 1) {
+    const baseKey = base.toLowerCase();
+    for (let count = nextSuffix.get(baseKey) ?? 1; ; count += 1) {
       const candidate = count === 1 ? `${base} (copy)` : `${base} (copy ${count})`;
       if (!taken.has(candidate.toLowerCase())) {
         taken.add(candidate.toLowerCase());
+        nextSuffix.set(baseKey, count + 1);
         return candidate;
       }
     }
@@ -68,11 +74,29 @@ export function decidePasteMode({ payload, cutRecord, kbSlug, hasEntity, hasEdge
   return 'restore';
 }
 
+// The subset of ISO 8601 that Python's datetime.fromisoformat (after the
+// backend maps a trailing Z to +00:00) is guaranteed to accept.
+const ISO_DATETIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?(Z|[+-](\d{2}):(\d{2}))?)?$/;
+
+export function isStorableDatetime(value) {
+  if (typeof value !== 'string') return false;
+  const match = ISO_DATETIME.exec(value);
+  if (!match) return false;
+  const [, year, month, day, hour = '0', minute = '0', second = '0', , offsetHour = '0', offsetMinute = '0'] = match;
+  const monthNumber = Number(month);
+  const dayNumber = Number(day);
+  if (Number(year) < 1 || monthNumber < 1 || monthNumber > 12 || dayNumber < 1) return false;
+  const daysInMonth = new Date(Date.UTC(Number(year), monthNumber, 0)).getUTCDate();
+  return dayNumber <= daysInMonth
+    && Number(hour) <= 23 && Number(minute) <= 59 && Number(second) <= 59
+    && Number(offsetHour) <= 23 && Number(offsetMinute) <= 59;
+}
+
 function coerceScalar(value, valueType) {
   switch (valueType) {
     case 'integer': {
-      const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
-      return typeof number === 'number' && Number.isInteger(number) ? number : undefined;
+      const number = typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value;
+      return typeof number === 'number' && Number.isSafeInteger(number) ? number : undefined;
     }
     case 'double': {
       const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
@@ -84,7 +108,7 @@ function coerceScalar(value, valueType) {
       if (value === 'false') return false;
       return undefined;
     case 'datetime':
-      return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : undefined;
+      return isStorableDatetime(value) ? value : undefined;
     default:
       if (typeof value === 'string') return value;
       if (typeof value === 'number' || typeof value === 'boolean') return String(value);
@@ -97,19 +121,32 @@ function coerceScalar(value, valueType) {
  * @param {{value_type?: string, multi_valued?: boolean, options?: string[]}} definition
  * @param {boolean} checkOptions
  */
+function isEmptyValue(value) {
+  return value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
+}
+
+/**
+ * @returns {{value: *, dropped: boolean}} `value` undefined means "omit the
+ *   field"; `dropped` says a real value was lost (empty values are not).
+ */
 function coerceAttribute(value, definition, checkOptions) {
-  if (value === null || value === undefined) return undefined;
+  if (isEmptyValue(value)) return { value: undefined, dropped: false };
   const options = checkOptions && Array.isArray(definition.options) ? new Set(definition.options) : null;
   const fits = (item) => {
     const coerced = coerceScalar(item, definition.value_type);
     return coerced !== undefined && (!options || options.has(coerced)) ? coerced : undefined;
   };
   if (definition.multi_valued) {
-    const items = Array.isArray(value) ? value : [value];
-    return items.map(fits).filter((item) => item !== undefined);
+    const items = (Array.isArray(value) ? value : [value]).filter((item) => !isEmptyValue(item));
+    const kept = items.map(fits).filter((item) => item !== undefined);
+    return { value: kept, dropped: kept.length < items.length };
   }
-  if (Array.isArray(value)) return value.length === 1 ? fits(value[0]) : undefined;
-  return fits(value);
+  if (Array.isArray(value)) {
+    const coerced = value.length === 1 ? fits(value[0]) : undefined;
+    return { value: coerced, dropped: coerced === undefined };
+  }
+  const coerced = fits(value);
+  return { value: coerced, dropped: coerced === undefined };
 }
 
 function projectConcept(concept, { schema, graphSubset, trusted, notices }) {
@@ -133,7 +170,8 @@ function projectConcept(concept, { schema, graphSubset, trusted, notices }) {
         continue;
       }
       const isSubsetField = graphSubset?.fieldName === name;
-      const coerced = coerceAttribute(value, definition, !(trusted && isSubsetField));
+      const { value: coerced, dropped } = coerceAttribute(value, definition, !(trusted && isSubsetField));
+      if (dropped && !isSubsetField) notices.droppedValues.add(name);
       if (coerced !== undefined) attributes[name] = coerced;
     }
     const subsetField = graphSubset?.fieldName;
@@ -169,7 +207,8 @@ function projectRelation(relation, { schema, notices }) {
       notices.droppedFields.add(name);
       continue;
     }
-    const coerced = coerceAttribute(value, attribute, true);
+    const { value: coerced, dropped } = coerceAttribute(value, attribute, true);
+    if (dropped) notices.droppedValues.add(name);
     if (coerced !== undefined) attributes[name] = coerced;
   }
   return {
@@ -222,6 +261,7 @@ export function remapWikiLinks(state, { idMap, titleByPayloadId, targetExists })
  * @param {{x:number, y:number}} input.topLeft flow position of the fragment's top-left
  * @param {() => string} [input.createId]
  * @param {object[]} [input.boundaryRelations] restore only: relations to concepts outside the cut
+ * @param {{concepts?: object, relations?: object}} [input.createdAt] restore only: original creation times by id
  */
 export function planGraphPaste({
   payload,
@@ -232,11 +272,17 @@ export function planGraphPaste({
   topLeft,
   createId = () => crypto.randomUUID(),
   boundaryRelations = [],
+  createdAt = null,
 }) {
   const restore = mode === 'restore';
+  const originalCreatedAt = (kind, id) => {
+    const value = restore ? createdAt?.[kind]?.[id] : undefined;
+    return isStorableDatetime(value) ? { created_at: value } : {};
+  };
   const notices = {
     missingConceptTypes: new Map(),
     droppedFields: new Set(),
+    droppedValues: new Set(),
     missingRelationTypes: new Set(),
     droppedRelations: 0,
   };
@@ -251,7 +297,8 @@ export function planGraphPaste({
 
   const idMap = new Map(payload.concepts.map(({ id }) => [id, restore ? id : createId()]));
   const labels = payload.concepts.map(({ label }) => label);
-  const titles = restore ? labels : assignUniqueTitles(labels, existingTitles);
+  // A restore keeps its ids, but a title reused meanwhile still gets a suffix.
+  const titles = assignUniqueTitles(labels, existingTitles);
   const titleByPayloadId = new Map(payload.concepts.map(({ id }, index) => [id, titles[index]]));
 
   const entities = [];
@@ -269,6 +316,7 @@ export function planGraphPaste({
       has_wiki: concept.wiki ? concept.has_wiki : false,
       is_unplaced: false,
       ...attributes,
+      ...originalCreatedAt('concepts', concept.id),
     });
     if (concept.wiki) {
       wikis.push({
@@ -293,6 +341,7 @@ export function planGraphPaste({
       source_concept_uuid: sourceId,
       target_concept_uuid: targetId,
       ...projected,
+      ...originalCreatedAt('relations', relation.id),
     });
   };
   for (const relation of payload.relations) {
@@ -314,13 +363,28 @@ export function planGraphPaste({
     idMap,
     conceptIds: entities.map(({ concept_uuid: id }) => id),
     edgeIds: edges.map(({ arrow_uuid: id }) => id),
-    bounds: { x: topLeft.x, y: topLeft.y, width: payload.size.width, height: payload.size.height },
+    bounds: plannedBounds(entities),
     notices: {
       missingConceptTypes: [...notices.missingConceptTypes].map(([typeName, count]) => ({ typeName, count })),
       droppedFields: [...notices.droppedFields],
+      droppedValues: [...notices.droppedValues],
       missingRelationTypes: [...notices.missingRelationTypes],
       droppedRelations: notices.droppedRelations,
     },
+  };
+}
+
+function plannedBounds(entities) {
+  if (entities.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
+  const xs = entities.map(({ position_x: x }) => x);
+  const ys = entities.map(({ position_y: y }) => y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return {
+    x,
+    y,
+    width: Math.max(...xs) - x + PLANNED_NODE_SIZE.width,
+    height: Math.max(...ys) - y + PLANNED_NODE_SIZE.height,
   };
 }
 
@@ -341,8 +405,10 @@ export function fragmentTopLeftForAnchor({ size, anchor, cascadeIndex = 0, zoom 
  * @param {{x:number,y:number,width:number,height:number}} input.bounds flow coordinates
  * @param {{x:number,y:number,zoom:number}} input.viewport
  * @param {{left:number,top:number,right:number,bottom:number}} input.area visible graph area, screen coordinates of the flow pane
+ * @param {number} [input.minZoom] the canvas's minimum zoom (React Flow default 0.5)
+ * @param {number} [input.maxZoom] the canvas's maximum zoom (React Flow default 2)
  */
-export function getRevealViewport({ bounds, viewport, area, padding = 40, minZoom = 0 }) {
+export function getRevealViewport({ bounds, viewport, area, padding = 40, minZoom = 0.5, maxZoom = 2 }) {
   const left = bounds.x * viewport.zoom + viewport.x;
   const top = bounds.y * viewport.zoom + viewport.y;
   const right = (bounds.x + bounds.width) * viewport.zoom + viewport.x;
@@ -355,7 +421,7 @@ export function getRevealViewport({ bounds, viewport, area, padding = 40, minZoo
     bounds.width > 0 ? availableWidth / bounds.width : Infinity,
     bounds.height > 0 ? availableHeight / bounds.height : Infinity,
   );
-  const zoom = Math.max(minZoom, Math.min(viewport.zoom, fitZoom));
+  const zoom = Math.min(maxZoom, Math.max(minZoom, Math.min(viewport.zoom, fitZoom)));
   const centerX = bounds.x + bounds.width / 2;
   const centerY = bounds.y + bounds.height / 2;
   return {
@@ -385,8 +451,14 @@ export function formatPasteNotice(notices, pastedCount) {
   if (notices.droppedRelations > 0) {
     parts.push(`${notices.droppedRelations} ${plural(notices.droppedRelations, 'relation')}`);
   }
-  if (parts.length === 0) return null;
-  return `Pasted ${pastedCount} ${plural(pastedCount, 'concept')}. Left out because this knowledgebase doesn't have them: ${parts.join('; ')}.`;
+  const droppedValues = notices.droppedValues ?? [];
+  if (parts.length === 0 && droppedValues.length === 0) return null;
+  const sentences = [`Pasted ${pastedCount} ${plural(pastedCount, 'concept')}.`];
+  if (parts.length > 0) sentences.push(`Left out because this knowledgebase doesn't have them: ${parts.join('; ')}.`);
+  if (droppedValues.length > 0) {
+    sentences.push(`Left out because they don't fit here: the ${plural(droppedValues.length, 'value')} of ${quoteList(droppedValues)}.`);
+  }
+  return sentences.join(' ');
 }
 
 export function formatPasteCapacityMessage(conceptCount, relationCount) {
