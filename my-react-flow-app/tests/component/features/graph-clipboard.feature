@@ -112,6 +112,22 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     When I choose "Paste Here" at a point on the canvas
     Then "The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"
 
+  Scenario: Pasting other concepts keeps a cut that never reached the system clipboard
+    Given a canvas where "Luna Rivers" was copied with the keyboard and the system clipboard then refuses writes
+    When I cut "The Neon Collective" from its node menu
+    And I paste with the keyboard
+    Then a copy titled "Luna Rivers (copy)" is added
+    When I choose "Paste Here" at a point on the canvas
+    Then "The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"
+
+  Scenario: A paste of other concepts that does not fit keeps a cut that never reached the system clipboard
+    Given a canvas where "Luna Rivers" was copied with the keyboard and the system clipboard then refuses writes
+    When I cut "The Neon Collective" from its node menu
+    And I paste with the keyboard while the knowledgebase is full
+    Then nothing is pasted and the message explains the limit
+    When there is room again and I choose "Paste Here" at a point on the canvas
+    Then "The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"
+
   Scenario: A cut that could not be pasted back is refused
     Given a canvas where a selected concept has a title too long for the clipboard
     When I cut it with the keyboard

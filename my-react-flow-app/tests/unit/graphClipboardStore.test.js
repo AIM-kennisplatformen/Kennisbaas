@@ -187,6 +187,63 @@ describe('graphClipboardStore', () => {
     expect(store.getEntry()).toBeNull();
   });
 
+  it('mirrors a pasted payload for Paste Here and shares it with other tabs', () => {
+    const createChannel = createChannelNetwork();
+    const tabA = createGraphClipboardStore({ createChannel });
+    const tabB = createGraphClipboardStore({ createChannel });
+    tabB.getEntry(); // subscribe tab B to the channel
+    tabA.setCopy(ENTRY);
+    tabA.consumeCut('payload-1');
+
+    tabA.rememberPasted(OTHER);
+
+    expect(tabA.getEntry()).toEqual(OTHER);
+    expect(tabA.getCutRecord()).toBeNull();
+    expect(tabB.getEntry()).toEqual(OTHER);
+  });
+
+  it('keeps a pending cut, and a copy that never reached the system clipboard, when another payload is pasted', () => {
+    const store = createGraphClipboardStore({ createChannel: () => null });
+    store.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [{ id: 'edge' }] });
+    store.rememberPasted(OTHER);
+    expect(store.getEntry()).toEqual(ENTRY);
+    expect(store.getCutRecord()).toEqual(expect.objectContaining({ payloadId: 'payload-1', consumed: false }));
+
+    store.setCopy(ENTRY);
+    store.protect('payload-1');
+    store.rememberPasted(OTHER);
+    expect(store.getEntry()).toEqual(ENTRY);
+  });
+
+  it('keeps a pending cut, and a copy that never reached the system clipboard, when another tab pastes another payload', () => {
+    const createChannel = createChannelNetwork();
+    const cutting = createGraphClipboardStore({ createChannel });
+    const copying = createGraphClipboardStore({ createChannel });
+    const pasting = createGraphClipboardStore({ createChannel });
+    cutting.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [] });
+    copying.getEntry(); // subscribe to the channel
+    pasting.getEntry();
+    copying.setCopy(ENTRY);
+    copying.protect('payload-1');
+
+    pasting.rememberPasted(OTHER);
+
+    expect(cutting.getEntry()).toEqual(ENTRY);
+    expect(cutting.getCutRecord()).toEqual(expect.objectContaining({ payloadId: 'payload-1', consumed: false }));
+    expect(copying.getEntry()).toEqual(ENTRY);
+  });
+
+  it('accepts a pasted payload from another tab only if its HTML validates under the same payload id', () => {
+    const createChannel = createChannelNetwork();
+    const tabB = createGraphClipboardStore({ createChannel });
+    tabB.setCopy(ENTRY);
+    const olderBuild = createChannel();
+    olderBuild.postMessage({ type: 'pasted', entry: { ...OTHER, payload: { ...OTHER.payload, id: 'mismatch' } } });
+    expect(tabB.getEntry()).toEqual(ENTRY);
+    olderBuild.postMessage({ type: 'pasted', entry: OTHER });
+    expect(tabB.getEntry()).toEqual(OTHER);
+  });
+
   it('closes its channel when disposed', () => {
     const close = vi.fn();
     const store = createGraphClipboardStore({ createChannel: () => ({ postMessage() {}, close, onmessage: null }) });

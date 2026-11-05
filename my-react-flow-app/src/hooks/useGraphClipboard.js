@@ -389,7 +389,9 @@ export function useGraphClipboard(options) {
     // A payload this tab wrote is trusted (and may be a cut to restore).
     const payload = memory?.payload.id === result.payload.id ? memory.payload : result.payload;
     if (payload === result.payload) {
-      graphClipboardStore.setCopy({ payload, html, text: event.clipboardData.getData('text/plain') });
+      // Mirrored for Paste Here, but never over a pending cut: whether or not
+      // this paste fits, the cut stays restorable.
+      graphClipboardStore.rememberPasted({ payload, html, text: event.clipboardData.getData('text/plain') });
     }
     pastePayload(payload, defaultAnchor());
   }, [defaultAnchor, pastePayload]);

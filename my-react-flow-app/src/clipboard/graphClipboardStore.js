@@ -9,8 +9,9 @@
  * the cut record never leaves the tab that cut.
  *
  * A pending (not yet restored) cut is the only remaining copy of deleted
- * concepts, so text copied elsewhere or foreign content pasted never drops it.
- * Only its restore, a new graph copy or cut, or logout (`forget`) do.
+ * concepts, so text copied elsewhere, foreign content pasted, or other
+ * concepts pasted from the system clipboard, here or in another tab, never
+ * drop it. Only its restore, a new graph copy or cut, or logout (`forget`) do.
  */
 
 import { extractClipboardPayload } from './graphClipboardFormat';
@@ -56,8 +57,10 @@ export function createGraphClipboardStore({ createChannel = defaultCreateChannel
     channel = createChannel();
     if (channel) {
       channel.onmessage = ({ data }) => {
-        const received = data?.type === 'set' ? validatedEntry(data.entry) : null;
+        const received = data?.type === 'set' || data?.type === 'pasted' ? validatedEntry(data.entry) : null;
         if (received) {
+          // Another tab only pasted it: mirror it unless this tab keeps something.
+          if (data.type === 'pasted' && isKept()) return;
           entry = received;
           protectedPayloadId = null;
           if (cutRecord && cutRecord.payloadId !== entry.payload.id) cutRecord = null;
@@ -105,6 +108,20 @@ export function createGraphClipboardStore({ createChannel = defaultCreateChannel
       protectedPayloadId = null;
       cutRecord = { payloadId: nextEntry.payload.id, kbSlug, boundaryRelations, createdAt, consumed: false };
       broadcast({ type: 'set', entry: nextEntry });
+      emit();
+    },
+
+    /**
+     * Concepts pasted from the system clipboard that this tab did not copy:
+     * mirror them for Paste Here, here and in other tabs, except where a
+     * pending cut or a copy that never reached the system clipboard must stay.
+     */
+    rememberPasted(nextEntry) {
+      broadcast({ type: 'pasted', entry: nextEntry });
+      if (isKept()) return;
+      entry = nextEntry;
+      cutRecord = null;
+      protectedPayloadId = null;
       emit();
     },
 

@@ -118,9 +118,52 @@ function wikiLinks(state) {
   return links;
 }
 
+const scenarioSpies = [];
+
+/** A spy that ends with its scenario at the latest. */
+function spyForScenario(object, method) {
+  const spy = vi.spyOn(object, method);
+  scenarioSpies.push(spy);
+  return spy;
+}
+
+function restoreScenarioSpies() {
+  for (const spy of scenarioSpies.splice(0)) spy.mockRestore();
+}
+
+/** Luna Rivers is on the system clipboard; from now on writes to it fail. */
+async function copyLunaThenRefuseWrites() {
+  const context = await setup({ initialSelectedIds: ['entity-a'] });
+  await userEvent.copy();
+  await expect.poll(() => graphClipboardStore.getEntry()?.payload.concepts.map(({ id }) => id)).toEqual(['entity-a']);
+  spyForScenario(navigator.clipboard, 'write').mockRejectedValue(new DOMException('Denied', 'NotAllowedError'));
+  return context;
+}
+
+/** The cut lives only in this tab's memory: the system clipboard still holds Luna Rivers. */
+async function cutNeonFromMenuWithoutSystemClipboard(context) {
+  await context.screen.getByTestId('rf__node-entity-b').click({ button: 'right' });
+  await context.screen.getByTestId('context-menu-cut').click();
+  await expect.poll(() => context.ydoc.getMap('entities').has('entity-b')).toBe(false);
+  await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent(CUT_IN_TAB_MESSAGE);
+  expect(navigator.clipboard.write).toHaveBeenCalledTimes(1);
+  restoreScenarioSpies();
+}
+
+async function expectNeonRestored(ydoc) {
+  await expect.poll(() => ydoc.getMap('entities').get('entity-b')?.label).toBe('The Neon Collective');
+  expect(ydoc.getMap('edges').get('edge-a-b')).toEqual(expect.objectContaining({
+    source_concept_uuid: 'entity-a', target_concept_uuid: 'entity-b',
+  }));
+}
+
 describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
   // Steps are separate tests: keep the workspace mounted until the scenario ends.
-  AfterEachScenario(() => cleanup());
+  AfterEachScenario(async () => {
+    // Await the unmount: unfinished, it would remove the next scenario's canvas.
+    await cleanup();
+    restoreScenarioSpies();
+  });
 
   Scenario('Copy and paste creates selected copies with new identities', ({ Given, When, Then, And }) => {
     let context;
@@ -573,6 +616,68 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       expect(context.ydoc.getMap('edges').get('edge-a-b')).toEqual(expect.objectContaining({
         source_concept_uuid: 'entity-a', target_concept_uuid: 'entity-b',
       }));
+    });
+  });
+
+  Scenario('Pasting other concepts keeps a cut that never reached the system clipboard', ({ Given, When, Then, And }) => {
+    let context;
+    Given('a canvas where "Luna Rivers" was copied with the keyboard and the system clipboard then refuses writes', async () => {
+      context = await copyLunaThenRefuseWrites();
+    });
+    When('I cut "The Neon Collective" from its node menu', async () => {
+      await cutNeonFromMenuWithoutSystemClipboard(context);
+    });
+    And('I paste with the keyboard', async () => {
+      // Not over EMPTY_POINT: the canvas menu opens there next.
+      await userEvent.paste();
+      await expect.poll(() => entityTitled(context.ydoc, 'Luna Rivers (copy)')).not.toBeNull();
+    });
+    Then('a copy titled "Luna Rivers (copy)" is added', () => {
+      expect(entities(context.ydoc).map(({ label }) => label).sort()).toEqual(['Luna Rivers', 'Luna Rivers (copy)']);
+    });
+    When('I choose "Paste Here" at a point on the canvas', async () => {
+      await openCanvasMenu(context.screen);
+      await context.screen.getByTestId('context-menu-paste-here').click();
+    });
+    Then('"The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"', async () => {
+      await expectNeonRestored(context.ydoc);
+    });
+  });
+
+  Scenario('A paste of other concepts that does not fit keeps a cut that never reached the system clipboard', ({ Given, When, Then, And }) => {
+    let context;
+    Given('a canvas where "Luna Rivers" was copied with the keyboard and the system clipboard then refuses writes', async () => {
+      context = await copyLunaThenRefuseWrites();
+    });
+    When('I cut "The Neon Collective" from its node menu', async () => {
+      await cutNeonFromMenuWithoutSystemClipboard(context);
+    });
+    And('I paste with the keyboard while the knowledgebase is full', async () => {
+      // One concept is left; filler relations take the rest of the 10,000.
+      context.ydoc.transact(() => {
+        const edges = context.ydoc.getMap('edges');
+        for (let index = 0; index < 9_999; index += 1) {
+          edges.set(`filler-${index}`, { arrow_uuid: `filler-${index}`, source_concept_uuid: 'void', target_concept_uuid: 'void' });
+        }
+      });
+      await userEvent.paste();
+    });
+    Then('nothing is pasted and the message explains the limit', async () => {
+      await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent(
+        "Pasting 1 concept would exceed this knowledgebase's limit of 10,000 nodes and edges combined. Nothing was pasted.",
+      );
+      expect(entities(context.ydoc).map(({ concept_uuid: id }) => id)).toEqual(['entity-a']);
+    });
+    When('there is room again and I choose "Paste Here" at a point on the canvas', async () => {
+      context.ydoc.transact(() => {
+        const edges = context.ydoc.getMap('edges');
+        for (let index = 0; index < 9_999; index += 1) edges.delete(`filler-${index}`);
+      });
+      await openCanvasMenu(context.screen);
+      await context.screen.getByTestId('context-menu-paste-here').click();
+    });
+    Then('"The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"', async () => {
+      await expectNeonRestored(context.ydoc);
     });
   });
 
