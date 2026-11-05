@@ -29,8 +29,6 @@ export const RELEASES = [
       'Point at a button without words and it says what it does, with its shortcut where it has one; buttons you reach with `Tab` say it too.',
       'Buttons in the management panels that act at once, such as **Revoke** and **Unassign**, say what they will do before you click.',
       'When a panel or dialog closes, the button you return to no longer pops up a tooltip that takes your next `Esc`.',
-      'The save status is shorter: “Saved at 14:02.” Connection problems appear in a yellow card at the bottom left.',
-      'The **Clean-up layout** button is hidden for now.',
     ],
   },
   {
@@ -44,6 +42,8 @@ export const RELEASES = [
       'Large knowledge bases open reliably. A knowledge base holds up to 10,000 concepts and relations together; when it is full, the editor says so instead of dropping your change.',
       'After your sign-in expires and you sign in again, you return to exactly where you were.',
       'Screen readers announce the management and sign-in dialogs properly.',
+      'The save status is shorter: “Saved at 14:02.” Connection problems appear in a yellow card at the bottom left.',
+      'The **Clean-up layout** button is hidden for now.',
     ],
   },
   {
