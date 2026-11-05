@@ -149,3 +149,8 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     Given a canvas where "The Neon Collective" is selected
     When I copy with the keyboard twice
     Then the screen-reader announcement changed both times
+
+  Scenario: Copying and pasting from a focused button does not reopen its tooltip
+    Given a canvas with "The Neon Collective" selected and the "?" button focused from the keyboard, its tooltip open
+    When I copy and then paste with the keyboard
+    Then each time focus is back on the "?" button and no tooltip is open

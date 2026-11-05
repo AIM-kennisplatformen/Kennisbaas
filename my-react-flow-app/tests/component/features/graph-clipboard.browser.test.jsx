@@ -4,6 +4,8 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { MemoryRouter } from 'react-router-dom';
+import { FloatingButtonBar } from '@/components/FloatingButtonBar';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { CollaborationEditing } from '@/collaboration/collaborationSession';
 import { graphClipboardStore } from '@/clipboard/graphClipboardStore';
@@ -744,6 +746,51 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     Then('the screen-reader announcement changed both times', () => {
       expect(announcements.map((text) => text.replace(/\u200b/g, ''))).toEqual(['1 concept copied', '1 concept copied']);
       expect(announcements[1]).not.toBe(announcements[0]);
+    });
+  });
+
+  Scenario('Copying and pasting from a focused button does not reopen its tooltip', ({ Given, When, Then }) => {
+    let context;
+    let helpButton;
+    const afterEach = [];
+    Given('a canvas with "The Neon Collective" selected and the "?" button focused from the keyboard, its tooltip open', async () => {
+      context = await setup({
+        initialSelectedIds: ['entity-b'],
+        children: (
+          <MemoryRouter>
+            <FloatingButtonBar dispatch={() => {}} onFcoseLayout={() => {}} />
+          </MemoryRouter>
+        ),
+      });
+      helpButton = context.screen.getByTestId('help-button');
+      await expect.element(helpButton).toBeVisible();
+      helpButton.element().focus();
+      // Arrive by keyboard so the tooltip system treats the focus as navigation.
+      await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+      await userEvent.keyboard('{Tab}');
+      await expect.element(helpButton).toHaveFocus();
+      await expect.poll(() => document.querySelector('[role="tooltip"]')).not.toBeNull();
+    });
+    When('I copy and then paste with the keyboard', async () => {
+      const settle = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        afterEach.push({
+          focusOnHelp: document.activeElement === helpButton.element(),
+          tooltip: document.querySelector('[role="tooltip"]') !== null,
+        });
+      };
+      await userEvent.copy();
+      await expect.poll(() => graphClipboardStore.getEntry()?.payload.concepts.map(({ id }) => id)).toEqual(['entity-b']);
+      await settle();
+      await userEvent.paste();
+      await expect.poll(() => entities(context.ydoc).length).toBe(3);
+      await settle();
+    });
+    Then('each time focus is back on the "?" button and no tooltip is open', () => {
+      expect(afterEach).toEqual([
+        { focusOnHelp: true, tooltip: false },
+        { focusOnHelp: true, tooltip: false },
+      ]);
     });
   });
 
