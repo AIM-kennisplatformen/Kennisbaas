@@ -589,6 +589,26 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     });
   });
 
+  Scenario('Duplicating right after a click keeps the copy selected and the focus where it was', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas with nothing selected', async () => {
+      context = await setup();
+    });
+    When('I click "The Neon Collective" and press the duplicate shortcut at once', async () => {
+      // Within the deferred click activation (250 ms), which must not fire afterwards.
+      await context.screen.getByTestId('rf__node-entity-b').click();
+      await pressShortcut('d');
+      await expect.poll(() => entities(context.ydoc).length).toBe(3);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    Then('the copy stays selected and the focused concept stays "entity-a"', async () => {
+      const copy = entities(context.ydoc).at(-1);
+      expect(copy.label).toMatch(/\(copy\)$/);
+      expect(selectedIds()).toEqual([copy.concept_uuid]);
+      await expect.element(context.screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
+    });
+  });
+
   Scenario('Backspace on a focused dialog button does not offer to delete the open concept', ({ Given, When, Then }) => {
     let context;
     Given('a canvas that asks before deleting, with "Luna Rivers" open behind an open dialog', async () => {

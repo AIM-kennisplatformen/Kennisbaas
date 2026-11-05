@@ -1877,6 +1877,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       if (selectedNodeRef.current && ids.includes(String(selectedNodeRef.current.id))) clearCcn();
     },
     onPasted: (ids) => {
+      // A click just before the paste must not open its concept afterwards and
+      // move the viewport away from the pasted concepts.
+      cancelPendingCcn();
       pendingPasteSelectionRef.current = { ids: new Set(ids.map(String)), at: Date.now() };
     },
     onSelectAll: () => {

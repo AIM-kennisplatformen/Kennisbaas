@@ -116,3 +116,8 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     Given a canvas where a selected concept has a title too long for the clipboard
     When I cut it with the keyboard
     Then the concept is still there and the message says nothing was cut
+
+  Scenario: Duplicating right after a click keeps the copy selected and the focus where it was
+    Given a canvas with nothing selected
+    When I click "The Neon Collective" and press the duplicate shortcut at once
+    Then the copy stays selected and the focused concept stays "entity-a"

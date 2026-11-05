@@ -235,8 +235,15 @@ export function GraphWorkspace({
       if (ids.size > 0) return [...ids];
       return selectedIdRef.current ? [selectedIdRef.current] : [];
     },
-    onPasted: (ids) => setSelectedIds(new Set(ids)),
+    onPasted: (ids) => {
+      // Like App: a pending click activation must not steal the new selection.
+      clearTimeout(pendingNavigationRef.current);
+      pendingNavigationRef.current = null;
+      setSelectedIds(new Set(ids));
+    },
     onBeforeRemove: (ids) => {
+      clearTimeout(pendingNavigationRef.current);
+      pendingNavigationRef.current = null;
       const removed = new Set(ids.map(String));
       if (removed.has(selectedIdRef.current)) setSelectedId(null);
       setSelectedIds((current) => new Set([...current].filter((id) => !removed.has(id))));
