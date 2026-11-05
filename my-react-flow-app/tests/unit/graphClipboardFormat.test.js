@@ -344,6 +344,11 @@ describe('wiki sanitising', () => {
     expect(sanitized(children)).toBe('invalid-wiki');
   });
 
+  it('accepts a single text node longer than the per-field cap, bounded by the wiki cap', () => {
+    const long = 'x'.repeat(CLIPBOARD_LIMITS.maxStringLength + 1);
+    expect(sanitized([paragraph(text(long))])[0].children[0].text).toHaveLength(long.length);
+  });
+
   it('drops inline styles, node state and unknown keys', () => {
     const [result] = sanitized([{
       ...paragraph(text('x', { style: 'background:url(https://evil.example)', $: { evil: 1 }, onclick: 'x' })),

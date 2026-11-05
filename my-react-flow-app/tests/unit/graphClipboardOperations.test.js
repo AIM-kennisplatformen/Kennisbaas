@@ -117,6 +117,28 @@ describe('buildCopyFragment', () => {
     expect(fragment.text).toBe('Miles Davis\nJazz');
   });
 
+  it('marks a fragment whose payload pastes back intact as able to travel, even with a long wiki text', () => {
+    const ydoc = createGraph();
+    ydoc.transact(() => writeWikiSnapshot(ydoc, 'jazz', {
+      root: {
+        type: 'root', version: 1, direction: null, format: '', indent: 0,
+        children: [{
+          type: 'paragraph', version: 1, direction: null, format: '', indent: 0,
+          children: [{ type: 'text', version: 1, text: 'x'.repeat(65_537), format: 0, style: '', mode: 'normal', detail: 0 }],
+        }],
+      },
+    }));
+    const fragment = buildCopyFragment({ ydoc, nodes: flowNodes(ydoc), targetIds: ['jazz'], schema: SCHEMA, kbSlug: 'music' });
+    expect(fragment.travels).toBe(true);
+  });
+
+  it('marks a fragment the incoming caps would reject as unable to travel', () => {
+    const ydoc = createGraph();
+    ydoc.getMap('entities').set('jazz', { ...ydoc.getMap('entities').get('jazz'), label: 'J'.repeat(70_000) });
+    const fragment = buildCopyFragment({ ydoc, nodes: flowNodes(ydoc), targetIds: ['jazz'], schema: SCHEMA, kbSlug: 'music' });
+    expect(fragment.travels).toBe(false);
+  });
+
   it('returns null when none of the targets exists', () => {
     const ydoc = createGraph();
     expect(buildCopyFragment({ ydoc, nodes: [], targetIds: ['gone'], schema: SCHEMA, kbSlug: 'music' })).toBeNull();

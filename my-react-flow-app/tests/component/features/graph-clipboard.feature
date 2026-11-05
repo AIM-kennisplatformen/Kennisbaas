@@ -102,3 +102,17 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     Given a canvas that asks before deleting, with "Luna Rivers" open behind an open dialog
     When I press Backspace on the dialog's button
     Then no deletion is offered and "entity-a" still exists
+
+  Scenario: A cut whose clipboard write fails can still be put back with Paste Here
+    Given a canvas where the system clipboard refuses writes
+    When I cut "The Neon Collective" from its node menu
+    Then "entity-b" is gone and the message says to use Paste Here in this tab
+    When I paste plain text with the keyboard over empty canvas
+    Then no concept is added
+    When I choose "Paste Here" at a point on the canvas
+    Then "The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"
+
+  Scenario: A cut that could not be pasted back is refused
+    Given a canvas where a selected concept has a title too long for the clipboard
+    When I cut it with the keyboard
+    Then the concept is still there and the message says nothing was cut

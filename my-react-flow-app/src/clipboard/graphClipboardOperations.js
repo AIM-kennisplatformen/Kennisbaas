@@ -11,6 +11,7 @@ import {
   buildClipboardPayload,
   computeFragmentBounds,
   createLinkTargetResolver,
+  extractClipboardPayload,
   serializeClipboardPayload,
   toPayloadRelation,
 } from './graphClipboardFormat';
@@ -50,8 +51,10 @@ function orderedEntities(ydoc) {
  * @param {string} input.kbSlug
  * @param {() => string} [input.createId]
  * @returns {null | {payload: object, html: string, text: string, boundaryRelations: object[],
- *   createdAt: {concepts: object, relations: object}, origin: {x:number,y:number}}}
+ *   createdAt: {concepts: object, relations: object}, origin: {x:number,y:number}, travels: boolean}}
  *   `boundaryRelations` and `createdAt` are for a cut's restore and stay in memory.
+ *   `travels` says the clipboard HTML pastes back intact through the incoming
+ *   validation; a cut must not delete anything that cannot.
  */
 export function buildCopyFragment({ ydoc, nodes, targetIds, schema, kbSlug, createId = () => crypto.randomUUID() }) {
   const wanted = new Set(targetIds.map(String));
@@ -98,12 +101,14 @@ export function buildCopyFragment({ ydoc, nodes, targetIds, schema, kbSlug, crea
     if (touches && typeof edge.created_at === 'string') createdAt.relations[String(edge.arrow_uuid)] = edge.created_at;
   }
   const bounds = computeFragmentBounds(concepts);
+  const serialized = serializeClipboardPayload(payload);
   return {
     payload,
-    ...serializeClipboardPayload(payload),
+    ...serialized,
     boundaryRelations,
     createdAt,
     origin: { x: bounds.x, y: bounds.y },
+    travels: extractClipboardPayload(serialized.html).status === 'ok',
   };
 }
 

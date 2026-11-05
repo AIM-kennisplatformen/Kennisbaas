@@ -81,15 +81,54 @@ describe('graphClipboardStore', () => {
     const createChannel = createChannelNetwork();
     const tabA = createGraphClipboardStore({ createChannel });
     const tabB = createGraphClipboardStore({ createChannel });
-    tabB.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [] });
+    tabB.setCopy(ENTRY);
     const listener = vi.fn();
     tabB.subscribe(listener);
 
     tabA.clear();
 
     expect(tabB.getEntry()).toBeNull();
-    expect(tabB.getCutRecord()).toBeNull();
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a pending cut through foreign copies and pastes until it is restored', () => {
+    const store = createGraphClipboardStore({ createChannel: () => null });
+    store.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [{ id: 'edge' }] });
+    store.clear();
+    expect(store.getEntry()).toEqual(ENTRY);
+    expect(store.getCutRecord().consumed).toBe(false);
+    store.consumeCut('payload-1');
+    store.clear();
+    expect(store.getEntry()).toBeNull();
+    expect(store.getCutRecord()).toBeNull();
+  });
+
+  it('keeps this tab\u2019s pending cut when another tab clears', () => {
+    const createChannel = createChannelNetwork();
+    const tabA = createGraphClipboardStore({ createChannel });
+    const tabB = createGraphClipboardStore({ createChannel });
+    tabB.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [] });
+    tabA.clear();
+    expect(tabB.getEntry()).toEqual(ENTRY);
+    expect(tabB.getCutRecord()).not.toBeNull();
+  });
+
+  it('forgets a pending cut in every tab on logout', () => {
+    const createChannel = createChannelNetwork();
+    const tabA = createGraphClipboardStore({ createChannel });
+    const tabB = createGraphClipboardStore({ createChannel });
+    tabB.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [] });
+    tabA.forget();
+    expect(tabB.getEntry()).toBeNull();
+    expect(tabB.getCutRecord()).toBeNull();
+  });
+
+  it('forgets everything, a pending cut included, on logout', () => {
+    const store = createGraphClipboardStore({ createChannel: () => null });
+    store.setCut(ENTRY, { kbSlug: 'music', boundaryRelations: [] });
+    store.forget();
+    expect(store.getEntry()).toBeNull();
+    expect(store.getCutRecord()).toBeNull();
   });
 
   it('ignores malformed channel messages', () => {

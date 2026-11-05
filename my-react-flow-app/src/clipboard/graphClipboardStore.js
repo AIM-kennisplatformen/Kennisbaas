@@ -7,6 +7,10 @@
  * holds the cut record that lets the first paste of a cut restore the
  * originals. Same-origin tabs share the latest copy over a BroadcastChannel;
  * the cut record never leaves the tab that cut.
+ *
+ * A pending (not yet restored) cut is the only remaining copy of deleted
+ * concepts, so text copied elsewhere or foreign content pasted never drops it.
+ * Only its restore, a new graph copy or cut, or logout (`forget`) do.
  */
 
 const CHANNEL_NAME = 'kennisbaas-graph-clipboard';
@@ -30,6 +34,8 @@ export function createGraphClipboardStore({ createChannel = defaultCreateChannel
   let channel;
   const listeners = new Set();
 
+  const hasPendingCut = () => cutRecord !== null && !cutRecord.consumed;
+
   const emit = () => {
     for (const listener of listeners) listener();
   };
@@ -43,7 +49,7 @@ export function createGraphClipboardStore({ createChannel = defaultCreateChannel
           entry = data.entry;
           if (cutRecord && cutRecord.payloadId !== entry.payload.id) cutRecord = null;
           emit();
-        } else if (data?.type === 'clear') {
+        } else if (data?.type === 'forget' || (data?.type === 'clear' && !hasPendingCut())) {
           entry = null;
           cutRecord = null;
           emit();
@@ -91,12 +97,25 @@ export function createGraphClipboardStore({ createChannel = defaultCreateChannel
       if (cutRecord?.payloadId === payloadId) cutRecord = { ...cutRecord, consumed: true };
     },
 
-    /** Forget the clipboard here and in every other tab. */
+    /**
+     * The system clipboard moved on (text copied, foreign content pasted):
+     * forget the clipboard here and in every other tab, except a pending cut.
+     */
     clear() {
+      broadcast({ type: 'clear' });
+      if (hasPendingCut()) return;
       const hadContent = entry !== null || cutRecord !== null;
       entry = null;
       cutRecord = null;
-      broadcast({ type: 'clear' });
+      if (hadContent) emit();
+    },
+
+    /** Logout: forget everything, a pending cut included, here and in other tabs. */
+    forget() {
+      const hadContent = entry !== null || cutRecord !== null;
+      entry = null;
+      cutRecord = null;
+      broadcast({ type: 'forget' });
       if (hadContent) emit();
     },
 

@@ -2798,7 +2798,7 @@ function KnowledgebaseRoom() {
   }, [navigate, slug]);
 
   const handleLogout = useCallback(() => {
-    graphClipboardStore.clear();
+    graphClipboardStore.forget();
     clearStoredUserToken();
     clearStoredAuthToken();
     navigate('/login', { replace: true });
@@ -2867,7 +2867,7 @@ function RootAuthPage() {
   const userSession = useUserSession();
 
   const handleAccountLogout = useCallback(() => {
-    graphClipboardStore.clear();
+    graphClipboardStore.forget();
     clearStoredUserToken();
     clearStoredAuthToken();
     notifyUserSessionChanged();

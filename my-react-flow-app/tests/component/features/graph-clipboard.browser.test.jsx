@@ -1,5 +1,5 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
@@ -10,6 +10,7 @@ import { graphClipboardStore } from '@/clipboard/graphClipboardStore';
 import { buildClipboardPayload, serializeClipboardPayload } from '@/clipboard/graphClipboardFormat';
 import { readWikiSnapshot } from '@/clipboard/wikiSnapshot';
 import { IS_MAC, formatShortcut } from '@/utils/platform';
+import { CUT_IN_TAB_MESSAGE, CUT_TOO_LARGE_MESSAGE } from '@/hooks/useGraphClipboard';
 import { CLIPBOARD_SINK_ATTRIBUTE } from '@/utils/keyTargetKind';
 
 const feature = await loadFeature('./graph-clipboard.feature');
@@ -521,6 +522,70 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     });
     Then('"entity-b" is deleted', async () => {
       await expect.poll(() => context.ydoc.getMap('entities').has('entity-b')).toBe(false);
+    });
+  });
+
+  Scenario('A cut whose clipboard write fails can still be put back with Paste Here', ({ Given, When, Then }) => {
+    let context;
+    let writeSpy;
+    Given('a canvas where the system clipboard refuses writes', async () => {
+      context = await setup();
+      writeSpy = vi.spyOn(navigator.clipboard, 'write').mockRejectedValue(new DOMException('Denied', 'NotAllowedError'));
+    });
+    When('I cut "The Neon Collective" from its node menu', async () => {
+      await context.screen.getByTestId('rf__node-entity-b').click({ button: 'right' });
+      await context.screen.getByTestId('context-menu-cut').click();
+    });
+    Then('"entity-b" is gone and the message says to use Paste Here in this tab', async () => {
+      await expect.poll(() => context.ydoc.getMap('entities').has('entity-b')).toBe(false);
+      expect(writeSpy).toHaveBeenCalled();
+      await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent(CUT_IN_TAB_MESSAGE);
+    });
+    When('I paste plain text with the keyboard over empty canvas', async () => {
+      writeSpy.mockRestore();
+      const source = document.createElement('textarea');
+      source.value = 'unrelated words';
+      document.body.append(source);
+      source.select();
+      await userEvent.copy();
+      source.remove();
+      await hoverEmptyCanvas(context.screen);
+      await userEvent.paste();
+    });
+    Then('no concept is added', async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(entities(context.ydoc)).toHaveLength(1);
+    });
+    When('I choose "Paste Here" at a point on the canvas', async () => {
+      await openCanvasMenu(context.screen);
+      await context.screen.getByTestId('context-menu-paste-here').click();
+    });
+    Then('"The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"', async () => {
+      await expect.poll(() => context.ydoc.getMap('entities').get('entity-b')?.label).toBe('The Neon Collective');
+      expect(context.ydoc.getMap('edges').get('edge-a-b')).toEqual(expect.objectContaining({
+        source_concept_uuid: 'entity-a', target_concept_uuid: 'entity-b',
+      }));
+    });
+  });
+
+  Scenario('A cut that could not be pasted back is refused', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas where a selected concept has a title too long for the clipboard', async () => {
+      context = await setup({
+        initialEntities: [
+          { concept_uuid: 'entity-a', type_name: 'musician', label: 'Luna Rivers', has_wiki: true, position_x: 40, position_y: 60 },
+          { concept_uuid: 'entity-b', type_name: 'band', label: 'N'.repeat(70_000), has_wiki: false, position_x: 320, position_y: 180 },
+        ],
+        initialSelectedIds: ['entity-b'],
+      });
+    });
+    When('I cut it with the keyboard', async () => {
+      await userEvent.cut();
+    });
+    Then('the concept is still there and the message says nothing was cut', async () => {
+      await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent(CUT_TOO_LARGE_MESSAGE);
+      expect(context.ydoc.getMap('entities').has('entity-b')).toBe(true);
+      expect(graphClipboardStore.getEntry()).toBeNull();
     });
   });
 

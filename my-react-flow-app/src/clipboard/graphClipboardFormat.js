@@ -414,7 +414,8 @@ function sanitizeWikiNode(node, depth) {
   switch (type) {
     case 'text':
     case 'tab':
-      if (typeof node.text !== 'string' || node.text.length > CLIPBOARD_LIMITS.maxStringLength) fail('invalid-wiki');
+      // Wiki prose may hold one long text run; the whole wiki is capped instead.
+      if (typeof node.text !== 'string' || node.text.length > CLIPBOARD_LIMITS.maxWikiLength) fail('invalid-wiki');
       target.text = type === 'tab' ? '\t' : node.text;
       sanitizeTextFields(node, target);
       break;
@@ -454,7 +455,7 @@ function sanitizeWikiNode(node, depth) {
       target.target = node.target;
       if (node.targetId != null && !isValidId(node.targetId)) fail('invalid-wiki');
       target.targetId = node.targetId ?? null;
-      target.displayText = wikiStringOrNull(node.displayText, CLIPBOARD_LIMITS.maxStringLength);
+      target.displayText = wikiStringOrNull(node.displayText, CLIPBOARD_LIMITS.maxWikiLength);
       copyOrDefault(target, node, 'entityType', (value) => (
         typeof value === 'string' && value.length <= 256 ? value : null
       ), null);

@@ -14,6 +14,8 @@ import { isMod } from '../utils/platform';
 import { CLIPBOARD_SINK_ATTRIBUTE, DIALOG_SELECTOR, keyTargetKind } from '../utils/keyTargetKind';
 
 export const UNREADABLE_CLIPBOARD_MESSAGE = 'The clipboard content could not be pasted.';
+export const CUT_TOO_LARGE_MESSAGE = 'These concepts are too large to move through the clipboard, so nothing was cut.';
+export const CUT_IN_TAB_MESSAGE = 'Cut. The system clipboard was not available, so use Paste Here in this tab to put the concepts back.';
 
 const FLOW_SELECTOR = '.react-flow';
 
@@ -32,31 +34,29 @@ function isDialogOpen() {
   return document.querySelector(DIALOG_SELECTOR) !== null;
 }
 
+/** @returns {Promise<boolean>} whether the system clipboard now holds the entry */
 async function writeSystemClipboard({ html, text }) {
   try {
-    if (typeof ClipboardItem !== 'function' || !navigator.clipboard?.write) return;
+    if (typeof ClipboardItem !== 'function' || !navigator.clipboard?.write) return false;
     await navigator.clipboard.write([new ClipboardItem({
       'text/html': new Blob([html], { type: 'text/html' }),
       'text/plain': new Blob([text], { type: 'text/plain' }),
     })]);
+    return true;
   } catch {
     // The in-memory clipboard still serves pastes in this browser.
+    return false;
   }
 }
 
-/**
- * Put a copied fragment on the system clipboard: synchronously through a
- * clipboard event, else (context menu) through the async Clipboard API.
- */
-function writeEntry(fragment, clipboardData) {
-  const entry = { payload: fragment.payload, html: fragment.html, text: fragment.text };
-  if (clipboardData) {
-    clipboardData.setData('text/html', entry.html);
-    clipboardData.setData('text/plain', entry.text);
-  } else {
-    void writeSystemClipboard(entry);
-  }
-  return entry;
+function entryOf(fragment) {
+  return { payload: fragment.payload, html: fragment.html, text: fragment.text };
+}
+
+/** Put an entry on the system clipboard synchronously, inside a clipboard event. */
+function writeClipboardEvent(clipboardData, entry) {
+  clipboardData.setData('text/html', entry.html);
+  clipboardData.setData('text/plain', entry.text);
 }
 
 /** True while the in-memory clipboard holds concepts ("Paste Here" is possible). */
@@ -224,7 +224,11 @@ export function useGraphClipboard(options) {
     const fragment = fragmentFor(ids);
     if (!fragment) return false;
     optionsRef.current.notify(null);
-    graphClipboardStore.setCopy(writeEntry(fragment, clipboardData));
+    // A fragment that cannot travel still serves this tab from memory.
+    const entry = entryOf(fragment);
+    if (clipboardData) writeClipboardEvent(clipboardData, entry);
+    else void writeSystemClipboard(entry);
+    graphClipboardStore.setCopy(entry);
     announce(`${countLabel(fragment.payload.concepts.length)} copied`);
     return true;
   }, [announce, fragmentFor]);
@@ -234,20 +238,41 @@ export function useGraphClipboard(options) {
     if (!current.canMutate) return false;
     const fragment = fragmentFor(ids);
     if (!fragment) return false;
-    current.notify(null);
-    const entry = writeEntry(fragment, clipboardData);
-    const conceptIds = fragment.payload.concepts.map(({ id }) => id);
-    current.onBeforeRemove?.(conceptIds);
-    if (current.deleteEntities(conceptIds) === false) {
-      graphClipboardStore.setCopy(entry);
-      return true;
+    // Never delete what could not be pasted back.
+    if (!fragment.travels) {
+      current.notify(CUT_TOO_LARGE_MESSAGE);
+      return false;
     }
-    graphClipboardStore.setCut(entry, {
-      kbSlug: current.kbSlug,
-      boundaryRelations: fragment.boundaryRelations,
-      createdAt: fragment.createdAt,
-    });
-    announce(`${countLabel(conceptIds.length)} cut`);
+    current.notify(null);
+    const entry = entryOf(fragment);
+    const removeOriginals = (systemClipboardHolds) => {
+      const latest = optionsRef.current;
+      const conceptIds = fragment.payload.concepts.map(({ id }) => id);
+      if (!latest.canMutate) {
+        graphClipboardStore.setCopy(entry);
+        return;
+      }
+      latest.onBeforeRemove?.(conceptIds);
+      if (latest.deleteEntities(conceptIds) === false) {
+        graphClipboardStore.setCopy(entry);
+        return;
+      }
+      graphClipboardStore.setCut(entry, {
+        kbSlug: latest.kbSlug,
+        boundaryRelations: fragment.boundaryRelations,
+        createdAt: fragment.createdAt,
+      });
+      // The pending cut stays in memory either way; say where to restore it.
+      latest.notify(systemClipboardHolds ? null : CUT_IN_TAB_MESSAGE);
+      announce(`${countLabel(conceptIds.length)} cut`);
+    };
+    if (clipboardData) {
+      writeClipboardEvent(clipboardData, entry);
+      removeOriginals(true);
+    } else {
+      // Context menu: only delete once the system clipboard write settled.
+      void writeSystemClipboard(entry).then(removeOriginals);
+    }
     return true;
   }, [announce, fragmentFor]);
 
@@ -330,11 +355,13 @@ export function useGraphClipboard(options) {
       return;
     }
     event.preventDefault();
+    const memory = graphClipboardStore.getEntry();
     if (result.status === 'invalid') {
-      current.notify(UNREADABLE_CLIPBOARD_MESSAGE);
+      // This tab's own copy that is too large to travel still pastes here.
+      if (memory?.html === html) pastePayload(memory.payload, defaultAnchor());
+      else current.notify(UNREADABLE_CLIPBOARD_MESSAGE);
       return;
     }
-    const memory = graphClipboardStore.getEntry();
     // A payload this tab wrote is trusted (and may be a cut to restore).
     const payload = memory?.payload.id === result.payload.id ? memory.payload : result.payload;
     if (payload === result.payload) {
