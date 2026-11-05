@@ -64,6 +64,17 @@
  * @property {FlowOperations} flow - React Flow viewport/node operations
  * @property {UICallbacks} ui - UI state setters
  * @property {Object | null} schema - Schema data from useSchemaDiscovery
+ * @property {boolean} [canMutate] - Whether graph mutations are currently allowed (editing not paused, no layout animation or drag)
+ * @property {ClipboardOperations | null} [clipboard] - Graph clipboard operations from useGraphClipboard
+ */
+
+/**
+ * @typedef {Object} ClipboardOperations
+ * @property {(ids: string[], options?: {via?: 'menu'|'keyboard'}) => boolean} copy
+ * @property {(ids: string[], options?: {via?: 'menu'|'keyboard'}) => boolean} cut
+ * @property {(ids: string[]) => boolean} duplicate
+ * @property {(flowPosition: {x: number, y: number} | null) => boolean} pasteFromMemory
+ * @property {() => boolean} canPaste
  */
 
 /**
