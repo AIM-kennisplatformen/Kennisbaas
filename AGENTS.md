@@ -133,6 +133,36 @@ resolve import "…"`), `.react-flow` never appears, and E2E tests fail in
   console.log(yDocToMarkdown(doc,root)); doc.destroy();"
   ```
 
+## Help, releases and tooltips
+
+The editor's manual (the **?** button, or the `?` key), its Releases tab and the
+key chips in tooltips live in `my-react-flow-app/src/help/`. Nothing there needs
+a Docker rebuild; the version shown is the newest entry in `releases.js`.
+
+- **Manual:** whenever behaviour, controls or shortcuts change, update the row
+  that explains them in `manual.js` in the same commit, and displayed key
+  combinations in `shortcuts.js`. Write only what ships; check it against the
+  code. A new user command in `src/commands` must be documented by a row
+  (`commands: [...]`), or the content test fails.
+- **Figures:** the small drawings in `figures.jsx` follow what the editor draws
+  (cards, arrows, wiki links, domain tags, identity cluster, wiki toolbar).
+  Change a drawing in the same commit as the look it shows.
+- **Releases:** every merge into `development` that a person can see or feel
+  adds a release on top of `releases.js`: the next minor version (0.17 → 0.18),
+  that day's date, and lines written for users (a new control, a changed
+  behaviour, a fixed annoyance). Internals, refactors, tests and deployment stay
+  out. Merges on the same day may share one entry. Nothing else holds a version.
+- **Tooltips:** an icon-only control gets an accessible name and a tooltip; a
+  labelled control gets one only for a shortcut, a consequence ("applies at
+  once") or a reason it is disabled. Use `components/Hint.jsx` (on
+  `components/ui/tooltip.jsx`), never a native `title=`. Tooltips open on hover
+  after 500 ms and on keyboard focus at once, but not on focus that code puts
+  back; one that advertises Esc passes Escape on (`onEscape`). Every claim of a
+  consequence must be true in the code, backend included.
+- **Checks:** `npm run test:unit -- tests/unit/help-content.test.js` (release
+  order, dates, wording, figures, commands documented) and the component
+  features `help-manual.feature` and `tooltips.feature`.
+
 ## Branches and review
 
 `development` is the **integration branch**: feature branches target

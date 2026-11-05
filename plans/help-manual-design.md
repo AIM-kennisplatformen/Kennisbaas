@@ -1,6 +1,7 @@
 # In-app manual, Releases and tooltips: design
 
-Status: design for review. No production code yet.
+Status: approved; implemented on this branch (Phase 1 and 2). Deviations found
+while building are recorded in place (§4 Teams tab, §10, §11.2, §11.2a).
 Branch: `feature/help-manual`, from `development` at `4eca81c` (5 Nov 2026).
 Code references are relative to `my-react-flow-app/` unless they start with
 `backend/`.
@@ -249,7 +250,7 @@ Figure `presence` (identity pill with avatars).
 
 ### Tab 3: Teams & access
 
-**12 · Who can do what.** This section is a small table, not rows.
+**12 · Who can do what.** Shipped as four rows (Members, Team owners, Administrators, Without an account) instead of a table: rows are searchable and render like every other section. The table below is the content they carry.
 
 | | Member | Team owner | Admin |
 | --- | --- | --- | --- |
@@ -560,7 +561,9 @@ src/help/
   releases.js      # RELEASES + CURRENT_VERSION (+ formatReleaseDate)
   manual.js        # TABS → sections → rows (data), header comment = maintenance rule
   shortcuts.js     # SHORTCUTS: displayed key combos, used by manual and tooltips
-  figures.jsx      # FIGURES: id → small SVG component
+  figures.jsx      # <Figure id>: small SVG drawings (Figure.ids for the content test)
+  helpShortcut.js  # shouldOpenHelp (the ? key rule), shouldFocusSearchOnOpen
+  seenRelease.js   # per-browser new-release state (null when storage cannot write)
   markup.js        # parseInline(): **UI name**, `keys` → segments; plainText()
   search.js        # searchManual(query)
   HelpManual.jsx   # the dialog (tabs, search, releases pane, dot logic)
@@ -618,15 +621,15 @@ The full control list comes from a sweep of `src/**`: 185 rendered controls, 28 
 | 1 | Help "?" (new, `HelpButton.jsx`) | – | Help and manual / *New: release 0.17* | `?` |
 | 2 | **Fit Map** (`FloatingButtonBar.jsx` L86) | none | Show the whole map / *Closes the open concept* | – |
 | 3 | Knowledge base half (`IdentityPanel.jsx` L331) | truncated at 10.5rem | {full knowledge base name} / *Switch knowledge base or team* | – |
-| 4 | Team half (L347) | truncated at 9rem | {team} / *Switch knowledge base or team*. With admin entry: Administrator access / *You entered as an admin, not through a team* | – |
+| 4 | Team half (L347) | truncated at 9rem | {team} / *Switch knowledge base or team*. The admin-entry variant was dropped: IdentityPanel cannot reliably tell admin entry apart (kbEntry stores "Admin", the chooser shows "Administrator access") | – |
 | 5 | Your avatar (L396) | Tooltip plus native `title` on the child div (double) | {name} / *Account menu*. Remove `title`; add `aria-label="Account menu for {name}"` on the button | – |
 | 6 | Other avatars (L512) | Tooltip plus native `title` | {name}. Remove `title`; give the group `aria-label="Also here: …"` | – |
 | 7 | "+N" overflow (L529) | nothing; hidden names unreachable | Also here: {hidden names} | – |
-| 8 | Panel close X (`DetailPanel.jsx` L338) | aria only | Close panel | – |
+| 8 | Panel close X (`DetailPanel.jsx` L338) | aria only | Close panel (no Esc chip: Esc closes the panel only from the wiki) | – |
 | 9 | Panel title (L295, role=button) | nothing says it is editable | Click to rename | – |
 | 10 | Panel resize edge (L378) | aria only, invisible until hover | Drag to resize / *Double-click to reset* | – |
 | 11 | Domain tag × (`SubsetTagControl.jsx` L63) | aria only | Remove {value} | – |
-| 12 | Read-only domain tag (one-domain team) | nothing explains it | Your team works in one {label}; new concepts get it automatically. Uses a focusable wrapper | – |
+| 12 | Read-only domain tag (one-domain team) | nothing explains it | Your team works in one {label}. New concepts get it once they have a type. The tag becomes focusable | – |
 | 13 | To-do tab, closed (`TodoDrawer.jsx` L58) | vertical text | Unfinished concepts and what they still need | – |
 | 14 | Card title when truncated (`CustomNode.jsx` L341) | Tooltip | **Keep as is** | – |
 | 15 | Bold (`FloatingToolbarPlugin.jsx` L557) | native title | Bold | `Mod+B` |
@@ -644,14 +647,14 @@ The full control list comes from a sweep of `src/**`: 185 rendered controls, 28 
 | 27 | **Make member** (L619) | – | Takes away owner rights at once | – |
 | 28 | **Revoke** (L707) | – | Cancels the invitation link at once | – |
 | 29 | **Add** existing user (L570, admins) | – | Adds them as a member at once, without an email | – |
-| 30 | **Invite** (L680) | – | Sends an email invitation that expires after a few days | – |
-| 31 | **Teams** on a knowledge base row (`KnowledgebasesPage.jsx` L404) | ambiguous label | Assign teams and choose their domains | – |
+| 30 | **Invite** (L680) | – | Sends an email invitation; accepting makes them a member (no duration: it comes from configuration) | – |
+| 31 | **Teams** on a knowledge base row (`KnowledgebasesPage.jsx` L404) | ambiguous label | Choose which teams can work in this knowledge base (domains exist only in some schemas) | – |
 | 32 | **Rename** a knowledge base (L412) | – | The web address stays the same | – |
-| 33 | Remove domain × (L586) | aria only, no confirmation | Remove {value} here and from every team | – |
-| 34 | Domain toggle per team (L616) | name lacks team context | {team} sees {value} concepts / {team} does not see {value} concepts. Also `aria-label="{value} for {team}"` | – |
-| 35 | **Unassign** (L630) | red button, no confirmation | {team} loses access at once | – |
-| 36 | **Make admin** / **Revoke admin** (`AdminUsersPage.jsx` L299) | – | Full access to all users, teams and knowledge bases / Takes admin rights away at once | – |
-| 37 | **Resend invite** (L308) | – | Sends a new activation link; using it sets a new password | – |
+| 33 | Remove domain × (L586) | aria only, no confirmation | Removes {value} here and from every team | – |
+| 34 | Domain toggle per team (L616) | name lacks team context | **Dropped:** right after **Assign** the chips are not refreshed, so a state-based line could lie. Only `aria-label="{value} for {team}"` | – |
+| 35 | **Assign** / **Unassign** (L630) | red button, no confirmation | {team} can work here at once / {team} loses access at once | – |
+| 36 | **Make admin** / **Revoke admin** (`AdminUsersPage.jsx` L299) | – | Full access to all users, teams and knowledge bases / Removes administrator rights at once | – |
+| 37 | **Resend invite** (L308) | – | Emails a new activation link; following it sets a new password | – |
 
 37 tooltips: 36 new or changed and 1 kept.
 
@@ -676,6 +679,17 @@ The aria-labels of the wiki toolbar become sentence case to match the tooltips (
 | Public site React Flow controls | Library titles; reader views are out of design scope. |
 | Card handles | Gesture affordance, not focusable. |
 | Wiki "!" badge | CSS pseudo-element; the repair menu explains on click. |
+
+### 11.2a Behaviour added after review
+
+- **Focus rule:** a tooltip opens on focus only when focus arrived by keyboard
+  navigation (Tab, arrows, Home, End). Focus put back by code (after a dialog
+  closes by click or Escape) opens nothing, so the next Escape still reaches
+  the editor and Space cannot reopen what just closed (`ui/tooltip.jsx`).
+- **Escape forwarding:** a tooltip that advertises Esc hands Escape on to its
+  dialog (`Hint onEscape`): the manual's close button, the management drawer
+  and the default dialog close button.
+- All tooltips go through `components/Hint.jsx`.
 
 ### 11.3 Small accessibility fixes bundled with tooltips
 
