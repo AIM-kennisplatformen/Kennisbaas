@@ -13,7 +13,7 @@ import {
   getRevealViewport,
 } from '../clipboard/graphPastePlan';
 import { isMod } from '../utils/platform';
-import { CLIPBOARD_SINK_ATTRIBUTE, DIALOG_SELECTOR, keyTargetKind } from '../utils/keyTargetKind';
+import { CLIPBOARD_SINK_ATTRIBUTE, isDialogOpen, keyTargetKind } from '../utils/keyTargetKind';
 
 export const UNREADABLE_CLIPBOARD_MESSAGE = 'The clipboard content could not be pasted.';
 export const CUT_TOO_LARGE_MESSAGE = 'These concepts are too large to move through the clipboard, so nothing was cut.';
@@ -33,10 +33,6 @@ function isEditableTarget(target) {
   if (target.hasAttribute(CLIPBOARD_SINK_ATTRIBUTE)) return false;
   const tag = target.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
-}
-
-function isDialogOpen() {
-  return document.querySelector(DIALOG_SELECTOR) !== null;
 }
 
 /** @returns {Promise<boolean>} whether the system clipboard now holds the entry */

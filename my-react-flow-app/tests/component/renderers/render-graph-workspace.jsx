@@ -28,7 +28,7 @@ import { CollaborationEditing, runUserMutation } from '@/collaboration/collabora
 import { useGraphYjsBinding } from '@/hooks/useGraphYjsBinding';
 import { useCanvasClipboard } from '@/hooks/useCanvasClipboard';
 import { useCanvasEscapeKey } from '@/hooks/useCanvasEscapeKey';
-import { GRAPH_DELETE_KEY_CODES, useFocusedConceptDeleteKey } from '@/hooks/useFocusedConceptDeleteKey';
+import { GRAPH_DELETE_KEY_CODES, refuseDeleteBehindDialogs, useFocusedConceptDeleteKey } from '@/hooks/useFocusedConceptDeleteKey';
 import { graphNoticeAtom } from '@/store/graphNoticeAtom';
 import { selectGraphMessage } from '@/clipboard/canvasClipboardHelpers';
 import { contextMenuTargetIds } from '@/commands/targeting';
@@ -526,11 +526,11 @@ export function GraphWorkspace({
                 else if (selectedId) requestNodeDeletion([selectedId]);
               }}
               deleteKeyCode={clipboard || appKeyboard ? GRAPH_DELETE_KEY_CODES : undefined}
-              onBeforeDelete={clipboard || appKeyboard ? async ({ nodes: deletedNodes }) => {
+              onBeforeDelete={clipboard || appKeyboard ? refuseDeleteBehindDialogs(async ({ nodes: deletedNodes }) => {
                 if (deletedNodes.length === 0) return true;
                 requestNodeDeletion(deletedNodes.map((node) => node.id));
                 return false;
-              } : undefined}
+              }) : undefined}
               fitView
             >
               <Background />

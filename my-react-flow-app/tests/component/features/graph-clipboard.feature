@@ -103,6 +103,21 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     When I press Backspace on the dialog's button
     Then no deletion is offered and "entity-a" still exists
 
+  Scenario: Delete and Backspace in an open dialog do not offer to delete the selected concepts
+    Given a canvas that asks before deleting, with "Luna Rivers" and "The Neon Collective" selected behind an open dialog
+    When I press Delete and then Backspace on the dialog's button
+    Then no deletion is offered and both concepts and their relation "edge-a-b" still exist
+
+  Scenario: With "Don't ask again" on, Delete and Backspace in an open dialog delete no concepts
+    Given a canvas that deletes without asking, with "Luna Rivers" and "The Neon Collective" selected behind an open dialog
+    When I press Delete and then Backspace on the dialog's button
+    Then no deletion is offered and both concepts and their relation "edge-a-b" still exist
+
+  Scenario: Delete and Backspace in an open dialog do not delete a selected relation
+    Given a canvas with only the relation "edge-a-b" selected behind an open dialog
+    When I press Delete and then Backspace on the dialog's button
+    Then no deletion is offered and both concepts and their relation "edge-a-b" still exist
+
   Scenario: A cut whose clipboard write fails can still be put back with Paste Here
     Given a canvas where the system clipboard refuses writes
     When I cut "The Neon Collective" from its node menu

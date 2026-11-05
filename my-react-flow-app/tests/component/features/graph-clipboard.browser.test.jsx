@@ -19,6 +19,7 @@ import {
   CUT_TOO_LARGE_MESSAGE,
 } from '@/hooks/useGraphClipboard';
 import { CLIPBOARD_SINK_ATTRIBUTE } from '@/utils/keyTargetKind';
+import { writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
 
 const feature = await loadFeature('./graph-clipboard.feature');
 
@@ -131,6 +132,43 @@ function restoreScenarioSpies() {
   for (const spy of scenarioSpies.splice(0)) spy.mockRestore();
 }
 
+const SEEDED_RELATION = Object.freeze({
+  arrow_uuid: 'edge-a-b',
+  source_concept_uuid: 'entity-a',
+  target_concept_uuid: 'entity-b',
+  label_forward: 'member of',
+  label_backward: 'has member',
+  flipped_direction: false,
+});
+
+function openDialog() {
+  return (
+    <Dialog open>
+      <DialogContent>
+        <DialogTitle>Settings</DialogTitle>
+        <DialogDescription>Any open dialog</DialogDescription>
+        <button type="button">Inside the dialog</button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+async function pressDeleteKeysInDialog(screen) {
+  const button = screen.getByRole('button', { name: 'Inside the dialog' });
+  button.element().focus();
+  await expect.element(button).toHaveFocus();
+  await userEvent.keyboard('{Delete}');
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  await userEvent.keyboard('{Backspace}');
+  await new Promise((resolve) => setTimeout(resolve, 100));
+}
+
+function expectNothingDeleted(ydoc) {
+  expect(document.querySelector('[data-testid="delete-confirm-dialog"]')).toBeNull();
+  expect([...ydoc.getMap('entities').keys()].sort()).toEqual(['entity-a', 'entity-b']);
+  expect([...ydoc.getMap('edges').keys()]).toEqual(['edge-a-b']);
+}
+
 /** Luna Rivers is on the system clipboard; from now on writes to it fail. */
 async function copyLunaThenRefuseWrites() {
   const context = await setup({ initialSelectedIds: ['entity-a'] });
@@ -163,6 +201,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     // Await the unmount: unfinished, it would remove the next scenario's canvas.
     await cleanup();
     restoreScenarioSpies();
+    writeSkipDeleteConfirm(false);
   });
 
   Scenario('Copy and paste creates selected copies with new identities', ({ Given, When, Then, And }) => {
@@ -573,6 +612,50 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     });
     Then('"entity-b" is deleted', async () => {
       await expect.poll(() => context.ydoc.getMap('entities').has('entity-b')).toBe(false);
+    });
+  });
+
+  Scenario('Delete and Backspace in an open dialog do not offer to delete the selected concepts', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas that asks before deleting, with "Luna Rivers" and "The Neon Collective" selected behind an open dialog', async () => {
+      writeSkipDeleteConfirm(false);
+      context = await setup({ confirmDeletes: true, initialSelectedIds: ['entity-a', 'entity-b'], children: openDialog() });
+      expect(selectedIds()).toEqual(['entity-a', 'entity-b']);
+    });
+    When('I press Delete and then Backspace on the dialog\'s button', async () => {
+      await pressDeleteKeysInDialog(context.screen);
+    });
+    Then('no deletion is offered and both concepts and their relation "edge-a-b" still exist', () => {
+      expectNothingDeleted(context.ydoc);
+    });
+  });
+
+  Scenario('With "Don\'t ask again" on, Delete and Backspace in an open dialog delete no concepts', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas that deletes without asking, with "Luna Rivers" and "The Neon Collective" selected behind an open dialog', async () => {
+      writeSkipDeleteConfirm(true);
+      context = await setup({ confirmDeletes: true, initialSelectedIds: ['entity-a', 'entity-b'], children: openDialog() });
+      expect(selectedIds()).toEqual(['entity-a', 'entity-b']);
+    });
+    When('I press Delete and then Backspace on the dialog\'s button', async () => {
+      await pressDeleteKeysInDialog(context.screen);
+    });
+    Then('no deletion is offered and both concepts and their relation "edge-a-b" still exist', () => {
+      expectNothingDeleted(context.ydoc);
+    });
+  });
+
+  Scenario('Delete and Backspace in an open dialog do not delete a selected relation', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas with only the relation "edge-a-b" selected behind an open dialog', async () => {
+      context = await setup({ initialEdges: [{ ...SEEDED_RELATION, selected: true }], children: openDialog() });
+      await expect.poll(() => document.querySelector('.react-flow__edge.selected')?.getAttribute('data-id')).toBe('edge-a-b');
+    });
+    When('I press Delete and then Backspace on the dialog\'s button', async () => {
+      await pressDeleteKeysInDialog(context.screen);
+    });
+    Then('no deletion is offered and both concepts and their relation "edge-a-b" still exist', () => {
+      expectNothingDeleted(context.ydoc);
     });
   });
 

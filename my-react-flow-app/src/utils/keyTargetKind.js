@@ -4,6 +4,11 @@ export const CLIPBOARD_SINK_ATTRIBUTE = 'data-graph-clipboard-sink';
 /** Open modal surfaces: Radix dialogs and popovers, and the wiki's own popovers. */
 export const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"]';
 
+/** True while a dialog is open anywhere on the page. */
+export function isDialogOpen() {
+  return document.querySelector(DIALOG_SELECTOR) !== null;
+}
+
 /**
  * Where a key press landed: the wiki editor (the app's only contenteditable),
  * some other text field, a dialog, or the canvas.

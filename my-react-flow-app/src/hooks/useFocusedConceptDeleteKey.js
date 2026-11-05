@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { keyTargetKind } from '../utils/keyTargetKind';
+import { isDialogOpen, keyTargetKind } from '../utils/keyTargetKind';
 
 /**
  * Keys that delete concepts and relations on the canvas, for React Flow's
@@ -8,6 +8,21 @@ import { keyTargetKind } from '../utils/keyTargetKind';
  * shows Delete as the hint on Windows and Linux, so both keys must work.
  */
 export const GRAPH_DELETE_KEY_CODES = ['Backspace', 'Delete'];
+
+/**
+ * Wrap React Flow's `onBeforeDelete` so its delete keys do nothing while a
+ * dialog is open. React Flow listens on the whole document and treats a
+ * focused button as the canvas, so Delete in a dialog would otherwise delete
+ * the selected concepts or relations behind it, or open the confirmation
+ * behind the dialog. Every React Flow deletion here comes from those keys.
+ *
+ * @template T
+ * @param {(elements: T) => boolean | T | Promise<boolean | T>} onBeforeDelete
+ * @returns {(elements: T) => Promise<boolean | T>}
+ */
+export function refuseDeleteBehindDialogs(onBeforeDelete) {
+  return async (elements) => (isDialogOpen() ? false : onBeforeDelete(elements));
+}
 
 /**
  * Delete/Backspace with nothing selected removes the focused concept (#18

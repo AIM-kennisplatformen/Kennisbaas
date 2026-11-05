@@ -19,7 +19,7 @@ import { CustomNode } from './components/CustomNode';
 import { NodeMeasurementProvider } from './contexts/NodeMeasurementContext';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { useGraphBounds } from './hooks/useGraphBounds';
-import { GRAPH_DELETE_KEY_CODES, useFocusedConceptDeleteKey } from './hooks/useFocusedConceptDeleteKey';
+import { GRAPH_DELETE_KEY_CODES, refuseDeleteBehindDialogs, useFocusedConceptDeleteKey } from './hooks/useFocusedConceptDeleteKey';
 import { useCanvasClipboard } from './hooks/useCanvasClipboard';
 import { useCanvasEscapeKey } from './hooks/useCanvasEscapeKey';
 import { graphClipboardStore } from './clipboard/graphClipboardStore';
@@ -1676,14 +1676,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // Persist selected concepts before React Flow mutates its local node state.
   // Waiting until onNodesDelete can race the controlled-node reconstruction,
   // which may reintroduce the entity before the Y.js observer clears Jotai.
-  const onBeforeDelete = useCallback(
-    async ({ nodes: nodesToDelete }) => {
+  const onBeforeDelete = useMemo(
+    () => refuseDeleteBehindDialogs(async ({ nodes: nodesToDelete }) => {
       if (!nodesToDelete || nodesToDelete.length === 0) return true;
       const confirmed = await confirmNodeDeletion(nodesToDelete.length);
       if (!confirmed) return false;
       deleteEntities(nodesToDelete.map((node) => String(node.id)));
       return true;
-    },
+    }),
     [confirmNodeDeletion, deleteEntities],
   );
 
@@ -2533,7 +2533,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           selectionMode={SelectionMode.Partial}
           multiSelectionKeyCode="Shift"
           // Backspace and Delete both delete (the menu shows Del on Windows and
-          // Linux); React Flow's own delete runs through onBeforeDelete's confirmation.
+          // Linux); React Flow's own delete runs through onBeforeDelete's
+          // confirmation, and does nothing while a dialog is open.
           deleteKeyCode={GRAPH_DELETE_KEY_CODES}
           selectionKeyCode={null}
           fitView
