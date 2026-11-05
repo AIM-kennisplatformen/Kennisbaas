@@ -23,14 +23,17 @@ export const RELEASES = [
   {
     version: '0.17',
     date: '2026-11-05',
-    title: 'a manual in the editor',
+    title: 'a manual, tooltips, and copy & paste',
     changes: [
       'A **?** button at the bottom right, or the `?` key, opens this manual. **Releases** shows what changed, and a small dot on **?** means there is something new.',
       'Point at a button without words and it says what it does, with its shortcut where it has one; buttons you reach with `Tab` say it too.',
       'Buttons in the management panels that act at once, such as **Revoke** and **Unassign**, say what they will do before you click.',
       'When a panel or dialog closes, the button you return to no longer pops up a tooltip that takes your next `Esc`.',
-      'The save status is shorter: “Saved at 14:02.” Connection problems appear in a yellow card at the bottom left.',
-      'The **Clean-up layout** button is hidden for now.',
+      'Copy, cut and paste concepts with `Mod+C`, `Mod+X` and `Mod+V`, or from the right-click menu, which now acts on the whole selection. The relations between them and their wiki text come along, and pasted cards land under the pointer.',
+      'A cut takes effect at once, and the first paste in the same knowledge base brings the concepts back with their relations and links.',
+      '`Mod+D` duplicates the selection and `Mod+A` selects every card on the map. A pasted concept gets “(copy)” only when its title is already taken, and pasting into another knowledge base says what it had to leave out.',
+      '`Delete` now also removes the selected concepts, after the same question as `Backspace`.',
+      'Keys you press in a dialog, such as this manual, no longer act on the map behind it.',
     ],
   },
   {
@@ -44,6 +47,8 @@ export const RELEASES = [
       'Large knowledge bases open reliably. A knowledge base holds up to 10,000 concepts and relations together; when it is full, the editor says so instead of dropping your change.',
       'After your sign-in expires and you sign in again, you return to exactly where you were.',
       'Screen readers announce the management and sign-in dialogs properly.',
+      'The save status is shorter: “Saved at 14:02.” Connection problems appear in a yellow card at the bottom left.',
+      'The **Clean-up layout** button is hidden for now.',
     ],
   },
   {
