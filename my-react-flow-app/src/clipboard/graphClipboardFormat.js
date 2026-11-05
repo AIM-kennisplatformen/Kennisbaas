@@ -89,6 +89,30 @@ export function createLinkTargetResolver(entities) {
 }
 
 /**
+ * A relation in payload form: only the fields its schema declares.
+ * @param {object} edge edge record from the Y.js `edges` map
+ * @param {object} schema source knowledgebase schema
+ */
+export function toPayloadRelation(edge, schema) {
+  const attributes = {};
+  for (const { name } of findArrowType(schema, edge.type_name)?.attributes ?? []) {
+    if (ARROW_BASE_FIELDS.has(name)) continue;
+    if (edge[name] !== undefined && edge[name] !== null) attributes[name] = cloneValue(edge[name]);
+  }
+  return {
+    id: String(edge.arrow_uuid),
+    source: String(edge.source_concept_uuid ?? ''),
+    target: String(edge.target_concept_uuid ?? ''),
+    type_name: String(edge.type_name ?? ''),
+    label_forward: String(edge.label_forward ?? ''),
+    label_backward: String(edge.label_backward ?? ''),
+    flipped_direction: edge.flipped_direction === true,
+    description: String(edge.description ?? ''),
+    attributes,
+  };
+}
+
+/**
  * Flow-space bounding box of measured nodes.
  * @param {Array<{position: {x:number,y:number}, size: {width:number,height:number}}>} items
  * @returns {{x:number, y:number, width:number, height:number}}
@@ -152,28 +176,10 @@ export function buildClipboardPayload({ id, source, schema, concepts, relations,
     };
   });
 
-  const payloadRelations = [];
-  for (const edge of relations) {
-    const sourceId = String(edge.source_concept_uuid ?? '');
-    const targetId = String(edge.target_concept_uuid ?? '');
-    if (!conceptIds.has(sourceId) || !conceptIds.has(targetId)) continue;
-    const attributes = {};
-    for (const { name } of findArrowType(schema, edge.type_name)?.attributes ?? []) {
-      if (ARROW_BASE_FIELDS.has(name)) continue;
-      if (edge[name] !== undefined && edge[name] !== null) attributes[name] = cloneValue(edge[name]);
-    }
-    payloadRelations.push({
-      id: String(edge.arrow_uuid),
-      source: sourceId,
-      target: targetId,
-      type_name: String(edge.type_name ?? ''),
-      label_forward: String(edge.label_forward ?? ''),
-      label_backward: String(edge.label_backward ?? ''),
-      flipped_direction: edge.flipped_direction === true,
-      description: String(edge.description ?? ''),
-      attributes,
-    });
-  }
+  const payloadRelations = relations
+    .filter((edge) => conceptIds.has(String(edge.source_concept_uuid ?? ''))
+      && conceptIds.has(String(edge.target_concept_uuid ?? '')))
+    .map((edge) => toPayloadRelation(edge, schema));
 
   return {
     kind: CLIPBOARD_KIND,
