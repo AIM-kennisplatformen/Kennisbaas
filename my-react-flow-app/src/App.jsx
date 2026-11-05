@@ -21,10 +21,10 @@ import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { useGraphBounds } from './hooks/useGraphBounds';
 import { GRAPH_DELETE_KEY_CODES, useFocusedConceptDeleteKey } from './hooks/useFocusedConceptDeleteKey';
 import { useCanvasClipboard } from './hooks/useCanvasClipboard';
+import { useCanvasEscapeKey } from './hooks/useCanvasEscapeKey';
 import { graphClipboardStore } from './clipboard/graphClipboardStore';
 import { graphNoticeAtom } from './store/graphNoticeAtom';
 import { selectGraphMessage } from './clipboard/canvasClipboardHelpers';
-import { keyTargetKind } from './utils/keyTargetKind';
 import { notifyUserSessionChanged, useUserSession } from './hooks/useUserSession';
 import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
@@ -662,30 +662,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       : ns));
   }, [setNodes]);
 
-  // Context-dependent Escape (#17 AC-11, #18 AC-6). Priority, top down:
-  //  - a sub-UI already handled it (wiki floating toolbar, link popover, wiki
-  //    link autocomplete): they either preventDefault or stop propagation.
-  //  - inside the wiki editor: close the editor panel.
-  //  - inside any other text field (inline rename, edge label, panel title):
-  //    leave it to that field, which reverts its own edit.
-  //  - inside a dialog: leave it to the dialog.
-  //  - otherwise: clear the multi-selection.
-  useEffect(() => {
-    const onEscape = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      const kind = keyTargetKind(e);
-      // The wiki needs no explicit commit — every keystroke already persisted
-      // to Y.js — so Escape just closes the panel, like its close button does.
-      if (kind === 'wiki') {
-        if (selectedNodeRef.current) clearCcnRef.current?.();
-        return;
-      }
-      if (kind === 'input' || kind === 'dialog') return;
-      deselectAllNodes();
-    };
-    window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
-  }, [deselectAllNodes]);
+  // Context-dependent Escape (#17 AC-11, #18 AC-6): close the wiki from inside
+  // it, leave text fields and dialogs alone, otherwise clear the selection.
+  useCanvasEscapeKey({
+    onEscapeInWiki: () => {
+      if (selectedNodeRef.current) clearCcnRef.current?.();
+    },
+    onEscapeOnCanvas: deselectAllNodes,
+  });
   
   const onNodesChange = useCallback(
     (changes) => {

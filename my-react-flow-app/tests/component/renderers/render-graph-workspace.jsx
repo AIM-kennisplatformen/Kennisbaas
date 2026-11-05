@@ -27,6 +27,7 @@ import { createEntityAndEdgeTransaction } from '@/yjs/graphTransactions';
 import { CollaborationEditing, runUserMutation } from '@/collaboration/collaborationSession';
 import { useGraphYjsBinding } from '@/hooks/useGraphYjsBinding';
 import { useCanvasClipboard } from '@/hooks/useCanvasClipboard';
+import { useCanvasEscapeKey } from '@/hooks/useCanvasEscapeKey';
 import { GRAPH_DELETE_KEY_CODES, useFocusedConceptDeleteKey } from '@/hooks/useFocusedConceptDeleteKey';
 import { graphNoticeAtom } from '@/store/graphNoticeAtom';
 import { selectGraphMessage } from '@/clipboard/canvasClipboardHelpers';
@@ -114,6 +115,24 @@ function ClipboardBridge({
   );
 }
 
+/**
+ * Opt-in App keyboard: the same production listeners App mounts. The clipboard
+ * bridge already mounts the focused-concept Delete listener in clipboard mode.
+ */
+function AppKeyboardBridge({
+  withFocusedDelete, onEscapeInWiki, onEscapeOnCanvas, hasSelection, getFocusedConceptId, requestDelete,
+}) {
+  useCanvasEscapeKey({ onEscapeInWiki, onEscapeOnCanvas });
+  return withFocusedDelete ? (
+    <FocusedDeleteKey hasSelection={hasSelection} getFocusedConceptId={getFocusedConceptId} requestDelete={requestDelete} />
+  ) : null;
+}
+
+function FocusedDeleteKey({ hasSelection, getFocusedConceptId, requestDelete }) {
+  useFocusedConceptDeleteKey({ hasSelection, getFocusedConceptId, onDeleteFocused: (id) => requestDelete([id]) });
+  return null;
+}
+
 export function GraphWorkspace({
   initialEntities = DEFAULT_ENTITIES,
   initialEdges = DEFAULT_EDGES,
@@ -137,6 +156,9 @@ export function GraphWorkspace({
   clipboardSchema = DEFAULT_CLIPBOARD_SCHEMA,
   kbSlug = 'music',
   children = null,
+  // Opt-in: App's keyboard as App mounts it: the window-level Escape and
+  // focused-concept Delete listeners, and React Flow's own delete keys.
+  appKeyboard = false,
 }) {
   const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
   const [entitiesState, setEntitiesState] = useState(initialEntities);
@@ -409,6 +431,7 @@ export function GraphWorkspace({
     setDontAskAgain(false);
   };
 
+
   const edges = edgesState.map((edge) => ({
     id: String(edge.arrow_uuid),
     source: String(edge.source_concept_uuid),
@@ -496,14 +519,14 @@ export function GraphWorkspace({
                 if (event.key === 'Escape') setSelectedIds(new Set());
                 // Clipboard mode deletes like App: React Flow's delete keys and
                 // the production focused-concept listener.
-                if (clipboard || (event.key !== 'Delete' && event.key !== 'Backspace')) return;
+                if (clipboard || appKeyboard || (event.key !== 'Delete' && event.key !== 'Backspace')) return;
                 const edgeId = event.target.closest?.('.react-flow__edge')?.getAttribute('data-id');
                 if (edgeId) deleteEdge(edgeId);
                 else if (selectedIds.size > 0) requestNodeDeletion([...selectedIds]);
                 else if (selectedId) requestNodeDeletion([selectedId]);
               }}
-              deleteKeyCode={clipboard ? GRAPH_DELETE_KEY_CODES : undefined}
-              onBeforeDelete={clipboard ? async ({ nodes: deletedNodes }) => {
+              deleteKeyCode={clipboard || appKeyboard ? GRAPH_DELETE_KEY_CODES : undefined}
+              onBeforeDelete={clipboard || appKeyboard ? async ({ nodes: deletedNodes }) => {
                 if (deletedNodes.length === 0) return true;
                 requestNodeDeletion(deletedNodes.map((node) => node.id));
                 return false;
@@ -512,6 +535,16 @@ export function GraphWorkspace({
             >
               <Background />
             </ReactFlow>
+            {appKeyboard && (
+              <AppKeyboardBridge
+                withFocusedDelete={!clipboard}
+                onEscapeInWiki={() => setSelectedId(null)}
+                onEscapeOnCanvas={() => setSelectedIds(new Set())}
+                hasSelection={clipboardHandlers.hasSelection}
+                getFocusedConceptId={clipboardHandlers.getFocusedConceptId}
+                requestDelete={requestNodeDeletion}
+              />
+            )}
             {clipboard && (
               <ClipboardBridge
                 ydoc={ydoc}

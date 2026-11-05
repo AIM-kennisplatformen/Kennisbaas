@@ -50,6 +50,7 @@ setEntity(prev => ({ ...prev, fieldName: newValue }));
 - **Node Scaling:** CSS transforms (`scale(1.3)`) for selected nodes, NOT dimension changes. Maintains handle accuracy.
 - **Wiki Links:** `MarkdownEditor.jsx` (Lexical) parses `[[WikiLinks]]` which trigger graph selection in App.jsx.
 - **Distance Highlighting:** BFS algorithm (`graphTraversal.js`) calculates degrees of separation for visual styling.
+- **Help and releases:** `src/help/` holds the in-app manual (`manual.js`), release notes (`releases.js`, the only version source), displayed shortcuts (`shortcuts.js`) and drawings (`figures.jsx`). A change to behaviour, controls, shortcuts or how the canvas looks updates them in the same commit; see AGENTS.md, "Help, releases and tooltips". Tooltips go through `components/Hint.jsx`.
 
 ### Layout Algorithms
 
@@ -71,6 +72,7 @@ src/
 │   ├── DetailPanel.jsx           # Slide-out wiki viewer (subscribes to selected entity)
 │   ├── MarkdownEditor.jsx        # Lexical editor with WikiLink support
 │   ├── TodoDrawer.jsx            # Incomplete nodes tracker
+│   ├── Hint.jsx                  # The app's tooltip: label, consequence, key chips
 │   └── ui/                       # shadcn/ui components (Radix-based)
 ├── hooks/
 │   ├── useFlowAnimation.js       # Animation loop & layout transitions
@@ -80,6 +82,7 @@ src/
 │   ├── graphTraversal.js         # BFS for node distance calculation
 │   ├── entitySchema.js           # Entity type definitions
 │   └── nodeValidation.js         # Required field validation
+├── help/                         # In-app manual, release notes, shortcuts, figures (see AGENTS.md)
 ├── nodes/
 │   └── WikiLinkNode.js           # Lexical custom node
 ├── plugins/

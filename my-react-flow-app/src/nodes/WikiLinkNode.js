@@ -1,6 +1,6 @@
 import { ElementNode, $applyNodeReplacement, TextNode, $createTextNode } from 'lexical';
 
-const FILTERED_LINK_TITLE = 'This concept is outside the active subset';
+const FILTERED_LINK_TITLE = "This concept is outside your team's domains";
 
 export class WikiLinkNode extends ElementNode {
   /** The target page name / title (display fallback, self-heals on rename) */

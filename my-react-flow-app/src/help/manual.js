@@ -1,0 +1,646 @@
+/**
+ * The Kennisbaas manual, as data. HelpManual.jsx renders it; search.js searches it.
+ *
+ * MAINTENANCE RULE (also in AGENTS.md, "Help, releases and tooltips"):
+ * whenever behaviour, controls or shortcuts change, update the row that
+ * explains them here, in the same commit. Shortcut keys come from shortcuts.js.
+ * Every row must be true of the editor as it ships; check it against the code,
+ * not against a plan. Where the editor behaves oddly, say only what is true.
+ *
+ * Shape: tabs → sections → rows. A row is
+ *   { id, term, body, figure?, roles?, commands? }
+ * - term and body use the inline markup in markup.js: **Interface name**,
+ *   `Mod+K` for keys, `[[` for typed text.
+ * - figure: an id in figures.jsx; the drawing follows what the editor draws.
+ * - roles: ['admin'] or ['owner'] marks rows (or whole sections) only some
+ *   people can use. Everyone sees every row, so members know whom to ask.
+ * - commands: the command ids (src/commands) the row documents. Every command
+ *   outside the navigation category must be documented by some row; the
+ *   content test fails otherwise.
+ * Section numbers are computed from the order here; never type them.
+ *
+ * Reserved for the copy-paste branch: a "Copy, cut, paste and duplicate" row in
+ * Basics › Concepts and an "Edit" section in the Keyboard tab.
+ */
+import { SHORTCUTS } from './shortcuts';
+
+export function keysMarkup(combo) {
+  return `\`${combo.join('+')}\``;
+}
+
+export const MANUAL_TABS = [
+  {
+    id: 'basics',
+    label: 'Basics',
+    numbered: true,
+    sections: [
+      {
+        id: 'screen',
+        title: 'The screen',
+        rows: [
+          {
+            id: 'screen-map',
+            term: 'The map',
+            body: 'Every concept is a card; relations are the arrows between them. The map fills the screen behind everything else.',
+            figure: 'screen',
+          },
+          {
+            id: 'screen-panel',
+            term: 'The panel',
+            body: 'Click a card and its page opens on the left: the type as a coloured tab, the title, its domains if your knowledge base has them, the wiki text, and **Data** at the bottom. Drag the panel’s right edge to make it wider; double-click the edge to go back to the standard width.',
+          },
+          {
+            id: 'screen-top-right',
+            term: 'Top right',
+            body: 'The knowledge base and the team you are working in, your avatar, and the avatars of the others who are here.',
+          },
+          {
+            id: 'screen-bottom',
+            term: 'Bottom corners',
+            body: 'Bottom left, a line says whether your changes are saved. Bottom right are **Fit Map** and **?**, which opens this manual.',
+          },
+          {
+            id: 'screen-todo',
+            term: 'Left edge',
+            body: 'A to-do tab appears there while some concepts are unfinished (see “Finish what you started”).',
+          },
+        ],
+      },
+      {
+        id: 'move',
+        title: 'Move around',
+        rows: [
+          {
+            id: 'pan',
+            term: 'Pan',
+            body: 'Scroll, or use two fingers on a trackpad. You can also hold `Space` and drag, or drag with the middle mouse button.',
+          },
+          {
+            id: 'zoom',
+            term: 'Zoom',
+            body: 'Pinch, or hold `Mod` and scroll. Zooming out stops once the whole map fits comfortably, and panning always keeps part of the map in view.',
+          },
+          {
+            id: 'fit-map',
+            term: 'Fit Map',
+            body: '**Fit Map** at the bottom right brings the whole map into view. It also closes the open concept and clears the selection.',
+            commands: ['view.fitMap'],
+          },
+          {
+            id: 'zoom-100',
+            term: 'Zoom to 100%',
+            body: 'Right-click empty canvas and choose **Zoom to 100%**.',
+            commands: ['view.zoomTo100'],
+          },
+          {
+            id: 'back-forward',
+            term: 'Back and Forward',
+            body: 'Every concept you open has its own web address, so you can bookmark or share it. The browser’s Back and Forward move between the concepts you opened; they never undo an edit.',
+          },
+        ],
+      },
+      {
+        id: 'concepts',
+        title: 'Concepts',
+        rows: [
+          {
+            id: 'concept-open',
+            term: 'Open',
+            body: 'Click a card to open its page. The card grows a little, the cards it is related to stay clear, and cards further away fade; the names on their arrows disappear.',
+            figure: 'focus',
+          },
+          {
+            id: 'concept-add',
+            term: 'Add',
+            body: 'Double-click empty canvas, or right-click it and choose **Add Concept**. Pick a type, then type the name. `Esc` in the type list keeps it untyped for now: a UFC, an Unidentified Flying Concept.',
+          },
+          {
+            id: 'concept-types',
+            term: 'Types',
+            body: 'The coloured tab on a card names its type; the types come from your knowledge base’s schema. Some types show details under the title, such as a song’s year and album.',
+            figure: 'card',
+          },
+          {
+            id: 'concept-rename',
+            term: 'Rename',
+            body: 'Double-click the card, click the title in the panel (or press `Enter` on it), or right-click the card and choose **Edit Title**. `Enter`, `Tab` or clicking elsewhere keeps the new title; `Esc` puts the old one back, and in the panel it also closes the panel. Everyone sees the change as you type.',
+            commands: ['node.startRename'],
+          },
+          {
+            id: 'concept-change-type',
+            term: 'Change type',
+            body: 'Right-click the card and choose **Change Type**.',
+          },
+          {
+            id: 'concept-move',
+            term: 'Move',
+            body: 'Drag the card. The others see it in its new place when you let go.',
+          },
+          {
+            id: 'concept-delete',
+            term: 'Delete',
+            body: '`Backspace` removes the open concept, or right-click the card and choose **Delete Concept**. Its relations go with it, and links to it in other pages show it is gone. You are asked first. **Don’t ask again** skips the question from then on; your avatar menu has **Re-enable delete confirmation** to bring it back.',
+            commands: ['node.delete'],
+          },
+          {
+            id: 'no-undo',
+            term: 'No undo',
+            body: 'There is no undo, on the map or in the wiki; `Mod+Z` does nothing. That is why deleting asks first.',
+          },
+        ],
+      },
+      {
+        id: 'relations',
+        title: 'Relations',
+        rows: [
+          {
+            id: 'relation-connect',
+            term: 'Connect',
+            body: 'Point at a card and small dots appear on its edges. Drag from a dot onto another card. Two concepts have at most one relation, and a concept cannot be related to itself.',
+            figure: 'handles',
+          },
+          {
+            id: 'relation-new-concept',
+            term: 'New concept and relation',
+            body: 'Drag from a dot and let go on empty space. Pick a type for the new concept, name the relation, then press `Tab` to name the new concept.',
+          },
+          {
+            id: 'relation-label',
+            term: 'Name a relation',
+            body: 'The name opens for typing right after you connect. Later, double-click the arrow, or right-click it and choose **Edit Label**. `Enter` keeps the name; `Esc` puts the old one back. A relation without a name shows `????`.',
+            commands: ['edge.startEditLabel'],
+          },
+          {
+            id: 'relation-direction',
+            term: 'Direction',
+            body: 'The arrow shows how the name reads, for example “plays”. Right-click it and choose **Flip Direction** to turn the arrow around; it then shows the name for the other way, such as “played by”, and asks for one if it has none yet.',
+            figure: 'direction',
+            commands: ['edge.flipDirection'],
+          },
+          {
+            id: 'relation-delete',
+            term: 'Delete a relation',
+            body: 'Right-click the arrow and choose **Delete Relation**. Links in the wiki that relied on it then show the relation is missing.',
+            commands: ['edge.delete'],
+          },
+        ],
+      },
+      {
+        id: 'wiki',
+        title: 'Write the page',
+        rows: [
+          {
+            id: 'wiki-text',
+            term: 'The text',
+            body: 'The text in the panel is the concept’s wiki page. It is saved as you type; there is no save button. Others can write in the same page at the same time, and you see where they are typing.',
+          },
+          {
+            id: 'wiki-format',
+            term: 'Format',
+            body: 'Select text and a toolbar appears: bold, italic, inline code, paragraph or heading (H1 to H3), bullet and numbered lists, quote, code block, and links. Point at a button to see its name, and its shortcut where it has one.',
+            figure: 'toolbar',
+          },
+          {
+            id: 'wiki-lists',
+            term: 'Lists',
+            body: `Typing \`- \` or \`1. \` at the start of a line starts a list; ${keysMarkup(SHORTCUTS.bulletList)} and ${keysMarkup(SHORTCUTS.numberedList)} turn lines into one. \`Enter\` on an empty item ends the list.`,
+          },
+          {
+            id: 'wiki-link-concept',
+            term: 'Link a concept',
+            body: `Type \`[[\`, or press ${keysMarkup(SHORTCUTS.linkConcept)} or ${keysMarkup(SHORTCUTS.linkConceptShort)}, and choose from the suggestions; selected text becomes the search. If the two concepts were not related yet, choosing one also adds a relation without a name (\`????\`) that you can name on the map.`,
+          },
+          {
+            id: 'wiki-new-concept',
+            term: 'New concept from the page',
+            body: 'In the suggestions, choose **Create new** and pick a type. The new concept appears on a pale yellow card next to the one you are writing in, joins the to-do list, and your page stays open.',
+          },
+          {
+            id: 'wiki-web-link',
+            term: 'Link a web page',
+            body: 'Select text and click the globe in the toolbar, or open the link suggestions and choose **Link to URL…**.',
+          },
+          {
+            id: 'wiki-change-link',
+            term: 'Change a link',
+            body: 'Put the cursor in a link. For a concept: **Go to** or **Unlink**. For a web page: **Open**, **Unlink**, or edit the address. Pointing at a concept link also offers **Go to**.',
+          },
+          {
+            id: 'wiki-data',
+            term: 'Data',
+            body: '**Data** at the bottom of the panel holds the fields of the concept’s type. A field marked * is required.',
+          },
+        ],
+      },
+      {
+        id: 'finish',
+        title: 'Finish what you started',
+        rows: [
+          {
+            id: 'unfinished',
+            term: 'Unfinished',
+            body: 'A concept is unfinished while it has no type (a UFC), no title (or `????`), no wiki text, or an empty field its type requires; in some knowledge bases that includes a domain. Its title then shows in a typewriter font, a red line circles the card, and the panel says what is missing.',
+            figure: 'unfinished',
+          },
+          {
+            id: 'todo',
+            term: 'To-do tab',
+            body: 'The tab on the left edge lists every unfinished concept and what it still needs. Click one to open it; a missing data field or domain is highlighted.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'advanced',
+    label: 'Advanced',
+    numbered: true,
+    sections: [
+      {
+        id: 'selection',
+        title: 'Several concepts at once',
+        rows: [
+          {
+            id: 'select',
+            term: 'Select',
+            body: 'Drag on empty canvas to draw a box; every card it touches is selected. `Shift`-click adds a card or takes it out again. The open concept stays open.',
+            figure: 'selection',
+          },
+          {
+            id: 'move-together',
+            term: 'Move together',
+            body: 'Drag any selected card and the whole selection moves with it.',
+          },
+          {
+            id: 'delete-together',
+            term: 'Delete together',
+            body: '`Backspace` removes every selected concept, after one question.',
+          },
+          {
+            id: 'clear-selection',
+            term: 'Clear',
+            body: '`Esc`, a click on empty canvas (which also closes the open concept), or right-click empty canvas and choose **Deselect** (it says how many). Double-clicking a card in a selection renames just that card.',
+          },
+        ],
+      },
+      {
+        id: 'links',
+        title: 'Wiki links in depth',
+        rows: [
+          {
+            id: 'link-colours',
+            term: 'Colours',
+            body: 'A link takes the colour of its concept’s type, and keeps working when that concept is renamed.',
+          },
+          {
+            id: 'link-states',
+            term: 'States',
+            body: 'Struck through with a red “!”: the relation behind the link was removed (“Relation missing”) or the concept was deleted (“Concept not found”). A dotted underline: the concept is outside your team’s domains, so the link cannot be followed.',
+            figure: 'link-states',
+          },
+          {
+            id: 'link-repair',
+            term: 'Repair',
+            body: 'Click a struck-through link: **Re-link to** adds the relation again, without a name (`????`); or choose **Link to other concept**, **Create new concept** or **Remove link**.',
+          },
+          {
+            id: 'link-unmentioned',
+            term: 'Not yet mentioned',
+            body: 'Relations on the map that the text does not link to yet are listed at the end of the page, under “Relations not (yet) mentioned”. Point at one for **Insert in text** or **Go to**.',
+          },
+        ],
+      },
+      {
+        id: 'domains',
+        title: 'Domains',
+        rows: [
+          {
+            id: 'domains-what',
+            term: 'What they are',
+            body: 'Some knowledge bases, such as DEMAND, divide their concepts into domains. An administrator decides which domains each team works in. Other knowledge bases have no domains and none of this applies.',
+          },
+          {
+            id: 'domains-tag',
+            term: 'Tag a concept',
+            body: 'Under the title in the panel: **Add** and choose, or × to remove one. If your team works in one domain, new concepts get it as soon as they have a type, and it cannot be changed here.',
+            figure: 'domains',
+          },
+          {
+            id: 'domains-view',
+            term: 'What you see',
+            body: 'Your team sees the concepts in its domains, plus those without a domain; a team without domains sees an empty map. A concept moved out of your domains disappears from your map, and links to it get a dotted underline.',
+          },
+        ],
+      },
+      {
+        id: 'together',
+        title: 'Working together',
+        rows: [
+          {
+            id: 'who-is-here',
+            term: 'Who is here',
+            body: 'The avatars at the top right show who else is in this knowledge base; yours is the larger one. Up to seven others are shown, then a count. Point at an avatar for the name.',
+            figure: 'presence',
+          },
+          {
+            id: 'saved',
+            term: 'Saved',
+            body: 'There is no save button. The line at the bottom left says **Saving...**, then **Saved at** and the time; **Not saved yet** means: keep this page open. Before you change anything it says the current version is safely stored. A yellow **Not saved** card means a change could not be stored: reconnect or try again before you close the page.',
+          },
+          {
+            id: 'connection-lost',
+            term: 'Connection lost',
+            body: 'A countdown at the bottom left shows how long you can keep editing. After that, editing pauses until the connection is back; you can still look around, select and copy. Keep the tab open.',
+          },
+          {
+            id: 'changes-lost',
+            term: 'Changes lost',
+            body: 'If the connection broke and some of your changes could not be kept, a yellow card says so and the editor carries on with the latest version from the server.',
+          },
+          {
+            id: 'signed-out',
+            term: 'Signed out',
+            body: 'When your sign-in expires, a “Session expired” dialog asks you to sign in again; afterwards you are back where you were.',
+          },
+          {
+            id: 'full',
+            term: 'Full',
+            body: 'A knowledge base holds up to 10,000 concepts and relations together. When it is full, the editor says so; delete something to make room.',
+          },
+        ],
+      },
+      {
+        id: 'switching',
+        title: 'Knowledge bases and teams',
+        rows: [
+          {
+            id: 'choose-kb',
+            term: 'Choosing',
+            body: 'After signing in you choose a knowledge base, listed under the team you would enter it with. The last one you used in this browser opens directly.',
+          },
+          {
+            id: 'switch-kb',
+            term: 'Switching',
+            body: 'Click the knowledge base or team name at the top right and choose a row. Another knowledge base opens once your latest edits are saved; until then you are asked to keep the tab open and try again. “Please wait a moment” covers the switch, and if it fails you can return to where you were.',
+          },
+          {
+            id: 'one-per-tab',
+            term: 'One per tab',
+            body: 'Each browser tab enters a knowledge base on its own, so two tabs can show two knowledge bases.',
+          },
+          {
+            id: 'admin-access',
+            term: 'Administrator access',
+            body: 'Administrators can enter any knowledge base without being in a team for it. They see every domain.',
+            roles: ['admin'],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'teams',
+    label: 'Teams & access',
+    numbered: true,
+    sections: [
+      {
+        id: 'roles',
+        title: 'Who can do what',
+        rows: [
+          {
+            id: 'role-member',
+            term: 'Members',
+            body: 'Work in the knowledge bases assigned to their teams. They see their teams, the members and the pending invitations, invite people by email, and can revoke the invitations they sent.',
+          },
+          {
+            id: 'role-owner',
+            term: 'Team owners',
+            body: 'Everything a member can do, plus: make others owner or member, remove members, revoke any of the team’s invitations, and rename or delete the team.',
+          },
+          {
+            id: 'role-admin',
+            term: 'Administrators',
+            body: 'Everything, in every team, plus: enter any knowledge base, add existing users to teams, create, rename and delete knowledge bases, assign teams and their domains, and manage users and administrator rights.',
+          },
+          {
+            id: 'role-none',
+            term: 'Without an account',
+            body: 'People an administrator adds have an account straight away. Someone invited to a team by email gets one when they accept. People reading a published knowledge base need no account and never see the editor.',
+          },
+        ],
+      },
+      {
+        id: 'account',
+        title: 'Your account',
+        rows: [
+          {
+            id: 'account-settings',
+            term: 'Account settings',
+            body: 'Click your avatar and choose **Account settings**: your name, email address and teams, and **Change password** (at least 8 characters).',
+          },
+          {
+            id: 'forgot-password',
+            term: 'Forgotten password',
+            body: '**Forgot your password?** on the sign-in screen emails you a link. It works once and expires after 30 minutes by default.',
+          },
+          {
+            id: 'invitations',
+            term: 'Invitations',
+            body: 'The link in an invitation email lets you choose a password (or enter the one you have) and join the team as a member; accepting signs you in. The link expires after 7 days by default. **Decline invitation** needs no account.',
+          },
+          {
+            id: 'log-out',
+            term: 'Log out',
+            body: 'Click your avatar and choose **Log out**.',
+          },
+        ],
+      },
+      {
+        id: 'teams-panel',
+        title: 'Teams panel',
+        rows: [
+          {
+            id: 'team-new',
+            term: 'New team',
+            body: 'Click your avatar, choose **Teams**, then **New team**. You become its owner.',
+          },
+          {
+            id: 'team-invite',
+            term: 'Invite',
+            body: 'Type an email address under **Invite by email**. Pending invitations are listed with **Revoke**; inviting the same address again sends the email again. The link expires after 7 days by default.',
+          },
+          {
+            id: 'team-owners',
+            term: 'Owners and members',
+            body: '**Make owner** and **Make member** apply at once. **Remove** asks first. The last owner of a team cannot make themselves a member.',
+            roles: ['owner'],
+          },
+          {
+            id: 'team-rename-delete',
+            term: 'Rename and delete',
+            body: '**Rename** changes the team’s name. **Delete team** asks first and removes the team with its memberships and invitations.',
+            roles: ['owner'],
+          },
+          {
+            id: 'team-leave',
+            term: 'Leaving a team',
+            body: 'You cannot leave a team yourself; ask a team owner or an administrator to remove you.',
+          },
+          {
+            id: 'team-add-user',
+            term: 'Add an existing user',
+            body: 'Choose a user and click **Add**: they join as a member at once, without an email.',
+            roles: ['admin'],
+          },
+          {
+            id: 'team-keyboard',
+            term: 'With the keyboard',
+            body: 'The list of teams is one stop for `Tab`; the arrow keys, `Home` and `End` move through it. Forms are sent with `Enter`, and say what is missing.',
+          },
+        ],
+      },
+      {
+        id: 'kb-panel',
+        title: 'Knowledge bases panel',
+        roles: ['admin'],
+        rows: [
+          {
+            id: 'kb-create',
+            term: 'Create',
+            body: '**New knowledgebase** asks for a name and a schema. The schema cannot be changed later.',
+          },
+          {
+            id: 'kb-rename',
+            term: 'Rename',
+            body: '**Rename** changes the name; the web address stays the same.',
+          },
+          {
+            id: 'kb-delete',
+            term: 'Delete',
+            body: '**Delete** asks first and removes everything in the knowledge base for good.',
+          },
+          {
+            id: 'kb-teams',
+            term: 'Teams',
+            body: '**Teams** lists every team with **Assign** or **Unassign**; both apply at once, and a newly assigned team gets every domain. In knowledge bases with domains you also keep the list of domains there and choose which domains each team works in. Removing a domain hides concepts tagged only with it from everyone, administrators included.',
+          },
+          {
+            id: 'kb-publish',
+            term: 'Publishing',
+            body: 'Publishing a knowledge base for readers without an account is not in the app yet.',
+          },
+        ],
+      },
+      {
+        id: 'users-panel',
+        title: 'Users panel',
+        roles: ['admin'],
+        rows: [
+          {
+            id: 'user-add',
+            term: 'Add a user',
+            body: '**Add user** asks for an email address and a name; **Grant admin rights** makes them an administrator. **Send invitation** emails them a link to choose a password, or tick **Set a temporary password instead of sending an invite** and click **Create user**.',
+          },
+          {
+            id: 'user-admin',
+            term: 'Administrator rights',
+            body: '**Make admin** and **Revoke admin** apply at once. The last administrator cannot lose those rights or be deleted.',
+          },
+          {
+            id: 'user-resend',
+            term: 'Resend invite',
+            body: '**Resend invite** emails a new activation link; following it sets a new password.',
+          },
+          {
+            id: 'user-delete',
+            term: 'Delete',
+            body: '**Delete** asks first; the person can then no longer sign in.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'keyboard',
+    label: 'Keyboard',
+    numbered: false,
+    sections: [
+      {
+        id: 'keys-map',
+        title: 'Map',
+        rows: [
+          { id: 'key-pan', term: '`Space` + drag', body: 'Pan the map.' },
+          { id: 'key-zoom', term: '`Mod` + scroll', body: 'Zoom in and out.' },
+          { id: 'key-shift-click', term: '`Shift` + click', body: 'Add a card to the selection, or take it out.' },
+          { id: 'key-clear', term: '`Esc`', body: 'Clear the selection.' },
+          { id: 'key-native-menu', term: '`Ctrl` + right-click', body: 'The browser’s own menu instead of the editor’s.' },
+        ],
+      },
+      {
+        id: 'keys-concepts',
+        title: 'Concepts and relations',
+        rows: [
+          { id: 'key-delete', term: '`Backspace`', body: 'Delete the open concept or the selection, after asking.' },
+          { id: 'key-keep', term: '`Enter` or `Tab`', body: 'Keep a new title or relation name.' },
+          { id: 'key-revert', term: '`Esc`', body: 'Put the old title or relation name back. In the panel’s title this also closes the panel.' },
+          { id: 'key-tab-new', term: '`Tab`', body: 'After dropping a new relation on empty space: move from the relation’s name to the new concept’s name.' },
+          { id: 'key-panel-title', term: '`Enter` on the panel title', body: 'Rename the open concept.' },
+        ],
+      },
+      {
+        id: 'keys-writing',
+        title: 'Writing',
+        rows: [
+          { id: 'key-bold', term: keysMarkup(SHORTCUTS.bold), body: 'Bold.' },
+          { id: 'key-italic', term: keysMarkup(SHORTCUTS.italic), body: 'Italic.' },
+          { id: 'key-bullet-list', term: keysMarkup(SHORTCUTS.bulletList), body: 'Bullet list on or off.' },
+          { id: 'key-numbered-list', term: keysMarkup(SHORTCUTS.numberedList), body: 'Numbered list on or off.' },
+          { id: 'key-link-concept', term: `\`[[\`, ${keysMarkup(SHORTCUTS.linkConcept)} or ${keysMarkup(SHORTCUTS.linkConceptShort)}`, body: 'Open the link suggestions: a concept, or **Link to URL…** for a web page.' },
+          { id: 'key-close-panel', term: '`Esc`', body: 'Close the panel.' },
+        ],
+      },
+      {
+        id: 'keys-menus',
+        title: 'Suggestions and menus',
+        rows: [
+          { id: 'key-menu-move', term: '`Up` `Down`', body: 'Move through the suggestions or the type list.' },
+          { id: 'key-menu-choose', term: '`Enter`', body: 'Choose. In the link suggestions `Tab` chooses too.' },
+          { id: 'key-menu-close', term: '`Esc`', body: 'Close. In the type list for a new concept, this keeps it untyped.' },
+        ],
+      },
+      {
+        id: 'keys-panels',
+        title: 'Panels and dialogs',
+        rows: [
+          { id: 'key-close', term: keysMarkup(SHORTCUTS.close), body: 'Close the dialog or panel you are in. When a button’s tooltip is showing, the first `Esc` may close just the tooltip.' },
+          { id: 'key-tabs', term: '`Left` `Right` `Home` `End`', body: 'Move between tabs, here and in the management panels.' },
+          { id: 'key-help', term: keysMarkup(SHORTCUTS.help), body: 'Open this manual.' },
+        ],
+      },
+    ],
+  },
+];
+
+/** Tab ids the manual can open on, including the Releases tab; also the values of `?help=`. */
+export const HELP_TAB_IDS = [...MANUAL_TABS.map((tab) => tab.id), 'releases'];
+
+/** Every row with the tab and section it belongs to, in manual order. */
+export function manualRows(tabs = MANUAL_TABS) {
+  return tabs.flatMap((tab) => tab.sections.flatMap((section) => (
+    section.rows.map((row) => ({ tab, section, row }))
+  )));
+}
+
+/** Section numbers run across the numbered tabs, in order: { sectionId: 1, ... }. */
+export function sectionNumbers(tabs = MANUAL_TABS) {
+  const numbers = {};
+  let next = 1;
+  for (const tab of tabs) {
+    if (!tab.numbered) continue;
+    for (const section of tab.sections) {
+      numbers[section.id] = next;
+      next += 1;
+    }
+  }
+  return numbers;
+}

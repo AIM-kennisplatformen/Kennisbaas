@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../components/ui/button';
+import { Hint } from '../components/Hint';
 import { Input } from '../components/ui/input';
 import {
   Dialog,
@@ -567,7 +568,9 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                       </select>
                       <FieldError id="team-add-member-error" message={fieldErrors.addMember} />
                     </div>
-                    <Button type="submit" variant="outline" aria-disabled={busy || undefined}>Add</Button>
+                    <Hint label="Adds them as a member at once, without an email" describes>
+                      <Button type="submit" variant="outline" aria-disabled={busy || undefined}>Add</Button>
+                    </Hint>
                   </form>
                 ) : null}
                 <ul className="space-y-2" data-testid="team-members-list" aria-labelledby="team-members-heading">
@@ -604,27 +607,31 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                           </span>
                         )}
                         {isOwnerOfSelected && !member.is_owner ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            data-testid={`team-make-owner-${member.user_id}`}
-                            aria-label={`Make owner: ${memberLabel(member)}`}
-                            onClick={() => handleMakeOwner(member.user_id)}
-                            disabled={busy}
-                          >
-                            Make owner
-                          </Button>
+                          <Hint label="Owners can rename and delete the team and manage its members" describes>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              data-testid={`team-make-owner-${member.user_id}`}
+                              aria-label={`Make owner: ${memberLabel(member)}`}
+                              onClick={() => handleMakeOwner(member.user_id)}
+                              disabled={busy}
+                            >
+                              Make owner
+                            </Button>
+                          </Hint>
                         ) : null}
                         {isOwnerOfSelected && member.is_owner && !isLastOwner(member) ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            aria-label={`Make member: ${memberLabel(member)}`}
-                            onClick={() => handleSetOwner(member.user_id, false)}
-                            disabled={busy}
-                          >
-                            Make member
-                          </Button>
+                          <Hint label="Takes away owner rights at once" describes>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              aria-label={`Make member: ${memberLabel(member)}`}
+                              onClick={() => handleSetOwner(member.user_id, false)}
+                              disabled={busy}
+                            >
+                              Make member
+                            </Button>
+                          </Hint>
                         ) : null}
                         {isOwnerOfSelected && member.user_id !== currentUserId ? (
                           <Button
@@ -677,14 +684,16 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                     />
                     <FieldError id="team-invite-error" message={fieldErrors.invite} />
                   </div>
-                  <Button
-                    type="submit"
-                    className="mt-5"
-                    data-testid="team-invite-submit"
-                    aria-disabled={busy || undefined}
-                  >
-                    Invite
-                  </Button>
+                  <Hint label="Sends an email invitation; accepting makes them a member" describes>
+                    <Button
+                      type="submit"
+                      className="mt-5"
+                      data-testid="team-invite-submit"
+                      aria-disabled={busy || undefined}
+                    >
+                      Invite
+                    </Button>
+                  </Hint>
                 </form>
                 <ul className="space-y-2" data-testid="team-invitations-list" aria-labelledby="team-invitations-heading">
                   {pendingInvitations.length === 0 ? (
@@ -704,16 +713,18 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                             Pending
                           </span>
                           {canRevokeInvitation(invite) ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              data-testid={`team-revoke-invitation-${invite.email}`}
-                              aria-label={`Revoke: ${invite.email}`}
-                              onClick={() => handleRevoke(invite.invitation_id)}
-                              disabled={busy}
-                            >
-                              Revoke
-                            </Button>
+                            <Hint label="Cancels the invitation link at once" describes>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                data-testid={`team-revoke-invitation-${invite.email}`}
+                                aria-label={`Revoke: ${invite.email}`}
+                                onClick={() => handleRevoke(invite.invitation_id)}
+                                disabled={busy}
+                              >
+                                Revoke
+                              </Button>
+                            </Hint>
                           ) : null}
                         </div>
                       </li>

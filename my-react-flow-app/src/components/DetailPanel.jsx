@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
 import { X } from 'lucide-react';
+import { Hint } from './Hint';
 import { useAtomValue } from 'jotai';
 import { MarkdownEditor } from './MarkdownEditor';
 import { AttributeForm } from './AttributeForm';
@@ -292,6 +293,7 @@ export function DetailPanel({
             aria-label="Edit concept title"
           />
         ) : (
+          <Hint label="Rename" combo={['Enter']} side="bottom" describes>
           <h1
             className="text-4xl font-bold text-gray-900 pr-10 cursor-text hover:bg-black/[0.03] rounded-sm transition-colors"
             style={{ fontFamily: isNodeUnfinished(entity, schema) ? 'var(--font-handwritten)' : 'var(--font-sans)' }}
@@ -302,6 +304,7 @@ export function DetailPanel({
           >
             {entity?.label || nodeTitle}
           </h1>
+          </Hint>
         )}
         {isNodeUnfinished(entity, schema) && (() => {
           const issues = validateNode(entity, schema);
@@ -335,13 +338,15 @@ export function DetailPanel({
             highlighted={highlightedField === graphSubset.fieldName}
           />
         )}
-        <button
-          onClick={onClose}
-          className="absolute top-3 right-3 p-1.5 rounded-full text-gray-400 hover:text-gray-600 transition-all duration-200 hover:scale-110 hover:bg-black/5"
-          aria-label="Close panel"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        <Hint label="Close panel" side="bottom">
+          <button
+            onClick={onClose}
+            className="absolute top-3 right-3 p-1.5 rounded-full text-gray-400 hover:text-gray-600 transition-all duration-200 hover:scale-110 hover:bg-black/5"
+            aria-label="Close panel"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </Hint>
       </div>
 
       {/* Content area with wiki editor and bottom-anchored properties */}
@@ -375,6 +380,7 @@ export function DetailPanel({
       </div>
 
       {/* Drag handle — right edge (inside panel boundary) */}
+      <Hint label="Drag to resize" detail="Double-click to reset" side="right" pointerOnly>
       <div
         className="absolute top-0 right-0 bottom-0 w-2 cursor-col-resize z-20 group/resize"
         onMouseDown={handleResizeMouseDown}
@@ -387,6 +393,7 @@ export function DetailPanel({
         {/* Visual indicator — appears on hover */}
         <div className="absolute top-1/2 -translate-y-1/2 right-0 w-[3px] h-10 rounded-full bg-gray-400/0 group-hover/resize:bg-gray-400/60 transition-colors duration-150" />
       </div>
+      </Hint>
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import { Button } from './ui/button';
+import { HelpButton } from '../help/HelpButton';
+import { Hint } from './Hint';
 import {
   CMD_VIEW_FIT_MAP,
   CMD_NAV_DESELECT_ALL,
@@ -83,15 +85,17 @@ export function FloatingButtonBar({
         style={{ pointerEvents: 'auto' }}
       >
         {/* Fit Map Button */}
-        <Button
-          onClick={handleFitMap}
-          variant="outline"
-          className="bg-white/95 backdrop-blur-sm shadow-lg hover:bg-white border-gray-200"
-          disabled={isAnimating}
-        >
-          <Maximize className="w-4 h-4" />
-          <span>Fit Map</span>
-        </Button>
+        <Hint label="Show the whole map" detail="Also closes the open concept and clears the selection" describes>
+          <Button
+            onClick={handleFitMap}
+            variant="outline"
+            className="bg-white/95 backdrop-blur-sm shadow-lg hover:bg-white border-gray-200"
+            disabled={isAnimating}
+          >
+            <Maximize className="w-4 h-4" />
+            <span>Fit Map</span>
+          </Button>
+        </Hint>
         {/* Temporarily hidden; retain the control and handler for re-enabling. */}
         <Button
           type="button"
@@ -104,6 +108,8 @@ export function FloatingButtonBar({
           <Sparkles className="w-4 h-4" />
           <span>{isAnimating ? 'Animating…' : 'Clean-up layout'}</span>
         </Button>
+        {/* Help and manual, in the outer corner; it owns the `?` key and its dialog. */}
+        <HelpButton />
       </div>
     </>
   );

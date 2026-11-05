@@ -571,7 +571,7 @@ Then(
     await expect(link).toHaveAttribute('role', 'link');
     await expect(link).toHaveAttribute('tabindex', '0');
     await expect(link).toHaveAttribute('aria-disabled', 'true');
-    await expect(link).toHaveAttribute('title', /outside the active subset/i);
+    await expect(link).toHaveAttribute('title', /outside your team's domains/i);
     await expect(link).not.toHaveAttribute('aria-label', /broken|orphaned|missing/i);
 
     const appearance = await link.evaluate((element) => ({
