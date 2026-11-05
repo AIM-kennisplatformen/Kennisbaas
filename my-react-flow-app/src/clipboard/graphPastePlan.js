@@ -82,14 +82,26 @@ export function isStorableDatetime(value) {
   if (typeof value !== 'string') return false;
   const match = ISO_DATETIME.exec(value);
   if (!match) return false;
-  const [, year, month, day, hour = '0', minute = '0', second = '0', , offsetHour = '0', offsetMinute = '0'] = match;
+  const [, year, month, day, hour = '0', minute = '0', second = '0', zone, offsetHour = '0', offsetMinute = '0'] = match;
+  const yearNumber = Number(year);
   const monthNumber = Number(month);
   const dayNumber = Number(day);
-  if (Number(year) < 1 || monthNumber < 1 || monthNumber > 12 || dayNumber < 1) return false;
-  const daysInMonth = new Date(Date.UTC(Number(year), monthNumber, 0)).getUTCDate();
-  return dayNumber <= daysInMonth
-    && Number(hour) <= 23 && Number(minute) <= 59 && Number(second) <= 59
-    && Number(offsetHour) <= 23 && Number(offsetMinute) <= 59;
+  if (yearNumber < 1 || monthNumber < 1 || monthNumber > 12 || dayNumber < 1) return false;
+  // setUTCFullYear: Date.UTC maps years below 100 to the 1900s.
+  const endOfMonth = new Date(Date.UTC(2000, monthNumber, 0));
+  endOfMonth.setUTCFullYear(yearNumber, monthNumber, 0);
+  if (dayNumber > endOfMonth.getUTCDate()) return false;
+  if (Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59) return false;
+  if (Number(offsetHour) > 23 || Number(offsetMinute) > 59) return false;
+  if (!zone || zone === 'Z') return true;
+  // The backend converts offsets to UTC; that instant must stay within years 1 to 9999.
+  const instant = new Date(Date.UTC(2000, 0, 1));
+  instant.setUTCFullYear(yearNumber, monthNumber - 1, dayNumber);
+  instant.setUTCHours(Number(hour), Number(minute), Number(second));
+  const sign = zone.startsWith('-') ? -1 : 1;
+  instant.setTime(instant.getTime() - sign * (Number(offsetHour) * 60 + Number(offsetMinute)) * 60_000);
+  const utcYear = instant.getUTCFullYear();
+  return utcYear >= 1 && utcYear <= 9999;
 }
 
 function coerceScalar(value, valueType) {
