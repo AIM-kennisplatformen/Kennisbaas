@@ -89,6 +89,26 @@ export function createLinkTargetResolver(entities) {
 }
 
 /**
+ * Flow-space bounding box of measured nodes.
+ * @param {Array<{position: {x:number,y:number}, size: {width:number,height:number}}>} items
+ * @returns {{x:number, y:number, width:number, height:number}}
+ */
+export function computeFragmentBounds(items) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const { position, size } of items) {
+    minX = Math.min(minX, position.x);
+    minY = Math.min(minY, position.y);
+    maxX = Math.max(maxX, position.x + size.width);
+    maxY = Math.max(maxY, position.y + size.height);
+  }
+  if (!Number.isFinite(minX)) return { x: 0, y: 0, width: 0, height: 0 };
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+/**
  * Build a payload from live records. Only fields the source schema declares
  * are copied; server fields (`created_at`, `updated_at`, `iid`, `has_wiki`
  * projections, `wiki_content`) and anything undeclared never leave the doc.
@@ -102,16 +122,9 @@ export function createLinkTargetResolver(entities) {
  * @param {(targetId: string|null, target: string|null) => string|null} input.resolveLinkTarget
  */
 export function buildClipboardPayload({ id, source, schema, concepts, relations, resolveLinkTarget }) {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const { position, size } of concepts) {
-    minX = Math.min(minX, position.x);
-    minY = Math.min(minY, position.y);
-    maxX = Math.max(maxX, position.x + size.width);
-    maxY = Math.max(maxY, position.y + size.height);
-  }
+  const bounds = computeFragmentBounds(concepts);
+  const minX = bounds.x;
+  const minY = bounds.y;
 
   const conceptIds = new Set(concepts.map(({ record }) => String(record.concept_uuid)));
   const payloadConcepts = concepts.map(({ record, position, wiki }) => {
@@ -167,7 +180,7 @@ export function buildClipboardPayload({ id, source, schema, concepts, relations,
     version: CLIPBOARD_VERSION,
     id: String(id),
     source: { kbSlug: String(source?.kbSlug ?? ''), schemaName: String(source?.schemaName ?? '') },
-    size: { width: Math.max(0, maxX - minX), height: Math.max(0, maxY - minY) },
+    size: { width: bounds.width, height: bounds.height },
     concepts: payloadConcepts,
     relations: payloadRelations,
   };
