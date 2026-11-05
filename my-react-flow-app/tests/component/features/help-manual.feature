@@ -5,6 +5,7 @@ Feature: The in-app manual and its release notes
     Given the editor's floating buttons are on screen
     When I click the help button
     Then the manual is open on the "Basics" tab
+    And its drawings are large enough to read
 
   Scenario: Pressing ? on the map opens the manual
     Given the editor's floating buttons are on screen
@@ -65,6 +66,7 @@ Feature: The in-app manual and its release notes
     And I opened the manual with the help button
     When I search the manual for "flip"
     Then the results include "Direction" from "Basics"
+    And no tab looks selected while the results show
     When I press Escape
     Then the search is empty and the manual is still open
 
@@ -90,6 +92,7 @@ Feature: The in-app manual and its release notes
     Then the manual has no sideways scrolling
     And only its content scrolls, so the title and tabs stay in view
     And each row puts its explanation under its name
+    And the tabs stay on one line and the introduction makes room
 
   Scenario: Closing the manual does not leave a tooltip open
     Given the editor's floating buttons are on screen

@@ -49,7 +49,7 @@ function RolePills({ roles = [] }) {
   return roles.map((role) => (
     <span
       key={role}
-      className="ml-2 inline-flex rounded-full bg-[oklch(95%_0.052_163.051)] px-2 py-0.5 align-middle text-xs font-normal leading-4 text-[oklch(50.8%_0.118_165.612)]"
+      className="ml-2 inline-flex whitespace-nowrap rounded-full bg-[oklch(95%_0.052_163.051)] px-2 py-0.5 align-middle text-xs font-normal leading-4 text-[oklch(50.8%_0.118_165.612)]"
     >
       {ROLE_LABELS[role]}
     </span>
@@ -69,9 +69,9 @@ function ManualRow({ row, divided = true }) {
         <Markup text={row.term} />
         <RolePills roles={row.roles} />
       </dt>
-      <dd className="m-0 flow-root min-w-0 text-sm leading-6 text-stone-700">
-        {row.figure && <Figure id={row.figure} className="mb-2 block sm:float-right sm:mb-1 sm:ml-4" />}
+      <dd className="m-0 min-w-0 text-sm leading-6 text-stone-700">
         <Markup text={row.body} />
+        {row.figure && <Figure id={row.figure} className="mt-3 block" />}
       </dd>
     </div>
   );
@@ -120,7 +120,7 @@ function ReleasesPane() {
         <details data-testid="help-earlier-releases" className="group border-t border-[#e6dfd3] pt-4">
           <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md text-sm font-medium text-stone-600 outline-none hover:text-stone-900 focus-visible:ring-2 focus-visible:ring-stone-500 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
             <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
-            {`Earlier releases · ${folded.at(-1).version} to ${folded[0].version}`}
+            Earlier releases<Sep />{`${folded.at(-1).version} to ${folded[0].version}`}
           </summary>
           <div className="mt-5 space-y-6">
             {folded.map((release) => <ReleaseSection key={release.version} release={release} />)}
@@ -146,7 +146,7 @@ function SearchResults({ query, results }) {
       </p>
       {results.map(({ tab, section, row }) => (
         <div key={row.id} className="border-t border-[#e6dfd3] pt-3">
-          <p className="text-xs leading-4 text-stone-600">{`${tab.label} · ${section.title}`}</p>
+          <p data-testid="help-result-crumb" className="text-xs leading-4 text-stone-600">{tab.label}<Sep />{section.title}</p>
           <dl className="m-0">
             <ManualRow row={row} divided={false} />
           </dl>
@@ -252,7 +252,7 @@ export function HelpManual({ open, onOpenChange, tab, onTabChange, unseenRelease
         ref={contentRef}
         className="kb-paper flex h-[min(46rem,calc(100dvh-2rem))] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-xl border-[#ddd5c8] bg-[#f7f3ed] p-0 text-stone-800 shadow-[0_10px_15px_-3px_rgb(0_0_0/0.1),0_4px_6px_-4px_rgb(0_0_0/0.1)] motion-reduce:animate-none! sm:w-[min(46rem,calc(100vw-2rem))] sm:max-w-none"
       >
-        <header className="shrink-0 px-4 pt-5 pb-3 sm:px-6">
+        <header className="shrink-0 px-4 pt-4 pb-3 sm:px-6 sm:pt-5">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <DialogTitle className="mr-auto text-lg font-semibold leading-7 text-stone-800">
               How Kennisbaas works
@@ -265,7 +265,7 @@ export function HelpManual({ open, onOpenChange, tab, onTabChange, unseenRelease
                 aria-label="Search the manual"
                 placeholder="Search the manual"
                 data-testid="help-search"
-                className="h-9 w-full min-w-0 rounded-md border border-[#d4cdc2] bg-[rgba(247,243,237,0.88)] px-3 text-sm text-stone-800 shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] outline-none transition-[color,box-shadow] placeholder:text-stone-500 focus-visible:border-[#b8ad9e] focus-visible:ring-[3px] focus-visible:ring-[rgba(107,94,84,0.18)] sm:w-56"
+                className="h-9 w-full min-w-0 rounded-md border border-[#d4cdc2] bg-[rgba(247,243,237,0.88)] px-3 text-sm text-stone-800 shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] outline-none transition-[color,box-shadow] placeholder:text-stone-500 focus-visible:border-[#b8ad9e] focus-visible:ring-[3px] focus-visible:ring-[rgba(107,94,84,0.18)] sm:w-56 [&::-webkit-search-cancel-button]:hidden"
               />
               <CloseButton onEscape={handleEscape} />
             </div>
@@ -273,7 +273,7 @@ export function HelpManual({ open, onOpenChange, tab, onTabChange, unseenRelease
           <p role="status" data-testid="help-search-status" className="sr-only">
             {searching ? searchSummary(query, results) : ''}
           </p>
-          <DialogDescription className="mt-2 max-w-[64ch] text-sm leading-6 text-stone-600">
+          <DialogDescription className="mt-2 max-w-[64ch] text-sm leading-6 text-stone-600 max-sm:sr-only">
             Kennisbaas is a wiki and a knowledge graph in one: every concept is a card on the map and a page of text.
             Everything you change is saved and shared with your team as you go.
           </DialogDescription>
@@ -282,10 +282,11 @@ export function HelpManual({ open, onOpenChange, tab, onTabChange, unseenRelease
         <div
           role="tablist"
           aria-label="Manual sections"
-          className="flex shrink-0 flex-wrap items-center gap-1 border-y border-stone-300 px-3 py-2 sm:px-5"
+          className="flex shrink-0 items-center gap-1 overflow-x-auto border-y border-stone-300 px-3 py-2 sm:flex-wrap sm:overflow-visible sm:px-5"
         >
           {TABS.map((item) => {
-            const selected = item.id === tab;
+            const current = item.id === tab;
+            const selected = current && !searching;
             const isReleases = item.id === 'releases';
             return (
               <button
@@ -299,7 +300,7 @@ export function HelpManual({ open, onOpenChange, tab, onTabChange, unseenRelease
                 id={`help-tab-${item.id}`}
                 aria-controls={searching ? undefined : 'help-tabpanel'}
                 aria-selected={selected}
-                tabIndex={selected ? 0 : -1}
+                tabIndex={current ? 0 : -1}
                 data-testid={`help-tab-${item.id}`}
                 onClick={() => selectTab(item.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, item.id)}

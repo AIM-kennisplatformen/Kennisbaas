@@ -1,5 +1,6 @@
 /**
- * Small drawings next to manual rows, 132×64, in the editor's own colours.
+ * Drawings under manual rows: a 132×64 drawing shown at 264×128, in the editor's own colours.
+ * Keep text at 4.4 units or more (≈9 px on screen).
  *
  * FIGURES RULE (also in AGENTS.md): a drawing follows what the editor draws.
  * When CustomNode, graphProjection (arrows), the wiki link styles in App.css /
@@ -35,9 +36,9 @@ function Card({ x, y, w = 40, h = 22, color = C.typeA, title, fill = C.card, typ
     <g opacity={opacity}>
       <rect x={x} y={y} width={w} height={h} rx={4} fill={fill} stroke={C.rule} strokeWidth={0.75} />
       <rect x={x} y={y} width={w - 3} height={1} fill={color} />
-      <rect x={x} y={y} width={type ? Math.max(14, type.length * 3.2 + 4) : 12} height={5} rx={1} fill={color} />
+      <rect x={x} y={y} width={type ? Math.max(14, type.length * 3.6 + 5) : 12} height={6} rx={1} fill={color} />
       {type && (
-        <text x={x + 2} y={y + 4} fontSize={3.4} fontWeight={600} letterSpacing={0.4} fill="#fff" fontFamily={SANS}>
+        <text x={x + 2} y={y + 4.8} fontSize={4.4} fontWeight={600} letterSpacing={0.4} fill="#fff" fontFamily={SANS}>
           {type}
         </text>
       )}
@@ -62,7 +63,7 @@ function Arrow({ x1, y1, x2, y2, color = C.arrow, width = 1, head = 'end' }) {
   );
 }
 
-function Label({ x, y, children, size = 4.5, color = C.inkSoft, anchor = 'middle', weight = 400, italic = false }) {
+function Label({ x, y, children, size = 5, color = C.inkSoft, anchor = 'middle', weight = 400, italic = false }) {
   return (
     <text
       x={x}
@@ -89,14 +90,14 @@ const DRAWINGS = {
       <rect x={8} y={9} width={12} height={3} fill={C.typeA} />
       <rect x={12} y={16} width={24} height={2.5} rx={1} fill={C.ink} opacity={0.75} />
       {[22, 26, 30, 34].map((y) => <rect key={y} x={12} y={y} width={y === 34 ? 18 : 28} height={1.4} rx={0.7} fill={C.muted} />)}
-      <Label x={27} y={49} size={4}>panel</Label>
+      <Label x={27} y={49} size={4.4}>panel</Label>
       <rect x={86} y={8} width={38} height={9} rx={2} fill="#fff" stroke={C.slate} strokeWidth={0.75} />
       <rect x={89} y={11} width={16} height={1.6} rx={0.8} fill={C.inkSoft} />
       <circle cx={116} cy={12.5} r={3.5} fill="#14b8a6" />
       <Card x={60} y={22} w={22} h={12} />
       <Card x={96} y={32} w={22} h={12} color={C.typeB} />
       <Arrow x1={82} y1={30} x2={96} y2={36} color={C.muted} width={0.75} />
-      <Label x={89} y={52} size={4}>map</Label>
+      <Label x={89} y={52} size={4.4}>map</Label>
       <rect x={8} y={56} width={30} height={1.4} rx={0.7} fill={C.muted} />
       <rect x={100} y={48} width={17} height={8} rx={2} fill="#fff" stroke={C.rule} />
       <rect x={119} y={48} width={8} height={8} rx={2} fill="#fff" stroke={C.rule} />
@@ -110,11 +111,11 @@ const DRAWINGS = {
       <rect x={34} y={10} width={64} height={44} rx={6} fill={C.card} stroke={C.rule} />
       <rect x={34} y={10} width={60} height={1.4} fill={C.typeA} />
       <rect x={34} y={10} width={18} height={7} rx={1.5} fill={C.typeA} />
-      <Label x={37} y={15.2} size={4} color="#fff" anchor="start" weight={600}>SONG</Label>
+      <Label x={37} y={15.2} size={4.4} color="#fff" anchor="start" weight={600}>SONG</Label>
       <Label x={66} y={31} size={7} color={C.ink} weight={600}>First Light</Label>
       <Label x={66} y={40} size={5}>2019</Label>
       <Label x={66} y={47} size={5}>Debut</Label>
-      <Label x={43} y={8} size={4} anchor="middle">type</Label>
+      <Label x={43} y={8} size={4.4} anchor="middle">type</Label>
     </>
   ),
 
@@ -149,7 +150,7 @@ const DRAWINGS = {
       ))}
       <path d="M50 32 C 66 32, 72 24, 86 24" fill="none" stroke={C.handle} strokeWidth={1} strokeDasharray="2.5 2" />
       <Card x={88} y={13} w={36} h={22} color={C.typeB} title="Guitar" />
-      <Label x={68} y={46} size={4.5}>drag from a dot</Label>
+      <Label x={68} y={46} size={5}>drag from a dot</Label>
     </>
   ),
 
@@ -166,27 +167,35 @@ const DRAWINGS = {
       <Arrow x1={36} y1={48} x2={96} y2={48} head="start" />
       <rect x={48} y={43.5} width={36} height={8} rx={1.5} fill="#fff" fillOpacity={0.85} />
       <Label x={66} y={49.5} size={5}>played by</Label>
-      <Label x={66} y={33} size={4} color={C.muted}>Flip Direction</Label>
+      <Label x={66} y={33} size={4.4} color={C.muted}>Flip Direction</Label>
     </>
   ),
 
   // The toolbar that appears over selected text.
   toolbar: () => (
     <>
-      <rect x={6} y={10} width={120} height={20} rx={5} fill="#fff" stroke={C.rule} />
-      {[
-        ['B', 16, 700], ['I', 26, 400], ['</>', 38, 400], ['¶', 54, 400], ['•', 66, 400], ['1.', 77, 400], ['”', 88, 400],
-      ].map(([glyph, x, weight]) => (
-        <text key={glyph} x={x} y={23} textAnchor="middle" fontSize={7} fontWeight={weight} fontStyle={glyph === 'I' ? 'italic' : undefined} fill={C.ink} fontFamily={SANS}>
+      <rect x={3} y={8} width={126} height={22} rx={5} fill="#fff" stroke={C.rule} />
+      {[['B', 9, 700], ['I', 16, 400], ['</>', 25, 400]].map(([glyph, x, weight]) => (
+        <text key={glyph} x={x} y={22} textAnchor="middle" fontSize={6.5} fontWeight={weight} fontStyle={glyph === 'I' ? 'italic' : undefined} fill={C.ink} fontFamily={SANS}>
           {glyph}
         </text>
       ))}
-      <circle cx={104} cy={20} r={3.4} fill="none" stroke={C.ink} strokeWidth={0.8} />
-      <path d="M100.6 20 h6.8 M104 16.6 c-2 2-2 4.8 0 6.8 M104 16.6 c2 2 2 4.8 0 6.8" fill="none" stroke={C.ink} strokeWidth={0.6} />
-      <rect x={113} y={16.5} width={7} height={7} rx={1.5} fill="none" stroke={C.ink} strokeWidth={0.8} />
-      <path d="M14 36 h104" stroke={C.muted} strokeWidth={0.6} />
-      <rect x={40} y={44} width={52} height={7} fill={C.selected} />
-      <Label x={66} y={49.5} size={5} color={C.ink}>selected text</Label>
+      <line x1={32} y1={12} x2={32} y2={26} stroke={C.rule} />
+      <rect x={35} y={13} width={31} height={12} rx={2} fill="#fff" stroke={C.rule} />
+      <Label x={38} y={21} size={5} color={C.ink} anchor="start">Paragraph</Label>
+      <path d="M62 18 l1.6 1.8 l1.6 -1.8" fill="none" stroke={C.inkSoft} strokeWidth={0.7} />
+      <line x1={69} y1={12} x2={69} y2={26} stroke={C.rule} />
+      {[['•', 74], ['1.', 81], ['”', 88]].map(([glyph, x]) => (
+        <text key={glyph} x={x} y={22} textAnchor="middle" fontSize={6.5} fill={C.ink} fontFamily={SANS}>{glyph}</text>
+      ))}
+      <Label x={98} y={21.5} size={5} color={C.ink}>code</Label>
+      <line x1={105} y1={12} x2={105} y2={26} stroke={C.rule} />
+      <circle cx={111} cy={19} r={3.4} fill="none" stroke={C.ink} strokeWidth={0.8} />
+      <path d="M107.6 19 h6.8 M111 15.6 c-2 2-2 4.8 0 6.8 M111 15.6 c2 2 2 4.8 0 6.8" fill="none" stroke={C.ink} strokeWidth={0.6} />
+      <rect x={118} y={15.5} width={7} height={7} rx={1.5} fill="none" stroke={C.ink} strokeWidth={0.8} />
+      <path d="M14 38 h104" stroke={C.muted} strokeWidth={0.6} />
+      <rect x={38} y={44} width={56} height={9} fill={C.selected} />
+      <Label x={66} y={50.6} size={5.5} color={C.ink}>selected text</Label>
     </>
   ),
 
@@ -196,25 +205,25 @@ const DRAWINGS = {
       <rect x={8} y={8} width={44} height={11} rx={2.5} fill={C.typeA} fillOpacity={0.1} />
       <Label x={30} y={15.6} size={5.5} color={C.typeA}>Guitar</Label>
       <line x1={14} y1={17.2} x2={46} y2={17.2} stroke={C.typeA} strokeOpacity={0.4} strokeWidth={0.5} />
-      <Label x={30} y={26} size={4}>linked</Label>
+      <Label x={30} y={26} size={4.4}>linked</Label>
 
       <rect x={72} y={8} width={44} height={11} rx={2.5} fill={C.broken} fillOpacity={0.14} />
       <Label x={90} y={15.6} size={5.5} color={C.broken}>Guitar</Label>
       <line x1={78} y1={13.5} x2={102} y2={13.5} stroke={C.broken} strokeWidth={0.9} />
       <circle cx={110} cy={13.5} r={3} fill={C.badge} />
       <Label x={110} y={15.4} size={4.4} color="#fff" weight={700}>!</Label>
-      <Label x={94} y={26} size={4}>relation missing</Label>
+      <Label x={94} y={26} size={4.4}>relation missing</Label>
 
       <rect x={8} y={36} width={44} height={11} rx={2.5} fill={C.broken} fillOpacity={0.14} />
       <Label x={26} y={43.6} size={5.5} color={C.broken}>Banjo</Label>
       <line x1={14} y1={41.5} x2={38} y2={41.5} stroke={C.broken} strokeWidth={0.9} />
       <circle cx={46} cy={41.5} r={3} fill={C.badge} />
       <Label x={46} y={43.4} size={4.4} color="#fff" weight={700}>!</Label>
-      <Label x={30} y={54} size={4}>concept not found</Label>
+      <Label x={30} y={54} size={4.4}>concept not found</Label>
 
       <Label x={94} y={43.6} size={5.5} color={C.typeB}>Policy</Label>
       <line x1={80} y1={45.4} x2={108} y2={45.4} stroke={C.broken} strokeWidth={0.8} strokeDasharray="0.9 1.1" />
-      <Label x={94} y={54} size={4}>other domain</Label>
+      <Label x={94} y={54} size={4.4}>other domain</Label>
     </>
   ),
 
@@ -233,7 +242,7 @@ const DRAWINGS = {
     <>
       <rect x={4} y={6} width={124} height={52} rx={4} fill={C.open} />
       <Label x={10} y={18} size={7} color={C.ink} anchor="start" weight={600}>Data catalogue</Label>
-      <Label x={10} y={33} size={3.6} color={C.muted} anchor="start" weight={600}>DOMAIN</Label>
+      <Label x={10} y={33} size={4.4} color={C.muted} anchor="start" weight={600}>DOMAIN</Label>
       <rect x={34} y={27} width={50} height={9} rx={4.5} fill="#fff" fillOpacity={0.6} stroke="#d6d3d1" strokeWidth={0.6} />
       <Label x={55} y={33.2} size={4.4} color={C.inkSoft}>Data Quality</Label>
       <Label x={78} y={33.2} size={4.4} color={C.muted}>×</Label>
@@ -248,36 +257,36 @@ const DRAWINGS = {
   // The identity cluster: knowledge base, team, you (larger), the others.
   presence: () => (
     <>
-      <rect x={4} y={20} width={124} height={24} rx={4} fill="#fff" stroke={C.slate} />
-      <Label x={9} y={28} size={3.4} color={C.muted} anchor="start" weight={600}>KNOWLEDGE BASE</Label>
-      <Label x={9} y={36} size={5.5} color={C.ink} anchor="start" weight={600}>Music</Label>
-      <Label x={46} y={28} size={3.4} color={C.muted} anchor="start" weight={600}>TEAM</Label>
-      <Label x={46} y={36} size={5.5} color={C.ink} anchor="start" weight={600}>Curators</Label>
-      <circle cx={84} cy={32} r={10.5} fill="#14b8a6" stroke="#fff" strokeWidth={1.4} />
-      <Label x={84} y={34} size={6} color="#fff" weight={600}>Ad</Label>
-      <circle cx={102} cy={32} r={5} fill="#f97316" stroke="#fff" strokeWidth={1} />
-      <circle cx={110} cy={32} r={5} fill="#8b5cf6" stroke="#fff" strokeWidth={1} />
-      <circle cx={118} cy={32} r={5} fill="#334155" stroke="#fff" strokeWidth={1} />
-      <Label x={118} y={33.6} size={3.8} color="#fff" weight={600}>+2</Label>
-      <Label x={84} y={54} size={4}>you</Label>
-      <Label x={110} y={54} size={4}>others</Label>
+      <rect x={3} y={18} width={126} height={26} rx={4} fill="#fff" stroke={C.slate} />
+      <Label x={7} y={26} size={4.4} color={C.muted} anchor="start" weight={600}>KNOWLEDGE BASE</Label>
+      <Label x={7} y={35} size={5.5} color={C.ink} anchor="start" weight={600}>Music</Label>
+      <Label x={47} y={26} size={4.4} color={C.muted} anchor="start" weight={600}>TEAM</Label>
+      <Label x={47} y={35} size={5.5} color={C.ink} anchor="start" weight={600}>Curators</Label>
+      <circle cx={84} cy={31} r={10.5} fill="#14b8a6" stroke="#fff" strokeWidth={1.4} />
+      <Label x={84} y={33} size={6} color="#fff" weight={600}>Ad</Label>
+      <circle cx={102} cy={31} r={5} fill="#f97316" stroke="#fff" strokeWidth={1} />
+      <circle cx={110} cy={31} r={5} fill="#8b5cf6" stroke="#fff" strokeWidth={1} />
+      <circle cx={118} cy={31} r={5} fill="#334155" stroke="#fff" strokeWidth={1} />
+      <Label x={118} y={32.7} size={4.4} color="#fff" weight={600}>+2</Label>
+      <Label x={84} y={54} size={5}>you</Label>
+      <Label x={110} y={54} size={5}>others</Label>
     </>
   ),
 };
 
-/** One drawing by id, framed like a small card on warm paper. */
+/** One drawing by id at 264×128 (scaled down on narrow screens), framed like a small card on warm paper. */
 export function Figure({ id, className }) {
   const Drawing = DRAWINGS[id];
   if (!Drawing) return null;
   return (
     <svg
       viewBox="0 0 132 64"
-      width="132"
-      height="64"
+      width="264"
+      height="128"
       aria-hidden="true"
       focusable="false"
       data-figure={id}
-      className={cn('shrink-0 rounded-lg border border-[#ddd5c8] bg-[#fbf8f3]', className)}
+      className={cn('h-auto w-[264px] max-w-full shrink-0 rounded-lg border border-[#ddd5c8] bg-[#fbf8f3]', className)}
     >
       <Drawing />
     </svg>

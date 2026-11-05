@@ -74,10 +74,20 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height);
   });
 
-  Scenario('The help button opens the manual on Basics', ({ Given, When, Then }) => {
+  Scenario('The help button opens the manual on Basics', ({ Given, When, Then, And }) => {
     Given('the editor\'s floating buttons are on screen', () => renderChrome());
     When('I click the help button', () => screen.getByTestId('help-button').click());
     Then('the manual is open on the "Basics" tab', () => expectManualOn('Basics'));
+    And('its drawings are large enough to read', () => {
+      const drawing = manual().element().querySelector('[data-figure]');
+      expect(drawing).not.toBeNull();
+      // 264 px wide (twice the drawing), or as wide as the column allows.
+      // Layout widths: the dialog's opening zoom must not count.
+      const width = parseFloat(getComputedStyle(drawing).width);
+      const room = parseFloat(getComputedStyle(drawing.parentElement).width);
+      expect(width).toBeGreaterThanOrEqual(Math.min(264, room) - 1);
+      expect(width).toBeGreaterThan(132);
+    });
   });
 
   Scenario('Pressing ? on the map opens the manual', ({ Given, When, Then }) => {
@@ -169,7 +179,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       const oldest = RELEASES.at(-1).version;
       const newestFolded = RELEASES[OPEN_RELEASES].version;
       await expect.element(earlier).not.toHaveAttribute('open');
-      await expect.element(earlier.getByText(`Earlier releases · ${oldest} to ${newestFolded}`)).toBeVisible();
+      const summary = earlier.element().querySelector('summary');
+      expect(summary.textContent.trim()).toMatch(new RegExp(`^Earlier releases[\\s,·]+${oldest.replace('.', '\\.')} to ${newestFolded.replace('.', '\\.')}$`));
       await expect.element(screen.getByTestId(`help-release-${newestFolded}`)).not.toBeVisible();
     });
   });
@@ -207,7 +218,13 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     Then('the results include "Direction" from "Basics"', async () => {
       const results = screen.getByTestId('help-search-results');
       await expect.element(results.getByText('Direction', { exact: true })).toBeVisible();
-      await expect.element(results.getByText('Basics · Relations')).toBeVisible();
+      const crumb = results.getByTestId('help-result-crumb').first().element();
+      expect(crumb.textContent.replace(/[,\s]+/g, ' ')).toMatch(/^Basics ?· ?Relations$/);
+    });
+    And('no tab looks selected while the results show', () => {
+      for (const tab of manual().getByRole('tab').elements()) {
+        expect(tab.getAttribute('aria-selected'), tab.textContent).toBe('false');
+      }
     });
     When('I press Escape', () => userEvent.keyboard('{Escape}'));
     Then('the search is empty and the manual is still open', async () => {
@@ -285,10 +302,11 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
       for (const element of [dialog, ...dialog.querySelectorAll('*')]) {
         const scrolls = element === dialog || ['auto', 'scroll'].includes(getComputedStyle(element).overflowX);
-        if (scrolls && element.scrollWidth > element.clientWidth + 1) {
+        const tabStrip = element.getAttribute('role') === 'tablist';
+        if (scrolls && !tabStrip && element.scrollWidth > element.clientWidth + 1) {
           throw new Error(`Sideways scrolling in <${element.tagName.toLowerCase()}>`);
         }
-        if (element.getBoundingClientRect().right > frame.right + 1) {
+        if (!element.closest('[role="tablist"]') && element.getBoundingClientRect().right > frame.right + 1) {
           throw new Error(`<${element.tagName.toLowerCase()}> sticks out of the manual`);
         }
       }
@@ -298,6 +316,16 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight + 1);
       const panel = document.getElementById('help-tabpanel').parentElement;
       expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
+    });
+    And('the tabs stay on one line and the introduction makes room', () => {
+      const tabs = manual().getByRole('tab').elements();
+      const middles = new Set(tabs.map((tab) => {
+        const box = tab.getBoundingClientRect();
+        return Math.round((box.top + box.bottom) / 2);
+      }));
+      expect(middles.size).toBe(1);
+      const intro = manual().element().querySelector('[data-slot="dialog-description"]');
+      expect(intro.getBoundingClientRect().height).toBeLessThanOrEqual(1);
     });
     And('each row puts its explanation under its name', () => {
       const row = screen.getByTestId('help-row-fit-map').element();
