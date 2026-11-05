@@ -142,7 +142,7 @@ export const MANUAL_TABS = [
           {
             id: 'no-undo',
             term: 'No undo',
-            body: 'There is no undo, on the map or in the wiki; `Mod+Z` does nothing. That is why deleting asks first. Cut concepts are the exception: the first paste brings them back (see “Cut and bring back”).',
+            body: 'There is no undo, on the map or in the wiki; `Mod+Z` does nothing. That is why deleting asks first. Cut concepts are the exception: the first paste in the same tab brings them back (see “Cut and bring back”).',
           },
           {
             id: 'concept-copy-paste',
@@ -310,7 +310,7 @@ export const MANUAL_TABS = [
           {
             id: 'cut-restore',
             term: 'Cut and bring back',
-            body: '`Mod+X` removes the concepts at once, without asking. The first paste in the same knowledge base brings them back with their wiki text and their relations, also those to concepts you did not cut that are still there, so links to them from other pages work again. Pasting again makes copies. Copying or cutting other concepts first, or signing out, loses the cut.',
+            body: '`Mod+X` removes the concepts at once, without asking. The first paste in the same knowledge base, in the same tab and before you reload or close it, brings them back with their wiki text and their relations, also those to concepts you did not cut that are still there, so links to them from other pages work again. A paste anywhere else, or a second paste, makes copies. Copying or cutting other concepts first, or signing out, loses the cut; pasting other concepts in between does not.',
             commands: ['node.cut'],
           },
           {
@@ -645,7 +645,7 @@ export const MANUAL_TABS = [
         title: 'Edit',
         rows: [
           { id: 'key-copy', term: keysMarkup(SHORTCUTS.copy), body: 'Copy the selected concepts, or the open one.' },
-          { id: 'key-cut', term: keysMarkup(SHORTCUTS.cut), body: 'Cut them. They go at once; the first paste brings them back.' },
+          { id: 'key-cut', term: keysMarkup(SHORTCUTS.cut), body: 'Cut them. They go at once; the first paste in this tab brings them back.' },
           { id: 'key-paste', term: keysMarkup(SHORTCUTS.paste), body: 'Paste under the pointer, or in the middle of the map.' },
           { id: 'key-duplicate', term: keysMarkup(SHORTCUTS.duplicate), body: 'Duplicate the selection next to it.' },
           { id: 'key-select-all', term: keysMarkup(SHORTCUTS.selectAll), body: 'Select every card on the map.' },
