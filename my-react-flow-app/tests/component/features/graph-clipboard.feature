@@ -139,3 +139,13 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     Given the system clipboard holds the text "before" and copying the selected concept fails
     When I copy with the keyboard
     Then the message says the concepts could not be copied and the clipboard still holds "before"
+
+  Scenario: Pressing Delete with concepts selected asks to delete them
+    Given a canvas that asks before deleting, with "Luna Rivers" and "The Neon Collective" selected
+    When I press the Delete key
+    Then the confirmation asks to delete 2 concepts
+
+  Scenario: Repeated copies are announced each time
+    Given a canvas where "The Neon Collective" is selected
+    When I copy with the keyboard twice
+    Then the screen-reader announcement changed both times

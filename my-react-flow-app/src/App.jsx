@@ -19,10 +19,11 @@ import { CustomNode } from './components/CustomNode';
 import { NodeMeasurementProvider } from './contexts/NodeMeasurementContext';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { useGraphBounds } from './hooks/useGraphBounds';
-import { useFocusedConceptDeleteKey } from './hooks/useFocusedConceptDeleteKey';
-import { useGraphClipboard } from './hooks/useGraphClipboard';
+import { GRAPH_DELETE_KEY_CODES, useFocusedConceptDeleteKey } from './hooks/useFocusedConceptDeleteKey';
+import { useCanvasClipboard } from './hooks/useCanvasClipboard';
 import { graphClipboardStore } from './clipboard/graphClipboardStore';
 import { graphNoticeAtom } from './store/graphNoticeAtom';
+import { selectGraphMessage } from './clipboard/canvasClipboardHelpers';
 import { keyTargetKind } from './utils/keyTargetKind';
 import { notifyUserSessionChanged, useUserSession } from './hooks/useUserSession';
 import { DetailPanel } from './components/DetailPanel';
@@ -88,13 +89,7 @@ import {
   CMD_EDGE_START_EDIT_LABEL,
   CMD_VIEW_FIT_MAP,
   CMD_VIEW_ZOOM_TO_100,
-  CMD_NODE_COPY,
-  CMD_NODE_CUT,
-  CMD_NODE_DUPLICATE,
-  CMD_NODE_PASTE,
-  CMD_NAV_SELECT_ALL,
   contextMenuTargetIds,
-  resolveTargetNodeIds,
 } from './commands';
 import {
   DEFAULT_MIN_ZOOM,
@@ -336,7 +331,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // clearCcn is defined further down; hold it in a ref so earlier callbacks
   // (onNodeDoubleClick) can use it without a temporal-dead-zone reference.
   const clearCcnRef = useRef(null);
-  const { setViewport, getViewport, getNodes, getInternalNode, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
+  const { setViewport, getViewport, getNodes, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
   const {
     schema,
     loading: schemaLoading,
@@ -387,8 +382,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     insertGraphFragment,
     canUserMutate = false,
   } = useYjs();
-  const setGraphNotice = useSetAtom(graphNoticeAtom);
-  const [announcement, setAnnouncement] = useState('');
 
   // Type Selector Menu state
   const [tsmOpen, setTsmOpen] = useState(false);
@@ -1812,23 +1805,12 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   }, [deselectAllNodes, closeContextMenu]);
 
   // --- Graph clipboard (copy, cut, paste, duplicate, select all) ---
+  // The wiring lives in useCanvasClipboard, shared with the component-test
+  // workspace; App only says how it stores selection and focus.
   const canMutateGraph = canUserMutate && !isAnimating && draggingNodeId == null;
   const detailPanelWidthRef = useRef(detailPanelWidth);
   detailPanelWidthRef.current = detailPanelWidth;
   const dispatchRef = useRef(null);
-  const pendingPasteSelectionRef = useRef(null);
-  const noticeTimerRef = useRef(null);
-
-  const notifyGraph = useCallback((message) => {
-    clearTimeout(noticeTimerRef.current);
-    setGraphNotice(message);
-    // Info lines clear themselves; capacity errors use the binding's own slot.
-    if (message) noticeTimerRef.current = setTimeout(() => setGraphNotice(null), 10_000);
-  }, [setGraphNotice]);
-  useEffect(() => () => {
-    clearTimeout(noticeTimerRef.current);
-    setGraphNotice(null);
-  }, [setGraphNotice]);
 
   const cancelPendingCcn = useCallback(() => {
     if (pendingSelectionTimerRef.current) {
@@ -1838,68 +1820,39 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     }
   }, []);
 
-  // The unobstructed graph area: the canvas right of an open wiki panel.
-  const getVisibleGraphArea = useCallback(() => {
-    const container = reactFlowContainerRef.current?.getBoundingClientRect();
-    if (!container) return null;
-    const left = selectedNodeRef.current
-      ? Math.max(container.left, getDetailPanelFrame({
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        panelWidth: detailPanelWidthRef.current,
-      }).right)
-      : container.left;
-    return { left, top: container.top, right: container.right, bottom: container.bottom };
-  }, []);
-
-  const clipboard = useGraphClipboard({
+  const canvasClipboard = useCanvasClipboard({
     ydoc,
     schema,
     graphSubset,
     kbSlug: routeTeamSlug,
     canMutate: canMutateGraph,
-    getNodes,
-    getInternalNode,
-    getTargetIds: () => resolveTargetNodeIds({
-      selectedNodeIds: getNodes().filter((n) => n.selected).map((n) => n.id),
-      selectedNode: selectedNodeRef.current,
-    }),
-    getViewport,
-    setViewport,
-    screenToFlowPosition,
-    getVisibleArea: getVisibleGraphArea,
     minZoom: dynamicMinZoom,
+    nodes,
+    getSelectedIds: () => getNodes().filter((n) => n.selected).map((n) => String(n.id)),
+    // A selection set directly on the nodes never activates the CCN.
+    selectExactly: (ids) => setNodes((current) => applyNodeSelectionSet(current, ids)),
+    getFocusedConceptId: () => selectedNodeRef.current?.id ?? null,
+    cancelPendingFocus: cancelPendingCcn,
+    onFocusedConceptRemoved: () => clearCcn(),
+    containerRef: reactFlowContainerRef,
+    getPanelRight: () => (selectedNodeRef.current
+      ? getDetailPanelFrame({
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        panelWidth: detailPanelWidthRef.current,
+      }).right
+      : null),
     insertGraphFragment,
     deleteEntities,
-    onBeforeRemove: (ids) => {
-      // The deferred CCN timer must not resurrect a concept being cut.
+    // #32: the menu's targets (selection or the clicked concept), confirmed
+    // with their count, deleted through the command layer.
+    requestDelete: async (nodeIds) => {
       cancelPendingCcn();
-      if (selectedNodeRef.current && ids.includes(String(selectedNodeRef.current.id))) clearCcn();
+      const confirmed = await confirmNodeDeletion(nodeIds.length);
+      if (!confirmed) return;
+      dispatchRef.current?.(CMD_NODE_DELETE, { nodeIds });
     },
-    onPasted: (ids) => {
-      // A click just before the paste must not open its concept afterwards and
-      // move the viewport away from the pasted concepts.
-      cancelPendingCcn();
-      pendingPasteSelectionRef.current = { ids: new Set(ids.map(String)), at: Date.now() };
-    },
-    onSelectAll: () => {
-      cancelPendingCcn();
-      dispatchRef.current?.(CMD_NAV_SELECT_ALL);
-    },
-    notify: notifyGraph,
-    announce: setAnnouncement,
   });
-
-  // Pasted concepts become the selection once the projection renders them.
-  // A selection set directly on the nodes never activates the CCN.
-  useEffect(() => {
-    const pending = pendingPasteSelectionRef.current;
-    if (!pending) return;
-    const present = nodes.filter((node) => pending.ids.has(String(node.id))).length;
-    if (present < pending.ids.size && Date.now() - pending.at < 2_000) return;
-    pendingPasteSelectionRef.current = null;
-    setNodes((current) => applyNodeSelectionSet(current, pending.ids));
-  }, [nodes]);
 
   // --- Command layer: dispatch function for executing commands ---
   const { dispatch } = useCommandDispatch({
@@ -1912,7 +1865,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     detailPanelWidth,
     schema,
     canMutate: canMutateGraph,
-    clipboard,
+    clipboard: canvasClipboard.clipboard,
     deleteEntity,
     deleteEntities,
     deleteEdge,
@@ -2005,42 +1958,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       tsmMode: 'change-type',
     });
   }, [contextMenu, nodes]);
-
-  const handleContextDeleteNode = useCallback(async (nodeId) => {
-    const nodeIds = contextMenu?.targetIds ?? [String(nodeId)];
-    contextMenuOpenRef.current = false;
-    setContextMenu(null);
-    // Cancel any pending CCN selection timer
-    if (pendingSelectionTimerRef.current) {
-      clearTimeout(pendingSelectionTimerRef.current);
-      pendingSelectionTimerRef.current = null;
-      pendingSelectionRef.current = null;
-    }
-    // #32: confirm before deleting (same dialog as the Backspace/Delete path),
-    // stating how many concepts the menu targets.
-    const confirmed = await confirmNodeDeletion(nodeIds.length);
-    if (!confirmed) return;
-    // Delegate to command layer (handles CCN clearing + cascade deletion)
-    dispatch(CMD_NODE_DELETE, { nodeIds });
-  }, [contextMenu, dispatch, confirmNodeDeletion]);
-
-  const runContextClipboardCommand = useCallback((commandId, args) => {
-    contextMenuOpenRef.current = false;
-    setContextMenu(null);
-    dispatch(commandId, args);
-  }, [dispatch]);
-  const handleContextCopy = useCallback((nodeId) => runContextClipboardCommand(
-    CMD_NODE_COPY, { nodeIds: contextMenu?.targetIds ?? [String(nodeId)], via: 'menu' },
-  ), [contextMenu, runContextClipboardCommand]);
-  const handleContextCut = useCallback((nodeId) => runContextClipboardCommand(
-    CMD_NODE_CUT, { nodeIds: contextMenu?.targetIds ?? [String(nodeId)], via: 'menu' },
-  ), [contextMenu, runContextClipboardCommand]);
-  const handleContextDuplicate = useCallback((nodeId) => runContextClipboardCommand(
-    CMD_NODE_DUPLICATE, { nodeIds: contextMenu?.targetIds ?? [String(nodeId)] },
-  ), [contextMenu, runContextClipboardCommand]);
-  const handleContextPaste = useCallback((flowPosition) => runContextClipboardCommand(
-    CMD_NODE_PASTE, { flowPosition },
-  ), [runContextClipboardCommand]);
 
   // Delete/Backspace with nothing selected removes the focused concept (#18
   // AC-2), with the same confirmation and command as the context menu.
@@ -2631,6 +2548,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           panActivationKeyCode="Space"
           selectionMode={SelectionMode.Partial}
           multiSelectionKeyCode="Shift"
+          // Backspace and Delete both delete (the menu shows Del on Windows and
+          // Linux); React Flow's own delete runs through onBeforeDelete's confirmation.
+          deleteKeyCode={GRAPH_DELETE_KEY_CODES}
           selectionKeyCode={null}
           fitView
           // Issue #99: dynamic zoom-out limit — React Flow applies this to
@@ -2655,19 +2575,13 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         />
 
         {/* Clipboard results for screen readers; the selection is the visual feedback. */}
-        <p className="sr-only" aria-live="polite" data-testid="graph-announcer">{announcement}</p>
+        <p className="sr-only" aria-live="polite" data-testid="graph-announcer">{canvasClipboard.announcement}</p>
 
         {/* Graph Context Menu — absolutely positioned at the right-click location */}
         <GraphContextMenu
           menuState={contextMenu}
           selectedCount={selectedCount}
-          targetCount={contextMenu?.targetIds?.length ?? 1}
-          canMutate={canMutateGraph}
-          canPaste={clipboard.hasClipboard}
-          onCopy={handleContextCopy}
-          onCut={handleContextCut}
-          onDuplicate={handleContextDuplicate}
-          onPaste={handleContextPaste}
+          {...canvasClipboard.contextMenu.props(contextMenu, closeContextMenu)}
           onDeselectAll={handleContextDeselectAll}
           onClose={closeContextMenu}
           onFitMap={handleContextFitMap}
@@ -2675,7 +2589,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onAddNode={handleContextAddNode}
           onEditTitle={handleContextEditTitle}
           onChangeType={handleContextChangeType}
-          onDeleteNode={handleContextDeleteNode}
           onEditLabel={handleContextEditLabel}
           onFlipDirection={handleContextFlipDirection}
           onDeleteEdge={handleContextDeleteEdge}
@@ -3498,7 +3411,11 @@ function YjsInitializer({
     <YjsProvider value={contextValue}>
       <CollaborationStatus
         session={collaborationSession}
-        capacityError={yjsBinding.capacityError ?? graphNotice ?? serverCapacityError}
+        capacityError={selectGraphMessage({
+          capacityError: yjsBinding.capacityError,
+          graphNotice,
+          serverCapacityError,
+        })}
       />
       {transition && transition.phase !== 'error' ? null : schemaError ? (
         <CollaborationStartupScreen

@@ -3,6 +3,13 @@ import { useEffect, useRef } from 'react';
 import { keyTargetKind } from '../utils/keyTargetKind';
 
 /**
+ * Keys that delete concepts and relations on the canvas, for React Flow's
+ * `deleteKeyCode` and the focused-concept listener alike. The context menu
+ * shows Delete as the hint on Windows and Linux, so both keys must work.
+ */
+export const GRAPH_DELETE_KEY_CODES = ['Backspace', 'Delete'];
+
+/**
  * Delete/Backspace with nothing selected removes the focused concept (#18
  * AC-2). React Flow's built-in delete only takes nodes carrying `selected`,
  * so after an Escape-deselect the still-open wiki's concept would otherwise
@@ -21,7 +28,7 @@ export function useFocusedConceptDeleteKey({ hasSelection, getFocusedConceptId, 
 
   useEffect(() => {
     const onKeyDown = (event) => {
-      if (event.key !== 'Backspace' && event.key !== 'Delete') return;
+      if (!GRAPH_DELETE_KEY_CODES.includes(event.key)) return;
       // No `defaultPrevented` guard: React Flow's own key watcher calls
       // preventDefault on every canvas Backspace (to stop the browser
       // navigating back), so it says nothing about whether anything was deleted.

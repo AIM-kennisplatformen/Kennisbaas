@@ -30,7 +30,7 @@ const CENTRAL_POINT = Object.freeze({ x: 200, y: 200 });
 const DELETE_HINT = IS_MAC ? '⌫' : 'Del';
 
 async function setup(props = {}) {
-  graphClipboardStore.clear();
+  graphClipboardStore.forget();
   let ydoc = null;
   const capture = (document) => { ydoc = document; };
   const screen = await render(<GraphWorkspace clipboard onDocumentReady={capture} {...props} />);
@@ -708,6 +708,42 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent(COPY_FAILED_MESSAGE);
       expect(graphClipboardStore.getEntry()).toBeNull();
       expect(await systemClipboardText()).toBe('before');
+    });
+  });
+
+  Scenario('Pressing Delete with concepts selected asks to delete them', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas that asks before deleting, with "Luna Rivers" and "The Neon Collective" selected', async () => {
+      context = await setup({ confirmDeletes: true, initialSelectedIds: ['entity-a', 'entity-b'] });
+    });
+    When('I press the Delete key', async () => {
+      await userEvent.keyboard('{Delete}');
+    });
+    Then('the confirmation asks to delete 2 concepts', async () => {
+      const dialog = context.screen.getByTestId('delete-confirm-dialog');
+      await expect.element(dialog).toHaveTextContent('Delete concepts?');
+      await expect.element(dialog).toHaveTextContent('delete 2 concepts');
+    });
+  });
+
+  Scenario('Repeated copies are announced each time', ({ Given, When, Then }) => {
+    let context;
+    const announcements = [];
+    Given('a canvas where "The Neon Collective" is selected', async () => {
+      context = await setup({ initialSelectedIds: ['entity-b'] });
+    });
+    When('I copy with the keyboard twice', async () => {
+      const announcer = context.screen.getByTestId('graph-announcer');
+      await userEvent.copy();
+      await expect.element(announcer).toHaveTextContent('1 concept copied');
+      announcements.push(announcer.element().textContent);
+      await userEvent.copy();
+      await expect.poll(() => announcer.element().textContent).not.toBe(announcements[0]);
+      announcements.push(announcer.element().textContent);
+    });
+    Then('the screen-reader announcement changed both times', () => {
+      expect(announcements.map((text) => text.replace(/\u200b/g, ''))).toEqual(['1 concept copied', '1 concept copied']);
+      expect(announcements[1]).not.toBe(announcements[0]);
     });
   });
 
