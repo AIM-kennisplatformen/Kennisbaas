@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyNodeChanges } from '@xyflow/react';
 import { getStyleFromSchema, getSubtitleAttributesFromSchema } from '../../src/store/schemaAtom';
 import { applyNodeDistances, createGraphProjection, getEdgeHandles } from '../../src/utils/graphProjection';
-import { applyFlowNodeChanges, applyNodeSelection, restoreNodePositions } from '../../src/utils/flowNodeChanges';
+import { applyFlowNodeChanges, applyNodeSelection, applyNodeSelectionSet, restoreNodePositions } from '../../src/utils/flowNodeChanges';
 
 const schema = {
   concept_types: [{
@@ -358,5 +358,15 @@ describe('controlled node selection changes', () => {
     expect(cleared.map((node) => node.selected)).toEqual([false, false, false]);
     expect(cleared[1]).toBe(selected[1]);
     expect(applyNodeSelection(cleared)).toBe(cleared);
+  });
+
+  it('selects exactly a set of nodes and reuses unchanged ones', () => {
+    const nodes = [a, b, c];
+    expect(applyNodeSelectionSet(nodes, new Set(['b']))).toBe(nodes);
+    const selected = applyNodeSelectionSet(nodes, new Set(['a', 'b']));
+    expect(selected.map((node) => Boolean(node.selected))).toEqual([true, true, false]);
+    expect(selected[1]).toBe(b);
+    expect(selected[2]).toBe(c);
+    expect(applyNodeSelectionSet(selected, new Set(['a', 'b']))).toBe(selected);
   });
 });
