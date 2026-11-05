@@ -106,7 +106,7 @@ export const MANUAL_TABS = [
           {
             id: 'concept-open',
             term: 'Open',
-            body: 'Click a card to open its page. The card grows a little, the cards it is related to stay clear, and cards further away fade, as do the names on their arrows.',
+            body: 'Click a card to open its page. The card grows a little, the cards it is related to stay clear, and cards further away fade; the names on their arrows disappear.',
             figure: 'focus',
           },
           {
@@ -123,7 +123,7 @@ export const MANUAL_TABS = [
           {
             id: 'concept-rename',
             term: 'Rename',
-            body: 'Double-click the card, or click the title in the panel. `Enter`, `Tab` or clicking elsewhere keeps the new title; `Esc` puts the old one back. Everyone sees the change as you type.',
+            body: 'Double-click the card, click the title in the panel (or press `Enter` on it), or right-click the card and choose **Edit Title**. `Enter`, `Tab` or clicking elsewhere keeps the new title; `Esc` puts the old one back, and in the panel it also closes the panel. Everyone sees the change as you type.',
             commands: ['node.startRename'],
           },
           {
@@ -134,13 +134,18 @@ export const MANUAL_TABS = [
           {
             id: 'concept-move',
             term: 'Move',
-            body: 'Drag the card. Everyone sees it move.',
+            body: 'Drag the card. The others see it in its new place when you let go.',
           },
           {
             id: 'concept-delete',
             term: 'Delete',
-            body: '`Backspace` or `Delete` removes the open concept, or right-click the card and choose **Delete Concept**. Its relations go with it, and links to it in other pages show it is gone. You are asked first, because it cannot be undone. **Don’t ask again** skips the question from then on; your avatar menu has **Re-enable delete confirmation** to bring it back.',
+            body: '`Backspace` removes the open concept, or right-click the card and choose **Delete Concept**. Its relations go with it, and links to it in other pages show it is gone. You are asked first. **Don’t ask again** skips the question from then on; your avatar menu has **Re-enable delete confirmation** to bring it back.',
             commands: ['node.delete'],
+          },
+          {
+            id: 'no-undo',
+            term: 'No undo',
+            body: 'There is no undo, on the map or in the wiki; `Mod+Z` does nothing. That is why deleting asks first.',
           },
         ],
       },
@@ -192,7 +197,7 @@ export const MANUAL_TABS = [
           {
             id: 'wiki-format',
             term: 'Format',
-            body: 'Select text and a toolbar appears: bold, italic, inline code, paragraph or heading (H1 to H3), bullet and numbered lists, quote, code block, and links. Point at a button to see its name and shortcut.',
+            body: 'Select text and a toolbar appears: bold, italic, inline code, paragraph or heading (H1 to H3), bullet and numbered lists, quote, code block, and links. Point at a button to see its name, and its shortcut where it has one.',
             figure: 'toolbar',
           },
           {
@@ -203,7 +208,7 @@ export const MANUAL_TABS = [
           {
             id: 'wiki-link-concept',
             term: 'Link a concept',
-            body: `Type \`[[\`, or press ${keysMarkup(SHORTCUTS.linkConcept)} or ${keysMarkup(SHORTCUTS.linkConceptShort)}, and choose from the suggestions; selected text becomes the search. If the two concepts were not related yet, choosing one also adds a relation, ready for a name.`,
+            body: `Type \`[[\`, or press ${keysMarkup(SHORTCUTS.linkConcept)} or ${keysMarkup(SHORTCUTS.linkConceptShort)}, and choose from the suggestions; selected text becomes the search. If the two concepts were not related yet, choosing one also adds a relation without a name (\`????\`) that you can name on the map.`,
           },
           {
             id: 'wiki-new-concept',
@@ -218,7 +223,7 @@ export const MANUAL_TABS = [
           {
             id: 'wiki-change-link',
             term: 'Change a link',
-            body: 'Put the cursor in a link. For a concept: **Go to**, **Change target** or **Unlink**. For a web page: **Open**, **Unlink**, or edit the address. Pointing at a concept link also offers **Go to**.',
+            body: 'Put the cursor in a link. For a concept: **Go to** or **Unlink**. For a web page: **Open**, **Unlink**, or edit the address. Pointing at a concept link also offers **Go to**.',
           },
           {
             id: 'wiki-data',
@@ -240,7 +245,7 @@ export const MANUAL_TABS = [
           {
             id: 'todo',
             term: 'To-do tab',
-            body: 'The tab on the left edge lists every unfinished concept and what it still needs. Click one to open it with the missing field highlighted.',
+            body: 'The tab on the left edge lists every unfinished concept and what it still needs. Click one to open it; a missing data field or domain is highlighted.',
           },
         ],
       },
@@ -269,12 +274,12 @@ export const MANUAL_TABS = [
           {
             id: 'delete-together',
             term: 'Delete together',
-            body: '`Backspace` or `Delete` removes every selected concept, after one question.',
+            body: '`Backspace` removes every selected concept, after one question.',
           },
           {
             id: 'clear-selection',
             term: 'Clear',
-            body: '`Esc`, a click on empty canvas, or right-click empty canvas and choose **Deselect** (it says how many). Double-clicking a card in a selection renames just that card.',
+            body: '`Esc`, a click on empty canvas (which also closes the open concept), or right-click empty canvas and choose **Deselect** (it says how many). Double-clicking a card in a selection renames just that card.',
           },
         ],
       },
@@ -296,7 +301,7 @@ export const MANUAL_TABS = [
           {
             id: 'link-repair',
             term: 'Repair',
-            body: 'Click a struck-through link: **Re-link to** puts a missing relation back, or choose **Link to other concept**, **Create new concept** or **Remove link**.',
+            body: 'Click a struck-through link: **Re-link to** adds the relation again, without a name (`????`); or choose **Link to other concept**, **Create new concept** or **Remove link**.',
           },
           {
             id: 'link-unmentioned',
@@ -323,7 +328,7 @@ export const MANUAL_TABS = [
           {
             id: 'domains-view',
             term: 'What you see',
-            body: 'Your team sees the concepts in its domains, plus those without a domain. A concept moved out of your domains disappears from your map, and links to it get a dotted underline.',
+            body: 'Your team sees the concepts in its domains, plus those without a domain; a team without domains sees an empty map. A concept moved out of your domains disappears from your map, and links to it get a dotted underline.',
           },
         ],
       },
@@ -411,18 +416,16 @@ export const MANUAL_TABS = [
             id: 'role-owner',
             term: 'Team owners',
             body: 'Everything a member can do, plus: make others owner or member, remove members, revoke any of the team’s invitations, and rename or delete the team.',
-            roles: ['owner'],
           },
           {
             id: 'role-admin',
             term: 'Administrators',
             body: 'Everything, in every team, plus: enter any knowledge base, add existing users to teams, create, rename and delete knowledge bases, assign teams and their domains, and manage users and administrator rights.',
-            roles: ['admin'],
           },
           {
             id: 'role-none',
             term: 'Without an account',
-            body: 'Someone invited by email has no account until they accept. People reading a published knowledge base need no account and never see the editor.',
+            body: 'People an administrator adds have an account straight away. Someone invited to a team by email gets one when they accept. People reading a published knowledge base need no account and never see the editor.',
           },
         ],
       },
@@ -438,12 +441,12 @@ export const MANUAL_TABS = [
           {
             id: 'forgot-password',
             term: 'Forgotten password',
-            body: '**Forgot your password?** on the sign-in screen emails you a link. It works once and expires after a short time.',
+            body: '**Forgot your password?** on the sign-in screen emails you a link. It works once and expires after 30 minutes by default.',
           },
           {
             id: 'invitations',
             term: 'Invitations',
-            body: 'The link in an invitation email lets you choose a password (or enter the one you have) and join the team as a member; accepting signs you in. **Decline invitation** needs no account.',
+            body: 'The link in an invitation email lets you choose a password (or enter the one you have) and join the team as a member; accepting signs you in. The link expires after 7 days by default. **Decline invitation** needs no account.',
           },
           {
             id: 'log-out',
@@ -464,7 +467,7 @@ export const MANUAL_TABS = [
           {
             id: 'team-invite',
             term: 'Invite',
-            body: 'Type an email address under **Invite by email**. Pending invitations are listed with **Revoke**; inviting the same address again sends the email again.',
+            body: 'Type an email address under **Invite by email**. Pending invitations are listed with **Revoke**; inviting the same address again sends the email again. The link expires after 7 days by default.',
           },
           {
             id: 'team-owners',
@@ -477,6 +480,11 @@ export const MANUAL_TABS = [
             term: 'Rename and delete',
             body: '**Rename** changes the team’s name. **Delete team** asks first and removes the team with its memberships and invitations.',
             roles: ['owner'],
+          },
+          {
+            id: 'team-leave',
+            term: 'Leaving a team',
+            body: 'You cannot leave a team yourself; ask a team owner or an administrator to remove you.',
           },
           {
             id: 'team-add-user',
@@ -514,7 +522,7 @@ export const MANUAL_TABS = [
           {
             id: 'kb-teams',
             term: 'Teams',
-            body: '**Teams** lists every team with **Assign** or **Unassign**; unassigning applies at once. In knowledge bases with domains you also keep the list of domains there and choose which domains each assigned team works in.',
+            body: '**Teams** lists every team with **Assign** or **Unassign**; both apply at once, and a newly assigned team gets every domain. In knowledge bases with domains you also keep the list of domains there and choose which domains each team works in. Removing a domain hides concepts tagged only with it from everyone, administrators included.',
           },
           {
             id: 'kb-publish',
@@ -531,7 +539,7 @@ export const MANUAL_TABS = [
           {
             id: 'user-add',
             term: 'Add a user',
-            body: '**Add user** asks for an email address and a name, and optionally gives administrator rights. **Send invitation** emails them a link to choose a password, or set a temporary password instead.',
+            body: '**Add user** asks for an email address and a name; **Grant admin rights** makes them an administrator. **Send invitation** emails them a link to choose a password, or tick **Set a temporary password instead of sending an invite** and click **Create user**.',
           },
           {
             id: 'user-admin',
@@ -572,9 +580,9 @@ export const MANUAL_TABS = [
         id: 'keys-concepts',
         title: 'Concepts and relations',
         rows: [
-          { id: 'key-delete', term: '`Backspace` or `Delete`', body: 'Delete the open concept or the selection, after asking.' },
+          { id: 'key-delete', term: '`Backspace`', body: 'Delete the open concept or the selection, after asking.' },
           { id: 'key-keep', term: '`Enter` or `Tab`', body: 'Keep a new title or relation name.' },
-          { id: 'key-revert', term: '`Esc`', body: 'Put the old title or relation name back.' },
+          { id: 'key-revert', term: '`Esc`', body: 'Put the old title or relation name back. In the panel’s title this also closes the panel.' },
           { id: 'key-tab-new', term: '`Tab`', body: 'After dropping a new relation on empty space: move from the relation’s name to the new concept’s name.' },
           { id: 'key-panel-title', term: '`Enter` on the panel title', body: 'Rename the open concept.' },
         ],
@@ -596,7 +604,7 @@ export const MANUAL_TABS = [
         title: 'Suggestions and menus',
         rows: [
           { id: 'key-menu-move', term: '`Up` `Down`', body: 'Move through the suggestions or the type list.' },
-          { id: 'key-menu-choose', term: '`Enter` or `Tab`', body: 'Choose.' },
+          { id: 'key-menu-choose', term: '`Enter`', body: 'Choose. In the link suggestions `Tab` chooses too.' },
           { id: 'key-menu-close', term: '`Esc`', body: 'Close. In the type list for a new concept, this keeps it untyped.' },
         ],
       },
@@ -604,7 +612,7 @@ export const MANUAL_TABS = [
         id: 'keys-panels',
         title: 'Panels and dialogs',
         rows: [
-          { id: 'key-close', term: keysMarkup(SHORTCUTS.close), body: 'Close the dialog or panel you are in.' },
+          { id: 'key-close', term: keysMarkup(SHORTCUTS.close), body: 'Close the dialog or panel you are in. When a button’s tooltip is showing, the first `Esc` may close just the tooltip.' },
           { id: 'key-tabs', term: '`Left` `Right` `Home` `End`', body: 'Move between tabs, here and in the management panels.' },
           { id: 'key-help', term: keysMarkup(SHORTCUTS.help), body: 'Open this manual.' },
         ],

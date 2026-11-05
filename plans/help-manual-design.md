@@ -799,7 +799,9 @@ No Playwright scenario: nothing crosses services. The existing E2E "Hovering an 
 6. **Keyboard gaps** (non-goals here):
    - no keyboard way to connect concepts or resize the panel;
    - unmentioned relation chips and to-do issue rows are mouse-only (`TodoDrawer.jsx` L35).
-7. **Dead UI:**
+7. **"Change target" does not change the target.** In the link popover it reopens the suggestions and inserts a new link at the cursor; the old link stays (`LinkEditPlugin.jsx`). The manual no longer mentions it.
+8. **`Delete` does not delete a selection.** React Flow's `deleteKeyCode` defaults to `Backspace`, and App's own Delete handler returns as soon as anything is selected; a clicked card stays selected. The manual says `Backspace` only. The copy-paste branch adds `deleteKeyCode={['Backspace','Delete']}`; widen the manual rows (concept-delete, delete-together, key-delete) when it lands.
+9. **Dead UI:**
    - the `FloatingButtonBar` Menubar fallback;
    - `UserPresence.jsx`;
    - the never-rendered Close and Back buttons in the three management pages.

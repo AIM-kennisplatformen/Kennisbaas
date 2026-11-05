@@ -151,14 +151,19 @@ a Docker rebuild; the version shown is the newest entry in `releases.js`.
   adds a release on top of `releases.js`: the next minor version (0.17 → 0.18),
   that day's date, and lines written for users (a new control, a changed
   behaviour, a fixed annoyance). Internals, refactors, tests and deployment stay
-  out. Merges on the same day may share one entry. Nothing else holds a version.
+  out. Take the version at merge time, after syncing with `development`, not
+  when the branch starts, so parallel branches never claim the same number.
+  Merges on the same day may share one entry. Nothing else holds a version.
 - **Tooltips:** an icon-only control gets an accessible name and a tooltip; a
   labelled control gets one only for a shortcut, a consequence ("applies at
   once") or a reason it is disabled. Use `components/Hint.jsx` (on
   `components/ui/tooltip.jsx`), never a native `title=`. Tooltips open on hover
   after 500 ms and on keyboard focus at once, but not on focus that code puts
-  back; one that advertises Esc passes Escape on (`onEscape`). Every claim of a
-  consequence must be true in the code, backend included.
+  back; one that advertises Esc passes Escape on (`onEscape`). A tooltip that
+  says more than the control's name (`describes`) is also wired as its
+  permanent description for screen readers; things that are not tab stops use
+  `pointerOnly`. Every claim of a consequence must be true in the code, backend
+  included.
 - **Checks:** `npm run test:unit -- tests/unit/help-content.test.js` (release
   order, dates, wording, figures, commands documented) and the component
   features `help-manual.feature` and `tooltips.feature`.

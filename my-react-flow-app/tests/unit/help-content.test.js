@@ -152,6 +152,13 @@ describe('manual', () => {
     for (const id of Figure.ids) expect(used, id).toContain(id);
   });
 
+  it('names only commands that exist', () => {
+    registerBuiltinCommands();
+    for (const { row } of manualRows()) {
+      for (const id of row.commands ?? []) expect(commandRegistry.has(id), `${row.id}: ${id}`).toBe(true);
+    }
+  });
+
   it('documents every command a person can trigger', () => {
     registerBuiltinCommands();
     const documented = new Set(manualRows().flatMap(({ row }) => row.commands ?? []));

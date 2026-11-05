@@ -7,8 +7,10 @@
  *   behaviour, a fixed annoyance. Internals, refactors, performance work nobody
  *   notices, tests and deployment stay out.
  * - One user-visible merge into `development` = one release: add it on top,
- *   next minor version (0.17 → 0.18), dated the day of the merge. Merges on the
- *   same day may share one entry.
+ *   next minor version (0.17 → 0.18), dated the day of the merge. Take the
+ *   version at merge time, after syncing with development, never when the
+ *   branch starts: parallel branches would otherwise claim the same number.
+ *   Merges on the same day may share one entry.
  * - Write for people who use the editor: present tense, plain words, interface
  *   names in **bold**, keys in `backticks` (see markup.js).
  * - tests/unit/help-content.test.js checks the order, the dates, full stops and
@@ -25,8 +27,8 @@ export const RELEASES = [
     changes: [
       'A **?** button at the bottom right, or the `?` key, opens this manual. **Releases** shows what changed, and a small dot on **?** means there is something new.',
       'Point at a button without words and it says what it does, with its shortcut where it has one; buttons you reach with `Tab` say it too.',
-      'Buttons in the management panels that act at once, such as **Make owner** and **Unassign**, say what they will do before you click.',
-      'Closing a panel or dialog no longer leaves a tooltip open that swallows the next `Esc`.',
+      'Buttons in the management panels that act at once, such as **Revoke** and **Unassign**, say what they will do before you click.',
+      'When a panel or dialog closes, the button you return to no longer pops up a tooltip that takes your next `Esc`.',
       'The save status is shorter: “Saved at 14:02.” Connection problems appear in a yellow card at the bottom left.',
       'The **Clean-up layout** button is hidden for now.',
     ],
