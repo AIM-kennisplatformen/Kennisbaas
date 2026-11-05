@@ -132,3 +132,9 @@ Feature: The in-app manual and its release notes
     When I search the manual for "flip"
     Then the live region says how many rows match
     And no tab points at a panel that is not shown
+
+  Scenario: Separators in headings are drawn dots with even space on both sides
+    Given the editor's floating buttons are on screen
+    And I opened the manual on the Releases tab
+    Then every separator in the release headings is a drawn dot, not a font glyph
+    And each separator has the same space on its left and its right
