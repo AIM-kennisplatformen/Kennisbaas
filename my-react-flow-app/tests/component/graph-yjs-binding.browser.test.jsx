@@ -57,3 +57,77 @@ test('hydration and remote edits stay in the mounted graph store even when anoth
   await expect.element(screen.getByTestId('first-graph')).toBeEmptyDOMElement();
   await expect.element(screen.getByTestId('second-graph')).toHaveTextContent('Second graph');
 });
+
+function CapturedBinding({ document, guard, onBinding }) {
+  const binding = useGraphYjsBinding(document, guard);
+  onBinding(binding);
+  const entities = useAtomValue(allEntitiesAtom);
+  return <section data-testid="pasted-graph">
+    {entities.map((entity) => <output key={entity.concept_uuid}>{entity.label}</output>)}
+    <p data-testid="capacity-error">{binding.capacityError ?? ''}</p>
+  </section>;
+}
+
+const FRAGMENT = {
+  entities: [{ concept_uuid: 'pasted-a', type_name: 'genre', label: 'Jazz (copy)', position_x: 0, position_y: 0 }],
+  edges: [{ arrow_uuid: 'pasted-edge', source_concept_uuid: 'shared-id', target_concept_uuid: 'pasted-a', label_forward: 'x' }],
+  wikis: [],
+};
+
+async function renderCaptured(document, guard) {
+  let binding;
+  const screen = await render(<Provider store={createStore()}>
+    <CapturedBinding document={document} guard={guard} onBinding={(next) => { binding = next; }} />
+  </Provider>);
+  await expect.element(screen.getByTestId('pasted-graph')).toHaveTextContent('Existing');
+  return { screen, getBinding: () => binding };
+}
+
+test('a pasted fragment goes through the mutation guard and appears in the graph store', async () => {
+  const document = createDocument('Existing');
+  const guarded = [];
+  const { screen, getBinding } = await renderCaptured(document, (mutation, options) => {
+    guarded.push(options);
+    mutation();
+    return true;
+  });
+
+  let result;
+  await reactAct(() => { result = getBinding().insertGraphFragment(FRAGMENT); });
+
+  expect(result).toBe(true);
+  expect(guarded).toEqual([expect.objectContaining({ entityIds: ['pasted-a'], edgeIds: ['pasted-edge'] })]);
+  await expect.element(screen.getByTestId('pasted-graph')).toHaveTextContent('Jazz (copy)');
+  expect(document.getMap('edges').get('pasted-edge').target_concept_uuid).toBe('pasted-a');
+});
+
+test('a refused mutation pastes nothing', async () => {
+  const document = createDocument('Existing');
+  const { getBinding } = await renderCaptured(document, () => false);
+
+  let result;
+  await reactAct(() => { result = getBinding().insertGraphFragment(FRAGMENT); });
+
+  expect(result).toBe(false);
+  expect(document.getMap('entities').has('pasted-a')).toBe(false);
+});
+
+test('a paste over capacity writes nothing and shows the paste-specific message', async () => {
+  const document = createDocument('Existing');
+  document.transact(() => {
+    for (let index = 0; index < 9_999; index += 1) document.getMap('edges').set(`filler-${index}`, {});
+  });
+  const { screen, getBinding } = await renderCaptured(document, (mutation) => {
+    mutation();
+    return true;
+  });
+
+  let result;
+  await reactAct(() => {
+    result = getBinding().insertGraphFragment(FRAGMENT, { capacityMessage: 'Pasting 1 concept would exceed the limit.' });
+  });
+
+  expect(result).toBe(false);
+  expect(document.getMap('entities').has('pasted-a')).toBe(false);
+  await expect.element(screen.getByTestId('capacity-error')).toHaveTextContent('Pasting 1 concept would exceed the limit.');
+});
