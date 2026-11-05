@@ -23,11 +23,11 @@ Feature: Copy, cut and paste persist and reach collaborators
     And "Bob" is signed in as "bob@example.com" and viewing knowledgebase "Music" as team "Curators"
 
   @critical
-  Scenario: A cut concept comes back with its identity and a pasted copy is saved for everyone
-    Given Alice remembers a saved concept that has a wiki and relations
+  Scenario: A cut concept comes back with its identity and pasted copies keep their wiki links
+    Given Alice remembers a saved concept whose wiki links to another concept
     When Alice cuts the remembered concept with the keyboard and the deletion is saved
     And Alice pastes with the keyboard over the canvas and the change is saved
-    Then TypeDB holds the remembered concept under its original UUID with its relations and wiki
-    When Alice copies the restored concept with the keyboard and pastes it over the canvas
-    Then Bob sees the pasted copy, titled like the remembered concept plus the copy suffix
-    And after the change is saved, TypeDB holds the copy under a new UUID with the same wiki text
+    Then TypeDB holds the remembered concept under its original UUID with its relations and wiki links
+    When Alice copies the remembered concept together with the concept it links to and pastes them over the canvas
+    Then Bob sees both pasted copies, titled like the originals plus the copy suffix
+    And after the change is saved, TypeDB holds the copy's wiki with its link pointing at the copied concept
