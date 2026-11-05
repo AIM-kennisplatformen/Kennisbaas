@@ -327,3 +327,18 @@ Implementation order follows the test list top-down: `importJSON` fix → format
 2. Node-menu actions target the whole selection when the right-clicked concept is selected, and "Delete" follows (a behaviour change for menu delete).
 3. Cut without confirmation, relying on the first-paste restore.
 4. Show the lossy cross-knowledgebase message (proposed), or stay silent and rely on the TodoDrawer.
+
+## 17. Implementation notes (after review)
+
+Decisions confirmed by the product owner: unique-title rule, node-menu selection targeting (including Delete, whose confirmation states the count), cut without confirmation, and the lossy cross-knowledgebase message.
+
+Changes from the sections above, from implementation and the Phase 1 review:
+- **Restore titles** (§6, §8): a restore keeps its UUIDs but applies the unique-title rule when the title was reused meanwhile. It also keeps the original `created_at` of concepts and relations, which the cut record holds in memory.
+- **Storable values** (§9): datetimes must match the subset of ISO 8601 that Python's `datetime.fromisoformat` accepts, and integers must be safe integers. Non-empty values that don't fit are named in a second sentence of the lossy message ("Left out because they don't fit here: …").
+- **Wiki sanitising** (§4.1): every wiki node is rebuilt from a per-type field allow-list with range checks (heading tag h1–h6, list type, numeric format/indent/detail, text mode). Inline styles become `''`, and node state and unknown keys are dropped. Missing fields get Lexical's defaults, because its `importJSON` copies `undefined` and V2 would sync it. Coordinates are capped at ±1,000,000.
+- **Normalised writes** (§5): every wiki is imported into a detached editor before the transaction, and Lexical's own export is what gets written. `insertGraphFragmentTransaction` checks this itself, so a bad wiki writes nothing at all.
+- **Reveal** (§5): bounds come from the planned positions, not the payload's claimed size, and the zoom is clamped to the canvas limits.
+- **Collaborators' wikis**: a wiki root received from a collaborator is an untyped Y.js placeholder until typed; reading types it (no update emitted).
+- **Keyboard**: `keyTargetKind` lives in `src/utils/keyTargetKind.js` and returns `'dialog'` inside `[role="dialog"]`/`[role="alertdialog"]`, so Delete, Escape and the clipboard shortcuts ignore keys pressed in dialogs. The focused-concept Delete key became `useFocusedConceptDeleteKey`, so component tests run the production listener.
+- **Sink focus**: the keydown handler moves focus to the `position: fixed` sink but never restores it. The clipboard event handler restores it, and a `setTimeout(0)` acts as fallback. The sink has no `aria-hidden`: Chromium warns about focus on hidden elements, and focus leaves it within the same task.
+- **Component tests**: vitest-cucumber runs each step as its own test, so the feature renders with `vitest-browser-react/pure` and cleans up per scenario. The test workspace's opt-in `clipboard` mode mirrors only the entity, id and edge collections, never wiki edits (mirroring every transaction looped with the wiki plugins).
