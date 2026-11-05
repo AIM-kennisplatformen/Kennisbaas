@@ -29,6 +29,8 @@ export const CLIPBOARD_LIMITS = Object.freeze({
   maxWikiDepth: 100,
 });
 
+// Mirrors normalizeEntityRecord's default for records without a type.
+const UNIDENTIFIED_CONCEPT_TYPE = 'unidentified_flying_concept';
 const ARROW_BASE_FIELDS = new Set(['label_forward', 'label_backward', 'description', 'flipped_direction']);
 
 function isPlainObject(value) {
@@ -165,7 +167,7 @@ export function buildClipboardPayload({ id, source, schema, concepts, relations,
     }
     return {
       id: String(record.concept_uuid),
-      type_name: String(record.type_name ?? ''),
+      type_name: String(record.type_name || UNIDENTIFIED_CONCEPT_TYPE),
       label: String(record.label ?? ''),
       description: String(record.description ?? ''),
       x: position.x - minX,

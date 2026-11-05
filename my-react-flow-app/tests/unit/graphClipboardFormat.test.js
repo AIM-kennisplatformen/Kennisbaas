@@ -128,6 +128,15 @@ describe('buildClipboardPayload', () => {
     expect(link.targetId).toBe('jazz');
   });
 
+  it('copies a record without a type as an unidentified concept so the payload stays valid', () => {
+    const payload = buildSample({
+      concepts: [{ record: { concept_uuid: 'legacy', label: 'Legacy' }, position: { x: 0, y: 0 }, size: { width: 1, height: 1 }, wiki: null }],
+      relations: [],
+    });
+    expect(payload.concepts[0].type_name).toBe('unidentified_flying_concept');
+    expect(validateClipboardPayload(structuredClone(payload)).ok).toBe(true);
+  });
+
   it('does not mutate the wiki state it was given', () => {
     const wiki = wikiWithLink(null, 'Jazz');
     buildSample({

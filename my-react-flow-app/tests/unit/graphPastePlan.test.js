@@ -273,6 +273,12 @@ describe('schema projection', () => {
       expect(notices.missingRelationTypes).toEqual(['influenced_by']);
     });
 
+    it('gives an untyped relation the default type without reporting it', () => {
+      const { edges, notices } = projectRelation({ type_name: '' });
+      expect(edges[0].type_name).toBe('generic_arrow');
+      expect(notices.missingRelationTypes).toEqual([]);
+    });
+
     it('drops relations when the target has no single default relation type', () => {
       const schema = { ...SCHEMA, arrow_types: [] };
       const { edges, edgeIds, notices } = projectRelation({ type_name: 'influenced_by' }, schema);

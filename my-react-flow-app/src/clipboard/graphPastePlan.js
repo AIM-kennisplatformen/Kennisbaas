@@ -157,7 +157,8 @@ function projectRelation(relation, { schema, notices }) {
       notices.droppedRelations += 1;
       return null;
     }
-    notices.missingRelationTypes.add(relation.type_name);
+    // Untyped (legacy) relations simply take the default; nothing was lost.
+    if (relation.type_name) notices.missingRelationTypes.add(relation.type_name);
     definition = arrowTypes[0];
   }
   const definitions = new Map((definition.attributes ?? []).map((attribute) => [attribute.name, attribute]));
