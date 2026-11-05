@@ -121,3 +121,21 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     Given a canvas with nothing selected
     When I click "The Neon Collective" and press the duplicate shortcut at once
     Then the copy stays selected and the focused concept stays "entity-a"
+
+  Scenario: Restoring focus after a paste does not move the canvas
+    Given a canvas where "Luna Rivers" was clicked and copied, and then zoomed out of view
+    When I paste with the keyboard over the middle of the canvas
+    Then the canvas has not moved and the copy sits under the pointer
+
+  Scenario: A copy whose clipboard write fails stays available for Paste Here
+    Given a canvas where the system clipboard refuses writes
+    When I copy "The Neon Collective" from its node menu
+    Then the message says the copy is only available in this tab
+    When I paste plain text with the keyboard over empty canvas
+    And I choose "Paste Here" at a point on the canvas
+    Then a copy titled "The Neon Collective (copy)" is added
+
+  Scenario: A copy that fails leaves the system clipboard as it was and says so
+    Given the system clipboard holds the text "before" and copying the selected concept fails
+    When I copy with the keyboard
+    Then the message says the concepts could not be copied and the clipboard still holds "before"

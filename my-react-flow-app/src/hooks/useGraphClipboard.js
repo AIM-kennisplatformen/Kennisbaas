@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useStoreApi } from '@xyflow/react';
 
 import { graphClipboardStore } from '../clipboard/graphClipboardStore';
+import { clipboardShortcut } from '../clipboard/clipboardShortcuts';
 import { extractClipboardPayload } from '../clipboard/graphClipboardFormat';
 import { buildCopyFragment, preparePaste } from '../clipboard/graphClipboardOperations';
 import {
@@ -15,6 +17,9 @@ import { CLIPBOARD_SINK_ATTRIBUTE, DIALOG_SELECTOR, keyTargetKind } from '../uti
 
 export const UNREADABLE_CLIPBOARD_MESSAGE = 'The clipboard content could not be pasted.';
 export const CUT_TOO_LARGE_MESSAGE = 'These concepts are too large to move through the clipboard, so nothing was cut.';
+export const COPY_IN_TAB_MESSAGE = "Copied in this tab; the system clipboard wasn't available, so use Paste Here.";
+export const COPY_FAILED_MESSAGE = 'The concepts could not be copied.';
+export const CUT_FAILED_MESSAGE = 'The concepts could not be cut.';
 export const CUT_IN_TAB_MESSAGE = 'Cut. The system clipboard was not available, so use Paste Here in this tab to put the concepts back.';
 
 const FLOW_SELECTOR = '.react-flow';
@@ -110,6 +115,7 @@ export function useGraphClipboard(options) {
   const pointerRef = useRef(null);
   const cascadeRef = useRef({ payloadId: null, key: null, count: 0 });
   const hasClipboard = useHasGraphClipboard();
+  const flowStore = useStoreApi();
 
   const announce = useCallback((text) => optionsRef.current.announce?.(text), []);
 
@@ -126,14 +132,25 @@ export function useGraphClipboard(options) {
     if (!sink) return;
     if (document.activeElement === sink) {
       const previous = restoreFocusRef.current;
-      if (previous?.isConnected) previous.focus({ preventScroll: true });
-      else sink.blur();
+      if (previous?.isConnected) {
+        // Refocusing a node would make React Flow centre it when it is off
+        // screen (and :focus-visible), moving the canvas away from a paste.
+        const { autoPanOnNodeFocus } = flowStore.getState();
+        flowStore.setState({ autoPanOnNodeFocus: false });
+        try {
+          previous.focus({ preventScroll: true });
+        } finally {
+          flowStore.setState({ autoPanOnNodeFocus });
+        }
+      } else {
+        sink.blur();
+      }
     }
     const selection = window.getSelection();
     if (selection && sink.contains(selection.anchorNode)) selection.removeAllRanges();
     sink.textContent = '';
     restoreFocusRef.current = null;
-  }, []);
+  }, [flowStore]);
 
   const routeToSink = useCallback((selectContent) => {
     const sink = sinkRef.current;
@@ -226,9 +243,16 @@ export function useGraphClipboard(options) {
     optionsRef.current.notify(null);
     // A fragment that cannot travel still serves this tab from memory.
     const entry = entryOf(fragment);
-    if (clipboardData) writeClipboardEvent(clipboardData, entry);
-    else void writeSystemClipboard(entry);
     graphClipboardStore.setCopy(entry);
+    if (clipboardData) {
+      writeClipboardEvent(clipboardData, entry);
+    } else {
+      void writeSystemClipboard(entry).then((written) => {
+        if (written || graphClipboardStore.getEntry()?.payload.id !== entry.payload.id) return;
+        graphClipboardStore.protect(entry.payload.id);
+        optionsRef.current.notify(COPY_IN_TAB_MESSAGE);
+      });
+    }
     announce(`${countLabel(fragment.payload.concepts.length)} copied`);
     return true;
   }, [announce, fragmentFor]);
@@ -399,27 +423,31 @@ export function useGraphClipboard(options) {
 
   useEffect(() => {
     const onKeyDown = (event) => {
-      if (!isMod(event) || event.altKey || event.defaultPrevented) return;
-      const key = event.key?.toLowerCase();
-      if (!['a', 'c', 'd', 'v', 'x'].includes(key) || event.shiftKey) return;
+      const action = clipboardShortcut(event, isMod);
+      if (!action || event.defaultPrevented) return;
       if (keyTargetKind(event) !== 'canvas' || isDialogOpen()) return;
       const current = optionsRef.current;
-      if (key === 'a') {
+      if (action === 'suppress') {
+        // A held-down paste, cut or duplicate would write at key-repeat speed.
+        event.preventDefault();
+        return;
+      }
+      if (action === 'select-all') {
         event.preventDefault();
         current.onSelectAll();
         return;
       }
-      if (key === 'd') {
+      if (action === 'duplicate') {
         event.preventDefault(); // the browser's bookmark shortcut
-        if (!event.repeat) duplicate(current.getTargetIds());
+        duplicate(current.getTargetIds());
         return;
       }
-      if (key === 'v') {
+      if (action === 'paste') {
         if (current.canMutate) routeToSink(false);
         return;
       }
       if (hasTextSelection() || current.getTargetIds().length === 0) return;
-      if (key === 'x' && !current.canMutate) return;
+      if (action === 'cut' && !current.canMutate) return;
       // Let the keydown run on: the browser's edit command fires on the sink.
       routeToSink(true);
     };
@@ -444,10 +472,17 @@ export function useGraphClipboard(options) {
           return;
         }
         const ids = optionsRef.current.getTargetIds();
-        const done = event.type === 'copy'
-          ? copyIds(ids, event.clipboardData)
-          : cutIds(ids, event.clipboardData);
-        if (done || fromSink) event.preventDefault();
+        if (!fromSink && ids.length === 0) return;
+        // Claim the event first: if building the copy fails, neither the sink's
+        // placeholder nor half a payload may reach the user's clipboard.
+        event.preventDefault();
+        try {
+          if (event.type === 'copy') copyIds(ids, event.clipboardData);
+          else cutIds(ids, event.clipboardData);
+        } catch (error) {
+          console.error('[graph clipboard] copy failed', error);
+          optionsRef.current.notify(event.type === 'copy' ? COPY_FAILED_MESSAGE : CUT_FAILED_MESSAGE);
+        }
       } finally {
         if (fromSink) releaseSink();
       }

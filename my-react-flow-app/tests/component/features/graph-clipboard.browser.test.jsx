@@ -10,7 +10,12 @@ import { graphClipboardStore } from '@/clipboard/graphClipboardStore';
 import { buildClipboardPayload, serializeClipboardPayload } from '@/clipboard/graphClipboardFormat';
 import { readWikiSnapshot } from '@/clipboard/wikiSnapshot';
 import { IS_MAC, formatShortcut } from '@/utils/platform';
-import { CUT_IN_TAB_MESSAGE, CUT_TOO_LARGE_MESSAGE } from '@/hooks/useGraphClipboard';
+import {
+  COPY_FAILED_MESSAGE,
+  COPY_IN_TAB_MESSAGE,
+  CUT_IN_TAB_MESSAGE,
+  CUT_TOO_LARGE_MESSAGE,
+} from '@/hooks/useGraphClipboard';
 import { CLIPBOARD_SINK_ATTRIBUTE } from '@/utils/keyTargetKind';
 
 const feature = await loadFeature('./graph-clipboard.feature');
@@ -21,6 +26,7 @@ const feature = await loadFeature('./graph-clipboard.feature');
  * position object it is given in place.
  */
 const EMPTY_POINT = Object.freeze({ x: 250, y: 560 });
+const CENTRAL_POINT = Object.freeze({ x: 200, y: 200 });
 const DELETE_HINT = IS_MAC ? '⌫' : 'Del';
 
 async function setup(props = {}) {
@@ -606,6 +612,102 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       expect(copy.label).toMatch(/\(copy\)$/);
       expect(selectedIds()).toEqual([copy.concept_uuid]);
       await expect.element(context.screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
+    });
+  });
+
+  Scenario('Restoring focus after a paste does not move the canvas', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas where "Luna Rivers" was clicked and copied, and then zoomed out of view', async () => {
+      context = await setup();
+      await context.screen.getByTestId('rf__node-entity-a').click();
+      await userEvent.copy();
+      // A plain key makes the node's later focus :focus-visible, which is what
+      // makes React Flow pan to a focused node that is off-screen.
+      await userEvent.keyboard('{Escape}');
+      // Zoom in around The Neon Collective so Luna leaves the canvas entirely.
+      await userEvent.wheel(context.screen.getByTestId('rf__node-entity-b'), { delta: { y: -2000 } });
+      const wrapper = document.querySelector('.react-flow').getBoundingClientRect();
+      await expect.poll(() => {
+        const luna = document.querySelector('.react-flow__node[data-id="entity-a"]').getBoundingClientRect();
+        return luna.right < wrapper.left || luna.left > wrapper.right || luna.bottom < wrapper.top || luna.top > wrapper.bottom;
+      }).toBe(true);
+    });
+    When('I paste with the keyboard over the middle of the canvas', async () => {
+      // Central enough that the copy fits on screen and the paste itself pans nothing.
+      await userEvent.hover(context.screen.getByTestId('rf__wrapper'), { position: { ...CENTRAL_POINT } });
+      context.transform = viewport();
+      await userEvent.paste();
+      await expect.poll(() => entities(context.ydoc).length).toBe(3);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    });
+    Then('the canvas has not moved and the copy sits under the pointer', () => {
+      const after = viewport();
+      expect(after.x).toBeCloseTo(context.transform.x, 0);
+      expect(after.y).toBeCloseTo(context.transform.y, 0);
+      expect(after.zoom).toBeCloseTo(context.transform.zoom, 3);
+      const copy = entityTitled(context.ydoc, 'Luna Rivers (copy)');
+      const anchor = toFlow(CENTRAL_POINT, context.transform);
+      expect(Math.abs(copy.position_x + nodeSize('entity-a').width / 2 - anchor.x)).toBeLessThan(2);
+    });
+  });
+
+  Scenario('A copy whose clipboard write fails stays available for Paste Here', ({ Given, When, Then, And }) => {
+    let context;
+    let writeSpy;
+    Given('a canvas where the system clipboard refuses writes', async () => {
+      context = await setup();
+      writeSpy = vi.spyOn(navigator.clipboard, 'write').mockRejectedValue(new DOMException('Denied', 'NotAllowedError'));
+    });
+    When('I copy "The Neon Collective" from its node menu', async () => {
+      await context.screen.getByTestId('rf__node-entity-b').click({ button: 'right' });
+      await context.screen.getByTestId('context-menu-copy').click();
+    });
+    Then('the message says the copy is only available in this tab', async () => {
+      await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent(COPY_IN_TAB_MESSAGE);
+      writeSpy.mockRestore();
+    });
+    When('I paste plain text with the keyboard over empty canvas', async () => {
+      const source = document.createElement('textarea');
+      source.value = 'unrelated words';
+      document.body.append(source);
+      source.select();
+      await userEvent.copy();
+      source.remove();
+      await hoverEmptyCanvas(context.screen);
+      await userEvent.paste();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(entities(context.ydoc)).toHaveLength(2);
+    });
+    And('I choose "Paste Here" at a point on the canvas', async () => {
+      await openCanvasMenu(context.screen);
+      await context.screen.getByTestId('context-menu-paste-here').click();
+    });
+    Then('a copy titled "The Neon Collective (copy)" is added', async () => {
+      await expect.poll(() => entityTitled(context.ydoc, 'The Neon Collective (copy)')).not.toBeNull();
+    });
+  });
+
+  Scenario('A copy that fails leaves the system clipboard as it was and says so', ({ Given, When, Then }) => {
+    let context;
+    Given('the system clipboard holds the text "before" and copying the selected concept fails', async () => {
+      const source = document.createElement('textarea');
+      source.value = 'before';
+      document.body.append(source);
+      source.select();
+      await userEvent.copy();
+      source.remove();
+      context = await setup({ initialSelectedIds: ['entity-b'] });
+      vi.spyOn(graphClipboardStore, 'setCopy').mockImplementationOnce(() => {
+        throw new Error('Simulated failure while building the copy');
+      });
+    });
+    When('I copy with the keyboard', async () => {
+      await userEvent.copy();
+    });
+    Then('the message says the concepts could not be copied and the clipboard still holds "before"', async () => {
+      await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent(COPY_FAILED_MESSAGE);
+      expect(graphClipboardStore.getEntry()).toBeNull();
+      expect(await systemClipboardText()).toBe('before');
     });
   });
 
