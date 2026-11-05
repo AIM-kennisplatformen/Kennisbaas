@@ -293,7 +293,7 @@ export function DetailPanel({
             aria-label="Edit concept title"
           />
         ) : (
-          <Hint label="Click to rename" side="bottom">
+          <Hint label="Rename" combo={['Enter']} side="bottom" describes>
           <h1
             className="text-4xl font-bold text-gray-900 pr-10 cursor-text hover:bg-black/[0.03] rounded-sm transition-colors"
             style={{ fontFamily: isNodeUnfinished(entity, schema) ? 'var(--font-handwritten)' : 'var(--font-sans)' }}
@@ -380,7 +380,7 @@ export function DetailPanel({
       </div>
 
       {/* Drag handle — right edge (inside panel boundary) */}
-      <Hint label="Drag to resize" detail="Double-click to reset" side="right">
+      <Hint label="Drag to resize" detail="Double-click to reset" side="right" pointerOnly>
       <div
         className="absolute top-0 right-0 bottom-0 w-2 cursor-col-resize z-20 group/resize"
         onMouseDown={handleResizeMouseDown}

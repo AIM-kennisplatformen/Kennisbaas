@@ -510,7 +510,7 @@ export function IdentityPanel({
           >
             <div className="flex items-center -space-x-1.5">
               {visibleOthers.map((user) => (
-                <Hint key={user.id} label={user.name} side="bottom" sideOffset={8}>
+                <Hint key={user.id} label={user.name} side="bottom" sideOffset={8} pointerOnly>
                   <div>
                     <Avatar
                       name={user.name}
@@ -526,11 +526,13 @@ export function IdentityPanel({
                   label={`Also here: ${otherUsers.slice(MAX_VISIBLE_OTHERS).map((user) => user.name).join(', ')}`}
                   side="bottom"
                   sideOffset={8}
+                  pointerOnly
                 >
                 <div
                   data-testid="presence-overflow"
-                  tabIndex={0}
-                  className="flex size-[21px] items-center justify-center rounded-full border-2 border-white bg-slate-700 text-[9px] font-semibold text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                  role="img"
+                  aria-label={`${overflow} more: ${otherUsers.slice(MAX_VISIBLE_OTHERS).map((user) => user.name).join(', ')}`}
+                  className="flex size-[21px] items-center justify-center rounded-full border-2 border-white bg-slate-700 text-[9px] font-semibold text-white shadow-sm"
                 >
                   +{overflow}
                 </div>

@@ -32,3 +32,20 @@ Feature: Tooltips name controls and their shortcuts
     Given the Teams panel shows a member who is not an owner
     When I point at "Make owner" for that member
     Then a tooltip says owners can rename and delete the team and manage its members
+
+  Scenario: A consequence is announced without its tooltip
+    Given the Teams panel shows a member who is not an owner
+    Then "Make owner" for that member is described as making them an owner who can rename and delete the team
+    And no tooltip is open
+
+  Scenario: Focus moved by code after a Tab opens no tooltip
+    Given the editor's floating buttons are on screen
+    When I press Tab until Fit Map has focus
+    And the help button receives focus from code
+    Then no tooltip is open for the help button
+
+  Scenario: The presence bar names everyone, including those behind the count
+    Given the presence bar shows me and nine other people
+    Then the group of others is named with all nine people
+    And the count is named with the two people it hides
+    And the other people's avatars are not tab stops

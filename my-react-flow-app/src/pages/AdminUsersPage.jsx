@@ -297,7 +297,7 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-2">
-                        <Hint label={user.is_admin ? 'Removes administrator rights at once' : 'Full access to all users, teams and knowledge bases'}>
+                        <Hint label={user.is_admin ? 'Removes administrator rights at once' : 'Full access to all users, teams and knowledge bases'} describes>
                           <Button
                             size="sm"
                             variant="outline"
@@ -308,7 +308,7 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
                             {user.is_admin ? 'Revoke admin' : 'Make admin'}
                           </Button>
                         </Hint>
-                        <Hint label="Emails a new activation link; following it sets a new password">
+                        <Hint label="Emails a new activation link; following it sets a new password" describes>
                           <Button
                             size="sm"
                             variant="outline"

@@ -568,7 +568,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                       </select>
                       <FieldError id="team-add-member-error" message={fieldErrors.addMember} />
                     </div>
-                    <Hint label="Adds them as a member at once, without an email">
+                    <Hint label="Adds them as a member at once, without an email" describes>
                       <Button type="submit" variant="outline" aria-disabled={busy || undefined}>Add</Button>
                     </Hint>
                   </form>
@@ -607,7 +607,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                           </span>
                         )}
                         {isOwnerOfSelected && !member.is_owner ? (
-                          <Hint label="Owners can rename and delete the team and manage its members">
+                          <Hint label="Owners can rename and delete the team and manage its members" describes>
                             <Button
                               size="sm"
                               variant="outline"
@@ -621,7 +621,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                           </Hint>
                         ) : null}
                         {isOwnerOfSelected && member.is_owner && !isLastOwner(member) ? (
-                          <Hint label="Takes away owner rights at once">
+                          <Hint label="Takes away owner rights at once" describes>
                             <Button
                               size="sm"
                               variant="outline"
@@ -684,7 +684,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                     />
                     <FieldError id="team-invite-error" message={fieldErrors.invite} />
                   </div>
-                  <Hint label="Sends an email invitation; accepting makes them a member">
+                  <Hint label="Sends an email invitation; accepting makes them a member" describes>
                     <Button
                       type="submit"
                       className="mt-5"
@@ -713,7 +713,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
                             Pending
                           </span>
                           {canRevokeInvitation(invite) ? (
-                            <Hint label="Cancels the invitation link at once">
+                            <Hint label="Cancels the invitation link at once" describes>
                               <Button
                                 size="sm"
                                 variant="outline"

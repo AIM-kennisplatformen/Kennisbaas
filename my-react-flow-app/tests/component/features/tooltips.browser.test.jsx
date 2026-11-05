@@ -59,6 +59,27 @@ function expectTooltip(label, combo) {
   expect(chips).toEqual(displayKeys(combo));
 }
 
+async function renderTeamsWithBob() {
+  installComponentSession({ userId: 'user-admin', isAdmin: true });
+  mswWorker.use(
+    http.get('*/auth/me', () => HttpResponse.json({
+      user_id: 'user-admin', email: 'admin@example.com', name: 'Admin', is_admin: true,
+    })),
+    http.get('*/admin/users', () => HttpResponse.json([])),
+    http.get('*/registry/teams', () => HttpResponse.json([{ team_id: 'team-a', name: 'Music Curators' }])),
+    http.get('*/registry/teams/:teamId/members', () => HttpResponse.json([
+      { user_id: 'user-admin', name: 'Admin', email: 'admin@example.com', is_owner: true },
+      { user_id: 'user-bob', name: 'Bob de Vries', email: 'bob@example.com', is_owner: false },
+    ])),
+    http.get('*/registry/teams/:teamId/invitations', () => HttpResponse.json([])),
+  );
+  screen = await render(<ManagementShell initialPanel="teams" initialTeamId="team-a" />);
+  await expect.element(screen.getByRole('button', { name: 'Make owner: Bob de Vries' })).toBeVisible();
+}
+
+const NINE_OTHERS = ['Alice', 'Bram', 'Chen', 'Dewi', 'Emre', 'Fleur', 'Gijs', 'Hana', 'Ilse']
+  .map((name, index) => ({ id: `user-${index}`, name, color: '#F97316' }));
+
 describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
   AfterEachScenario(() => cleanup());
 
@@ -181,6 +202,62 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     Then('a tooltip says owners can rename and delete the team and manage its members', async () => {
       await expect.poll(() => visibleTooltip()?.textContent ?? '', { timeout: 2_000 })
         .toContain('Owners can rename and delete the team and manage its members');
+    });
+  });
+  Scenario('A consequence is announced without its tooltip', ({ Given, Then, And }) => {
+    Given('the Teams panel shows a member who is not an owner', renderTeamsWithBob);
+    Then('"Make owner" for that member is described as making them an owner who can rename and delete the team', () => (
+      expect.element(screen.getByRole('button', { name: 'Make owner: Bob de Vries' }))
+        .toHaveAccessibleDescription('Owners can rename and delete the team and manage its members')
+    ));
+    And('no tooltip is open', () => {
+      expect(visibleTooltip()).toBeNull();
+    });
+  });
+
+  Scenario('Focus moved by code after a Tab opens no tooltip', ({ Given, When, And, Then }) => {
+    Given('the editor\'s floating buttons are on screen', async () => {
+      screen = await render(<MemoryRouter><FloatingButtonBar dispatch={() => {}} /></MemoryRouter>);
+      await expect.element(screen.getByTestId('help-button')).toBeVisible();
+    });
+    When('I press Tab until Fit Map has focus', async () => {
+      document.activeElement?.blur?.();
+      const fitMap = screen.getByRole('button', { name: 'Fit Map' }).element();
+      for (let presses = 0; presses < 5 && document.activeElement !== fitMap; presses += 1) {
+        await userEvent.tab();
+      }
+      expect(document.activeElement).toBe(fitMap);
+    });
+    And('the help button receives focus from code', async () => {
+      screen.getByTestId('help-button').element().focus();
+      await new Promise((resolve) => { setTimeout(resolve, 200); });
+    });
+    Then('no tooltip is open for the help button', () => {
+      expect(visibleTooltip()?.textContent ?? '').not.toContain('Help and manual');
+    });
+  });
+
+  Scenario('The presence bar names everyone, including those behind the count', ({ Given, Then, And }) => {
+    Given('the presence bar shows me and nine other people', async () => {
+      installComponentSession({ userId: 'user-admin' });
+      mswWorker.use(http.get('*/registry/knowledgebases/my-access', () => HttpResponse.json([])));
+      screen = await render(<IdentityPanel
+        kbName="Music" teamName="Curators" currentKbSlug="music" currentTeamId="team-a"
+        username="Admin" currentUser={{ name: 'Admin', color: '#14B8A6' }}
+        otherUsers={NINE_OTHERS}
+        onEnter={() => {}}
+      />);
+      await expect.element(screen.getByTestId('presence-overflow')).toBeVisible();
+    });
+    Then('the group of others is named with all nine people', () => (
+      expect.element(screen.getByRole('group', { name: `Also here: ${NINE_OTHERS.map((user) => user.name).join(', ')}` })).toBeVisible()
+    ));
+    And('the count is named with the two people it hides', () => (
+      expect.element(screen.getByTestId('presence-overflow')).toHaveAccessibleName('2 more: Hana, Ilse')
+    ));
+    And('the other people\'s avatars are not tab stops', () => {
+      const others = screen.getByTestId('identity-others').element();
+      expect(others.querySelectorAll('[tabindex]:not([tabindex="-1"]), button, a[href]')).toHaveLength(0);
     });
   });
 });

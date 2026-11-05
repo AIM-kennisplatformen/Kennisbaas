@@ -79,7 +79,7 @@ export function SubsetTagControl({
           </span>
         );
         return readOnly ? (
-          <Hint key={selected} label={`Your team works in one ${label.toLowerCase()}. New concepts get it once they have a type.`}>
+          <Hint key={selected} label={`Your team works in one ${label.toLowerCase()}. New concepts get it once they have a type.`} describes>
             {tag}
           </Hint>
         ) : tag;

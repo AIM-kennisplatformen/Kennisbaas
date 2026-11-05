@@ -59,6 +59,7 @@ function TodoTabButton({ count, isOpen, onClick, drawerWidth = 300 }) {
   return (
     <Hint
       label="Unfinished concepts and what they still need"
+      describes
       side="right"
       open={tipOpen && !isOpen}
       onOpenChange={setTipOpen}

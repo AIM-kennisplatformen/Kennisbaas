@@ -85,7 +85,7 @@ export function FloatingButtonBar({
         style={{ pointerEvents: 'auto' }}
       >
         {/* Fit Map Button */}
-        <Hint label="Show the whole map" detail="Also closes the open concept and clears the selection">
+        <Hint label="Show the whole map" detail="Also closes the open concept and clears the selection" describes>
           <Button
             onClick={handleFitMap}
             variant="outline"

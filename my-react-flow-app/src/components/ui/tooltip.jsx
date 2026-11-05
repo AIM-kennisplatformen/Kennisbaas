@@ -34,19 +34,32 @@ function Tooltip({
   return hasProvider ? root : <TooltipProvider>{root}</TooltipProvider>;
 }
 
-// A tooltip opens on focus only when the person moved focus with the keyboard
-// (Tab, or the arrow keys in a tab strip or list). Focus that code puts back,
-// for instance on the button that opened a dialog after Escape or a click,
-// opens nothing: an open tooltip would swallow the next Escape.
+// A tooltip opens on focus only when the person just moved focus with the
+// keyboard (Tab, or the arrow keys in a tab strip or list). Focus that code puts
+// back, for instance on the button that opened a dialog after Escape or a
+// click, opens nothing: an open tooltip would swallow the next Escape. Each key
+// press counts once, and only for a moment.
 const NAVIGATION_KEYS = new Set(['Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+const KEY_FRESH_MS = 500;
 let lastKey = null;
+let lastKeyAt = 0;
 if (typeof document !== "undefined") {
-  document.addEventListener("keydown", (event) => { lastKey = event.key; }, true);
+  document.addEventListener("keydown", (event) => {
+    lastKey = event.key;
+    lastKeyAt = Date.now();
+  }, true);
   document.addEventListener("pointerdown", () => { lastKey = null; }, true);
+}
+
+function focusCameFromKeyboard() {
+  const fresh = NAVIGATION_KEYS.has(lastKey) && Date.now() - lastKeyAt < KEY_FRESH_MS;
+  lastKey = null;
+  return fresh;
 }
 
 function TooltipTrigger({
   onFocus,
+  openOnFocus = true,
   ...props
 }) {
   return (
@@ -55,7 +68,7 @@ function TooltipTrigger({
       onFocus={(event) => {
         onFocus?.(event);
         // Radix skips opening when the event is default-prevented.
-        if (!NAVIGATION_KEYS.has(lastKey)) event.preventDefault();
+        if (!focusCameFromKeyboard() || !openOnFocus) event.preventDefault();
       }}
       {...props} />
   );

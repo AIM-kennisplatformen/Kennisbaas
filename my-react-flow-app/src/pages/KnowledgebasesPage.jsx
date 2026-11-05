@@ -402,7 +402,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                       {kb.slug} · {kb.schema_name}
                     </div>
                   </div>
-                  <Hint label="Choose which teams can work in this knowledge base">
+                  <Hint label="Choose which teams can work in this knowledge base" describes>
                     <Button
                       variant="outline"
                       data-testid={`kb-manage-teams-${kb.slug}`}
@@ -412,7 +412,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                       Teams
                     </Button>
                   </Hint>
-                  <Hint label="The web address stays the same">
+                  <Hint label="The web address stays the same" describes>
                     <Button
                       variant="outline"
                       aria-label={`Rename: ${kb.name}`}
@@ -588,7 +588,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                 {subsetValues.map((item) => (
                   <span key={item.value_id} className="inline-flex items-center gap-2 rounded-full border border-[#ddd5c8] bg-[#f7f3ed] px-3 py-1 text-xs text-stone-700">
                     {item.value}
-                    <Hint label={`Removes ${item.value} here and from every team`}>
+                    <Hint label={`Removes ${item.value} here and from every team`} detail="Concepts tagged only with it disappear for everyone" describes>
                       <button
                         type="button"
                         aria-label={`Remove ${item.value}`}
@@ -635,7 +635,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                       })}
                     </div>
                   )}
-                  <Hint label={isAssigned ? `${team.name} loses access at once` : `${team.name} can work here at once`}>
+                  <Hint label={isAssigned ? `${team.name} loses access at once` : `${team.name} can work here at once`} detail={isAssigned ? null : 'With every domain, if this knowledge base has domains'} describes>
                     <Button
                       variant={isAssigned ? 'destructive' : 'default'}
                       data-testid={`kb-team-toggle-${team.team_id}`}
