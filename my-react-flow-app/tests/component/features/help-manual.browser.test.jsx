@@ -362,7 +362,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       await expect.element(screen.getByTestId('help-manual-close')).toHaveFocus();
     });
     Then('the close button\'s tooltip is showing', async () => {
-      await expect.poll(() => document.querySelector('[data-slot="tooltip-content"]')?.textContent ?? '').toContain('Close');
+      await expect.poll(() => document.querySelector('[data-slot="tooltip-content"]:not([data-state="closed"])')?.textContent ?? '').toContain('Close');
     });
     When('I press Escape', () => userEvent.keyboard('{Escape}'));
     Then('the manual is closed', expectManualClosed);

@@ -26,25 +26,12 @@ import {
   FORMAT_TEXT_COMMAND,
   KEY_DOWN_COMMAND,
 } from 'lexical';
-import { Keys } from '../help/Keys';
 import { SHORTCUTS } from '../help/shortcuts';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
+import { Hint } from '../components/Hint';
 import { OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND } from './WikiLinkAutocompletePlugin';
 
 // Toolbar buttons are glyphs or icons; each one names itself, and its shortcut,
-// in a tooltip on hover or keyboard focus. The label is also the accessible name.
-function ToolbarTip({ label, combo = null, children }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="top" sideOffset={6} className="flex items-center gap-2">
-        <span>{label}</span>
-        {combo && <Keys combo={combo} tone="tooltip" />}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
+// in a tooltip (the label is also the accessible name).
 const TOOLBAR_GAP_PX = 8;
 const TOOLBAR_EDGE_MARGIN_PX = 8;
 const DEFAULT_TOOLBAR_RECT = { width: 430, height: 42 };
@@ -570,7 +557,7 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
       }}
     >
       <div className="wiki-floating-toolbar-group" aria-label="Inline formatting">
-        <ToolbarTip label="Bold" combo={SHORTCUTS.bold}>
+        <Hint side="top" label="Bold" combo={SHORTCUTS.bold}>
           <button
             type="button"
             className="wiki-floating-toolbar-button"
@@ -581,8 +568,8 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
           >
             <strong>B</strong>
           </button>
-        </ToolbarTip>
-        <ToolbarTip label="Italic" combo={SHORTCUTS.italic}>
+        </Hint>
+        <Hint side="top" label="Italic" combo={SHORTCUTS.italic}>
           <button
             type="button"
             className="wiki-floating-toolbar-button"
@@ -593,8 +580,8 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
           >
             <em>I</em>
           </button>
-        </ToolbarTip>
-        <ToolbarTip label="Inline code">
+        </Hint>
+        <Hint side="top" label="Inline code">
           <button
             type="button"
             className="wiki-floating-toolbar-button wiki-floating-toolbar-button-wide"
@@ -605,7 +592,7 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
           >
             &lt;/&gt;
           </button>
-        </ToolbarTip>
+        </Hint>
       </div>
 
       <div className="wiki-floating-toolbar-divider" aria-hidden="true" />
@@ -629,7 +616,7 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
       <div className="wiki-floating-toolbar-divider" aria-hidden="true" />
 
       <div className="wiki-floating-toolbar-group" aria-label="Block formatting">
-        <ToolbarTip label="Bullet list" combo={SHORTCUTS.bulletList}>
+        <Hint side="top" label="Bullet list" combo={SHORTCUTS.bulletList}>
           <button
             type="button"
             className="wiki-floating-toolbar-button"
@@ -640,8 +627,8 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
           >
             •
           </button>
-        </ToolbarTip>
-        <ToolbarTip label="Numbered list" combo={SHORTCUTS.numberedList}>
+        </Hint>
+        <Hint side="top" label="Numbered list" combo={SHORTCUTS.numberedList}>
           <button
             type="button"
             className="wiki-floating-toolbar-button"
@@ -652,8 +639,8 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
           >
             1.
           </button>
-        </ToolbarTip>
-        <ToolbarTip label="Quote">
+        </Hint>
+        <Hint side="top" label="Quote">
           <button
             type="button"
             className="wiki-floating-toolbar-button"
@@ -664,8 +651,8 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
           >
             ”
           </button>
-        </ToolbarTip>
-        <ToolbarTip label="Code block">
+        </Hint>
+        <Hint side="top" label="Code block">
           <button
             type="button"
             className="wiki-floating-toolbar-button wiki-floating-toolbar-button-wide"
@@ -676,13 +663,13 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
           >
             code
           </button>
-        </ToolbarTip>
+        </Hint>
       </div>
 
       <div className="wiki-floating-toolbar-divider" aria-hidden="true" />
 
       <div className="wiki-floating-toolbar-group" aria-label="Links">
-        <ToolbarTip label="Link to a web address">
+        <Hint side="top" label="Link to a web address">
           <button
             type="button"
             className="wiki-floating-toolbar-button"
@@ -692,8 +679,8 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
           >
             <Globe size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
-        </ToolbarTip>
-        <ToolbarTip label="Link to a concept" combo={SHORTCUTS.linkConcept}>
+        </Hint>
+        <Hint side="top" label="Link to a concept" combo={SHORTCUTS.linkConcept}>
           <button
             type="button"
             className="wiki-floating-toolbar-button"
@@ -703,7 +690,7 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
           >
             <Workflow size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
-        </ToolbarTip>
+        </Hint>
       </div>
     </div>,
     document.body,

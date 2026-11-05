@@ -3,6 +3,7 @@ import { useAtomValue } from 'jotai';
 import { X } from 'lucide-react';
 
 import { Button } from '../components/ui/button';
+import { Hint } from '../components/Hint';
 import { Input } from '../components/ui/input';
 import {
   Dialog,
@@ -401,24 +402,28 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                       {kb.slug} · {kb.schema_name}
                     </div>
                   </div>
-                  <Button
-                    variant="outline"
-                    data-testid={`kb-manage-teams-${kb.slug}`}
-                    aria-label={`Teams: ${kb.name}`}
-                    onClick={() => openManageTeams(kb)}
-                  >
-                    Teams
-                  </Button>
-                  <Button
-                    variant="outline"
-                    aria-label={`Rename: ${kb.name}`}
-                    onClick={() => {
-                      setRenamingId(kb.kb_id);
-                      setRenameValue(kb.name);
-                    }}
-                  >
-                    Rename
-                  </Button>
+                  <Hint label="Choose which teams can work in this knowledge base">
+                    <Button
+                      variant="outline"
+                      data-testid={`kb-manage-teams-${kb.slug}`}
+                      aria-label={`Teams: ${kb.name}`}
+                      onClick={() => openManageTeams(kb)}
+                    >
+                      Teams
+                    </Button>
+                  </Hint>
+                  <Hint label="The web address stays the same">
+                    <Button
+                      variant="outline"
+                      aria-label={`Rename: ${kb.name}`}
+                      onClick={() => {
+                        setRenamingId(kb.kb_id);
+                        setRenameValue(kb.name);
+                      }}
+                    >
+                      Rename
+                    </Button>
+                  </Hint>
                   <Button
                     variant="destructive"
                     data-testid={`kb-delete-button-${kb.slug}`}
@@ -583,15 +588,17 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                 {subsetValues.map((item) => (
                   <span key={item.value_id} className="inline-flex items-center gap-2 rounded-full border border-[#ddd5c8] bg-[#f7f3ed] px-3 py-1 text-xs text-stone-700">
                     {item.value}
-                    <button
-                      type="button"
-                      aria-label={`Remove ${item.value}`}
-                      className="rounded-full text-stone-600 outline-none hover:text-rose-700 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                      disabled={busy}
-                      onClick={() => handleRemoveSubset(item.value)}
-                    >
-                      <X size={12} aria-hidden="true" />
-                    </button>
+                    <Hint label={`Removes ${item.value} here and from every team`}>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${item.value}`}
+                        className="rounded-full text-stone-600 outline-none hover:text-rose-700 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        disabled={busy}
+                        onClick={() => handleRemoveSubset(item.value)}
+                      >
+                        <X size={12} aria-hidden="true" />
+                      </button>
+                    </Hint>
                   </span>
                 ))}
                 {subsetValues.length === 0 && <span className="text-xs text-stone-600">No subset values yet.</span>}
@@ -617,6 +624,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                             key={item.value_id}
                             type="button"
                             aria-pressed={selected}
+                            aria-label={`${item.value} for ${team.name}`}
                             disabled={busy}
                             onClick={() => handleToggleTeamSubset(team.team_id, item.value)}
                             className={`rounded-full border px-2 py-1 text-[11px] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 ${selected ? 'border-stone-700 bg-stone-700 text-white' : 'border-[#d4cdc2] bg-transparent text-stone-700 hover:border-stone-500'}`}
@@ -627,16 +635,18 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                       })}
                     </div>
                   )}
-                  <Button
-                    variant={isAssigned ? 'destructive' : 'default'}
-                    data-testid={`kb-team-toggle-${team.team_id}`}
-                    data-assigned={isAssigned ? 'true' : 'false'}
-                    aria-label={`${isAssigned ? 'Unassign' : 'Assign'}: ${team.name}`}
-                    disabled={busy}
-                    onClick={() => handleToggleAssign(team, isAssigned)}
-                  >
-                    {isAssigned ? 'Unassign' : 'Assign'}
-                  </Button>
+                  <Hint label={isAssigned ? `${team.name} loses access at once` : `${team.name} can work here at once`}>
+                    <Button
+                      variant={isAssigned ? 'destructive' : 'default'}
+                      data-testid={`kb-team-toggle-${team.team_id}`}
+                      data-assigned={isAssigned ? 'true' : 'false'}
+                      aria-label={`${isAssigned ? 'Unassign' : 'Assign'}: ${team.name}`}
+                      disabled={busy}
+                      onClick={() => handleToggleAssign(team, isAssigned)}
+                    >
+                      {isAssigned ? 'Unassign' : 'Assign'}
+                    </Button>
+                  </Hint>
                 </li>
               );
             })}

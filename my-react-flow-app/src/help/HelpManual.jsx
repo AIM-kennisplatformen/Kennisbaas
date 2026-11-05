@@ -3,7 +3,7 @@ import { ChevronRight, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Hint } from '@/components/Hint';
 import { cn } from '@/lib/utils';
 import { Figure } from './figures';
 import { Keys } from './Keys';
@@ -161,26 +161,20 @@ function SearchResults({ query, results }) {
 // which hands it on.
 function CloseButton({ onEscape }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <DialogClose asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Close"
-            data-testid="help-manual-close"
-            className="shrink-0 text-stone-600 hover:bg-stone-200 hover:text-stone-900"
-          >
-            <X aria-hidden="true" className="size-5" />
-          </Button>
-        </DialogClose>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" sideOffset={6} className="flex items-center gap-2" onEscapeKeyDown={onEscape}>
-        <span>Close</span>
-        <Keys combo={SHORTCUTS.close} tone="tooltip" />
-      </TooltipContent>
-    </Tooltip>
+    <Hint label="Close" combo={SHORTCUTS.close} side="bottom" onEscape={onEscape}>
+      <DialogClose asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Close"
+          data-testid="help-manual-close"
+          className="shrink-0 text-stone-600 hover:bg-stone-200 hover:text-stone-900"
+        >
+          <X aria-hidden="true" className="size-5" />
+        </Button>
+      </DialogClose>
+    </Hint>
   );
 }
 

@@ -4,6 +4,7 @@ import { useUnfinishedNodes } from '../hooks/useUnfinishedNodes';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { getLightEntityColor } from '../utils/colorUtils';
 import { cn } from '../lib/utils';
+import { Hint } from './Hint';
 
 /**
  * Individual todo item displaying an entity and its validation issues
@@ -49,12 +50,19 @@ function TodoItem({ entity, issues, onClick, schema }) {
  * Tab button - sticks out when closed, folds inside when open
  */
 function TodoTabButton({ count, isOpen, onClick, drawerWidth = 300 }) {
+  const [tipOpen, setTipOpen] = useState(false);
   // The drawer panel is translated -100% when closed, so we need to compensate:
   // - When closed: panel at translateX(-300px), so tab at left: 300 appears at screen position 0
   // - When open: panel at translateX(0), so tab at left: 268 appears at right edge of drawer
   const tabLeft = isOpen ? drawerWidth - 32 : drawerWidth;
-  
+
   return (
+    <Hint
+      label="Unfinished concepts and what they still need"
+      side="right"
+      open={tipOpen && !isOpen}
+      onOpenChange={setTipOpen}
+    >
     <button
       onClick={onClick}
       className={cn(
@@ -100,6 +108,7 @@ function TodoTabButton({ count, isOpen, onClick, drawerWidth = 300 }) {
         )}
       </div>
     </button>
+    </Hint>
   );
 }
 

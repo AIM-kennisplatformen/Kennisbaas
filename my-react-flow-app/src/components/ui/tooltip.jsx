@@ -34,10 +34,31 @@ function Tooltip({
   return hasProvider ? root : <TooltipProvider>{root}</TooltipProvider>;
 }
 
+// A tooltip opens on focus only when the person moved focus with the keyboard
+// (Tab, or the arrow keys in a tab strip or list). Focus that code puts back,
+// for instance on the button that opened a dialog after Escape or a click,
+// opens nothing: an open tooltip would swallow the next Escape.
+const NAVIGATION_KEYS = new Set(['Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+let lastKey = null;
+if (typeof document !== "undefined") {
+  document.addEventListener("keydown", (event) => { lastKey = event.key; }, true);
+  document.addEventListener("pointerdown", () => { lastKey = null; }, true);
+}
+
 function TooltipTrigger({
+  onFocus,
   ...props
 }) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot="tooltip-trigger"
+      onFocus={(event) => {
+        onFocus?.(event);
+        // Radix skips opening when the event is default-prevented.
+        if (!NAVIGATION_KEYS.has(lastKey)) event.preventDefault();
+      }}
+      {...props} />
+  );
 }
 
 // z-[1450]: tooltips sit above the wiki's portaled popovers (toolbar 1100 up to

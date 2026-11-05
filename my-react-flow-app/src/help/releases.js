@@ -23,8 +23,10 @@ export const RELEASES = [
     date: '2026-11-05',
     title: 'a manual in the editor',
     changes: [
-      'A **?** button at the bottom right, or the `?` key, opens this manual. **Releases** shows what changed.',
-      'Buttons without words say what they do when you point at them or reach them with the keyboard, with their shortcut.',
+      'A **?** button at the bottom right, or the `?` key, opens this manual. **Releases** shows what changed, and a small dot on **?** means there is something new.',
+      'Point at a button without words and it says what it does, with its shortcut where it has one; buttons you reach with `Tab` say it too.',
+      'Buttons in the management panels that act at once, such as **Make owner** and **Unassign**, say what they will do before you click.',
+      'Closing a panel or dialog no longer leaves a tooltip open that swallows the next `Esc`.',
       'The save status is shorter: “Saved at 14:02.” Connection problems appear in a yellow card at the bottom left.',
       'The **Clean-up layout** button is hidden for now.',
     ],

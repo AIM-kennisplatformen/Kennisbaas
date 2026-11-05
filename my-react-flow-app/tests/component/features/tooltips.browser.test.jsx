@@ -4,11 +4,15 @@ import { expect } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
+import { MemoryRouter } from 'react-router-dom';
+
+import { FloatingButtonBar } from '@/components/FloatingButtonBar';
 import { IdentityPanel } from '@/components/IdentityPanel';
+import { SubsetTagControl } from '@/components/SubsetTagControl';
 import { SHORTCUTS } from '@/help/shortcuts';
 import { displayKeys } from '@/utils/platform';
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
-import { installComponentSession } from '../renderers/render-management-shell';
+import { installComponentSession, ManagementShell } from '../renderers/render-management-shell';
 import { mswWorker } from '../msw-worker';
 // The editor's layer order (wiki toolbar z-index and friends) lives in App.css,
 // which App.jsx imports in production.
@@ -17,8 +21,9 @@ import '@/App.css';
 const feature = await loadFeature('./tooltips.feature');
 let screen;
 
+// An open tooltip; one that is still fading out after focus moved on is not.
 function visibleTooltip() {
-  return document.querySelector('[data-slot="tooltip-content"]');
+  return document.querySelector('[data-slot="tooltip-content"]:not([data-state="closed"])');
 }
 
 function toolbarButton(name) {
@@ -69,14 +74,22 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     });
   });
 
-  Scenario('Reaching a toolbar button with the keyboard names it at once', ({ Given, When, Then }) => {
-    Given('the wiki formatting toolbar is open', openToolbar);
-    When('the "Numbered list" toolbar button gets keyboard focus', () => {
-      toolbarButton('Numbered list').element().focus();
+  Scenario('Reaching a button with the keyboard names it at once', ({ Given, When, Then }) => {
+    Given('the editor\'s floating buttons are on screen', async () => {
+      screen = await render(<MemoryRouter><FloatingButtonBar dispatch={() => {}} /></MemoryRouter>);
+      await expect.element(screen.getByTestId('help-button')).toBeVisible();
     });
-    Then('the tooltip "Numbered list" with the numbered list shortcut appears at once', async () => {
+    When('I press Tab until the help button has focus', async () => {
+      document.activeElement?.blur?.();
+      const help = screen.getByTestId('help-button').element();
+      for (let presses = 0; presses < 5 && document.activeElement !== help; presses += 1) {
+        await userEvent.tab();
+      }
+      expect(document.activeElement).toBe(help);
+    });
+    Then('the tooltip "Help and manual" with the help shortcut appears at once', async () => {
       await expect.poll(visibleTooltip, { timeout: 250, interval: 10 }).not.toBeNull();
-      expectTooltip('Numbered list', SHORTCUTS.numberedList);
+      expectTooltip('Help and manual', SHORTCUTS.help);
     });
   });
 
@@ -110,16 +123,64 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
 
   Scenario('A tooltip appears above the wiki toolbar', ({ Given, When, Then }) => {
     Given('the wiki formatting toolbar is open', openToolbar);
-    When('the "Bold" toolbar button gets keyboard focus', () => {
-      toolbarButton('Bold').element().focus();
-    });
+    When('I point at the "Bold" toolbar button', () => toolbarButton('Bold').hover());
     Then('the tooltip is stacked above the toolbar', async () => {
-      await expect.poll(visibleTooltip, { timeout: 1_000 }).not.toBeNull();
+      await expect.poll(visibleTooltip, { timeout: 2_000 }).not.toBeNull();
       const layer = visibleTooltip().closest('[data-radix-popper-content-wrapper]') ?? visibleTooltip();
       const toolbarZ = Number(getComputedStyle(screen.getByTestId('wiki-floating-toolbar').element()).zIndex);
       const tooltipZ = Number(getComputedStyle(layer).zIndex);
       expect(toolbarZ).toBeGreaterThan(0);
       expect(tooltipZ).toBeGreaterThan(toolbarZ);
+    });
+  });
+
+  Scenario('A read-only domain tag explains why it cannot be changed', ({ Given, When, Then }) => {
+    Given('a concept\'s domain tag while my team works in one domain', async () => {
+      screen = await render(
+        <SubsetTagControl
+          fieldName="domain"
+          label="Domain"
+          value={['Data Quality']}
+          assignedValues={['Data Quality']}
+          onChange={() => {}}
+        />,
+      );
+      await expect.element(screen.getByText('Data Quality')).toBeVisible();
+    });
+    When('I reach the tag with the keyboard', async () => {
+      document.activeElement?.blur?.();
+      await userEvent.tab();
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement?.textContent?.trim()).toBe('Data Quality');
+    });
+    Then('a tooltip says my team works in one domain and new concepts get it automatically', async () => {
+      await expect.poll(() => visibleTooltip()?.textContent ?? '', { timeout: 250, interval: 10 })
+        .toContain('Your team works in one domain. New concepts get it once they have a type.');
+    });
+  });
+
+  Scenario('Make owner explains what it does', ({ Given, When, Then }) => {
+    Given('the Teams panel shows a member who is not an owner', async () => {
+      installComponentSession({ userId: 'user-admin', isAdmin: true });
+      mswWorker.use(
+        http.get('*/auth/me', () => HttpResponse.json({
+          user_id: 'user-admin', email: 'admin@example.com', name: 'Admin', is_admin: true,
+        })),
+        http.get('*/admin/users', () => HttpResponse.json([])),
+        http.get('*/registry/teams', () => HttpResponse.json([{ team_id: 'team-a', name: 'Music Curators' }])),
+        http.get('*/registry/teams/:teamId/members', () => HttpResponse.json([
+          { user_id: 'user-admin', name: 'Admin', email: 'admin@example.com', is_owner: true },
+          { user_id: 'user-bob', name: 'Bob de Vries', email: 'bob@example.com', is_owner: false },
+        ])),
+        http.get('*/registry/teams/:teamId/invitations', () => HttpResponse.json([])),
+      );
+      screen = await render(<ManagementShell initialPanel="teams" initialTeamId="team-a" />);
+      await expect.element(screen.getByRole('button', { name: 'Make owner: Bob de Vries' })).toBeVisible();
+    });
+    When('I point at "Make owner" for that member', () => screen.getByRole('button', { name: 'Make owner: Bob de Vries' }).hover());
+    Then('a tooltip says owners can rename and delete the team and manage its members', async () => {
+      await expect.poll(() => visibleTooltip()?.textContent ?? '', { timeout: 2_000 })
+        .toContain('Owners can rename and delete the team and manage its members');
     });
   });
 });

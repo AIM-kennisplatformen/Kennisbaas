@@ -2,10 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useInRouterContext, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Hint } from '@/components/Hint';
 import { cn } from '@/lib/utils';
 import { HelpManual } from './HelpManual';
-import { Keys } from './Keys';
 import { HELP_TAB_IDS } from './manual';
 import { CURRENT_VERSION } from './releases';
 import { isReleaseUnseen, readSeenRelease, writeSeenRelease } from './seenRelease';
@@ -37,14 +36,10 @@ export function HelpButton({ className }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState('basics');
   const [seen, setSeen] = useState(readSeenRelease);
-  const [tooltipOpen, setTooltipOpen] = useState(false);
   const buttonRef = useRef(null);
   // Where focus goes when the manual closes: an element, or null for "leave
   // it on the page" (the ? key pressed with nothing focused).
   const returnFocusRef = useRef(null);
-  // Focus put back on "?" by the dialog must not open its tooltip: an open
-  // tooltip would swallow the next Escape, and Space would reopen the manual.
-  const quietFocusRef = useRef(false);
   const openRef = useRef(false);
   const tabRef = useRef(tab);
   const inRouter = useInRouterContext();
@@ -82,47 +77,38 @@ export function HelpButton({ className }) {
   return (
     <>
       {inRouter && <HelpDeepLink onOpen={openManual} />}
-      <Tooltip
-        open={tooltipOpen}
-        onOpenChange={(nextOpen) => setTooltipOpen(nextOpen && !quietFocusRef.current)}
+      <Hint
+        label="Help and manual"
+        combo={SHORTCUTS.help}
+        detail={unseen ? `New: release ${CURRENT_VERSION}` : null}
+        sideOffset={8}
       >
-        <TooltipTrigger asChild>
-          <Button
-            ref={buttonRef}
-            onPointerEnter={() => { quietFocusRef.current = false; }}
-            onBlur={() => { quietFocusRef.current = false; }}
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={label}
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            aria-keyshortcuts="?"
-            data-testid="help-button"
-            onClick={() => openManual(null, buttonRef.current)}
-            className={cn(
-              'relative border-gray-200 bg-white/95 text-stone-600 shadow-lg backdrop-blur-sm hover:bg-white hover:text-stone-900',
-              className,
-            )}
-          >
-            <span aria-hidden="true" className="text-[15px] font-semibold leading-none">?</span>
-            {unseen && (
-              <span
-                data-testid="help-new-release-dot"
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-1 -top-1 size-[7px] rounded-full bg-[oklch(55.5%_0.163_48.998)] ring-2 ring-white"
-              />
-            )}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="top" sideOffset={8} className="flex flex-col items-start gap-0.5">
-          <span className="flex items-center gap-2">
-            <span>Help and manual</span>
-            <Keys combo={SHORTCUTS.help} tone="tooltip" />
-          </span>
-          {unseen && <span className="text-background/70">{`New: release ${CURRENT_VERSION}`}</span>}
-        </TooltipContent>
-      </Tooltip>
+        <Button
+          ref={buttonRef}
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={label}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-keyshortcuts="?"
+          data-testid="help-button"
+          onClick={() => openManual(null, buttonRef.current)}
+          className={cn(
+            'relative border-gray-200 bg-white/95 text-stone-600 shadow-lg backdrop-blur-sm hover:bg-white hover:text-stone-900',
+            className,
+          )}
+        >
+          <span aria-hidden="true" className="text-[15px] font-semibold leading-none">?</span>
+          {unseen && (
+            <span
+              data-testid="help-new-release-dot"
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-1 -top-1 size-[7px] rounded-full bg-[oklch(55.5%_0.163_48.998)] ring-2 ring-white"
+            />
+          )}
+        </Button>
+      </Hint>
       <HelpManual
         open={open}
         onOpenChange={(nextOpen) => {
@@ -136,9 +122,8 @@ export function HelpButton({ className }) {
           event.preventDefault();
           const target = returnFocusRef.current;
           returnFocusRef.current = null;
-          if (!target?.isConnected) return;
-          if (target === buttonRef.current) quietFocusRef.current = true;
-          target.focus();
+          // Code-returned focus opens no tooltip (see ui/tooltip.jsx).
+          if (target?.isConnected) target.focus();
         }}
       />
     </>

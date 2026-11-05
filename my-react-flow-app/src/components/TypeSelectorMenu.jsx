@@ -196,6 +196,7 @@ export function TypeSelectorMenu({
               but visually hidden when there are few types */}
           <div className={showFilter ? '' : 'sr-only'}>
             <CommandInput
+              aria-label="Filter types"
               placeholder="Filter types…"
               value={search}
               onValueChange={setSearch}
