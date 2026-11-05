@@ -26,8 +26,24 @@ import {
   FORMAT_TEXT_COMMAND,
   KEY_DOWN_COMMAND,
 } from 'lexical';
-import { formatShortcut } from '../utils/platform';
+import { Keys } from '../help/Keys';
+import { SHORTCUTS } from '../help/shortcuts';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
 import { OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND } from './WikiLinkAutocompletePlugin';
+
+// Toolbar buttons are glyphs or icons; each one names itself, and its shortcut,
+// in a tooltip on hover or keyboard focus. The label is also the accessible name.
+function ToolbarTip({ label, combo = null, children }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="top" sideOffset={6} className="flex items-center gap-2">
+        <span>{label}</span>
+        {combo && <Keys combo={combo} tone="tooltip" />}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 const TOOLBAR_GAP_PX = 8;
 const TOOLBAR_EDGE_MARGIN_PX = 8;
@@ -554,39 +570,42 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
       }}
     >
       <div className="wiki-floating-toolbar-group" aria-label="Inline formatting">
-        <button
-          type="button"
-          className="wiki-floating-toolbar-button"
-          data-active={toolbarState.bold ? 'true' : 'false'}
-          aria-pressed={toolbarState.bold}
-          aria-label="Bold"
-          title={`Bold (${formatShortcut('B')})`}
-          onClick={() => formatInline('bold')}
-        >
-          <strong>B</strong>
-        </button>
-        <button
-          type="button"
-          className="wiki-floating-toolbar-button"
-          data-active={toolbarState.italic ? 'true' : 'false'}
-          aria-pressed={toolbarState.italic}
-          aria-label="Italic"
-          title={`Italic (${formatShortcut('I')})`}
-          onClick={() => formatInline('italic')}
-        >
-          <em>I</em>
-        </button>
-        <button
-          type="button"
-          className="wiki-floating-toolbar-button wiki-floating-toolbar-button-wide"
-          data-active={toolbarState.code ? 'true' : 'false'}
-          aria-pressed={toolbarState.code}
-          aria-label="Inline Code"
-          title="Inline code"
-          onClick={() => formatInline('code')}
-        >
-          &lt;/&gt;
-        </button>
+        <ToolbarTip label="Bold" combo={SHORTCUTS.bold}>
+          <button
+            type="button"
+            className="wiki-floating-toolbar-button"
+            data-active={toolbarState.bold ? 'true' : 'false'}
+            aria-pressed={toolbarState.bold}
+            aria-label="Bold"
+            onClick={() => formatInline('bold')}
+          >
+            <strong>B</strong>
+          </button>
+        </ToolbarTip>
+        <ToolbarTip label="Italic" combo={SHORTCUTS.italic}>
+          <button
+            type="button"
+            className="wiki-floating-toolbar-button"
+            data-active={toolbarState.italic ? 'true' : 'false'}
+            aria-pressed={toolbarState.italic}
+            aria-label="Italic"
+            onClick={() => formatInline('italic')}
+          >
+            <em>I</em>
+          </button>
+        </ToolbarTip>
+        <ToolbarTip label="Inline code">
+          <button
+            type="button"
+            className="wiki-floating-toolbar-button wiki-floating-toolbar-button-wide"
+            data-active={toolbarState.code ? 'true' : 'false'}
+            aria-pressed={toolbarState.code}
+            aria-label="Inline code"
+            onClick={() => formatInline('code')}
+          >
+            &lt;/&gt;
+          </button>
+        </ToolbarTip>
       </div>
 
       <div className="wiki-floating-toolbar-divider" aria-hidden="true" />
@@ -610,75 +629,81 @@ export function FloatingToolbarPlugin({ onOpenChange }) {
       <div className="wiki-floating-toolbar-divider" aria-hidden="true" />
 
       <div className="wiki-floating-toolbar-group" aria-label="Block formatting">
-        <button
-          type="button"
-          className="wiki-floating-toolbar-button"
-          data-active={toolbarState.blockType === 'bullet' ? 'true' : 'false'}
-          aria-pressed={toolbarState.blockType === 'bullet'}
-          aria-label="Bullet List"
-          title={`Bullet list (${formatShortcut('Shift', '8')})`}
-          onClick={() => toggleList('bullet')}
-        >
-          •
-        </button>
-        <button
-          type="button"
-          className="wiki-floating-toolbar-button"
-          data-active={toolbarState.blockType === 'number' ? 'true' : 'false'}
-          aria-pressed={toolbarState.blockType === 'number'}
-          aria-label="Numbered List"
-          title={`Numbered list (${formatShortcut('Shift', '7')})`}
-          onClick={() => toggleList('number')}
-        >
-          1.
-        </button>
-        <button
-          type="button"
-          className="wiki-floating-toolbar-button"
-          data-active={toolbarState.blockType === 'quote' ? 'true' : 'false'}
-          aria-pressed={toolbarState.blockType === 'quote'}
-          aria-label="Blockquote"
-          title="Blockquote"
-          onClick={toggleQuote}
-        >
-          ”
-        </button>
-        <button
-          type="button"
-          className="wiki-floating-toolbar-button wiki-floating-toolbar-button-wide"
-          data-active={toolbarState.blockType === 'code' ? 'true' : 'false'}
-          aria-pressed={toolbarState.blockType === 'code'}
-          aria-label="Code Block"
-          title="Code block"
-          onClick={insertCodeBlock}
-        >
-          code
-        </button>
+        <ToolbarTip label="Bullet list" combo={SHORTCUTS.bulletList}>
+          <button
+            type="button"
+            className="wiki-floating-toolbar-button"
+            data-active={toolbarState.blockType === 'bullet' ? 'true' : 'false'}
+            aria-pressed={toolbarState.blockType === 'bullet'}
+            aria-label="Bullet list"
+            onClick={() => toggleList('bullet')}
+          >
+            •
+          </button>
+        </ToolbarTip>
+        <ToolbarTip label="Numbered list" combo={SHORTCUTS.numberedList}>
+          <button
+            type="button"
+            className="wiki-floating-toolbar-button"
+            data-active={toolbarState.blockType === 'number' ? 'true' : 'false'}
+            aria-pressed={toolbarState.blockType === 'number'}
+            aria-label="Numbered list"
+            onClick={() => toggleList('number')}
+          >
+            1.
+          </button>
+        </ToolbarTip>
+        <ToolbarTip label="Quote">
+          <button
+            type="button"
+            className="wiki-floating-toolbar-button"
+            data-active={toolbarState.blockType === 'quote' ? 'true' : 'false'}
+            aria-pressed={toolbarState.blockType === 'quote'}
+            aria-label="Quote"
+            onClick={toggleQuote}
+          >
+            ”
+          </button>
+        </ToolbarTip>
+        <ToolbarTip label="Code block">
+          <button
+            type="button"
+            className="wiki-floating-toolbar-button wiki-floating-toolbar-button-wide"
+            data-active={toolbarState.blockType === 'code' ? 'true' : 'false'}
+            aria-pressed={toolbarState.blockType === 'code'}
+            aria-label="Code block"
+            onClick={insertCodeBlock}
+          >
+            code
+          </button>
+        </ToolbarTip>
       </div>
 
       <div className="wiki-floating-toolbar-divider" aria-hidden="true" />
 
       <div className="wiki-floating-toolbar-group" aria-label="Links">
-        <button
-          type="button"
-          className="wiki-floating-toolbar-button"
-          data-testid="wiki-floating-toolbar-external-link"
-          aria-label="External Link"
-          title={`External link (${formatShortcut('K')})`}
-          onClick={openExternalLinkInput}
-        >
-          <Globe size={16} strokeWidth={1.75} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="wiki-floating-toolbar-button"
-          data-testid="wiki-floating-toolbar-wiki-link"
-          aria-label="Wiki Link"
-          title={`Wiki link (${formatShortcut('Shift', 'K')})`}
-          onClick={openWikiLinkAutocomplete}
-        >
-          <Workflow size={16} strokeWidth={1.75} aria-hidden="true" />
-        </button>
+        <ToolbarTip label="Link to a web address">
+          <button
+            type="button"
+            className="wiki-floating-toolbar-button"
+            data-testid="wiki-floating-toolbar-external-link"
+            aria-label="Link to a web address"
+            onClick={openExternalLinkInput}
+          >
+            <Globe size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </ToolbarTip>
+        <ToolbarTip label="Link to a concept" combo={SHORTCUTS.linkConcept}>
+          <button
+            type="button"
+            className="wiki-floating-toolbar-button"
+            data-testid="wiki-floating-toolbar-wiki-link"
+            aria-label="Link to a concept"
+            onClick={openWikiLinkAutocomplete}
+          >
+            <Workflow size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </ToolbarTip>
       </div>
     </div>,
     document.body,

@@ -62,7 +62,6 @@ function Avatar({
       data-username={name}
       data-color={color}
       aria-label={name}
-      title={name}
       className={[
         'flex items-center justify-center rounded-full text-xs font-semibold text-white shadow-sm',
         ring ? 'border-2 border-white' : '',

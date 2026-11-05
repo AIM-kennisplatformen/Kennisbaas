@@ -23,7 +23,7 @@ import {
   schemaPresentationAtom,
   schemaReadinessAtom,
 } from '../../src/store/schemaAtom';
-import { formatShortcut, isMod } from '../../src/utils/platform';
+import { isMod } from '../../src/utils/platform';
 import { updateNodePositions } from '../../src/utils/cytoscapeLayout';
 import { entityAtomFamily, initializeEntitiesAtom, unfinishedNodesAtom } from '../../src/store/knowledgeGraphAtoms';
 
@@ -407,8 +407,7 @@ describe('schema request ownership', () => {
 
 
 describe('platform and layout adapters', () => {
-  it('formats the platform modifier and detects only its event flag', () => {
-    expect(formatShortcut('K')).toMatch(/K$/);
+  it('detects the platform modifier from its event flag', () => {
     expect(isMod({ ctrlKey: true, metaKey: true })).toBe(true);
   });
 

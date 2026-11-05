@@ -77,9 +77,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   Scenario('Code block toolbar button toggles back to paragraph', ({ When, And, Then }) => {
     When('I type and select "phase two code block toolbar text"', () => typeAndSelect('phase two code block toolbar text'));
     And('I activate the exact "Code block" toolbar action twice', async () => {
-      const action = screen.getByRole('button', { name: 'Code Block', exact: true });
+      const action = screen.getByRole('button', { name: 'Code block', exact: true });
       await action.click();
-      await screen.getByRole('button', { name: 'Code Block', exact: true }).click();
+      await screen.getByRole('button', { name: 'Code block', exact: true }).click();
     });
     Then('exact text "phase two code block toolbar text" is in a paragraph and not a code block', () => {
       const parent = exactTextParent('phase two code block toolbar text');
@@ -88,9 +88,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     });
   });
 
-  Scenario('Blockquote toolbar button wraps the selection in a blockquote', ({ When, And, Then }) => {
+  Scenario('Quote toolbar button wraps the selection in a blockquote', ({ When, And, Then }) => {
     When('I type and select "phase two distinctive quote text"', () => typeAndSelect('phase two distinctive quote text'));
-    And('I activate the exact "Blockquote" toolbar action', () => screen.getByRole('button', { name: 'Blockquote', exact: true }).click());
+    And('I activate the exact "Quote" toolbar action', () => screen.getByRole('button', { name: 'Quote', exact: true }).click());
     Then('exact text "phase two distinctive quote text" is in a blockquote', () => {
       expect(exactTextParent('phase two distinctive quote text').closest('blockquote')).not.toBeNull();
     });
