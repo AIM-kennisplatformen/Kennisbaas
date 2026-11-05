@@ -18,9 +18,6 @@
  *   outside the navigation category must be documented by some row; the
  *   content test fails otherwise.
  * Section numbers are computed from the order here; never type them.
- *
- * Reserved for the copy-paste branch: a "Copy, cut, paste and duplicate" row in
- * Basics › Concepts and an "Edit" section in the Keyboard tab.
  */
 import { SHORTCUTS } from './shortcuts';
 
@@ -139,13 +136,19 @@ export const MANUAL_TABS = [
           {
             id: 'concept-delete',
             term: 'Delete',
-            body: '`Backspace` removes the open concept, or right-click the card and choose **Delete Concept**. Its relations go with it, and links to it in other pages show it is gone. You are asked first. **Don’t ask again** skips the question from then on; your avatar menu has **Re-enable delete confirmation** to bring it back.',
+            body: '`Backspace` or `Delete` removes the open concept, or right-click the card and choose **Delete Concept**. Its relations go with it, and links to it in other pages show it is gone. You are asked first. **Don’t ask again** skips the question from then on; your avatar menu has **Re-enable delete confirmation** to bring it back.',
             commands: ['node.delete'],
           },
           {
             id: 'no-undo',
             term: 'No undo',
-            body: 'There is no undo, on the map or in the wiki; `Mod+Z` does nothing. That is why deleting asks first.',
+            body: 'There is no undo, on the map or in the wiki; `Mod+Z` does nothing. That is why deleting asks first. Cut concepts are the exception: the first paste brings them back (see “Cut and bring back”).',
+          },
+          {
+            id: 'concept-copy-paste',
+            term: 'Copy, cut, paste and duplicate',
+            body: '`Mod+C` copies the selected concepts, `Mod+X` cuts them and `Mod+V` pastes them; `Mod+D` makes a copy right next to them. With nothing selected, they act on the open concept. A copy takes the concepts, the relations between them and their wiki text. A relation to a concept you did not copy stays behind. More under “Copy and paste”.',
+            commands: ['node.copy'],
           },
         ],
       },
@@ -274,12 +277,62 @@ export const MANUAL_TABS = [
           {
             id: 'delete-together',
             term: 'Delete together',
-            body: '`Backspace` removes every selected concept, after one question.',
+            body: '`Backspace` or `Delete` removes every selected concept, after one question.',
+          },
+          {
+            id: 'select-all',
+            term: 'Select all',
+            body: '`Mod+A` on the map selects every card on it, including those off screen. The open concept stays open.',
+            commands: ['navigation.selectAll'],
           },
           {
             id: 'clear-selection',
             term: 'Clear',
             body: '`Esc`, a click on empty canvas (which also closes the open concept), or right-click empty canvas and choose **Deselect** (it says how many). Double-clicking a card in a selection renames just that card.',
+          },
+        ],
+      },
+      {
+        id: 'copy-paste',
+        title: 'Copy and paste',
+        rows: [
+          {
+            id: 'paste-where',
+            term: 'Where a paste lands',
+            body: 'With the pointer on the map, pasted cards land centred under it; otherwise in the middle of the map you can see. Paste again without moving and each new copy steps a little down and to the right. The pasted cards are selected afterwards, and the open concept stays open. If they do not fit on screen, the map moves to show them.',
+            commands: ['node.paste'],
+          },
+          {
+            id: 'paste-titles',
+            term: 'Titles ending in “(copy)”',
+            body: 'A pasted concept keeps its title unless the knowledge base already has a concept with that title. Then it is called “(copy)”, “(copy 2)” and so on: wiki links find a concept by its title, so two concepts with one title would make links point at the wrong one. Links between the concepts you copied point at the new copies.',
+          },
+          {
+            id: 'cut-restore',
+            term: 'Cut and bring back',
+            body: '`Mod+X` removes the concepts at once, without asking. The first paste in the same knowledge base brings them back with their wiki text and their relations, also those to concepts you did not cut that are still there, so links to them from other pages work again. Pasting again makes copies. Copying or cutting other concepts first, or signing out, loses the cut.',
+            commands: ['node.cut'],
+          },
+          {
+            id: 'paste-elsewhere',
+            term: 'Into another knowledge base',
+            body: 'Copy in one knowledge base and paste in another. Whatever that knowledge base does not have stays out: a concept of an unknown type arrives untyped, data fields it does not have are left out, and a message lists what was left out. A pasted concept keeps only the domains your team works in. Links to concepts that knowledge base does not have show they are broken.',
+          },
+          {
+            id: 'duplicate',
+            term: 'Duplicate',
+            body: '`Mod+D` puts a copy of the selection just below and to the right of it, and selects the copy. What you copied earlier stays ready to paste.',
+            commands: ['node.duplicate'],
+          },
+          {
+            id: 'copy-menu',
+            term: 'From the menu',
+            body: 'Right-click a selected card and **Copy**, **Cut**, **Duplicate** and **Delete** act on the whole selection; the menu says how many. On a card that is not selected they act on that card alone. Right-click empty canvas and choose **Paste Here** to paste at that spot; it stays greyed out until you have copied concepts.',
+          },
+          {
+            id: 'copy-text',
+            term: 'Text stays text',
+            body: 'In the wiki and in a title or any other field, `Mod+C`, `Mod+X`, `Mod+V` and `Mod+A` work on text as usual, never on concepts. `Mod+C` also copies text you have selected elsewhere on the page.',
           },
         ],
       },
@@ -580,11 +633,23 @@ export const MANUAL_TABS = [
         id: 'keys-concepts',
         title: 'Concepts and relations',
         rows: [
-          { id: 'key-delete', term: '`Backspace`', body: 'Delete the open concept or the selection, after asking.' },
+          { id: 'key-delete', term: '`Backspace` or `Delete`', body: 'Delete the open concept or the selection, after asking.' },
           { id: 'key-keep', term: '`Enter` or `Tab`', body: 'Keep a new title or relation name.' },
           { id: 'key-revert', term: '`Esc`', body: 'Put the old title or relation name back. In the panel’s title this also closes the panel.' },
           { id: 'key-tab-new', term: '`Tab`', body: 'After dropping a new relation on empty space: move from the relation’s name to the new concept’s name.' },
           { id: 'key-panel-title', term: '`Enter` on the panel title', body: 'Rename the open concept.' },
+        ],
+      },
+      {
+        id: 'keys-edit',
+        title: 'Edit',
+        rows: [
+          { id: 'key-copy', term: keysMarkup(SHORTCUTS.copy), body: 'Copy the selected concepts, or the open one.' },
+          { id: 'key-cut', term: keysMarkup(SHORTCUTS.cut), body: 'Cut them. They go at once; the first paste brings them back.' },
+          { id: 'key-paste', term: keysMarkup(SHORTCUTS.paste), body: 'Paste under the pointer, or in the middle of the map.' },
+          { id: 'key-duplicate', term: keysMarkup(SHORTCUTS.duplicate), body: 'Duplicate the selection next to it.' },
+          { id: 'key-select-all', term: keysMarkup(SHORTCUTS.selectAll), body: 'Select every card on the map.' },
+          { id: 'key-edit-text', term: 'In text', body: 'The same keys copy, cut, paste and select text, as anywhere else.' },
         ],
       },
       {

@@ -14,9 +14,10 @@ import {
 } from 'lucide-react';
 
 import { IS_MAC, formatShortcut } from '../utils/platform';
+import { SHORTCUTS } from '../help/shortcuts';
 
-/** Visible hint plus the `aria-keyshortcuts` value for a ⌘/Ctrl shortcut. */
-function modShortcut(key) {
+/** Visible hint plus the `aria-keyshortcuts` value for a Mod+key combination from shortcuts.js. */
+function modShortcut([, key]) {
   return { hint: formatShortcut(key), aria: `${IS_MAC ? 'Meta' : 'Control'}+${key}` };
 }
 
@@ -114,7 +115,7 @@ export function GraphContextMenu({
           label: 'Paste Here',
           testid: 'context-menu-paste-here',
           icon: ClipboardPaste,
-          shortcut: modShortcut('V'),
+          shortcut: modShortcut(SHORTCUTS.paste),
           disabled: !canMutate || !canPaste,
           action: () => onPaste(flowPosition),
         }]
@@ -149,14 +150,14 @@ export function GraphContextMenu({
             label: countedLabel('Copy', targetCount),
             testid: 'context-menu-copy',
             icon: Copy,
-            shortcut: modShortcut('C'),
+            shortcut: modShortcut(SHORTCUTS.copy),
             action: () => onCopy(nodeId),
           },
           {
             label: countedLabel('Cut', targetCount),
             testid: 'context-menu-cut',
             icon: Scissors,
-            shortcut: modShortcut('X'),
+            shortcut: modShortcut(SHORTCUTS.cut),
             disabled: !canMutate,
             action: () => onCut(nodeId),
           },
@@ -164,7 +165,7 @@ export function GraphContextMenu({
             label: countedLabel('Duplicate', targetCount),
             testid: 'context-menu-duplicate',
             icon: CopyPlus,
-            shortcut: modShortcut('D'),
+            shortcut: modShortcut(SHORTCUTS.duplicate),
             disabled: !canMutate,
             action: () => onDuplicate(nodeId),
           },

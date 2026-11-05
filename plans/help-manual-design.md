@@ -610,7 +610,7 @@ Note on stacking: the collaboration warning is z 1400 and should stay above dial
 5. A disabled or read-only control that needs explaining is wrapped in a focusable `span` trigger.
 6. React controls get no native `title=` (no double tooltips). The one exception is Lexical DOM nodes (the filtered wiki link), which keep their `title`.
 7. Canvas cards, arrows and handles get no tooltips: they are gesture surfaces, and with up to 10,000 elements a Radix root each costs too much. The truncated-title tooltip on cards stays.
-8. Context menu items get none. `GraphContextMenu.jsx` belongs to the copy-paste branch; shortcut hints there are theirs to add.
+8. Context menu items get none. They show their shortcut as a right-aligned hint instead (keys from `shortcuts.js`), with `aria-keyshortcuts`.
 
 ### 11.2 Inventory and decisions
 
@@ -800,8 +800,7 @@ No Playwright scenario: nothing crosses services. The existing E2E "Hovering an 
    - no keyboard way to connect concepts or resize the panel;
    - unmentioned relation chips and to-do issue rows are mouse-only (`TodoDrawer.jsx` L35).
 7. **"Change target" does not change the target.** In the link popover it reopens the suggestions and inserts a new link at the cursor; the old link stays (`LinkEditPlugin.jsx`). The manual no longer mentions it.
-8. **`Delete` does not delete a selection.** React Flow's `deleteKeyCode` defaults to `Backspace`, and App's own Delete handler returns as soon as anything is selected; a clicked card stays selected. The manual says `Backspace` only. The copy-paste branch adds `deleteKeyCode={['Backspace','Delete']}`; widen the manual rows (concept-delete, delete-together, key-delete) when it lands.
-9. **Dead UI:**
+8. **Dead UI:**
    - the `FloatingButtonBar` Menubar fallback;
    - `UserPresence.jsx`;
    - the never-rendered Close and Back buttons in the three management pages.
