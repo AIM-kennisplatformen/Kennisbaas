@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createGraphClipboardStore } from '../../src/clipboard/graphClipboardStore';
+import { buildClipboardPayload, serializeClipboardPayload } from '../../src/clipboard/graphClipboardFormat';
 
 /** BroadcastChannel double: every channel with the same name hears the others. */
 function createChannelNetwork() {
@@ -22,8 +23,25 @@ function createChannelNetwork() {
   };
 }
 
-const ENTRY = { payload: { id: 'payload-1', concepts: [] }, html: '<div></div>', text: 'Jazz' };
-const OTHER = { payload: { id: 'payload-2', concepts: [] }, html: '<p></p>', text: 'Rock' };
+function entryFor(id, label) {
+  const payload = buildClipboardPayload({
+    id,
+    source: { kbSlug: 'music', schemaName: 'music' },
+    schema: { concept_types: [{ type_name: 'genre', attributes: [] }], arrow_types: [] },
+    concepts: [{
+      record: { concept_uuid: `${id}-concept`, type_name: 'genre', label },
+      position: { x: 0, y: 0 },
+      size: { width: 160, height: 60 },
+      wiki: null,
+    }],
+    relations: [],
+    resolveLinkTarget: () => null,
+  });
+  return { payload, ...serializeClipboardPayload(payload) };
+}
+
+const ENTRY = entryFor('payload-1', 'Jazz');
+const OTHER = entryFor('payload-2', 'Rock');
 
 describe('graphClipboardStore', () => {
   it('holds a copied entry without a cut record', () => {
@@ -139,6 +157,34 @@ describe('graphClipboardStore', () => {
     intruder.postMessage({ type: 'set', entry: { html: 42 } });
     intruder.postMessage('nonsense');
     expect(tabB.getEntry()).toEqual(ENTRY);
+  });
+
+  it('accepts an entry from another tab only if its HTML validates under the same payload id', () => {
+    const createChannel = createChannelNetwork();
+    const tabB = createGraphClipboardStore({ createChannel });
+    tabB.setCopy(ENTRY);
+    const olderBuild = createChannel();
+    olderBuild.postMessage({ type: 'set', entry: { payload: { id: 'off-spec' }, html: '<div></div>', text: '' } });
+    olderBuild.postMessage({ type: 'set', entry: { ...OTHER, payload: { ...OTHER.payload, id: 'mismatch' } } });
+    expect(tabB.getEntry()).toEqual(ENTRY);
+
+    olderBuild.postMessage({ type: 'set', entry: { ...OTHER, payload: { ...OTHER.payload, extra: 'dropped' } } });
+    expect(tabB.getEntry()).toEqual(OTHER);
+  });
+
+  it('keeps a copy that never reached the system clipboard through foreign pastes until it is replaced', () => {
+    const store = createGraphClipboardStore({ createChannel: () => null });
+    store.setCopy(ENTRY);
+    store.protect('other-payload');
+    store.clear();
+    expect(store.getEntry()).toBeNull();
+    store.setCopy(ENTRY);
+    store.protect('payload-1');
+    store.clear();
+    expect(store.getEntry()).toEqual(ENTRY);
+    store.setCopy(OTHER);
+    store.clear();
+    expect(store.getEntry()).toBeNull();
   });
 
   it('closes its channel when disposed', () => {

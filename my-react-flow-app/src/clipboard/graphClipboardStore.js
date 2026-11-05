@@ -13,16 +13,24 @@
  * Only its restore, a new graph copy or cut, or logout (`forget`) do.
  */
 
+import { extractClipboardPayload } from './graphClipboardFormat';
+
 const CHANNEL_NAME = 'kennisbaas-graph-clipboard';
 
 function defaultCreateChannel() {
   return typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL_NAME) : null;
 }
 
-function isEntry(value) {
-  return value !== null && typeof value === 'object'
-    && value.payload !== null && typeof value.payload === 'object' && typeof value.payload.id === 'string'
-    && typeof value.html === 'string' && typeof value.text === 'string';
+/**
+ * An entry from another tab (perhaps another build) is untrusted: accept it
+ * only when its HTML validates under the same payload id, and keep the
+ * validated payload rather than the one it was sent with.
+ */
+function validatedEntry(value) {
+  if (value === null || typeof value !== 'object' || typeof value.html !== 'string') return null;
+  const result = extractClipboardPayload(value.html);
+  if (result.status !== 'ok' || result.payload.id !== value.payload?.id) return null;
+  return { payload: result.payload, html: value.html, text: typeof value.text === 'string' ? value.text : '' };
 }
 
 /**
@@ -31,10 +39,13 @@ function isEntry(value) {
 export function createGraphClipboardStore({ createChannel = defaultCreateChannel } = {}) {
   let entry = null;
   let cutRecord = null;
+  // A copy that never reached the system clipboard: foreign pastes keep it.
+  let protectedPayloadId = null;
   let channel;
   const listeners = new Set();
 
   const hasPendingCut = () => cutRecord !== null && !cutRecord.consumed;
+  const isKept = () => hasPendingCut() || (entry !== null && entry.payload.id === protectedPayloadId);
 
   const emit = () => {
     for (const listener of listeners) listener();
@@ -45,11 +56,13 @@ export function createGraphClipboardStore({ createChannel = defaultCreateChannel
     channel = createChannel();
     if (channel) {
       channel.onmessage = ({ data }) => {
-        if (data?.type === 'set' && isEntry(data.entry)) {
-          entry = data.entry;
+        const received = data?.type === 'set' ? validatedEntry(data.entry) : null;
+        if (received) {
+          entry = received;
+          protectedPayloadId = null;
           if (cutRecord && cutRecord.payloadId !== entry.payload.id) cutRecord = null;
           emit();
-        } else if (data?.type === 'forget' || (data?.type === 'clear' && !hasPendingCut())) {
+        } else if (data?.type === 'forget' || (data?.type === 'clear' && !isKept())) {
           entry = null;
           cutRecord = null;
           emit();
@@ -82,15 +95,22 @@ export function createGraphClipboardStore({ createChannel = defaultCreateChannel
     setCopy(nextEntry) {
       entry = nextEntry;
       cutRecord = null;
+      protectedPayloadId = null;
       broadcast({ type: 'set', entry: nextEntry });
       emit();
     },
 
     setCut(nextEntry, { kbSlug, boundaryRelations, createdAt = null }) {
       entry = nextEntry;
+      protectedPayloadId = null;
       cutRecord = { payloadId: nextEntry.payload.id, kbSlug, boundaryRelations, createdAt, consumed: false };
       broadcast({ type: 'set', entry: nextEntry });
       emit();
+    },
+
+    /** Keep the current entry through foreign pastes: it never reached the system clipboard. */
+    protect(payloadId) {
+      if (entry?.payload.id === payloadId) protectedPayloadId = payloadId;
     },
 
     consumeCut(payloadId) {
@@ -103,7 +123,7 @@ export function createGraphClipboardStore({ createChannel = defaultCreateChannel
      */
     clear() {
       broadcast({ type: 'clear' });
-      if (hasPendingCut()) return;
+      if (isKept()) return;
       const hadContent = entry !== null || cutRecord !== null;
       entry = null;
       cutRecord = null;
@@ -115,6 +135,7 @@ export function createGraphClipboardStore({ createChannel = defaultCreateChannel
       const hadContent = entry !== null || cutRecord !== null;
       entry = null;
       cutRecord = null;
+      protectedPayloadId = null;
       broadcast({ type: 'forget' });
       if (hadContent) emit();
     },
