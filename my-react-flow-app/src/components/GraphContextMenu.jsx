@@ -7,7 +7,28 @@ import {
   ArrowLeftRight,
   Trash2,
   SquareDashedMousePointer,
+  Copy,
+  Scissors,
+  CopyPlus,
+  ClipboardPaste,
 } from 'lucide-react';
+
+import { IS_MAC, formatShortcut } from '../utils/platform';
+
+/** Visible hint plus the `aria-keyshortcuts` value for a ⌘/Ctrl shortcut. */
+function modShortcut(key) {
+  return { hint: formatShortcut(key), aria: `${IS_MAC ? 'Meta' : 'Control'}+${key}` };
+}
+
+const DELETE_SHORTCUT = IS_MAC
+  ? { hint: '⌫', aria: 'Backspace' }
+  : { hint: 'Del', aria: 'Delete' };
+
+const SEPARATOR = { separator: true };
+
+function countedLabel(verb, count) {
+  return count > 1 ? `${verb} ${count} Concepts` : verb;
+}
 
 /**
  * Absolutely-positioned context menu rendered over the React Flow canvas.
@@ -15,10 +36,17 @@ import {
  * Uses the same visual classes as shadcn's ContextMenuContent / ContextMenuItem
  * but does NOT wrap ReactFlow with a Radix ContextMenu primitive (which would
  * conflict with React Flow's own right-click handling).
+ *
+ * Node actions apply to `targetCount` concepts: the whole selection when the
+ * right-clicked concept is part of it, otherwise that concept alone. Clipboard
+ * items appear only when their handlers are given.
  */
 export function GraphContextMenu({
   menuState,
   selectedCount = 0,
+  targetCount = 1,
+  canMutate = true,
+  canPaste = false,
   onDeselectAll,
   onClose,
   onFitMap,
@@ -30,6 +58,10 @@ export function GraphContextMenu({
   onEditLabel,
   onFlipDirection,
   onDeleteEdge,
+  onCopy,
+  onCut,
+  onDuplicate,
+  onPaste,
 }) {
   const menuRef = useRef(null);
 
@@ -77,6 +109,16 @@ export function GraphContextMenu({
       icon: Plus,
       action: () => onAddNode(flowPosition),
     },
+    ...(onPaste
+      ? [{
+          label: 'Paste Here',
+          testid: 'context-menu-paste-here',
+          icon: ClipboardPaste,
+          shortcut: modShortcut('V'),
+          disabled: !canMutate || !canPaste,
+          action: () => onPaste(flowPosition),
+        }]
+      : []),
     {
       label: 'Fit Map',
       icon: Maximize,
@@ -101,20 +143,58 @@ export function GraphContextMenu({
   ];
 
   const nodeItems = [
+    ...(onCopy
+      ? [
+          {
+            label: countedLabel('Copy', targetCount),
+            testid: 'context-menu-copy',
+            icon: Copy,
+            shortcut: modShortcut('C'),
+            action: () => onCopy(nodeId),
+          },
+          {
+            label: countedLabel('Cut', targetCount),
+            testid: 'context-menu-cut',
+            icon: Scissors,
+            shortcut: modShortcut('X'),
+            disabled: !canMutate,
+            action: () => onCut(nodeId),
+          },
+          {
+            label: countedLabel('Duplicate', targetCount),
+            testid: 'context-menu-duplicate',
+            icon: CopyPlus,
+            shortcut: modShortcut('D'),
+            disabled: !canMutate,
+            action: () => onDuplicate(nodeId),
+          },
+          SEPARATOR,
+        ]
+      : []),
+    // Renaming and retyping apply to one concept only.
+    ...(targetCount === 1
+      ? [
+          {
+            label: 'Edit Title',
+            testid: 'context-menu-edit-title',
+            icon: Pencil,
+            action: () => onEditTitle(nodeId),
+          },
+          {
+            label: 'Change Type',
+            testid: 'context-menu-change-type',
+            icon: ArrowLeftRight,
+            action: () => onChangeType(nodeId),
+          },
+          ...(onCopy ? [SEPARATOR] : []),
+        ]
+      : []),
     {
-      label: 'Edit Title',
-      icon: Pencil,
-      action: () => onEditTitle(nodeId),
-    },
-    {
-      label: 'Change Type',
-      icon: ArrowLeftRight,
-      action: () => onChangeType(nodeId),
-    },
-    {
-      label: 'Delete Concept',
+      label: targetCount > 1 ? `Delete ${targetCount} Concepts` : 'Delete Concept',
+      testid: 'context-menu-delete-concept',
       icon: Trash2,
       destructive: true,
+      shortcut: onCopy ? DELETE_SHORTCUT : undefined,
       action: () => onDeleteNode(nodeId),
     },
   ];
@@ -156,24 +236,35 @@ export function GraphContextMenu({
       className="bg-popover text-popover-foreground z-50 min-w-[8rem] rounded-md border p-1 shadow-md animate-in fade-in-0 zoom-in-95"
       style={style}
     >
-      {items.map((item) => {
+      {items.map((item, index) => {
+        if (item.separator) {
+          return <div key={`separator-${index}`} role="separator" className="bg-border -mx-1 my-1 h-px" />;
+        }
         const Icon = item.icon;
         return (
           <button
-            key={item.label}
+            key={item.testid ?? item.label}
             type="button"
             data-testid={item.testid ?? `context-menu-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
+            aria-disabled={item.disabled ? 'true' : undefined}
+            aria-keyshortcuts={item.shortcut?.aria}
             className={[
               'flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none',
               'hover:bg-accent hover:text-accent-foreground',
               item.destructive
                 ? 'text-destructive hover:bg-destructive/10'
                 : '',
+              item.disabled ? 'pointer-events-none opacity-50' : '',
             ].join(' ')}
-            onClick={item.action}
+            onClick={item.disabled ? undefined : item.action}
           >
             <Icon className="size-4 shrink-0" />
-            {item.label}
+            <span data-slot="label">{item.label}</span>
+            {item.shortcut && (
+              <span data-slot="shortcut" className="text-muted-foreground ml-auto pl-4 text-xs tracking-widest">
+                {item.shortcut.hint}
+              </span>
+            )}
           </button>
         );
       })}

@@ -1,0 +1,104 @@
+@component @clipboard
+Feature: Copy, cut, paste and duplicate concepts on the canvas
+
+  Scenario: Copy and paste creates selected copies with new identities
+    Given a canvas where "Luna Rivers" and "The Neon Collective" are selected
+    When I copy and paste with the keyboard over empty canvas
+    Then copies titled "Luna Rivers (copy)" and "The Neon Collective (copy)" exist under new UUIDs, joined by a copy of their relation
+    And only the copies are selected while the focused concept stays "entity-a"
+
+  Scenario: A pasted wiki links to the pasted copy, not the original
+    Given a canvas where the wiki of "Luna Rivers" links to "The Neon Collective" and both are selected
+    When I copy and paste with the keyboard over empty canvas
+    Then the wiki of "Luna Rivers (copy)" links to "The Neon Collective (copy)" by its new UUID
+
+  Scenario: A paste lands on the pointer and a second paste cascades
+    Given a canvas where "The Neon Collective" is selected
+    When I copy it and paste twice with the pointer over empty canvas
+    Then the first copy is centred on the pointer and the second sits 24 screen pixels further down and right
+
+  Scenario: Cut removes concepts without confirmation and the first paste restores them
+    Given a canvas that asks before deleting, with "The Neon Collective" selected
+    When I cut it with the keyboard
+    Then "entity-b" and its relation "edge-a-b" are gone without a confirmation dialog
+    When I paste with the keyboard over empty canvas
+    Then "The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"
+    When I paste once more with the keyboard
+    Then a copy titled "The Neon Collective (copy)" is added
+
+  Scenario: Duplicate places a selected copy beside the original and keeps the clipboard
+    Given a canvas where "The Neon Collective" is selected
+    When I press the duplicate shortcut on the canvas
+    Then a selected copy titled "The Neon Collective (copy)" sits 24 screen pixels down and right of the original
+    And the clipboard is still empty
+
+  Scenario: Select all selects every concept on the canvas
+    Given a canvas with nothing selected
+    When I press the select-all shortcut on the canvas
+    Then every concept is selected
+
+  Scenario: Select all in a rename field selects its text only
+    Given a canvas where "Luna Rivers" is being renamed
+    When I press the select-all shortcut in the rename field
+    Then no concept is selected and the rename field's text is selected
+
+  Scenario: Copying selected wiki text copies the text, not concepts
+    Given a canvas where "The Neon Collective" is selected and the wiki text is selected
+    When I copy with the keyboard
+    Then the clipboard holds the text "Luna Rivers" and no concepts
+
+  Scenario: Copying in a rename field copies the text, not concepts
+    Given a canvas where "The Neon Collective" is being renamed with its title selected
+    When I copy with the keyboard
+    Then the clipboard holds the text "The Neon Collective" and no concepts
+
+  Scenario: Nothing is pasted while editing is paused
+    Given a canvas where editing is paused and "The Neon Collective" is selected
+    When I copy and paste with the keyboard over empty canvas
+    Then no concept is added
+    And the node menu on "The Neon Collective" offers Copy but disables Cut and Duplicate
+
+  Scenario: A paste beyond the capacity creates nothing and explains why
+    Given a knowledgebase that is full, with "The Neon Collective" selected
+    When I copy and paste with the keyboard over empty canvas
+    Then no concept is added and the message reads "Pasting 1 concept would exceed this knowledgebase's limit of 10,000 nodes and edges combined. Nothing was pasted."
+
+  Scenario: The node menu acts on the whole selection with platform shortcut hints
+    Given a canvas where "Luna Rivers" and "The Neon Collective" are selected
+    When I open the node menu on "Luna Rivers"
+    Then it offers "Copy 2 Concepts", "Cut 2 Concepts", "Duplicate 2 Concepts" and "Delete 2 Concepts" with platform shortcut hints and no rename
+    When I choose "Delete 2 Concepts"
+    Then the confirmation asks to delete 2 concepts
+
+  Scenario: The node menu acts on the clicked concept when it is not selected
+    Given a canvas with nothing selected
+    When I open the node menu on "Luna Rivers"
+    Then it offers "Copy", "Cut", "Duplicate", "Edit Title" and "Delete Concept"
+
+  Scenario: Paste Here pastes at the clicked point and waits for something to paste
+    Given a canvas where "The Neon Collective" is selected
+    When I open the canvas menu
+    Then "Paste Here" is disabled
+    When I copy with the keyboard and choose "Paste Here" at a point on the canvas
+    Then the copy is centred on that point
+
+  Scenario: A concept from another knowledgebase without a matching type becomes unidentified and I am told
+    Given the clipboard holds an "album" concept "Kind of Blue" copied in another knowledgebase
+    When I choose "Paste Here" at a point on the canvas
+    Then "Kind of Blue" is pasted as an unidentified concept
+    And the message names the type "album" as left out
+
+  Scenario: Clipboard content that is not from Kennisbaas is ignored
+    Given a canvas where the system clipboard holds plain text
+    When I paste with the keyboard over empty canvas
+    Then no concept is added and no message is shown
+
+  Scenario: Delete still works right after a copy
+    Given a canvas where "The Neon Collective" was shift-selected
+    When I copy with the keyboard and then press Backspace
+    Then "entity-b" is deleted
+
+  Scenario: Backspace on a focused dialog button does not offer to delete the open concept
+    Given a canvas that asks before deleting, with "Luna Rivers" open behind an open dialog
+    When I press Backspace on the dialog's button
+    Then no deletion is offered and "entity-a" still exists

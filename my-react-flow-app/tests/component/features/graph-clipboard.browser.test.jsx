@@ -1,0 +1,556 @@
+import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
+import { expect } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { cleanup, render } from 'vitest-browser-react/pure';
+
+import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { CollaborationEditing } from '@/collaboration/collaborationSession';
+import { graphClipboardStore } from '@/clipboard/graphClipboardStore';
+import { buildClipboardPayload, serializeClipboardPayload } from '@/clipboard/graphClipboardFormat';
+import { readWikiSnapshot } from '@/clipboard/wikiSnapshot';
+import { IS_MAC, formatShortcut } from '@/utils/platform';
+import { CLIPBOARD_SINK_ATTRIBUTE } from '@/utils/keyTargetKind';
+
+const feature = await loadFeature('./graph-clipboard.feature');
+
+/**
+ * Empty canvas below the two seeded cards, relative to the React Flow wrapper.
+ * Pointer helpers get a fresh copy: the browser provider rescales the
+ * position object it is given in place.
+ */
+const EMPTY_POINT = Object.freeze({ x: 250, y: 560 });
+const DELETE_HINT = IS_MAC ? '⌫' : 'Del';
+
+async function setup(props = {}) {
+  graphClipboardStore.clear();
+  let ydoc = null;
+  const capture = (document) => { ydoc = document; };
+  const screen = await render(<GraphWorkspace clipboard onDocumentReady={capture} {...props} />);
+  await expect.element(screen.getByTestId('rf__node-entity-a')).toBeVisible();
+  await expect.element(screen.getByTestId('rf__node-entity-b')).toBeVisible();
+  return { screen, ydoc };
+}
+
+function entities(ydoc) {
+  return [...ydoc.getMap('entities').values()];
+}
+
+function entityTitled(ydoc, label) {
+  return entities(ydoc).find((entity) => entity.label === label) ?? null;
+}
+
+function selectedIds() {
+  return [...document.querySelectorAll('.react-flow__node.selected')]
+    .map((node) => node.getAttribute('data-id'))
+    .sort();
+}
+
+function nodeSize(id) {
+  const node = document.querySelector(`.react-flow__node[data-id="${id}"]`);
+  return { width: node.offsetWidth, height: node.offsetHeight };
+}
+
+/** The current viewport transform: flow = (wrapper point - translate) / zoom. */
+function viewport() {
+  const matrix = new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')).transform);
+  return { x: matrix.e, y: matrix.f, zoom: matrix.a };
+}
+
+function toFlow(point, transform = viewport()) {
+  return { x: (point.x - transform.x) / transform.zoom, y: (point.y - transform.y) / transform.zoom };
+}
+
+async function pressShortcut(key) {
+  const modifier = IS_MAC ? 'Meta' : 'Control';
+  await userEvent.keyboard(`{${modifier}>}${key}{/${modifier}}`);
+}
+
+async function hoverEmptyCanvas(screen) {
+  await userEvent.hover(screen.getByTestId('rf__wrapper'), { position: { ...EMPTY_POINT } });
+}
+
+async function openCanvasMenu(screen) {
+  await screen.getByTestId('rf__wrapper').click({ button: 'right', position: { ...EMPTY_POINT } });
+  await expect.element(screen.getByTestId('graph-context-menu')).toBeVisible();
+}
+
+function menuItem(testId) {
+  return document.querySelector(`[data-testid="${testId}"]`);
+}
+
+function menuLabel(testId) {
+  return menuItem(testId)?.querySelector('[data-slot="label"]')?.textContent ?? null;
+}
+
+function menuHint(testId) {
+  return menuItem(testId)?.querySelector('[data-slot="shortcut"]')?.textContent ?? null;
+}
+
+async function systemClipboardText() {
+  const receiver = document.createElement('textarea');
+  document.body.append(receiver);
+  try {
+    receiver.focus();
+    await userEvent.paste();
+    return receiver.value;
+  } finally {
+    receiver.remove();
+  }
+}
+
+function wikiLinks(state) {
+  const links = [];
+  const walk = (node) => {
+    if (node.type === 'wiki-link') links.push(node);
+    (node.children ?? []).forEach(walk);
+  };
+  walk(state.root);
+  return links;
+}
+
+describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
+  // Steps are separate tests: keep the workspace mounted until the scenario ends.
+  AfterEachScenario(() => cleanup());
+
+  Scenario('Copy and paste creates selected copies with new identities', ({ Given, When, Then, And }) => {
+    let context;
+    Given('a canvas where "Luna Rivers" and "The Neon Collective" are selected', async () => {
+      context = await setup({ initialSelectedIds: ['entity-a', 'entity-b'] });
+      expect(selectedIds()).toEqual(['entity-a', 'entity-b']);
+    });
+    When('I copy and paste with the keyboard over empty canvas', async () => {
+      await userEvent.copy();
+      await hoverEmptyCanvas(context.screen);
+      await userEvent.paste();
+      await expect.poll(() => entities(context.ydoc).length).toBe(4);
+    });
+    Then('copies titled "Luna Rivers (copy)" and "The Neon Collective (copy)" exist under new UUIDs, joined by a copy of their relation', () => {
+      const luna = entityTitled(context.ydoc, 'Luna Rivers (copy)');
+      const neon = entityTitled(context.ydoc, 'The Neon Collective (copy)');
+      expect(luna.concept_uuid).not.toMatch(/^entity-/);
+      expect(neon.concept_uuid).not.toMatch(/^entity-/);
+      const copiedRelations = [...context.ydoc.getMap('edges').values()].filter((edge) => edge.arrow_uuid !== 'edge-a-b');
+      expect(copiedRelations).toEqual([expect.objectContaining({
+        source_concept_uuid: luna.concept_uuid,
+        target_concept_uuid: neon.concept_uuid,
+        label_forward: 'member of',
+        label_backward: 'has member',
+      })]);
+      context.copyIds = [luna.concept_uuid, neon.concept_uuid].sort();
+    });
+    And('only the copies are selected while the focused concept stays "entity-a"', async () => {
+      await expect.poll(selectedIds).toEqual(context.copyIds);
+      await expect.element(context.screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
+    });
+  });
+
+  Scenario('A pasted wiki links to the pasted copy, not the original', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas where the wiki of "Luna Rivers" links to "The Neon Collective" and both are selected', async () => {
+      context = await setup({
+        initialSelectedIds: ['entity-a', 'entity-b'],
+        initialWiki: '# Luna Rivers\n\nMember of [[The Neon Collective]]',
+      });
+      await expect.poll(() => readWikiSnapshot(context.ydoc, 'entity-a') !== null).toBe(true);
+    });
+    When('I copy and paste with the keyboard over empty canvas', async () => {
+      await userEvent.copy();
+      await hoverEmptyCanvas(context.screen);
+      await userEvent.paste();
+      await expect.poll(() => entities(context.ydoc).length).toBe(4);
+    });
+    Then('the wiki of "Luna Rivers (copy)" links to "The Neon Collective (copy)" by its new UUID', () => {
+      const luna = entityTitled(context.ydoc, 'Luna Rivers (copy)');
+      const neon = entityTitled(context.ydoc, 'The Neon Collective (copy)');
+      expect(wikiLinks(readWikiSnapshot(context.ydoc, luna.concept_uuid))).toEqual([expect.objectContaining({
+        targetId: neon.concept_uuid,
+        target: 'The Neon Collective (copy)',
+      })]);
+      expect(wikiLinks(readWikiSnapshot(context.ydoc, 'entity-a'))[0].target).toBe('The Neon Collective');
+    });
+  });
+
+  Scenario('A paste lands on the pointer and a second paste cascades', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas where "The Neon Collective" is selected', async () => {
+      context = await setup({ initialSelectedIds: ['entity-b'] });
+    });
+    When('I copy it and paste twice with the pointer over empty canvas', async () => {
+      context.size = nodeSize('entity-b');
+      await userEvent.copy();
+      await hoverEmptyCanvas(context.screen);
+      context.transform = viewport();
+      await userEvent.paste();
+      await expect.poll(() => entities(context.ydoc).length).toBe(3);
+      context.first = entities(context.ydoc).at(-1);
+      await userEvent.paste();
+      await expect.poll(() => entities(context.ydoc).length).toBe(4);
+      context.second = entities(context.ydoc).at(-1);
+    });
+    Then('the first copy is centred on the pointer and the second sits 24 screen pixels further down and right', () => {
+      const anchor = toFlow(EMPTY_POINT, context.transform);
+      expect(context.first.position_x).toBeCloseTo(anchor.x - context.size.width / 2, 0);
+      expect(context.first.position_y).toBeCloseTo(anchor.y - context.size.height / 2, 0);
+      const step = 24 / context.transform.zoom;
+      expect(context.second.position_x - context.first.position_x).toBeCloseTo(step, 1);
+      expect(context.second.position_y - context.first.position_y).toBeCloseTo(step, 1);
+    });
+  });
+
+  Scenario('Cut removes concepts without confirmation and the first paste restores them', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas that asks before deleting, with "The Neon Collective" selected', async () => {
+      context = await setup({ confirmDeletes: true, initialSelectedIds: ['entity-b'] });
+    });
+    When('I cut it with the keyboard', async () => {
+      await userEvent.cut();
+    });
+    Then('"entity-b" and its relation "edge-a-b" are gone without a confirmation dialog', async () => {
+      await expect.poll(() => context.ydoc.getMap('entities').has('entity-b')).toBe(false);
+      expect(context.ydoc.getMap('edges').has('edge-a-b')).toBe(false);
+      expect(document.querySelector('[data-testid="delete-confirm-dialog"]')).toBeNull();
+    });
+    When('I paste with the keyboard over empty canvas', async () => {
+      await hoverEmptyCanvas(context.screen);
+      await userEvent.paste();
+    });
+    Then('"The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"', async () => {
+      await expect.poll(() => context.ydoc.getMap('entities').get('entity-b')?.label).toBe('The Neon Collective');
+      expect(context.ydoc.getMap('edges').get('edge-a-b')).toEqual(expect.objectContaining({
+        source_concept_uuid: 'entity-a', target_concept_uuid: 'entity-b', label_forward: 'member of',
+      }));
+    });
+    When('I paste once more with the keyboard', async () => {
+      await userEvent.paste();
+    });
+    Then('a copy titled "The Neon Collective (copy)" is added', async () => {
+      await expect.poll(() => entityTitled(context.ydoc, 'The Neon Collective (copy)')).not.toBeNull();
+      expect(entities(context.ydoc)).toHaveLength(3);
+    });
+  });
+
+  Scenario('Duplicate places a selected copy beside the original and keeps the clipboard', ({ Given, When, Then, And }) => {
+    let context;
+    Given('a canvas where "The Neon Collective" is selected', async () => {
+      context = await setup({ initialSelectedIds: ['entity-b'] });
+    });
+    When('I press the duplicate shortcut on the canvas', async () => {
+      context.transform = viewport();
+      await pressShortcut('d');
+      await expect.poll(() => entities(context.ydoc).length).toBe(3);
+    });
+    Then('a selected copy titled "The Neon Collective (copy)" sits 24 screen pixels down and right of the original', async () => {
+      const copy = entityTitled(context.ydoc, 'The Neon Collective (copy)');
+      const original = context.ydoc.getMap('entities').get('entity-b');
+      const step = 24 / context.transform.zoom;
+      expect(copy.position_x - original.position_x).toBeCloseTo(step, 1);
+      expect(copy.position_y - original.position_y).toBeCloseTo(step, 1);
+      await expect.poll(selectedIds).toEqual([copy.concept_uuid]);
+    });
+    And('the clipboard is still empty', () => {
+      expect(graphClipboardStore.getEntry()).toBeNull();
+    });
+  });
+
+  Scenario('Select all selects every concept on the canvas', ({ Given, When, Then }) => {
+    Given('a canvas with nothing selected', async () => {
+      await setup();
+      expect(selectedIds()).toEqual([]);
+    });
+    When('I press the select-all shortcut on the canvas', async () => {
+      await pressShortcut('a');
+    });
+    Then('every concept is selected', async () => {
+      await expect.poll(selectedIds).toEqual(['entity-a', 'entity-b']);
+    });
+  });
+
+  Scenario('Select all in a rename field selects its text only', ({ Given, When, Then }) => {
+    let input;
+    Given('a canvas where "Luna Rivers" is being renamed', async () => {
+      const { screen } = await setup();
+      await screen.getByTestId('rf__node-entity-a').dblClick();
+      input = screen.getByLabelText('Rename Luna Rivers');
+      await expect.element(input).toHaveFocus();
+      input.element().setSelectionRange(0, 0);
+    });
+    When('I press the select-all shortcut in the rename field', async () => {
+      await pressShortcut('a');
+    });
+    Then('no concept is selected and the rename field\'s text is selected', () => {
+      expect(selectedIds()).toEqual([]);
+      const element = input.element();
+      expect([element.selectionStart, element.selectionEnd]).toEqual([0, element.value.length]);
+    });
+  });
+
+  Scenario('Copying selected wiki text copies the text, not concepts', ({ Given, When, Then }) => {
+    Given('a canvas where "The Neon Collective" is selected and the wiki text is selected', async () => {
+      await setup({ initialSelectedIds: ['entity-b'] });
+      const wikiSelector = `[contenteditable="true"]:not([${CLIPBOARD_SINK_ATTRIBUTE}])`;
+      await expect.poll(() => document.querySelector(wikiSelector)).toBeTruthy();
+      const wiki = document.querySelector(wikiSelector);
+      await expect.poll(() => wiki.textContent).toContain('Luna Rivers');
+      wiki.focus();
+      window.getSelection().selectAllChildren(wiki);
+    });
+    When('I copy with the keyboard', async () => {
+      await userEvent.copy();
+    });
+    Then('the clipboard holds the text "Luna Rivers" and no concepts', async () => {
+      window.getSelection().removeAllRanges();
+      expect(graphClipboardStore.getEntry()).toBeNull();
+      expect(await systemClipboardText()).toBe('Luna Rivers');
+    });
+  });
+
+  Scenario('Copying in a rename field copies the text, not concepts', ({ Given, When, Then }) => {
+    Given('a canvas where "The Neon Collective" is being renamed with its title selected', async () => {
+      const { screen } = await setup({ initialSelectedIds: ['entity-b'] });
+      await screen.getByTestId('rf__node-entity-b').dblClick();
+      const input = screen.getByLabelText('Rename The Neon Collective');
+      await expect.element(input).toHaveFocus();
+      input.element().select();
+    });
+    When('I copy with the keyboard', async () => {
+      await userEvent.copy();
+    });
+    Then('the clipboard holds the text "The Neon Collective" and no concepts', async () => {
+      expect(graphClipboardStore.getEntry()).toBeNull();
+      expect(await systemClipboardText()).toBe('The Neon Collective');
+    });
+  });
+
+  Scenario('Nothing is pasted while editing is paused', ({ Given, When, Then, And }) => {
+    let context;
+    Given('a canvas where editing is paused and "The Neon Collective" is selected', async () => {
+      context = await setup({ editingState: CollaborationEditing.BLOCKED, initialSelectedIds: ['entity-b'] });
+    });
+    When('I copy and paste with the keyboard over empty canvas', async () => {
+      await userEvent.copy();
+      await hoverEmptyCanvas(context.screen);
+      await userEvent.paste();
+    });
+    Then('no concept is added', async () => {
+      expect(graphClipboardStore.getEntry()?.payload.concepts.map(({ id }) => id)).toEqual(['entity-b']);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(entities(context.ydoc)).toHaveLength(2);
+    });
+    And('the node menu on "The Neon Collective" offers Copy but disables Cut and Duplicate', async () => {
+      await context.screen.getByTestId('rf__node-entity-b').click({ button: 'right' });
+      await expect.element(context.screen.getByTestId('context-menu-copy')).not.toHaveAttribute('aria-disabled');
+      await expect.element(context.screen.getByTestId('context-menu-cut')).toHaveAttribute('aria-disabled', 'true');
+      await expect.element(context.screen.getByTestId('context-menu-duplicate')).toHaveAttribute('aria-disabled', 'true');
+    });
+  });
+
+  Scenario('A paste beyond the capacity creates nothing and explains why', ({ Given, When, Then }) => {
+    let context;
+    Given('a knowledgebase that is full, with "The Neon Collective" selected', async () => {
+      context = await setup({ initialSelectedIds: ['entity-b'] });
+      context.ydoc.transact(() => {
+        const edges = context.ydoc.getMap('edges');
+        for (let index = 0; index < 9_997; index += 1) {
+          edges.set(`filler-${index}`, { arrow_uuid: `filler-${index}`, source_concept_uuid: 'void', target_concept_uuid: 'void' });
+        }
+      });
+    });
+    When('I copy and paste with the keyboard over empty canvas', async () => {
+      await userEvent.copy();
+      await hoverEmptyCanvas(context.screen);
+      await userEvent.paste();
+    });
+    Then('no concept is added and the message reads "Pasting 1 concept would exceed this knowledgebase\'s limit of 10,000 nodes and edges combined. Nothing was pasted."', async () => {
+      await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent(
+        "Pasting 1 concept would exceed this knowledgebase's limit of 10,000 nodes and edges combined. Nothing was pasted.",
+      );
+      expect(entities(context.ydoc)).toHaveLength(2);
+    });
+  });
+
+  Scenario('The node menu acts on the whole selection with platform shortcut hints', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas where "Luna Rivers" and "The Neon Collective" are selected', async () => {
+      context = await setup({ confirmDeletes: true, initialSelectedIds: ['entity-a', 'entity-b'] });
+    });
+    When('I open the node menu on "Luna Rivers"', async () => {
+      await context.screen.getByTestId('rf__node-entity-a').click({ button: 'right' });
+      await expect.element(context.screen.getByTestId('graph-context-menu')).toBeVisible();
+    });
+    Then('it offers "Copy 2 Concepts", "Cut 2 Concepts", "Duplicate 2 Concepts" and "Delete 2 Concepts" with platform shortcut hints and no rename', () => {
+      expect([
+        ['context-menu-copy', 'Copy 2 Concepts', formatShortcut('C')],
+        ['context-menu-cut', 'Cut 2 Concepts', formatShortcut('X')],
+        ['context-menu-duplicate', 'Duplicate 2 Concepts', formatShortcut('D')],
+        ['context-menu-delete-concept', 'Delete 2 Concepts', DELETE_HINT],
+      ].map(([testId]) => [testId, menuLabel(testId), menuHint(testId)])).toEqual([
+        ['context-menu-copy', 'Copy 2 Concepts', formatShortcut('C')],
+        ['context-menu-cut', 'Cut 2 Concepts', formatShortcut('X')],
+        ['context-menu-duplicate', 'Duplicate 2 Concepts', formatShortcut('D')],
+        ['context-menu-delete-concept', 'Delete 2 Concepts', DELETE_HINT],
+      ]);
+      expect(menuItem('context-menu-edit-title')).toBeNull();
+      expect(menuItem('context-menu-copy').getAttribute('aria-keyshortcuts')).toBe(IS_MAC ? 'Meta+C' : 'Control+C');
+    });
+    When('I choose "Delete 2 Concepts"', async () => {
+      await context.screen.getByTestId('context-menu-delete-concept').click();
+    });
+    Then('the confirmation asks to delete 2 concepts', async () => {
+      const dialog = context.screen.getByTestId('delete-confirm-dialog');
+      await expect.element(dialog).toHaveTextContent('Delete concepts?');
+      await expect.element(dialog).toHaveTextContent('delete 2 concepts');
+    });
+  });
+
+  Scenario('The node menu acts on the clicked concept when it is not selected', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas with nothing selected', async () => {
+      context = await setup();
+    });
+    When('I open the node menu on "Luna Rivers"', async () => {
+      await context.screen.getByTestId('rf__node-entity-a').click({ button: 'right' });
+      await expect.element(context.screen.getByTestId('graph-context-menu')).toBeVisible();
+    });
+    Then('it offers "Copy", "Cut", "Duplicate", "Edit Title" and "Delete Concept"', () => {
+      expect(['context-menu-copy', 'context-menu-cut', 'context-menu-duplicate', 'context-menu-edit-title', 'context-menu-delete-concept']
+        .map(menuLabel)).toEqual(['Copy', 'Cut', 'Duplicate', 'Edit Title', 'Delete Concept']);
+    });
+  });
+
+  Scenario('Paste Here pastes at the clicked point and waits for something to paste', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas where "The Neon Collective" is selected', async () => {
+      context = await setup({ initialSelectedIds: ['entity-b'] });
+    });
+    When('I open the canvas menu', async () => {
+      await openCanvasMenu(context.screen);
+    });
+    Then('"Paste Here" is disabled', async () => {
+      await expect.element(context.screen.getByTestId('context-menu-paste-here')).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.keyboard('{Escape}');
+      await expect.element(context.screen.getByTestId('graph-context-menu')).not.toBeInTheDocument();
+    });
+    When('I copy with the keyboard and choose "Paste Here" at a point on the canvas', async () => {
+      context.size = nodeSize('entity-b');
+      await userEvent.copy();
+      context.transform = viewport();
+      await openCanvasMenu(context.screen);
+      await context.screen.getByTestId('context-menu-paste-here').click();
+      await expect.poll(() => entities(context.ydoc).length).toBe(3);
+    });
+    Then('the copy is centred on that point', () => {
+      const anchor = toFlow(EMPTY_POINT, context.transform);
+      const copy = entityTitled(context.ydoc, 'The Neon Collective (copy)');
+      // A context-menu event reports whole pixels; the scaled test page makes
+      // that up to about one flow unit.
+      expect(Math.abs(copy.position_x - (anchor.x - context.size.width / 2))).toBeLessThanOrEqual(2);
+      expect(Math.abs(copy.position_y - (anchor.y - context.size.height / 2))).toBeLessThanOrEqual(2);
+    });
+  });
+
+  Scenario('A concept from another knowledgebase without a matching type becomes unidentified and I am told', ({ Given, When, Then, And }) => {
+    let context;
+    Given('the clipboard holds an "album" concept "Kind of Blue" copied in another knowledgebase', async () => {
+      context = await setup();
+      const payload = buildClipboardPayload({
+        id: 'foreign-payload',
+        source: { kbSlug: 'jazz-archive', schemaName: 'archive' },
+        schema: { concept_types: [{ type_name: 'album', attributes: [] }], arrow_types: [] },
+        concepts: [{
+          record: { concept_uuid: 'kind-of-blue', type_name: 'album', label: 'Kind of Blue' },
+          position: { x: 0, y: 0 },
+          size: { width: 160, height: 60 },
+          wiki: null,
+        }],
+        relations: [],
+        resolveLinkTarget: () => null,
+      });
+      graphClipboardStore.setCopy({ payload, ...serializeClipboardPayload(payload) });
+    });
+    When('I choose "Paste Here" at a point on the canvas', async () => {
+      await openCanvasMenu(context.screen);
+      await context.screen.getByTestId('context-menu-paste-here').click();
+    });
+    Then('"Kind of Blue" is pasted as an unidentified concept', async () => {
+      await expect.poll(() => entityTitled(context.ydoc, 'Kind of Blue')?.type_name).toBe('unidentified_flying_concept');
+    });
+    And('the message names the type "album" as left out', async () => {
+      await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent(
+        'Pasted 1 concept. Left out because this knowledgebase doesn\'t have them: type "album" (1 concept is now unidentified).',
+      );
+    });
+  });
+
+  Scenario('Clipboard content that is not from Kennisbaas is ignored', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas where the system clipboard holds plain text', async () => {
+      context = await setup();
+      const source = document.createElement('textarea');
+      source.value = 'plain words';
+      document.body.append(source);
+      source.select();
+      await userEvent.copy();
+      source.remove();
+    });
+    When('I paste with the keyboard over empty canvas', async () => {
+      await hoverEmptyCanvas(context.screen);
+      await userEvent.paste();
+    });
+    Then('no concept is added and no message is shown', async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(entities(context.ydoc)).toHaveLength(2);
+      await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent('');
+    });
+  });
+
+  Scenario('Delete still works right after a copy', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas where "The Neon Collective" was shift-selected', async () => {
+      context = await setup();
+      await userEvent.keyboard('{Shift>}');
+      await context.screen.getByTestId('rf__node-entity-b').click();
+      await userEvent.keyboard('{/Shift}');
+      expect(selectedIds()).toEqual(['entity-b']);
+    });
+    When('I copy with the keyboard and then press Backspace', async () => {
+      await userEvent.copy();
+      expect(graphClipboardStore.getEntry()?.payload.concepts.map(({ id }) => id)).toEqual(['entity-b']);
+      expect(document.activeElement?.hasAttribute(CLIPBOARD_SINK_ATTRIBUTE)).toBe(false);
+      await userEvent.keyboard('{Backspace}');
+    });
+    Then('"entity-b" is deleted', async () => {
+      await expect.poll(() => context.ydoc.getMap('entities').has('entity-b')).toBe(false);
+    });
+  });
+
+  Scenario('Backspace on a focused dialog button does not offer to delete the open concept', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas that asks before deleting, with "Luna Rivers" open behind an open dialog', async () => {
+      context = await setup({
+        confirmDeletes: true,
+        children: (
+          <Dialog open>
+            <DialogContent>
+              <DialogTitle>Settings</DialogTitle>
+              <DialogDescription>Any open dialog</DialogDescription>
+              <button type="button">Inside the dialog</button>
+            </DialogContent>
+          </Dialog>
+        ),
+      });
+      await expect.element(context.screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
+    });
+    When('I press Backspace on the dialog\'s button', async () => {
+      const button = context.screen.getByRole('button', { name: 'Inside the dialog' });
+      button.element().focus();
+      await expect.element(button).toHaveFocus();
+      await userEvent.keyboard('{Backspace}');
+    });
+    Then('no deletion is offered and "entity-a" still exists', async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(document.querySelector('[data-testid="delete-confirm-dialog"]')).toBeNull();
+      expect(context.ydoc.getMap('entities').has('entity-a')).toBe(true);
+    });
+  });
+});
