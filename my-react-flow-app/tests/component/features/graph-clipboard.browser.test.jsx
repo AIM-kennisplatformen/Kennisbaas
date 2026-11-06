@@ -385,8 +385,11 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
   });
 
   Scenario('Copying selected wiki text copies the text, not concepts', ({ Given, When, Then }) => {
-    Given('a canvas where "The Neon Collective" is selected and the wiki text is selected', async () => {
+    Given('a canvas where "The Neon Collective" was copied and the wiki text is then selected', async () => {
       await setup({ initialSelectedIds: ['entity-b'] });
+      // Concepts on the clipboard first, so the text copy has something to replace.
+      await userEvent.copy();
+      await expect.poll(() => graphClipboardStore.getEntry()?.payload.concepts.map(({ id }) => id)).toEqual(['entity-b']);
       const wikiSelector = `[contenteditable="true"]:not([${CLIPBOARD_SINK_ATTRIBUTE}])`;
       await expect.poll(() => document.querySelector(wikiSelector)).toBeTruthy();
       const wiki = document.querySelector(wikiSelector);

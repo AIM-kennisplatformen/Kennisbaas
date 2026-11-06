@@ -476,15 +476,15 @@ export function useGraphClipboard(options) {
       const fromSink = Boolean(sink) && (event.target === sink || sink.contains(event.target));
       try {
         if (!fromSink) {
-          if (event.defaultPrevented) return;
           const kind = keyTargetKind(event);
           const copiesText = kind === 'wiki' || kind === 'input' || hasTextSelection();
           if (copiesText) {
-            // Text copied elsewhere replaces what "Paste Here" may offer.
+            // Text copied elsewhere replaces what "Paste Here" may offer, also
+            // when its editor already handled the event (Lexical always does).
             if (event.type !== 'paste') graphClipboardStore.clear();
             return;
           }
-          if (kind !== 'canvas' || isDialogOpen()) return;
+          if (event.defaultPrevented || kind !== 'canvas' || isDialogOpen()) return;
         }
         if (event.type === 'paste') {
           handlePaste(event, fromSink);

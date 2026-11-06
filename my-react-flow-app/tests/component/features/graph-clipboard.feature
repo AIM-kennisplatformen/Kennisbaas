@@ -43,7 +43,7 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     Then no concept is selected and the rename field's text is selected
 
   Scenario: Copying selected wiki text copies the text, not concepts
-    Given a canvas where "The Neon Collective" is selected and the wiki text is selected
+    Given a canvas where "The Neon Collective" was copied and the wiki text is then selected
     When I copy with the keyboard
     Then the clipboard holds the text "Luna Rivers" and no concepts
 
