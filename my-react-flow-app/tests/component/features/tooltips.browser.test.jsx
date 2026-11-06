@@ -169,7 +169,9 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       await expect.element(screen.getByText('Data Quality')).toBeVisible();
     });
     When('I reach the tag with the keyboard', async () => {
-      document.activeElement?.blur?.();
+      // Start inside the panel, as a person would. From a blurred test frame
+      // the first Tab did not count as keyboard focus in the browser runner.
+      screen.getByTestId('subset-control').element().focus();
       await userEvent.tab();
       expect(document.activeElement).not.toBe(document.body);
       expect(document.activeElement?.textContent?.trim()).toBe('Data Quality');
