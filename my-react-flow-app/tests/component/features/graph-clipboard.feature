@@ -143,6 +143,13 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     When there is room again and I choose "Paste Here" at a point on the canvas
     Then "The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"
 
+  Scenario: A paste that could not be written keeps the cut for the next paste
+    Given a canvas where "The Neon Collective" was cut with the keyboard
+    When I paste with the keyboard but the paste cannot be written
+    Then nothing is pasted and the message says the clipboard content could not be pasted
+    When I paste with the keyboard again
+    Then "The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"
+
   Scenario: A cut is called off when its concepts change while the clipboard is written
     Given a canvas where a collaborator adds a relation to "The Neon Collective" while the system clipboard is written
     When I cut "The Neon Collective" from its node menu

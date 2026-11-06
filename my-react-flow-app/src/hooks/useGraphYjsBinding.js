@@ -339,15 +339,21 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
    *
    * @param {{entities: object[], edges: object[], wikis: object[]}} plan
    * @param {{capacityMessage?: string}} [options] message shown when the paste does not fit
+   * @returns {boolean} whether the fragment was written; false when the guard
+   *   or the transaction refused it, and then nothing was written
    */
-  const insertGraphFragment = useCallback((plan, { capacityMessage } = {}) => mutate(() => {
-    if (!ydoc) return;
-    insertGraphFragmentTransaction(ydoc, plan);
-  }, {
-    entityIds: plan.entities.map((entity) => entity.concept_uuid),
-    edgeIds: plan.edges.map((edge) => edge.arrow_uuid),
-    capacityMessage,
-  }), [ydoc, mutate]);
+  const insertGraphFragment = useCallback((plan, { capacityMessage } = {}) => {
+    let written = false;
+    const allowed = mutate(() => {
+      if (!ydoc) return;
+      written = insertGraphFragmentTransaction(ydoc, plan);
+    }, {
+      entityIds: plan.entities.map((entity) => entity.concept_uuid),
+      edgeIds: plan.edges.map((edge) => edge.arrow_uuid),
+      capacityMessage,
+    });
+    return allowed && written;
+  }, [ydoc, mutate]);
 
   /**
    * Delete an edge.

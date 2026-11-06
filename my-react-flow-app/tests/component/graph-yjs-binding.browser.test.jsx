@@ -112,6 +112,25 @@ test('a refused mutation pastes nothing', async () => {
   expect(document.getMap('entities').has('pasted-a')).toBe(false);
 });
 
+test('a fragment its transaction refuses reports that nothing was pasted', async () => {
+  const document = createDocument('Existing');
+  const { getBinding } = await renderCaptured(document, (mutation) => {
+    mutation();
+    return true;
+  });
+  // Text directly under the root: the transaction cannot import this wiki.
+  const unwritable = {
+    ...FRAGMENT,
+    wikis: [{ conceptId: 'pasted-a', state: { root: { type: 'root', version: 1, children: [{ type: 'text', version: 1, text: 'loose' }] } } }],
+  };
+
+  let result;
+  await reactAct(() => { result = getBinding().insertGraphFragment(unwritable); });
+
+  expect(result).toBe(false);
+  expect(document.getMap('entities').has('pasted-a')).toBe(false);
+});
+
 test('a paste over capacity writes nothing and shows the paste-specific message', async () => {
   const document = createDocument('Existing');
   document.transact(() => {

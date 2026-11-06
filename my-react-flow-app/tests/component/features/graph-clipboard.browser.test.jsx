@@ -18,9 +18,15 @@ import {
   CUT_CHANGED_MESSAGE,
   CUT_IN_TAB_MESSAGE,
   CUT_TOO_LARGE_MESSAGE,
+  UNREADABLE_CLIPBOARD_MESSAGE,
 } from '@/hooks/useGraphClipboard';
+import { insertGraphFragmentTransaction } from '@/yjs/graphTransactions';
 import { CLIPBOARD_SINK_ATTRIBUTE } from '@/utils/keyTargetKind';
 import { writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
+
+// Runs the real transactions; a scenario can make one refuse, which no user
+// action can provoke once the paste plan has checked capacity and wikis.
+vi.mock('@/yjs/graphTransactions', { spy: true });
 
 const feature = await loadFeature('./graph-clipboard.feature');
 
@@ -202,6 +208,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     // Await the unmount: unfinished, it would remove the next scenario's canvas.
     await cleanup();
     restoreScenarioSpies();
+    vi.mocked(insertGraphFragmentTransaction).mockReset();
     writeSkipDeleteConfirm(false);
   });
 
@@ -762,6 +769,32 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     });
     Then('"The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"', async () => {
       await expectNeonRestored(context.ydoc);
+    });
+  });
+
+  Scenario('A paste that could not be written keeps the cut for the next paste', ({ Given, When, Then }) => {
+    let context;
+    Given('a canvas where "The Neon Collective" was cut with the keyboard', async () => {
+      context = await setup({ initialSelectedIds: ['entity-b'] });
+      await userEvent.cut();
+      await expect.poll(() => context.ydoc.getMap('entities').has('entity-b')).toBe(false);
+    });
+    When('I paste with the keyboard but the paste cannot be written', async () => {
+      vi.mocked(insertGraphFragmentTransaction).mockImplementationOnce(() => false);
+      await hoverEmptyCanvas(context.screen);
+      await userEvent.paste();
+      await expect.poll(() => vi.mocked(insertGraphFragmentTransaction).mock.calls.length).toBe(1);
+    });
+    Then('nothing is pasted and the message says the clipboard content could not be pasted', async () => {
+      await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent(UNREADABLE_CLIPBOARD_MESSAGE);
+      expect(entities(context.ydoc).map(({ concept_uuid: id }) => id)).toEqual(['entity-a']);
+    });
+    When('I paste with the keyboard again', async () => {
+      await userEvent.paste();
+    });
+    Then('"The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"', async () => {
+      await expectNeonRestored(context.ydoc);
+      expect(entities(context.ydoc)).toHaveLength(2);
     });
   });
 

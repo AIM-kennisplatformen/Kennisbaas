@@ -12,6 +12,7 @@ import {
   fragmentTopLeftForAnchor,
   getRevealViewport,
 } from '../clipboard/graphPastePlan';
+import { canAddGraphRecords } from '../yjs/graphCapacity';
 import { isMod } from '../utils/platform';
 import { CLIPBOARD_SINK_ATTRIBUTE, isDialogOpen, keyTargetKind } from '../utils/keyTargetKind';
 
@@ -336,7 +337,12 @@ export function useGraphClipboard(options) {
       return false;
     }
     const { plan } = prepared;
-    if (plan.conceptIds.length === 0 || !commitPlan(plan)) return false;
+    if (plan.conceptIds.length === 0) return false;
+    if (!commitPlan(plan)) {
+      // Over the capacity the binding already says why; other refusals wrote nothing either.
+      if (canAddGraphRecords(current.ydoc, plan.conceptIds, plan.edgeIds)) current.notify(UNREADABLE_CLIPBOARD_MESSAGE);
+      return false;
+    }
     cascadeRef.current = { payloadId: payload.id, key: anchor.key, count };
     if (plan.mode === 'restore') graphClipboardStore.consumeCut(payload.id);
     current.notify(formatPasteNotice(plan.notices, plan.conceptIds.length));
