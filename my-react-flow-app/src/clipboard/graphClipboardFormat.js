@@ -11,6 +11,7 @@
  */
 
 import { EDITOR_NODE_TYPES } from '../lexical/editorNodes';
+import { normalizeExternalUrl } from '../utils/urlUtils';
 
 export const CLIPBOARD_KIND = 'kennisbaas.graph-fragment';
 export const CLIPBOARD_VERSION = 1;
@@ -333,7 +334,8 @@ function readAttributes(value, reason) {
 // Every node is rebuilt from an allow-list of the fields the wiki editor
 // writes, with values checked by type and range. Wrong values reject the
 // payload; inline styles become '' (the app never writes them, and a style can
-// fetch remote resources for every viewer); node state and unknown keys go.
+// fetch remote resources for every viewer); a link to a URL the link dialog
+// would not store keeps only its text; node state and unknown keys go.
 // Missing fields get Lexical's defaults: its importJSON copies them as-is, and
 // an undefined property would otherwise be synced into the Y.js tree.
 
@@ -445,7 +447,9 @@ function sanitizeWikiNode(node, depth) {
       break;
     case 'link':
       if (typeof node.url !== 'string' || node.url.length > 2048) fail('invalid-wiki');
-      target.url = node.url;
+      // Only what the editor's own link dialog stores. Any other URL
+      // (javascript:, data:, a relative path) loses the link, not its text.
+      target.url = normalizeExternalUrl(node.url);
       for (const field of ['rel', 'target', 'title']) {
         copyOrDefault(target, node, field, (value) => wikiStringOrNull(value, 256), null);
       }
@@ -475,10 +479,13 @@ function sanitizeWikiNode(node, depth) {
     return target;
   }
   if (!Array.isArray(node.children)) fail('invalid-wiki');
-  target.children = node.children.map((child) => {
+  // flatMap: a dropped link hands its text runs to its parent.
+  target.children = node.children.flatMap((child) => {
     if (!isPlainObject(child) || !allowedChildren.has(child.type)) fail('invalid-wiki');
     return sanitizeWikiNode(child, depth + 1);
   });
+  // A link's children are inline, and so are the children of whatever may hold a link.
+  if (type === 'link' && target.url === null) return target.children;
   return target;
 }
 

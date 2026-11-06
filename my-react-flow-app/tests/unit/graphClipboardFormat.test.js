@@ -368,6 +368,32 @@ describe('wiki sanitising', () => {
     expect(result.children[0].entityType).toBeNull();
   });
 
+  function externalLink(url, children) {
+    return { type: 'link', url, rel: null, target: null, title: null, version: 1, direction: null, format: '', indent: 0, children };
+  }
+
+  it.each([
+    ['javascript:', 'javascript:alert(document.cookie)'],
+    ['javascript: in capitals behind a space', ' JavaScript:alert(1)'],
+    ['data:', 'data:text/html,<script>alert(1)</script>'],
+    ['vbscript:', 'vbscript:msgbox(1)'],
+    ['file:', 'file:///etc/passwd'],
+    ['a relative path', '/admin'],
+  ])('keeps the text of a link to %s but not the link', (_name, url) => {
+    const [result] = sanitized([paragraph(text('see '), externalLink(url, [text('this', { format: 1 })]), text(' now'))]);
+    expect(result.children).toEqual([text('see '), text('this', { format: 1 }), text(' now')]);
+  });
+
+  it.each([
+    ['https:', 'https://example.com/a?b=1', 'https://example.com/a?b=1'],
+    ['mailto:', 'mailto:miles@example.com', 'mailto:miles@example.com'],
+    ['tel:', 'tel:+31201234567', 'tel:+31201234567'],
+    ['a bare domain, as the link dialog stores it', 'example.com/page', 'https://example.com/page'],
+  ])('keeps a link to %s the way the editor stores it', (_name, url, stored) => {
+    const [result] = sanitized([paragraph(externalLink(url, [text('site')]))]);
+    expect(result.children[0]).toEqual(expect.objectContaining({ type: 'link', url: stored, children: [text('site')] }));
+  });
+
   it('keeps every field the editor writes for headings, lists, quotes, code and links', () => {
     const children = [
       { type: 'heading', tag: 'h2', version: 1, direction: 'ltr', format: 'center', indent: 0, children: [text('Title')] },
