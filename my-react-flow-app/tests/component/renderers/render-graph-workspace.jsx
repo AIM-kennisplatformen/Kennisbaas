@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Provider as JotaiProvider, createStore } from 'jotai';
-import { applyEdgeChanges, Background, ReactFlow, ReactFlowProvider } from '@xyflow/react';
+import { createPortal } from 'react-dom';
+import { Provider as JotaiProvider, createStore, useAtomValue } from 'jotai';
+import { applyEdgeChanges, Background, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import * as Y from 'yjs';
 import '@xyflow/react/dist/style.css';
 
@@ -24,6 +25,13 @@ import { activeKnowledgebaseContextAtom } from '@/store/schemaAtom';
 import { getRelatedNodePlacement } from '@/utils/flowLayoutGeometry';
 import { createEntityAndEdgeTransaction } from '@/yjs/graphTransactions';
 import { CollaborationEditing, runUserMutation } from '@/collaboration/collaborationSession';
+import { useGraphYjsBinding } from '@/hooks/useGraphYjsBinding';
+import { useCanvasClipboard } from '@/hooks/useCanvasClipboard';
+import { useCanvasEscapeKey } from '@/hooks/useCanvasEscapeKey';
+import { GRAPH_DELETE_KEY_CODES, refuseDeleteBehindDialogs, useFocusedConceptDeleteKey } from '@/hooks/useFocusedConceptDeleteKey';
+import { graphNoticeAtom } from '@/store/graphNoticeAtom';
+import { selectGraphMessage } from '@/clipboard/canvasClipboardHelpers';
+import { contextMenuTargetIds } from '@/commands/targeting';
 
 const DEFAULT_ENTITIES = [
   { concept_uuid: 'entity-a', type_name: 'musician', label: 'Luna Rivers', has_wiki: true, position_x: 40, position_y: 60 },
@@ -50,6 +58,80 @@ function createAwareness() {
 }
 
 const NOOP = () => {};
+const NO_SUBSET = { fieldName: null, assignedValues: [] };
+const DEFAULT_CLIPBOARD_SCHEMA = {
+  schema_name: 'music',
+  concept_types: [
+    { type_name: 'musician', attributes: [] },
+    { type_name: 'band', attributes: [] },
+  ],
+  arrow_types: [{ type_name: 'generic_arrow', attributes: [] }],
+};
+
+/**
+ * Opt-in production clipboard wiring for clipboard scenarios. Mounted inside
+ * the React Flow and Jotai providers so it runs the same hooks as App: the
+ * graph binding (Y.js to atoms, paste and delete transactions), the canvas
+ * clipboard wiring and the focused-concept Delete key. Only how this renderer
+ * stores selection and focus is supplied here.
+ */
+function ClipboardBridge({
+  ydoc, schema, kbSlug, guard, canMutate, nodes, getSelectedIds, selectExactly, getFocusedConceptId,
+  cancelPendingFocus, onFocusedConceptRemoved, requestDelete, hasSelection, onReady,
+}) {
+  const binding = useGraphYjsBinding(ydoc, guard);
+  const { screenToFlowPosition } = useReactFlow();
+  const canvas = useCanvasClipboard({
+    ydoc,
+    schema,
+    graphSubset: NO_SUBSET,
+    kbSlug,
+    canMutate,
+    nodes,
+    getSelectedIds,
+    selectExactly,
+    getFocusedConceptId,
+    cancelPendingFocus,
+    onFocusedConceptRemoved,
+    insertGraphFragment: binding.insertGraphFragment,
+    deleteEntities: binding.deleteEntities,
+    requestDelete,
+  });
+  useFocusedConceptDeleteKey({
+    hasSelection,
+    getFocusedConceptId,
+    onDeleteFocused: (id) => requestDelete([id]),
+  });
+  useEffect(() => {
+    onReady({ canvas, screenToFlowPosition });
+  }, [canvas, onReady, screenToFlowPosition]);
+  const graphNotice = useAtomValue(graphNoticeAtom);
+  return createPortal(
+    <>
+      <p data-testid="graph-notice">{selectGraphMessage({ capacityError: binding.capacityError, graphNotice }) ?? ''}</p>
+      <p data-testid="graph-announcer" aria-live="polite" className="sr-only">{canvas.announcement}</p>
+    </>,
+    document.body,
+  );
+}
+
+/**
+ * Opt-in App keyboard: the same production listeners App mounts. The clipboard
+ * bridge already mounts the focused-concept Delete listener in clipboard mode.
+ */
+function AppKeyboardBridge({
+  withFocusedDelete, onEscapeInWiki, onEscapeOnCanvas, hasSelection, getFocusedConceptId, requestDelete,
+}) {
+  useCanvasEscapeKey({ onEscapeInWiki, onEscapeOnCanvas });
+  return withFocusedDelete ? (
+    <FocusedDeleteKey hasSelection={hasSelection} getFocusedConceptId={getFocusedConceptId} requestDelete={requestDelete} />
+  ) : null;
+}
+
+function FocusedDeleteKey({ hasSelection, getFocusedConceptId, requestDelete }) {
+  useFocusedConceptDeleteKey({ hasSelection, getFocusedConceptId, onDeleteFocused: (id) => requestDelete([id]) });
+  return null;
+}
 
 export function GraphWorkspace({
   initialEntities = DEFAULT_ENTITIES,
@@ -67,9 +149,15 @@ export function GraphWorkspace({
   // scenarios that assert on the todo list should pay for that.
   realTodoDrawer = false,
   editingState = CollaborationEditing.ENABLED,
-  // Opt-in: mirror App.jsx's window-level Escape and Delete listeners, which
-  // see every keydown that bubbles up to window and treat anything that is not
-  // a text field as the canvas.
+  // Opt-in: mount the production clipboard and mirror the graph from Y.js, so
+  // records written by production transactions render. Off for every other
+  // scenario, which keeps this renderer's hand-synced behaviour unchanged.
+  clipboard = false,
+  clipboardSchema = DEFAULT_CLIPBOARD_SCHEMA,
+  kbSlug = 'music',
+  children = null,
+  // Opt-in: App's keyboard as App mounts it: the window-level Escape and
+  // focused-concept Delete listeners, and React Flow's own delete keys.
   appKeyboard = false,
 }) {
   const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
@@ -125,6 +213,58 @@ export function GraphWorkspace({
     onDocumentReady(ydoc);
     return () => ydoc.destroy();
   }, [onDocumentReady, ydoc]);
+
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  const selectedIdsRef = useRef(selectedIds);
+  selectedIdsRef.current = selectedIds;
+  const [clipboardBridge, setClipboardBridge] = useState(null);
+  useEffect(() => {
+    if (!clipboard) return undefined;
+    const entities = ydoc.getMap('entities');
+    const entityIds = ydoc.getArray('entityIds');
+    const edgesMap = ydoc.getMap('edges');
+    const sameItems = (left, right) => left.length === right.length && left.every((item, index) => item === right[index]);
+    // Like the app's Jotai binding: only graph collections drive the canvas,
+    // never wiki edits (which the wiki plugins make in response to renders).
+    const mirror = () => {
+      const listed = new Set();
+      const nextEntities = [];
+      for (const id of entityIds.toArray().map(String)) {
+        if (listed.has(id)) continue;
+        listed.add(id);
+        const entity = entities.get(id);
+        if (entity) nextEntities.push(entity);
+      }
+      setEntitiesState((current) => (sameItems(current, nextEntities) ? current : nextEntities));
+      // Like the app's projection, only relations between existing concepts render.
+      const nextEdges = [...edgesMap.values()].filter((edge) => (
+        listed.has(String(edge.source_concept_uuid)) && listed.has(String(edge.target_concept_uuid))
+      ));
+      setEdgesState((current) => (sameItems(current, nextEdges) ? current : nextEdges));
+    };
+    entities.observe(mirror);
+    entityIds.observe(mirror);
+    edgesMap.observe(mirror);
+    return () => {
+      entities.unobserve(mirror);
+      entityIds.unobserve(mirror);
+      edgesMap.unobserve(mirror);
+    };
+  }, [clipboard, ydoc]);
+  // How this renderer stores selection and focus, for the shared clipboard wiring.
+  const clipboardHandlers = useMemo(() => ({
+    getSelectedIds: () => [...selectedIdsRef.current],
+    selectExactly: (ids) => setSelectedIds(new Set(ids)),
+    getFocusedConceptId: () => selectedIdRef.current,
+    cancelPendingFocus: () => {
+      clearTimeout(pendingNavigationRef.current);
+      pendingNavigationRef.current = null;
+    },
+    onFocusedConceptRemoved: () => setSelectedId(null),
+    hasSelection: () => selectedIdsRef.current.size > 0,
+    onReady: setClipboardBridge,
+  }), []);
 
   const yjs = useMemo(() => ({
     ydoc,
@@ -291,30 +431,6 @@ export function GraphWorkspace({
     setDontAskAgain(false);
   };
 
-  const appKeyboardRef = useRef(null);
-  useEffect(() => {
-    appKeyboardRef.current = (event) => {
-      const element = event.composedPath?.()[0] ?? event.target;
-      const kind = element?.isContentEditable ? 'wiki'
-        : (element?.tagName === 'INPUT' || element?.tagName === 'TEXTAREA') ? 'input' : 'canvas';
-      if (event.key === 'Escape' && !event.defaultPrevented) {
-        if (kind === 'wiki') setSelectedId(null);
-        else if (kind === 'canvas') setSelectedIds(new Set());
-      }
-      if ((event.key === 'Backspace' || event.key === 'Delete') && kind === 'canvas') {
-        // A selection stands in for React Flow's own delete key; otherwise App
-        // deletes the open concept.
-        if (selectedIds.size > 0) requestNodeDeletion([...selectedIds]);
-        else if (selectedId) requestNodeDeletion([selectedId]);
-      }
-    };
-  });
-  useEffect(() => {
-    if (!appKeyboard) return undefined;
-    const onKeyDown = (event) => appKeyboardRef.current?.(event);
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [appKeyboard]);
 
   const edges = edgesState.map((edge) => ({
     id: String(edge.arrow_uuid),
@@ -369,7 +485,14 @@ export function GraphWorkspace({
               }}
               onNodeContextMenu={(event, node) => {
                 event.preventDefault();
-                setMenuState({ type: 'node', nodeId: node.id, position: { x: event.clientX, y: event.clientY } });
+                setMenuState({
+                  type: 'node',
+                  nodeId: node.id,
+                  targetIds: clipboard && clipboardBridge
+                    ? clipboardBridge.canvas.contextMenu.targetIdsFor(node.id)
+                    : contextMenuTargetIds(node.id, [...selectedIds]),
+                  position: { x: event.clientX, y: event.clientY },
+                });
               }}
               onEdgesDelete={(deletedEdges) => deletedEdges.forEach((edge) => deleteEdge(edge.id))}
               onEdgesChange={(changes) => setEdgesState((current) => applyEdgeChanges(changes, current))}
@@ -380,7 +503,11 @@ export function GraphWorkspace({
               onPaneClick={() => { setMenuState(null); setSelectedIds(new Set()); }}
               onPaneContextMenu={(event) => {
                 event.preventDefault();
-                setMenuState({ type: 'canvas', position: { x: event.clientX, y: event.clientY }, flowPosition: { x: 0, y: 0 } });
+                const position = { x: event.clientX, y: event.clientY };
+                const flowPosition = clipboard && clipboardBridge
+                  ? clipboardBridge.screenToFlowPosition(position)
+                  : { x: 0, y: 0 };
+                setMenuState({ type: 'canvas', position, flowPosition });
               }}
               onEdgeClick={(_event, selectedEdge) => {
                 setEdgesState((current) => current.map((edge) => ({
@@ -390,22 +517,62 @@ export function GraphWorkspace({
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') setSelectedIds(new Set());
-                if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+                // Clipboard mode deletes like App: React Flow's delete keys and
+                // the production focused-concept listener.
+                if (clipboard || appKeyboard || (event.key !== 'Delete' && event.key !== 'Backspace')) return;
                 const edgeId = event.target.closest?.('.react-flow__edge')?.getAttribute('data-id');
                 if (edgeId) deleteEdge(edgeId);
                 else if (selectedIds.size > 0) requestNodeDeletion([...selectedIds]);
                 else if (selectedId) requestNodeDeletion([selectedId]);
               }}
+              deleteKeyCode={clipboard || appKeyboard ? GRAPH_DELETE_KEY_CODES : undefined}
+              onBeforeDelete={clipboard || appKeyboard ? refuseDeleteBehindDialogs(async ({ nodes: deletedNodes }) => {
+                if (deletedNodes.length === 0) return true;
+                requestNodeDeletion(deletedNodes.map((node) => node.id));
+                return false;
+              }) : undefined}
               fitView
             >
               <Background />
             </ReactFlow>
+            {appKeyboard && (
+              <AppKeyboardBridge
+                withFocusedDelete={!clipboard}
+                onEscapeInWiki={() => setSelectedId(null)}
+                onEscapeOnCanvas={() => setSelectedIds(new Set())}
+                hasSelection={clipboardHandlers.hasSelection}
+                getFocusedConceptId={clipboardHandlers.getFocusedConceptId}
+                requestDelete={requestNodeDeletion}
+              />
+            )}
+            {clipboard && (
+              <ClipboardBridge
+                ydoc={ydoc}
+                schema={clipboardSchema}
+                kbSlug={kbSlug}
+                guard={userMutationGuard}
+                canMutate={editingState !== CollaborationEditing.BLOCKED}
+                nodes={nodes}
+                requestDelete={requestNodeDeletion}
+                {...clipboardHandlers}
+              />
+            )}
             </NodeMeasurementProvider>
           </ReactFlowProvider>
           <GraphContextMenu
             menuState={menuState}
             onClose={() => setMenuState(null)}
-            onDeleteNode={(nodeId) => requestNodeDeletion([nodeId])}
+            onDeleteNode={(nodeId) => {
+              if (!clipboard) {
+                requestNodeDeletion([nodeId]);
+                return;
+              }
+              requestNodeDeletion(menuState?.targetIds ?? [nodeId]);
+              setMenuState(null);
+            }}
+            {...(clipboard && clipboardBridge
+              ? clipboardBridge.canvas.contextMenu.props(menuState, () => setMenuState(null))
+              : {})}
             onDeleteEdge={deleteEdge}
             onEditTitle={(nodeId) => {
               window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId } }));
@@ -471,6 +638,7 @@ export function GraphWorkspace({
               setDeleteRequest({ open: false, ids: [] });
             }}
           />
+          {children}
         </div>
       </YjsProvider>
     </JotaiProvider>

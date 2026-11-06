@@ -23,12 +23,17 @@ export const RELEASES = [
   {
     version: '0.17',
     date: '2026-11-05',
-    title: 'a manual in the editor',
+    title: 'a manual, tooltips, and copy & paste',
     changes: [
       'A **?** button at the bottom right, or the `?` key, opens this manual. **Releases** shows what changed, and a small dot on **?** means there is something new.',
       'Point at a button without words and it says what it does, with its shortcut where it has one; buttons you reach with `Tab` say it too.',
       'Buttons in the management panels that act at once, such as **Revoke** and **Unassign**, say what they will do before you click.',
       'When a panel or dialog closes, the button you return to no longer pops up a tooltip that takes your next `Esc`.',
+      'Copy, cut and paste concepts with `Mod+C`, `Mod+X` and `Mod+V`, or from the right-click menu, which now acts on the whole selection. The relations between them and their wiki text come along, and pasted cards land under the pointer.',
+      'A cut takes effect at once. The first paste in the same knowledge base, in the same tab and before you reload or close it, brings the concepts back with their relations and links; anywhere else a paste makes copies.',
+      '`Mod+D` duplicates the selection and `Mod+A` selects every card on the map. A pasted concept gets “(copy)” only when its title is already taken, and pasting into another knowledge base says what it had to leave out.',
+      '`Delete` now also removes the selected concepts, after the same question as `Backspace`.',
+      'Keys you press in a dialog, such as this manual, no longer act on the map behind it.',
     ],
   },
   {

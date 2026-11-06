@@ -1,7 +1,8 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
-import { createEntityAndEdgeTransaction } from '../../src/yjs/graphTransactions';
+import { createEntityAndEdgeTransaction, insertGraphFragmentTransaction } from '../../src/yjs/graphTransactions';
+import { readWikiSnapshot, writeWikiSnapshot } from '../../src/clipboard/wikiSnapshot';
 
 it('publishes a wiki-created entity, edge, and empty wiki registry as one Y.js update', () => {
   const ydoc = new Y.Doc();
@@ -71,4 +72,124 @@ it.each([
   } finally {
     ydoc.destroy();
   }
+});
+
+function paragraphState(text) {
+  return {
+    root: {
+      type: 'root', version: 1, direction: null, format: '', indent: 0,
+      children: [{
+        type: 'paragraph', version: 1, direction: null, format: '', indent: 0, textFormat: 0, textStyle: '',
+        children: [{ type: 'text', version: 1, text, format: 0, style: '', mode: 'normal', detail: 0 }],
+      }],
+    },
+  };
+}
+
+function textOf(state) {
+  return state?.root.children.map((paragraph) => paragraph.children.map((child) => child.text).join('')).join('\n') ?? null;
+}
+
+function fragment(overrides = {}) {
+  return {
+    entities: [
+      { concept_uuid: 'copy-a', type_name: 'genre', label: 'Jazz (copy)', position_x: 10, position_y: 20, has_wiki: true, is_unplaced: false },
+      { concept_uuid: 'copy-b', type_name: 'genre', label: 'Bebop (copy)', position_x: 210, position_y: 20, has_wiki: false, is_unplaced: false },
+    ],
+    edges: [{
+      arrow_uuid: 'copy-edge', type_name: 'generic_arrow', source_concept_uuid: 'copy-a', target_concept_uuid: 'copy-b',
+      label_forward: 'includes', label_backward: '', flipped_direction: false, description: '',
+    }],
+    wikis: [{ conceptId: 'copy-a', keepExistingRoot: false, state: paragraphState('Copied wiki') }],
+    ...overrides,
+  };
+}
+
+describe('insertGraphFragmentTransaction', () => {
+  it('publishes concepts, relations, registry entries and wikis as one Y.js update', () => {
+    const ydoc = new Y.Doc();
+    ydoc.getArray('entityIds').push(['existing']);
+    const updates = [];
+    ydoc.on('update', (update) => updates.push(update));
+
+    expect(insertGraphFragmentTransaction(ydoc, fragment())).toBe(true);
+
+    expect(updates).toHaveLength(1);
+    expect(ydoc.getArray('entityIds').toArray()).toEqual(['existing', 'copy-a', 'copy-b']);
+    expect(ydoc.getMap('entities').get('copy-a')).toEqual(expect.objectContaining({ label: 'Jazz (copy)', position_x: 10 }));
+    expect(ydoc.getMap('edges').get('copy-edge')).toEqual(expect.objectContaining({
+      source_concept_uuid: 'copy-a', target_concept_uuid: 'copy-b', label_forward: 'includes',
+    }));
+    expect(ydoc.getMap('wikis').get('copy-a')).toBe('registered');
+    expect(ydoc.getMap('wikis').has('copy-b')).toBe(false);
+    expect(textOf(readWikiSnapshot(ydoc, 'copy-a'))).toBe('Copied wiki');
+    ydoc.destroy();
+  });
+
+  it('writes nothing when the fragment does not fit the capacity', () => {
+    const ydoc = new Y.Doc();
+    ydoc.transact(() => {
+      for (let i = 0; i < 9_998; i += 1) ydoc.getMap('entities').set(`n${i}`, {});
+    });
+    const updates = [];
+    ydoc.on('update', (update) => updates.push(update));
+
+    expect(insertGraphFragmentTransaction(ydoc, fragment())).toBe(false);
+
+    expect(updates).toHaveLength(0);
+    expect(ydoc.getMap('entities').has('copy-a')).toBe(false);
+    expect(ydoc.share.has('wiki-root-copy-a')).toBe(false);
+    ydoc.destroy();
+  });
+
+  it('keeps a restored concept\u2019s live wiki and re-registers it so the server stores it again', () => {
+    const ydoc = new Y.Doc();
+    ydoc.transact(() => writeWikiSnapshot(ydoc, 'copy-a', paragraphState('Latest live text')));
+    ydoc.getMap('wikis').set('copy-a', 'registered');
+    const registryChanges = [];
+    ydoc.getMap('wikis').observe((event) => registryChanges.push(...event.keysChanged));
+
+    insertGraphFragmentTransaction(ydoc, fragment({
+      wikis: [{ conceptId: 'copy-a', keepExistingRoot: true, state: paragraphState('Snapshot from the cut') }],
+    }));
+
+    expect(textOf(readWikiSnapshot(ydoc, 'copy-a'))).toBe('Latest live text');
+    expect(registryChanges).toEqual(['copy-a']);
+    ydoc.destroy();
+  });
+
+  it('writes the snapshot of a restored concept whose live wiki is gone', () => {
+    const ydoc = new Y.Doc();
+    insertGraphFragmentTransaction(ydoc, fragment({
+      wikis: [{ conceptId: 'copy-a', keepExistingRoot: true, state: paragraphState('Snapshot from the cut') }],
+    }));
+    expect(textOf(readWikiSnapshot(ydoc, 'copy-a'))).toBe('Snapshot from the cut');
+    ydoc.destroy();
+  });
+
+  it('writes nothing at all when a wiki cannot be imported, not even the concepts before it', () => {
+    const ydoc = new Y.Doc();
+    const updates = [];
+    ydoc.on('update', (update) => updates.push(update));
+
+    const result = insertGraphFragmentTransaction(ydoc, fragment({
+      wikis: [
+        { conceptId: 'copy-a', keepExistingRoot: false, state: paragraphState('Fine') },
+        { conceptId: 'copy-b', keepExistingRoot: false, state: { root: { type: 'root', children: [{ type: 'text', text: 'loose' }] } } },
+      ],
+    }));
+
+    expect(result).toBe(false);
+    expect(updates).toHaveLength(0);
+    expect(ydoc.getMap('entities').size).toBe(0);
+    ydoc.destroy();
+  });
+
+  it('does not list an id twice in entityIds', () => {
+    const ydoc = new Y.Doc();
+    ydoc.getArray('entityIds').push(['copy-a']);
+    insertGraphFragmentTransaction(ydoc, fragment());
+    expect(ydoc.getArray('entityIds').toArray()).toEqual(['copy-a', 'copy-b']);
+    ydoc.destroy();
+  });
 });

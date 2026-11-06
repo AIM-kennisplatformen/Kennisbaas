@@ -7,7 +7,7 @@ import {
   relationshipsAtom
 } from '../store/knowledgeGraphAtoms';
 import { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
-import { createEntityAndEdgeTransaction } from '../yjs/graphTransactions';
+import { createEntityAndEdgeTransaction, insertGraphFragmentTransaction } from '../yjs/graphTransactions';
 import { createEdgeRecordIndex } from '../utils/edgeRecordIndex';
 import { canAddGraphRecords, GRAPH_CAPACITY_MESSAGE, MAX_GRAPH_RECORDS } from '../yjs/graphCapacity';
 export { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
@@ -39,7 +39,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
   const mutate = useCallback((mutation, options) => {
     if (options?.entityIds || options?.edgeIds) {
       if (!canAddGraphRecords(ydoc, options.entityIds, options.edgeIds)) {
-        setCapacityError(GRAPH_CAPACITY_MESSAGE);
+        setCapacityError(options.capacityMessage ?? GRAPH_CAPACITY_MESSAGE);
         return false;
       }
       setCapacityError(null);
@@ -334,6 +334,28 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
   }, { entityIds: [entityData.concept_uuid], edgeIds: [edgeData.arrow_uuid] }), [ydoc, entitiesMap, entityIdsArray, edgesMap, mutate]);
 
   /**
+   * Write a planned paste (concepts, relations, wikis) as one transaction.
+   * The plan must come from `planGraphPaste`, which validated every input.
+   *
+   * @param {{entities: object[], edges: object[], wikis: object[]}} plan
+   * @param {{capacityMessage?: string}} [options] message shown when the paste does not fit
+   * @returns {boolean} whether the fragment was written; false when the guard
+   *   or the transaction refused it, and then nothing was written
+   */
+  const insertGraphFragment = useCallback((plan, { capacityMessage } = {}) => {
+    let written = false;
+    const allowed = mutate(() => {
+      if (!ydoc) return;
+      written = insertGraphFragmentTransaction(ydoc, plan);
+    }, {
+      entityIds: plan.entities.map((entity) => entity.concept_uuid),
+      edgeIds: plan.edges.map((edge) => edge.arrow_uuid),
+      capacityMessage,
+    });
+    return allowed && written;
+  }, [ydoc, mutate]);
+
+  /**
    * Delete an edge.
    */
   const deleteEdge = useCallback((edgeId) => mutate(() => {
@@ -380,6 +402,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
     // Edge operations
     createEdge,
     createEntityAndEdge,
+    insertGraphFragment,
     deleteEdge,
     updateEdge,
     updateEdgeField,

@@ -19,6 +19,12 @@ import { CustomNode } from './components/CustomNode';
 import { NodeMeasurementProvider } from './contexts/NodeMeasurementContext';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { useGraphBounds } from './hooks/useGraphBounds';
+import { GRAPH_DELETE_KEY_CODES, refuseDeleteBehindDialogs, useFocusedConceptDeleteKey } from './hooks/useFocusedConceptDeleteKey';
+import { useCanvasClipboard } from './hooks/useCanvasClipboard';
+import { useCanvasEscapeKey } from './hooks/useCanvasEscapeKey';
+import { graphClipboardStore } from './clipboard/graphClipboardStore';
+import { graphNoticeAtom } from './store/graphNoticeAtom';
+import { selectGraphMessage } from './clipboard/canvasClipboardHelpers';
 import { notifyUserSessionChanged, useUserSession } from './hooks/useUserSession';
 import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
@@ -36,7 +42,7 @@ import { buildKnowledgebasePageTitle } from './utils/pageTitle';
 import { PublicGraphView } from './public/PublicGraphView';
 import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
 import { applyNodeDistances, createGraphProjection, getVisibleGraphEntities } from './utils/graphProjection';
-import { applyFlowNodeChanges, applyNodeSelection, restoreNodePositions } from './utils/flowNodeChanges';
+import { applyFlowNodeChanges, applyNodeSelection, applyNodeSelectionSet, restoreNodePositions } from './utils/flowNodeChanges';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
 import { activeKnowledgebaseContextAtom, getDefaultArrowTypeFromSchema, getSchemaContextIdentity, schemaReadinessAtom } from './store/schemaAtom';
 import { knowledgebaseTransitionAtom } from './store/knowledgebaseTransitionAtom';
@@ -83,6 +89,7 @@ import {
   CMD_EDGE_START_EDIT_LABEL,
   CMD_VIEW_FIT_MAP,
   CMD_VIEW_ZOOM_TO_100,
+  contextMenuTargetIds,
 } from './commands';
 import {
   DEFAULT_MIN_ZOOM,
@@ -259,23 +266,6 @@ function calculateViewportForSelection(selectedNode, allNodes, allEdges, current
   return { x: newViewportX, y: newViewportY, zoom: newZoom };
 }
 
-/**
- * Where a key press landed: the wiki editor (the app's only contenteditable),
- * some other text field, or the canvas.
- *
- * Classify by the event's target, never by `document.activeElement`: Chromium
- * routes a key press to whatever holds the selection, and after a programmatic
- * caret placement `activeElement` can still report `<body>` while the keys
- * genuinely reach the editor.
- */
-function keyTargetKind(e) {
-  const el = e.composedPath?.()[0] ?? e.target;
-  if (el?.isContentEditable) return 'wiki';
-  const tag = el?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA') return 'input';
-  return 'canvas';
-}
-
 function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout }) {
   const [nodes, setNodes] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
@@ -389,6 +379,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     isSeededWorkspace,
     users: connectedUsers = [],
     awareness,
+    insertGraphFragment,
+    canUserMutate = false,
   } = useYjs();
 
   // Type Selector Menu state
@@ -670,29 +662,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       : ns));
   }, [setNodes]);
 
-  // Context-dependent Escape (#17 AC-11, #18 AC-6). Priority, top down:
-  //  - a sub-UI already handled it (wiki floating toolbar, link popover, wiki
-  //    link autocomplete): they either preventDefault or stop propagation.
-  //  - inside the wiki editor: close the editor panel.
-  //  - inside any other text field (inline rename, edge label, panel title):
-  //    leave it to that field, which reverts its own edit.
-  //  - otherwise: clear the multi-selection.
-  useEffect(() => {
-    const onEscape = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      const kind = keyTargetKind(e);
-      // The wiki needs no explicit commit — every keystroke already persisted
-      // to Y.js — so Escape just closes the panel, like its close button does.
-      if (kind === 'wiki') {
-        if (selectedNodeRef.current) clearCcnRef.current?.();
-        return;
-      }
-      if (kind === 'input') return;
-      deselectAllNodes();
-    };
-    window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
-  }, [deselectAllNodes]);
+  // Context-dependent Escape (#17 AC-11, #18 AC-6): close the wiki from inside
+  // it, leave text fields and dialogs alone, otherwise clear the selection.
+  useCanvasEscapeKey({
+    onEscapeInWiki: () => {
+      if (selectedNodeRef.current) clearCcnRef.current?.();
+    },
+    onEscapeOnCanvas: deselectAllNodes,
+  });
   
   const onNodesChange = useCallback(
     (changes) => {
@@ -1699,14 +1676,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // Persist selected concepts before React Flow mutates its local node state.
   // Waiting until onNodesDelete can race the controlled-node reconstruction,
   // which may reintroduce the entity before the Y.js observer clears Jotai.
-  const onBeforeDelete = useCallback(
-    async ({ nodes: nodesToDelete }) => {
+  const onBeforeDelete = useMemo(
+    () => refuseDeleteBehindDialogs(async ({ nodes: nodesToDelete }) => {
       if (!nodesToDelete || nodesToDelete.length === 0) return true;
       const confirmed = await confirmNodeDeletion(nodesToDelete.length);
       if (!confirmed) return false;
       deleteEntities(nodesToDelete.map((node) => String(node.id)));
       return true;
-    },
+    }),
     [confirmNodeDeletion, deleteEntities],
   );
 
@@ -1779,8 +1756,10 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       type: 'node',
       position: { x: event.clientX, y: event.clientY },
       nodeId: node.id,
+      // The whole selection when the clicked concept is part of it.
+      targetIds: contextMenuTargetIds(node.id, getNodes().filter((n) => n.selected).map((n) => n.id)),
     });
-  }, []);
+  }, [getNodes]);
 
   const onEdgeContextMenu = useCallback((event, edge) => {
     if (event.ctrlKey) {
@@ -1809,6 +1788,56 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     closeContextMenu();
   }, [deselectAllNodes, closeContextMenu]);
 
+  // --- Graph clipboard (copy, cut, paste, duplicate, select all) ---
+  // The wiring lives in useCanvasClipboard, shared with the component-test
+  // workspace; App only says how it stores selection and focus.
+  const canMutateGraph = canUserMutate && !isAnimating && draggingNodeId == null;
+  const detailPanelWidthRef = useRef(detailPanelWidth);
+  detailPanelWidthRef.current = detailPanelWidth;
+  const dispatchRef = useRef(null);
+
+  const cancelPendingCcn = useCallback(() => {
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
+    }
+  }, []);
+
+  const canvasClipboard = useCanvasClipboard({
+    ydoc,
+    schema,
+    graphSubset,
+    kbSlug: routeTeamSlug,
+    canMutate: canMutateGraph,
+    minZoom: dynamicMinZoom,
+    nodes,
+    getSelectedIds: () => getNodes().filter((n) => n.selected).map((n) => String(n.id)),
+    // A selection set directly on the nodes never activates the CCN.
+    selectExactly: (ids) => setNodes((current) => applyNodeSelectionSet(current, ids)),
+    getFocusedConceptId: () => selectedNodeRef.current?.id ?? null,
+    cancelPendingFocus: cancelPendingCcn,
+    onFocusedConceptRemoved: () => clearCcn(),
+    containerRef: reactFlowContainerRef,
+    getPanelRight: () => (selectedNodeRef.current
+      ? getDetailPanelFrame({
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        panelWidth: detailPanelWidthRef.current,
+      }).right
+      : null),
+    insertGraphFragment,
+    deleteEntities,
+    // #32: the menu's targets (selection or the clicked concept), confirmed
+    // with their count, deleted through the command layer.
+    requestDelete: async (nodeIds) => {
+      cancelPendingCcn();
+      const confirmed = await confirmNodeDeletion(nodeIds.length);
+      if (!confirmed) return;
+      dispatchRef.current?.(CMD_NODE_DELETE, { nodeIds });
+    },
+  });
+
   // --- Command layer: dispatch function for executing commands ---
   const { dispatch } = useCommandDispatch({
     selectedNode,
@@ -1819,6 +1848,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     tsmOpen,
     detailPanelWidth,
     schema,
+    canMutate: canMutateGraph,
+    clipboard: canvasClipboard.clipboard,
     deleteEntity,
     deleteEntities,
     deleteEdge,
@@ -1844,6 +1875,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     clearCcn,
     handleFcoseLayout,
   });
+
+  dispatchRef.current = dispatch;
 
   // --- Context menu action handlers (delegating to command layer) ---
 
@@ -1910,38 +1943,12 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     });
   }, [contextMenu, nodes]);
 
-  const handleContextDeleteNode = useCallback(async (nodeId) => {
-    contextMenuOpenRef.current = false;
-    setContextMenu(null);
-    // Cancel any pending CCN selection timer
-    if (pendingSelectionTimerRef.current) {
-      clearTimeout(pendingSelectionTimerRef.current);
-      pendingSelectionTimerRef.current = null;
-      pendingSelectionRef.current = null;
-    }
-    // #32: confirm before deleting (same dialog as the Backspace/Delete path).
-    const confirmed = await confirmNodeDeletion(1);
-    if (!confirmed) return;
-    // Delegate to command layer (handles CCN clearing + cascade deletion)
-    dispatch(CMD_NODE_DELETE, { nodeId });
-  }, [dispatch, confirmNodeDeletion]);
-
   // Delete/Backspace with nothing selected removes the focused concept (#18
-  // AC-2). React Flow's built-in delete only takes nodes carrying `selected`,
-  // so after an Escape-deselect the still-open wiki's concept had no keyboard
-  // route to deletion. Same confirmation and command as the context menu.
-  useEffect(() => {
-    const onDeleteKey = async (e) => {
-      if (e.key !== 'Backspace' && e.key !== 'Delete') return;
-      // No `defaultPrevented` guard here: React Flow's own key watcher already
-      // calls preventDefault on every canvas Backspace (to stop the browser
-      // navigating back), so it says nothing about whether anything was deleted.
-      // AC-3: inside a text field the key edits text, never a concept.
-      if (keyTargetKind(e) !== 'canvas') return;
-      // A multi-selection is React Flow's own path; don't delete twice.
-      if (getNodes().some((n) => n.selected)) return;
-      const ccn = selectedNodeRef.current;
-      if (!ccn) return;
+  // AC-2), with the same confirmation and command as the context menu.
+  useFocusedConceptDeleteKey({
+    hasSelection: () => getNodes().some((n) => n.selected),
+    getFocusedConceptId: () => selectedNodeRef.current?.id ?? null,
+    onDeleteFocused: async (nodeId) => {
       // The deferred CCN timer must not resurrect a node we are deleting.
       if (pendingSelectionTimerRef.current) {
         clearTimeout(pendingSelectionTimerRef.current);
@@ -1950,11 +1957,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       }
       const confirmed = await confirmNodeDeletion(1);
       if (!confirmed) return;
-      dispatch(CMD_NODE_DELETE, { nodeId: ccn.id });
-    };
-    window.addEventListener('keydown', onDeleteKey);
-    return () => window.removeEventListener('keydown', onDeleteKey);
-  }, [getNodes, confirmNodeDeletion, dispatch]);
+      dispatch(CMD_NODE_DELETE, { nodeId });
+    },
+  });
 
   const handleContextEditLabel = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
@@ -2527,6 +2532,10 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           panActivationKeyCode="Space"
           selectionMode={SelectionMode.Partial}
           multiSelectionKeyCode="Shift"
+          // Backspace and Delete both delete (the menu shows Del on Windows and
+          // Linux); React Flow's own delete runs through onBeforeDelete's
+          // confirmation, and does nothing while a dialog is open.
+          deleteKeyCode={GRAPH_DELETE_KEY_CODES}
           selectionKeyCode={null}
           fitView
           // Issue #99: dynamic zoom-out limit — React Flow applies this to
@@ -2550,10 +2559,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onTabComplete={handleEdgeLabelTabComplete}
         />
 
+        {/* Clipboard results for screen readers; the selection is the visual feedback. */}
+        <p className="sr-only" aria-live="polite" data-testid="graph-announcer">{canvasClipboard.announcement}</p>
+
         {/* Graph Context Menu — absolutely positioned at the right-click location */}
         <GraphContextMenu
           menuState={contextMenu}
           selectedCount={selectedCount}
+          {...canvasClipboard.contextMenu.props(contextMenu, closeContextMenu)}
           onDeselectAll={handleContextDeselectAll}
           onClose={closeContextMenu}
           onFitMap={handleContextFitMap}
@@ -2561,7 +2574,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onAddNode={handleContextAddNode}
           onEditTitle={handleContextEditTitle}
           onChangeType={handleContextChangeType}
-          onDeleteNode={handleContextDeleteNode}
           onEditLabel={handleContextEditLabel}
           onFlipDirection={handleContextFlipDirection}
           onDeleteEdge={handleContextDeleteEdge}
@@ -2687,6 +2699,7 @@ function KnowledgebaseRoom() {
   }, [navigate, slug]);
 
   const handleLogout = useCallback(() => {
+    graphClipboardStore.forget();
     clearStoredUserToken();
     clearStoredAuthToken();
     navigate('/login', { replace: true });
@@ -2755,6 +2768,7 @@ function RootAuthPage() {
   const userSession = useUserSession();
 
   const handleAccountLogout = useCallback(() => {
+    graphClipboardStore.forget();
     clearStoredUserToken();
     clearStoredAuthToken();
     notifyUserSessionChanged();
@@ -3261,6 +3275,7 @@ function YjsInitializer({
   }, [activeContext?.teamId, contextMatches, readyForIdentity, schemaError, schemaReady, startupState, store, teamSlug, transition]);
 
   const yjsBinding = useGraphYjsBinding(ydoc, userMutationGuard);
+  const graphNotice = useAtomValue(graphNoticeAtom);
   const wikiYjsBinding = useWikiYjsBinding(ydoc, teamSlug);
   const { entityIdsArray, entitiesMap } = yjsBinding;
   const { seedWikisIfEmpty } = wikiYjsBinding;
@@ -3379,7 +3394,14 @@ function YjsInitializer({
 
   return (
     <YjsProvider value={contextValue}>
-      <CollaborationStatus session={collaborationSession} capacityError={yjsBinding.capacityError ?? serverCapacityError} />
+      <CollaborationStatus
+        session={collaborationSession}
+        capacityError={selectGraphMessage({
+          capacityError: yjsBinding.capacityError,
+          graphNotice,
+          serverCapacityError,
+        })}
+      />
       {transition && transition.phase !== 'error' ? null : schemaError ? (
         <CollaborationStartupScreen
           startupState={StartupState.ERROR}

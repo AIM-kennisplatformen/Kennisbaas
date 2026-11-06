@@ -268,11 +268,15 @@ export class WikiLinkNode extends ElementNode {
   }
 
   static importJSON(serializedNode) {
-    const node = $createWikiLinkNode(
+    // Lexical appends the serialized children itself. Creating the node with
+    // $createWikiLinkNode would add a second text child and double the link text.
+    const node = $applyNodeReplacement(new WikiLinkNode(
       serializedNode.target,
-      serializedNode.displayText,
-      serializedNode.targetId ?? null
-    );
+      serializedNode.displayText ?? null,
+      null,
+      undefined,
+      serializedNode.targetId ?? null,
+    ));
     if (serializedNode.entityType) {
       node.setEntityType(serializedNode.entityType);
     }

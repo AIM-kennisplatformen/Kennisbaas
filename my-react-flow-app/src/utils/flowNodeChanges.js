@@ -32,6 +32,19 @@ export function applyNodeSelection(nodes, selectedId = null) {
   return next;
 }
 
+/** Select exactly the nodes in `selectedIds` (a Set), keeping unchanged nodes by reference. */
+export function applyNodeSelectionSet(nodes, selectedIds) {
+  let next = nodes;
+  for (let index = 0; index < nodes.length; index += 1) {
+    const node = nodes[index];
+    const selected = selectedIds.has(String(node.id));
+    if (Boolean(node.selected) === selected) continue;
+    if (next === nodes) next = nodes.slice();
+    next[index] = { ...node, selected };
+  }
+  return next;
+}
+
 // Rejected writes must restore the current document, not the drag-start snapshot.
 export function restoreNodePositions(nodes, rejectedIds, entitiesMap) {
   let changed = false;

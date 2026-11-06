@@ -19,4 +19,10 @@ export const SHORTCUTS = {
   // Both open the same link suggestions (concepts, plus Link to URL…).
   linkConcept: ['Mod', 'Shift', 'K'],
   linkConceptShort: ['Mod', 'K'],
+  // The canvas clipboard (useGraphClipboard); the context menu shows these too.
+  copy: ['Mod', 'C'],
+  cut: ['Mod', 'X'],
+  paste: ['Mod', 'V'],
+  duplicate: ['Mod', 'D'],
+  selectAll: ['Mod', 'A'],
 };
