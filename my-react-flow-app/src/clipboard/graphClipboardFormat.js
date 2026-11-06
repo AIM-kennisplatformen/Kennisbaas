@@ -238,21 +238,44 @@ export function serializeClipboardPayload(payload) {
 const BASE64URL = /^[A-Za-z0-9_-]*$/;
 
 /**
- * Find, decode and validate a payload inside clipboard HTML. Plain string
- * scanning is enough: the encoded value contains no quote, `<` or `&`.
+ * Locate the marker attribute's value in clipboard HTML, however the browser
+ * wrapped or re-quoted it. Plain string scanning is enough: the encoded value
+ * contains no quote, `<` or `&`.
  *
- * @returns {{status: 'none'} | {status: 'invalid', reason: string} | {status: 'ok', payload: object}}
+ * @returns {{status: 'none'} | {status: 'malformed'} | {status: 'found', start: number, end: number}}
  */
-export function extractClipboardPayload(html) {
+function findMarkerValue(html) {
   if (typeof html !== 'string') return { status: 'none' };
   const marker = `${CLIPBOARD_HTML_ATTRIBUTE}=`;
   const markerIndex = html.indexOf(marker);
   if (markerIndex < 0) return { status: 'none' };
   const quote = html[markerIndex + marker.length];
-  if (quote !== '"' && quote !== "'") return { status: 'invalid', reason: 'malformed' };
+  if (quote !== '"' && quote !== "'") return { status: 'malformed' };
   const start = markerIndex + marker.length + 1;
   const end = html.indexOf(quote, start);
-  if (end < 0) return { status: 'invalid', reason: 'malformed' };
+  return end < 0 ? { status: 'malformed' } : { status: 'found', start, end };
+}
+
+/**
+ * The marker value of clipboard HTML, or null without one. Clipboards rewrite
+ * the HTML around it (a charset tag, a fragment wrapper), so compare this,
+ * never the whole string, to recognise a copy this tab made.
+ */
+export function clipboardMarkerValue(html) {
+  const found = findMarkerValue(html);
+  return found.status === 'found' ? html.slice(found.start, found.end) : null;
+}
+
+/**
+ * Find, decode and validate a payload inside clipboard HTML.
+ *
+ * @returns {{status: 'none'} | {status: 'invalid', reason: string} | {status: 'ok', payload: object}}
+ */
+export function extractClipboardPayload(html) {
+  const found = findMarkerValue(html);
+  if (found.status === 'none') return { status: 'none' };
+  if (found.status === 'malformed') return { status: 'invalid', reason: 'malformed' };
+  const { start, end } = found;
   if (end - start > CLIPBOARD_LIMITS.maxEncodedLength + ENCODING_PREFIX.length) {
     return { status: 'invalid', reason: 'too-large' };
   }

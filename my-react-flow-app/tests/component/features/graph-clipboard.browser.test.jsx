@@ -862,6 +862,38 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     });
   });
 
+  Scenario('A copy too large for other tabs still pastes in the tab that copied it after the browser rewrote it', ({ Given, When, Then }) => {
+    let context;
+    const longTitle = 'N'.repeat(70_000);
+    Given('a canvas where a selected concept has a title too long for the clipboard and was copied with the keyboard', async () => {
+      context = await setup({
+        initialEntities: [
+          { concept_uuid: 'entity-a', type_name: 'musician', label: 'Luna Rivers', has_wiki: true, position_x: 40, position_y: 60 },
+          { concept_uuid: 'entity-b', type_name: 'band', label: longTitle, has_wiki: false, position_x: 320, position_y: 180 },
+        ],
+        initialSelectedIds: ['entity-b'],
+      });
+      await userEvent.copy();
+      await expect.poll(() => graphClipboardStore.getEntry()?.payload.concepts.map(({ id }) => id)).toEqual(['entity-b']);
+    });
+    When('the canvas receives that copy as a paste whose HTML the browser rewrote', async () => {
+      const { html, text } = graphClipboardStore.getEntry();
+      // Chrome on macOS prepends a charset tag on read; Windows wraps the fragment.
+      const rewritten = `<html><body><!--StartFragment--><meta charset='utf-8'>${html}<!--EndFragment--></body></html>`;
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/html', rewritten);
+      clipboardData.setData('text/plain', text);
+      context.screen.getByTestId('rf__wrapper').element().dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+      );
+    });
+    Then('a copy of the concept is added and no message is shown', async () => {
+      await expect.poll(() => entities(context.ydoc).length).toBe(3);
+      expect(entities(context.ydoc).at(-1).label).toBe(`${longTitle} (copy)`);
+      await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent('');
+    });
+  });
+
   Scenario('Duplicating right after a click keeps the copy selected and the focus where it was', ({ Given, When, Then }) => {
     let context;
     Given('a canvas with nothing selected', async () => {

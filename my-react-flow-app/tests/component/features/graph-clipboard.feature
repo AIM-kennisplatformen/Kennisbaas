@@ -162,6 +162,11 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     When I cut it with the keyboard
     Then the concept is still there and the message says nothing was cut
 
+  Scenario: A copy too large for other tabs still pastes in the tab that copied it after the browser rewrote it
+    Given a canvas where a selected concept has a title too long for the clipboard and was copied with the keyboard
+    When the canvas receives that copy as a paste whose HTML the browser rewrote
+    Then a copy of the concept is added and no message is shown
+
   Scenario: Duplicating right after a click keeps the copy selected and the focus where it was
     Given a canvas with nothing selected
     When I click "The Neon Collective" and press the duplicate shortcut at once

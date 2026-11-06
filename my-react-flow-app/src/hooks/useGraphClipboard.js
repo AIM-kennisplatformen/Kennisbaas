@@ -3,7 +3,7 @@ import { useStoreApi } from '@xyflow/react';
 
 import { graphClipboardStore } from '../clipboard/graphClipboardStore';
 import { clipboardShortcut } from '../clipboard/clipboardShortcuts';
-import { extractClipboardPayload } from '../clipboard/graphClipboardFormat';
+import { clipboardMarkerValue, extractClipboardPayload } from '../clipboard/graphClipboardFormat';
 import { buildCopyFragment, cutSourceSignature, preparePaste } from '../clipboard/graphClipboardOperations';
 import {
   PASTE_CASCADE_PX,
@@ -398,9 +398,14 @@ export function useGraphClipboard(options) {
     event.preventDefault();
     const memory = graphClipboardStore.getEntry();
     if (result.status === 'invalid') {
-      // This tab's own copy that is too large to travel still pastes here.
-      if (memory?.html === html) pastePayload(memory.payload, defaultAnchor());
-      else current.notify(UNREADABLE_CLIPBOARD_MESSAGE);
+      // This tab's own copy that is too large to travel still pastes here. The
+      // clipboard rewrites the HTML around the marker, so compare the marker.
+      const marker = clipboardMarkerValue(html);
+      if (memory && marker !== null && marker === clipboardMarkerValue(memory.html)) {
+        pastePayload(memory.payload, defaultAnchor());
+      } else {
+        current.notify(UNREADABLE_CLIPBOARD_MESSAGE);
+      }
       return;
     }
     // A payload this tab wrote is trusted (and may be a cut to restore).
