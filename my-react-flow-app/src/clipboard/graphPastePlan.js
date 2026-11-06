@@ -256,11 +256,22 @@ export function remapWikiLinks(state, { idMap, titleByPayloadId, targetExists })
     node.target = newTitle;
     if (!node.displayText || node.displayText === oldTarget) {
       node.displayText = null;
-      const firstChild = node.children?.[0];
-      if (firstChild?.type === 'text') firstChild.text = newTitle;
+      retitleLinkText(node, oldTarget, newTitle);
     }
   });
   return remapped;
+}
+
+/**
+ * A link showing its old title, perhaps split over formatted runs, shows the
+ * new title as one run in the first run's format. Other text stays. The same
+ * rule as `retitleWikiLinks` applies to live wikis.
+ */
+function retitleLinkText(link, oldTitle, newTitle) {
+  const runs = link.children ?? [];
+  if (runs.length === 0 || runs.some((run) => run.type !== 'text')) return;
+  if (runs.map((run) => run.text).join('') !== oldTitle) return;
+  link.children = [{ ...runs[0], text: newTitle }];
 }
 
 /**

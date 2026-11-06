@@ -133,7 +133,12 @@ function* wikiLinkElements(element) {
   }
 }
 
-/** Point one wiki-link element at a new title, keeping its text formatting. */
+/**
+ * Point one wiki-link element at a new title. A link showing its old title
+ * shows the new one, as one run in the first run's format (Collab V2 keeps a
+ * link's formatted runs in one XmlText); other text stays. The same rule as
+ * `remapWikiLinks` applies to pasted wikis.
+ */
 function retitleLinkElement(link, { id, to }) {
   const oldTarget = link.getAttribute('__target');
   if (link.getAttribute('__targetId') !== id) link.setAttribute('__targetId', id);
@@ -144,8 +149,10 @@ function retitleLinkElement(link, { id, to }) {
   const children = link.toArray();
   if (children.length !== 1 || !(children[0] instanceof Y.XmlText)) return;
   const text = children[0];
-  if (text.toString() === to) return;
-  const attributes = text.toDelta()[0]?.attributes ?? {};
+  const runs = text.toDelta();
+  const visible = runs.map(({ insert }) => (typeof insert === 'string' ? insert : '')).join('');
+  if (visible !== oldTarget || visible === to) return;
+  const attributes = runs[0]?.attributes ?? {};
   text.delete(0, text.length);
   text.insert(0, to, attributes);
 }

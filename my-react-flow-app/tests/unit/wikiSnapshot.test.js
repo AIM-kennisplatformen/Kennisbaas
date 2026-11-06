@@ -11,6 +11,7 @@ import {
   assertWikiSnapshotImportable,
   normalizeWikiSnapshot,
   readWikiSnapshot,
+  retitleWikiLinks,
   writeWikiSnapshot,
 } from '../../src/clipboard/wikiSnapshot';
 
@@ -223,5 +224,48 @@ describe('normalizeWikiSnapshot', () => {
 
   it('throws for content the editor cannot hold, such as text directly under the root', () => {
     expect(() => normalizeWikiSnapshot({ root: { type: 'root', children: [{ type: 'text', text: 'loose' }] } })).toThrow();
+  });
+});
+
+describe('retitleWikiLinks', () => {
+  const textRun = (text, format = 0) => ({ type: 'text', version: 1, text, format, style: '', mode: 'normal', detail: 0 });
+
+  /** A wiki whose only content is one link to Jazz, by UUID, with the given text runs. */
+  function writeJazzLink(document, runs, displayText = null) {
+    const state = normalizeWikiSnapshot({
+      root: {
+        type: 'root', version: 1, direction: null, format: '', indent: 0,
+        children: [{
+          type: 'paragraph', version: 1, direction: null, format: '', indent: 0,
+          children: [{
+            type: 'wiki-link', version: 1, target: 'Jazz', targetId: 'jazz', displayText, entityType: null,
+            direction: null, format: '', indent: 0, children: runs,
+          }],
+        }],
+      },
+    });
+    document.transact(() => writeWikiSnapshot(document, 'miles', state));
+  }
+
+  it('replaces a title split over formatted runs with the new title as one run in the first run’s format', () => {
+    const document = createDocument();
+    writeJazzLink(document, [textRun('Ja', 2), textRun('zz', 1)]);
+
+    document.transact(() => retitleWikiLinks(document, [{ id: 'jazz', from: 'Jazz', to: 'Jazz (copy)' }]));
+
+    const [link] = linksOf(readWikiSnapshot(document, 'miles'));
+    expect(link.target).toBe('Jazz (copy)');
+    expect(link.children).toEqual([textRun('Jazz (copy)', 2)]);
+  });
+
+  it('leaves link text that is not the old title as it is', () => {
+    const document = createDocument();
+    writeJazzLink(document, [textRun('Jazzy')]);
+
+    document.transact(() => retitleWikiLinks(document, [{ id: 'jazz', from: 'Jazz', to: 'Jazz (copy)' }]));
+
+    const [link] = linksOf(readWikiSnapshot(document, 'miles'));
+    expect(link.target).toBe('Jazz (copy)');
+    expect(link.children).toEqual([textRun('Jazzy')]);
   });
 });

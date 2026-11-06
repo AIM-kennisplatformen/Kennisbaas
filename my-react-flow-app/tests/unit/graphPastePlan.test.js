@@ -445,6 +445,26 @@ describe('remapWikiLinks', () => {
     expect(remapped.children[0].text).toBe('Jazz (copy)');
   });
 
+  const textRun = (text, format = 0) => ({ type: 'text', version: 1, text, format, style: '', mode: 'normal', detail: 0 });
+  const jazzToCopy = {
+    idMap: new Map([['jazz', 'new-jazz']]),
+    titleByPayloadId: new Map([['jazz', 'Jazz (copy)']]),
+    targetExists: () => false,
+  };
+
+  it('replaces a title split over formatted runs with the new title as one run in the first run’s format', () => {
+    const state = wiki({ ...link('jazz', 'Jazz'), children: [textRun('Ja', 2), textRun('zz', 1)] });
+    const [remapped] = wikiLinks(remapWikiLinks(state, jazzToCopy));
+    expect(remapped.children).toEqual([textRun('Jazz (copy)', 2)]);
+  });
+
+  it('leaves link text that is not the old title as it is', () => {
+    const state = wiki({ ...link('jazz', 'Jazz'), children: [textRun('Jazzy')] });
+    const [remapped] = wikiLinks(remapWikiLinks(state, jazzToCopy));
+    expect(remapped).toEqual(expect.objectContaining({ targetId: 'new-jazz', target: 'Jazz (copy)' }));
+    expect(remapped.children).toEqual([textRun('Jazzy')]);
+  });
+
   it('leaves unresolved title-only links to the title fallback', () => {
     const state = wiki(link(null, 'Blues'));
     expect(wikiLinks(remapWikiLinks(state, { idMap: new Map(), titleByPayloadId: new Map(), targetExists: () => true })))
