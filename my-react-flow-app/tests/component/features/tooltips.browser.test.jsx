@@ -260,4 +260,37 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       expect(others.querySelectorAll('[tabindex]:not([tabindex="-1"]), button, a[href]')).toHaveLength(0);
     });
   });
+
+  Scenario('The open to-do list\'s button is not described as opening it', ({ Given, When, Then }) => {
+    Given('the editor shows the to-do list button', async () => {
+      // The to-do list waits for the schema; "The Neon Collective" has no wiki yet.
+      mswWorker.use(
+        http.get('*/schema/knowledgebases/*/concept-types', () => HttpResponse.json({
+          schema_name: 'music',
+          graph_subset_field: null,
+          graph_subset: { field_name: null, values: [], assigned_values: [] },
+          concept_types: [
+            { type_name: 'musician', display: { color: '#8B5CF6' } },
+            { type_name: 'band', display: { color: '#EC4899' } },
+          ],
+          arrow_types: [],
+          base_attributes: [],
+        })),
+      );
+      screen = await render(
+        <GraphWorkspace
+          initialWiki=""
+          realTodoDrawer
+          schemaContext={{ kbSlug: 'component-wiki', teamId: 'component-team' }}
+        />,
+      );
+      await expect.element(screen.getByRole('button', { name: /todos?$/ })).toBeVisible();
+    });
+    When('I open the to-do list', () => screen.getByRole('button', { name: /todos?$/ }).click());
+    Then('its button is named "Hide todo list" without a description of the list', async () => {
+      const button = screen.getByRole('button', { name: 'Hide todo list', exact: true });
+      await expect.element(button).toBeVisible();
+      await expect.element(button).toHaveAccessibleDescription('');
+    });
+  });
 });

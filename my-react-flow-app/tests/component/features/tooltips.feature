@@ -49,3 +49,8 @@ Feature: Tooltips name controls and their shortcuts
     Then the group of others is named with all nine people
     And the count is named with the two people it hides
     And the other people's avatars are not tab stops
+
+  Scenario: The open to-do list's button is not described as opening it
+    Given the editor shows the to-do list button
+    When I open the to-do list
+    Then its button is named "Hide todo list" without a description of the list
