@@ -21,6 +21,8 @@ import { displayKeys, spokenKeys } from '../../src/utils/platform';
 const JARGON = [
   'TypeDB', 'Y.js', 'Yjs', 'Hocuspocus', 'CRDT', 'journal', 'refactor', 'refactored',
   'test', 'tests', 'E2E', 'Docker', 'API', 'commit', 'merge', 'merged',
+  // The collaboration server's word for a live document; people never see it.
+  'room', 'rooms',
 ];
 
 function containsWord(text, word) {

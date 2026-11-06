@@ -69,7 +69,7 @@ export const RELEASES = [
   {
     version: '0.13',
     date: '2026-09-03',
-    title: 'a public view, steadier rooms',
+    title: 'a public view, steadier editing',
     changes: [
       'Switching to another team in the same knowledge base takes effect straight away.',
       'Creating a concept from a wiki link works end to end: it gets its type, joins the to-do list, and the page you are writing stays open.',
