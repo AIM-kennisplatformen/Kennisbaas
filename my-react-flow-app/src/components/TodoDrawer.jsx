@@ -59,7 +59,8 @@ function TodoTabButton({ count, isOpen, onClick, drawerWidth = 300 }) {
   return (
     <Hint
       label="Unfinished concepts and what they still need"
-      describes
+      // Only while the list is closed: open, the button hides it.
+      describes={!isOpen}
       side="right"
       open={tipOpen && !isOpen}
       onOpenChange={setTipOpen}
