@@ -46,11 +46,28 @@ function DialogOverlay({
 }
 
 // The corner close button names itself and its key; Escape still closes the
-// dialog while that tooltip shows (the tooltip hands Escape on).
-function DialogCloseButton() {
+// dialog while that tooltip shows (the tooltip hands Escape on). Handing on
+// asks the dialog's own onEscapeKeyDown first: a dialog that refuses Escape
+// stays open, and only the tooltip closes.
+function DialogCloseButton({ onEscapeKeyDown }) {
   const closeRef = React.useRef(null);
+  const [tipOpen, setTipOpen] = React.useState(false);
+  const handOnEscape = (event) => {
+    onEscapeKeyDown?.(event);
+    if (event.defaultPrevented) {
+      setTipOpen(false);
+      return;
+    }
+    closeRef.current?.click();
+  };
   return (
-    <Hint label="Close" combo={SHORTCUTS.close} side="bottom" onEscape={() => closeRef.current?.click()}>
+    <Hint
+      label="Close"
+      combo={SHORTCUTS.close}
+      side="bottom"
+      onEscape={handOnEscape}
+      open={tipOpen}
+      onOpenChange={setTipOpen}>
       <DialogPrimitive.Close
         ref={closeRef}
         data-slot="dialog-close"
@@ -79,7 +96,7 @@ function DialogContent({
         )}
         {...props}>
         {children}
-        {showCloseButton && <DialogCloseButton />}
+        {showCloseButton && <DialogCloseButton onEscapeKeyDown={props.onEscapeKeyDown} />}
       </DialogPrimitive.Content>
     </DialogPortal>
   );
