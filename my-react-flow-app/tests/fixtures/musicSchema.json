@@ -1,0 +1,436 @@
+{
+  "schema_name": "music",
+  "graph_subset_field": null,
+  "concept_types": [
+    {
+      "type_name": "musician",
+      "parent": "concept",
+      "display": {
+        "icon": "\ud83d\udc64",
+        "color": "#4CAF50",
+        "bg_color": "#E8F5E9"
+      },
+      "attributes": [
+        {
+          "name": "birth_year",
+          "value_type": "integer",
+          "required": false,
+          "multi_valued": false,
+          "label": "Birth Year"
+        },
+        {
+          "name": "death_year",
+          "value_type": "integer",
+          "required": false,
+          "multi_valued": false,
+          "label": "Death Year"
+        },
+        {
+          "name": "birth_place",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Birth Place"
+        },
+        {
+          "name": "real_name",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Real Name"
+        },
+        {
+          "name": "active_years",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Active Years"
+        },
+        {
+          "name": "image_url",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Image Url"
+        }
+      ],
+      "form_attributes": [
+        "birth_year",
+        "death_year",
+        "birth_place",
+        "real_name",
+        "active_years"
+      ],
+      "needed_attributes": [
+        "birth_year",
+        "birth_place"
+      ],
+      "wiki_template": ""
+    },
+    {
+      "type_name": "band",
+      "parent": "concept",
+      "display": {
+        "icon": "\ud83c\udfb8",
+        "color": "#FF5722",
+        "bg_color": "#FFEBE9"
+      },
+      "attributes": [
+        {
+          "name": "formed_year",
+          "value_type": "integer",
+          "required": false,
+          "multi_valued": false,
+          "label": "Formed Year"
+        },
+        {
+          "name": "disbanded_year",
+          "value_type": "integer",
+          "required": false,
+          "multi_valued": false,
+          "label": "Disbanded Year"
+        },
+        {
+          "name": "origin",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Origin"
+        },
+        {
+          "name": "members_count",
+          "value_type": "integer",
+          "required": false,
+          "multi_valued": false,
+          "label": "Members Count"
+        },
+        {
+          "name": "band_status",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Band Status",
+          "options": [
+            "active",
+            "disbanded",
+            "on hiatus"
+          ]
+        },
+        {
+          "name": "image_url",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Image Url"
+        }
+      ],
+      "form_attributes": [
+        "formed_year",
+        "disbanded_year",
+        "origin",
+        "members_count",
+        "band_status"
+      ],
+      "needed_attributes": [
+        "formed_year",
+        "origin"
+      ],
+      "wiki_template": ""
+    },
+    {
+      "type_name": "song",
+      "parent": "concept",
+      "display": {
+        "icon": "\ud83c\udfb5",
+        "color": "#2196F3",
+        "bg_color": "#E3F2FD"
+      },
+      "attributes": [
+        {
+          "name": "release_year",
+          "value_type": "integer",
+          "required": false,
+          "multi_valued": false,
+          "label": "Release Year"
+        },
+        {
+          "name": "duration",
+          "value_type": "integer",
+          "required": false,
+          "multi_valued": false,
+          "label": "Duration"
+        },
+        {
+          "name": "album",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Album"
+        },
+        {
+          "name": "composers",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Composers"
+        },
+        {
+          "name": "lyrics_excerpt",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Lyrics Excerpt"
+        },
+        {
+          "name": "recording_location",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Recording Location"
+        },
+        {
+          "name": "chart_position",
+          "value_type": "integer",
+          "required": false,
+          "multi_valued": false,
+          "label": "Chart Position"
+        }
+      ],
+      "form_attributes": [
+        "release_year",
+        "duration",
+        "album",
+        "composers",
+        "lyrics_excerpt",
+        "recording_location",
+        "chart_position"
+      ],
+      "needed_attributes": [
+        "release_year",
+        "album"
+      ],
+      "subtitle_attributes": [
+        "release_year",
+        "album"
+      ],
+      "wiki_template": ""
+    },
+    {
+      "type_name": "genre",
+      "parent": "concept",
+      "display": {
+        "icon": "\ud83c\udfbc",
+        "color": "#9C27B0",
+        "bg_color": "#F3E5F5"
+      },
+      "attributes": [
+        {
+          "name": "parent_genre",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Parent Genre"
+        },
+        {
+          "name": "emerged_decade",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Emerged Decade"
+        },
+        {
+          "name": "origins",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Origins"
+        },
+        {
+          "name": "characteristics",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Characteristics"
+        },
+        {
+          "name": "popularity_peak",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Popularity Peak"
+        }
+      ],
+      "form_attributes": [
+        "parent_genre",
+        "emerged_decade",
+        "origins",
+        "characteristics",
+        "popularity_peak"
+      ],
+      "needed_attributes": [
+        "parent_genre"
+      ],
+      "wiki_template": ""
+    },
+    {
+      "type_name": "instrument",
+      "parent": "concept",
+      "display": {
+        "icon": "\ud83c\udfb9",
+        "color": "#FF9800",
+        "bg_color": "#FFF3E0"
+      },
+      "attributes": [
+        {
+          "name": "instrument_category",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Instrument Category",
+          "options": [
+            "string",
+            "wind",
+            "brass",
+            "percussion",
+            "keyboard",
+            "electronic"
+          ]
+        },
+        {
+          "name": "origin_region",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Origin Region"
+        },
+        {
+          "name": "first_appeared",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "First Appeared"
+        },
+        {
+          "name": "instrument_range",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Instrument Range"
+        },
+        {
+          "name": "difficulty",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Difficulty",
+          "options": [
+            "beginner",
+            "intermediate",
+            "advanced",
+            "virtuoso"
+          ]
+        },
+        {
+          "name": "image_url",
+          "value_type": "string",
+          "required": false,
+          "multi_valued": false,
+          "label": "Image Url"
+        }
+      ],
+      "form_attributes": [
+        "instrument_category",
+        "origin_region",
+        "first_appeared",
+        "instrument_range",
+        "difficulty"
+      ],
+      "needed_attributes": [
+        "instrument_category"
+      ],
+      "wiki_template": ""
+    },
+    {
+      "type_name": "unidentified_flying_concept",
+      "parent": "concept",
+      "display": {
+        "icon": "\ud83d\udef8",
+        "color": "#607D8B",
+        "bg_color": "#ECEFF1"
+      },
+      "attributes": [],
+      "wiki_template": ""
+    }
+  ],
+  "arrow_types": [
+    {
+      "type_name": "generic_arrow",
+      "roles": [
+        "source",
+        "target"
+      ],
+      "attributes": [
+        {
+          "name": "label_forward",
+          "value_type": "string",
+          "required": true,
+          "persisted_required": true,
+          "multi_valued": false
+        },
+        {
+          "name": "label_backward",
+          "value_type": "string",
+          "required": true,
+          "persisted_required": true,
+          "multi_valued": false
+        },
+        {
+          "name": "description",
+          "value_type": "string",
+          "required": false,
+          "persisted_required": true,
+          "multi_valued": false
+        },
+        {
+          "name": "flipped_direction",
+          "value_type": "boolean",
+          "required": false,
+          "persisted_required": false,
+          "multi_valued": false
+        }
+      ]
+    }
+  ],
+  "base_attributes": [
+    {
+      "name": "concept_uuid",
+      "value_type": "string",
+      "required": true,
+      "label": "UUID"
+    },
+    {
+      "name": "label",
+      "value_type": "string",
+      "required": true,
+      "label": "Label"
+    },
+    {
+      "name": "description",
+      "value_type": "string",
+      "required": true,
+      "label": "Description"
+    },
+    {
+      "name": "position_x",
+      "value_type": "double",
+      "required": true,
+      "label": "Position X"
+    },
+    {
+      "name": "position_y",
+      "value_type": "double",
+      "required": true,
+      "label": "Position Y"
+    }
+  ]
+}

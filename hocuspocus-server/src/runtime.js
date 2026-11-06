@@ -9,7 +9,7 @@ import {
   getKnowledgebaseSlug,
   populateYDocFromGraph,
 } from './extensions/typedb-sync.js';
-import { createRoomRegistry, ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
+import { createRoomRegistry, GRAPH_RECORD_FORMAT, ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
 import { createAcceptanceOperation, acceptanceError } from './acceptance-operation.js';
 import { createJournalCoordinator } from './journal-coordinator.js';
 import { createGraphCapacityGuard } from './graph-capacity.js';
@@ -188,19 +188,22 @@ export function createRuntime({
       assertWritable(documentName);
       try {
         auth = await verifyToken(token, documentName);
-      } catch {
-        const error = new Error('Authentication failed');
-        error.code = 'AUTHENTICATION_FAILED';
-        error.reason = 'AUTHENTICATION_FAILED';
+      } catch (verificationError) {
+        const unavailable = verificationError?.code === 'AUTHENTICATION_SERVICE_UNAVAILABLE';
+        const error = new Error(unavailable ? 'Authentication service unavailable' : 'Authentication failed');
+        error.code = unavailable ? 'AUTHENTICATION_SERVICE_UNAVAILABLE' : 'AUTHENTICATION_FAILED';
+        error.reason = error.code;
         throw error;
       }
       const generation = requestParameters?.get('roomGeneration');
-      roomRegistry.authenticate(documentName, generation, socketId);
+      const graphRecordFormat = requestParameters?.get('graphRecordFormat');
+      roomRegistry.authenticate(documentName, generation, socketId, graphRecordFormat);
       connectionConfig.readOnly = false;
       return {
         user: { name: auth.username, kbSlug: auth.kb_slug },
         auth,
         roomGeneration: generation,
+        graphRecordFormat: GRAPH_RECORD_FORMAT,
       };
     },
 

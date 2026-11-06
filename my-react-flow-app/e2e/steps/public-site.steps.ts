@@ -287,7 +287,7 @@ Then('the graph should be rendered from the collaborative document', async ({ pa
     }
     await expect.poll(() => page.evaluate((uuid) => {
       const entity = window.ydoc?.getMap('entities').get(uuid);
-      return typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+      return window.graphRecords.readGraphRecord(entity);
     }, concept.concept_uuid)).toEqual(expect.objectContaining({
       concept_uuid: concept.concept_uuid, label: concept.label, type_name: concept.type_name,
     }));

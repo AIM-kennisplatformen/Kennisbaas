@@ -5,15 +5,14 @@ import { render } from 'vitest-browser-react';
 
 import { GraphWorkspace } from './renderers/render-graph-workspace';
 import { mswWorker } from './msw-worker';
+import musicSchema from '../fixtures/musicSchema.json';
 
 
 test('real graph workspace renders nodes and changes UUID-bound navigation', async () => {
   mswWorker.use(
     http.get('*/schema/catalog', () => HttpResponse.json({ schemas: [{ schema_name: 'music' }] })),
     http.get('*/schema/knowledgebases/*/concept-types', () => HttpResponse.json({
-      concept_types: [],
-      arrow_types: [],
-      base_attributes: [],
+      ...musicSchema,
       graph_subset_field: null,
       graph_subset: null,
     })),
@@ -56,7 +55,7 @@ test('legacy-normalized records render without component errors', async () => {
       { concept_uuid: 'legacy-b', type_name: 'band', label: 'Legacy B', position_x: 200, position_y: 80 },
     ]}
     initialEdges={[{
-      arrow_uuid: 'legacy-edge', source_concept_uuid: 'legacy-a', target_concept_uuid: 'legacy-b',
+      arrow_uuid: 'legacy-edge', type_name: 'generic_arrow', source_concept_uuid: 'legacy-a', target_concept_uuid: 'legacy-b',
       label_forward: 'member of', label_backward: 'has member',
     }]}
   />);

@@ -1,4 +1,4 @@
-import { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
+import { createEdgeRecord, createEntityRecord } from './graphRecords';
 import { canAddGraphRecords } from './graphCapacity';
 
 /**
@@ -9,22 +9,25 @@ export function createEntityAndEdgeTransaction(
   ydoc,
   entityData,
   edgeData,
-  { registerWiki = false } = {},
+  { registerWiki = false, schema } = {},
 ) {
   if (!canAddGraphRecords(ydoc, [entityData.concept_uuid], [edgeData.arrow_uuid])) return false;
+  const conceptUuid = String(entityData.concept_uuid);
+  const arrowUuid = String(edgeData.arrow_uuid);
+  if (ydoc.getMap('entities').has(conceptUuid) || ydoc.getMap('edges').has(arrowUuid)) return false;
+  const entity = createEntityRecord(entityData, schema);
+  const edge = createEdgeRecord(edgeData, schema);
 
   ydoc.transact(() => {
-    const conceptUuid = String(entityData.concept_uuid);
     ydoc.getMap('entities').set(
       conceptUuid,
-      normalizeEntityRecord(conceptUuid, entityData),
+      entity,
     );
     ydoc.getArray('entityIds').push([conceptUuid]);
 
-    const arrowUuid = String(edgeData.arrow_uuid);
     ydoc.getMap('edges').set(
       arrowUuid,
-      normalizeEdgeRecord(arrowUuid, edgeData),
+      edge,
     );
 
     if (registerWiki) {

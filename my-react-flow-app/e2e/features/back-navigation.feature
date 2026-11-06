@@ -84,6 +84,7 @@ Feature: Back-Navigation via Client-Side Routing
 
   # The switcher shows teams grouped under knowledgebases.
   Scenario: Opening the knowledgebase switcher shows grouped knowledgebases and teams
+    Given I have multiple knowledgebases with distinct team choices
     When I focus the node titled "Luna Rivers"
     And I choose to switch knowledgebase
     Then I should see the team entry flow

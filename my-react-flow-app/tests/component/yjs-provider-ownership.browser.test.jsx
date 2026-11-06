@@ -6,6 +6,26 @@ import { http, HttpResponse } from 'msw';
 import { mswWorker } from './msw-worker';
 import { useYjsProvider } from '../../src/hooks/useYjsProvider';
 import * as Y from 'yjs';
+import { createEntityRecord } from '../../src/yjs/graphRecords';
+
+const schema = {
+  concept_types: [
+    { type_name: 'person', attributes: [{ name: 'nickname', value_type: 'string', required: false, multi_valued: false }] },
+    { type_name: 'group', attributes: [] },
+  ],
+  arrow_types: [],
+  base_attributes: [
+    { name: 'concept_uuid', value_type: 'string', required: true },
+    { name: 'label', value_type: 'string', required: true },
+    { name: 'description', value_type: 'string', required: false },
+    { name: 'position_x', value_type: 'double', required: true },
+    { name: 'position_y', value_type: 'double', required: true },
+  ],
+};
+
+function entityRecord(flat) {
+  return createEntityRecord({ type_name: 'person', label: '', position_x: 0, position_y: 0, ...flat }, schema);
+}
 
 const transport = vi.hoisted(() => ({ instances: [] }));
 
@@ -99,8 +119,127 @@ async function readyProbe() {
 beforeEach(() => {
   transport.instances.length = 0;
   mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
-    room_generation: 'shared-generation', loadState: 'existing',
+    room_generation: 'shared-generation', loadState: 'existing', graph_record_format: 2,
   })));
+});
+
+test('nested graph edits invalidate acceptance while derived metadata and superseded scopes do not', async () => {
+  const { captures, first } = await readyProbe();
+  const document = captures.at(-1).ydoc;
+  const record = entityRecord({ concept_uuid: 'concept', label: 'Original', nickname: 'Original' });
+  await act(async () => document.getMap('entities').set('concept', record));
+  const typed = record.get('typed');
+  await act(async () => { await captures.at(-1).confirmPendingChanges(); });
+  expect(captures.at(-1).persistenceState).toBe('accepted');
+  const version = captures.at(-1).collaborationSession.documentVersion;
+  const requests = first.requests.length;
+
+  await act(async () => document.transact(() => {
+    record.set('label', 'Edited');
+  }));
+  expect(captures.at(-1).collaborationSession.documentVersion).toBe(version + 1);
+  expect(captures.at(-1).persistenceState).toBe('unconfirmed');
+  await act(async () => { expect(await captures.at(-1).confirmPendingChanges()).toBe(true); });
+  expect(first.requests.length).toBe(requests + 1);
+  expect(captures.at(-1).persistenceState).toBe('accepted');
+
+  const typedVersion = captures.at(-1).collaborationSession.documentVersion;
+  const typedRequests = first.requests.length;
+  await act(async () => document.transact(() => {
+    typed.set('nickname', 'Edited nickname');
+  }));
+  expect(captures.at(-1).collaborationSession.documentVersion).toBe(typedVersion + 1);
+  expect(captures.at(-1).persistenceState).toBe('unconfirmed');
+  await act(async () => { expect(await captures.at(-1).confirmPendingChanges()).toBe(true); });
+  expect(first.requests.length).toBe(typedRequests + 1);
+  expect(captures.at(-1).persistenceState).toBe('accepted');
+  const acceptedVersion = captures.at(-1).collaborationSession.documentVersion;
+  const acceptedRequests = first.requests.length;
+
+  await act(async () => record.set('has_wiki', true));
+  expect(captures.at(-1).collaborationSession.documentVersion).toBe(acceptedVersion);
+  expect(captures.at(-1).persistenceState).toBe('accepted');
+  await act(async () => { expect(await captures.at(-1).confirmPendingChanges()).toBe(true); });
+  expect(first.requests.length).toBe(acceptedRequests);
+  await act(async () => record.set('typed', new Y.Map([['type_name', 'group']])));
+  await act(async () => { expect(await captures.at(-1).confirmPendingChanges()).toBe(true); });
+  expect(captures.at(-1).persistenceState).toBe('accepted');
+  const replacementVersion = captures.at(-1).collaborationSession.documentVersion;
+  const afterReplacement = first.requests.length;
+  await act(async () => typed.set('nickname', 'Obsolete scope'));
+  expect(captures.at(-1).collaborationSession.documentVersion).toBe(replacementVersion);
+  expect(captures.at(-1).persistenceState).toBe('accepted');
+  await act(async () => { expect(await captures.at(-1).confirmPendingChanges()).toBe(true); });
+  expect(first.requests.length).toBe(afterReplacement);
+});
+
+test.each([undefined, 1, '2'])('startup format %s blocks editing before constructing a provider', async (format) => {
+  mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
+    room_generation: 'shared-generation', loadState: 'existing', graph_record_format: format,
+  })));
+  const captures = [];
+  await render(<Probe capture={(value) => captures.push(value)} />);
+  await expect.poll(() => captures.at(-1)?.startupState).toBe('error');
+  expect(captures.at(-1)).toMatchObject({
+    errorKind: 'graph-format-mismatch', editingState: 'blocked', readyForIdentity: false,
+  });
+  expect(transport.instances).toEqual([]);
+});
+
+test('matching startup format is bound to the provider connection', async () => {
+  const { captures, first } = await readyProbe();
+  const parameters = new URL(first.options.url).searchParams;
+  expect(parameters.get('graphRecordFormat')).toBe('2');
+  expect(parameters.get('roomGeneration')).toBe('shared-generation');
+  expect(captures.at(-1).isSynced).toBe(true);
+});
+
+test.each(['authentication', 'close'])('format mismatch during %s retains unconfirmed edits without grace or reconnect', async (source) => {
+  const { captures, first } = await readyProbe();
+  const document = captures.at(-1).ydoc;
+  await act(async () => writeWiki(document, 'Unconfirmed local article'));
+  vi.useFakeTimers();
+  try {
+    await act(async () => {
+      if (source === 'authentication') first.options.onAuthenticationFailed({ reason: 'GRAPH_FORMAT_MISMATCH' });
+      else first.options.onClose({ event: { reason: 'GRAPH_FORMAT_MISMATCH' } });
+    });
+    expect(captures.at(-1)).toMatchObject({
+      editingState: 'blocked', readyForIdentity: false, startupState: 'error',
+      errorKind: 'graph-format-mismatch', persistenceState: 'unconfirmed',
+      error: { hasUnconfirmedChanges: true },
+    });
+    expect(captures.at(-1).ydoc).toBe(document);
+    expect(readWiki(document)).toBe('Unconfirmed local article');
+    expect(first.destroyed).toBe(true);
+    expect(await captures.at(-1).confirmPendingChanges()).toBe(false);
+    await act(async () => {
+      first.options.onSynced({ state: true });
+      captures.at(-1).reconnect();
+      await vi.advanceTimersByTimeAsync(130_000);
+    });
+    expect(transport.instances).toEqual([first]);
+    expect(captures.at(-1).editingState).toBe('blocked');
+    expect(captures.at(-1).errorKind).toBe('graph-format-mismatch');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('preflight mismatch preserves the previous document before generation selection', async () => {
+  const { screen, captures, capture, first } = await readyProbe();
+  const document = captures.at(-1).ydoc;
+  await act(async () => writeWiki(document, 'Preserve this local article'));
+  mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
+    room_generation: 'incompatible-generation', graph_record_format: 1,
+  })));
+  await screen.rerender(<Probe token={TOKEN_B} capture={capture} />);
+  await expect.poll(() => captures.at(-1).errorKind).toBe('graph-format-mismatch');
+  expect(captures.at(-1).ydoc).toBe(document);
+  expect(readWiki(document)).toBe('Preserve this local article');
+  expect(captures.at(-1).error.hasUnconfirmedChanges).toBe(true);
+  expect(captures.at(-1).editingState).toBe('blocked');
+  expect(transport.instances).toEqual([first]);
 });
 
 test('token replacement masks outgoing readiness during render and preserves the same-KB wiki document', async () => {
@@ -209,11 +348,50 @@ test('ordinary loss retries the existing transport across repeated outages and a
   }
 });
 
+test.each(['authentication', 'close'])('temporary authentication verification outage during %s preserves accepted state and recovers through preflight', async (source) => {
+  const { captures, first } = await readyProbe();
+  const document = captures.at(-1).ydoc;
+  await act(async () => {
+    writeWiki(document, 'Durably accepted article');
+    expect(await captures.at(-1).confirmPendingChanges()).toBe(true);
+  });
+  const acceptedVersion = captures.at(-1).collaborationSession.documentVersion;
+  vi.useFakeTimers();
+  try {
+    await act(async () => {
+      if (source === 'authentication') first.options.onAuthenticationFailed({ reason: 'AUTHENTICATION_SERVICE_UNAVAILABLE' });
+      else first.options.onClose({ event: { code: 4401, reason: 'AUTHENTICATION_SERVICE_UNAVAILABLE' } });
+    });
+    expect(captures.at(-1).errorKind).not.toBe('authentication-failed');
+    expect(captures.at(-1).persistenceState).toBe('accepted');
+    expect(captures.at(-1).ydoc).toBe(document);
+    expect(captures.at(-1).collaborationSession.documentVersion).toBe(acceptedVersion);
+    expect(readWiki(document)).toBe('Durably accepted article');
+    await act(async () => first.options.onSynced({ state: true }));
+    expect(captures.at(-1).isSynced).toBe(false);
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+  } finally {
+    vi.useRealTimers();
+  }
+  await expect.poll(() => transport.instances.length).toBe(2);
+  const recovered = transport.instances[1];
+  expect(first.destroyed).toBe(true);
+  expect(recovered.options.token).toBe(TOKEN_A);
+  expect(recovered.options.document).toBe(document);
+  await act(async () => recovered.options.onSynced({ state: true }));
+  await expect.poll(() => captures.at(-1).isSynced).toBe(true);
+  expect(captures.at(-1).errorKind).toBeNull();
+  expect(captures.at(-1).readyForIdentity).toBe(true);
+  expect(captures.at(-1).persistenceState).toBe('accepted');
+  expect(await captures.at(-1).confirmPendingChanges()).toBe(true);
+  expect(readWiki(document)).toBe('Durably accepted article');
+});
+
 test.each(['STALE_DOCUMENT', 'ROOM_GENERATION_CHANGED', 'GRAPH_DATA_UNAVAILABLE', 'STARTUP_STATUS_UNAVAILABLE'])('%s leaves native transport retry for generation-aware preflight', async (reason) => {
   const { captures, first } = await readyProbe();
   const outgoing = captures.at(-1).ydoc;
   mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
-    room_generation: 'replacement-generation', loadState: 'existing',
+    room_generation: 'replacement-generation', loadState: 'existing', graph_record_format: 2,
   })));
   await act(async () => first.options.onClose({ event: { reason } }));
   await expect.poll(() => transport.instances.length).toBe(2);
@@ -225,7 +403,7 @@ test.each(['STALE_DOCUMENT', 'ROOM_GENERATION_CHANGED', 'GRAPH_DATA_UNAVAILABLE'
 test('GRAPH_LIMIT_EXCEEDED discards the rejected document even when the room generation is unchanged', async () => {
   const { captures, first } = await readyProbe();
   const rejected = captures.at(-1).ydoc;
-  await act(async () => rejected.getMap('entities').set('over-limit', { concept_uuid: 'over-limit' }));
+  await act(async () => rejected.getMap('entities').set('over-limit', entityRecord({ concept_uuid: 'over-limit' })));
   await act(async () => first.options.onClose({ event: { reason: 'GRAPH_LIMIT_EXCEEDED' } }));
   await expect.poll(() => transport.instances.length).toBe(2);
   expect(first.destroyed).toBe(true);
@@ -270,7 +448,7 @@ test('a structurally invalid token blocks editing before any transport starts', 
 test('ordered acceptance covers immediate delete-only navigation without waiting for projection', async () => {
   const { captures, first } = await readyProbe();
   const outgoing = captures.at(-1).ydoc;
-  outgoing.getMap('entities').set('concept', { concept_uuid: 'concept', label: 'Delete me' });
+  outgoing.getMap('entities').set('concept', entityRecord({ concept_uuid: 'concept', label: 'Delete me' }));
   await captures.at(-1).confirmPendingChanges();
   const before = first.requests.length;
   first.sequence = 2;
@@ -359,7 +537,7 @@ test('a changed generation replaces the document and cannot reuse its accepted c
   const outgoing = captures.at(-1).ydoc;
   writeWiki(outgoing, 'Unconfirmed old-generation edit');
   mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
-    room_generation: 'new-generation', loadState: 'existing',
+    room_generation: 'new-generation', loadState: 'existing', graph_record_format: 2,
   })));
 
   await act(async () => {
@@ -420,12 +598,10 @@ test('projection status advances application independently of local acceptance',
 test('remote hydration and derived metadata do not invalidate a cached acceptance', async () => {
   const { captures, first } = await readyProbe();
   const outgoing = captures.at(-1).ydoc;
-  outgoing.getMap('entities').set('concept', { concept_uuid: 'concept', label: 'Title' });
+  outgoing.getMap('entities').set('concept', entityRecord({ concept_uuid: 'concept', label: 'Title' }));
   await captures.at(-1).confirmPendingChanges();
   const before = first.requests.length;
-  outgoing.transact(() => outgoing.getMap('entities').set('concept', {
-    concept_uuid: 'concept', label: 'Title', has_wiki: true,
-  }));
+  outgoing.transact(() => outgoing.getMap('entities').get('concept').set('has_wiki', true));
   outgoing.transact(() => outgoing.getMap('wikis').set('concept', 'registered'), 'wiki:register');
   outgoing.transact(() => outgoing.getXmlElement('wiki-root-hydrated').insert(0, [new Y.XmlText('Hydrated content')]), 'typedb:hydrate');
 
@@ -505,7 +681,7 @@ test('same-generation reconnect keeps a clean acceptance without another barrier
 test('removing a wiki registry entry invalidates acceptance while its content root survives', async () => {
   const { captures, first } = await readyProbe();
   const outgoing = captures.at(-1).ydoc;
-  outgoing.getMap('entities').set('concept', { concept_uuid: 'concept', label: 'Wiki owner' });
+  outgoing.getMap('entities').set('concept', entityRecord({ concept_uuid: 'concept', label: 'Wiki owner' }));
   outgoing.getMap('wikis').set('concept', 'registered');
   writeWiki(outgoing, 'Content to clear');
   await captures.at(-1).confirmPendingChanges();
@@ -518,13 +694,13 @@ test('removing a wiki registry entry invalidates acceptance while its content ro
 });
 
 test.each([
-  ['graph value', (document) => document.getMap('entities').set('concept', { concept_uuid: 'concept', label: 'Remote title' })],
+  ['graph value', (document) => document.getMap('entities').get('concept').set('label', 'Remote title')],
   ['delete-only graph change', (document) => document.getMap('entities').delete('concept')],
   ['wiki content', (document) => writeWiki(document, 'Remote wiki text')],
 ])('remote persistable edits invalidate the accepted document checkpoint: %s', async (_kind, mutateRemote) => {
   const { captures, first } = await readyProbe();
   const outgoing = captures.at(-1).ydoc;
-  outgoing.getMap('entities').set('concept', { concept_uuid: 'concept', label: 'Original title' });
+  outgoing.getMap('entities').set('concept', entityRecord({ concept_uuid: 'concept', label: 'Original title' }));
   writeWiki(outgoing, 'Original wiki text');
   await captures.at(-1).confirmPendingChanges();
   const before = first.requests.length;
@@ -541,7 +717,7 @@ test.each([
 test('identical resynchronization preserves the accepted document checkpoint', async () => {
   const { captures, first } = await readyProbe();
   const outgoing = captures.at(-1).ydoc;
-  outgoing.getMap('entities').set('concept', { concept_uuid: 'concept', label: 'Original title' });
+  outgoing.getMap('entities').set('concept', entityRecord({ concept_uuid: 'concept', label: 'Original title' }));
   writeWiki(outgoing, 'Original wiki text');
   await captures.at(-1).confirmPendingChanges();
   const before = first.requests.length;
@@ -557,7 +733,7 @@ test('initial room hydration is not mistaken for unaccepted editing', async () =
   await expect.poll(() => transport.instances.length).toBe(1);
   const first = transport.instances[0];
   const server = new Y.Doc();
-  server.getMap('entities').set('concept', { concept_uuid: 'concept', label: 'Hydrated title' });
+  server.getMap('entities').set('concept', entityRecord({ concept_uuid: 'concept', label: 'Hydrated title' }));
   writeWiki(server, 'Hydrated wiki');
   Y.applyUpdate(first.options.document, Y.encodeStateAsUpdate(server));
   server.destroy();
@@ -571,7 +747,7 @@ test('initial room hydration is not mistaken for unaccepted editing', async () =
 test('changed content received during same-generation resynchronization invalidates the old receipt', async () => {
   const { captures, first } = await readyProbe();
   const outgoing = captures.at(-1).ydoc;
-  outgoing.getMap('entities').set('concept', { concept_uuid: 'concept', label: 'Original title' });
+  outgoing.getMap('entities').set('concept', entityRecord({ concept_uuid: 'concept', label: 'Original title' }));
   await captures.at(-1).confirmPendingChanges();
   await act(async () => {
     first.options.onClose({ event: { reason: 'Connection Timeout' } });
@@ -581,7 +757,7 @@ test('changed content received during same-generation resynchronization invalida
   const incoming = transport.instances[1];
   const remote = new Y.Doc();
   Y.applyUpdate(remote, Y.encodeStateAsUpdate(outgoing));
-  remote.getMap('entities').set('concept', { concept_uuid: 'concept', label: 'Changed while disconnected' });
+  remote.getMap('entities').get('concept').set('label', 'Changed while disconnected');
   Y.applyUpdate(outgoing, Y.encodeStateAsUpdate(remote));
   remote.destroy();
   await act(async () => incoming.options.onSynced({ state: true }));
@@ -605,7 +781,7 @@ test('restoring a wiki registry entry during acceptance cannot confirm only the 
   const { captures, first } = await readyProbe();
   const document = captures.at(-1).ydoc;
   await act(async () => {
-    document.getMap('entities').set('concept', { concept_uuid: 'concept', label: 'Wiki owner' });
+    document.getMap('entities').set('concept', entityRecord({ concept_uuid: 'concept', label: 'Wiki owner' }));
     document.getMap('wikis').set('concept', 'wiki-root-concept');
     writeWiki(document, 'Retained article');
     await captures.at(-1).confirmPendingChanges();

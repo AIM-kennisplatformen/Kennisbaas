@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-react';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
 import { writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
+import { readGraphRecord } from '@/yjs/graphRecords';
 
 const feature = await loadFeature('./keyboard-shortcuts.feature');
 
@@ -58,7 +59,7 @@ describeFeature(feature, ({ Scenario }) => {
       await userEvent.keyboard('{End}{Backspace}');
       await expect.element(screen.getByLabelText('Rename Luna River')).toHaveValue('Luna River');
       await expect.element(screen.getByTestId('delete-confirm-dialog')).not.toBeInTheDocument();
-      expect(ydoc.getMap('entities').get('entity-a').label).toBe('Luna River');
+      expect(readGraphRecord(ydoc.getMap('entities').get('entity-a')).label).toBe('Luna River');
     });
   });
 
@@ -85,7 +86,7 @@ describeFeature(feature, ({ Scenario }) => {
       await input.click();
       await userEvent.keyboard('{Escape}');
       await expect.element(screen.getByTestId('detail-panel')).not.toBeInTheDocument();
-      expect(ydoc.getMap('entities').get('entity-a').label).toBe('Luna Rivers');
+      expect(readGraphRecord(ydoc.getMap('entities').get('entity-a')).label).toBe('Luna Rivers');
     });
   });
 });

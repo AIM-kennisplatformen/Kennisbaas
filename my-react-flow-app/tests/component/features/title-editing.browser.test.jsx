@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { readGraphRecord } from '@/yjs/graphRecords';
 
 const feature = await loadFeature('./title-editing.feature');
 let screen;
@@ -15,8 +16,7 @@ function node(id) {
 }
 
 function stored(id) {
-  const value = ydoc.getMap('entities').get(id);
-  return typeof value?.toJSON === 'function' ? value.toJSON() : value;
+  return readGraphRecord(ydoc.getMap('entities').get(id));
 }
 
 async function openNode(id) {

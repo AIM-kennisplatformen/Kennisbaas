@@ -167,7 +167,7 @@ When(
     await expect.poll(
       () => session.page.evaluate((expectedLabel) =>
         Array.from(window.ydoc?.getMap('entities').values() ?? [])
-          .some((entity) => entity?.label === expectedLabel), label),
+          .some((record) => window.graphRecords.readGraphRecord(record)?.label === expectedLabel), label),
       { timeout: 15_000 },
     ).toBe(false);
     await expect(session.graphPage.getNodeByLabel(label)).toHaveCount(0);

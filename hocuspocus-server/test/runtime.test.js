@@ -16,6 +16,10 @@ import { MessageType, OutgoingMessage } from '@hocuspocus/server';
 import { createRuntime as createProductionRuntime, redactRequestHeaders } from '../src/runtime.js';
 import { createJournalFake } from './journal-fake.js';
 import { loadAllSeedData, transformSeedData } from '../src/seed-data.js';
+import { createEntityRecord } from '../src/graph-records.js';
+import { graphSchema } from './graph-fixtures.js';
+
+const schema = { ...graphSchema, schema_name: 'music' };
 
 function createRuntime(options) {
   return createProductionRuntime({ ...options, journalCoordinator: options.journalCoordinator ?? createJournalFake(options.backendClient) });
@@ -93,12 +97,179 @@ async function waitUntil(predicate, timeoutMs = 1_000) {
   }
 }
 
+for (const { name, verifierError, expectedCode } of [
+  {
+    name: 'authentication service unavailability preserves its admission reason and denies writes',
+    verifierError: Object.assign(new Error('private verifier details kb-token'), { code: 'AUTHENTICATION_SERVICE_UNAVAILABLE' }),
+    expectedCode: 'AUTHENTICATION_SERVICE_UNAVAILABLE',
+  },
+  {
+    name: 'invalid credentials remain authentication failures and deny writes',
+    verifierError: new Error('invalid token kb-token'),
+    expectedCode: 'AUTHENTICATION_FAILED',
+  },
+  {
+    name: 'unclassified verifier failures remain authentication failures and deny writes',
+    verifierError: Object.assign(new Error('AUTHENTICATION_SERVICE_UNAVAILABLE'), { code: 'ECONNREFUSED' }),
+    expectedCode: 'AUTHENTICATION_FAILED',
+  },
+]) {
+  test(name, async () => {
+    const fakes = createFakes();
+    const runtime = createRuntime({
+      roomIdleMaxWarmDocuments: 2,
+      backendClient: {},
+      verifyToken: async () => { throw verifierError; },
+      serverFactory: fakes.serverFactory,
+      httpServerFactory: fakes.httpServerFactory,
+      serviceToken: 'service-token',
+    });
+    const connectionConfig = { readOnly: true };
+    try {
+      await assert.rejects(fakes.captured.options.onAuthenticate({
+        token: 'kb-token', documentName: 'kb-music', connectionConfig,
+        requestParameters: new URLSearchParams({ roomGeneration: 'A'.repeat(32), graphRecordFormat: '2' }),
+        socketId: 'socket-1',
+      }), (error) => {
+        assert.equal(error.code, expectedCode);
+        assert.equal(error.reason, expectedCode);
+        assert.equal(error.message.includes('kb-token'), false);
+        return true;
+      });
+      assert.equal(connectionConfig.readOnly, true);
+      assert.equal(runtime.server.hocuspocus.documents.size, 0);
+    } finally {
+      await runtime.close();
+    }
+  });
+}
+
+test('authentication service unavailability denies queued binary updates until verified retry', async () => {
+  const fakes = createFakes();
+  let unavailable = false;
+  const runtime = createRuntime({
+    roomIdleMaxWarmDocuments: 2,
+    backendClient: {
+      async fetchConceptTemplates() { return schema; },
+      async fetchGraph() { return { concepts: [], arrows: [] }; },
+    },
+    verifyToken: async () => {
+      if (unavailable) throw Object.assign(new Error('verifier unavailable'), { code: 'AUTHENTICATION_SERVICE_UNAVAILABLE' });
+      return { username: 'alice', kb_slug: 'music', schema_name: 'music' };
+    },
+    httpServerFactory: fakes.httpServerFactory,
+    serviceToken: 'service-token',
+  });
+  runtime.setReady();
+  const clients = [];
+  const clientDocument = new Y.Doc();
+  try {
+    const startup = await invokeHandler(fakes.captured.handler, '/startup-status/kb-music', 'GET', {
+      authorization: 'Bearer kb-token',
+    });
+    assert.equal(startup.status, 200);
+    const document = runtime.server.hocuspocus.documents.get('kb-music');
+    clientDocument.getMap('entities').set('queued-outage', createEntityRecord({
+      concept_uuid: 'queued-outage', type_name: 'person', label: 'Queued during outage', position_x: 0, position_y: 0,
+    }, schema));
+    const update = new OutgoingMessage('kb-music').createSyncMessage()
+      .writeUpdate(Y.encodeStateAsUpdate(clientDocument)).toUint8Array();
+    const connect = () => {
+      const socket = {
+        readyState: 1, sent: [],
+        send(message) { this.sent.push(message); },
+        close() { this.readyState = 3; },
+      };
+      const client = runtime.server.hocuspocus.handleConnection(socket,
+        new Request(`http://localhost/?roomGeneration=${startup.body.room_generation}&graphRecordFormat=2`));
+      clients.push(client);
+      client.handleMessage(update);
+      client.handleMessage(authenticationMessage('kb-music', 'kb-token'));
+      return socket;
+    };
+    unavailable = true;
+    const deniedSocket = connect();
+    const expectedDenial = new OutgoingMessage('kb-music')
+      .writePermissionDenied('AUTHENTICATION_SERVICE_UNAVAILABLE').toUint8Array();
+    const credentialDenial = new OutgoingMessage('kb-music')
+      .writePermissionDenied('AUTHENTICATION_FAILED').toUint8Array();
+    await waitUntil(() => deniedSocket.sent.some((message) =>
+      Buffer.from(message).equals(Buffer.from(expectedDenial))
+      || Buffer.from(message).equals(Buffer.from(credentialDenial)))
+      || document.getMap('entities').has('queued-outage'));
+    assert.equal(document.getMap('entities').has('queued-outage'), false);
+    assert.ok(deniedSocket.sent.some((message) => Buffer.from(message).equals(Buffer.from(expectedDenial))));
+    assert.equal(deniedSocket.sent.some((message) => Buffer.from(message).equals(Buffer.from(credentialDenial))), false);
+    unavailable = false;
+    connect();
+    await waitUntil(() => document.getMap('entities').has('queued-outage'));
+    assert.equal(document.getMap('entities').get('queued-outage').get('label'), 'Queued during outage');
+  } finally {
+    for (const client of clients) client.handleClose();
+    clientDocument.destroy();
+    await runtime.close();
+  }
+});
+
+test('graph format gate rejects incompatible queued binary updates before document mutation', async () => {
+  const fakes = createFakes();
+  const runtime = createRuntime({
+    roomIdleMaxWarmDocuments: 2,
+    backendClient: {
+      async fetchConceptTemplates() { return schema; },
+      async fetchGraph() { return { concepts: [], arrows: [] }; },
+    },
+    verifyToken: async () => ({ username: 'alice', kb_slug: 'music' }),
+    httpServerFactory: fakes.httpServerFactory,
+    serviceToken: 'service-token',
+  });
+  runtime.setReady();
+  const clients = [];
+  try {
+    const startup = await invokeHandler(fakes.captured.handler, '/startup-status/kb-music', 'GET', {
+      authorization: 'Bearer kb-token',
+    });
+    const document = runtime.server.hocuspocus.documents.get('kb-music');
+    for (const format of [undefined, '1', '2']) {
+      const parameters = new URLSearchParams({ roomGeneration: startup.body.room_generation });
+      if (format !== undefined) parameters.set('graphRecordFormat', format);
+      const clientDocument = new Y.Doc();
+      const marker = `format-${format ?? 'missing'}`;
+      clientDocument.getMap('entities').set(marker, createEntityRecord({
+        concept_uuid: marker, type_name: 'person', label: marker, position_x: 0, position_y: 0,
+      }, schema));
+      const socket = {
+        readyState: 1, sent: [],
+        send(message) { this.sent.push(message); },
+        close() { this.readyState = 3; },
+      };
+      const client = runtime.server.hocuspocus.handleConnection(socket, new Request(`http://localhost/?${parameters}`));
+      clients.push({ client, clientDocument });
+      client.handleMessage(new OutgoingMessage('kb-music').createSyncMessage()
+        .writeUpdate(Y.encodeStateAsUpdate(clientDocument)).toUint8Array());
+      client.handleMessage(authenticationMessage('kb-music', 'kb-token'));
+      const denied = new OutgoingMessage('kb-music').writePermissionDenied('GRAPH_FORMAT_MISMATCH').toUint8Array();
+      await waitUntil(() => document.getMap('entities').has(marker)
+        || socket.sent.some((message) => Buffer.from(message).equals(Buffer.from(denied))));
+      assert.equal(document.getMap('entities').has(marker), format === '2');
+      if (format !== '2') assert.ok(socket.sent.some((message) => Buffer.from(message).equals(Buffer.from(denied))));
+    }
+    assert.equal(startup.body.graph_record_format, 2);
+  } finally {
+    for (const { client, clientDocument } of clients) {
+      client.handleClose();
+      clientDocument.destroy();
+    }
+    await runtime.close();
+  }
+});
+
 test('startup pins one room generation and authentication rejects unsafe sync generations', async () => {
   const fakes = createFakes();
   const auth = { username: 'alice', kb_slug: 'music', schema_name: 'music' };
   const runtime = createRuntime({
     backendClient: {
-      async fetchConceptTemplates() { return { concept_types: [] }; },
+      async fetchConceptTemplates() { return schema; },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
       async inspectStartup() { return { has_graph_data: true }; },
     },
@@ -129,7 +300,7 @@ test('startup pins one room generation and authentication rejects unsafe sync ge
       documentName: 'kb-music',
       connectionConfig: { readOnly: true },
       requestParameters: new URLSearchParams(
-        roomGeneration === undefined ? '' : { roomGeneration },
+        roomGeneration === undefined ? { graphRecordFormat: '2' } : { roomGeneration, graphRecordFormat: '2' },
       ),
       socketId,
     });
@@ -143,6 +314,7 @@ test('startup pins one room generation and authentication rejects unsafe sync ge
 
   const context = await authenticate(startup.body.room_generation);
   assert.equal(context.roomGeneration, startup.body.room_generation);
+  assert.equal(context.graphRecordFormat, 2);
   assert.doesNotThrow(() => runtime.server.configuration.beforeSync({
     context,
     document,
@@ -170,7 +342,7 @@ test('concurrent startup requests reuse one loaded document and generation', asy
   const runtime = createRuntime({
     roomIdleMaxWarmDocuments: 2,
     backendClient: {
-      async fetchConceptTemplates() { return { concept_types: [] }; },
+      async fetchConceptTemplates() { return schema; },
       async fetchGraph() {
         graphLoads += 1;
         await graphReady;
@@ -214,7 +386,7 @@ test('Hocuspocus 4.6 validates generation before draining a queued pre-auth sync
   const runtime = createRuntime({
     roomIdleMaxWarmDocuments: 2,
     backendClient: {
-      async fetchConceptTemplates() { return { concept_types: [] }; },
+      async fetchConceptTemplates() { return schema; },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
     },
     verifyToken: async () => ({ username: 'alice', kb_slug: 'music', schema_name: 'music' }),
@@ -232,7 +404,9 @@ test('Hocuspocus 4.6 validates generation before draining a queued pre-auth sync
   const serverDocument = runtime.server.hocuspocus.documents.get('kb-music');
 
   const validClientDocument = new Y.Doc();
-  validClientDocument.getMap('entities').set('queued-valid', { label: 'Queued valid update' });
+  validClientDocument.getMap('entities').set('queued-valid', createEntityRecord({
+    concept_uuid: 'queued-valid', type_name: 'person', label: 'Queued valid update', position_x: 0, position_y: 0,
+  }, schema));
   const validSocket = {
     readyState: 1,
     sent: [],
@@ -241,7 +415,7 @@ test('Hocuspocus 4.6 validates generation before draining a queued pre-auth sync
   };
   const validClient = runtime.server.hocuspocus.handleConnection(
     validSocket,
-    new Request(`http://localhost/?roomGeneration=${roomGeneration}`),
+    new Request(`http://localhost/?roomGeneration=${roomGeneration}&graphRecordFormat=2`),
   );
   validClient.handleMessage(
     new OutgoingMessage('kb-music')
@@ -253,7 +427,9 @@ test('Hocuspocus 4.6 validates generation before draining a queued pre-auth sync
   await waitUntil(() => serverDocument.getMap('entities').has('queued-valid'));
 
   const staleClientDocument = new Y.Doc();
-  staleClientDocument.getMap('entities').set('queued-stale', { label: 'Must not apply' });
+  staleClientDocument.getMap('entities').set('queued-stale', createEntityRecord({
+    concept_uuid: 'queued-stale', type_name: 'person', label: 'Must not apply', position_x: 0, position_y: 0,
+  }, schema));
   const staleSocket = {
     readyState: 1,
     sent: [],
@@ -262,7 +438,7 @@ test('Hocuspocus 4.6 validates generation before draining a queued pre-auth sync
   };
   const staleClient = runtime.server.hocuspocus.handleConnection(
     staleSocket,
-    new Request(`http://localhost/?roomGeneration=${'A'.repeat(32)}`),
+    new Request(`http://localhost/?roomGeneration=${'A'.repeat(32)}&graphRecordFormat=2`),
   );
   staleClient.handleMessage(
     new OutgoingMessage('kb-music')
@@ -296,7 +472,7 @@ test('runtime load hook rejects invalid rooms and uses auth schema before fallba
     backendClient: {
       async fetchConceptTemplates() {
         templateLookups += 1;
-        return { schema_name: 'music', concept_types: [] };
+        return schema;
       },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
       async inspectStartup() { return {}; },
@@ -316,7 +492,7 @@ test('runtime load hook rejects invalid rooms and uses auth schema before fallba
     document: authenticatedDocument,
     context: { auth: { schema_name: 'music' } },
   });
-  assert.equal(authenticatedDocument.getMap('entities').get('seed-1').label, 'Seed');
+  assert.equal(authenticatedDocument.getMap('entities').get('seed-1').get('label'), 'Seed');
   assert.equal(templateLookups, 0);
 
   const fallbackDocument = new Y.Doc();
@@ -328,7 +504,7 @@ test('runtime load hook rejects invalid rooms and uses auth schema before fallba
     context: {},
   });
   assert.equal(templateLookups, 1);
-  assert.equal(fallbackDocument.getMap('entities').get('seed-1').label, 'Seed');
+  assert.equal(fallbackDocument.getMap('entities').get('seed-1').get('label'), 'Seed');
 
   await assert.rejects(
     fakes.captured.options.onLoadDocument({
@@ -348,7 +524,7 @@ test('runtime readiness transitions drive health and close destroys both servers
   const runtime = createRuntime({
     roomIdleMaxWarmDocuments: 2,
     backendClient: {
-      async fetchConceptTemplates() { return { concept_types: [] }; },
+      async fetchConceptTemplates() { return schema; },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
       async inspectStartup() { return {}; },
     },
@@ -385,7 +561,7 @@ test('runtime diagnostics and control operations use the v4 collaboration core',
     const runtime = createRuntime({
       roomIdleMaxWarmDocuments: 2,
       backendClient: {
-        async fetchConceptTemplates() { return { concept_types: [] }; },
+        async fetchConceptTemplates() { return schema; },
         async fetchGraph() { return { concepts: [], arrows: [] }; },
         async inspectStartup() { return {}; },
       },
@@ -435,7 +611,7 @@ test('runtime uses v4 connection and document lifecycle hooks', async () => {
     const runtime = createRuntime({
       roomIdleMaxWarmDocuments: 2,
       backendClient: {
-        async fetchConceptTemplates() { return { concept_types: [] }; },
+        async fetchConceptTemplates() { return schema; },
         async fetchGraph() { return { concepts: [], arrows: [] }; },
         async inspectStartup() { return {}; },
       },
@@ -483,7 +659,7 @@ test('real v4 core dispatches connected with its registered Document and Connect
   const runtime = createRuntime({
     roomIdleMaxWarmDocuments: 2,
     backendClient: {
-      async fetchConceptTemplates() { return { concept_types: [] }; },
+      async fetchConceptTemplates() { return schema; },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
       async inspectStartup() { return {}; },
     },
@@ -536,7 +712,7 @@ test('runtime accepts seed graph and wikis together and retains them after a jou
   const fakes = createFakes();
   let attempts = 0;
   const backendClient = {
-    async fetchConceptTemplates() { return { schema_name: 'music', concept_types: [] }; },
+    async fetchConceptTemplates() { return schema; },
     async fetchGraph() { return { concepts: [], arrows: [] }; },
   };
   const journal = createJournalFake(backendClient, { accept: () => {
@@ -575,7 +751,7 @@ for (const appliedSequence of [0, 4]) {
     };
     const backendClient = {
       async fetchGraph() { return recovered; },
-      async fetchConceptTemplates() { return { schema_name: 'music', concept_types: [] }; },
+      async fetchConceptTemplates() { return schema; },
     };
     const journal = createJournalFake(backendClient);
     journal.recover = async () => recovered;
@@ -664,7 +840,7 @@ test('seed extraction normalizes runtime fields and loadAllSeedData reads explic
 test('an unusable memory log interval falls back to the default instead of polling wildly', async () => {
   const fakes = createFakes();
   const backendClient = {
-    async fetchConceptTemplates() { return { concept_types: [] }; },
+    async fetchConceptTemplates() { return schema; },
     async fetchGraph() { return { concepts: [], arrows: [] }; },
     async inspectStartup() { return {}; },
   };

@@ -95,7 +95,7 @@ async function addSpreadNodes(
           const x = cols > 1 ? (col / (cols - 1)) * boundsWidth : 0;
           const y = rows > 1 ? (row / (rows - 1)) * boundsHeight : 0;
           const id = `zoom-test-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`;
-          entitiesMap.set(id, {
+          entitiesMap.set(id, window.graphRecords.createEntityRecord({
             concept_uuid: id,
             label: `${labelPrefix} ${i}`,
             type_name: 'unidentified_flying_concept',
@@ -103,7 +103,7 @@ async function addSpreadNodes(
             position_y: y,
             has_wiki: false,
             is_unplaced: false,
-          });
+          }, window.graphSchema));
           entityIds.push([id]);
         }
       });

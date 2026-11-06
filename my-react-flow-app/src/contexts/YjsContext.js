@@ -12,6 +12,8 @@ const EntityFieldMutationContext = createContext(null);
 // Cards need the guarded mutation operation, not awareness or save receipts.
 // Keep its function identity as the context value so unrelated broadcasts do
 // not invalidate every card's entity/schema/measurement hooks.
+// Structural type operations and typed-scope session handles stay in YjsContext;
+// cards editing common labels subscribe only to the field operation below.
 export function YjsProvider({ value, children }) {
   return createElement(YjsContext.Provider, { value },
     createElement(EntityFieldMutationContext.Provider, { value: value.updateEntityField }, children));

@@ -1,6 +1,6 @@
 import { getKnowledgebaseSlug } from './extensions/typedb-sync.js';
 import { createAcceptanceOperation, acceptanceError } from './acceptance-operation.js';
-import { ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
+import { GRAPH_RECORD_FORMAT, ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
 
 const CONTROL_HEADERS = {
   'access-control-allow-origin': '*',
@@ -38,8 +38,7 @@ async function readJsonBody(request, limitBytes = 16_384) {
 
 function findConceptByLabel(document, label) {
   for (const value of document.getMap('entities').values()) {
-    const concept = typeof value?.toJSON === 'function' ? value.toJSON() : value;
-    if (concept?.label === label) return true;
+    if (value.get('label') === label) return true;
   }
   return false;
 }
@@ -108,17 +107,19 @@ export function createControlRequestHandler({
       try {
         auth = await verifyToken(bearerToken(request), documentName);
         if (auth?.kb_slug !== kbSlug) throw new Error('Knowledgebase mismatch');
-      } catch {
-        writeJson(response, 401, { status: 'error', documentName, errorCode: 'AUTHENTICATION_FAILED' });
+      } catch (error) {
+        const unavailable = error?.code === 'AUTHENTICATION_SERVICE_UNAVAILABLE';
+        writeJson(response, unavailable ? 503 : 401, { status: 'error', documentName,
+          errorCode: unavailable ? 'AUTHENTICATION_SERVICE_UNAVAILABLE' : 'AUTHENTICATION_FAILED' });
         return;
       }
       try {
         if (typeof openRoom === 'function') {
           const room = await openRoom(documentName, auth);
-          writeJson(response, 200, { status: 'ok', documentName, loadState: room.loadState, room_generation: room.generation });
+          writeJson(response, 200, { status: 'ok', documentName, loadState: room.loadState, room_generation: room.generation, graph_record_format: GRAPH_RECORD_FORMAT });
         } else {
           const status = await backendClient.inspectStartup(kbSlug);
-          writeJson(response, 200, { status: 'ok', documentName, loadState: status?.has_graph_data ? 'loaded' : 'missing' });
+          writeJson(response, 200, { status: 'ok', documentName, loadState: status?.has_graph_data ? 'loaded' : 'missing', graph_record_format: GRAPH_RECORD_FORMAT });
         }
       } catch (error) {
         writeJson(response, 503, { status: 'error', documentName,

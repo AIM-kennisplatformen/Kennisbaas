@@ -68,6 +68,27 @@ describe('collaboration session state', () => {
     });
   });
 
+  it('format rejection blocks an existing offline composition without losing unconfirmed revision or receipt', () => {
+    const state = {
+      ...createCollaborationSession(),
+      connection: CollaborationConnection.DISCONNECTED,
+      editing: CollaborationEditing.GRACE, editBlockAt: 2_000,
+      documentVersion: 2, acceptedDocumentVersion: 1,
+      acceptedSequence: 8, appliedSequence: 5,
+      persistence: CollaborationPersistence.ACCEPTING, acceptanceAttemptId: 7,
+    };
+    const rejected = collaborationSessionReducer(state, { type: 'format_mismatch' });
+    const mutation = vi.fn();
+    expect(runUserMutation(rejected, mutation, { now: 3_000, compositionStartedAt: 1_000 })).toBe(false);
+    expect(mutation).not.toHaveBeenCalled();
+    expect(rejected).toMatchObject({
+      editing: CollaborationEditing.BLOCKED, editBlockAt: null,
+      documentVersion: 2, acceptedDocumentVersion: 1,
+      acceptedSequence: 8, appliedSequence: 5,
+      persistence: CollaborationPersistence.UNCONFIRMED, acceptanceAttemptId: null,
+    });
+  });
+
   it('accepts journal receipts only for the current generation and request', () => {
     let state = collaborationSessionReducer(createCollaborationSession(), {
       type: 'preflight_succeeded', generation: 'generation-one',

@@ -24,6 +24,8 @@ import { activeKnowledgebaseContextAtom } from '@/store/schemaAtom';
 import { getRelatedNodePlacement } from '@/utils/flowLayoutGeometry';
 import { createEntityAndEdgeTransaction } from '@/yjs/graphTransactions';
 import { CollaborationEditing, runUserMutation } from '@/collaboration/collaborationSession';
+import { createEntityRecord, createEdgeRecord, readGraphRecord, setGraphField, replaceGraphType } from '@/yjs/graphRecords';
+import schema from '../../fixtures/musicSchema.json';
 
 const DEFAULT_ENTITIES = [
   { concept_uuid: 'entity-a', type_name: 'musician', label: 'Luna Rivers', has_wiki: true, position_x: 40, position_y: 60 },
@@ -31,6 +33,7 @@ const DEFAULT_ENTITIES = [
 ];
 const DEFAULT_EDGES = [{
   arrow_uuid: 'edge-a-b',
+  type_name: 'generic_arrow',
   source_concept_uuid: 'entity-a',
   target_concept_uuid: 'entity-b',
   label_forward: 'member of',
@@ -105,10 +108,10 @@ export function GraphWorkspace({
     const edges = document.getMap('edges');
     for (const entity of initialEntities) {
       const id = String(entity.concept_uuid);
-      entities.set(id, entity);
+      entities.set(id, createEntityRecord(entity, schema));
       entityIds.push([id]);
     }
-    for (const edge of initialEdges) edges.set(String(edge.arrow_uuid), edge);
+    for (const edge of initialEdges) edges.set(String(edge.arrow_uuid), createEdgeRecord(edge, schema));
     const primaryId = String(initialEntities[0].concept_uuid);
     document.getMap('wikis').set(primaryId, 'registered');
     document.getXmlElement(`wiki-root-${primaryId}`).setAttribute('seed-markdown', initialWiki);
@@ -122,34 +125,49 @@ export function GraphWorkspace({
     return () => ydoc.destroy();
   }, [onDocumentReady, ydoc]);
 
-  const yjs = useMemo(() => ({
-    ydoc,
-    provider,
-    getInitialMarkdown(id) {
-      return String(id) === String(initialEntities[0].concept_uuid) ? initialWiki : '';
-    },
-    getWikiXmlFragment(id) {
-      return ydoc.getXmlElement(`wiki-root-${String(id)}`);
-    },
-    editingState,
-    editBlockAt: collaborationSession.editBlockAt,
-    userMutationGuard,
-    canUserMutate: editingState !== CollaborationEditing.BLOCKED,
-    updateEntityField(id, field, value) {
-      return userMutationGuard(() => {
-        const normalizedId = String(id);
-        const entity = ydoc.getMap('entities').get(normalizedId);
-        const nextEntity = { ...entity, [field]: value };
-        ydoc.getMap('entities').set(normalizedId, nextEntity);
-        store.set(entityAtomFamily(normalizedId), nextEntity);
-        setEntitiesState((current) => {
-          const next = current.map((item) => String(item.concept_uuid) === normalizedId ? nextEntity : item);
-          onEntitiesChange(next);
-          return next;
-        });
+  const yjs = useMemo(() => {
+    const publishEntity = (id) => {
+      const nextEntity = readGraphRecord(ydoc.getMap('entities').get(id));
+      store.set(entityAtomFamily(id), nextEntity);
+      setEntitiesState((current) => {
+        const next = current.map((item) => String(item.concept_uuid) === id ? nextEntity : item);
+        onEntitiesChange(next);
+        return next;
       });
-    },
-  }), [collaborationSession.editBlockAt, editingState, initialEntities, initialWiki, onEntitiesChange, provider, store, userMutationGuard, ydoc]);
+    };
+    const mutateEntity = (id, mutation) => {
+      const normalizedId = String(id);
+      let accepted = false;
+      userMutationGuard(() => {
+        accepted = mutation(ydoc.getMap('entities').get(normalizedId));
+        if (accepted) publishEntity(normalizedId);
+      });
+      return accepted;
+    };
+    return {
+      ydoc,
+      provider,
+      getInitialMarkdown(id) {
+        return String(id) === String(initialEntities[0].concept_uuid) ? initialWiki : '';
+      },
+      getWikiXmlFragment(id) {
+        return ydoc.getXmlElement(`wiki-root-${String(id)}`);
+      },
+      editingState,
+      editBlockAt: collaborationSession.editBlockAt,
+      userMutationGuard,
+      canUserMutate: editingState !== CollaborationEditing.BLOCKED,
+      updateEntityField(id, field, value, options) {
+        return mutateEntity(id, (record) => setGraphField(record, field, value, schema, options));
+      },
+      updateEntityType(id, typeName, initialValues) {
+        return mutateEntity(id, (record) => replaceGraphType(record, typeName, schema, initialValues));
+      },
+      getEntityTypedScope(id) {
+        return ydoc.getMap('entities').get(String(id))?.get('typed') ?? null;
+      },
+    };
+  }, [collaborationSession.editBlockAt, editingState, initialEntities, initialWiki, onEntitiesChange, provider, store, userMutationGuard, ydoc]);
 
   const addEdge = ({ targetId }) => {
     let result = null;
@@ -170,7 +188,7 @@ export function GraphWorkspace({
         target_concept_uuid: normalizedTargetId,
         label_forward: '????', label_backward: '', type_name: 'generic_arrow', flipped_direction: false,
       };
-      ydoc.getMap('edges').set(edge.arrow_uuid, edge);
+      ydoc.getMap('edges').set(edge.arrow_uuid, createEdgeRecord(edge, schema));
       setEdgesState((current) => [...current, edge]);
       result = edge;
     });
@@ -180,7 +198,7 @@ export function GraphWorkspace({
   const appendEdge = (edge) => {
     let result = null;
     userMutationGuard(() => {
-      ydoc.getMap('edges').set(String(edge.arrow_uuid), edge);
+      ydoc.getMap('edges').set(String(edge.arrow_uuid), createEdgeRecord(edge, schema));
       setEdgesState((current) => [...current, edge]);
       result = edge;
     });
@@ -248,7 +266,7 @@ export function GraphWorkspace({
         type_name: 'generic_arrow',
         flipped_direction: false,
       };
-      createEntityAndEdgeTransaction(ydoc, entity, edge, { registerWiki: true });
+      createEntityAndEdgeTransaction(ydoc, entity, edge, { registerWiki: true, schema });
       store.set(entityAtomFamily(conceptUuid), entity);
       store.set(entityIdsAtom, [...store.get(entityIdsAtom), conceptUuid]);
       store.set(relationshipsAtom, [...store.get(relationshipsAtom), edge]);
@@ -267,7 +285,7 @@ export function GraphWorkspace({
     setTsmOpen(false);
     pendingWikiNodeRef.current = null;
     if (conceptUuid && typeName !== 'unidentified_flying_concept') {
-      yjs.updateEntityField(conceptUuid, 'type_name', typeName);
+      yjs.updateEntityType(conceptUuid, typeName);
     }
   };
 

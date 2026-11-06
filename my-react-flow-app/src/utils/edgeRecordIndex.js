@@ -1,4 +1,5 @@
 import { normalizeEdgeRecord } from './graphRecordNormalizers';
+import { getChangedRecordIds, readGraphRecord } from '../yjs/graphRecords';
 
 // One index per document binding. Relationship edits normalize only touched
 // Y.Map keys; the array publication preserves every unrelated record object.
@@ -7,19 +8,20 @@ export function createEdgeRecordIndex(edgesMap) {
   let snapshot;
 
   return {
-    update(event) {
+    update(events) {
       if (!snapshot) {
         for (const [key, value] of edgesMap.entries()) {
-          const edge = normalizeEdgeRecord(key, value);
+          const edge = normalizeEdgeRecord(key, readGraphRecord(value));
           if (edge) records.set(key, edge);
         }
-      } else if (event) {
-        for (const key of event.changes.keys.keys()) {
-          const edge = normalizeEdgeRecord(key, edgesMap.get(key));
+      } else if (events) {
+        const changedIds = getChangedRecordIds(events, edgesMap);
+        if (changedIds.size === 0) return snapshot;
+        for (const key of changedIds) {
+          const edge = normalizeEdgeRecord(key, readGraphRecord(edgesMap.get(key)));
           if (edge) records.set(key, edge);
           else records.delete(key);
         }
-        if (event.changes.keys.size === 0) return snapshot;
       } else {
         return snapshot;
       }

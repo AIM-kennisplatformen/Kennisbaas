@@ -5,6 +5,7 @@ import { useYjs } from '../contexts/YjsContext';
 import { loadWikiContent } from '../utils/wikiLoader';
 import { getYjsTypes } from './useYjsProvider';
 import { getWikiTemplateFromSchema, normalizeWikiText, schemaLoadableAtom } from '../store/schemaAtom';
+import { readGraphRecord } from '../yjs/graphRecords';
 
 function useOptionalYjsContext() {
   try {
@@ -30,7 +31,8 @@ function getEntityFromSource(entityId, entitiesSource, fallbackEntitiesMap) {
 
   if (entitiesSource) {
     if (typeof entitiesSource.get === 'function') {
-      return entitiesSource.get(normalizedId) ?? entitiesSource.get(entityId) ?? null;
+      const record = entitiesSource.get(normalizedId) ?? entitiesSource.get(entityId) ?? null;
+      return entitiesSource instanceof Y.Map ? readGraphRecord(record) : record;
     }
 
     if (Array.isArray(entitiesSource)) {
@@ -42,7 +44,7 @@ function getEntityFromSource(entityId, entitiesSource, fallbackEntitiesMap) {
     }
   }
 
-  return fallbackEntitiesMap?.get(normalizedId) ?? null;
+  return readGraphRecord(fallbackEntitiesMap?.get(normalizedId));
 }
 
 function getEntityTitle(entity) {

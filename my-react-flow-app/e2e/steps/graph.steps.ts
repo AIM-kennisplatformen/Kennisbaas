@@ -99,7 +99,7 @@ When(
         if (!window.ydoc) return false;
         // @ts-expect-error - accessing Y.js API
         const entity = window.ydoc.getMap('entities').get(String(entityId));
-        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        const entityData = window.graphRecords.readGraphRecord(entity);
         return typeof entityData?.position_x === 'number'
           && typeof entityData?.position_y === 'number';
       },

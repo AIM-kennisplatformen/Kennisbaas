@@ -26,11 +26,21 @@ Entity state is managed via Jotai atoms in `src/store/knowledgeGraphAtoms.js`:
 - **`allEntitiesAtom`** - Derived atom reconstructing full array (use sparingly)
 - **`unfinishedNodesAtom`** - Derived atom with validation issues for TodoDrawer
 
-**Entity updates:**
+**Entity updates go through the guarded collaborative mutation context:**
 ```javascript
-const [entity, setEntity] = useAtom(entityAtomFamily(parseInt(nodeId)));
-setEntity(prev => ({ ...prev, fieldName: newValue }));
+const updateEntityField = useEntityFieldMutation();
+updateEntityField(String(nodeId), 'label', newLabel);
 ```
+
+### Collaborative graph records
+
+When changing graph mutations, observers or fixtures, follow [ADR-0003](../docs/adr/0003-field-grained-graph-collaboration.md). `entities[id]` and `edges[id]` are stable nested Y.Maps. `src/yjs/graphRecords.js` owns schema-aware construction, field routing, atomic positions, typed-group replacement and flat snapshots. Publish flat immutable records into Jotai; ordinary edits mutate the existing map rather than replacing it.
+
+Position is one `{x, y}` value. Type-specific inputs retain the typed-map identity from focus/open time and reject writes after that scope is replaced. A type change replaces `typed`, preserving common fields. Arrow `persisted_required` controls removal; its UI `required` flag is not database requiredness.
+
+Deep observers update only touched snapshots. Keep hydration and derived `has_wiki` outside save revisions. Layout reacts to nested geometry/topology changes, not unrelated label changes. The provider requires collaborative format `2` before editing; mismatch blocks editing instead of entering offline grace.
+
+After startup, inspect a flat record with `window.graphRecords.readGraphRecord(window.ydoc.getMap('entities').get(id))`. `window.graphSchema` is the current ready catalogue; raw `.toJSON()` now shows the nested representation rather than the public snapshot shape.
 
 ### Core Data Flow
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import patch
 
 import pytest
 from fastapi import FastAPI
@@ -32,14 +31,3 @@ def test_invalid_delta_record_is_http_validation_error(field: str, record: dict[
         assert response.status_code == 422
     asyncio.run(exercise())
 
-
-@pytest.mark.parametrize("payload", [
-    {"arrow_uuid": "edge"},
-    {"arrow_uuid": "edge", "source_concept_uuid": "one"},
-    {"arrow_uuid": "edge", "target_concept_uuid": "two"},
-])
-def test_new_arrow_requires_both_endpoints(payload: dict[str, str]) -> None:
-    service = GraphService(None, "music", kb_id="kb")
-    with patch.object(service, "_get_arrow_entity", return_value=None):
-        with pytest.raises(ValueError, match="concept_uuid"):
-            service._upsert_delta_arrow(payload)

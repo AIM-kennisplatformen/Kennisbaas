@@ -8,9 +8,12 @@ function sanitizeResponseBody(body) {
 }
 
 function normalizeGraph(payload) {
+  if (!Array.isArray(payload?.concepts) || !Array.isArray(payload?.arrows)) {
+    throw new Error('Structured graph response must contain concepts and arrows arrays');
+  }
   return {
-    concepts: Array.isArray(payload?.concepts) ? payload.concepts : [],
-    arrows: Array.isArray(payload?.arrows) ? payload.arrows : [],
+    concepts: payload.concepts,
+    arrows: payload.arrows,
     checkpoint: payload?.checkpoint,
   };
 }

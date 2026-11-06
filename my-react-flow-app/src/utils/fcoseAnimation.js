@@ -1,3 +1,5 @@
+import { getChangedRecordIds, readGraphRecord } from '../yjs/graphRecords';
+
 function dimension(node, name, fallback) {
   const measured = Number(node.measured?.[name]);
   if (Number.isFinite(measured) && measured > 0) return measured;
@@ -39,10 +41,11 @@ export function createFcoseAnimation({
   const entitiesMap = ydoc?.getMap('entities');
   const edgesMap = ydoc?.getMap('edges');
   const entityIds = ydoc?.getArray('entityIds');
-  const authoritativePositions = new Map(Array.from(entitiesMap ?? [], ([id, entity]) => [String(id), {
-    x: entity.position_x, y: entity.position_y,
-  }]));
-  const authoritativeEdges = new Map(Array.from(edgesMap ?? [], ([id, edge]) => [String(id), edgeEndpoints(edge)]));
+  const authoritativePositions = new Map(Array.from(entitiesMap ?? [], ([id, record]) => {
+    const entity = readGraphRecord(record);
+    return [String(id), { x: entity.position_x, y: entity.position_y }];
+  }));
+  const authoritativeEdges = new Map(Array.from(edgesMap ?? [], ([id, record]) => [String(id), edgeEndpoints(readGraphRecord(record))]));
   const authoritativeIds = new Set(entityIds?.toArray().map(String));
   const expectedNodeIds = options.expectedNodeIds ? new Set(options.expectedNodeIds.map(String)) : authoritativeIds;
   const initialViewport = getViewport();
@@ -96,8 +99,8 @@ export function createFcoseAnimation({
 
   function detach() {
     if (!subscribed) return;
-    entitiesMap.unobserve(observeEntities);
-    edgesMap.unobserve(observeEdges);
+    entitiesMap.unobserveDeep(observeEntities);
+    edgesMap.unobserveDeep(observeEdges);
     entityIds.unobserve(observeIds);
     subscribed = false;
   }
@@ -110,7 +113,7 @@ export function createFcoseAnimation({
       const record = records.get(id);
       if (!record || node.dragging || (!samePosition(node.position, lastPositions.get(id))
         && !samePosition(node.position, previousPositions.get(id)))) return node;
-      const entity = currentEntities?.get(id);
+      const entity = readGraphRecord(currentEntities?.get(id));
       const hasNewCoordinates = entity && (getDocument() !== ydoc
         || entity.position_x !== record.start.x || entity.position_y !== record.start.y);
       const position = hasNewCoordinates && Number.isFinite(entity.position_x) && Number.isFinite(entity.position_y)
@@ -136,9 +139,9 @@ export function createFcoseAnimation({
     options.onCancel?.({ source, reason });
   }
 
-  function observeEntities(event) {
-    for (const id of event.keysChanged) {
-      const entity = entitiesMap.get(id);
+  function observeEntities(events) {
+    for (const id of getChangedRecordIds(events, entitiesMap)) {
+      const entity = readGraphRecord(entitiesMap.get(id));
       const baseline = authoritativePositions.get(String(id));
       if (!entity || !baseline || entity.position_x !== baseline.x || entity.position_y !== baseline.y) {
         cancel(entity && baseline ? 'coordinates-changed' : 'topology-changed');
@@ -147,9 +150,9 @@ export function createFcoseAnimation({
     }
   }
 
-  function observeEdges(event) {
-    for (const id of event.keysChanged) {
-      const edge = edgesMap.get(id);
+  function observeEdges(events) {
+    for (const id of getChangedRecordIds(events, edgesMap)) {
+      const edge = readGraphRecord(edgesMap.get(id));
       const baseline = authoritativeEdges.get(String(id));
       const endpoints = edge && edgeEndpoints(edge);
       if (!baseline || !endpoints || endpoints[0] !== baseline[0] || endpoints[1] !== baseline[1]) {
@@ -183,7 +186,7 @@ export function createFcoseAnimation({
     const finalPositions = Array.from(records, ([id, record]) => ({ id: record.id, position: targetPositions.get(id) }));
     const written = syncAllPositions(finalPositions);
     const sharedMatches = !entitiesMap || finalPositions.every(({ id, position }) => {
-      const entity = entitiesMap.get(String(id));
+      const entity = readGraphRecord(entitiesMap.get(String(id)));
       return entity?.position_x === position.x && entity?.position_y === position.y;
     });
     if (written === false || !sharedMatches) {
@@ -248,8 +251,8 @@ export function createFcoseAnimation({
     targetViewport = viewport;
     startTime = Date.now();
     if (ydoc) {
-      entitiesMap.observe(observeEntities);
-      edgesMap.observe(observeEdges);
+      entitiesMap.observeDeep(observeEntities);
+      edgesMap.observeDeep(observeEdges);
       entityIds.observe(observeIds);
       subscribed = true;
     }

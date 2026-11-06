@@ -86,7 +86,7 @@ async function addRelatedConcepts(
     let sourceId = '';
     let sourceEntity = null;
     for (const [key, value] of entitiesMap.entries()) {
-      const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+      const entity = window.graphRecords.readGraphRecord(value);
       const domains = Array.isArray(entity?.domain) ? entity.domain : [];
       if (domains.includes(domain) && entity?.has_wiki === true) {
         sourceId = String(key);
@@ -111,14 +111,14 @@ async function addRelatedConcepts(
     ydoc.transact(() => {
       // Preserve the persisted UUID and wiki association while giving the
       // fixture source its scenario-named identity.
-      entitiesMap.set(sourceId, {
-        ...sourceEntity,
-        label: sourceLabel,
-        domain: [domain],
-        position_x: sourceX,
-        position_y: sourceY,
-      });
-      entitiesMap.set(targetId, {
+      const sourceRecord = entitiesMap.get(sourceId);
+      if (!window.graphRecords.setGraphField(sourceRecord, 'label', sourceLabel, window.graphSchema)
+        || !window.graphRecords.setGraphField(sourceRecord, 'domain', [domain], window.graphSchema,
+          { expectedTypedScope: sourceRecord.get('typed') })
+        || !window.graphRecords.setGraphPosition(sourceRecord, { x: sourceX, y: sourceY })) {
+        throw new Error(`Could not update fixture source ${sourceId}`);
+      }
+      entitiesMap.set(targetId, window.graphRecords.createEntityRecord({
         concept_uuid: targetId,
         type_name: 'problem',
         label: targetLabel,
@@ -128,9 +128,9 @@ async function addRelatedConcepts(
         position_y: sourceY,
         has_wiki: false,
         is_unplaced: false,
-      });
+      }, window.graphSchema));
       entityIds.push([targetId]);
-      edgesMap.set(edgeId, {
+      edgesMap.set(edgeId, window.graphRecords.createEdgeRecord({
         arrow_uuid: edgeId,
         type_name: 'demand_arrow',
         source_concept_uuid: sourceId,
@@ -139,18 +139,17 @@ async function addRelatedConcepts(
         label_backward: 'relates to',
         flipped_direction: false,
         description: '',
-      });
+      }, window.graphSchema));
       let offset = 0;
       for (const [id, value] of entitiesMap.entries()) {
         if (id === sourceId || id === targetId) continue;
-        const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+        const entity = window.graphRecords.readGraphRecord(value);
         const domains = Array.isArray(entity?.domain) ? entity.domain : [];
         if (!domains.includes(domain)) continue;
-        entitiesMap.set(id, {
-          ...entity,
-          position_x: (offset % 5) * 320,
-          position_y: 600 + Math.floor(offset / 5) * 220,
-        });
+        if (!window.graphRecords.setGraphPosition(value, {
+          x: (offset % 5) * 320,
+          y: 600 + Math.floor(offset / 5) * 220,
+        })) throw new Error(`Could not position fixture entity ${id}`);
         offset += 1;
       }
     });
@@ -169,9 +168,12 @@ async function moveConceptToSubset(page: Page, title: string, subset: string): P
 
     const entitiesMap = ydoc.getMap('entities');
     for (const [key, value] of entitiesMap.entries()) {
-      const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+      const entity = window.graphRecords.readGraphRecord(value);
       if (entity?.label === conceptTitle) {
-        entitiesMap.set(key, { ...entity, domain: [domain] });
+        if (!window.graphRecords.setGraphField(value, 'domain', [domain], window.graphSchema,
+          { expectedTypedScope: value.get('typed') })) {
+          throw new Error(`Could not move concept ${String(key)} to subset ${domain}`);
+        }
         return String(key);
       }
     }
@@ -273,7 +275,7 @@ When(
         ? crypto.randomUUID()
         : `id-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
       ydoc.transact(() => {
-        ydoc.getMap('entities').set(id, {
+        ydoc.getMap('entities').set(id, window.graphRecords.createEntityRecord({
           concept_uuid: id,
           type_name: 'problem',
           label,
@@ -283,7 +285,7 @@ When(
           position_y: 200,
           has_wiki: false,
           is_unplaced: false,
-        });
+        }, window.graphSchema));
         ydoc.getArray('entityIds').push([id]);
       });
       return id;
@@ -342,11 +344,10 @@ When(
       // @ts-expect-error - window.ydoc is exposed by the app for E2E state setup.
       const entities = window.ydoc?.getMap('entities');
       if (!entities) return false;
-      for (const [key, value] of entities.entries()) {
-        const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+      for (const value of entities.values()) {
+        const entity = window.graphRecords.readGraphRecord(value);
         if (entity?.label === label) {
-          entities.set(key, { ...entity, type_name: nextType });
-          return true;
+          return window.graphRecords.replaceGraphType(value, nextType, window.graphSchema);
         }
       }
       return false;
@@ -475,7 +476,7 @@ Then('the new concept subset values should be {string}', async ({ page, scenario
   const conceptId = getGraphSubsetState(scenarioKey).createdConceptId;
   if (!conceptId) throw new Error('No new problem concept was created for this scenario');
   await expect.poll(() => page.evaluate((id) => {
-    const entity = window.ydoc?.getMap('entities').get(id);
+    const entity = window.graphRecords.readGraphRecord(window.ydoc?.getMap('entities').get(id));
     return Array.isArray(entity?.domain) ? entity.domain.join(',') : '';
   }, conceptId)).toBe(value);
 });
@@ -484,7 +485,7 @@ Then('the new concept subset values should be empty', async ({ page, scenarioKey
   const conceptId = getGraphSubsetState(scenarioKey).createdConceptId;
   if (!conceptId) throw new Error('No new problem concept was created for this scenario');
   await expect.poll(() => page.evaluate((id) => {
-    const entity = window.ydoc?.getMap('entities').get(id);
+    const entity = window.graphRecords.readGraphRecord(window.ydoc?.getMap('entities').get(id));
     return Array.isArray(entity?.domain) ? entity.domain.length : -1;
   }, conceptId)).toBe(0);
 });

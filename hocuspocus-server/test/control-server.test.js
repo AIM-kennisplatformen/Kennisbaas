@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Y from 'yjs';
 import { createControlRequestHandler } from '../src/control-server.js';
+import { entityRecord } from './graph-fixtures.js';
 
 const receipt = { kb_id: 'kb-id', data_epoch: 'epoch', accepted_sequence: 4, applied_sequence: 1, batch_id: 'batch', accepted_at: '2026-10-08T12:00:00.000Z' };
 async function mountControl(t, overrides = {}) {
@@ -42,7 +43,38 @@ test('startup requires KB-entry authentication and preserves room generation rea
   assert.equal((await control.request('/startup-status/kb-music', { headers: { Authorization: 'Bearer service-token' } })).status, 401);
   const response = await control.request('/startup-status/kb-music', { headers: { Authorization: 'Bearer kb-token' } });
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).room_generation, 'A'.repeat(32));
+  const startup = await response.json();
+  assert.equal(startup.room_generation, 'A'.repeat(32));
+  assert.equal(startup.graph_record_format, 2);
+});
+
+test('startup returns HTTP503 for authentication service unavailability without opening the room', async (t) => {
+  let opened = false;
+  const control = await mountControl(t, {
+    verifyToken: async () => {
+      throw Object.assign(new Error('private verifier details kb-token'), { code: 'AUTHENTICATION_SERVICE_UNAVAILABLE' });
+    },
+    openRoom: async () => { opened = true; },
+  });
+  const response = await control.request('/startup-status/kb-music', { headers: { Authorization: 'Bearer kb-token' } });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    status: 'error', documentName: 'kb-music', errorCode: 'AUTHENTICATION_SERVICE_UNAVAILABLE',
+  });
+  assert.equal(opened, false);
+});
+
+test('startup keeps unclassified verifier failures as HTTP401', async (t) => {
+  const control = await mountControl(t, {
+    verifyToken: async () => {
+      throw Object.assign(new Error('AUTHENTICATION_SERVICE_UNAVAILABLE'), { code: 'ECONNREFUSED' });
+    },
+  });
+  const response = await control.request('/startup-status/kb-music', { headers: { Authorization: 'Bearer kb-token' } });
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), {
+    status: 'error', documentName: 'kb-music', errorCode: 'AUTHENTICATION_FAILED',
+  });
 });
 
 test('protected flush and maintenance reject KB-entry credentials', async (t) => {
@@ -53,11 +85,11 @@ test('protected flush and maintenance reject KB-entry credentials', async (t) =>
 
 test('service flush accepts the captured revision without requiring room quiescence or TypeDB application', async (t) => {
   const document = new Y.Doc();
-  document.getMap('entities').set('one', { concept_uuid: 'one', label: 'One' });
+  document.getMap('entities').set('one', entityRecord({ concept_uuid: 'one', label: 'One' }));
   let appliedWaits = 0;
   const control = await mountControl(t, { documents: new Map([['kb-music', document]]),
     acceptDocumentChanges: async () => {
-      document.getMap('entities').set('two', { concept_uuid: 'two', label: 'Later edit' });
+      document.getMap('entities').set('two', entityRecord({ concept_uuid: 'two', label: 'Later edit' }));
       return receipt;
     },
     journalCoordinator: { async waitForApplied() { appliedWaits += 1; } },

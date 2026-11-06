@@ -155,12 +155,10 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
 
   const handleChange = useCallback((e) => {
     const newValue = e.target.value;
+    if (updateEntityField(String(id), 'label', newValue) === false) return;
     // Update local state immediately for instant input feedback
     setEditValue(newValue);
     editValueRef.current = newValue;
-    // Write to Y.js for collaborative sync (async round-trip is fine since
-    // the input reads from local editValue, not from the entity atom)
-    updateEntityField(String(id), 'label', newValue);
     // Guard against focus theft: the Y.js write triggers entity atom updates
     // which re-render the DetailPanel + MarkdownEditor (Lexical), and Lexical
     // can steal focus during its re-render cycle. Re-focus the input on next frame.

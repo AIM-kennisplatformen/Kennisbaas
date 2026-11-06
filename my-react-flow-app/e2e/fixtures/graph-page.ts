@@ -235,7 +235,7 @@ export class GraphPage {
       const entities = window.ydoc?.getMap('entities');
       if (!entities) return [];
       return [...entities.entries()].flatMap(([uuid, value]) => {
-        const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+        const entity = window.graphRecords.readGraphRecord(value);
         return entity?.label === expectedLabel ? [String(uuid)] : [];
       });
     }, label);
@@ -601,8 +601,7 @@ export class GraphPage {
       }
       // @ts-expect-error - window.ydoc is exposed by the app
       const entity = window.ydoc.getMap('entities').get(String(id));
-      // Convert Y.js Map to plain object if needed
-      return entity && typeof entity.toJSON === 'function' ? entity.toJSON() : entity;
+      return window.graphRecords.readGraphRecord(entity);
     }, entityId);
   }
 
@@ -954,8 +953,9 @@ export class GraphPage {
 
         const setPos = (id: string, x: number, y: number) => {
           const existing = entitiesMap.get(id);
-          if (!existing) return;
-          entitiesMap.set(id, { ...existing, position_x: x, position_y: y });
+          if (!existing || !window.graphRecords.setGraphPosition(existing, { x, y })) {
+            throw new Error(`Could not position graph entity ${id}`);
+          }
         };
 
         // Stash other nodes just past the LEFT edge of the viewport, stacked in

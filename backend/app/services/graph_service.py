@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from contextlib import contextmanager
 import logging
@@ -153,6 +154,14 @@ def _same_value(spec: FieldSpec, current: Any, wrapped: Any) -> bool:
     return _unwrap(current) == _unwrap(wrapped)
 
 
+@dataclass
+class _DeltaRecord:
+    """Only the ownerships requested by one ordinary delta."""
+
+    model_cls: type[Any]
+    values: dict[str, Any]
+
+
 class GraphService:
     """Domain-agnostic graph CRUD service.
 
@@ -286,29 +295,24 @@ class GraphService:
                     new_concepts: dict[type[Any], list[Any]] = {}
                     wiki_values = {entry["concept_uuid"]: entry["wiki_content"] for entry in batch.get("wikis", [])}
                     concept_payloads = batch.get("concepts", [])
-                    existing_concepts = (
-                        self._existing_ids("concept", "concept_uuid", [payload["concept_uuid"] for payload in concept_payloads])
-                        if len(concept_payloads) > 1 else None
-                    )
+                    existing_concepts = self._record_classes("concept", "concept_uuid", [payload["concept_uuid"] for payload in concept_payloads])
                     for payload in concept_payloads:
                         identity = payload["concept_uuid"]
-                        existing = self._get_concept_entity(identity) if existing_concepts is None or identity in existing_concepts else None
-                        if existing is None:
+                        existing_cls = existing_concepts.get(identity)
+                        if existing_cls is None:
                             if identity in wiki_values:
                                 payload = {**payload, "wiki_content": wiki_values.pop(identity)}
                             concept = self._concept_from_payload(payload)
                             new_concepts.setdefault(type(concept), []).append(concept)
                         else:
-                            concept = self._update_delta_concept(payload, existing)
-                        concepts_by_uuid[identity] = concept
+                            concept = self._update_delta_concept(payload, existing_cls)
+                        if not isinstance(concept, _DeltaRecord):
+                            concepts_by_uuid[identity] = concept
                     for concept_cls, concepts in new_concepts.items():
                         self._manager(concept_cls).insert_many(concepts)
                     new_arrows: dict[type[Any], list[Any]] = {}
                     arrow_payloads = batch.get("arrows", [])
-                    existing_arrows = (
-                        self._existing_ids("arrow", "arrow_uuid", [payload["arrow_uuid"] for payload in arrow_payloads])
-                        if len(arrow_payloads) > 1 else None
-                    )
+                    existing_arrows = self._record_classes("arrow", "arrow_uuid", [payload["arrow_uuid"] for payload in arrow_payloads])
                     for payload in arrow_payloads:
                         self._upsert_delta_arrow(payload, concepts_by_uuid, new_arrows, existing_arrows)
                     for arrow_cls, arrows in new_arrows.items():
@@ -316,9 +320,12 @@ class GraphService:
                     for identity, wiki_content in wiki_values.items():
                         concept = concepts_by_uuid.get(identity)
                         if concept is None:
-                            concept = self._get_concept_entity(identity)
-                        if concept is None:
-                            raise LookupError(f"Wiki concept '{identity}' was not found")
+                            concept_cls = existing_concepts.get(identity)
+                            if concept_cls is None:
+                                concept_cls = self._record_classes("concept", "concept_uuid", [identity]).get(identity)
+                            if concept_cls is None:
+                                raise LookupError(f"Wiki concept '{identity}' was not found")
+                            concept = self._read_delta_record(concept_cls, "concept_uuid", identity, {"wiki_content": wiki_content})
                         self._replace_attributes(concept, {"wiki_content": wiki_content}, touch=True)
                     for concept_uuid in batch.get("deleted_concepts", []):
                         self.delete_concept(concept_uuid)
@@ -346,7 +353,7 @@ class GraphService:
     def _replace_attributes(self, instance: Any, values: dict[str, Any], *, touch: bool = False) -> bool:
         """Rewrite only the changed attributes of ``instance`` in the open transaction."""
 
-        model_cls = type(instance)
+        model_cls = instance.model_cls if isinstance(instance, _DeltaRecord) else type(instance)
         fields = self.schema.fields(model_cls)
         replacements: dict[str, tuple[FieldSpec, Any]] = {}
         for api_name, value in values.items():
@@ -354,7 +361,8 @@ class GraphService:
             if spec is None:
                 raise ValueError(f"Unknown attribute '{api_name}' for type '{type_label(model_cls)}'")
             wrapped = _wrap(spec, value)
-            if not _same_value(spec, getattr(instance, spec.name, None), wrapped):
+            current = instance.values.get(spec.name) if isinstance(instance, _DeltaRecord) else getattr(instance, spec.name, None)
+            if not _same_value(spec, current, wrapped):
                 replacements[spec.name] = (spec, wrapped)
         if not replacements:
             return False
@@ -362,16 +370,18 @@ class GraphService:
             spec = fields["updated_at"]
             replacements[spec.name] = (spec, _wrap(spec, _utc_now()))
         key_field = next(name for name in _KEY_FIELDS if name in fields)
+        key_value = instance.values[key_field] if isinstance(instance, _DeltaRecord) else getattr(instance, key_field)
         match = (
             f"$record isa {type_label(model_cls)}, "
-            f"has {key_field} {format_value(getattr(instance, key_field))};"
+            f"has {key_field} {format_value(key_value)};"
         )
         delete_matches: list[str] = []
         deletions: list[str] = []
         insertions: list[str] = []
         for index, (name, (spec, wrapped)) in enumerate(replacements.items()):
-            current = getattr(instance, name, None)
-            if current is not None and current != ():
+            current = instance.values.get(name) if isinstance(instance, _DeltaRecord) else getattr(instance, name, None)
+            # Required ownerships exist by schema, so updated_at need not be read by a patch.
+            if spec.required or (current is not None and current != ()):
                 delete_matches.append(f"$record has {name} $old_{index};")
                 deletions.append(f"has $old_{index} of $record;")
             items = wrapped if spec.multi_valued else ([] if wrapped is None else [wrapped])
@@ -381,18 +391,70 @@ class GraphService:
         if insertions:
             self._conn.execute(f"match {match} insert $record {', '.join(insertions)};")
         for name, (_spec, wrapped) in replacements.items():
-            setattr(instance, name, wrapped)
+            if isinstance(instance, _DeltaRecord):
+                instance.values[name] = wrapped
+            else:
+                setattr(instance, name, wrapped)
         return True
 
-    def _existing_ids(self, root_label: str, key_field: str, identities: list[str]) -> set[str]:
+    def _record_classes(self, root_label: str, key_field: str, identities: list[str]) -> dict[str, type[Any]]:
+        if not identities:
+            return {}
         alternatives = " or ".join(
             f"{{ $record has {key_field} {format_value(identity)}; }}" for identity in identities
         )
         rows = self._conn.execute(
-            f"match $record isa {root_label}; {alternatives}; "
-            f'fetch {{"identity": $record.{key_field}}};'
+            f"match $record isa! $record_type; $record_type sub {root_label}; {alternatives}; "
+            f'fetch {{"identity": $record.{key_field}, "type_name": label($record_type)}};'
         )
-        return {row["identity"] for row in rows}
+        resolve = self.schema.concept_class if root_label == "concept" else self.schema.arrow_class
+        result = {}
+        for row in rows:
+            model_cls = resolve(row["type_name"])
+            if model_cls is None:
+                raise ValueError(f"Invalid stored {root_label} type '{row['type_name']}'")
+            result[row["identity"]] = model_cls
+        return result
+
+    def _read_delta_record(self, model_cls: type[Any], key_field: str, identity: str, values: dict[str, Any]) -> _DeltaRecord:
+        specs = self.schema.fields(model_cls)
+        names: set[str] = set()
+        for api_name in values:
+            name = attribute_field(api_name)
+            spec = specs.get(name)
+            if spec is None:
+                raise ValueError(f"Unknown attribute '{api_name}' for type '{type_label(model_cls)}'")
+            names.add(name)
+        current = {key_field: specs[key_field].wrapper(identity)}
+        if not names:
+            return _DeltaRecord(model_cls, current)
+        projection = ", ".join(f'"{name}": [$record.{name}]' for name in sorted(names))
+        rows = self._conn.execute(
+            f"match $record isa {type_label(model_cls)}, has {key_field} {format_value(identity)}; "
+            f"fetch {{{projection}}};"
+        )
+        if not rows:
+            raise LookupError(f"Record '{identity}' was not found")
+        for name, stored in rows[0].items():
+            spec = specs[name]
+            current[name] = _wrap(spec, stored if spec.multi_valued else (stored[0] if stored else None))
+        return _DeltaRecord(model_cls, current)
+
+    def _target_fields(self, target_cls: type[Any], values: dict[str, Any]) -> dict[str, Any]:
+        """Ignore only schema-known null tombstones from replaced typed scopes."""
+        target_fields = self.schema.fields(target_cls)
+        known_fields = (
+            self.schema.concept_attribute_names
+            if target_cls in self.schema.concept_classes else self.schema.arrow_attribute_names
+        )
+        result = {}
+        for api_name, value in values.items():
+            name = attribute_field(api_name)
+            if name in target_fields:
+                result[api_name] = value
+            elif name not in known_fields or value is not None:
+                raise ValueError(f"Unknown attribute '{api_name}' for type '{type_label(target_cls)}'")
+        return result
 
     def _connected_arrows(self, concept: Any) -> list[Any]:
         rows = self._conn.execute(
@@ -408,28 +470,31 @@ class GraphService:
                 arrows.append(arrow)
         return arrows
 
-    def _update_delta_concept(self, payload: dict[str, Any], existing: Any) -> Any:
-        type_name = payload.get("type_name", type_label(type(existing)))
+    def _update_delta_concept(self, payload: dict[str, Any], existing_cls: type[Any]) -> Any:
+        type_name = payload.get("type_name", type_label(existing_cls))
         concept_cls = self.schema.concept_class(type_name)
         if concept_cls is None:
             raise ValueError(f"Concept type '{type_name}' is not allowed for schema '{self.schema_name}'")
         fields = {key: value for key, value in payload.items() if key in BASE_CONCEPT_FIELDS}
         fields.update(self._payload_attributes(payload))
-        if concept_cls is type(existing):
+        fields = self._target_fields(concept_cls, fields)
+        if concept_cls is existing_cls:
+            existing = self._read_delta_record(existing_cls, "concept_uuid", payload["concept_uuid"], fields)
             self._replace_attributes(existing, fields, touch=True)
             return existing
+        existing = self._get_concept_entity(payload["concept_uuid"])
         old = _concept_to_response(existing)
         allowed = {api_field(name) for name in self.schema.fields(concept_cls)}
         merged = {key: value for key, value in old.items() if key in allowed}
         merged.update(fields)
         merged["type_name"] = type_name
         merged["updated_at"] = _utc_now()
+        replacement = self._concept_from_payload(merged)
         connected = self._connected_arrows(existing)
         arrow_payloads = [_arrow_to_response(arrow) for arrow in connected]
         for arrow in connected:
             self._manager(type(arrow)).delete(arrow)
-        self._manager(type(existing)).delete(existing)
-        replacement = self._concept_from_payload(merged)
+        self._manager(existing_cls).delete(existing)
         self._manager(concept_cls).insert(replacement)
         for arrow in arrow_payloads:
             self._upsert_delta_arrow(arrow)
@@ -440,66 +505,81 @@ class GraphService:
         payload: dict[str, Any],
         concepts_by_uuid: dict[str, Any] | None = None,
         new_arrows: dict[type[Any], list[Any]] | None = None,
-        existing_ids: set[str] | None = None,
+        existing_classes: dict[str, type[Any]] | None = None,
     ) -> None:
         identity = payload["arrow_uuid"]
-        existing = self._get_arrow_entity(identity) if existing_ids is None or identity in existing_ids else None
-        merged = _arrow_to_response(existing) if existing else {}
-        merged.update(payload)
-        for field in ("source_concept_uuid", "target_concept_uuid"):
-            if not isinstance(merged.get(field), str) or not merged[field].strip():
-                raise ValueError(f"{field} must be a nonempty string")
-        endpoints = {}
-        for role in ("source", "target"):
-            concept_uuid = merged[f"{role}_concept_uuid"]
-            endpoint = concepts_by_uuid.get(concept_uuid) if concepts_by_uuid is not None else None
-            if endpoint is None:
-                endpoint = self._get_concept_entity(concept_uuid)
-            if endpoint is None:
-                raise LookupError(f"Arrow references missing {role} concept '{concept_uuid}'")
-            endpoints[role] = endpoint
-            if concepts_by_uuid is not None:
-                concepts_by_uuid[concept_uuid] = endpoint
-        type_name = merged.get("type_name") or type_label(self.schema.default_arrow_class)
+        if existing_classes is None:
+            existing_classes = self._record_classes("arrow", "arrow_uuid", [identity])
+        existing_cls = existing_classes.get(identity)
+        type_name = payload.get("type_name") or type_label(existing_cls or self.schema.default_arrow_class)
         arrow_cls = self.schema.arrow_class(type_name)
         if arrow_cls is None:
             raise ValueError(f"Invalid arrow type '{type_name}'")
-        if existing is None or arrow_cls is not type(existing):
-            if existing:
-                self._manager(type(existing)).delete(existing)
-                allowed = {api_field(name) for name in self.schema.fields(arrow_cls)}
-                merged = {
-                    key: value for key, value in merged.items()
-                    if key in allowed or key in {"type_name", "source_concept_uuid", "target_concept_uuid", "attributes"}
-                }
-                merged["updated_at"] = _utc_now()
-            replacement = self._build_arrow(
-                arrow_cls, merged, endpoints["source"], endpoints["target"],
-                self._arrow_payload_attributes(merged),
-            )
-            if existing is None and new_arrows is not None:
-                new_arrows.setdefault(type(replacement), []).append(replacement)
-            else:
-                self._manager(type(replacement)).insert(replacement)
-            return
-        changed_roles = []
-        arrow_literal = format_value(existing.arrow_uuid)
-        for role in ("source", "target"):
-            endpoint = endpoints[role]
-            if getattr(existing, role).concept_uuid.value != endpoint.concept_uuid.value:
-                changed_roles.append(role)
-                self._conn.execute(
-                    f"match $arrow isa arrow, has arrow_uuid {arrow_literal}, links ({role}: $old); "
-                    f"delete links ({role}: $old) of $arrow;"
-                )
-                self._conn.execute(
-                    f"match $arrow isa arrow, has arrow_uuid {arrow_literal}; "
-                    f"$player isa concept, has concept_uuid {format_value(endpoint.concept_uuid)}; "
-                    f"insert $arrow links ({role}: $player);"
-                )
-                setattr(existing, role, endpoint)
         fields = {key: value for key, value in payload.items() if key in _ARROW_UPDATE_FIELDS}
         fields.update(self._arrow_payload_attributes(payload))
+        fields = self._target_fields(arrow_cls, fields)
+        if existing_cls is None or arrow_cls is not existing_cls:
+            existing = self._get_arrow_entity(identity) if existing_cls is not None else None
+            merged = _arrow_to_response(existing) if existing is not None else {}
+            if existing_cls is not None:
+                allowed = {api_field(name) for name in self.schema.fields(arrow_cls)}
+                merged = {key: value for key, value in merged.items() if key in allowed or key in {"source_concept_uuid", "target_concept_uuid"}}
+                merged["updated_at"] = _utc_now()
+            merged.update(fields)
+            for field in ("arrow_uuid", "created_at", "source_concept_uuid", "target_concept_uuid"):
+                if field in payload:
+                    merged[field] = payload[field]
+            if existing_cls is None and "updated_at" in payload:
+                merged["updated_at"] = payload["updated_at"]
+            endpoints = {}
+            for role in ("source", "target"):
+                concept_uuid = merged.get(f"{role}_concept_uuid")
+                if not isinstance(concept_uuid, str) or not concept_uuid.strip():
+                    raise ValueError(f"{role}_concept_uuid must be a nonempty string")
+                endpoint = concepts_by_uuid.get(concept_uuid) if concepts_by_uuid is not None else None
+                if endpoint is None:
+                    endpoint = self._get_concept_entity(concept_uuid)
+                if endpoint is None:
+                    raise LookupError(f"Arrow references missing {role} concept '{concept_uuid}'")
+                endpoints[role] = endpoint
+                if concepts_by_uuid is not None:
+                    concepts_by_uuid[concept_uuid] = endpoint
+            replacement = self._build_arrow(arrow_cls, merged, endpoints["source"], endpoints["target"], self._arrow_payload_attributes(merged))
+            if existing is not None:
+                self._manager(existing_cls).delete(existing)
+            if existing_cls is None and new_arrows is not None:
+                new_arrows.setdefault(type(replacement), []).append(replacement)
+            else:
+                self._manager(arrow_cls).insert(replacement)
+            return
+        existing = self._read_delta_record(existing_cls, "arrow_uuid", identity, fields)
+        changed_roles = False
+        arrow_literal = format_value(identity)
+        for role in ("source", "target"):
+            field = f"{role}_concept_uuid"
+            if field not in payload:
+                continue
+            concept_uuid = payload[field]
+            if not isinstance(concept_uuid, str) or not concept_uuid.strip():
+                raise ValueError(f"{field} must be a nonempty string")
+            current = self._conn.execute(
+                f"match $arrow isa arrow, has arrow_uuid {arrow_literal}, links ({role}: $player); "
+                'fetch {"identity": $player.concept_uuid};'
+            )
+            if current and current[0]["identity"] == concept_uuid:
+                continue
+            if concept_uuid not in self._record_classes("concept", "concept_uuid", [concept_uuid]):
+                raise LookupError(f"Arrow references missing {role} concept '{concept_uuid}'")
+            self._conn.execute(
+                f"match $arrow isa arrow, has arrow_uuid {arrow_literal}, links ({role}: $old); "
+                f"delete links ({role}: $old) of $arrow;"
+            )
+            self._conn.execute(
+                f"match $arrow isa arrow, has arrow_uuid {arrow_literal}; "
+                f"$player isa concept, has concept_uuid {format_value(concept_uuid)}; "
+                f"insert $arrow links ({role}: $player);"
+            )
+            changed_roles = True
         if changed_roles:
             fields["updated_at"] = _utc_now()
         self._replace_attributes(existing, fields, touch=True)
@@ -962,8 +1042,8 @@ class GraphService:
         return concept_cls(**self._wrap_values(concept_cls, {**values, **attributes}))
 
     def _concept_from_payload(self, payload: dict[str, Any]) -> Any:
-        concept_cls, attributes_apply = self._concept_class_for(str(payload.get("type_name", "")))
-        attributes = self._payload_attributes(payload) if attributes_apply else {}
+        concept_cls, _ = self._concept_class_for(str(payload.get("type_name", "")))
+        attributes = self._target_fields(concept_cls, self._payload_attributes(payload))
         return self._build_concept_instance(concept_cls, payload, attributes)
 
     def _build_arrow(
@@ -1004,7 +1084,7 @@ class GraphService:
             payload,
             concepts_by_uuid[str(payload["source_concept_uuid"])],
             concepts_by_uuid[str(payload["target_concept_uuid"])],
-            self._arrow_payload_attributes(payload),
+            self._target_fields(arrow_cls, self._arrow_payload_attributes(payload)),
         )
 
     # ── Wiki Content CRUD ────────────────────────────────────────

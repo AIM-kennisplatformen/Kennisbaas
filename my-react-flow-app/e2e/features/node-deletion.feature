@@ -19,3 +19,24 @@ Feature: Durable node deletion
     And I press Backspace and confirm the deletion
     Then no node is the current central node
     And the graph should not contain node "Luna Rivers"
+
+  Scenario: The don't ask again choice persists across a reload
+    When I focus the node titled "Luna Rivers"
+    And I press Backspace, enable "don't ask again", and confirm
+    Then the graph should not contain node "Luna Rivers"
+    When I reload the page
+    And I focus the node titled "Max Thunder"
+    And I press Backspace
+    Then no delete confirmation dialog appears
+    And the graph should not contain node "Max Thunder"
+
+  Scenario: Re-enabling the confirmation from the menu brings the dialog back
+    When I focus the node titled "Luna Rivers"
+    And I press Backspace, enable "don't ask again", and confirm
+    Then the graph should not contain node "Luna Rivers"
+    When I re-enable the delete confirmation from the menu
+    And I focus the node titled "Max Thunder"
+    And I press Backspace
+    Then the delete confirmation dialog appears
+    When I cancel the pending deletion
+    Then the graph should contain node "Max Thunder"

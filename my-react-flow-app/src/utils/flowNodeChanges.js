@@ -1,4 +1,5 @@
 import { applyNodeChanges } from '@xyflow/react';
+import { readGraphRecord } from '../yjs/graphRecords';
 
 // React Flow clones records for select notifications even if the flag is
 // already equal. Structural changes retain the library's own batch semantics.
@@ -41,7 +42,7 @@ export function restoreNodePositions(nodes, rejectedIds, entitiesMap) {
       restored.push(node);
       continue;
     }
-    const entity = entitiesMap.get(String(node.id));
+    const entity = readGraphRecord(entitiesMap.get(String(node.id)));
     if (!entity) {
       changed = true;
       continue;

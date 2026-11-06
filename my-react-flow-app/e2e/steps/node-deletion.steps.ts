@@ -16,6 +16,7 @@ import {
  */
 
 const POLL = { timeout: 15_000 } as const;
+const pendingDeletionTargets = new WeakMap<Page, string[]>();
 
 async function deletionTargetIds(page: Page): Promise<string[]> {
   const selectedIds = await page.locator('.react-flow__node.selected').evaluateAll((nodes) =>
@@ -110,20 +111,24 @@ When('I press Backspace, enable "don\'t ask again", and confirm', async ({ page 
 // Bare Backspace with no dialog interaction — used after the user has opted out
 // of the confirmation, where the deletion should happen immediately.
 When('I press Backspace', async ({ page }) => {
+  pendingDeletionTargets.set(page, await deletionTargetIds(page));
   await page.keyboard.press('Backspace');
 });
 
 Then('no delete confirmation dialog appears', async ({ page }) => {
-  const dialog = page.getByTestId('delete-confirm-dialog');
-  // The dialog must never mount. Assert it stays absent across a short window so
-  // a late (incorrect) open would still be caught.
-  await expect(dialog).toHaveCount(0);
-  await page.waitForTimeout(400);
-  await expect(dialog).toHaveCount(0);
+  const ids = pendingDeletionTargets.get(page);
+  if (!ids) throw new Error('No deletion was requested before checking the opt-out');
+  await waitForDeletion(page, ids);
+  await expect(page.getByTestId('delete-confirm-dialog')).toHaveCount(0);
 });
 
 Then('the delete confirmation dialog appears', async ({ page }) => {
   await expect(page.getByTestId('delete-confirm-dialog')).toBeVisible();
+});
+
+When('I cancel the pending deletion', async ({ page }) => {
+  await page.getByTestId('delete-cancel-button').click();
+  await expect(page.getByTestId('delete-confirm-dialog')).toBeHidden();
 });
 
 When('I re-enable the delete confirmation from the menu', async ({ page }) => {

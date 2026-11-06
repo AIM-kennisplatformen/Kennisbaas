@@ -95,6 +95,7 @@ export function collaborationSessionReducer(state, event) {
         editBlockAt: event.now + event.graceMs,
       };
     }
+    case 'format_mismatch':
     case 'authentication_failed':
       return {
         ...state,

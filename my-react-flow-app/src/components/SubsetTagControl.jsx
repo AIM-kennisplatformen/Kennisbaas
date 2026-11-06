@@ -1,5 +1,5 @@
 import { Check, Plus, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { Button } from './ui/button';
 import {
@@ -18,10 +18,12 @@ export function SubsetTagControl({
   value,
   assignedValues,
   onChange,
+  onEditStart,
   fieldRef,
   highlighted = false,
 }) {
   const [open, setOpen] = useState(false);
+  const editScope = useRef();
   const selectedValues = useMemo(
     () => (Array.isArray(value) ? value : value ? [value] : []),
     [value],
@@ -36,7 +38,7 @@ export function SubsetTagControl({
     const next = selectedValues.includes(nextValue)
       ? selectedValues.filter((item) => item !== nextValue)
       : [...selectedValues, nextValue];
-    onChange(next);
+    onChange(next, { expectedTypedScope: open ? editScope.current : onEditStart?.() });
   };
 
   return (
@@ -77,7 +79,10 @@ export function SubsetTagControl({
         </span>
       )}
       {!readOnly && choices.length > 0 && (
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover open={open} onOpenChange={(nextOpen) => {
+          if (nextOpen) editScope.current = onEditStart?.();
+          setOpen(nextOpen);
+        }}>
           <PopoverTrigger asChild>
             <Button type="button" variant="ghost" size="sm" className="h-6 gap-1 px-1.5 text-xs text-stone-500">
               <Plus size={12} aria-hidden="true" />

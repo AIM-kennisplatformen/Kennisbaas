@@ -150,7 +150,11 @@ remains fenced and reports uncertain ownership when its HTTP deadline expires.
 
 ## Persistence ownership
 
-`typedb-sync.js` captures touched concept/arrow map keys and changed wiki roots. It strips derived `has_wiki` metadata, retains explicit deletions and clears, and clears captured dirty versions only when they still match. Restoring a wiki registration with a surviving content root creates a new dirty version, even while its deletion is being accepted. The frontend also invalidates its saved checkpoint for that restoration. Seeds and final layout positions use the same coordinator as ordinary edits.
+`typedb-sync.js` hydrates stable nested records and delegates logical field tracking to `graph-change-tracker.js`. A document-local semantic cache retains prior field presence and typed-scope values. Deep observers coalesce touched records per transaction; ordinary captures contain identities plus pending fields, positions contain both coordinates, and optional removals become explicit nulls. Derived `has_wiki` and hydration do not dirty persisted graph content.
+
+Acceptance freezes values before its first wait and acknowledges only matching field/lifecycle/scope tokens. A not-yet-accepted creation carries its full initial value plus pending clears and type-replacement tombstones. Cumulative captures may repeat those values. Failed acceptance retains the pending work. Restoring a wiki registration with a surviving content root invalidates its saved checkpoint even while deletion is being accepted. Seeds and final layout positions use the same coordinator as ordinary edits.
+
+The full generated catalogue is required before room recovery, including empty rooms. Arrow descriptors expose `multi_valued` and database `persisted_required` separately from UI `required`. Invalid metadata or malformed graph arrays fail startup rather than becoming seedable emptiness. Public graph snapshots and durable batches stay flat. Schema-known null tombstones may describe a previously traversed type, including repeated or A-to-B-to-A captures; unknown names and incompatible non-null values remain errors.
 
 `journal-coordinator.js` sends immutable batches to a worker-thread SQLite connection using WAL and `synchronous=FULL`. SQLite allocates stream sequences in the append transaction. The default bounds are 64 MiB of pending payload and 32 in-flight appends. Capacity or journal failures never return a successful durable receipt.
 
@@ -166,6 +170,15 @@ knowledgebase and data epoch when an older acceptance receipt arrives later.
 The protected `/flush/kb-{slug}` control accepts the captured revision. To await application, send `wait_for_applied: true` or an exact `checkpoint` containing `kb_id`, `data_epoch`, and `accepted_sequence`. It does not wait for later edits or room inactivity. Client acceptance uses the authenticated WebSocket, not HTTP state vectors.
 
 Reset, deletion and schema replacement acquire service-authenticated `/maintenance/kb-{slug}/acquire` ownership. Both acquire and release require `kb_id` and a caller-generated `ownership_id`; the backend generates the ID before making the request and cancels that exact operation even if the acquire response is lost. HP fences writes, accepts loaded changes, drains pending projection, and invalidates the room generation before granting ownership. The backend releases the exact lease through `/maintenance/kb-{slug}/release` when maintenance finishes. Failure to drain blocks maintenance rather than discarding accepted work.
+
+### Collaborative record format
+
+Startup advertises `graph_record_format: 2`; browsers send `graphRecordFormat=2`. Authentication and the connection context enforce that value before binary synchronization, independently of the room generation. Missing/mismatching clients receive `GRAPH_FORMAT_MISMATCH`. New clients block editing and explain refresh/update requirements without an offline-grace or retry loop. Existing unconfirmed edits are not silently declared saved or migrated.
+
+The format change requires a coordinated frontend/server/backend maintenance release. Follow the complete [cutover and abort procedure](../plans/field-grained-graph-sync.md#coordinated-maintenance-cutover). Inventory unloaded streams as well as active rooms, fence all public editing/mutations, acquire exact per-KB ownership, and drain every accepted tail before replacing matching images. Existing tabs/WebSockets survive stopping a frontend container. Keep IDs, epochs, journal versions/hashes and durable volumes unchanged. There is no mixed-format bridge or automatic migration of unaccepted offline edits.
+
+See [ADR-0003](../docs/adr/0003-field-grained-graph-collaboration.md) for conflict units and the [implementation record](../plans/field-grained-graph-sync-implementation.md) for exercised checks and pending release gates.
+
 
 ### Recovering interrupted maintenance
 
@@ -248,6 +261,16 @@ Authentication failure returns to a usable knowledgebase chooser. It disables
 automatic single-choice re-entry until the user explicitly chooses a knowledgebase
 again. A pending IME composition cannot use offline grace after credential rejection.
 
+Verifier transport failures, backend HTTP 5xx responses, and unreadable successful
+verification responses are reported as `AUTHENTICATION_SERVICE_UNAVAILABLE`, not
+credential rejection. Startup answers HTTP 503 with that error code. WebSocket
+authentication denies admission with the same reason, without applying queued
+updates. The frontend keeps the knowledgebase entry and uses its existing bounded,
+generation-aware preflight recovery. Authentication must succeed before sync can
+resume. Genuine credential denials still return HTTP 401 or
+`AUTHENTICATION_FAILED` and block editing. Keep this reason identical in the
+server verifier, both admission routes, and the frontend recovery handlers.
+
 The installed server checks for inbound client messages every 30 seconds. It
 does not send a periodic heartbeat. In the local production-build capture, a
 visible tab had no idle socket losses while a genuinely hidden tab repeatedly
@@ -299,5 +322,7 @@ docker-compose up --build hocuspocus
 For a coordinated offline backup, fence acceptance and drain accepted projection, then stop HP and preserve both the matching TypeDB storage and the entire journal directory, including any WAL files. A live backup requires database-aware procedures; copying only the main SQLite file is not sufficient. A restored TypeDB checkpoint below the journal's retired watermark is rejected. Preserve ordering/deduplication metadata and every unapplied tail through container recreation.
 
 Before rollback or database maintenance, fence acceptance and drain accepted projection through the current implementation. Keep the journal volume and run the current replay code until TypeDB has committed the corresponding checkpoints. Never roll back to TypeDB-only room loading while accepted entries remain unapplied. Permanent volume deletion is outside the durability guarantee.
+
+For this cutover, version-1 envelopes alone do not prove rollback safety. New structural clears must be fully projected by the current implementation before returning to prior images. If drain fails, keep editing fenced and retain the runtime/journal for recovery. Restoring paired backups after editing reopens is separately approved data recovery, because it can discard later accepted work.
 
 Backend/data-model changes and the operational cutover require Robert Holwerda's human review.

@@ -119,8 +119,11 @@ uniquely suffixed accounts, knowledgebases, and teams. Registry-reset scenarios
 use exact cached records. `createUserSession(alias, options)` records both the
 logical keys from Gherkin and the physical names and IDs returned by the backend.
 
-Before navigation, `installEntry` writes the account token and last KB slug to
-local storage, and the KB-entry token and current entry to session storage.
+Before application navigation, `installEntry` opens a temporary script-free
+same-origin document and writes the account token and last KB slug to local
+storage, and the KB-entry token and current entry to session storage. The route
+is then removed. No initialization script restores these values on reload;
+reload assertions observe only state retained by the application.
 `GraphPage.goto()` refuses to navigate without an installed workspace.
 
 The built-in browser context depends on `workspaceFactory`, so its teardown
@@ -246,6 +249,11 @@ docker compose -f docker-compose.yml -f docker-compose.override.yml \
   -f docker-compose.e2e-production.yml up --build -d
 ```
 
+For host-run backend integration checks on an offset stack, explicitly set
+`TYPEDB_HTTP_PORT` to the published TypeDB HTTP port. With `PORT_PREFIX=2`, use
+`TYPEDB_HTTP_PORT=21728`. The current runner resolves the native TypeDB port but
+does not supply this HTTP-port override.
+
 ## Repository-owned test commands
 
 The frontend npm package does not discover backend, Hocuspocus, or converter
@@ -296,6 +304,14 @@ actual response; it never substitutes a service call and an assigned success cod
 
 Hocuspocus native tests use import-safe modules and only ephemeral HTTP ports.
 
+The production linked-concept creation contract belongs to
+`wiki-collaboration.feature`: real autocomplete and type selection must create
+the exact concept, connecting edge, unplaced coordinates, registered empty wiki
+root, and UUID-bound link without changing the current concept. Component
+autocomplete tests cover editor interactions, not application creation callbacks
+implemented by a test renderer. `node-deletion.feature` owns preference survival
+across an actual reload and restoring confirmation through the account menu.
+
 ## Assertion contracts
 
 These rules also apply to the native and component test owners above:
@@ -333,6 +349,19 @@ These rules also apply to the native and component test owners above:
 - Stale-generation safety requires an actual authentication rejection before
   synchronization, retired stale transports, and accepted/applied processing
   barriers before comparing the authoritative graph with its pre-edit baseline.
+- Assert preconditions before preservation: seeded fields and relationships must
+  have their expected values before comparing them after a change.
+- Test independent dirty-field categories in separate accepted revisions. A
+  common-field edit must not mask a missing typed-field observer.
+- Rejected mutations preserve both record contents and identity without emitting
+  updates. List replacement cases remove existing members and concurrent list
+  edits converge to one complete submitted value, not a union.
+- An edit described as arriving during append waits for append entry before
+  mutating, while the append is still blocked. Capacity race helpers preserve the
+  consumer's awaited validation/apply boundary.
+- Count automatic layout completions from client-local evidence, independently
+  of the final shared claim owner. Two completions remain a failure even if both
+  clients eventually agree on one owner.
 
 ## Failure policy
 

@@ -208,10 +208,10 @@ When('{string} types {string} into the rename input', async ({ userSessions, sce
       if (!entities) throw new Error('Remote entities map is unavailable');
       const diagnostics = window as typeof window & { __observedTitlePrefixes?: string[] };
       diagnostics.__observedTitlePrefixes = [];
-      entities.observe((event) => {
-        if (!event.keysChanged.has(id)) return;
+      entities.observeDeep((events) => {
+        if (!window.graphRecords.getChangedRecordIds(events, entities).has(id)) return;
         const stored = entities.get(id);
-        const record = typeof stored?.toJSON === 'function' ? stored.toJSON() : stored;
+        const record = window.graphRecords.readGraphRecord(stored);
         diagnostics.__observedTitlePrefixes!.push(String(record?.label ?? ''));
       });
     }, { id: state.entityId });
@@ -298,7 +298,7 @@ Then(
     if (!state.entityId) throw new Error('No title-editing UUID captured');
     await expect.poll(() => session.page.evaluate(({ id }) => {
       const stored = window.ydoc?.getMap('entities').get(id);
-      const record = typeof stored?.toJSON === 'function' ? stored.toJSON() : stored;
+      const record = window.graphRecords.readGraphRecord(stored);
       return record?.label ?? null;
     }, { id: state.entityId! }), { timeout: 15_000 }).toBe(title);
     if (state.observerUsers.has(userName) && state.expectedPrefixes) {

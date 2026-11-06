@@ -230,7 +230,8 @@ export async function flushKnowledgebaseDocument(
 ): Promise<FlushKnowledgebaseResponse> {
   if (options.waitForLabel) {
     await page.waitForFunction((label) => (
-      [...(window.ydoc?.getMap('entities').values() ?? [])].some((value) => value?.label === label)
+      [...(window.ydoc?.getMap('entities').values() ?? [])]
+        .some((value) => window.graphRecords.readGraphRecord(value)?.label === label)
     ), options.waitForLabel);
   }
   const receipt = await acceptKnowledgebaseDocument(page, kbSlug);

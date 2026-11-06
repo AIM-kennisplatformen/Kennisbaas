@@ -12,6 +12,8 @@ import {
   getKnowledgebaseSlug,
   populateYDocFromGraph,
 } from '../src/extensions/typedb-sync.js';
+import { graphSchema, entityRecord } from './graph-fixtures.js';
+import { readGraphRecord } from '../src/graph-records.js';
 
 test('knowledgebase room parsing accepts kb names and rejects legacy or empty names', () => {
   assert.equal(getKnowledgebaseSlug('kb-music'), 'music');
@@ -36,7 +38,7 @@ test('reading a wiki root leaves the live document untouched and does not copy t
   const document = new Y.Doc();
   markdownToYDoc('# Alpha\n\nFirst article', document, 'wiki-root-alpha');
   markdownToYDoc('# Beta\n\nSecond article', document, 'wiki-root-beta');
-  document.getMap('entities').set('alpha', { concept_uuid: 'alpha', label: 'Alpha' });
+  document.getMap('entities').set('alpha', entityRecord({ concept_uuid: 'alpha', label: 'Alpha' }));
   const before = Buffer.from(Y.encodeStateAsUpdate(document));
 
   const observedDocs = new Set();
@@ -106,17 +108,21 @@ test('checking a missing wiki root does not mutate the Y.Doc', () => {
 
 test('graph hydration preserves concept and arrow UUID identity', () => {
   const document = new Y.Doc();
-  populateYDocFromGraph(document, [{ concept_uuid: 'concept-uuid', label: 'Alice', position_x: 12 }], [{
-    arrow_uuid: 'arrow-uuid', source_concept_uuid: 'concept-uuid', target_concept_uuid: 'other-uuid',
+  document.__graphSchema = graphSchema;
+  populateYDocFromGraph(document, [{ concept_uuid: 'concept-uuid', type_name: 'person', label: 'Alice', position_x: 12 }], [{
+    arrow_uuid: 'arrow-uuid', type_name: 'generic_arrow', source_concept_uuid: 'concept-uuid', target_concept_uuid: 'other-uuid',
   }]);
-  assert.equal(document.getMap('entities').get('concept-uuid').position_x, 12);
-  assert.equal(document.getMap('edges').get('arrow-uuid').source_concept_uuid, 'concept-uuid');
-  assert.equal(document.getMap('edges').get('arrow-uuid').target_concept_uuid, 'other-uuid');
+  assert.equal(document.getMap('entities').get('concept-uuid').get('concept_uuid'), 'concept-uuid');
+  assert.equal(document.getMap('edges').get('arrow-uuid').get('arrow_uuid'), 'arrow-uuid');
+  assert.equal(readGraphRecord(document.getMap('entities').get('concept-uuid')).position_x, 12);
+  assert.equal(document.getMap('edges').get('arrow-uuid').get('source_concept_uuid'), 'concept-uuid');
+  assert.equal(document.getMap('edges').get('arrow-uuid').get('target_concept_uuid'), 'other-uuid');
   document.destroy();
 });
 
 test('wiki_content is projected to has_wiki and omitted from the structured Y.js entity', () => {
   const document = new Y.Doc();
+  document.__graphSchema = graphSchema;
   populateYDocFromGraph(document, [{
     concept_uuid: 'concept-uuid',
     type_name: 'person',
@@ -125,8 +131,8 @@ test('wiki_content is projected to has_wiki and omitted from the structured Y.js
   }], []);
 
   const storedEntity = document.getMap('entities').get('concept-uuid');
-  assert.equal(storedEntity.has_wiki, true);
-  assert.equal('wiki_content' in storedEntity, false);
+  assert.equal(storedEntity.get('has_wiki'), true);
+  assert.equal(storedEntity.has('wiki_content'), false);
 
   document.destroy();
 });

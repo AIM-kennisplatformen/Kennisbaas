@@ -1,7 +1,8 @@
 import { expect, Page } from '@playwright/test';
 import { randomUUID } from 'crypto';
-import { When, Then } from '../fixtures/test';
+import { Given, When, Then } from '../fixtures/test';
 import type { GraphPage } from '../fixtures/graph-page';
+import type { WorkspaceEntry } from '../support/test-workspace';
 import { getYjsEntityByLabel, waitForYjsEntityByLabel } from '../support/yjs-helpers';
 
 /**
@@ -16,6 +17,7 @@ import { getYjsEntityByLabel, waitForYjsEntityByLabel } from '../support/yjs-hel
 const POLL = { timeout: 15_000 } as const;
 
 const renamedNodes = new WeakMap<object, { id: string; label: string }>();
+const switcherEntries = new WeakMap<object, WorkspaceEntry[]>();
 
 function knowledgebaseRootPath(kbSlug: string): string {
   return `/kb/${encodeURIComponent(kbSlug)}`;
@@ -58,6 +60,17 @@ async function rightClickCurrentCcn(graphPage: GraphPage): Promise<string> {
   await node.click({ button: 'right' });
   return id;
 }
+
+Given('I have multiple knowledgebases with distinct team choices', async ({ graphPage, page, workspaceFactory, scenarioKey }) => {
+  const first = await workspaceFactory.enterAsUser('Grouped switcher user', 'switcher-music', 'Music editors');
+  const second = await workspaceFactory.enterAsUser('Grouped switcher user', 'switcher-music', 'Music reviewers');
+  const third = await workspaceFactory.enterAsUser('Grouped switcher user', 'switcher-other-music', 'Other music editors');
+  switcherEntries.set(scenarioKey, [first, second, third]);
+  await workspaceFactory.installEntry(page, first);
+  graphPage.setWorkspace(first);
+  await graphPage.goto();
+  await graphPage.waitForGraphLoaded();
+});
 
 // ─────────────────────────────────────────────────
 // When steps (actions)
@@ -207,10 +220,26 @@ Then('the graph should not contain node {string}', async ({ graphPage, page }, t
   await expect(graphPage.getNodeByLabel(title)).toHaveCount(0);
 });
 
-Then('I should see the team entry flow', async ({ page }) => {
-  // The switcher popover shows team choices under each knowledgebase rather
-  // than navigating to a separate entry screen.
-  await expect(page.getByTestId('identity-switch-popover')).toBeVisible();
+Then('I should see the team entry flow', async ({ page, scenarioKey }) => {
+  const entries = switcherEntries.get(scenarioKey);
+  if (!entries) throw new Error('The grouped switcher workspace is unavailable');
+  const popover = page.getByTestId('identity-switch-popover');
+  await expect(popover).toBeVisible();
+  const expectedSlugs = [...new Set(entries.map((entry) => entry.knowledgebase.slug))];
+  await expect(popover.locator('[data-testid^="identity-switch-kb-group-"]')).toHaveCount(expectedSlugs.length);
+  for (const slug of expectedSlugs) {
+    const group = popover.getByTestId(`identity-switch-kb-group-${slug}`);
+    const expectedEntries = entries.filter((entry) => entry.knowledgebase.slug === slug);
+    await expect(group).toBeVisible();
+    await expect(group.getByRole('button')).toHaveCount(expectedEntries.length);
+    for (const entry of expectedEntries) {
+      if (!entry.team) throw new Error('Every switcher choice must belong to a real team');
+      const option = group.getByTestId(`identity-switch-option-${entry.team.teamId}-${slug}`);
+      await expect(option).toBeVisible();
+      await expect(option.getByTestId('identity-switch-option-kb')).toHaveText(entry.knowledgebase.name);
+      await expect(option.getByTestId('identity-switch-option-team')).toHaveText(entry.team.name);
+    }
+  }
 });
 
 Then('the renamed node is still labeled {string}', async ({ scenarioKey, page }, label: string) => {
@@ -222,7 +251,7 @@ Then('the renamed node is still labeled {string}', async ({ scenarioKey, page },
         page.evaluate((id) => {
           // @ts-expect-error window.ydoc is exposed by the app
           const entity = window.ydoc?.getMap('entities')?.get(id);
-          return entity ? (entity as { label?: string }).label ?? null : null;
+          return window.graphRecords.readGraphRecord(entity)?.label ?? null;
         }, record.id),
       POLL,
     )

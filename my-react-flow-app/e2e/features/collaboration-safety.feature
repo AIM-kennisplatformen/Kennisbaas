@@ -13,6 +13,13 @@ Feature: Preventive collaboration safety
     And "Alice" is signed in as "alice@example.com" and viewing knowledgebase "Music" as team "Curators"
     And "Bob" is signed in as "bob@example.com" and viewing knowledgebase "Music" as team "Curators"
 
+  Scenario: Concurrent attribute and movement edits on the same concept survive acceptance and reload
+    Given Alice and Bob share the saved concept "Luna Rivers" before concurrent editing
+    When Alice edits its birth year while isolated and Bob moves the same concept
+    Then neither client has received the other client's concurrent field edit
+    When Alice reconnects the original collaboration document within offline grace
+    Then both clients preserve the attribute and complete position after acceptance, application, and reload
+
   Scenario: Same-generation reconnect durably accepts an offline edit before database application
     Given Alice remembers her collaboration document and room generation
     And "Alice" and "Bob" have opened the wiki for node "Luna Rivers"

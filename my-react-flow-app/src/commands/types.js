@@ -74,10 +74,10 @@
  * @property {(data: Object) => void} createEntity
  * @property {(data: Object) => void} createEdge
  * @property {(entityData: Object, edgeData: Object) => void} createEntityAndEdge
- * @property {(id: string, field: string, value: *) => void} updateEntityField
- * @property {(id: string, field: string, value: *) => void} updateEdgeField
- * @property {(id: string, pos: {x: number, y: number}) => void} updateEntityPosition
- * @property {(positions: Array<{id: string, position: {x: number, y: number}}>) => void} syncAllPositions
+ * @property {(id: string, field: string, value: *, options?: {expectedTypedScope?: import('yjs').Map}) => boolean} updateEntityField
+ * @property {(id: string, field: string, value: *, options?: {expectedTypedScope?: import('yjs').Map}) => boolean} updateEdgeField
+ * @property {(id: string, pos: {x: number, y: number}) => boolean} updateEntityPosition
+ * @property {(positions: Array<{id: string, position: {x: number, y: number}}>) => boolean} syncAllPositions
  * @property {import('yjs').Map | null} edgesMap
  * @property {import('yjs').Map | null} entitiesMap
  */

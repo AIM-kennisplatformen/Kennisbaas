@@ -1,42 +1,30 @@
-import { useEffect, useCallback, useRef, useMemo, useState } from 'react';
+import { useEffect, useCallback, useMemo, useState } from 'react';
 import { useSetAtom } from 'jotai';
 import {
   entityIdsAtom,
   applyEntityChangesAtom,
   edgesDataAtom,
-  relationshipsAtom
+  relationshipsAtom,
 } from '../store/knowledgeGraphAtoms';
-import { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
 import { createEntityAndEdgeTransaction } from '../yjs/graphTransactions';
 import { createEdgeRecordIndex } from '../utils/edgeRecordIndex';
 import { canAddGraphRecords, GRAPH_CAPACITY_MESSAGE, MAX_GRAPH_RECORDS } from '../yjs/graphCapacity';
+import {
+  createEntityRecord, createEdgeRecord, readGraphRecord, getChangedRecordIds,
+  setGraphField, setGraphPosition, replaceGraphType,
+} from '../yjs/graphRecords';
 export { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
 
-
-const DEBUG_GRAPH_BINDING = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GRAPH_PROJECTION === 'true';
-
-/**
- * Hook that establishes bidirectional sync between Y.js and Jotai atoms.
- *
- * Data flow:
- * 1. Y.js → Jotai: Y.js observers update Jotai atoms when remote changes arrive
- * 2. Jotai → Y.js: Local edits go through Y.js first, which then triggers Jotai updates
- *
- * This ensures Y.js is always the source of truth, enabling
- * real-time collaboration via Hocuspocus.
- *
- * @param {Y.Doc} ydoc - The Y.js document (from useYjsProvider or local ydoc.js)
- */
-export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
+/** Publish immutable flat snapshots; all collaborative writes target stable record maps. */
+export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null) {
   const setEntityIds = useSetAtom(entityIdsAtom);
   const applyEntityChanges = useSetAtom(applyEntityChangesAtom);
   const setEdgesData = useSetAtom(edgesDataAtom);
   const setRelationships = useSetAtom(relationshipsAtom);
-
   const [capacityError, setCapacityError] = useState(null);
-  // Track if we're currently syncing from Y.js to prevent loops
-  const isSyncingFromYjs = useRef(false);
+
   const mutate = useCallback((mutation, options) => {
+    if (!ydoc) return false;
     if (options?.entityIds || options?.edgeIds) {
       if (!canAddGraphRecords(ydoc, options.entityIds, options.edgeIds)) {
         setCapacityError(GRAPH_CAPACITY_MESSAGE);
@@ -44,350 +32,148 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null) {
       }
       setCapacityError(null);
     }
+    // Existing guards report permission, not the operation's acceptance result.
+    let accepted = false;
+    const apply = () => { accepted = mutation() !== false; return accepted; };
     if (typeof userMutationGuard === 'function') {
-      return userMutationGuard(mutation, options);
+      return userMutationGuard(apply, options) !== false && accepted;
     }
-    mutation();
-    return true;
+    apply();
+    return accepted;
   }, [ydoc, userMutationGuard]);
 
-  // Get Y.js shared types from the document
-  // Memoize to avoid recreating on every render
-  const { entitiesMap, entityIdsArray, edgesMap } = useMemo(() => {
-    if (!ydoc) {
-      return { entitiesMap: null, entityIdsArray: null, edgesMap: null };
-    }
-    return {
-      entitiesMap: ydoc.getMap('entities'),
-      entityIdsArray: ydoc.getArray('entityIds'),
-      edgesMap: ydoc.getMap('edges'),
-    };
-  }, [ydoc]);
+  const { entitiesMap, entityIdsArray, edgesMap } = useMemo(() => ydoc ? {
+    entitiesMap: ydoc.getMap('entities'),
+    entityIdsArray: ydoc.getArray('entityIds'),
+    edgesMap: ydoc.getMap('edges'),
+  } : { entitiesMap: null, entityIdsArray: null, edgesMap: null }, [ydoc]);
 
-  // ========================================
-  // Y.js → Jotai sync (for remote/initial changes)
-  // ========================================
   useEffect(() => {
-    if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
+    if (!ydoc) return;
     setCapacityError(null);
-
     const edgeIndex = createEdgeRecordIndex(edgesMap);
-    if (DEBUG_GRAPH_BINDING) {
-      console.debug('[GraphYjsBinding] bind', { entities: entitiesMap.size, edges: edgesMap.size });
-    }
-
-    // Observer for entity ID list changes (additions/removals)
     const observeEntityIds = () => {
-      isSyncingFromYjs.current = true;
-      try {
-        const ids = entityIdsArray.toArray().map((id) => String(id));
-        // Deduplicate IDs to prevent duplicate key warnings in React
-        // This can happen when Y.js sync merges data from server or during React Strict Mode
-        const uniqueIds = [...new Set(ids)];
-        setEntityIds(uniqueIds);
-      } finally {
-        isSyncingFromYjs.current = false;
-      }
+      setEntityIds([...new Set(entityIdsArray.toArray().map(String))]);
     };
-
-    // Observer for individual entity changes
-    const observeEntities = (event) => {
-      isSyncingFromYjs.current = true;
-      try {
-        if (DEBUG_GRAPH_BINDING) {
-          console.debug('[GraphYjsBinding] changed entities', { count: event.changes.keys.size });
-        }
-        const changes = [];
-        event.changes.keys.forEach((change, key) => {
-          if (change.action === 'add' || change.action === 'update') {
-            changes.push({ id: key, entity: entitiesMap.get(key) });
-          } else if (change.action === 'delete') {
-            changes.push({ id: key, entity: null });
-          }
-        });
-        applyEntityChanges(changes);
-      } finally {
-        isSyncingFromYjs.current = false;
-      }
+    const observeEntities = (events) => {
+      const changes = Array.from(getChangedRecordIds(events, entitiesMap), (id) => ({
+        id, entity: readGraphRecord(entitiesMap.get(id)),
+      }));
+      if (changes.length > 0) applyEntityChanges(changes);
     };
-
-    // Observer for edge changes
-    const observeEdges = (event) => {
-      isSyncingFromYjs.current = true;
-      try {
-        const edges = edgeIndex.update(event);
-        if (DEBUG_GRAPH_BINDING) {
-          console.debug('[GraphYjsBinding] changed edges', { count: event?.changes.keys.size ?? edges.length });
-        }
-        setEdgesData(edges);
-        setRelationships(edges);
-      } finally {
-        isSyncingFromYjs.current = false;
-      }
+    const observeEdges = (events) => {
+      const edges = edgeIndex.update(events);
+      setEdgesData(edges);
+      setRelationships(edges);
     };
-
-    // Subscribe to Y.js changes
     entityIdsArray.observe(observeEntityIds);
-    entitiesMap.observe(observeEntities);
-    edgesMap.observe(observeEdges);
-
-    // Initial sync from Y.js to Jotai (if Y.js already has data)
+    entitiesMap.observeDeep(observeEntities);
+    edgesMap.observeDeep(observeEdges);
     observeEntityIds();
-    const initialChanges = [];
-    entityIdsArray.toArray().forEach((id) => {
-      const normalizedId = String(id);
-      const entity = entitiesMap.get(normalizedId);
-      // Match the normalizer's validity check: missing/invalid records do not
-      // clear existing atoms during hydration. Normalize once in the action.
-      if (entity && typeof entity === 'object') {
-        initialChanges.push({ id: normalizedId, entity });
-      }
-    });
+    const initialChanges = entityIdsArray.toArray().map(String)
+      .filter((id) => entitiesMap.has(id))
+      .map((id) => ({ id, entity: readGraphRecord(entitiesMap.get(id)) }));
     applyEntityChanges(initialChanges);
     observeEdges();
-
-
     return () => {
       entityIdsArray.unobserve(observeEntityIds);
-      entitiesMap.unobserve(observeEntities);
-      edgesMap.unobserve(observeEdges);
+      entitiesMap.unobserveDeep(observeEntities);
+      edgesMap.unobserveDeep(observeEdges);
     };
   }, [ydoc, entitiesMap, entityIdsArray, edgesMap, setEntityIds, applyEntityChanges, setEdgesData, setRelationships]);
 
-  // ========================================
-  // Jotai → Y.js sync (local changes)
-  // These functions write to Y.js, which triggers observers above
-  // ========================================
-
-  /**
-   * Initialize Y.js with data (used on app load).
-   * This populates Y.js structures, which then sync to Jotai via observers.
-   */
   const initializeYjs = useCallback(({ entities, edges }) => {
-    if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
+    if (!ydoc || !schema) return false;
     if (new Set(entities.map((entity) => String(entity.concept_uuid))).size
       + new Set(edges.map((edge) => String(edge.arrow_uuid))).size > MAX_GRAPH_RECORDS) {
       setCapacityError(GRAPH_CAPACITY_MESSAGE);
       return false;
     }
-
+    const entityRecords = entities.map((entity) => [String(entity.concept_uuid), createEntityRecord(entity, schema)]);
+    const edgeRecords = edges.map((edge) => [String(edge.arrow_uuid), createEdgeRecord(edge, schema)]);
     ydoc.transact(() => {
-      // Clear existing data
       entitiesMap.clear();
       entityIdsArray.delete(0, entityIdsArray.length);
       edgesMap.clear();
+      for (const [id, record] of entityRecords) entitiesMap.set(id, record);
+      entityIdsArray.push(entityRecords.map(([id]) => id));
+      for (const [id, record] of edgeRecords) edgesMap.set(id, record);
+    });
+    return true;
+  }, [ydoc, entitiesMap, entityIdsArray, edgesMap, schema]);
 
-      // Add entities
-      const ids = [];
-      for (const entity of entities) {
-        const conceptUuid = String(entity.concept_uuid);
-        entitiesMap.set(conceptUuid, normalizeEntityRecord(conceptUuid, entity));
-        ids.push(conceptUuid);
+  const updateEntityField = useCallback((id, field, value, options) => mutate(
+    () => setGraphField(entitiesMap?.get(String(id)), field, value, schema, options),
+  ), [entitiesMap, mutate, schema]);
+  const updateEdgeField = useCallback((id, field, value, options) => mutate(
+    () => setGraphField(edgesMap?.get(String(id)), field, value, schema, options),
+  ), [edgesMap, mutate, schema]);
+  const updateEntityType = useCallback((id, typeName, initialValues) => mutate(
+    () => replaceGraphType(entitiesMap?.get(String(id)), typeName, schema, initialValues),
+  ), [entitiesMap, mutate, schema]);
+  const updateEdgeType = useCallback((id, typeName, initialValues) => mutate(
+    () => replaceGraphType(edgesMap?.get(String(id)), typeName, schema, initialValues),
+  ), [edgesMap, mutate, schema]);
+  const getEntityTypedScope = useCallback((id) => entitiesMap?.get(String(id))?.get('typed') ?? null, [entitiesMap]);
+  const getEdgeTypedScope = useCallback((id) => edgesMap?.get(String(id))?.get('typed') ?? null, [edgesMap]);
+  const updateEntityPosition = useCallback((id, position) => mutate(
+    () => setGraphPosition(entitiesMap?.get(String(id)), position),
+  ), [entitiesMap, mutate]);
+  const syncAllPositions = useCallback((positions) => mutate(() => {
+    if (!positions.every(({ id, position }) => entitiesMap.has(String(id))
+      && Number.isFinite(position?.x) && Number.isFinite(position?.y))) return false;
+    ydoc.transact(() => {
+      for (const { id, position } of positions) setGraphPosition(entitiesMap.get(String(id)), position);
+    });
+    return true;
+  }), [ydoc, entitiesMap, mutate]);
+
+  const createEntity = useCallback((data) => mutate(() => {
+    const id = String(data.concept_uuid);
+    if (!schema || entitiesMap.has(id)) return false;
+    const record = createEntityRecord(data, schema);
+    ydoc.transact(() => {
+      entitiesMap.set(id, record);
+      entityIdsArray.push([id]);
+    });
+    return true;
+  }, { entityIds: [data.concept_uuid] }), [ydoc, entitiesMap, entityIdsArray, mutate, schema]);
+  const createEdge = useCallback((data) => mutate(() => {
+    const id = String(data.arrow_uuid);
+    if (!schema || edgesMap.has(id)) return false;
+    edgesMap.set(id, createEdgeRecord(data, schema));
+    return true;
+  }, { edgeIds: [data.arrow_uuid] }), [edgesMap, mutate, schema]);
+  const createEntityAndEdge = useCallback((entity, edge, options) => mutate(() => {
+    if (!schema) return false;
+    return createEntityAndEdgeTransaction(ydoc, entity, edge, { ...options, schema });
+  }, { entityIds: [entity.concept_uuid], edgeIds: [edge.arrow_uuid] }), [ydoc, mutate, schema]);
+
+  const deleteEntities = useCallback((entityIds) => mutate(() => {
+    const idsToDelete = new Set((Array.isArray(entityIds) ? entityIds : [entityIds]).map(String).filter(Boolean));
+    if (idsToDelete.size === 0) return false;
+    ydoc.transact(() => {
+      for (const [id, edge] of edgesMap) {
+        if (idsToDelete.has(String(edge.get('source_concept_uuid')))
+          || idsToDelete.has(String(edge.get('target_concept_uuid')))) edgesMap.delete(id);
       }
-      entityIdsArray.push(ids);
-
-      // Add edges
-      for (const edge of edges) {
-        const arrowUuid = String(edge.arrow_uuid);
-        edgesMap.set(arrowUuid, normalizeEdgeRecord(arrowUuid, edge));
+      for (const id of idsToDelete) entitiesMap.delete(id);
+      const remaining = entityIdsArray.toArray().map(String).filter((id) => !idsToDelete.has(id));
+      if (remaining.length !== entityIdsArray.length) {
+        entityIdsArray.delete(0, entityIdsArray.length);
+        if (remaining.length > 0) entityIdsArray.push(remaining);
       }
     });
     return true;
-  }, [ydoc, entitiesMap, entityIdsArray, edgesMap]);
-
-  /**
-   * Update a single entity's data in Y.js.
-   * The Y.js observer will sync this to Jotai.
-   */
-  const updateEntity = useCallback((entityId, entityData) => mutate(() => {
-    if (!entitiesMap) return;
-    const normalizedId = String(entityId);
-    entitiesMap.set(normalizedId, normalizeEntityRecord(normalizedId, entityData));
-  }, { entityIds: [entityId] }), [entitiesMap, mutate]);
-
-  /**
-   * Update a single field of an entity.
-   * Merges with existing data.
-   */
-  const updateEntityField = useCallback((entityId, field, value) => mutate(() => {
-    if (!entitiesMap) return;
-    const normalizedId = String(entityId);
-    const existing = normalizeEntityRecord(normalizedId, entitiesMap.get(normalizedId));
-    if (existing) {
-      entitiesMap.set(normalizedId, { ...existing, [field]: value });
-    }
-  }), [entitiesMap, mutate]);
-
-  /**
-   * Update entity position (used during node drag).
-   */
-  const updateEntityPosition = useCallback((entityId, position) => mutate(() => {
-    const normalizedId = String(entityId);
-    const nextPosition = {
-      x: Number(position?.x ?? 0),
-      y: Number(position?.y ?? 0),
-    };
-
-    if (!entitiesMap) return;
-    const existing = normalizeEntityRecord(normalizedId, entitiesMap.get(normalizedId));
-    if (existing) {
-      entitiesMap.set(normalizedId, {
-        ...existing,
-        position_x: nextPosition.x,
-        position_y: nextPosition.y,
-      });
-    }
-  }), [entitiesMap, mutate]);
-
-  /**
-   * Batch update positions for all entities (used after layout computation).
-   * This syncs React Flow computed positions to Y.js so they're available
-   * for collaborative sync and E2E test verification.
-   *
-   * @param {Array<{id: string|number, position: {x: number, y: number}}>} nodePositions
-   */
-  const syncAllPositions = useCallback((nodePositions) => mutate(() => {
-    if (!ydoc || !entitiesMap) return;
-    ydoc.transact(() => {
-      for (const { id, position } of nodePositions) {
-        const normalizedId = String(id);
-        const existing = normalizeEntityRecord(normalizedId, entitiesMap.get(normalizedId));
-        if (existing) {
-          entitiesMap.set(normalizedId, {
-            ...existing,
-            position_x: Number(position?.x ?? 0),
-            position_y: Number(position?.y ?? 0),
-          });
-        }
-      }
-    });
-  }), [ydoc, entitiesMap, mutate]);
-
-  /**
-   * Create a new entity.
-   */
-  const createEntity = useCallback((entityData) => mutate(() => {
-    if (!ydoc || !entitiesMap || !entityIdsArray) return;
-    ydoc.transact(() => {
-      const conceptUuid = String(entityData.concept_uuid);
-      entitiesMap.set(conceptUuid, normalizeEntityRecord(conceptUuid, entityData));
-      entityIdsArray.push([conceptUuid]);
-    });
-  }, { entityIds: [entityData.concept_uuid] }), [ydoc, entitiesMap, entityIdsArray, mutate]);
-
-  /**
-   * Delete one or more entities and cascade-delete all connected edges.
-   *
-   * The entire cascade executes within a single Y.js transaction so all
-   * collaborators receive the deletion atomically (story 012, AC-6).
-   */
-  const deleteEntities = useCallback((entityIds) => mutate(() => {
-    if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
-    const normalizedIds = [...new Set(
-      (Array.isArray(entityIds) ? entityIds : [entityIds])
-        .map((id) => String(id))
-        .filter((id) => id.length > 0),
-    )];
-    if (normalizedIds.length === 0) return;
-    const idsToDelete = new Set(normalizedIds);
-    ydoc.transact(() => {
-      for (const [key, edge] of edgesMap.entries()) {
-        if (
-          idsToDelete.has(String(edge?.source_concept_uuid ?? ''))
-          || idsToDelete.has(String(edge?.target_concept_uuid ?? ''))
-        ) {
-          edgesMap.delete(key);
-        }
-      }
-      for (const entityId of idsToDelete) entitiesMap.delete(entityId);
-      const remainingIds = entityIdsArray.toArray()
-        .map((id) => String(id))
-        .filter((id) => !idsToDelete.has(id));
-      if (remainingIds.length !== entityIdsArray.length) {
-        entityIdsArray.delete(0, entityIdsArray.length);
-        if (remainingIds.length > 0) entityIdsArray.push(remainingIds);
-      }
-    });
   }), [ydoc, entitiesMap, entityIdsArray, edgesMap, mutate]);
-
-  /**
-   * Delete a single entity and cascade-delete connected edges.
-   */
-  const deleteEntity = useCallback((entityId) => deleteEntities([entityId]), [deleteEntities]);
-
-  /**
-   * Create a new edge.
-   */
-  const createEdge = useCallback((edgeData) => mutate(() => {
-    if (!edgesMap) return;
-    const arrowUuid = String(edgeData.arrow_uuid);
-    edgesMap.set(arrowUuid, normalizeEdgeRecord(arrowUuid, edgeData));
-  }, { edgeIds: [edgeData.arrow_uuid] }), [edgesMap, mutate]);
-
-  /**
-   * Atomically create a new entity and edge. Wiki-created concepts may also
-   * register their empty collaborative root in the same Y.js transaction.
-   */
-  const createEntityAndEdge = useCallback((entityData, edgeData, options) => mutate(() => {
-    if (!ydoc || !entitiesMap || !entityIdsArray || !edgesMap) return;
-    createEntityAndEdgeTransaction(ydoc, entityData, edgeData, options);
-  }, { entityIds: [entityData.concept_uuid], edgeIds: [edgeData.arrow_uuid] }), [ydoc, entitiesMap, entityIdsArray, edgesMap, mutate]);
-
-  /**
-   * Delete an edge.
-   */
-  const deleteEdge = useCallback((edgeId) => mutate(() => {
-    if (!edgesMap) return;
-    edgesMap.delete(String(edgeId));
-  }), [edgesMap, mutate]);
-
-  /**
-   * Update an edge's data.
-   */
-  const updateEdge = useCallback((edgeId, edgeData) => mutate(() => {
-    if (!edgesMap) return;
-    const normalizedId = String(edgeId);
-    edgesMap.set(normalizedId, normalizeEdgeRecord(normalizedId, edgeData));
-  }, { edgeIds: [edgeId] }), [edgesMap, mutate]);
-
-  /**
-   * Update a single field of an edge.
-   * Merges with existing data.
-   */
-  const updateEdgeField = useCallback((edgeId, field, value) => mutate(() => {
-    if (!edgesMap) return;
-    const normalizedId = String(edgeId);
-    const existing = normalizeEdgeRecord(normalizedId, edgesMap.get(normalizedId));
-    if (existing) {
-      edgesMap.set(normalizedId, { ...existing, [field]: value });
-    }
-  }), [edgesMap, mutate]);
+  const deleteEntity = useCallback((id) => deleteEntities([id]), [deleteEntities]);
+  const deleteEdge = useCallback((id) => mutate(() => edgesMap.delete(String(id))), [edgesMap, mutate]);
 
   return {
-    capacityError,
-    // Initialization
-    initializeYjs,
-
-    // Entity operations
-    updateEntity,
-    updateEntityField,
-    updateEntityPosition,
-    syncAllPositions,
-    createEntity,
-    deleteEntity,
-    deleteEntities,
-
-    // Edge operations
-    createEdge,
-    createEntityAndEdge,
-    deleteEdge,
-    updateEdge,
-    updateEdgeField,
-
-    // For debugging
-    ydoc,
-    entitiesMap,
-    entityIdsArray,
-    edgesMap
+    capacityError, initializeYjs,
+    updateEntityField, updateEntityType, getEntityTypedScope,
+    updateEntityPosition, syncAllPositions, createEntity, deleteEntity, deleteEntities,
+    createEdge, createEntityAndEdge, deleteEdge, updateEdgeField, updateEdgeType, getEdgeTypedScope,
+    ydoc, entitiesMap, entityIdsArray, edgesMap,
   };
 }

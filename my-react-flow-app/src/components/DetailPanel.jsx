@@ -54,7 +54,7 @@ export function DetailPanel({
   const getDefaultPanelWidth = () => getDefaultDetailPanelWidth(window.innerWidth);
 
   // Y.js operations - writes go through Y.js, which syncs to Jotai
-  const { updateEntityField } = useYjs();
+  const { updateEntityField, getEntityTypedScope } = useYjs();
   const { schema, graphSubset, getSchemaForType } = useSchemaDiscovery();
 
   // Jotai atoms - read-only subscription for fine-grained updates
@@ -68,6 +68,7 @@ export function DetailPanel({
   const subsetField = getSchemaForType(entityType).find(
     (attribute) => attribute.name === graphSubset.fieldName,
   );
+  const getEditScope = useCallback(() => getEntityTypedScope(String(nodeId)), [getEntityTypedScope, nodeId]);
 
   // Reset animation when node changes - start immediately
   useEffect(() => {
@@ -174,9 +175,9 @@ export function DetailPanel({
 
   const handleTitleChange = useCallback((e) => {
     const newValue = e.target.value;
+    if (updateEntityField(String(nodeId), 'label', newValue) === false) return;
     setTitleEditValue(newValue);
     titleEditRef.current = newValue;
-    updateEntityField(String(nodeId), 'label', newValue);
   }, [nodeId, updateEntityField]);
 
   const handleTitleKeyDown = useCallback((e) => {
@@ -244,13 +245,13 @@ export function DetailPanel({
 
   const initialStyle = getInitialStyle();
 
-  const handleAttributeUpdate = (field, value) => {
+  const handleAttributeUpdate = (field, value, options) => {
     let finalValue = value;
     if (field === 'label') {
       finalValue = ensureUniqueLabel(value, entities, String(nodeId));
     }
     // Update through Y.js - Y.js observers will sync to Jotai
-    updateEntityField(String(nodeId), field, finalValue);
+    return updateEntityField(String(nodeId), field, finalValue, options);
   };
 
   return (
@@ -330,7 +331,8 @@ export function DetailPanel({
             label={subsetField.label || graphSubset.fieldName.replace(/_/g, ' ')}
             value={entity[graphSubset.fieldName]}
             assignedValues={graphSubset.assignedValues}
-            onChange={(value) => handleAttributeUpdate(graphSubset.fieldName, value)}
+            onEditStart={getEditScope}
+            onChange={(value, options) => handleAttributeUpdate(graphSubset.fieldName, value, options)}
             fieldRef={(element) => { fieldRefs.current[graphSubset.fieldName] = element; }}
             highlighted={highlightedField === graphSubset.fieldName}
           />
@@ -367,6 +369,7 @@ export function DetailPanel({
           <AttributeForm
             entity={entity}
             onUpdate={handleAttributeUpdate}
+            onEditStart={getEditScope}
             highlightedField={highlightedField}
             fieldRefs={fieldRefs}
             excludeFields={graphSubset.fieldName ? [graphSubset.fieldName] : []}

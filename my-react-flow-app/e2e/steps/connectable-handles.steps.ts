@@ -348,7 +348,7 @@ Then(
         // @ts-expect-error - accessing Y.js API
         const edgesMap = window.ydoc.getMap('edges');
         for (const [, edge] of edgesMap) {
-          const edgeData = typeof edge?.toJSON === 'function' ? edge.toJSON() : edge;
+          const edgeData = window.graphRecords.readGraphRecord(edge);
           if (
             (String(edgeData.source_concept_uuid) === src && String(edgeData.target_concept_uuid) === tgt) ||
             (String(edgeData.source_concept_uuid) === tgt && String(edgeData.target_concept_uuid) === src)
@@ -420,7 +420,7 @@ Then('client B should see the new edge on the canvas', async ({ userSessions, sc
         // @ts-expect-error - accessing Y.js API
         const edgesMap = window.ydoc.getMap('edges');
         for (const [, edge] of edgesMap) {
-          const edgeData = typeof edge?.toJSON === 'function' ? edge.toJSON() : edge;
+          const edgeData = window.graphRecords.readGraphRecord(edge);
           if (
             (String(edgeData.source_concept_uuid) === firstId && String(edgeData.target_concept_uuid) === secondId) ||
             (String(edgeData.source_concept_uuid) === secondId && String(edgeData.target_concept_uuid) === firstId)

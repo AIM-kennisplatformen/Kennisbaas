@@ -42,6 +42,7 @@ import { activeKnowledgebaseContextAtom, getDefaultArrowTypeFromSchema, getSchem
 import { knowledgebaseTransitionAtom } from './store/knowledgebaseTransitionAtom';
 import { KnowledgebaseTransitionModal } from './components/KnowledgebaseTransitionModal';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
+import * as graphRecords from './yjs/graphRecords';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
 import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
 import { YjsProvider, useYjs } from './contexts/YjsContext';
@@ -372,6 +373,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     ydoc,
     updateEntityPosition,
     updateEntityField,
+    updateEntityType,
     updateEdgeField,
     createEntity,
     deleteEntities,
@@ -895,8 +897,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     // AC-4 (story 009): Duplicate edge prevented — check both directions
     if (edgesMap) {
       for (const [, edge] of edgesMap.entries()) {
-        const eSrc = String(edge?.source_concept_uuid ?? '');
-        const eTgt = String(edge?.target_concept_uuid ?? '');
+        const eSrc = String(edge.get('source_concept_uuid') ?? '');
+        const eTgt = String(edge.get('target_concept_uuid') ?? '');
         if ((eSrc === sourceId && eTgt === targetId) || (eSrc === targetId && eTgt === sourceId)) {
           return; // silently reject duplicate
         }
@@ -1060,13 +1062,16 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     return conceptUuid;
   }, [createEntity]);
 
-  const initializeSubsetField = useCallback((entityId, typeName) => {
-    if (!graphSubset.fieldName || typeName === 'unidentified_flying_concept') return;
-    const initialValues = graphSubset.assignedValues.length === 1
-      ? [graphSubset.assignedValues[0]]
-      : [];
-    updateEntityField(String(entityId), graphSubset.fieldName, initialValues);
-  }, [graphSubset.assignedValues, graphSubset.fieldName, updateEntityField]);
+  const selectEntityType = useCallback((entityId, typeName) => {
+    const current = graphRecords.readGraphRecord(entitiesMap?.get(String(entityId)));
+    const subsetField = graphSubset.fieldName;
+    const ownsSubset = schema?.concept_types?.find((type) => type.type_name === typeName)
+      ?.attributes.some((attribute) => attribute.name === subsetField);
+    const initialValues = ownsSubset && current?.[subsetField] === undefined
+      ? { [subsetField]: graphSubset.assignedValues.length === 1 ? [graphSubset.assignedValues[0]] : [] }
+      : {};
+    return updateEntityType(String(entityId), typeName, initialValues);
+  }, [entitiesMap, graphSubset.assignedValues, graphSubset.fieldName, schema, updateEntityType]);
 
   // Double-click on empty canvas → create UFC node immediately, then open TSM
   const onPaneDoubleClick = useCallback((event) => {
@@ -1125,13 +1130,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         nodeId: changeTypeNodeId,
         typeName,
       });
-      updateEntityField(String(changeTypeNodeId), 'type_name', typeName);
-      const changingEntity = entities.find(
-        (entity) => String(entity.concept_uuid) === String(changeTypeNodeId),
-      );
-      if (graphSubset.fieldName && changingEntity?.[graphSubset.fieldName] === undefined) {
-        initializeSubsetField(changeTypeNodeId, typeName);
-      }
+      selectEntityType(changeTypeNodeId, typeName);
       return;
     }
 
@@ -1146,8 +1145,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
       // Update the pre-created UFC node's type if a concrete type was selected
       if (typeName !== 'unidentified_flying_concept') {
-        updateEntityField(pendingNodeId, 'type_name', typeName);
-        initializeSubsetField(pendingNodeId, typeName);
+        if (selectEntityType(pendingNodeId, typeName) === false) return;
       }
 
       // Expose for E2E / debugging
@@ -1180,8 +1178,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     if (pendingNodeId) {
       // A UFC node was already created — update its type
       if (typeName !== 'unidentified_flying_concept') {
-        updateEntityField(pendingNodeId, 'type_name', typeName);
-        initializeSubsetField(pendingNodeId, typeName);
+        if (selectEntityType(pendingNodeId, typeName) === false) return;
       }
 
       // Expose for E2E / debugging
@@ -1215,7 +1212,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         position_y: flowPos.y,
         has_wiki: false,
         is_unplaced: false,
-        ...(graphSubset.fieldName && typeName !== 'unidentified_flying_concept'
+        ...(graphSubset.fieldName && schema?.concept_types?.find((type) => type.type_name === typeName)
+          ?.attributes.some((attribute) => attribute.name === graphSubset.fieldName)
           ? { [graphSubset.fieldName]: graphSubset.assignedValues.length === 1 ? [graphSubset.assignedValues[0]] : [] }
           : {}),
       });
@@ -1233,7 +1231,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
       tsmFlowPositionRef.current = null;
     }
-  }, [createEntity, entities, graphSubset.assignedValues, graphSubset.fieldName, initializeSubsetField, tsmMode, updateEntityField]);
+  }, [createEntity, graphSubset.assignedValues, graphSubset.fieldName, schema, selectEntityType, tsmMode]);
 
   // TSM: cancelled (change-type mode only)
   const handleTsmCancel = useCallback(() => {
@@ -1319,8 +1317,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       // AC-4 (story 009): Duplicate edge prevented — check both directions
       if (edgesMap) {
         for (const [, edge] of edgesMap.entries()) {
-          const eSrc = String(edge?.source_concept_uuid ?? '');
-          const eTgt = String(edge?.target_concept_uuid ?? '');
+          const eSrc = String(edge.get('source_concept_uuid') ?? '');
+          const eTgt = String(edge.get('target_concept_uuid') ?? '');
           if (
             (eSrc === sourceId && eTgt === targetId) ||
             (eSrc === targetId && eTgt === sourceId)
@@ -1558,7 +1556,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       source,
       randomize: options.randomize,
       isCurrent,
-      expectedNodeIds: getVisibleGraphEntities([...ydoc.getMap('entities').values()], true, graphSubset)
+      expectedNodeIds: getVisibleGraphEntities(Array.from(ydoc.getMap('entities').values(), graphRecords.readGraphRecord), true, graphSubset)
         .map((entity) => String(entity.concept_uuid)),
       onCancel: ({ reason }) => {
         releaseLayoutClaim(ydoc, claim);
@@ -3102,6 +3100,10 @@ function RequireUserSession({ children }) {
 }
 
 const STARTUP_ERROR_COPY = {
+  [StartupErrorKind.GRAPH_FORMAT_MISMATCH]: {
+    title: 'This graph needs a newer app version.',
+    message: 'Refresh or update the app before opening this graph. Editing is paused to protect your data.',
+  },
   [StartupErrorKind.SAVED_GRAPH_UNAVAILABLE]: {
     title: 'We couldn’t load the saved graph right now.',
     message: 'Your graph has not been lost. Please wait a moment and try again or refresh the page.',
@@ -3114,8 +3116,9 @@ const DEFAULT_STARTUP_ERROR_COPY = {
 };
 
 
-function CollaborationStartupScreen({ startupState, error, onRetry }) {
+export function CollaborationStartupScreen({ startupState, error, onRetry }) {
   const isLoading = startupState === StartupState.CHECKING || startupState === StartupState.CONNECTING;
+  const isFormatMismatch = error?.kind === StartupErrorKind.GRAPH_FORMAT_MISMATCH;
   const errorCopy = STARTUP_ERROR_COPY[error?.kind] ?? DEFAULT_STARTUP_ERROR_COPY;
 
   const title = isLoading ? 'Opening your graph…' : errorCopy.title;
@@ -3168,7 +3171,12 @@ function CollaborationStartupScreen({ startupState, error, onRetry }) {
         >
           {message}
         </p>
-        {!isLoading && (
+        {!isLoading && isFormatMismatch && error.hasUnconfirmedChanges && (
+          <p role="alert" style={{ color: '#92400e', marginTop: '16px' }}>
+            Your local edits are still unconfirmed. Do not assume they were saved.
+          </p>
+        )}
+        {!isLoading && !isFormatMismatch && (
           <div style={{ marginTop: '24px' }}>
             <Button type="button" onClick={onRetry}>
               Try again
@@ -3202,7 +3210,7 @@ function YjsInitializer({
   const store = useStore();
   const transition = useAtomValue(knowledgebaseTransitionAtom);
   const activeContext = useAtomValue(activeKnowledgebaseContextAtom);
-  const { ready: schemaReady, contextIdentity, error: schemaError } = useSchemaDiscovery();
+  const { schema, ready: schemaReady, contextIdentity, error: schemaError } = useSchemaDiscovery();
   const contextMatches = activeContext?.kbSlug === teamSlug
     && contextIdentity === getSchemaContextIdentity(activeContext);
 
@@ -3260,7 +3268,12 @@ function YjsInitializer({
     }
   }, [activeContext?.teamId, contextMatches, readyForIdentity, schemaError, schemaReady, startupState, store, teamSlug, transition]);
 
-  const yjsBinding = useGraphYjsBinding(ydoc, userMutationGuard);
+  const yjsBinding = useGraphYjsBinding(ydoc, userMutationGuard, contextMatches ? schema : null);
+  useEffect(() => {
+    window.graphRecords = graphRecords;
+    window.graphSchema = contextMatches ? schema : null;
+    return () => { window.graphSchema = null; };
+  }, [contextMatches, schema]);
   const wikiYjsBinding = useWikiYjsBinding(ydoc, teamSlug);
   const { entityIdsArray, entitiesMap } = yjsBinding;
   const { seedWikisIfEmpty } = wikiYjsBinding;

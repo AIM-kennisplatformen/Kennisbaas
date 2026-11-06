@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useReactFlow, useOnViewportChange } from '@xyflow/react';
 import { useYjs } from '../contexts/YjsContext';
+import { readGraphRecord } from '../yjs/graphRecords';
 
 /**
  * Read the screen-space bounding box of an edge's label from the DOM.
@@ -63,7 +64,7 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
   const [screenPos, setScreenPos] = useState({ x: 0, y: 0 });
 
   // Story 014: Determine which label field to edit based on flipped_direction
-  const edgeData = edgeId && edgesMap ? edgesMap.get(String(edgeId)) : null;
+  const edgeData = edgeId && edgesMap ? readGraphRecord(edgesMap.get(String(edgeId))) : null;
   const isFlipped = edgeData?.flipped_direction === true;
   const activeLabelField = isFlipped ? 'label_backward' : 'label_forward';
 
@@ -179,12 +180,9 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
   const handleChange = useCallback(
     (e) => {
       const newValue = e.target.value;
+      if (edgeId && updateEdgeField(String(edgeId), activeLabelField, newValue) === false) return;
       setEditValue(newValue);
       editValueRef.current = newValue;
-      // Immediate Y.js write (AC-3)
-      if (edgeId) {
-        updateEdgeField(String(edgeId), activeLabelField, newValue);
-      }
     },
     [edgeId, updateEdgeField, activeLabelField],
   );

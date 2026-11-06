@@ -7,6 +7,11 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
 import { createJournalCoordinator } from '../src/journal-coordinator.js';
+import * as Y from 'yjs';
+import { createTypeDBSyncExtension } from '../src/extensions/typedb-sync.js';
+import { readGraphRecord, setGraphField, setGraphPosition, replaceGraphType } from '../src/graph-records.js';
+import { graphSchema } from './graph-fixtures.js';
+import { markdownToYDoc, yDocToMarkdown } from '../src/lexical/wiki-serializer.js';
 
 const checkpoint = { kb_id: 'kb-id', data_epoch: 'epoch-1', applied_sequence: 0, applied_batch_id: null };
 const coordinate = { concepts: [{ concept_uuid: 'a', position_x: 42 }], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [] };
@@ -358,4 +363,79 @@ test('a delayed duplicate release cannot unfence a newer maintenance operation',
   await assert.rejects(journal.accept('demand', checkpoint, coordinate), /maintenance/i);
   await journal.release('kb-id', 'current-owner', 'demand');
   assert.equal((await journal.accept('demand', checkpoint, coordinate)).accepted_sequence, 1);
+});
+
+test('real server sparse captures survive SQLite close and reopen with clears, types, wiki and deletion', async (t) => {
+  const snapshot = {
+    concepts: [
+      { concept_uuid: 'a', type_name: 'person', label: 'Original', description: 'Independent', position_x: 1, position_y: 2, birth_year: 1950, tags: ['old'], wiki_content: '# Original wiki' },
+      { concept_uuid: 'b', type_name: 'person', label: 'Deleted', position_x: 3, position_y: 4, wiki_content: '# Deleted wiki' },
+    ],
+    arrows: [
+      { arrow_uuid: 'kept', type_name: 'generic_arrow', source_concept_uuid: 'a', target_concept_uuid: 'a', label_forward: 'Kept', label_backward: '', flipped_direction: false, code: 'old', tags: ['old'] },
+      { arrow_uuid: 'cascade', type_name: 'generic_arrow', source_concept_uuid: 'a', target_concept_uuid: 'b', label_forward: '', label_backward: '', flipped_direction: false },
+    ],
+    checkpoint,
+  };
+  const backendClient = {
+    async fetchConceptTemplates() { return graphSchema; },
+    async fetchGraph() { return structuredClone(snapshot); },
+    async applyDelta() { throw new Error('Projection unavailable during restart proof'); },
+  };
+  const { open } = await fixture(t, { backendClient });
+  const journal = open();
+  const original = new Y.Doc();
+  const restarted = new Y.Doc();
+  t.after(() => { original.destroy(); restarted.destroy(); });
+  const extension = createTypeDBSyncExtension({ backendClient, journalCoordinator: journal });
+  await extension.onLoadDocument({ document: original, documentName: 'kb-demand' });
+  assert.notEqual(original.__graphLoadFailed, true);
+  const entity = original.getMap('entities').get('a');
+  const arrow = original.getMap('edges').get('kept');
+  original.transact(() => {
+    setGraphField(entity, 'label', 'Accepted', graphSchema);
+    setGraphField(entity, 'birth_year', null, graphSchema);
+    setGraphField(entity, 'tags', [], graphSchema);
+    setGraphPosition(entity, { x: 40, y: 50 });
+    setGraphField(arrow, 'code', null, graphSchema);
+    setGraphField(arrow, 'tags', [], graphSchema);
+    markdownToYDoc('# Accepted wiki', original, 'wiki-root-a');
+  });
+  assert.equal((await extension.acceptDocumentChanges('kb-demand', original)).accepted_sequence, 1);
+  original.transact(() => {
+    replaceGraphType(entity, 'band', graphSchema, { formed_year: 1980 });
+    markdownToYDoc('', original, 'wiki-root-a');
+    original.getMap('entities').delete('b');
+  });
+  assert.equal((await extension.acceptDocumentChanges('kb-demand', original)).accepted_sequence, 2);
+  await journal.close();
+
+  const reopened = open();
+  const recovered = await reopened.recover('demand');
+  assert.equal(recovered.accepted_sequence, 2);
+  assert.equal(recovered.concepts.length, 1);
+  assert.deepEqual(recovered.concepts[0], {
+    concept_uuid: 'a', type_name: 'band', label: 'Accepted', description: 'Independent', position_x: 40, position_y: 50,
+    birth_year: null, tags: [], formed_year: 1980, wiki_content: '',
+  });
+  assert.deepEqual(recovered.arrows, [{
+    arrow_uuid: 'kept', type_name: 'generic_arrow', source_concept_uuid: 'a', target_concept_uuid: 'a',
+    label_forward: 'Kept', label_backward: '', flipped_direction: false, code: null, tags: [],
+  }]);
+  const restartedExtension = createTypeDBSyncExtension({ backendClient, journalCoordinator: reopened });
+  await restartedExtension.onLoadDocument({ document: restarted, documentName: 'kb-demand' });
+  assert.notEqual(restarted.__graphLoadFailed, true);
+  const restored = restarted.getMap('entities').get('a');
+  assert.equal(readGraphRecord(restored).label, 'Accepted');
+  assert.equal(readGraphRecord(restored).description, 'Independent');
+  assert.deepEqual(restored.get('position'), { x: 40, y: 50 });
+  assert.equal(restored.get('typed').get('type_name'), 'band');
+  assert.equal(restored.get('typed').get('formed_year'), 1980);
+  assert.equal(restored.get('typed').has('birth_year'), false);
+  assert.deepEqual(restored.get('typed').get('tags'), []);
+  assert.equal(yDocToMarkdown(restarted, 'wiki-root-a'), '');
+  assert.equal(restarted.getMap('entities').has('b'), false);
+  assert.equal(restarted.getMap('edges').has('cascade'), false);
+  assert.equal(restarted.__contentRevision, 0);
+  assert.equal((await restartedExtension.acceptDocumentChanges('kb-demand', restarted)).accepted_sequence, 2);
 });

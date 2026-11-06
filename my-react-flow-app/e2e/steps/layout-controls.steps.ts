@@ -38,6 +38,19 @@ type NodeGeometry = {
   bottomHandleOffset: number;
 };
 
+type SeededLayoutSnapshot = {
+  claimStatus: string | null;
+  claimClientId: number | null;
+  localClientId: number | null;
+  isAnimating: boolean | null;
+  lastLayoutCompletedSource: string | null;
+  autoFcoseStartedAt: number | null;
+  autoFcoseCompletedAt: number | null;
+  entityCount: number;
+  finitePositionCount: number;
+  distinctPositionCount: number;
+};
+
 
 function parseTableValue(rawValue: string): { remove: boolean; value?: string | number } {
   if (rawValue === '[missing]') {
@@ -125,7 +138,7 @@ async function getAllYjsPositions(page: Page): Promise<Map<string, { x: number; 
     const entitiesMap = window.ydoc.getMap('entities');
     const result: Array<[string, { x: number; y: number }]> = [];
     for (const [id, entity] of entitiesMap.entries()) {
-      const data = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+      const data = window.graphRecords.readGraphRecord(entity);
       const x = data?.position_x;
       const y = data?.position_y;
       if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) {
@@ -143,6 +156,8 @@ async function removeStoredSeedLayout(page: Page): Promise<void> {
   await expect.poll(() => seededLayoutSnapshot(page), { timeout: 15_000 }).toMatchObject({
     claimStatus: null,
     autoFcoseStartedAt: null,
+    autoFcoseCompletedAt: null,
+    lastLayoutCompletedSource: null,
     entityCount: SEED_TOTAL_ENTITY_COUNT,
     finitePositionCount: SEED_TOTAL_ENTITY_COUNT,
     distinctPositionCount: SEED_TOTAL_ENTITY_COUNT,
@@ -150,6 +165,8 @@ async function removeStoredSeedLayout(page: Page): Promise<void> {
   const fixture = await page.evaluate(() => {
     const ydoc = window.ydoc;
     if (!ydoc || window.__layoutMetrics?.autoFcoseStartedAt != null
+      || window.__layoutMetrics?.autoFcoseCompletedAt != null
+      || window.__layoutMetrics?.lastLayoutCompletedSource != null
       || ydoc.getMap('layoutMeta').has('auto-seeded-layout')) {
       throw new Error('The seeded fixture must not have claimed an automatic layout');
     }
@@ -158,15 +175,17 @@ async function removeStoredSeedLayout(page: Page): Promise<void> {
     // first claimant layout. Keep real entities, schema, and collaboration.
     ydoc.transact(() => {
       for (const [uuid, entity] of entities.entries()) {
-        const data = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
-        entities.set(uuid, { ...data, position_x: 0, position_y: 0 });
+        if (!window.graphRecords.setGraphPosition(entity, { x: 0, y: 0 })) {
+          throw new Error(`Could not reset seed position ${String(uuid)}`);
+        }
       }
     });
     return {
       entityCount: entities.size,
-      allAtOrigin: [...entities.values()].every((entity) => (
-        entity.position_x === 0 && entity.position_y === 0
-      )),
+      allAtOrigin: [...entities.values()].every((record) => {
+        const entity = window.graphRecords.readGraphRecord(record);
+        return entity?.position_x === 0 && entity?.position_y === 0;
+      }),
     };
   });
   expect(fixture).toEqual({ entityCount: SEED_TOTAL_ENTITY_COUNT, allAtOrigin: true });
@@ -224,20 +243,17 @@ When(
         // @ts-expect-error - window.ydoc is exposed by the app
         const entitiesMap = window.ydoc.getMap('entities');
         const current = entitiesMap.get(id);
-        const plain = typeof current?.toJSON === 'function' ? current.toJSON() : current;
-        if (!plain) {
+        if (!current) {
           throw new Error(`Y.js entity "${id}" was not found`);
         }
 
-        const next = { ...plain };
+        const expectedTypedScope = current.get('typed');
         for (const update of attributeUpdates) {
-          if (update.remove) {
-            delete next[update.fieldName];
-          } else {
-            next[update.fieldName] = update.value;
+          if (!window.graphRecords.setGraphField(current, update.fieldName,
+            update.remove ? null : update.value, window.graphSchema, { expectedTypedScope })) {
+            throw new Error(`Could not update ${update.fieldName} on entity ${id}`);
           }
         }
-        entitiesMap.set(id, next);
       },
       { id: nodeId, attributeUpdates: updates },
     );
@@ -361,14 +377,14 @@ Then('the clean-up layout button should contain text {string}', async ({ page, u
   await expect(assertionPage.getByTestId('cleanup-layout-button')).toContainText(label);
 });
 
-async function seededLayoutSnapshot(page: Page) {
+async function seededLayoutSnapshot(page: Page): Promise<SeededLayoutSnapshot> {
   return await page.evaluate(() => {
     const entitiesMap = window.ydoc?.getMap('entities');
     const claim = window.ydoc?.getMap('layoutMeta').get('auto-seeded-layout') ?? null;
     const metrics = window.__layoutMetrics ?? null;
     const positions = [];
     entitiesMap?.forEach((entity) => {
-      const data = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+      const data = window.graphRecords.readGraphRecord(entity);
       positions.push({ x: Number(data?.position_x), y: Number(data?.position_y) });
     });
     const finitePositions = positions.filter(({ x, y }) => Number.isFinite(x) && Number.isFinite(y));
@@ -575,8 +591,15 @@ Given(
   async ({ createUserSession }, firstUserName: string, secondUserName: string) => {
     const kbKey = 'unpositioned-layout-multi';
     const first = await createUserSession(firstUserName, { kbKey });
+    const second = await createUserSession(secondUserName, { kbKey });
+    await expect.poll(() => seededLayoutSnapshot(second.page), { timeout: 15_000 }).toMatchObject({
+      claimStatus: null,
+      autoFcoseStartedAt: null,
+      autoFcoseCompletedAt: null,
+      lastLayoutCompletedSource: null,
+      isAnimating: false,
+    });
     await removeStoredSeedLayout(first.page);
-    await createUserSession(secondUserName, { kbKey });
   },
 );
 
@@ -590,21 +613,34 @@ Given(
 
 Then('exactly one client should complete the claimant layout', async ({ userSessions }) => {
   const sessions = Array.from(userSessions.values());
-  expect(sessions.length).toBeGreaterThanOrEqual(2);
+  expect(sessions).toHaveLength(2);
+  const completedClientIds = new Set<number | null>();
+  let snapshots: SeededLayoutSnapshot[] = [];
   await expect.poll(async () => {
-    const snapshots = await Promise.all(sessions.map((session) => seededLayoutSnapshot(session.page)));
+    snapshots = await Promise.all(sessions.map((session) => seededLayoutSnapshot(session.page)));
+    for (const snapshot of snapshots) {
+      if (typeof snapshot.autoFcoseCompletedAt === 'number') completedClientIds.add(snapshot.localClientId);
+    }
     return {
       completedClaims: snapshots.filter((snapshot) => snapshot.claimStatus === 'complete').length,
-      claimants: snapshots.filter((snapshot) => (
-        snapshot.lastLayoutCompletedSource === 'auto-seeded'
-        && snapshot.localClientId === snapshot.claimClientId
-      )).length,
+      settledClients: snapshots.filter((snapshot) => snapshot.isAnimating === false).length,
       claimClientIds: new Set(snapshots.map((snapshot) => snapshot.claimClientId)).size,
     };
   }, { timeout: 20_000, intervals: [250, 500, 1000, 2000] }).toEqual({
     completedClaims: sessions.length,
-    claimants: 1,
+    settledClients: sessions.length,
     claimClientIds: 1,
+  });
+  // Local completion survives a later shared-claim overwrite. Count it outside
+  // the retrying wait so two completed clients can never become acceptable.
+  expect(completedClientIds.size, 'Only one client may have completed an automatic layout').toBe(1);
+  const completedClients = snapshots.filter((snapshot) => typeof snapshot.autoFcoseCompletedAt === 'number');
+  expect(completedClients).toHaveLength(1);
+  expect(completedClients[0]).toMatchObject({
+    claimClientId: completedClients[0].localClientId,
+    localClientId: expect.any(Number),
+    lastLayoutCompletedSource: 'auto-seeded',
+    autoFcoseStartedAt: expect.any(Number),
   });
 });
 
@@ -632,6 +668,8 @@ Then('every connected client should observe the completed seeded layout', async 
         === JSON.stringify(expected)
     ));
   }, { timeout: 20_000, intervals: [250, 500, 1000, 2000] }).toBe(true);
+  const snapshots = await Promise.all(sessions.map((session) => seededLayoutSnapshot(session.page)));
+  expect(snapshots.filter((snapshot) => typeof snapshot.autoFcoseCompletedAt === 'number')).toHaveLength(1);
 });
 
 Given(

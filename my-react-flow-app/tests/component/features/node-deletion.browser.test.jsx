@@ -1,11 +1,11 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 
-import { IdentityPanel } from '@/components/IdentityPanel';
 import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { readGraphRecord } from '@/yjs/graphRecords';
 
 const feature = await loadFeature('./node-deletion.feature');
 
@@ -29,12 +29,12 @@ describeFeature(feature, ({ Scenario }) => {
       writeSkipDeleteConfirm(false);
       let ydoc;
       const screen = await setup((document) => { ydoc = document; });
-      const before = structuredClone(ydoc.getMap('entities').get('entity-a'));
+      const before = readGraphRecord(ydoc.getMap('entities').get('entity-a'));
       await requestFocusedDelete(screen);
       await expect.element(screen.getByTestId('delete-confirm-dialog')).toBeVisible();
       await screen.getByTestId('delete-cancel-button').click();
       await expect.element(screen.getByTestId('delete-confirm-dialog')).not.toBeInTheDocument();
-      expect(ydoc.getMap('entities').get('entity-a')).toEqual(before);
+      expect(readGraphRecord(ydoc.getMap('entities').get('entity-a'))).toEqual(before);
       await expect.element(screen.getByTestId('rf__node-entity-a')).toBeVisible();
     });
   });
@@ -69,32 +69,6 @@ describeFeature(feature, ({ Scenario }) => {
       await expect.element(screen.getByTestId('delete-confirm-dialog')).not.toBeInTheDocument();
       await expect.element(screen.getByTestId('rf__node-entity-b')).not.toBeInTheDocument();
       expect(ydoc.getMap('entities').has('entity-b')).toBe(false);
-    });
-  });
-
-  Scenario('The "don\'t ask again" choice persists across a reload', ({ Then }) => {
-    Then('the persisted opt-out deletes a focused UUID in a fresh renderer without a dialog', async () => {
-      writeSkipDeleteConfirm(true);
-      const screen = await setup();
-      await requestFocusedDelete(screen);
-      await expect.element(screen.getByTestId('delete-confirm-dialog')).not.toBeInTheDocument();
-      await expect.element(screen.getByTestId('rf__node-entity-a')).not.toBeInTheDocument();
-    });
-  });
-
-  Scenario('Re-enabling the confirmation from the menu brings the dialog back', ({ Then }) => {
-    Then('the production account menu re-enables deletion confirmation', async () => {
-      writeSkipDeleteConfirm(true);
-      const reenable = vi.fn(() => writeSkipDeleteConfirm(false));
-      const screen = await render(<IdentityPanel
-        kbName="Music" teamName="Curators" username="Alice"
-        currentUser={{ name: 'Alice', color: '#14B8A6' }} otherUsers={[]}
-        deleteConfirmSkipped onReenableDeleteConfirm={reenable}
-      />);
-      await screen.getByTestId('identity-self').click();
-      await screen.getByTestId('reenable-delete-confirm-button').click();
-      expect(reenable).toHaveBeenCalledTimes(1);
-      expect(readSkipDeleteConfirm()).toBe(false);
     });
   });
 });

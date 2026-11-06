@@ -5,6 +5,7 @@ import { Connection, MessageType } from '@hocuspocus/server';
 import { createEncoder, toUint8Array, writeVarString, writeVarUint, writeVarUint8Array } from 'lib0/encoding';
 import { createRuntime } from '../src/runtime.js';
 import { createJournalFake } from './journal-fake.js';
+import { graphSchema as schema, entityRecord } from './graph-fixtures.js';
 
 function frame(type, payload) {
   const encoder = createEncoder();
@@ -16,7 +17,7 @@ function frame(type, payload) {
 }
 
 async function setup(options = {}) {
-  const backendClient = { async fetchConceptTemplates() { return { concept_types: [] }; }, async fetchGraph() { return { concepts: [], arrows: [] }; } };
+  const backendClient = { async fetchConceptTemplates() { return schema; }, async fetchGraph() { return { concepts: [], arrows: [] }; } };
   const journal = createJournalFake(backendClient, options);
   let control;
   const runtime = createRuntime({
@@ -39,7 +40,7 @@ async function setup(options = {}) {
   const instance = runtime.server.hocuspocus;
   const document = instance.documents.get('kb-music');
   const context = await runtime.server.configuration.onAuthenticate({ token: 'kb-token', documentName: 'kb-music',
-    connectionConfig: {}, requestParameters: new URLSearchParams({ roomGeneration: generation }), socketId: 'socket' });
+    connectionConfig: {}, requestParameters: new URLSearchParams({ roomGeneration: generation, graphRecordFormat: '2' }), socketId: 'socket' });
   const connection = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), document, 'socket', context);
   const replies = [];
   connection.sendStateless = (payload) => replies.push(JSON.parse(payload));
@@ -54,7 +55,7 @@ test('ordered WebSocket barrier captures prior updates including deletion withou
   const blocked = new Promise((resolve) => { release = resolve; });
   const state = await setup({ accept: () => blocked });
   const client = new Y.Doc();
-  client.getMap('entities').set('one', { concept_uuid: 'one', label: 'Captured' });
+  client.getMap('entities').set('one', entityRecord({ concept_uuid: 'one', label: 'Captured' }));
   state.connection.handleMessage(frame(MessageType.Sync, Y.encodeStateAsUpdate(client)));
   state.connection.handleMessage(frame(MessageType.Stateless, { type: 'accept', request_id: 'first', room_generation: state.generation }));
   client.getMap('entities').delete('one');
@@ -95,7 +96,7 @@ test('stateless acceptance rejects unauthenticated and stale-generation callers 
 
 test('projection status remains distinct from durable journal acceptance', async () => {
   const state = await setup();
-  state.document.getMap('entities').set('one', { concept_uuid: 'one', label: 'Accepted' });
+  state.document.getMap('entities').set('one', entityRecord({ concept_uuid: 'one', label: 'Accepted' }));
   await state.runtime.server.configuration.onStateless({ document: state.document, documentName: 'kb-music', connection: state.connection,
     payload: JSON.stringify({ type: 'accept', request_id: 'accept', room_generation: state.generation }) });
   await state.runtime.server.configuration.onStateless({ document: state.document, documentName: 'kb-music', connection: state.connection,
@@ -110,7 +111,7 @@ test('projection status remains distinct from durable journal acceptance', async
 
 test('maintenance accepts loaded changes before granting exclusive ownership and invalidates generation', async () => {
   const state = await setup();
-  state.document.getMap('entities').set('one', { concept_uuid: 'one', label: 'Before reset' });
+  state.document.getMap('entities').set('one', entityRecord({ concept_uuid: 'one', label: 'Before reset' }));
   const acquired = await state.request('/maintenance/kb-music/acquire', { kb_id: 'kb-id', ownership_id: 'owner' });
   assert.equal(acquired.status, 200);
   assert.equal(acquired.result.ownership_id, 'owner');
@@ -129,7 +130,7 @@ test('maintenance cancellation waits for an in-flight capture and never reopens 
   const captured = Promise.withResolvers();
   const unblock = Promise.withResolvers();
   const state = await setup({ accept: async () => { captured.resolve(); await unblock.promise; } });
-  state.document.getMap('entities').set('one', { concept_uuid: 'one', label: 'Pending' });
+  state.document.getMap('entities').set('one', entityRecord({ concept_uuid: 'one', label: 'Pending' }));
   const acquisition = state.request('/maintenance/kb-music/acquire', { kb_id: 'kb-id', ownership_id: 'cancel-owner' });
   await captured.promise;
   const inventoryWhileCapturing = await state.request('/maintenance');

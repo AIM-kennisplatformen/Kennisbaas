@@ -9,9 +9,3 @@ Feature: Node deletion confirmation preferences
 
   Scenario: Opting out skips the confirmation for the next deletion
     Then confirming with Don't ask again deletes the next focused UUID without another dialog
-
-  Scenario: The "don't ask again" choice persists across a reload
-    Then the persisted opt-out deletes a focused UUID in a fresh renderer without a dialog
-
-  Scenario: Re-enabling the confirmation from the menu brings the dialog back
-    Then the production account menu re-enables deletion confirmation

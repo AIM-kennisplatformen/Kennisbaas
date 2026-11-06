@@ -520,12 +520,25 @@ export class TestWorkspaceFactory {
       }),
     };
 
-    await page.addInitScript((values) => {
-      window.localStorage.setItem('kg.auth.userToken', values.userToken);
-      window.localStorage.setItem('kg.kb.lastSlug', values.kbSlug);
-      window.sessionStorage.setItem('kg.auth.token', values.kbToken);
-      window.sessionStorage.setItem('kg.kb.currentEntry', values.currentEntry);
-    }, storage);
+    // Seed a script-free document once. Reloads must use only storage left by
+    // the application, never an init script that restores fixture credentials.
+    const bootstrapPath = `/__e2e-workspace-bootstrap-${randomUUID()}`;
+    const bootstrapPattern = `**${bootstrapPath}`;
+    await page.route(bootstrapPattern, (route) => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><title>E2E workspace bootstrap</title>',
+    }));
+    try {
+      await page.goto(bootstrapPath, { waitUntil: 'domcontentloaded' });
+      await page.evaluate((values) => {
+        window.localStorage.setItem('kg.auth.userToken', values.userToken);
+        window.localStorage.setItem('kg.kb.lastSlug', values.kbSlug);
+        window.sessionStorage.setItem('kg.auth.token', values.kbToken);
+        window.sessionStorage.setItem('kg.kb.currentEntry', values.currentEntry);
+      }, storage);
+    } finally {
+      await page.unroute(bootstrapPattern);
+    }
   }
 
   async replaceSubsetValues(

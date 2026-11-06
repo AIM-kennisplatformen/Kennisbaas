@@ -7,6 +7,8 @@
  * @module commands/edgeCommands
  */
 
+import { readGraphRecord } from '../yjs/graphRecords';
+
 /** @typedef {import('./types').Command} Command */
 
 export const CMD_EDGE_DELETE = 'edge.delete';
@@ -56,13 +58,13 @@ export const flipEdgeDirectionCommand = {
     const edgeId = String(args.edgeId);
     if (!ctx.yjs.edgesMap) return;
 
-    const existing = ctx.yjs.edgesMap.get(edgeId);
+    const existing = readGraphRecord(ctx.yjs.edgesMap.get(edgeId));
     if (!existing) return;
 
     const wasFlipped = existing.flipped_direction === true;
     const newFlipped = !wasFlipped;
 
-    ctx.yjs.updateEdgeField(edgeId, 'flipped_direction', newFlipped);
+    if (ctx.yjs.updateEdgeField(edgeId, 'flipped_direction', newFlipped) === false) return;
 
     // If the newly active label is empty, open inline edit (AC-3 of story 015)
     const activeLabel = newFlipped

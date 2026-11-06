@@ -12,6 +12,7 @@ import {
   selectDocumentForGeneration,
 } from '../collaboration/collaborationSession';
 import { decodeJwtPayload } from '../utils/authSession';
+import { getChangedRecordIds, readGraphRecord } from '../yjs/graphRecords';
 
 const HOCUSPOCUS_URL = import.meta.env.VITE_HOCUSPOCUS_URL || 'ws://localhost:1234';
 const HOCUSPOCUS_STATUS_URL = import.meta.env.VITE_HOCUSPOCUS_STATUS_URL || 'http://localhost:1235';
@@ -20,6 +21,7 @@ const MAX_APPLICATION_RETRIES = 8;
 const BACKGROUND_ACCEPTANCE_DELAY_MS = 1_100;
 const ACCEPTANCE_TIMEOUT_MS = 10_000;
 const OFFLINE_EDIT_GRACE_MS = Number(import.meta.env.VITE_OFFLINE_EDIT_GRACE_MS || 120_000);
+export const GRAPH_RECORD_FORMAT = 2;
 
 export const ConnectionState = Object.freeze({
   DISCONNECTED: 'disconnected',
@@ -40,6 +42,7 @@ export const StartupErrorKind = Object.freeze({
   COLLABORATION_UNAVAILABLE: 'collaboration-unavailable',
   SAVED_GRAPH_UNAVAILABLE: 'saved-graph-unavailable',
   AUTHENTICATION_FAILED: 'authentication-failed',
+  GRAPH_FORMAT_MISMATCH: 'graph-format-mismatch',
 });
 
 function createStartupError(kind, reason = null) {
@@ -57,6 +60,9 @@ function isTokenStructurallyValid(token) {
 }
 
 export function mapCloseReasonToStartupError(reason) {
+  if (reason === 'GRAPH_FORMAT_MISMATCH') {
+    return createStartupError(StartupErrorKind.GRAPH_FORMAT_MISMATCH, reason);
+  }
   if (reason === 'GRAPH_DATA_UNAVAILABLE' || reason === 'GRAPH_LOAD_FAILED') {
     return createStartupError(StartupErrorKind.SAVED_GRAPH_UNAVAILABLE, reason);
   }
@@ -69,6 +75,7 @@ export function mapCloseReasonToStartupError(reason) {
 export function providerUrlForGeneration(baseUrl, generation) {
   const url = new URL(baseUrl);
   url.searchParams.set('roomGeneration', generation);
+  url.searchParams.set('graphRecordFormat', String(GRAPH_RECORD_FORMAT));
   return url.toString();
 }
 
@@ -99,12 +106,18 @@ async function fetchStartupStatus(roomName, token, signal) {
     );
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
+      if (payload?.errorCode === 'GRAPH_FORMAT_MISMATCH') {
+        throw createStartupError(StartupErrorKind.GRAPH_FORMAT_MISMATCH, 'GRAPH_FORMAT_MISMATCH');
+      }
       const kind = response.status === 401
         ? StartupErrorKind.AUTHENTICATION_FAILED
         : payload?.errorCode === 'GRAPH_LOAD_FAILED'
           ? StartupErrorKind.SAVED_GRAPH_UNAVAILABLE
           : StartupErrorKind.COLLABORATION_UNAVAILABLE;
       throw createStartupError(kind, payload?.errorCode || `HTTP_${response.status}`);
+    }
+    if (payload?.graph_record_format !== GRAPH_RECORD_FORMAT) {
+      throw createStartupError(StartupErrorKind.GRAPH_FORMAT_MISMATCH, 'GRAPH_FORMAT_MISMATCH');
     }
     if (typeof payload?.room_generation !== 'string' || !payload.room_generation) {
       throw createStartupError(
@@ -213,15 +226,22 @@ export function useYjsProvider({
     const isContentTransaction = (transaction) => transaction.origin !== 'typedb:hydrate'
       && (transaction.local || syncedRef.current
         || acceptedReceiptRef.current?.document === nextDocument);
-    const observeRecords = (event) => {
-      if (!isContentTransaction(event.transaction)) return;
-      for (const [key, change] of event.changes.keys) {
-        if (change.action !== 'update' || !persistableRecordsEqual(change.oldValue, event.target.get(key))) {
-          dirtyTransactions.add(event.transaction);
-          break;
+    const observeRecords = (rootMap) => {
+      const snapshots = new Map([...rootMap].map(([id, record]) => [String(id), readGraphRecord(record)]));
+      return (events, transaction) => {
+        for (const id of getChangedRecordIds(events, rootMap)) {
+          const previous = snapshots.get(id);
+          const next = readGraphRecord(rootMap.get(id));
+          if (next === null) snapshots.delete(id);
+          else snapshots.set(id, next);
+          if (isContentTransaction(transaction) && !persistableRecordsEqual(previous ?? null, next)) {
+            dirtyTransactions.add(transaction);
+          }
         }
-      }
+      };
     };
+    const observeEntities = observeRecords(entities);
+    const observeEdges = observeRecords(edges);
     const observeWikiRegistry = (event) => {
       if (!isContentTransaction(event.transaction)) return;
       for (const key of event.changes.keys.keys()) {
@@ -245,15 +265,15 @@ export function useYjsProvider({
       dispatchSession({ type: 'local_mutation', documentVersion: documentVersionRef.current });
       if (syncedRef.current) confirmationScheduleRef.current?.();
     };
-    entities.observe(observeRecords);
-    edges.observe(observeRecords);
+    entities.observeDeep(observeEntities);
+    edges.observeDeep(observeEdges);
     wikis.observe(observeWikiRegistry);
     nextDocument.on('afterTransaction', afterTransaction);
     documentObserverRef.current = {
       document: nextDocument,
       stop: () => {
-        entities.unobserve(observeRecords);
-        edges.unobserve(observeRecords);
+        entities.unobserveDeep(observeEntities);
+        edges.unobserveDeep(observeEdges);
         wikis.unobserve(observeWikiRegistry);
         nextDocument.off('afterTransaction', afterTransaction);
       },
@@ -488,6 +508,33 @@ export function useYjsProvider({
       )
     );
 
+    const formatMismatch = () => {
+      if (cancelled || recoveryPending || attemptIdentityRef.current !== attemptIdentity
+        || !isCollaborationIdentityCurrent(owner, requestedIdentityRef.current)) return;
+      recoveryPending = true;
+      syncedRef.current = false;
+      confirmationContextRef.current = null;
+      cancelStatelessRequests();
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+      if (confirmationTimerRef.current !== null) {
+        window.clearTimeout(confirmationTimerRef.current);
+        confirmationTimerRef.current = null;
+      }
+      destroyProvider(ownedProvider);
+      setReadyIdentity(null);
+      setError({
+        ...createStartupError(StartupErrorKind.GRAPH_FORMAT_MISMATCH, 'GRAPH_FORMAT_MISMATCH'),
+        hasUnconfirmedChanges: documentKnowledgebaseRef.current === teamSlug
+          && documentVersionRef.current > (acceptedReceiptRef.current?.revision ?? 0),
+      });
+      setStartupState(StartupState.ERROR);
+      setConnectionState(ConnectionState.DISCONNECTED);
+      dispatchSession({ type: 'format_mismatch' });
+    };
+
     const authenticationFailed = (reason) => {
       if (cancelled || recoveryPending || attemptIdentityRef.current !== attemptIdentity
         || !isCollaborationIdentityCurrent(owner, requestedIdentityRef.current)) return;
@@ -506,13 +553,19 @@ export function useYjsProvider({
     const connectionLost = (event) => {
       if (!isCurrent() || recoveryPending) return;
       const reason = event?.reason;
-      if (reason === 'AUTHENTICATION_FAILED' || event?.code === 4401 || event?.code === 4403) {
+      if (reason === 'GRAPH_FORMAT_MISMATCH') {
+        formatMismatch();
+        return;
+      }
+      if (reason !== 'AUTHENTICATION_SERVICE_UNAVAILABLE'
+        && (reason === 'AUTHENTICATION_FAILED' || event?.code === 4401 || event?.code === 4403)) {
         authenticationFailed(reason);
         return;
       }
       const requiresPreflight = reason === 'STALE_DOCUMENT'
         || reason === 'ROOM_GENERATION_CHANGED'
         || reason === 'STARTUP_STATUS_UNAVAILABLE'
+        || reason === 'AUTHENTICATION_SERVICE_UNAVAILABLE'
         || reason === 'GRAPH_DATA_UNAVAILABLE' || reason === 'GRAPH_LOAD_FAILED'
         || reason === 'GRAPH_LIMIT_EXCEEDED';
       if (!lossHandled) {
@@ -570,6 +623,10 @@ export function useYjsProvider({
         startupStatus = await fetchStartupStatus(roomName, token, abortController.signal);
       } catch (startupError) {
         if (cancelled || !isCollaborationIdentityCurrent(owner, requestedIdentityRef.current)) return;
+        if (startupError.kind === StartupErrorKind.GRAPH_FORMAT_MISMATCH) {
+          formatMismatch();
+          return;
+        }
         if (startupError.kind === StartupErrorKind.AUTHENTICATION_FAILED) {
           authenticationFailed(startupError.reason);
           return;
@@ -679,7 +736,11 @@ export function useYjsProvider({
         onClose: ({ event }) => connectionLost(event),
         onAuthenticationFailed: ({ reason }) => {
           if (!isCurrent(ownedProvider, selectedDocument)) return;
-          if (reason === 'ROOM_GENERATION_CHANGED') {
+          if (reason === 'GRAPH_FORMAT_MISMATCH') {
+            formatMismatch();
+            return;
+          }
+          if (reason === 'ROOM_GENERATION_CHANGED' || reason === 'AUTHENTICATION_SERVICE_UNAVAILABLE') {
             connectionLost({ reason });
             return;
           }
@@ -744,13 +805,14 @@ export function useYjsProvider({
   }, []);
 
   const reconnect = useCallback(() => {
+    if (error?.kind === StartupErrorKind.GRAPH_FORMAT_MISMATCH) return;
     retryCountRef.current = 0;
     if (retryTimerRef.current !== null) {
       window.clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
     }
     setConnectionAttempt((value) => value + 1);
-  }, []);
+  }, [error?.kind]);
 
   const disconnect = useCallback(() => {
     providerRef.current?.disconnect();

@@ -43,8 +43,12 @@ def test_demand_codes_are_needed_schema_attributes() -> None:
         "name": "code",
         "value_type": "string",
         "required": False,
+        "persisted_required": False,
+        "multi_valued": False,
     }
     assert demand_arrow["needed_attributes"] == ["code"]
+    assert _attribute(demand_arrow, "description")["required"] is False
+    assert _attribute(demand_arrow, "description")["persisted_required"] is True
 
 
 def test_graph_service_builds_one_stored_value_per_subset_value() -> None:
