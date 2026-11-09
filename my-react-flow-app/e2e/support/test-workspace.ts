@@ -64,6 +64,8 @@ export interface TestSubsetContext {
 }
 
 export interface WorkspaceEntry {
+  kbId: string;
+  accountId: string;
   account: TestAccount;
   knowledgebase: TestKnowledgebase;
   team?: TestTeam;
@@ -94,6 +96,8 @@ type TeamResponse = {
 
 type KbLoginResponse = {
   token: string;
+  kb_id: string;
+  user_id: string;
 };
 
 function safeKey(value: string): string {
@@ -365,7 +369,12 @@ export class TestWorkspaceFactory {
       );
     }
     const body = (await response.json()) as KbLoginResponse;
+    if (body.kb_id !== knowledgebase.kbId || body.user_id !== account.userId) {
+      throw new Error('Admin entry response does not match its registry knowledgebase and verified account.');
+    }
     return {
+      kbId: body.kb_id,
+      accountId: body.user_id,
       account,
       knowledgebase,
       userToken: account.token,
@@ -399,7 +408,12 @@ export class TestWorkspaceFactory {
       );
     }
     const body = (await response.json()) as KbLoginResponse;
+    if (body.kb_id !== knowledgebase.kbId || body.user_id !== account.userId) {
+      throw new Error('Member entry response does not match its registry knowledgebase and verified account.');
+    }
     return {
+      kbId: body.kb_id,
+      accountId: body.user_id,
       account,
       knowledgebase,
       team,
@@ -497,7 +511,12 @@ export class TestWorkspaceFactory {
       );
     }
     const body = (await response.json()) as KbLoginResponse;
+    if (body.kb_id !== cachedKnowledgebase.kbId || body.user_id !== account.userId) {
+      throw new Error('Existing-user entry response does not match its registry knowledgebase and verified account.');
+    }
     return {
+      kbId: body.kb_id,
+      accountId: body.user_id,
       account,
       knowledgebase: cachedKnowledgebase,
       team: cachedTeam,
@@ -514,6 +533,8 @@ export class TestWorkspaceFactory {
       kbSlug: entry.knowledgebase.slug,
       currentEntry: JSON.stringify({
         kbSlug: entry.knowledgebase.slug,
+        kbId: entry.kbId,
+        accountId: entry.accountId,
         kbName: entry.knowledgebase.name,
         teamId: entry.team?.teamId || '',
         teamName: entry.team?.name || 'Administrator access',

@@ -1,4 +1,5 @@
 import {
+  getStoredUserSession,
   setCurrentEntry,
   setLastKnowledgebaseSlug,
   setStoredAuthToken,
@@ -39,7 +40,9 @@ export async function enterKnowledgebase({
   beforeEnter,
 }) {
   const requestId = ++latestRequestId;
-  const isCurrent = () => requestId === latestRequestId && !signal?.aborted;
+  const accountId = getStoredUserSession()?.userId;
+  const isCurrent = () => requestId === latestRequestId && !signal?.aborted
+    && Boolean(accountId) && getStoredUserSession()?.userId === accountId;
   const transition = { requestId, kbSlug, teamId: teamId || '', phase: 'requesting' };
   if (!isCurrent()) throw obsoleteEntryError();
   store?.set(knowledgebaseTransitionAtom, transition);
@@ -56,8 +59,13 @@ export async function enterKnowledgebase({
     if (!isCurrent()) throw obsoleteEntryError();
     entry = await knowledgebaseLogin(kbSlug, { teamId, adminContext });
     if (!isCurrent()) throw obsoleteEntryError();
+    if (entry.user_id !== accountId) throw obsoleteEntryError();
+    if (!entry.kb_id || entry.kb_slug !== kbSlug) {
+      throw new Error('The knowledgebase entry did not identify the requested knowledgebase.');
+    }
   } catch (error) {
-    if (requestId === latestRequestId && store?.get(knowledgebaseTransitionAtom)?.requestId === requestId) {
+    if (requestId === latestRequestId && getStoredUserSession()?.userId === accountId
+      && store?.get(knowledgebaseTransitionAtom)?.requestId === requestId) {
       store.set(knowledgebaseTransitionAtom, signal?.aborted ? null : {
         ...transition, phase: 'error', error: error.message || 'Could not open the knowledgebase.',
       });
@@ -72,6 +80,8 @@ export async function enterKnowledgebase({
   //    identity panel (the room slug alone can't recover these).
   setCurrentEntry({
     kbSlug,
+    kbId: entry.kb_id,
+    accountId: entry.user_id,
     kbName: kbName || kbSlug,
     teamId: teamId || '',
     teamName: teamName || (adminContext ? 'Admin' : ''),

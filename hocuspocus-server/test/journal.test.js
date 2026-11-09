@@ -8,7 +8,8 @@ import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
 import { createJournalCoordinator } from '../src/journal-coordinator.js';
 import * as Y from 'yjs';
-import { createTypeDBSyncExtension } from '../src/extensions/typedb-sync.js';
+import { Connection, Document, OutgoingMessage } from '@hocuspocus/server';
+import { createTypeDBSyncExtension, captureDocumentChanges } from '../src/extensions/typedb-sync.js';
 import { readGraphRecord, setGraphField, setGraphPosition, replaceGraphType } from '../src/graph-records.js';
 import { graphSchema } from './graph-fixtures.js';
 import { markdownToYDoc, yDocToMarkdown } from '../src/lexical/wiki-serializer.js';
@@ -438,4 +439,100 @@ test('real server sparse captures survive SQLite close and reopen with clears, t
   assert.equal(restarted.getMap('edges').has('cascade'), false);
   assert.equal(restarted.__contentRevision, 0);
   assert.equal((await restartedExtension.acceptDocumentChanges('kb-demand', restarted)).accepted_sequence, 2);
+});
+
+
+test('captured action inputs survive real SQLite restart and reach the semantic format-two backend consumer', { timeout: 10_000 }, async (t) => {
+  const conceptId = '2d6c7c1d-3fd4-4d65-87ec-c3cf11021270';
+  const actorId = '1f50f919-6ef8-4673-b20e-21b92e311271';
+  let projectionAvailable = false;
+  const unavailableProjection = Promise.withResolvers();
+  let receivedBatch;
+  let stored = {
+    concepts: [{ concept_uuid: conceptId, type_name: 'person', label: 'Miles Davis', description: 'Trumpeter.',
+      position_x: 12, position_y: 34, birth_year: 1926, wiki_content: '# Jazz profile' }],
+    arrows: [], checkpoint: { ...checkpoint },
+  };
+  const backendClient = {
+    async fetchConceptTemplates() { return graphSchema; },
+    async inspectStartup() {
+      return { status: 'ok', has_graph_database: true, has_graph_data: true, supported_semantic_formats: [1, 2] };
+    },
+    async fetchGraph() { return structuredClone(stored); },
+    async applyDelta(_slug, batch) {
+      if (!projectionAvailable) {
+        unavailableProjection.resolve();
+        throw new Error('Projection unavailable before coordinator replacement');
+      }
+      receivedBatch = structuredClone(batch);
+      stored = {
+        concepts: [{ ...stored.concepts[0], ...batch.concepts[0] }], arrows: [],
+        checkpoint: { kb_id: batch.kb_id, data_epoch: batch.data_epoch,
+          applied_sequence: batch.sequence, applied_batch_id: batch.batch_id },
+      };
+      return { checkpoint: stored.checkpoint };
+    },
+  };
+  const { open } = await fixture(t, { backendClient });
+  const first = open();
+  const document = new Document('kb-music');
+  const client = new Y.Doc();
+  let connection;
+  t.after(() => { connection?.close(); client.destroy(); document.destroy(); });
+  const extension = createTypeDBSyncExtension({ backendClient, journalCoordinator: first });
+  await extension.onLoadDocument({ document, documentName: 'kb-music' });
+  connection = new Connection(
+    { readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), document, 'journal-actor',
+    { auth: { user_id: actorId, kb_id: checkpoint.kb_id, username: 'Hana de Vries', schema_name: 'music', kb_slug: 'music',
+      team_id: 'ce11d96d-ff85-4f74-b849-e94667021270', is_admin_context: false } },
+  );
+  Y.applyUpdate(client, Y.encodeStateAsUpdate(document));
+  let vector = Y.encodeStateVector(client);
+  assert.equal(setGraphPosition(client.getMap('entities').get(conceptId), { x: 22, y: 34 }), true);
+  connection.handleMessage(new OutgoingMessage('kb-music').createSyncMessage()
+    .writeUpdate(Y.encodeStateAsUpdate(client, vector)).toUint8Array());
+  await connection.waitForPendingMessages();
+  vector = Y.encodeStateVector(client);
+  assert.equal(setGraphPosition(client.getMap('entities').get(conceptId), { x: 37, y: 34 }), true);
+  connection.handleMessage(new OutgoingMessage('kb-music').createSyncMessage()
+    .writeUpdate(Y.encodeStateAsUpdate(client, vector)).toUint8Array());
+  await connection.waitForPendingMessages();
+  const captured = captureDocumentChanges(document).changes;
+  assert.deepEqual(captured.concepts, [{ concept_uuid: conceptId, position_x: 37, position_y: 34 }]);
+  assert.equal(captured.actions.length, 2);
+  assert.deepEqual(captured.actions.map((action) => ({
+    actor: action.actor.user_id, targets: action.target_ids, before: action.changes[0].before, after: action.changes[0].after,
+  })), [
+    { actor: actorId, targets: [conceptId], before: { x: 12, y: 34 }, after: { x: 22, y: 34 } },
+    { actor: actorId, targets: [conceptId], before: { x: 22, y: 34 }, after: { x: 37, y: 34 } },
+  ]);
+  const accepted = await extension.acceptDocumentChanges('kb-music', document);
+  assert.equal(accepted.accepted_sequence, 1);
+  assert.equal(accepted.applied_sequence, 0);
+  await unavailableProjection.promise;
+  assert.equal((await first.status(checkpoint.kb_id, checkpoint.data_epoch)).applied_sequence, 0);
+  await first.close();
+
+  projectionAvailable = true;
+  const restarted = open();
+  await restarted.waitForApplied(checkpoint.kb_id, checkpoint.data_epoch, 1);
+  assert.equal(receivedBatch.format_version, 2);
+  assert.equal(receivedBatch.kb_id, checkpoint.kb_id);
+  assert.equal(receivedBatch.data_epoch, checkpoint.data_epoch);
+  assert.equal(receivedBatch.sequence, 1);
+  assert.equal(receivedBatch.batch_id, accepted.batch_id);
+  assert.deepEqual(receivedBatch.concepts, [{ concept_uuid: conceptId, position_x: 37, position_y: 34 }]);
+  assert.deepEqual(receivedBatch.actions, captured.actions);
+  assert.equal(new Set(receivedBatch.actions.map((action) => action.action_id)).size, 2);
+  assert.equal(new Set(receivedBatch.actions.map((action) => action.command_id)).size, 2);
+  assert.deepEqual(receivedBatch.actions.map((action) => action.action_ordinal), [1, 2]);
+  assert.equal(receivedBatch.actions[0].actor.name, 'Hana de Vries');
+  assert.equal(receivedBatch.actions[0].actor.avatar.initials, 'Ha');
+  assert.equal(receivedBatch.actions[0].changes[0].label, 'Miles Davis');
+  const recovered = await restarted.recover('music');
+  assert.equal(recovered.accepted_sequence, 1);
+  assert.deepEqual(recovered.concepts, [{ concept_uuid: conceptId, type_name: 'person', label: 'Miles Davis', description: 'Trumpeter.',
+    position_x: 37, position_y: 34, birth_year: 1926, wiki_content: '# Jazz profile' }]);
+  assert.equal(recovered.checkpoint.applied_sequence, 1);
+  assert.equal(recovered.checkpoint.applied_batch_id, accepted.batch_id);
 });

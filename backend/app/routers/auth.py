@@ -333,6 +333,8 @@ class VerifyRequest(BaseModel):
 
 
 class VerifyResponse(BaseModel):
+    user_id: str
+    kb_id: str
     username: str
     schema_name: str
     kb_slug: str
@@ -378,6 +380,8 @@ class KbLoginRequest(BaseModel):
 
 class KbLoginResponse(BaseModel):
     token: str
+    kb_id: str
+    user_id: str
     kb_slug: str
     schema_name: str
     team_id: str | None
@@ -452,6 +456,8 @@ def _kb_login(payload: KbLoginRequest, current_user: UserRecord) -> KbLoginRespo
 
     return KbLoginResponse(
         token=token,
+        kb_id=kb.kb_id,
+        user_id=current_user.user_id,
         kb_slug=kb.slug,
         schema_name=kb.schema_name,
         team_id=team_id,
@@ -542,9 +548,11 @@ def _verify_kb_token(payload: VerifyRequest) -> VerifyResponse:
             )
 
     return VerifyResponse(
-        username=str(claims["name"]) or str(claims["email"]),
-        schema_name=str(claims["schema_name"]),
-        kb_slug=kb_slug,
+        user_id=current_user.user_id,
+        kb_id=kb.kb_id,
+        username=current_user.name or current_user.email,
+        schema_name=kb.schema_name,
+        kb_slug=kb.slug,
         team_id=claims["team_id"],  # type: ignore[arg-type]
         is_admin_context=is_admin_context,
     )

@@ -1,6 +1,6 @@
 import { getKnowledgebaseSlug } from './extensions/typedb-sync.js';
 import { createAcceptanceOperation, acceptanceError } from './acceptance-operation.js';
-import { GRAPH_RECORD_FORMAT, ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
+import { GRAPH_RECORD_FORMAT, ACTIVITY_CAPTURE_FORMAT, RoomFailureReason, ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
 
 const CONTROL_HEADERS = {
   'access-control-allow-origin': '*',
@@ -114,12 +114,18 @@ export function createControlRequestHandler({
         return;
       }
       try {
+        const status = typeof backendClient.inspectStartup === 'function' ? await backendClient.inspectStartup(kbSlug) : null;
+        if (!Array.isArray(status?.supported_semantic_formats) || !status.supported_semantic_formats.includes(2)) {
+          writeJson(response, 409, { status: 'error', documentName, errorCode: RoomFailureReason.ACTIVITY_BACKEND_INCOMPATIBLE });
+          return;
+        }
         if (typeof openRoom === 'function') {
           const room = await openRoom(documentName, auth);
-          writeJson(response, 200, { status: 'ok', documentName, loadState: room.loadState, room_generation: room.generation, graph_record_format: GRAPH_RECORD_FORMAT });
+          writeJson(response, 200, { status: 'ok', documentName, loadState: room.loadState, room_generation: room.generation,
+            graph_record_format: GRAPH_RECORD_FORMAT, activity_capture_format: ACTIVITY_CAPTURE_FORMAT });
         } else {
-          const status = await backendClient.inspectStartup(kbSlug);
-          writeJson(response, 200, { status: 'ok', documentName, loadState: status?.has_graph_data ? 'loaded' : 'missing', graph_record_format: GRAPH_RECORD_FORMAT });
+          writeJson(response, 200, { status: 'ok', documentName, loadState: status.has_graph_data ? 'loaded' : 'missing',
+            graph_record_format: GRAPH_RECORD_FORMAT, activity_capture_format: ACTIVITY_CAPTURE_FORMAT });
         }
       } catch (error) {
         writeJson(response, 503, { status: 'error', documentName,

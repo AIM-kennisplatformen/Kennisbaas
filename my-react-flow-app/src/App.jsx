@@ -26,7 +26,7 @@ import { IdentityPanel } from './components/IdentityPanel';
 import { ManagementLayer } from './components/management/ManagementLayer';
 import { SessionExpiredDialog } from './components/session/SessionExpiredDialog';
 import { CollaborationStatus } from './components/CollaborationStatus';
-import { TodoDrawer } from './components/TodoDrawer';
+import { SharedDrawer } from './components/SharedDrawer';
 import { TypeSelectorMenu } from './components/TypeSelectorMenu';
 import { GraphContextMenu } from './components/GraphContextMenu';
 import { DeleteConfirmationDialog } from './components/DeleteConfirmationDialog';
@@ -44,7 +44,7 @@ import { KnowledgebaseTransitionModal } from './components/KnowledgebaseTransiti
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
 import * as graphRecords from './yjs/graphRecords';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
-import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
+import { isFormatMismatchKind, StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
 import { YjsProvider, useYjs } from './contexts/YjsContext';
 import { useSchemaDiscovery } from './hooks/useSchemaDiscovery';
 import { ForgotPasswordScreen } from './components/ForgotPasswordScreen';
@@ -104,7 +104,7 @@ const FLOW_NODE_TYPES = { custom: CustomNode };
 const FLOW_PRO_OPTIONS = { hideAttribution: true };
 const FLOW_PAN_BUTTONS = [1];
 const MemoDetailPanel = memo(DetailPanel);
-const MemoTodoDrawer = memo(TodoDrawer);
+const MemoSharedDrawer = memo(SharedDrawer);
 const MemoFloatingButtonBar = memo(FloatingButtonBar);
 
 
@@ -2456,8 +2456,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         {nodes.length > 0 && null}
       </div>
       <div ref={reactFlowContainerRef} style={{ flex: 1, position: 'relative' }}>
-        {/* Todo Drawer - always rendered when there are unfinished nodes */}
-        <MemoTodoDrawer onSelectNode={handleTodoSelect} />
+        {/* One owner for the Todo and retained Changes panels. */}
+        <MemoSharedDrawer onSelectNode={handleTodoSelect} />
         
         {/* Detail Panel Overlay */}
         {selectedNode && (
@@ -2593,11 +2593,13 @@ function KnowledgebaseRoom() {
   const navigate = useNavigate();
   const setActiveKnowledgebaseContext = useSetAtom(activeKnowledgebaseContextAtom);
   const store = useStore();
+  const userSession = useUserSession();
   const initialAuthSession = getStoredAuthSession();
   const [renewedToken, setRenewedToken] = useState(null);
   const [renewalFailed, setRenewalFailed] = useState(false);
   const [activeEntry, setActiveEntry] = useState(() => getCurrentEntry(slug));
-  const currentRenewedToken = renewedToken?.kbSlug === slug ? renewedToken.token : null;
+  const currentRenewedToken = renewedToken?.kbSlug === slug
+    && renewedToken.accountId === userSession?.userId ? renewedToken.token : null;
   const authSession = currentRenewedToken
     ? { ...initialAuthSession, token: currentRenewedToken }
     : initialAuthSession;
@@ -2619,6 +2621,7 @@ function KnowledgebaseRoom() {
     let cancelled = false;
     const controller = new AbortController();
     const currentEntry = getCurrentEntry(slug);
+    setRenewalFailed(false);
 
     const renewEntry = async () => {
       if (!currentEntry) {
@@ -2636,13 +2639,14 @@ function KnowledgebaseRoom() {
           teamName: currentEntry.teamName || '',
           adminContext: !currentEntry.teamId,
         });
-        if (!cancelled) {
-          setRenewedToken({ kbSlug: slug, token: getStoredAuthSession()?.token || null });
-          setActiveEntry(getCurrentEntry(slug));
+        if (!cancelled && getStoredUserSession()?.userId === userSession?.userId) {
+          const nextEntry = getCurrentEntry(slug);
+          setRenewedToken({ kbSlug: slug, accountId: nextEntry.accountId, token: getStoredAuthSession()?.token || null });
+          setActiveEntry(nextEntry);
         }
       } catch (error) {
         if (error.name === 'AbortError') return;
-        if (!cancelled) {
+        if (!cancelled && getStoredUserSession()?.userId === userSession?.userId) {
           clearStoredAuthToken();
           setRenewalFailed(true);
         }
@@ -2654,15 +2658,16 @@ function KnowledgebaseRoom() {
       cancelled = true;
       controller.abort();
     };
-  }, [slug, store]);
+  }, [slug, store, userSession?.userId]);
 
   useEffect(() => {
-    const context = slug && activeEntry?.kbSlug === slug
-      ? { kbSlug: slug, teamId: activeEntry.teamId || '' }
+    const context = slug && activeEntry?.kbSlug === slug && activeEntry.kbId
+      && activeEntry.accountId && activeEntry.accountId === userSession?.userId
+      ? { kbId: activeEntry.kbId, accountId: activeEntry.accountId, kbSlug: slug, teamId: activeEntry.teamId || '' }
       : null;
     setActiveKnowledgebaseContext(context);
 
-  }, [activeEntry, setActiveKnowledgebaseContext, slug]);
+  }, [activeEntry, setActiveKnowledgebaseContext, slug, userSession?.userId]);
   useEffect(() => () => {
     setActiveKnowledgebaseContext(null);
   }, [setActiveKnowledgebaseContext]);
@@ -2674,13 +2679,13 @@ function KnowledgebaseRoom() {
 
     const nextAuthSession = getStoredAuthSession();
     const nextEntry = getCurrentEntry(slug);
-    if (!nextAuthSession?.token || !nextEntry) {
+    if (!nextAuthSession?.token || !nextEntry?.kbId || nextEntry.accountId !== getStoredUserSession()?.userId) {
       setRenewalFailed(true);
       return;
     }
 
     setRenewalFailed(false);
-    setRenewedToken({ kbSlug: slug, token: nextAuthSession.token });
+    setRenewedToken({ kbSlug: slug, accountId: nextEntry.accountId, token: nextAuthSession.token });
     setActiveEntry(nextEntry);
   }, [navigate, slug]);
 
@@ -3104,6 +3109,10 @@ const STARTUP_ERROR_COPY = {
     title: 'This graph needs a newer app version.',
     message: 'Refresh or update the app before opening this graph. Editing is paused to protect your data.',
   },
+  [StartupErrorKind.ACTIVITY_FORMAT_MISMATCH]: {
+    title: 'This graph needs matching Changes support.',
+    message: 'Refresh or update the app and collaboration service before opening this graph. Editing is paused to protect your data.',
+  },
   [StartupErrorKind.SAVED_GRAPH_UNAVAILABLE]: {
     title: 'We couldn’t load the saved graph right now.',
     message: 'Your graph has not been lost. Please wait a moment and try again or refresh the page.',
@@ -3118,7 +3127,7 @@ const DEFAULT_STARTUP_ERROR_COPY = {
 
 export function CollaborationStartupScreen({ startupState, error, onRetry }) {
   const isLoading = startupState === StartupState.CHECKING || startupState === StartupState.CONNECTING;
-  const isFormatMismatch = error?.kind === StartupErrorKind.GRAPH_FORMAT_MISMATCH;
+  const isFormatMismatch = isFormatMismatchKind(error?.kind);
   const errorCopy = STARTUP_ERROR_COPY[error?.kind] ?? DEFAULT_STARTUP_ERROR_COPY;
 
   const title = isLoading ? 'Opening your graph…' : errorCopy.title;
@@ -3242,9 +3251,9 @@ function YjsInitializer({
   } = useYjsProvider({ teamSlug, token });
   // Mutation permission depends on editing/grace, not durable-save progress.
   const mutationEditingSession = useMemo(() => ({
-    editing: collaborationSession.editing,
+    editing: editingState,
     editBlockAt: collaborationSession.editBlockAt,
-  }), [collaborationSession.editing, collaborationSession.editBlockAt]);
+  }), [editingState, collaborationSession.editBlockAt]);
   const userMutationGuard = useCallback(
     (mutation, options) => {
       const readiness = store.get(schemaReadinessAtom);

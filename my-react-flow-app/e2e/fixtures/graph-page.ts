@@ -58,7 +58,7 @@ export class GraphPage {
 
   setWorkspace(entry: WorkspaceEntry): void {
     this.kbSlug = entry.knowledgebase.slug;
-    this.kbId = entry.knowledgebase.kbId;
+    this.kbId = entry.kbId;
     this.kbName = entry.knowledgebase.name;
     this.teamId = entry.team?.teamId || '';
     this.teamName = entry.team?.name || 'Administrator access';

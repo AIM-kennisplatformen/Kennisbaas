@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 
 export const GRAPH_RECORD_FORMAT = 2;
+export const ACTIVITY_CAPTURE_FORMAT = 1;
 
 const GENERATION_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 const DEFAULT_IDLE_TTL_MS = 600_000;
@@ -24,6 +25,8 @@ export const RoomFailureReason = Object.freeze({
   AUTHENTICATION_FAILED: 'AUTHENTICATION_FAILED',
   GRAPH_LOAD_FAILED: 'GRAPH_LOAD_FAILED',
   GRAPH_FORMAT_MISMATCH: 'GRAPH_FORMAT_MISMATCH',
+  ACTIVITY_FORMAT_MISMATCH: 'ACTIVITY_FORMAT_MISMATCH',
+  ACTIVITY_BACKEND_INCOMPATIBLE: 'ACTIVITY_BACKEND_INCOMPATIBLE',
   ROOM_GENERATION_MISSING: 'ROOM_GENERATION_MISSING',
   ROOM_GENERATION_INVALID: 'ROOM_GENERATION_INVALID',
   ROOM_GENERATION_CHANGED: 'ROOM_GENERATION_CHANGED',
@@ -380,9 +383,12 @@ export function createRoomRegistry({
     return load;
   }
 
-  function authenticate(documentName, generation, socketId, graphRecordFormat) {
+  function authenticate(documentName, generation, socketId, graphRecordFormat, activityCaptureFormat) {
     if (graphRecordFormat !== String(GRAPH_RECORD_FORMAT)) {
       throw roomError(RoomFailureReason.GRAPH_FORMAT_MISMATCH);
+    }
+    if (activityCaptureFormat !== String(ACTIVITY_CAPTURE_FORMAT)) {
+      throw roomError(RoomFailureReason.ACTIVITY_FORMAT_MISMATCH);
     }
     if (generation === undefined || generation === null || generation === '') {
       throw roomError(RoomFailureReason.ROOM_GENERATION_MISSING);
@@ -422,6 +428,9 @@ export function createRoomRegistry({
   function beforeSync({ context, document, documentName }) {
     if (context?.graphRecordFormat !== GRAPH_RECORD_FORMAT) {
       throw roomError(RoomFailureReason.GRAPH_FORMAT_MISMATCH);
+    }
+    if (context?.activityCaptureFormat !== ACTIVITY_CAPTURE_FORMAT) {
+      throw roomError(RoomFailureReason.ACTIVITY_FORMAT_MISMATCH);
     }
     const record = rooms.get(documentName);
     if (

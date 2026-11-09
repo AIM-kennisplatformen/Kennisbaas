@@ -258,11 +258,9 @@ async def test_startup_status_checks_database_existence_before_graph_data(
     )
 
     assert response.status_code == 200
-    assert response.json() == {
-        "status": "ok",
-        "has_graph_database": True,
-        "has_graph_data": True,
-    }
+    assert response.json()["status"] == "ok"
+    assert response.json()["has_graph_database"] is True
+    assert response.json()["has_graph_data"] is True
     assert calls == [f"exists:{db_name}", "has-any-concept"]
     assert backend_state.graph.get_full_graph_calls == 0
 
@@ -276,11 +274,9 @@ async def test_startup_status_does_not_open_or_deserialize_an_absent_database(
     )
 
     assert response.status_code == 200
-    assert response.json() == {
-        "status": "ok",
-        "has_graph_database": False,
-        "has_graph_data": False,
-    }
+    assert response.json()["status"] == "ok"
+    assert response.json()["has_graph_database"] is False
+    assert response.json()["has_graph_data"] is False
     assert backend_state.graph.events == []
     assert backend_state.graph.get_full_graph_calls == 0
 

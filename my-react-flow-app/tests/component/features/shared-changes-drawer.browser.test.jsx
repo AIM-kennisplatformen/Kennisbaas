@@ -1,0 +1,280 @@
+import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
+import { Provider, createStore } from 'jotai';
+import { http, HttpResponse } from 'msw';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, expect, vi } from 'vitest';
+import { cleanup, render } from 'vitest-browser-react/pure';
+
+import { SharedDrawer } from '@/components/SharedDrawer';
+import { initializeEntitiesAtom, unfinishedCountAtom } from '@/store/knowledgeGraphAtoms';
+import { activeKnowledgebaseContextAtom, schemaReadinessAtom } from '@/store/schemaAtom';
+import { clearStoredUserToken, CURRENT_ENTRY_STORAGE_KEY, getStoredUserToken, setCurrentEntry } from '@/utils/authSession';
+import { installComponentSession } from '../renderers/render-management-shell';
+import { mswWorker } from '../msw-worker';
+import musicSchema from '../../fixtures/musicSchema.json';
+
+const feature = await loadFeature('./shared-changes-drawer.feature');
+const KB_ID = '08c99e60-4aa7-411a-b362-7e3fdfb71270';
+const TEAM_ID = 'e11cd96d-ff85-4f74-b849-e94667021270';
+const ALICE_ID = '1f50f919-6ef8-4673-b20e-21b92e311271';
+const BOB_ID = 'b737b10e-cb07-43ef-9a32-a644f1cb1272';
+const MILES_ID = '2d6c7c1d-3fd4-4d65-87ec-c3cf11021270';
+const NINA_ID = '8e7b41f6-20e6-4053-8655-f9fe96b21270';
+const CONTENT_AT = '2026-11-08T12:00:00Z';
+const LATEST_CONTENT_AT = '2026-11-08T12:00:20Z';
+const retainedFeed = {
+  kb_id: KB_ID,
+  revision: 7,
+  items: [{
+    group_id: 'dd6a4cac-2c90-48fc-9d8f-a694fef31270', kb_id: KB_ID,
+    category: 'movement', command_kind: 'move',
+    targets: [{ object_id: MILES_ID, object_kind: 'concept', label: 'Miles Davis' }],
+    contributors: [{
+      user_id: ALICE_ID, name: 'Alice Vermeer', avatar: { initials: 'Al', color: '#14B8A6' },
+      first_content_at: CONTENT_AT, latest_content_at: CONTENT_AT, last_content_sequence: 5,
+    }],
+    summary: 'Moved Miles Davis',
+    details: { changes: [{
+      object_id: MILES_ID, object_kind: 'concept', label: 'Miles Davis', property: 'position',
+      before: { x: 12, y: 34 }, after: { x: 37, y: 25 }, displacement: { x: 25, y: -9 },
+    }] },
+    first_content_at: CONTENT_AT, latest_content_at: CONTENT_AT, content_sequence: 5,
+    revision: 7, status: 'completed', expires_at: '2027-02-06T12:00:00Z',
+  }],
+  next_cursor: null,
+};
+
+function groupedMovement(values) {
+  const original = retainedFeed.items[0];
+  return { ...retainedFeed, items: [{
+    ...original,
+    latest_content_at: LATEST_CONTENT_AT,
+    expires_at: '2027-02-06T12:00:20Z',
+    contributors: original.contributors.map((contributor) => ({ ...contributor, latest_content_at: LATEST_CONTENT_AT })),
+    details: { changes: [{ ...original.details.changes[0], ...values }] },
+  }] };
+}
+let screen;
+let onSelectNode;
+let fixtureToken = null;
+let fixtureFeed = retainedFeed;
+
+function installMemberHandlers() {
+  const token = fixtureToken;
+  const feed = fixtureFeed;
+  if (!token) return;
+  mswWorker.use(
+    http.get('*/auth/me', ({ request }) => {
+      if (request.headers.get('Authorization') !== `Bearer ${token}`) return new HttpResponse(null, { status: 401 });
+      return HttpResponse.json({ user_id: BOB_ID, email: 'bob@example.com', name: 'Bob Jansen', is_admin: false });
+    }),
+    http.get('*/schema/knowledgebases/music/concept-types', ({ request }) => {
+      if (request.headers.get('Authorization') !== `Bearer ${token}`
+        || new URL(request.url).searchParams.get('team_id') !== TEAM_ID) return new HttpResponse(null, { status: 403 });
+      return HttpResponse.json({
+        ...musicSchema, graph_subset_field: null,
+        graph_subset: { field_name: null, values: [], assigned_values: [] },
+      });
+    }),
+    http.get('*/knowledgebases/music/changes', ({ request }) => {
+      if (request.headers.get('Authorization') !== `Bearer ${token}`) return new HttpResponse(null, { status: 401 });
+      return HttpResponse.json(feed);
+    }),
+  );
+}
+
+// Cucumber executes each step as a Vitest test; setup resets MSW after each one.
+beforeEach(installMemberHandlers);
+
+async function openWorkspace(includeUnfinished, feed = retainedFeed) {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
+  installComponentSession({ userId: BOB_ID, email: 'bob@example.com', name: 'Bob Jansen', isAdmin: false });
+  fixtureToken = getStoredUserToken();
+  fixtureFeed = feed;
+  setCurrentEntry({ kbId: KB_ID, accountId: BOB_ID, kbSlug: 'music', kbName: 'Music', teamId: TEAM_ID, teamName: 'Curators' });
+  installMemberHandlers();
+  const store = createStore();
+  store.set(activeKnowledgebaseContextAtom, { kbId: KB_ID, accountId: BOB_ID, kbSlug: 'music', teamId: TEAM_ID });
+  const entities = [{
+    concept_uuid: MILES_ID, type_name: 'musician', label: 'Miles Davis — current title',
+    birth_year: 1926, birth_place: 'Alton, Illinois', has_wiki: true,
+    position_x: 901, position_y: -502,
+  }];
+  if (includeUnfinished) entities.push({
+    concept_uuid: NINA_ID, type_name: 'musician', label: 'Nina Simone',
+    birth_year: 1933, birth_place: 'Tryon, North Carolina', has_wiki: false,
+    position_x: 100, position_y: 134,
+  });
+  store.set(initializeEntitiesAtom, { entities, relationships: [], edges: [] });
+  onSelectNode = vi.fn();
+  screen = await render(
+    <MemoryRouter initialEntries={[`/kb/music?team_id=${TEAM_ID}`]}>
+      <Provider store={store}><SharedDrawer onSelectNode={onSelectNode} /></Provider>
+    </MemoryRouter>,
+  );
+  await expect.poll(() => store.get(schemaReadinessAtom).ready).toBe(true);
+  expect(store.get(unfinishedCountAtom)).toBe(includeUnfinished ? 1 : 0);
+}
+
+const changesHandle = () => screen.getByRole('button', { name: 'Changes', exact: true });
+const todoHandle = () => screen.getByRole('button', { name: /^(?:\d+ todos|Hide todo list)$/i });
+async function onlyChangesOpen() {
+  await expect.element(screen.getByRole('heading', { name: 'Changes', exact: true })).toBeVisible();
+  await expect.element(screen.getByRole('heading', { name: 'Unfinished Items', exact: true })).not.toBeInTheDocument();
+  expect(screen.getByRole('complementary').elements()).toHaveLength(1);
+  await expect.element(screen.getByRole('button', { name: /Moved Miles Davis/ })).toBeVisible();
+}
+const drawerClosed = () => expect.element(screen.getByRole('complementary')).not.toBeInTheDocument();
+
+async function compactMovement(horizontal, x, vertical, y) {
+  const summary = screen.getByRole('button', { name: /Moved Miles Davis/ });
+  await expect.element(summary).toHaveAttribute('aria-expanded', 'false');
+  const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
+  await expect.poll(() => row.element().innerText).toMatch(new RegExp(`\\b(?:${horizontal}\\D*${x}|${x}\\D*${horizontal})\\b`, 'i'));
+  await expect.poll(() => row.element().innerText).toMatch(new RegExp(`\\b(?:${vertical}\\D*${y}|${y}\\D*${vertical})\\b`, 'i'));
+}
+
+async function conciseMovement(x, y, precision) {
+  const summary = screen.getByRole('button', { name: /Moved Miles Davis/ });
+  await expect.element(summary).toHaveAttribute('aria-expanded', 'false');
+  const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
+  const text = row.element().innerText;
+  const right = text.match(/\bRight\s+([\d.,]+)/)?.[1];
+  const down = text.match(/\bDown\s+([\d.,]+)/)?.[1];
+  expect(right).toBeDefined();
+  expect(down).toBeDefined();
+  expect(Number(right.replace(',', '.'))).toBeCloseTo(x, precision);
+  expect(Number(down.replace(',', '.'))).toBeCloseTo(y, precision);
+  expect(right.length).toBeLessThanOrEqual(12);
+  expect(down.length).toBeLessThanOrEqual(12);
+}
+
+describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
+  AfterEachScenario(async () => {
+    await cleanup();
+    clearStoredUserToken();
+    window.sessionStorage.removeItem(CURRENT_ENTRY_STORAGE_KEY);
+    fixtureToken = null;
+    fixtureFeed = retainedFeed;
+    vi.useRealTimers();
+  });
+
+  Scenario('Read a retained movement when Todo is empty and close Changes with either control', ({ Given, When, Then, And }) => {
+    Given('Bob Jansen is viewing Music with no unfinished concepts', () => openWorkspace(false));
+    When('I open Changes', () => changesHandle().click());
+    Then('only the Changes drawer panel is open', onlyChangesOpen);
+    And('the movement shows historical contributor Alice Vermeer and her captured avatar', async () => {
+      await expect.element(screen.getByText('Alice Vermeer', { exact: true })).toBeVisible();
+      const avatar = screen.getByRole('img', { name: /Alice Vermeer/ });
+      await expect.element(avatar).toHaveTextContent('Al');
+      expect(getComputedStyle(avatar.element()).backgroundColor).toBe('rgb(20, 184, 166)');
+    });
+    When('I expand the retained movement of Miles Davis', () => screen.getByRole('button', { name: /Moved Miles Davis/ }).click());
+    Then('its historical target and stored positions show a net movement of (25, -9)', async () => {
+      await expect.element(screen.getByText('Miles Davis', { exact: true })).toBeVisible();
+      await expect.element(screen.getByText('Before', { exact: true })).toBeVisible();
+      await expect.element(screen.getByText('(12, 34)', { exact: true })).toBeVisible();
+      await expect.element(screen.getByText('After', { exact: true })).toBeVisible();
+      await expect.element(screen.getByText('(37, 25)', { exact: true })).toBeVisible();
+      await expect.element(screen.getByText('Net movement', { exact: true })).toBeVisible();
+      await expect.element(screen.getByText(/^\(\+?25, -9\)$/)).toBeVisible();
+      await expect.element(screen.getByText('Miles Davis — current title', { exact: true })).not.toBeInTheDocument();
+    });
+    When('I activate the Changes handle again', () => changesHandle().click());
+    Then('the Changes handle closes the shared drawer', drawerClosed);
+    When('I reopen Changes', () => changesHandle().click());
+    And('I activate the drawer backdrop', async () => {
+      const backdrop = screen.getByRole('button', { name: 'Close drawer', exact: true });
+      const bounds = backdrop.element().getBoundingClientRect();
+      const panel = screen.getByRole('complementary').element().getBoundingClientRect();
+      await backdrop.click({ position: { x: (panel.right + bounds.right) / 2 - bounds.left, y: bounds.height / 2 } });
+    });
+    Then('the backdrop closes the shared drawer', drawerClosed);
+  });
+
+  Scenario('Switch the single drawer between Changes and Todo without breaking Todo selection', ({ Given, When, Then, And }) => {
+    Given('Bob Jansen is viewing Music with unfinished concept Nina Simone', () => openWorkspace(true));
+    When('I open Todo', () => todoHandle().click());
+    Then('Nina Simone needs a wiki article in Todo', async () => {
+      await expect.element(screen.getByRole('heading', { name: 'Unfinished Items', exact: true })).toBeVisible();
+      await expect.element(screen.getByRole('button', { name: 'Nina Simone', exact: true })).toBeVisible();
+      await expect.element(screen.getByText('Does not have a wiki article yet', { exact: true })).toBeVisible();
+    });
+    When('I switch to Changes', () => changesHandle().click());
+    Then('only the Changes drawer panel is open', onlyChangesOpen);
+    When('I switch back to Todo', () => todoHandle().click());
+    Then('only the Todo drawer panel is open', async () => {
+      await expect.element(screen.getByRole('heading', { name: 'Unfinished Items', exact: true })).toBeVisible();
+      await expect.element(screen.getByRole('heading', { name: 'Changes', exact: true })).not.toBeInTheDocument();
+      expect(screen.getByRole('complementary').elements()).toHaveLength(1);
+    });
+    When('I select Nina Simone from Todo', () => screen.getByRole('button', { name: 'Nina Simone', exact: true }).click());
+    Then('the existing Todo selection receives Nina Simone and her missing wiki field', () => {
+      expect(onSelectNode.mock.calls).toEqual([[NINA_ID, 'has_wiki']]);
+    });
+    And('the shared drawer is closed', drawerClosed);
+  });
+
+  Scenario('Stored direction and edit times', ({ Given, When, Then }) => {
+    Given("Alice's grouped movement goes from (12, 34) to (37, 25) over two content edits", () => openWorkspace(false, groupedMovement({
+      before: { x: 12, y: 34 }, after: { x: 37, y: 25 }, displacement: { x: 25, y: -9 },
+    })));
+    When('I open Changes', () => changesHandle().click());
+    Then('the collapsed movement conveys right 25 and up 9 stored units', () => compactMovement('right', 25, 'up', 9));
+    When('I expand the retained movement of Miles Davis', () => screen.getByRole('button', { name: /Moved Miles Davis/ }).click());
+    Then('expanded details show both actual edit times and exact saved coordinates', async () => {
+      const summary = screen.getByRole('button', { name: /Moved Miles Davis/ });
+      await expect.element(summary).toHaveAttribute('aria-expanded', 'true');
+      const details = document.getElementById(summary.element().getAttribute('aria-controls'));
+      expect(details).not.toBeNull();
+      await expect.element(details).toHaveTextContent('(12, 34)');
+      await expect.element(details).toHaveTextContent('(37, 25)');
+      await expect.element(details).toHaveTextContent('(+25, -9)');
+      const times = [...details.querySelectorAll('time[datetime]')];
+      const first = times.find((time) => Date.parse(time.dateTime) === Date.parse(CONTENT_AT));
+      const latest = times.find((time) => Date.parse(time.dateTime) === Date.parse(LATEST_CONTENT_AT));
+      expect(first).toBeDefined();
+      expect(latest).toBeDefined();
+      expect(first).not.toBe(latest);
+      await expect.element(first).toBeVisible();
+      await expect.element(latest).toBeVisible();
+      expect(first.textContent.trim()).not.toBe('');
+      expect(latest.textContent.trim()).not.toBe('');
+    });
+  });
+
+  Scenario('Opposite stored directions', ({ Given, When, Then }) => {
+    Given("Alice's retained movement goes from (20, 40) to (12, 51)", () => openWorkspace(false, groupedMovement({
+      before: { x: 20, y: 40 }, after: { x: 12, y: 51 }, displacement: { x: -8, y: 11 },
+    })));
+    When('I open Changes', () => changesHandle().click());
+    Then('the collapsed movement conveys left 8 and down 11 stored units', () => compactMovement('left', 8, 'down', 11));
+  });
+
+  Scenario('Readable fractional movement', ({ Given, When, Then }) => {
+    Given('Alice has a retained movement with fractional saved coordinates', () => openWorkspace(false, groupedMovement({
+      before: { x: 134.87, y: -349.97 },
+      after: { x: 271.05307692307696, y: -256.5873186813187 },
+      displacement: { x: 136.18307692307695, y: 93.3826813186813 },
+    })));
+    When('I open Changes', () => changesHandle().click());
+    Then('the collapsed movement shows concise fractional amounts with their directions', () => conciseMovement(136.18307692307695, 93.3826813186813, 2));
+    When('I expand the retained movement of Miles Davis', () => screen.getByRole('button', { name: /Moved Miles Davis/ }).click());
+    Then('the inline details preserve the full saved fractional coordinates', async () => {
+      await expect.element(screen.getByText('(134.87, -349.97)', { exact: true })).toBeVisible();
+      await expect.element(screen.getByText('(271.05307692307696, -256.5873186813187)', { exact: true })).toBeVisible();
+      await expect.element(screen.getByText('(+136.18307692307695, +93.3826813186813)', { exact: true })).toBeVisible();
+    });
+  });
+
+  Scenario('Readable small nonzero movement', ({ Given, When, Then }) => {
+    Given('Alice has a retained movement smaller than one thousandth of a canvas unit', () => openWorkspace(false, groupedMovement({
+      before: { x: 0, y: 0 },
+      after: { x: 0.00013618307692307695, y: 0.0000933826813186813 },
+      displacement: { x: 0.00013618307692307695, y: 0.0000933826813186813 },
+    })));
+    When('I open Changes', () => changesHandle().click());
+    Then('the concise movement amounts still convey the small nonzero result', () => conciseMovement(0.00013618307692307695, 0.0000933826813186813, 9));
+  });
+});

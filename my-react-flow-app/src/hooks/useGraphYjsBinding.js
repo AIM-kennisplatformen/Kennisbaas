@@ -8,12 +8,20 @@ import {
 } from '../store/knowledgeGraphAtoms';
 import { createEntityAndEdgeTransaction } from '../yjs/graphTransactions';
 import { createEdgeRecordIndex } from '../utils/edgeRecordIndex';
+import { runGraphCommand } from '../collaboration/graphCommands';
 import { canAddGraphRecords, GRAPH_CAPACITY_MESSAGE, MAX_GRAPH_RECORDS } from '../yjs/graphCapacity';
 import {
   createEntityRecord, createEdgeRecord, readGraphRecord, getChangedRecordIds,
   setGraphField, setGraphPosition, replaceGraphType,
 } from '../yjs/graphRecords';
 export { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
+
+const fieldValue = (record, field) => record?.has?.(field) ? record.get(field) : record?.get?.('typed')?.get?.(field);
+const sameFieldValue = (first, second) => Object.is(first, second)
+  || (Array.isArray(first) && Array.isArray(second) && first.length === second.length
+    && first.every((value, index) => Object.is(value, second[index])));
+const sameTypedGroup = (first, second) => first?.size === second?.size
+  && [...first].every(([field, value]) => second.has(field) && sameFieldValue(value, second.get(field)));
 
 /** Publish immutable flat snapshots; all collaborative writes target stable record maps. */
 export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null) {
@@ -23,7 +31,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
   const setRelationships = useSetAtom(relationshipsAtom);
   const [capacityError, setCapacityError] = useState(null);
 
-  const mutate = useCallback((mutation, options) => {
+  const mutate = useCallback((mutation, options, command) => {
     if (!ydoc) return false;
     if (options?.entityIds || options?.edgeIds) {
       if (!canAddGraphRecords(ydoc, options.entityIds, options.edgeIds)) {
@@ -34,7 +42,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
     }
     // Existing guards report permission, not the operation's acceptance result.
     let accepted = false;
-    const apply = () => { accepted = mutation() !== false; return accepted; };
+    const apply = () => { accepted = runGraphCommand(ydoc, command, mutation); return accepted; };
     if (typeof userMutationGuard === 'function') {
       return userMutationGuard(apply, options) !== false && accepted;
     }
@@ -102,31 +110,59 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
     return true;
   }, [ydoc, entitiesMap, entityIdsArray, edgesMap, schema]);
 
-  const updateEntityField = useCallback((id, field, value, options) => mutate(
-    () => setGraphField(entitiesMap?.get(String(id)), field, value, schema, options),
-  ), [entitiesMap, mutate, schema]);
-  const updateEdgeField = useCallback((id, field, value, options) => mutate(
-    () => setGraphField(edgesMap?.get(String(id)), field, value, schema, options),
-  ), [edgesMap, mutate, schema]);
-  const updateEntityType = useCallback((id, typeName, initialValues) => mutate(
-    () => replaceGraphType(entitiesMap?.get(String(id)), typeName, schema, initialValues),
-  ), [entitiesMap, mutate, schema]);
-  const updateEdgeType = useCallback((id, typeName, initialValues) => mutate(
-    () => replaceGraphType(edgesMap?.get(String(id)), typeName, schema, initialValues),
-  ), [edgesMap, mutate, schema]);
+  const updateField = useCallback((map, id, field, value, options) => {
+    let effective = false;
+    return mutate(() => {
+      const record = map?.get(String(id));
+      const before = fieldValue(record, field);
+      const accepted = setGraphField(record, field, value, schema, options);
+      effective = accepted && !Object.is(before, fieldValue(record, field));
+      return accepted;
+    }, undefined, { kind: 'set-field', targets: [String(id)], isEffective: () => effective });
+  }, [mutate, schema]);
+  const updateType = useCallback((map, id, typeName, initialValues) => {
+    let effective = false;
+    return mutate(() => {
+      const record = map?.get(String(id));
+      const typed = record?.get('typed');
+      const before = typed ? new Map(typed.entries()) : null;
+      const accepted = replaceGraphType(record, typeName, schema, initialValues);
+      effective = accepted && !sameTypedGroup(before, record.get('typed'));
+      return accepted;
+    }, undefined, { kind: 'set-field', targets: [String(id)], isEffective: () => effective });
+  }, [mutate, schema]);
+  const updateEntityField = useCallback((id, field, value, options) => updateField(entitiesMap, id, field, value, options), [entitiesMap, updateField]);
+  const updateEdgeField = useCallback((id, field, value, options) => updateField(edgesMap, id, field, value, options), [edgesMap, updateField]);
+  const updateEntityType = useCallback((id, typeName, initialValues) => updateType(entitiesMap, id, typeName, initialValues), [entitiesMap, updateType]);
+  const updateEdgeType = useCallback((id, typeName, initialValues) => updateType(edgesMap, id, typeName, initialValues), [edgesMap, updateType]);
   const getEntityTypedScope = useCallback((id) => entitiesMap?.get(String(id))?.get('typed') ?? null, [entitiesMap]);
   const getEdgeTypedScope = useCallback((id) => edgesMap?.get(String(id))?.get('typed') ?? null, [edgesMap]);
-  const updateEntityPosition = useCallback((id, position) => mutate(
-    () => setGraphPosition(entitiesMap?.get(String(id)), position),
-  ), [entitiesMap, mutate]);
-  const syncAllPositions = useCallback((positions) => mutate(() => {
-    if (!positions.every(({ id, position }) => entitiesMap.has(String(id))
-      && Number.isFinite(position?.x) && Number.isFinite(position?.y))) return false;
-    ydoc.transact(() => {
-      for (const { id, position } of positions) setGraphPosition(entitiesMap.get(String(id)), position);
-    });
-    return true;
-  }), [ydoc, entitiesMap, mutate]);
+  const updateEntityPosition = useCallback((id, position) => {
+    let effective = false;
+    return mutate(() => {
+      const record = entitiesMap?.get(String(id));
+      const before = record?.get('position');
+      const accepted = setGraphPosition(record, position);
+      effective = accepted && before !== record.get('position');
+      return accepted;
+    }, undefined, { kind: 'move', targets: [String(id)], isEffective: () => effective });
+  }, [entitiesMap, mutate]);
+  const syncAllPositions = useCallback((positions) => {
+    let effective = false;
+    return mutate(() => {
+      if (!positions.every(({ id, position }) => entitiesMap.has(String(id))
+        && Number.isFinite(position?.x) && Number.isFinite(position?.y))) return false;
+      ydoc.transact(() => {
+        for (const { id, position } of positions) {
+          const record = entitiesMap.get(String(id));
+          const before = record.get('position');
+          setGraphPosition(record, position);
+          if (before !== record.get('position')) effective = true;
+        }
+      });
+      return true;
+    }, undefined, { kind: 'move', targets: positions.map(({ id }) => String(id)), isEffective: () => effective });
+  }, [ydoc, entitiesMap, mutate]);
 
   const createEntity = useCallback((data) => mutate(() => {
     const id = String(data.concept_uuid);
@@ -137,17 +173,19 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
       entityIdsArray.push([id]);
     });
     return true;
-  }, { entityIds: [data.concept_uuid] }), [ydoc, entitiesMap, entityIdsArray, mutate, schema]);
+  }, { entityIds: [data.concept_uuid] }, { kind: 'create', targets: [String(data.concept_uuid)] }), [ydoc, entitiesMap, entityIdsArray, mutate, schema]);
   const createEdge = useCallback((data) => mutate(() => {
     const id = String(data.arrow_uuid);
     if (!schema || edgesMap.has(id)) return false;
     edgesMap.set(id, createEdgeRecord(data, schema));
     return true;
-  }, { edgeIds: [data.arrow_uuid] }), [edgesMap, mutate, schema]);
+  }, { edgeIds: [data.arrow_uuid] }, { kind: 'create', targets: [String(data.arrow_uuid)] }), [edgesMap, mutate, schema]);
   const createEntityAndEdge = useCallback((entity, edge, options) => mutate(() => {
     if (!schema) return false;
     return createEntityAndEdgeTransaction(ydoc, entity, edge, { ...options, schema });
-  }, { entityIds: [entity.concept_uuid], edgeIds: [edge.arrow_uuid] }), [ydoc, mutate, schema]);
+  }, { entityIds: [entity.concept_uuid], edgeIds: [edge.arrow_uuid] }, {
+    kind: 'create', targets: [String(entity.concept_uuid), String(edge.arrow_uuid)],
+  }), [ydoc, mutate, schema]);
 
   const deleteEntities = useCallback((entityIds) => mutate(() => {
     const idsToDelete = new Set((Array.isArray(entityIds) ? entityIds : [entityIds]).map(String).filter(Boolean));
@@ -165,9 +203,9 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
       }
     });
     return true;
-  }), [ydoc, entitiesMap, entityIdsArray, edgesMap, mutate]);
+  }, undefined, { kind: 'delete', targets: (Array.isArray(entityIds) ? entityIds : [entityIds]).map(String).filter(Boolean) }), [ydoc, entitiesMap, entityIdsArray, edgesMap, mutate]);
   const deleteEntity = useCallback((id) => deleteEntities([id]), [deleteEntities]);
-  const deleteEdge = useCallback((id) => mutate(() => edgesMap.delete(String(id))), [edgesMap, mutate]);
+  const deleteEdge = useCallback((id) => mutate(() => edgesMap.delete(String(id)), undefined, { kind: 'delete', targets: [String(id)] }), [edgesMap, mutate]);
 
   return {
     capacityError, initializeYjs,

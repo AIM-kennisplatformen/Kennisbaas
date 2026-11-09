@@ -1,0 +1,154 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { useAtomValue } from 'jotai';
+import { ListTodo, History, ChevronRight, ChevronLeft } from 'lucide-react';
+import { useUnfinishedNodes } from '../hooks/useUnfinishedNodes';
+import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
+import { getLightEntityColor } from '../utils/colorUtils';
+import { cn } from '../lib/utils';
+import { activeKnowledgebaseContextAtom } from '../store/schemaAtom';
+import { useUserSession } from '../hooks/useUserSession';
+import { getCurrentEntry } from '../utils/authSession';
+import { ChangesPanel } from './ChangesPanel';
+
+/**
+ * Individual todo item displaying an entity and its validation issues
+ */
+function TodoItem({ entity, issues, onClick, schema }) {
+  const lightColor = getLightEntityColor(entity.type_name, schema);
+  
+  return (
+    <div className="border-b border-gray-700 last:border-b-0">
+      {/* Entity Header */}
+      <button
+        onClick={() => onClick(entity.concept_uuid, issues[0]?.field)}
+        className="w-full px-4 py-3 text-left hover:bg-gray-700/50 transition-colors flex items-center justify-between gap-2 group"
+      >
+        <div className="flex-1 min-w-0">
+          <div
+            className="font-medium truncate"
+            style={{ color: lightColor }}
+          >
+            {entity.label || 'Untitled'}
+          </div>
+        </div>
+        <ChevronRight className="w-4 h-4 text-gray-500 group-hover:text-gray-300 transition-colors flex-shrink-0" />
+      </button>
+      
+      {/* Issue List */}
+      <ul className="px-4 pb-3 space-y-1">
+        {issues.map((issue, idx) => (
+          <li
+            key={idx}
+            className="text-sm border-l-2 border-gray-500 text-gray-300"
+          >
+            <button type="button" onClick={() => onClick(entity.concept_uuid, issue.field)} className="w-full rounded px-3 py-1 text-left hover:bg-gray-700/50 hover:text-white focus-visible:outline-2 focus-visible:outline-white">
+              {issue.message}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function DrawerHandle({ active, label, children, onClick, panelId, buttonRef }) {
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      aria-label={label}
+      aria-expanded={active}
+      aria-controls={panelId}
+      onClick={onClick}
+      style={{ maxHeight: 'calc((100dvh - 24px) / 2)' }}
+      className={cn(
+        'relative flex h-32 w-8 items-center justify-center bg-gray-500 text-white shadow-lg sm:h-40',
+        'pointer-events-auto hover:bg-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
+        active ? 'rounded-l-lg' : 'rounded-r-lg',
+      )}
+    >
+      <span className="absolute left-1/2 top-2 -translate-x-1/2" aria-hidden="true">
+        {active ? <ChevronLeft className="size-3" /> : <ChevronRight className="size-3" />}
+      </span>
+      <span className="text-xs font-medium whitespace-nowrap" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{children}</span>
+      <span className="absolute bottom-2 left-1/2 -translate-x-1/2" aria-hidden="true">
+        {active ? <ChevronLeft className="size-3" /> : <ChevronRight className="size-3" />}
+      </span>
+    </button>
+  );
+}
+
+/** A single controller and panel for unfinished work and retained activity. */
+export function SharedDrawer({ onSelectNode }) {
+  const [activeTab, setActiveTab] = useState(null);
+  const { unfinishedNodes, count } = useUnfinishedNodes();
+  const { schema } = useSchemaDiscovery();
+  const context = useAtomValue(activeKnowledgebaseContextAtom);
+  const account = useUserSession();
+  const entry = getCurrentEntry(context?.kbSlug);
+  const panelId = useId();
+  const headingId = useId();
+  const todoHandle = useRef(null);
+  const changesHandle = useRef(null);
+  const open = activeTab !== null;
+  const canRead = context?.kbId && context.accountId && account?.userId
+    && context.accountId === account.userId && entry?.kbId === context.kbId
+    && entry.accountId === context.accountId;
+
+  useEffect(() => {
+    if (count === 0) setActiveTab((current) => current === 'todo' ? null : current);
+  }, [count]);
+
+  const toggle = (tab) => setActiveTab((current) => current === tab ? null : tab);
+  const close = () => {
+    (activeTab === 'todo' ? todoHandle.current : changesHandle.current)?.focus();
+    setActiveTab(null);
+  };
+  const selectTodo = (nodeId, field) => {
+    onSelectNode?.(nodeId, field);
+    close();
+  };
+
+  return (
+    <div className="pointer-events-none fixed inset-y-0 left-0 z-40" style={{ '--drawer-width': 'min(300px, calc(100vw - 32px))' }}>
+      {open && <button type="button" aria-label="Close drawer" onClick={close} className="pointer-events-auto fixed inset-0 bg-black/20" />}
+      {open && (
+        <aside
+          id={panelId}
+          aria-labelledby={headingId}
+          onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); close(); } }}
+          className="pointer-events-auto absolute inset-y-0 left-0 flex flex-col border-r border-gray-600 bg-gray-800 text-white shadow-2xl"
+          style={{ width: 'var(--drawer-width)' }}
+        >
+          <div className="shrink-0 border-b border-gray-700 px-4 py-4 pr-10">
+            <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold">
+              {activeTab === 'todo' ? <ListTodo aria-hidden="true" className="size-5" /> : <History aria-hidden="true" className="size-5" />}
+              {activeTab === 'todo' ? 'Unfinished Items' : 'Changes'}
+            </h2>
+            <p className="mt-1 text-sm text-gray-400">
+              {activeTab === 'todo' ? `${count} node${count !== 1 ? 's' : ''} need${count === 1 ? 's' : ''} attention` : 'Activity from the last 90 days'}
+            </p>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {activeTab === 'todo' ? unfinishedNodes.map(({ entity, issues }) => (
+              <TodoItem key={entity.concept_uuid} entity={entity} issues={issues} schema={schema} onClick={selectTodo} />
+            )) : canRead ? (
+              <ChangesPanel key={`${context.kbId}:${context.accountId}`} kbId={context.kbId} accountId={context.accountId} kbSlug={context.kbSlug} token={account.token} />
+            ) : <p role="status" className="p-4 text-sm text-gray-300">Opening knowledgebase…</p>}
+          </div>
+        </aside>
+      )}
+      <div
+        className="absolute top-1/2 flex flex-col gap-2 transition-transform duration-300 motion-reduce:transition-none"
+        style={{ transform: `translate(${open ? 'calc(var(--drawer-width) - 32px)' : '0px'}, -50%)` }}
+      >
+        {count > 0 && (
+          <DrawerHandle active={activeTab === 'todo'} label={activeTab === 'todo' ? 'Hide todo list' : `${count} todos`} panelId={panelId} buttonRef={todoHandle} onClick={() => toggle('todo')}>
+            {activeTab === 'todo' ? 'Hide' : `${count} to-do${count !== 1 ? 's' : ''}`}
+          </DrawerHandle>
+        )}
+        <DrawerHandle active={activeTab === 'changes'} label="Changes" panelId={panelId} buttonRef={changesHandle} onClick={() => toggle('changes')}>Changes</DrawerHandle>
+      </div>
+    </div>
+  );
+}

@@ -37,7 +37,7 @@ export function getLastKnowledgebaseSlug() {
 
 /**
  * Record the knowledgebase + team the user just entered, so the graph editor
- * can label them. `{ kbSlug, kbName, teamId, teamName }`.
+ * can label and scope them. `{ kbId, accountId, kbSlug, kbName, teamId, teamName }`.
  */
 export function setCurrentEntry(entry) {
   if (!isBrowser() || !entry?.kbSlug) {
@@ -47,6 +47,8 @@ export function setCurrentEntry(entry) {
     CURRENT_ENTRY_STORAGE_KEY,
     JSON.stringify({
       kbSlug: entry.kbSlug,
+      kbId: entry.kbId,
+      accountId: entry.accountId,
       kbName: entry.kbName || '',
       teamId: entry.teamId || '',
       teamName: entry.teamName || '',

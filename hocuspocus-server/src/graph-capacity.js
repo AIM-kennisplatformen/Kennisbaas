@@ -29,9 +29,40 @@ function mayAddRecord(document, item) {
   return false;
 }
 
-function validateUpdate(document, payload) {
+function hasCausalDependencies(document, { structs, ds }) {
+  const clocks = new Map();
+  for (const item of structs) {
+    const clock = clocks.get(item.id.client) ?? Y.getState(document.store, item.id.client);
+    if (item.id.clock > clock) return false;
+    if (item instanceof Y.Skip) {
+      if (item.id.clock + item.length > clock) return false;
+    } else {
+      clocks.set(item.id.client, Math.max(clock, item.id.clock + item.length));
+    }
+  }
+  const exists = (id) => !(id instanceof Y.ID)
+    || id.clock < (clocks.get(id.client) ?? Y.getState(document.store, id.client));
+  for (const item of structs) {
+    if (item instanceof Y.Item && (!exists(item.origin) || !exists(item.rightOrigin) || !exists(item.parent))) return false;
+  }
+  for (const [client, ranges] of ds.clients) {
+    const clock = clocks.get(client) ?? Y.getState(document.store, client);
+    if (ranges.some((range) => range.clock + range.len > clock)) return false;
+  }
+  return true;
+}
+
+function validateUpdate(document, payload, requireCausalDependencies) {
   const count = document.getMap('entities').size + document.getMap('edges').size;
-  const { structs } = Y.decodeUpdate(payload);
+  const decoded = Y.decodeUpdate(payload);
+  // A wrapped command must integrate now, not apply deletions while its
+  // structs wait for an earlier update and lose their command boundary.
+  if (requireCausalDependencies && !hasCausalDependencies(document, decoded)) {
+    throw Object.assign(new Error('Graph command requires its causal predecessors.'), {
+      code: 'INVALID_REQUEST', reason: 'INVALID_REQUEST',
+    });
+  }
+  const { structs } = decoded;
   if (!document.store.pendingStructs) {
     // Every added map key needs at least one struct. Ordinary edits do not
     // clone the document, including position/wiki edits at the capacity limit.
@@ -69,8 +100,8 @@ export function createGraphCapacityGuard() {
       releases.get(connection)?.();
       releases.delete(connection);
     },
-    beforeSync({ document, type, payload }) {
-      if (type === 1 || type === 2) validateUpdate(document, payload);
+    beforeSync({ document, type, payload, requireCausalDependencies = false }) {
+      if (type === 1 || type === 2) validateUpdate(document, payload, requireCausalDependencies);
     },
   };
 }

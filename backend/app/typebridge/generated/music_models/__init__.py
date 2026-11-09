@@ -47,6 +47,12 @@ MIGRATION_HISTORY_RESOURCE = "typebridge/migration-history.json"
 def open_migration_catalog() -> MigrationCatalog:
     history = (_Path(__file__).parent / MIGRATION_HISTORY_RESOURCE).read_bytes()
     return _open_migration_catalog(_SCHEMA_AUTHORITY_BYTES, history)
+from ._models import ActivityContributor as ActivityContributor
+from ._models import ActivityContributorRef as ActivityContributorRef
+from ._models import ActivityGroup as ActivityGroup
+from ._models import ActivityGroupRef as ActivityGroupRef
+from ._models import ActivityStream as ActivityStream
+from ._models import ActivityStreamRef as ActivityStreamRef
 from ._models import Concept as Concept
 from ._models import ConceptRef as ConceptRef
 from ._models import GraphAppliedBatch as GraphAppliedBatch
@@ -56,6 +62,28 @@ from ._models import GraphStreamRef as GraphStreamRef
 from ._models import Arrow as Arrow
 from ._models import ArrowRef as ArrowRef
 from ._models import ActiveYears as ActiveYears
+from ._models import ActivityAvatarColor as ActivityAvatarColor
+from ._models import ActivityAvatarInitials as ActivityAvatarInitials
+from ._models import ActivityCaptureId as ActivityCaptureId
+from ._models import ActivityCaptureOrdinal as ActivityCaptureOrdinal
+from ._models import ActivityCategory as ActivityCategory
+from ._models import ActivityCommandKind as ActivityCommandKind
+from ._models import ActivityContentSequence as ActivityContentSequence
+from ._models import ActivityContributorId as ActivityContributorId
+from ._models import ActivityDetailsJson as ActivityDetailsJson
+from ._models import ActivityExpiresAt as ActivityExpiresAt
+from ._models import ActivityFirstContentAt as ActivityFirstContentAt
+from ._models import ActivityGroupId as ActivityGroupId
+from ._models import ActivityKbId as ActivityKbId
+from ._models import ActivityLatestContentAt as ActivityLatestContentAt
+from ._models import ActivityName as ActivityName
+from ._models import ActivityRevision as ActivityRevision
+from ._models import ActivityStatus as ActivityStatus
+from ._models import ActivitySummary as ActivitySummary
+from ._models import ActivityTargetId as ActivityTargetId
+from ._models import ActivityTargetsJson as ActivityTargetsJson
+from ._models import ActivityUserId as ActivityUserId
+from ._models import ActivityVisible as ActivityVisible
 from ._models import Album as Album
 from ._models import AppliedBatchId as AppliedBatchId
 from ._models import AppliedSequence as AppliedSequence
@@ -117,6 +145,34 @@ from ._models import GenericArrowRef as GenericArrowRef
 
 __all__ = (
     "ActiveYears",
+    "ActivityAvatarColor",
+    "ActivityAvatarInitials",
+    "ActivityCaptureId",
+    "ActivityCaptureOrdinal",
+    "ActivityCategory",
+    "ActivityCommandKind",
+    "ActivityContentSequence",
+    "ActivityContributor",
+    "ActivityContributorId",
+    "ActivityContributorRef",
+    "ActivityDetailsJson",
+    "ActivityExpiresAt",
+    "ActivityFirstContentAt",
+    "ActivityGroup",
+    "ActivityGroupId",
+    "ActivityGroupRef",
+    "ActivityKbId",
+    "ActivityLatestContentAt",
+    "ActivityName",
+    "ActivityRevision",
+    "ActivityStatus",
+    "ActivityStream",
+    "ActivityStreamRef",
+    "ActivitySummary",
+    "ActivityTargetId",
+    "ActivityTargetsJson",
+    "ActivityUserId",
+    "ActivityVisible",
     "Aggregate",
     "Album",
     "AppliedBatchId",

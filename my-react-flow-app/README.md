@@ -21,6 +21,29 @@ ticks do not restart the animation or repeat the screen-reader announcement;
 reduced-motion settings disable the slide. The unchanged saved-baseline
 disconnection, editing-paused, and capacity messages keep their existing treatment.
 
+### Changes drawer
+
+Todo and Changes use one drawer with stacked left-edge handles. Switching tabs
+replaces its contents; the active handle or backdrop closes it. Changes remains
+available when Todo is empty.
+
+Changes currently retains completed concept movements, including your own edits.
+It records the authenticated contributor's historical name/avatar, target label,
+stored before/after coordinates and actual edit times. Consecutive qualifying
+moves merge within 30 seconds; zero-net groups disappear. Compact directional
+amounts use locale-aware precision, while expanded details keep the full saved
+coordinates. Movement is measured in canvas units, not screen pixels or distance
+travelled.
+
+The feed loads all retained pages and distinguishes an unavailable read from
+empty history. Current account access and immutable knowledgebase identity scope
+every read. Entries expire 90 days after their latest content edit, including in
+inactive knowledgebases. Opening or expanding Changes does not extend retention.
+Feed visibility follows TypeDB projection, so it can lag the durable-save status.
+Changes is not an undo stack or historical-version browser. See
+[ADR-0004](../docs/adr/0004-retained-changes-projection.md) for storage, migrations
+and the human-review/release gates.
+
 ### Layout Algorithms
 - **fCoSE Layout** (default) - Force-directed with collision detection
 - **Cola Layout** - Constraint-based force simulation

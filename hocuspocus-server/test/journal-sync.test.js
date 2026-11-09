@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Y from 'yjs';
 import { createTypeDBSyncExtension, captureDocumentChanges } from '../src/extensions/typedb-sync.js';
-import { replaceGraphType, setGraphField, setGraphPosition } from '../src/graph-records.js';
+import { readGraphRecord, replaceGraphType, setGraphField, setGraphPosition } from '../src/graph-records.js';
 import { markdownToYDoc } from '../src/lexical/wiki-serializer.js';
 import { graphSchema, schemaBackend, entityRecord, edgeRecord } from './graph-fixtures.js';
 
 const checkpoint = { kb_id: 'kb-id', data_epoch: 'epoch', applied_sequence: 0, applied_batch_id: null };
 const person = (id = 'one', values = {}) => ({ concept_uuid: id, type_name: 'person', label: 'Before', position_x: 1, position_y: 2, birth_year: 1950, ...values });
-const emptyChanges = { concepts: [], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [] };
+const emptyChanges = { format_version: 2, concepts: [], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [], actions: [] };
 
 function createJournal({ graph = { concepts: [], arrows: [] }, accept } = {}) {
   const batches = [];
@@ -452,3 +452,256 @@ for (const failEarlier of [false, true]) {
     });
   }
 }
+
+
+for (const failEarlier of [false, true]) {
+  test(`authenticated action prefix acknowledgments retain later edits when first append ${failEarlier ? 'fails' : 'succeeds'}`, async (t) => {
+    const waiting = Promise.withResolvers();
+    const entered = Promise.withResolvers();
+    let appends = 0;
+    const conceptId = '2d6c7c1d-3fd4-4d65-87ec-c3cf11021270';
+    const aliceId = '1f50f919-6ef8-4673-b20e-21b92e311271';
+    const bobId = 'b737b10e-cb07-43ef-9a32-a644f1bc1272';
+    const { document, entities, journal, accept } = await setup(t, {
+      graph: { concepts: [person(conceptId, { label: 'Miles Davis', position_x: 12, position_y: 34 })], arrows: [] },
+      accept: async () => {
+        appends += 1;
+        if (appends === 1) {
+          entered.resolve();
+          await waiting.promise;
+          if (failEarlier) throw new Error('First attributed append failed');
+        }
+      },
+    });
+    const origin = (userId) => ({
+      source: 'connection',
+      connection: { context: {
+        user: { name: 'Alex Morgan', kbSlug: 'music' },
+        auth: { user_id: userId, kb_id: checkpoint.kb_id, username: 'Alex Morgan', kb_slug: 'music', schema_name: 'music',
+          team_id: 'ce11d96d-ff85-4f74-b849-e94667021270', is_admin_context: false },
+      } },
+    });
+    const alice = origin(aliceId);
+    const bob = origin(bobId);
+    document.transact(() => {
+      assert.equal(setGraphPosition(entities.get(conceptId), { x: 22, y: 34 }), true);
+    }, alice);
+    const first = accept();
+    const firstOutcome = failEarlier ? assert.rejects(first, /First attributed append failed/) : first;
+    await entered.promise;
+    document.transact(() => {
+      assert.equal(setGraphField(entities.get(conceptId), 'label', 'Miles renamed', graphSchema), true);
+    }, bob);
+    const second = accept();
+    document.transact(() => {
+      assert.equal(setGraphPosition(entities.get(conceptId), { x: 37, y: 34 }), true);
+    }, alice);
+    waiting.resolve();
+    await firstOutcome;
+    await second;
+    await accept();
+
+    assert.equal(journal.batches.length, 3);
+    const [a, b, c] = journal.batches;
+    assert.equal(a.format_version, 2);
+    assert.equal(b.format_version, 2);
+    assert.equal(c.format_version, 2);
+    assert.deepEqual(a.concepts, [{ concept_uuid: conceptId, position_x: 22, position_y: 34 }]);
+    assert.deepEqual(b.concepts, [{ concept_uuid: conceptId, position_x: 22, position_y: 34, label: 'Miles renamed' }]);
+    assert.deepEqual(c.concepts, [{ concept_uuid: conceptId, position_x: 37, position_y: 34 }]);
+    const describe = (action) => ({
+      actor_id: action.actor.user_id, actor_name: action.actor.name,
+      command_kind: action.command_kind, target_ids: action.target_ids, changes: action.changes,
+    });
+    const expectedFirst = {
+      actor_id: aliceId, actor_name: 'Alex Morgan', command_kind: 'move', target_ids: [conceptId],
+      changes: [{ object_id: conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'position',
+        before: { x: 12, y: 34 }, after: { x: 22, y: 34 } }],
+    };
+    const expectedSecond = {
+      actor_id: bobId, actor_name: 'Alex Morgan', command_kind: 'set-field', target_ids: [conceptId],
+      changes: [{ object_id: conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'label',
+        before: 'Miles Davis', after: 'Miles renamed' }],
+    };
+    const expectedThird = {
+      actor_id: aliceId, actor_name: 'Alex Morgan', command_kind: 'move', target_ids: [conceptId],
+      changes: [{ object_id: conceptId, object_kind: 'concept', label: 'Miles renamed', property: 'position',
+        before: { x: 22, y: 34 }, after: { x: 37, y: 34 } }],
+    };
+    assert.deepEqual(a.actions.map(describe), [expectedFirst]);
+    assert.deepEqual(b.actions.map(describe), [expectedFirst, expectedSecond]);
+    assert.deepEqual(c.actions.map(describe), [expectedThird]);
+    assert.deepEqual(a.actions[0], b.actions[0]);
+    assert.deepEqual(a.actions.map((action) => action.action_ordinal), [1]);
+    assert.deepEqual(b.actions.map((action) => action.action_ordinal), [1, 2]);
+    assert.deepEqual(c.actions.map((action) => action.action_ordinal), [3]);
+    const individual = [a.actions[0], b.actions[1], c.actions[0]];
+    assert.equal(new Set(individual.map((action) => action.capture_id)).size, 1);
+    assert.equal(new Set(individual.map((action) => action.action_id)).size, 3);
+    assert.equal(new Set(individual.map((action) => action.command_id)).size, 3);
+    const final = readGraphRecord(entities.get(conceptId));
+    assert.equal(final.label, 'Miles renamed');
+    assert.deepEqual([final.position_x, final.position_y], [37, 34]);
+  });
+}
+
+
+function authenticatedGraphOrigin(userId, username = 'Alex Morgan') {
+  return { source: 'connection', connection: { context: {
+    user: { name: username, kbSlug: 'music' },
+    auth: { user_id: userId, kb_id: checkpoint.kb_id, username, kb_slug: 'music', schema_name: 'music',
+      team_id: 'ce11d96d-ff85-4f74-b849-e94667021270', is_admin_context: false },
+  } } };
+}
+
+
+test('authenticated graph capture ignores technical replacements clears metadata and stale-scope writes', async (t) => {
+  const conceptId = '2d6c7c1d-3fd4-4d65-87ec-c3cf11021270';
+  const actorId = '1f50f919-6ef8-4673-b20e-21b92e311271';
+  const { document, entities, journal, accept } = await setup(t, {
+    graph: { concepts: [person(conceptId, { label: 'Miles Davis', position_x: 12, position_y: 34 })], arrows: [] },
+  });
+  const entity = entities.get(conceptId);
+  const actor = authenticatedGraphOrigin(actorId);
+  document.transact(() => { assert.equal(replaceGraphType(entity, 'band', graphSchema), true); }, actor);
+  const original = captureDocumentChanges(document).changes;
+  assert.deepEqual(original.concepts, [{ concept_uuid: conceptId, type_name: 'band', birth_year: null }]);
+  assert.equal(original.actions.length, 1);
+  assert.equal(original.actions[0].actor.user_id, actorId);
+  assert.equal(original.actions[0].command_kind, 'set-field');
+  assert.deepEqual(original.actions[0].changes, [{
+    object_id: conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'typed',
+    before: { type_name: 'person', birth_year: 1950 }, after: { type_name: 'band' },
+  }]);
+  const formerScope = entity.get('typed');
+  const relevantValues = Object.fromEntries(formerScope.entries());
+  document.transact(() => { assert.equal(replaceGraphType(entity, 'band', graphSchema), true); }, actor);
+  assert.notEqual(entity.get('typed'), formerScope);
+  assert.deepEqual(Object.fromEntries(entity.get('typed').entries()), relevantValues);
+  document.transact(() => {
+    assert.equal(setGraphField(entity, 'formed_year', null, graphSchema), true);
+    assert.equal(setGraphField(entity, 'formed_year', null, graphSchema), true);
+    entity.get('typed').delete('birth_year');
+    assert.equal(setGraphPosition(entity, { x: 12, y: 34 }), true);
+    entity.set('position', { x: 12, y: 34 });
+    entity.set('has_wiki', true);
+    entity.set('created_at', '2026-11-01T12:00:00Z');
+    entity.set('updated_at', '2026-11-08T12:00:00Z');
+  }, actor);
+  document.transact(() => {
+    assert.equal(setGraphField(entity, 'formed_year', 2000, graphSchema, { expectedTypedScope: formerScope }), false);
+  }, actor);
+  const current = readGraphRecord(entity);
+  assert.equal(current.label, 'Miles Davis');
+  assert.equal(current.type_name, 'band');
+  assert.equal(Object.hasOwn(current, 'birth_year'), false);
+  assert.equal(Object.hasOwn(current, 'formed_year'), false);
+  assert.deepEqual([current.position_x, current.position_y], [12, 34]);
+  assert.equal(current.has_wiki, true);
+  assert.equal(current.updated_at, '2026-11-08T12:00:00Z');
+  const repeated = captureDocumentChanges(document).changes;
+  assert.deepEqual(repeated.concepts, [{ concept_uuid: conceptId, type_name: 'band', birth_year: null }]);
+  assert.deepEqual(repeated.actions, original.actions);
+  assert.deepEqual(repeated.actions.map((action) => action.action_ordinal), [1]);
+  await accept();
+  assert.deepEqual(journal.batches[0].actions, original.actions);
+});
+
+
+test('authenticated graph capture retains last historical deletion values after nested records are destroyed', async (t) => {
+  const conceptId = '2d6c7c1d-3fd4-4d65-87ec-c3cf11021270';
+  const otherId = '8e7b41f6-20e6-4053-8655-f9fe96b21270';
+  const edgeId = '80e452c0-c85d-4df8-b71c-468d56021270';
+  const actorId = '1f50f919-6ef8-4673-b20e-21b92e311271';
+  const { document, entities, edges, journal, accept } = await setup(t, { graph: {
+    concepts: [
+      person(conceptId, { label: 'Miles Davis', description: 'Trumpeter.', position_x: 12, position_y: 34,
+        tags: ['kept'], wiki_content: '# Sensitive current wiki', created_at: '2026-10-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }),
+      person(otherId, { label: 'Nina Simone', position_x: 100, position_y: 34 }),
+    ],
+    arrows: [{ arrow_uuid: edgeId, type_name: 'generic_arrow', source_concept_uuid: conceptId, target_concept_uuid: otherId,
+      label_forward: 'performs with', label_backward: 'collaborates with', description: 'Shared performance.',
+      flipped_direction: false, code: 'duet', tags: ['historic'], created_at: '2026-10-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }],
+  } });
+  const entity = entities.get(conceptId);
+  const actor = authenticatedGraphOrigin(actorId);
+  document.transact(() => { assert.equal(setGraphField(entity, 'label', 'Miles renamed', graphSchema), true); }, actor);
+  document.transact(() => { assert.equal(replaceGraphType(entity, 'band', graphSchema, { formed_year: 1980 }), true); }, actor);
+  document.transact(() => { assert.equal(setGraphPosition(entity, { x: 42, y: 25 }), true); }, actor);
+  const lastValues = readGraphRecord(entity);
+  assert.equal(lastValues.label, 'Miles renamed');
+  assert.equal(lastValues.type_name, 'band');
+  assert.equal(lastValues.formed_year, 1980);
+  assert.deepEqual(lastValues.tags, ['kept']);
+  assert.deepEqual([lastValues.position_x, lastValues.position_y], [42, 25]);
+  document.transact(() => {
+    entities.delete(conceptId);
+    edges.delete(edgeId);
+  }, actor);
+  assert.equal(entities.has(conceptId), false);
+  assert.equal(edges.has(edgeId), false);
+  assert.equal(readGraphRecord(entities.get(otherId)).label, 'Nina Simone');
+  const captured = captureDocumentChanges(document).changes;
+  assert.deepEqual(captured.concepts, []);
+  assert.deepEqual(captured.arrows, []);
+  assert.deepEqual(captured.wikis, []);
+  assert.deepEqual(captured.deleted_concepts, [conceptId]);
+  assert.deepEqual(captured.deleted_arrows, [edgeId]);
+  assert.deepEqual(captured.actions.map((action) => action.action_ordinal), [1, 2, 3, 4]);
+  const deletion = captured.actions[3];
+  assert.equal(deletion.command_kind, 'delete');
+  assert.equal(deletion.actor.user_id, actorId);
+  assert.equal(deletion.actor.name, 'Alex Morgan');
+  assert.deepEqual(deletion.target_ids, [conceptId, edgeId].sort());
+  assert.equal(deletion.changes.length, 2);
+  assert.deepEqual(deletion.changes.find((change) => change.object_id === conceptId), {
+    object_id: conceptId, object_kind: 'concept', label: 'Miles renamed', property: 'record', after: null,
+    before: { concept_uuid: conceptId, label: 'Miles renamed', description: 'Trumpeter.', is_unplaced: false,
+      position_x: 42, position_y: 25, type_name: 'band', formed_year: 1980, tags: ['kept'] },
+  });
+  assert.deepEqual(deletion.changes.find((change) => change.object_id === edgeId), {
+    object_id: edgeId, object_kind: 'arrow', label: 'performs with', property: 'record', after: null,
+    before: { arrow_uuid: edgeId, type_name: 'generic_arrow', source_concept_uuid: conceptId, target_concept_uuid: otherId,
+      label_forward: 'performs with', label_backward: 'collaborates with', description: 'Shared performance.',
+      flipped_direction: false, code: 'duet', tags: ['historic'] },
+  });
+  const serialized = JSON.stringify(captured.actions);
+  assert.equal(serialized.includes('Sensitive current wiki'), false);
+  for (const field of ['wiki_content', 'has_wiki', 'created_at', 'updated_at']) assert.equal(serialized.includes(`"${field}"`), false);
+  await accept();
+  assert.deepEqual(journal.batches[0].actions, captured.actions);
+  assert.deepEqual(journal.batches[0].deleted_concepts, [conceptId]);
+  assert.deepEqual(journal.batches[0].deleted_arrows, [edgeId]);
+});
+
+
+test('authenticated capture records rendered initials as well-formed UTF-8 without changing account identity', async (t) => {
+  const conceptId = '2d6c7c1d-3fd4-4d65-87ec-c3cf11021270';
+  const actorId = '1f50f919-6ef8-4673-b20e-21b92e311271';
+  const { document, entities, journal, accept } = await setup(t, {
+    graph: { concepts: [person(conceptId, { label: 'Miles Davis', position_x: 12, position_y: 34 })], arrows: [] },
+  });
+  document.transact(() => {
+    assert.equal(setGraphPosition(entities.get(conceptId), { x: 22, y: 25 }), true);
+  }, authenticatedGraphOrigin(actorId, 'A😀lice'));
+  await accept();
+  const batch = journal.batches[0];
+  assert.deepEqual(batch.concepts, [{ concept_uuid: conceptId, position_x: 22, position_y: 25 }]);
+  const [action] = batch.actions;
+  assert.equal(batch.actions.length, 1);
+  assert.equal(action.actor.user_id, actorId);
+  assert.equal(action.actor.name, 'A😀lice');
+  assert.equal(action.actor.avatar.initials, 'A�');
+  assert.equal(action.actor.avatar.initials.isWellFormed(), true);
+  assert.equal(Buffer.from(action.actor.avatar.initials, 'utf8').toString('utf8'), action.actor.avatar.initials);
+  assert.equal(Buffer.from(action.actor.name, 'utf8').toString('utf8'), 'A😀lice');
+  assert.equal(action.command_kind, 'move');
+  assert.deepEqual(action.target_ids, [conceptId]);
+  assert.deepEqual(action.changes, [{
+    object_id: conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'position',
+    before: { x: 12, y: 34 }, after: { x: 22, y: 25 },
+  }]);
+  const current = readGraphRecord(entities.get(conceptId));
+  assert.equal(current.label, 'Miles Davis');
+  assert.deepEqual([current.position_x, current.position_y], [22, 25]);
+});

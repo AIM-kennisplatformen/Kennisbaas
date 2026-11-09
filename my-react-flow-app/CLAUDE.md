@@ -24,7 +24,15 @@ Entity state is managed via Jotai atoms in `src/store/knowledgeGraphAtoms.js`:
 - **`entityAtomFamily(id)`** - Per-entity atoms for fine-grained updates. Editing entity #5 only re-renders components subscribed to that entity.
 - **`entityIdsAtom`** - Array of IDs, only changes when entities are added/removed
 - **`allEntitiesAtom`** - Derived atom reconstructing full array (use sparingly)
-- **`unfinishedNodesAtom`** - Derived atom with validation issues for TodoDrawer
+- **`unfinishedNodesAtom`** - Derived atom with validation issues for the Todo tab in `SharedDrawer`.
+
+`SharedDrawer` owns one active Todo/Changes panel. `ChangesPanel` reads retained snapshots through the authorized Changes API; entry `kbId` and `accountId` fence responses. Names, avatars, target labels and coordinates come from retained records, not live graph state. KB-login supplies those immutable entry IDs; older session metadata renews through the existing entry flow.
+
+Changes invalidations contain only KB/revision/generation metadata and follow matched TypeDB application, not command processing or SQLite acceptance. The open reader refetches authorized head pages and known IDs, preserving loaded rows and its oldest cursor. Reconnect and authoritative status/expiry timers resynchronize missed signals without advancing content timestamps or contributor markers.
+
+Client command kinds and targets are semantic hints, not authority. Server capture derives existing action kinds from observed effects and repairs incompatible targets while retaining valid original selections. A compound graph transaction can produce multiple action IDs with one command UUID, actor and capture instant; mixed wiki contributions retain one wiki-edit action.
+
+Unreceived local Yjs update bytes and graph command frames share a bounded, document-owned causal queue. Same-account/same-generation provider renewal retains raw predecessors ahead of dependent command frames; account or generation replacement retires them. Processed command replies cover only their preceding raw prefix, and durable receipts prune only the captured acceptance prefix, including wiki-only edits. Newer input remains queued; binding/provider origins are never serialized.
 
 **Entity updates go through the guarded collaborative mutation context:**
 ```javascript
@@ -80,7 +88,8 @@ src/
 │   ├── CustomNode.jsx            # Scalable node with drag handles (subscribes to own entity)
 │   ├── DetailPanel.jsx           # Slide-out wiki viewer (subscribes to selected entity)
 │   ├── MarkdownEditor.jsx        # Lexical editor with WikiLink support
-│   ├── TodoDrawer.jsx            # Incomplete nodes tracker
+│   ├── SharedDrawer.jsx          # One Todo/Changes panel controller
+│   ├── ChangesPanel.jsx          # Account/KB-scoped retained movement reader
 │   └── ui/                       # shadcn/ui components (Radix-based)
 ├── hooks/
 │   ├── useFlowAnimation.js       # Animation loop & layout transitions

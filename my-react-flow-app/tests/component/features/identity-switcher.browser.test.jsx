@@ -143,7 +143,7 @@ describeFeature(feature, ({ Scenario }) => {
       const entries = [];
       mswWorker.use(http.post('*/auth/kb-login', async ({ request }) => {
         entries.push(await request.json());
-        return HttpResponse.json({ token: 'cached-entry-token' });
+        return HttpResponse.json({ token: 'cached-entry-token', kb_id: 'kb-a', user_id: 'user-admin', kb_slug: 'music', schema_name: 'music', team_id: 'team-a', is_admin_context: false });
       }));
       await screen.getByTestId('identity-kb-name').click();
       await expect.element(screen.getByTestId('identity-switch-refresh-error')).toBeVisible();

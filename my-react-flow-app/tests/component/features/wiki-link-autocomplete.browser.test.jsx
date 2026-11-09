@@ -84,7 +84,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       screen = await render(
         <GraphWorkspace
           initialWiki="Guitar"
-          realTodoDrawer
+          realSharedDrawer
           schemaContext={{ kbSlug: 'component-wiki', teamId: 'component-team' }}
           onDocumentReady={(document) => { ydoc = document; }}
         />,

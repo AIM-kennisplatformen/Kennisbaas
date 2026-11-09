@@ -83,8 +83,11 @@ vi.mock('@hocuspocus/provider', () => ({
   },
 }));
 
-const TOKEN_A = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZWFtLWEifQ.signature';
-const TOKEN_B = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZWFtLWIifQ.signature';
+const credentialForTeam = (teamId) => `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({
+  sub: '1f50f919-6ef8-4673-b20e-21b92e311271', team_id: teamId,
+}))}.signature`;
+const TOKEN_A = credentialForTeam('e11cd96d-ff85-4f74-b849-e94667021270');
+const TOKEN_B = credentialForTeam('9f6d82ee-5b25-4d39-9a64-72825a921270');
 
 function Probe({ teamSlug = 'demand', token = TOKEN_A, capture }) {
   const value = useYjsProvider({ teamSlug, token });
@@ -119,7 +122,7 @@ async function readyProbe() {
 beforeEach(() => {
   transport.instances.length = 0;
   mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
-    room_generation: 'shared-generation', loadState: 'existing', graph_record_format: 2,
+    room_generation: 'shared-generation', loadState: 'existing', graph_record_format: 2, activity_capture_format: 1,
   })));
 });
 
@@ -175,7 +178,7 @@ test('nested graph edits invalidate acceptance while derived metadata and supers
 
 test.each([undefined, 1, '2'])('startup format %s blocks editing before constructing a provider', async (format) => {
   mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
-    room_generation: 'shared-generation', loadState: 'existing', graph_record_format: format,
+    room_generation: 'shared-generation', loadState: 'existing', graph_record_format: format, activity_capture_format: 1,
   })));
   const captures = [];
   await render(<Probe capture={(value) => captures.push(value)} />);
@@ -231,7 +234,7 @@ test('preflight mismatch preserves the previous document before generation selec
   const document = captures.at(-1).ydoc;
   await act(async () => writeWiki(document, 'Preserve this local article'));
   mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
-    room_generation: 'incompatible-generation', graph_record_format: 1,
+    room_generation: 'incompatible-generation', graph_record_format: 1, activity_capture_format: 1,
   })));
   await screen.rerender(<Probe token={TOKEN_B} capture={capture} />);
   await expect.poll(() => captures.at(-1).errorKind).toBe('graph-format-mismatch');
@@ -391,7 +394,7 @@ test.each(['STALE_DOCUMENT', 'ROOM_GENERATION_CHANGED', 'GRAPH_DATA_UNAVAILABLE'
   const { captures, first } = await readyProbe();
   const outgoing = captures.at(-1).ydoc;
   mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
-    room_generation: 'replacement-generation', loadState: 'existing', graph_record_format: 2,
+    room_generation: 'replacement-generation', loadState: 'existing', graph_record_format: 2, activity_capture_format: 1,
   })));
   await act(async () => first.options.onClose({ event: { reason } }));
   await expect.poll(() => transport.instances.length).toBe(2);
@@ -537,7 +540,7 @@ test('a changed generation replaces the document and cannot reuse its accepted c
   const outgoing = captures.at(-1).ydoc;
   writeWiki(outgoing, 'Unconfirmed old-generation edit');
   mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
-    room_generation: 'new-generation', loadState: 'existing', graph_record_format: 2,
+    room_generation: 'new-generation', loadState: 'existing', graph_record_format: 2, activity_capture_format: 1,
   })));
 
   await act(async () => {

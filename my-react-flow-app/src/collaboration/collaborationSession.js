@@ -41,7 +41,7 @@ export function createCollaborationSession() {
 export function collaborationSessionReducer(state, event) {
   switch (event.type) {
     case 'identity_changed':
-      return event.knowledgebaseChanged
+      return event.knowledgebaseChanged || event.accountChanged
         ? createCollaborationSession()
         : {
           ...state,
@@ -235,6 +235,13 @@ export function isCollaborationIdentityCurrent(owner, requested) {
     && owner.knowledgebase === requested.knowledgebase
     && owner.token === requested.token
     && owner.localOnly === requested.localOnly;
+}
+
+/** Local document ownership only; server authentication still owns actor identity. */
+export function isSameCollaborationAccount(first, second) {
+  return first !== null && (first.token === second.token
+    || (typeof first.accountId === 'string' && first.accountId.length > 0
+      && first.accountId === second.accountId));
 }
 
 export function isCurrentCollaborationAttempt(current, callback) {

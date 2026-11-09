@@ -1,0 +1,318 @@
+import { memo, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { authedJson } from '../utils/apiClient';
+import { getCurrentEntry, getStoredUserSession } from '../utils/authSession';
+import { YjsContext } from '../contexts/YjsContext';
+
+const coordinates = (point) => `(${point.x}, ${point.y})`;
+const signed = (value) => value > 0 ? `+${value}` : String(value);
+const displacement = (point) => `(${signed(point.x)}, ${signed(point.y)})`;
+const movementAmount = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
+
+function directionalDisplacement(point) {
+  const parts = [];
+  if (point.x !== 0) parts.push(`${point.x > 0 ? 'Right' : 'Left'} ${movementAmount.format(Math.abs(point.x))}`);
+  if (point.y !== 0) parts.push(`${point.y > 0 ? 'Down' : 'Up'} ${movementAmount.format(Math.abs(point.y))}`);
+  return parts.length > 0 ? `${parts.join(' · ')} canvas units` : 'No net movement';
+}
+
+const MovementEntry = memo(function MovementEntry({ entry }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  return (
+    <li className="border-b border-gray-700 last:border-b-0">
+      <div className="px-4 pt-4 space-y-2">
+        {entry.contributors.map((contributor) => (
+          <div key={contributor.user_id} className="flex items-center gap-2 text-sm text-gray-200">
+            <span
+              role="img"
+              aria-label={contributor.name}
+              className="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-white text-xs font-semibold text-white shadow-sm"
+              style={{ backgroundColor: contributor.avatar.color }}
+            >
+              {contributor.avatar.initials}
+            </span>
+            <span className="min-w-0 break-words">{contributor.name}</span>
+          </div>
+        ))}
+        <div className="flex flex-wrap items-center gap-x-2 text-xs text-gray-400">
+          <time dateTime={entry.latest_content_at}>{new Date(entry.latest_content_at).toLocaleString()}</time>
+          <span>{entry.status === 'active' ? 'Active' : 'Completed'}</span>
+        </div>
+      </div>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={detailsId}
+        onClick={() => setExpanded((value) => !value)}
+        className="flex w-full items-start justify-between gap-2 px-4 py-3 text-left text-sm font-medium text-white hover:bg-gray-700/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
+      >
+        <span className="min-w-0 break-words">{entry.summary}</span>
+        {expanded ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronRight aria-hidden="true" className="size-4 shrink-0" />}
+      </button>
+      <div className="space-y-1 px-4 pb-3 text-xs text-gray-300">
+        {entry.details.changes.map((change) => (
+          <p key={change.object_id} className="break-words">
+            {entry.details.changes.length > 1 && <span className="font-medium">{change.label}: </span>}
+            {directionalDisplacement(change.displacement)}
+          </p>
+        ))}
+      </div>
+      {expanded && (
+        <div id={detailsId} className="space-y-4 px-4 pb-4 text-sm text-gray-200">
+          {entry.details.changes.map((change) => (
+            <div key={change.object_id}>
+              <p className="mb-2 break-words font-medium">{change.label}</p>
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+                <dt className="text-gray-400">Before</dt>
+                <dd className="break-words font-mono tabular-nums">{coordinates(change.before)}</dd>
+                <dt className="text-gray-400">After</dt>
+                <dd className="break-words font-mono tabular-nums">{coordinates(change.after)}</dd>
+                <dt className="text-gray-400">Net movement</dt>
+                <dd className="break-words font-mono tabular-nums">{displacement(change.displacement)}</dd>
+              </dl>
+            </div>
+          ))}
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+            <dt className="text-gray-400">First edit</dt>
+            <dd><time dateTime={entry.first_content_at}>{new Date(entry.first_content_at).toLocaleString()}</time></dd>
+            <dt className="text-gray-400">Latest edit</dt>
+            <dd><time dateTime={entry.latest_content_at}>{new Date(entry.latest_content_at).toLocaleString()}</time></dd>
+          </dl>
+        </div>
+      )}
+    </li>
+  );
+});
+
+function compareEntries(first, second) {
+  const time = Date.parse(second.latest_content_at) - Date.parse(first.latest_content_at);
+  const sequence = second.content_sequence - first.content_sequence;
+  return time || sequence || (first.group_id < second.group_id ? 1 : first.group_id > second.group_id ? -1 : 0);
+}
+
+function mergeEntries(existing, incoming, missing = [], oldest = null) {
+  const byId = new Map(existing.map((entry) => [entry.group_id, entry]));
+  for (const entry of incoming) {
+    const previous = byId.get(entry.group_id);
+    if (oldest && !previous && compareEntries(entry, oldest) > 0) continue;
+    if (!previous || entry.revision > previous.revision) byId.set(entry.group_id, entry);
+    else if (entry.revision === previous.revision && entry.status !== previous.status) {
+      // Clock-derived completion changes presentation, not content or contributor markers.
+      byId.set(entry.group_id, { ...previous, status: entry.status });
+    }
+  }
+  for (const id of missing) byId.delete(id);
+  return [...byId.values()].sort(compareEntries);
+}
+
+function assertFeedScope(page, kbId) {
+  if (page?.kb_id !== kbId || !Array.isArray(page.items) || page.items.some((entry) => entry.kb_id !== kbId)) {
+    throw new Error('The Changes response does not belong to this knowledgebase.');
+  }
+}
+
+/** Each mounted reader belongs to an authoritative entry and one account. */
+export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
+  const identity = JSON.stringify([kbId, accountId]);
+  const owner = JSON.stringify([kbId, accountId, kbSlug, token]);
+  const collaboration = useContext(YjsContext);
+  const provider = collaboration?.provider ?? null;
+  const generation = collaboration?.roomGeneration ?? null;
+  const transportRef = useRef({ provider, generation });
+  transportRef.current = { provider, generation };
+  const subscribedTransportRef = useRef({ provider, generation });
+  const [request, setRequest] = useState(null);
+  const cursor = request?.owner === owner ? request.cursor : null;
+  const mode = request?.owner === owner ? request.mode : 'refresh';
+  const attempt = request?.attempt ?? 0;
+  const [result, setResult] = useState(null);
+  const resultRef = useRef(result);
+  resultRef.current = result;
+  const operationRef = useRef(null);
+  const queuedRefreshRef = useRef(null);
+  const isCurrentScope = useCallback(() => {
+    const account = getStoredUserSession();
+    const entry = getCurrentEntry(kbSlug);
+    return account?.userId === accountId && account.token === token
+      && entry?.kbId === kbId && entry.accountId === accountId;
+  }, [accountId, kbId, kbSlug, token]);
+  const refresh = useCallback(() => {
+    if (!isCurrentScope()) return;
+    if (operationRef.current?.owner === owner) {
+      queuedRefreshRef.current = owner;
+      return;
+    }
+    setRequest((previous) => ({ owner, mode: 'refresh', cursor: null, attempt: (previous?.attempt ?? 0) + 1 }));
+  }, [isCurrentScope, owner]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const operation = { owner };
+    operationRef.current = operation;
+    queuedRefreshRef.current = null;
+    let active = true;
+    const isCurrent = () => active && !controller.signal.aborted && isCurrentScope();
+    const snapshot = resultRef.current?.identity === identity && resultRef.current.status === 'ready' ? resultRef.current : null;
+    const refreshing = mode === 'refresh' && snapshot !== null;
+    const paging = cursor !== null && snapshot !== null;
+    setResult((previous) => snapshot
+      ? { ...previous, loadingPage: paging, refreshing, refreshError: null, pageError: paging ? null : previous.pageError }
+      : { identity, status: 'loading' });
+    const readPage = async (after) => {
+      const query = after === null ? '' : `?cursor=${encodeURIComponent(after)}`;
+      const page = await authedJson(`/knowledgebases/${encodeURIComponent(kbSlug)}/changes${query}`, { signal: controller.signal });
+      if (!isCurrent()) return null;
+      assertFeedScope(page, kbId);
+      if (page.next_cursor !== null && typeof page.next_cursor !== 'string') throw new Error('The Changes cursor is invalid.');
+      return page;
+    };
+    const load = async () => {
+      try {
+        if (!isCurrent()) return;
+        const head = await readPage(cursor);
+        if (!head) return;
+        const incoming = [...head.items];
+        const missing = [];
+        if (refreshing) {
+          // A burst larger than one page must not leave a gap above the loaded history.
+          const boundary = snapshot.items[0];
+          let page = head;
+          const visited = new Set();
+          while (boundary && page.next_cursor !== null
+            && (page.items.length === 0 || compareEntries(page.items[page.items.length - 1], boundary) < 0)) {
+            if (visited.has(page.next_cursor)) throw new Error('The Changes cursor did not advance.');
+            visited.add(page.next_cursor);
+            page = await readPage(page.next_cursor);
+            if (!page) return;
+            incoming.push(...page.items);
+          }
+          // Only known IDs can be removed by absence. Not being on the head page is not deletion.
+          const ids = snapshot.items.map((entry) => entry.group_id);
+          for (let offset = 0; offset < ids.length; offset += 100) {
+            const chunk = ids.slice(offset, offset + 100);
+            const query = new URLSearchParams(chunk.map((id) => ['group_ids', id]));
+            const known = await authedJson(`/knowledgebases/${encodeURIComponent(kbSlug)}/changes/entries?${query}`, { signal: controller.signal });
+            if (!isCurrent()) return;
+            assertFeedScope(known, kbId);
+            if (!Array.isArray(known.missing_ids) || known.missing_ids.some((id) => !chunk.includes(id))
+              || known.items.some((entry) => !chunk.includes(entry.group_id))) throw new Error('The known Changes response is invalid.');
+            incoming.push(...known.items);
+            missing.push(...known.missing_ids);
+          }
+        }
+        setResult((previous) => {
+          const existing = (refreshing || paging) && previous?.identity === identity ? previous.items : [];
+          const oldest = refreshing && snapshot.items.length > 0 ? snapshot.items[snapshot.items.length - 1] : null;
+          const items = mergeEntries(existing, incoming, missing, oldest);
+          const preserveCursor = refreshing && (snapshot.items.length > 0 || snapshot.nextCursor !== null);
+          const nextCursor = items.length === 0 && head.items.length === 0 && head.next_cursor === null
+            ? null : preserveCursor ? snapshot.nextCursor : head.next_cursor;
+          return { identity, status: 'ready', items, nextCursor, loadingPage: false, refreshing: false,
+            pageError: refreshing ? previous.pageError : null, refreshError: null };
+        });
+      } catch (error) {
+        if (!isCurrent()) return;
+        setResult((previous) => {
+          if (snapshot && ![401, 403, 404].includes(error.status)) {
+            return { ...previous, loadingPage: false, refreshing: false,
+              ...(paging ? { pageError: error.message } : { refreshError: error.message }) };
+          }
+          return { identity, status: 'error', message: error.message };
+        });
+      } finally {
+        if (operationRef.current === operation) {
+          operationRef.current = null;
+          if (isCurrent() && queuedRefreshRef.current === owner) {
+            queuedRefreshRef.current = null;
+            refresh();
+          }
+        }
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+      controller.abort();
+      if (operationRef.current === operation) operationRef.current = null;
+    };
+  }, [attempt, cursor, identity, isCurrentScope, kbId, kbSlug, mode, owner, refresh]);
+
+  useEffect(() => {
+    const previous = subscribedTransportRef.current;
+    subscribedTransportRef.current = { provider, generation };
+    if (!provider || !generation) return undefined;
+    const currentTransport = () => transportRef.current.provider === provider
+      && transportRef.current.generation === generation && isCurrentScope();
+    const receive = ({ payload }) => {
+      if (!currentTransport()) return;
+      let message;
+      try { message = JSON.parse(payload); } catch { return; }
+      if (message?.type === 'changes-invalidated' && message.kb_id === kbId && message.room_generation === generation
+        && Number.isSafeInteger(message.revision) && message.revision >= 0) refresh();
+    };
+    const synced = ({ state }) => { if (state && currentTransport()) refresh(); };
+    provider.on('stateless', receive);
+    provider.on('synced', synced);
+    if ((previous.provider !== provider || previous.generation !== generation) && provider.synced) refresh();
+    return () => {
+      provider.off('stateless', receive);
+      provider.off('synced', synced);
+    };
+  }, [generation, isCurrentScope, kbId, provider, refresh]);
+
+  const current = result?.identity === identity ? result : null;
+  useEffect(() => {
+    if (!current || current.status !== 'ready' || current.loadingPage || current.refreshing) return undefined;
+    const now = Date.now();
+    let delay = 30_000;
+    for (const entry of current.items) {
+      delay = Math.min(delay, Math.max(1_000, Date.parse(entry.expires_at) - now));
+      if (entry.status === 'active') delay = Math.min(delay, Math.max(1_000, Date.parse(entry.latest_content_at) + 30_000 - now));
+    }
+    const timer = setTimeout(refresh, delay);
+    return () => clearTimeout(timer);
+  }, [current, refresh]);
+
+  const requestPage = (nextCursor) => setRequest((previous) => ({
+    owner, mode: nextCursor === null ? 'head' : 'page', cursor: nextCursor, attempt: (previous?.attempt ?? 0) + 1,
+  }));
+  if (!current || current.status === 'loading') return <p role="status" className="p-4 text-sm text-gray-300">Loading changes…</p>;
+  if (current.status === 'error') return (
+    <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
+      <p>Could not load Changes.</p>
+      <p>{current.message}</p>
+      <button type="button" onClick={() => requestPage(null)} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Try again</button>
+    </div>
+  );
+  return (
+    <>
+      {current.items.length > 0 ? (
+        <ol aria-label="Retained changes">{current.items.map((entry) => <MovementEntry key={entry.group_id} entry={entry} />)}</ol>
+      ) : current.nextCursor === null && !current.refreshError ? <p className="p-4 text-sm text-gray-300">No changes in the last 90 days.</p> : null}
+      {current.refreshError && (
+        <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
+          <p>Could not refresh Changes.</p>
+          <p>{current.refreshError}</p>
+          <button type="button" onClick={refresh} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Try again</button>
+        </div>
+      )}
+      {current.pageError && (
+        <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
+          <p>Could not load older changes.</p>
+          <p>{current.pageError}</p>
+          <button type="button" onClick={() => requestPage(current.nextCursor)} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Try again</button>
+        </div>
+      )}
+      {current.nextCursor !== null && !current.pageError && (
+        <div className="p-4">
+          <button type="button" aria-label="Load older changes" aria-busy={current.loadingPage || current.refreshing}
+            disabled={current.loadingPage || current.refreshing} onClick={() => requestPage(current.nextCursor)}
+            className="w-full rounded border border-gray-500 px-3 py-2 text-sm text-gray-200 hover:bg-gray-700 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-white">
+            {current.loadingPage ? 'Loading older changes…' : 'Load older changes'}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

@@ -252,6 +252,8 @@ When(
       const kbToken = window.sessionStorage.getItem('kg.auth.token');
       if (!rawEntry || !kbToken) return null;
       return { ...JSON.parse(rawEntry), kbToken } as {
+        kbId: string;
+        accountId: string;
         kbSlug: string;
         kbName: string;
         teamId: string;
@@ -260,9 +262,10 @@ When(
       };
     });
     if (!entryState) throw new Error('Knowledgebase switch did not install an active entry');
+    expect(entryState.kbId).toBe(knowledgebase.kb_id);
 
     session.kbSlug = knowledgebase.slug;
-    session.kbId = knowledgebase.kb_id;
+    session.kbId = entryState.kbId;
     session.kbName = entryState.kbName;
     session.teamId = entryState.teamId;
     session.teamName = entryState.teamName;
@@ -271,8 +274,10 @@ When(
     session.logicalTeamKey = teamName;
     session.schemaName = knowledgebase.schema_name;
     session.graphPage.setWorkspace({
+      kbId: entryState.kbId,
+      accountId: entryState.accountId,
       account: {
-        userId: '',
+        userId: entryState.accountId,
         email: session.existingEmail || '',
         name: alias,
         password: '',

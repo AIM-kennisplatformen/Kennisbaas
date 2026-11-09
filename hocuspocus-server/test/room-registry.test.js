@@ -102,19 +102,19 @@ test('only the negotiated graph format can reserve a room or pass its sync fence
   const { registry } = createRegistry();
   const room = await registry.openForStartup('kb-music', {});
   for (const format of [undefined, '1', '02', '2.0']) {
-    assert.throws(() => registry.authenticate(room.documentName, room.generation, 'rejected', format),
+    assert.throws(() => registry.authenticate(room.documentName, room.generation, 'rejected', format, '1'),
       (error) => error.reason === 'GRAPH_FORMAT_MISMATCH');
   }
   assert.equal(room.pendingAuthentications.size, 0);
-  registry.authenticate(room.documentName, room.generation, 'matching', '2');
+  registry.authenticate(room.documentName, room.generation, 'matching', '2', '1');
   for (const format of [undefined, 1, '2']) {
     assert.throws(() => registry.beforeSync({
-      context: { roomGeneration: room.generation, graphRecordFormat: format },
+      context: { roomGeneration: room.generation, graphRecordFormat: format, activityCaptureFormat: 1 },
       document: room.document, documentName: room.documentName,
     }), (error) => error.reason === 'GRAPH_FORMAT_MISMATCH');
   }
   assert.doesNotThrow(() => registry.beforeSync({
-    context: { roomGeneration: room.generation, graphRecordFormat: 2 },
+    context: { roomGeneration: room.generation, graphRecordFormat: 2, activityCaptureFormat: 1 },
     document: room.document, documentName: room.documentName,
   }));
   await registry.shutdown();
@@ -123,9 +123,9 @@ test('only the negotiated graph format can reserve a room or pass its sync fence
 test('the direct lease survives browser disconnect until the warm TTL expires', async () => {
   const { clock, hocuspocus, registry } = createRegistry();
   const room = await registry.openForStartup('kb-music', {});
-  registry.authenticate('kb-music', room.generation, 'socket-1', '2');
+  registry.authenticate('kb-music', room.generation, 'socket-1', '2', '1');
   await registry.connected({
-    context: { roomGeneration: room.generation, graphRecordFormat: 2 },
+    context: { roomGeneration: room.generation, graphRecordFormat: 2, activityCaptureFormat: 1 },
     document: room.document,
     documentName: room.documentName,
     socketId: 'socket-1',
@@ -145,7 +145,7 @@ test('the direct lease survives browser disconnect until the warm TTL expires', 
 test('a pending authentication delays TTL eviction but cannot retain the room indefinitely', async () => {
   const { clock, hocuspocus, registry } = createRegistry();
   const room = await registry.openForStartup('kb-music', {});
-  registry.authenticate('kb-music', room.generation, 'socket-1', '2');
+  registry.authenticate('kb-music', room.generation, 'socket-1', '2', '1');
 
   await clock.advance(10);
   assert.equal(hocuspocus.documents.get(room.documentName), room.document);
@@ -171,8 +171,8 @@ test('capacity rejects a new warm room when pending authentications protect ever
   const { registry } = createRegistry({ maxWarmDocuments: 2 });
   const first = await registry.openForStartup('kb-first', {});
   const second = await registry.openForStartup('kb-second', {});
-  registry.authenticate(first.documentName, first.generation, 'socket-1', '2');
-  registry.authenticate(second.documentName, second.generation, 'socket-2', '2');
+  registry.authenticate(first.documentName, first.generation, 'socket-1', '2', '1');
+  registry.authenticate(second.documentName, second.generation, 'socket-2', '2', '1');
 
   await assert.rejects(
     registry.openForStartup('kb-third', {}),
@@ -216,9 +216,9 @@ test('shutdown unloads rooms after the persistence bound expires', async () => {
 });
 
 async function connectBrowser(registry, room, socketId) {
-  registry.authenticate(room.documentName, room.generation, socketId, '2');
+  registry.authenticate(room.documentName, room.generation, socketId, '2', '1');
   await registry.connected({
-    context: { roomGeneration: room.generation, graphRecordFormat: 2 },
+    context: { roomGeneration: room.generation, graphRecordFormat: 2, activityCaptureFormat: 1 },
     document: room.document,
     documentName: room.documentName,
     socketId,
@@ -260,7 +260,7 @@ test('a draining eviction refuses a client that stays connected and leaves the r
   assert.equal(hocuspocus.documents.get(room.documentName), room.document);
   assert.notEqual(room.state, 'evicting');
   assert.doesNotThrow(() => registry.beforeSync({
-    context: { roomGeneration: room.generation, graphRecordFormat: 2 },
+    context: { roomGeneration: room.generation, graphRecordFormat: 2, activityCaptureFormat: 1 },
     document: room.document,
     documentName: room.documentName,
   }));
@@ -281,7 +281,7 @@ test('a draining eviction blocks new work and waits for an in-flight protected o
   assert.equal(settled, false);
   assert.equal(room.state, 'evicting');
   assert.throws(
-    () => registry.authenticate(room.documentName, room.generation, 'socket-late', '2'),
+    () => registry.authenticate(room.documentName, room.generation, 'socket-late', '2', '1'),
     (error) => error.code === 'ROOM_GENERATION_CHANGED',
   );
 
@@ -318,7 +318,7 @@ test('forced maintenance does not inherit a refused ordinary drain or persist ag
   const room = await registry.openForStartup('kb-music', {});
   await connectBrowser(registry, room, 'browser');
   room.browserConnections.set('browser', { close: () => { closed += 1; } });
-  registry.authenticate(room.documentName, room.generation, 'pending', '2');
+  registry.authenticate(room.documentName, room.generation, 'pending', '2', '1');
 
   const ordinary = registry.evict(room.documentName, { drain: true });
   const forced = registry.evict(room.documentName, {
@@ -559,4 +559,32 @@ test('a queued shutdown bounds the ordinary drain and its own final acceptance t
   assert.equal(accepted, 2);
   assert.equal(room.document.directConnectionsCount, 0);
   assert.equal(hocuspocus.documents.size, 0);
+});
+
+
+test('activity capture protocol fences registry admission and later sync independently of graph format', async (t) => {
+  const { registry } = createRegistry();
+  t.after(() => registry.shutdown());
+  const room = await registry.openForStartup('kb-music', {});
+  for (const format of [undefined, '0', '2', '01', '1.0']) {
+    assert.throws(() => registry.authenticate(room.documentName, room.generation, 'bad-activity', '2', format),
+      (error) => error.code === 'ACTIVITY_FORMAT_MISMATCH' && error.reason === 'ACTIVITY_FORMAT_MISMATCH');
+  }
+  assert.equal(registry.authenticate(room.documentName, room.generation, 'matched-activity', '2', '1').document, room.document);
+  for (const format of [undefined, 0, 2, '1']) {
+    assert.throws(() => registry.beforeSync({
+      context: { roomGeneration: room.generation, graphRecordFormat: 2, activityCaptureFormat: format },
+      document: room.document, documentName: room.documentName,
+    }), (error) => error.code === 'ACTIVITY_FORMAT_MISMATCH' && error.reason === 'ACTIVITY_FORMAT_MISMATCH');
+  }
+  assert.doesNotThrow(() => registry.beforeSync({
+    context: { roomGeneration: room.generation, graphRecordFormat: 2, activityCaptureFormat: 1 },
+    document: room.document, documentName: room.documentName,
+  }));
+  assert.throws(() => registry.authenticate(room.documentName, room.generation, 'both-mismatched', '1', '2'),
+    (error) => error.reason === 'GRAPH_FORMAT_MISMATCH');
+  assert.throws(() => registry.beforeSync({
+    context: { roomGeneration: room.generation, graphRecordFormat: 1, activityCaptureFormat: 2 },
+    document: room.document, documentName: room.documentName,
+  }), (error) => error.reason === 'GRAPH_FORMAT_MISMATCH');
 });

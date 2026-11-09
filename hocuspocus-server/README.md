@@ -179,6 +179,42 @@ The format change requires a coordinated frontend/server/backend maintenance rel
 
 See [ADR-0003](../docs/adr/0003-field-grained-graph-collaboration.md) for conflict units and the [implementation record](../plans/field-grained-graph-sync-implementation.md) for exercised checks and pending release gates.
 
+### Retained Changes transport
+
+Activity capture capability `1` is separate from live graph format `2`. Startup
+advertises `activity_capture_format: 1`; browsers send `activityCaptureFormat=1`.
+Admission also checks the backend's support for durable semantic format `2`.
+Missing or incompatible support blocks editing before synchronization. New
+semantic batches carry sparse graph/wiki content plus ordered attributed action
+inputs; legacy format-1 bytes, hashes and recovery remain unchanged. The SQLite
+journal schema remains version 2.
+
+Guarded graph commands use one authenticated `changes-command` socket frame with
+`request_id`, `room_generation`, `command_id`, `command_kind`, `target_ids` and a
+base64 Yjs `update`. Before mutation, the server checks admission, descriptor
+shape, causal dependencies and capacity. Observed effects determine projectable
+action kinds and target coverage; compatible original selections and the command
+UUID are preserved. Compound graph effects can produce several action inputs
+sharing that execution UUID. A processed response is not durable acceptance.
+Raw wiki updates retain their Lexical binding origins.
+
+The browser keeps ordered raw predecessors and individual graph frames in a
+bounded document-owned queue. Same-account, same-generation provider replacement
+replays predecessors before dependent commands. Processed replies prune only
+covered predecessors; successful durable acceptance acknowledges only its
+captured prefix, leaving newer input pending. Changing account or generation does
+not upload the outgoing document's queue as another account's work. This does
+not promise recovery of unaccepted offline history after generation replacement.
+
+Content, retained activity and the applied checkpoint commit together in TypeDB.
+Only successful projection publishes a content-free `changes-invalidated`
+signal; no retained rows are broadcast under cached socket authorization.
+Readers refetch through the currently authorized HTTP interface. Retained-feed
+expiry is backend-owned and independent of recovery-payload retirement. Follow
+[ADR-0004](../docs/adr/0004-retained-changes-projection.md) for the matched-image,
+schema-upgrade and human-review gates, including the separate pre-existing
+live-socket revocation release blocker.
+
 
 ### Recovering interrupted maintenance
 

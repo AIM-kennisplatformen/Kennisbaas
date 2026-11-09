@@ -1,5 +1,6 @@
 import http from 'http';
 import { Server } from '@hocuspocus/server';
+import * as Y from 'yjs';
 import { createControlRequestHandler } from './control-server.js';
 import { createMemoryDiagnostics } from './memory-diagnostics.js';
 import {
@@ -9,10 +10,41 @@ import {
   getKnowledgebaseSlug,
   populateYDocFromGraph,
 } from './extensions/typedb-sync.js';
-import { createRoomRegistry, GRAPH_RECORD_FORMAT, ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
+import { createRoomRegistry, GRAPH_RECORD_FORMAT, ACTIVITY_CAPTURE_FORMAT, ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
 import { createAcceptanceOperation, acceptanceError } from './acceptance-operation.js';
 import { createJournalCoordinator } from './journal-coordinator.js';
-import { createGraphCapacityGuard } from './graph-capacity.js';
+import { createGraphCapacityGuard, MAX_GRAPH_RECORDS } from './graph-capacity.js';
+
+const CONTROL_FRAME_BYTES = 16_384;
+const GRAPH_COMMAND_FRAME_BYTES = 64 * 1024 * 1024;
+const COMMAND_FIELDS = new Set(['type', 'request_id', 'room_generation', 'command_id', 'command_kind', 'target_ids', 'update']);
+const GRAPH_COMMAND_KINDS = new Set(['move', 'set-field', 'create', 'delete']);
+const COMMAND_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function graphCommandDescriptor(request) {
+  if (Object.keys(request).some((field) => !COMMAND_FIELDS.has(field))
+    || typeof request.request_id !== 'string' || request.request_id.length === 0 || request.request_id.length > 128
+    || typeof request.room_generation !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(request.room_generation)
+    || typeof request.command_id !== 'string' || !COMMAND_UUID.test(request.command_id)
+    || !GRAPH_COMMAND_KINDS.has(request.command_kind)
+    || !Array.isArray(request.target_ids) || request.target_ids.length === 0 || request.target_ids.length > MAX_GRAPH_RECORDS
+    || request.target_ids.some((id) => typeof id !== 'string' || !id.trim())
+    || typeof request.update !== 'string' || request.update.length === 0) {
+    throw acceptanceError('INVALID_REQUEST');
+  }
+  const targets = new Set(request.target_ids);
+  if (targets.size !== request.target_ids.length) throw acceptanceError('INVALID_REQUEST');
+  return Object.freeze({ command_id: request.command_id, command_kind: request.command_kind,
+    target_ids: Object.freeze([...targets].sort()) });
+}
+
+function decodeCommandUpdate(encoded) {
+  const update = Buffer.from(encoded, 'base64');
+  if (update.length === 0 || update.length > GRAPH_COMMAND_FRAME_BYTES || update.toString('base64') !== encoded) {
+    throw acceptanceError('INVALID_REQUEST');
+  }
+  return update;
+}
 
 const ALLOWED_DEBUG_HEADERS = new Set([
   'host',
@@ -101,14 +133,44 @@ export function createRuntime({
     }
   };
 
+  function assertGraphWriter(payload) {
+    assertWritable(payload.documentName);
+    roomRegistry.beforeSync(payload);
+    if (payload.type === 1 || payload.type === 2) {
+      payload.document.__actionCapture?.assertWritable(payload.context);
+    }
+  }
+
   function onStateless({ document, documentName, connection, context = connection?.context, payload }) {
     let request;
     let record;
     let reserved = false;
     const respond = (message) => connection.sendStateless(JSON.stringify(message));
     try {
-      if (typeof payload !== 'string' || payload.length > 16_384) throw acceptanceError('INVALID_REQUEST');
+      if (typeof payload !== 'string' || payload.length > GRAPH_COMMAND_FRAME_BYTES
+        || Buffer.byteLength(payload, 'utf8') > GRAPH_COMMAND_FRAME_BYTES) throw acceptanceError('INVALID_REQUEST');
       request = JSON.parse(payload);
+      if (request?.type === 'changes-command') {
+        const descriptor = graphCommandDescriptor(request);
+        const current = connection?.context;
+        if (!context?.auth || context.auth.user_id !== current?.auth?.user_id
+          || context.auth.kb_id !== current?.auth?.kb_id
+          || current?.auth?.kb_slug !== getKnowledgebaseSlug(documentName)) throw acceptanceError('AUTHENTICATION_FAILED');
+        if (connection.readOnly) throw acceptanceError('READ_ONLY');
+        if (request.room_generation !== current.roomGeneration) throw acceptanceError('ROOM_GENERATION_CHANGED');
+        if (!document.__actionCapture) throw acceptanceError('GRAPH_LOAD_FAILED');
+        const sync = { document, documentName, connection, context: current, type: 2 };
+        assertGraphWriter(sync);
+        const update = decodeCommandUpdate(request.update);
+        graphCapacity.beforeSync({ ...sync, payload: update, requireCausalDependencies: true });
+        // This branch stays synchronous inside the existing Connection frame
+        // critical section. Processed means applied to Yjs, never durable save.
+        document.__actionCapture.applyCommand(connection, descriptor, (origin) => Y.applyUpdate(document, update, origin));
+        respond({ type: 'changes-command-result', request_id: request.request_id,
+          room_generation: request.room_generation, command_id: request.command_id, status: 'ok' });
+        return Promise.resolve();
+      }
+      if (Buffer.byteLength(payload, 'utf8') > CONTROL_FRAME_BYTES) throw acceptanceError('INVALID_REQUEST');
       if (!['accept', 'projection-status'].includes(request.type)
         || typeof request.request_id !== 'string' || request.request_id.length === 0
         || request.request_id.length > 128) throw acceptanceError('INVALID_REQUEST');
@@ -144,6 +206,14 @@ export function createRuntime({
       if (reserved) {
         record.statelessPending -= 1;
         record.protectedOperations -= 1;
+      }
+      if (request?.type === 'changes-command') {
+        respond({ type: 'changes-command-result',
+          request_id: typeof request.request_id === 'string' && request.request_id.length <= 128 ? request.request_id : undefined,
+          room_generation: typeof request.room_generation === 'string' && request.room_generation.length <= 128 ? request.room_generation : undefined,
+          command_id: typeof request.command_id === 'string' && COMMAND_UUID.test(request.command_id) ? request.command_id : undefined,
+          status: 'error', errorCode: error?.reason ?? error?.code ?? 'INVALID_REQUEST' });
+        return Promise.resolve();
       }
       respond({ type: request?.type === 'projection-status' ? 'projection-status' : 'acceptance',
         request_id: request?.request_id, room_generation: request?.room_generation,
@@ -197,19 +267,20 @@ export function createRuntime({
       }
       const generation = requestParameters?.get('roomGeneration');
       const graphRecordFormat = requestParameters?.get('graphRecordFormat');
-      roomRegistry.authenticate(documentName, generation, socketId, graphRecordFormat);
+      const activityCaptureFormat = requestParameters?.get('activityCaptureFormat');
+      roomRegistry.authenticate(documentName, generation, socketId, graphRecordFormat, activityCaptureFormat);
       connectionConfig.readOnly = false;
       return {
         user: { name: auth.username, kbSlug: auth.kb_slug },
         auth,
         roomGeneration: generation,
         graphRecordFormat: GRAPH_RECORD_FORMAT,
+        activityCaptureFormat: ACTIVITY_CAPTURE_FORMAT,
       };
     },
 
     beforeSync(payload) {
-      assertWritable(payload.documentName);
-      roomRegistry.beforeSync(payload);
+      assertGraphWriter(payload);
       graphCapacity.beforeSync(payload);
     },
 
@@ -336,6 +407,19 @@ export function createRuntime({
       + 'hocuspocus.documents and hocuspocus.getConnectionsCount()',
     );
   }
+  const unsubscribeChanges = journal.onProjected?.(({ slug, kb_id: kbId, data_epoch: epoch, revision }) => {
+    const documentName = `kb-${slug}`;
+    const record = roomRegistry?.rooms.get(documentName);
+    if (!record || record.state === 'evicting' || record.document !== hocuspocus.documents.get(documentName)
+      || record.document.__journalCheckpoint?.kb_id !== kbId
+      || record.document.__journalCheckpoint?.data_epoch !== epoch) return;
+    const message = JSON.stringify({ type: 'changes-invalidated', kb_id: kbId, revision, room_generation: record.generation });
+    for (const connection of record.browserConnections.values()) {
+      if (connection.context?.auth?.kb_id !== kbId || connection.context.roomGeneration !== record.generation) continue;
+      try { connection.sendStateless(message); }
+      catch { /* This advisory header cannot change the committed projection. */ }
+    }
+  });
   // Number() rather than parseInt() on purpose: parseInt("30s") is 30, so a
   // plausible typo would poll every 30 milliseconds instead of every 30 seconds
   // and bury the very logs it was set to produce. Anything that is not a whole
@@ -465,6 +549,7 @@ export function createRuntime({
     },
     async close() {
       ready = false;
+      unsubscribeChanges?.();
       memoryDiagnostics.stop();
       memoryDiagnostics.snapshot('runtime:shutdown:start');
       await roomRegistry.shutdown();

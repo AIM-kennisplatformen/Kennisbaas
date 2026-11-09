@@ -10,7 +10,7 @@ import { GraphContextMenu } from '@/components/GraphContextMenu';
 import { DetailPanel } from '@/components/DetailPanel';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
 import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog';
-import { TodoDrawer } from '@/components/TodoDrawer';
+import { SharedDrawer } from '@/components/SharedDrawer';
 import { TypeSelectorMenu } from '@/components/TypeSelectorMenu';
 import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
 import { YjsProvider } from '@/contexts/YjsContext';
@@ -68,7 +68,7 @@ export function GraphWorkspace({
   // Opt-in: the drawer is fixed-position chrome that shifts everything rendered
   // after it, which moves the detail-panel wrapper over the graph pane. Only the
   // scenarios that assert on the todo list should pay for that.
-  realTodoDrawer = false,
+  realSharedDrawer = false,
   editingState = CollaborationEditing.ENABLED,
 }) {
   const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
@@ -403,7 +403,7 @@ export function GraphWorkspace({
             selectedCount={selectedIds.size}
             onDeselectAll={() => { setSelectedIds(new Set()); setMenuState(null); }}
           />
-          {realTodoDrawer && <TodoDrawer onSelectNode={NOOP} />}
+          {realSharedDrawer && <SharedDrawer onSelectNode={NOOP} />}
           <TypeSelectorMenu
             open={tsmOpen}
             anchorPosition={{ x: 500, y: 300 }}
