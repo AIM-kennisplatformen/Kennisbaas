@@ -15,7 +15,8 @@ from type_bridge.crud.formatting import format_value
 from app.models.changes import (
     ActivityActor, ActivityInput, ActivityValue, CapturedAction, ContentInput, GraphAction,
     GraphFieldChange, GraphRecordChange, LabelContribution, LabelGroupSupport, LabelInputCancel,
-    LabelInputFact, LabelInputStart, LabelInputState, WikiContentChange, validate_activity_inputs,
+    LabelInputFact, LabelInputStart, LabelInputState, PositionChange, TypedGroupChange,
+    WikiContentChange, validate_activity_inputs,
 )
 from app.models.schemas import require_graph_schema
 from app.services.stream_maintenance import StreamMaintenanceError, retention_barrier
@@ -130,7 +131,8 @@ class ChangesService:
     def _end_other_position_groups(self, tx: Any, action: GraphAction, revision: int) -> None:
         overlap = " or ".join(
             f"{{ $group has activity_target_id {format_value(change.object_id)}; }}"
-            for change in action.changes if change.before != change.after
+            for change in action.changes
+            if isinstance(change, PositionChange) and change.before != change.after
         )
         rows = tx.execute(
             f"match $group isa activity_group, has activity_kb_id {format_value(self.kb_id)}, "
@@ -206,7 +208,8 @@ class ChangesService:
             }
             current_fields = {
                 (change.object_kind, change.object_id, change.property)
-                for change in action.changes if change.before != change.after
+                for change in action.changes
+                if not isinstance(change, WikiContentChange) and change.before != change.after
             }
             if previous_fields != current_fields:
                 return None
@@ -222,7 +225,7 @@ class ChangesService:
             for change in details["changes"]
         }
         for change in action.changes:
-            if not movement and change.before == change.after:
+            if isinstance(change, WikiContentChange) or (not movement and change.before == change.after):
                 continue
             field = (change.object_kind, change.object_id, change.property)
             original = changes.get(field)
@@ -397,14 +400,18 @@ class ChangesService:
         self, tx: Any, action: GraphAction, sequence: int, revision: int,
         *, label_input_id: str | None = None, wiki_owners: set[str] | None = None,
     ) -> Any | None:
-        effective = [change for change in action.changes if change.before != change.after]
+        # A wiki transaction can also contain real graph effects. Keep its
+        # authenticated execution identity, but never retain wiki fingerprints.
+        effective = [change for change in action.changes
+                     if not isinstance(change, WikiContentChange) and change.before != change.after]
         self._mark_input_interference(tx, action, label_input_id)
         self._end_other_label_groups(tx, action, revision)
-        movement = action.command_kind == "move"
-        rename = action.command_kind == "set-field" and all(
-            (change.object_kind == "concept" and change.property == "label")
-            or (change.object_kind == "arrow" and change.property in {"label_forward", "label_backward"})
-            for change in effective
+        movement = bool(effective) and all(isinstance(change, PositionChange) for change in effective)
+        rename = bool(effective) and all(
+            isinstance(change, GraphFieldChange) and (
+                (change.object_kind == "concept" and change.property == "label")
+                or (change.object_kind == "arrow" and change.property in {"label_forward", "label_backward"})
+            ) for change in effective
         )
         records = [change for change in effective if isinstance(change, GraphRecordChange)]
         lifecycle_kind = None
@@ -417,13 +424,21 @@ class ChangesService:
             # A real wiki-binding transaction retains its raw wiki-edit kind
             # and execution identity. Only its graph snapshots enter this row.
             effective = records
-        if not movement and not rename and not lifecycle:
+        if not effective:
             self._end_contributor_group(tx, action, revision)
             return None
-        if movement:
+        if any(isinstance(change, PositionChange) for change in effective):
             self._end_other_position_groups(tx, action, revision)
-        category = ("creation" if lifecycle_kind == "create" else "deletion") if lifecycle else ("movement" if movement else "rename")
-        group = None if lifecycle else self._continuing_graph_group(tx, action, category)
+        if lifecycle:
+            category = "creation" if lifecycle_kind == "create" else "deletion"
+        elif any(isinstance(change, TypedGroupChange) for change in effective):
+            category = "type-change"
+        elif any(change.object_kind == "arrow" and change.property == "flipped_direction" for change in effective):
+            category = "direction"
+        else:
+            category = "movement" if movement else "rename" if rename else "property"
+        groupable = category in {"movement", "rename"}
+        group = self._continuing_graph_group(tx, action, category) if groupable else None
         support = None
         if group is not None:
             if group.activity_label_support_json is not None:
@@ -436,7 +451,7 @@ class ChangesService:
             group_id = str(uuid4())
             targets = [{
                 "object_id": change.object_id, "object_kind": change.object_kind, "label": change.label,
-            } for change in (effective if lifecycle else action.changes)]
+            } for change in effective]
             if lifecycle_kind == "delete":
                 targets.extend({"object_id": change.object_id, "object_kind": "wiki", "label": change.label}
                                for change in effective if change.object_kind == "concept" and change.object_id in (wiki_owners or ()))
@@ -451,8 +466,9 @@ class ChangesService:
                     }
                 changes.append(values)
             details = {"changes": changes}
-            if lifecycle:
+            if not groupable:
                 details.update(action_id=str(action.action_id), command_id=str(action.command_id), target_ids=action.target_ids)
+            if lifecycle:
                 concepts = sum(target["object_kind"] == "concept" for target in targets)
                 arrows = sum(target["object_kind"] == "arrow" for target in targets)
                 primary = next((target for target in targets if target["object_kind"] == "concept"), targets[0])
@@ -460,8 +476,9 @@ class ChangesService:
                 subject = primary["label"] if concepts == 1 or (concepts == 0 and arrows == 1) else f"{concepts} concepts" if concepts else f"{arrows} arrows"
                 summary = f"{verb} {subject}" + (" and connected content" if len(targets) > 1 else "")
             else:
-                verb = "Moved" if movement else "Renamed"
-                summary = f"{verb} {targets[0]['label']}" if len(targets) == 1 else f"{verb} {len(targets)} concepts"
+                verb = {"movement": "Moved", "rename": "Renamed", "property": "Updated",
+                        "type-change": "Changed type of", "direction": "Changed direction of"}[category]
+                summary = f"{verb} {targets[0]['label']}" if len(targets) == 1 else f"{verb} {len(targets)} objects"
             group = self._record(self.schema.package.ActivityGroup, {
                 "activity_group_id": group_id,
                 "activity_kb_id": self.kb_id,
@@ -475,7 +492,7 @@ class ChangesService:
                 "activity_latest_content_at": action.occurred_at,
                 "activity_content_sequence": sequence,
                 "activity_revision": revision,
-                "activity_status": "completed" if lifecycle else "active",
+                "activity_status": "active" if groupable else "completed",
                 "activity_visible": True,
                 "activity_expires_at": action.occurred_at + RETENTION,
             })

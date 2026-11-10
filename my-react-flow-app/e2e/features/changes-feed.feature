@@ -42,3 +42,15 @@ Feature: Retained graph change transport
     Then Bob sees one historical cascade while the newly created concept survives
     When Bob reloads and reopens Changes from application-owned entry state
     Then the same creation and deletion identities and surviving graph remain readable
+
+  Scenario: Live saved property direction and type changes
+    Given Alice and Bob share the accepted Music seed graph for Changes
+    And Bob opens latest Changes before Alice edits
+    When Alice increments the original musician birth year through its property input
+    Then Bob sees the actual saved birth-year correction live
+    When Alice flips an existing arrow through its real direction command
+    Then Bob sees the saved direction without changed endpoints or labels
+    When Alice changes the original musician to a band through the type selector
+    Then Bob sees one atomic type replacement with the old subtype values
+    When Bob reloads and reopens Changes from application-owned entry state
+    Then the same property direction and type records and current graph survive reload

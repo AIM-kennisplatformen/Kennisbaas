@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw';
 import { CollaborationStartupScreen } from '@/App';
 import { CollaborationStatus } from '@/components/CollaborationStatus';
 import { runUserMutation } from '@/collaboration/collaborationSession';
-import { StartupState, useYjsProvider } from '@/hooks/useYjsProvider';
+import { ACTIVITY_CAPTURE_FORMAT, StartupState, useYjsProvider } from '@/hooks/useYjsProvider';
 import { createEntityRecord, readGraphRecord, setGraphField } from '@/yjs/graphRecords';
 import musicSchema from '../../fixtures/musicSchema.json';
 import { act } from '../react-act';
@@ -86,7 +86,7 @@ async function openStartup(body, { status = 200, kind = 'activity-format-mismatc
   }
 }
 
-const matchedStartup = () => ({ room_generation: generation, loadState: 'loaded', graph_record_format: 2, activity_capture_format: 3 });
+const matchedStartup = () => ({ room_generation: generation, loadState: 'loaded', graph_record_format: 2, activity_capture_format: ACTIVITY_CAPTURE_FORMAT });
 
 async function readyWithUnconfirmedLabel() {
   await openStartup(matchedStartup());
@@ -169,12 +169,14 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
   for (const row of [
     { name: 'Missing Changes capture support blocks startup', given: 'the collaboration service advertises graph format 2 without Changes capture support',
       body: { room_generation: generation, loadState: 'loaded', graph_record_format: 2 } },
-    { name: 'A different Changes capture format blocks startup', given: 'the collaboration service advertises graph format 2 and Changes capture format 4',
-      body: { ...matchedStartup(), activity_capture_format: 4 } },
+    { name: 'A different Changes capture format blocks startup', given: 'the collaboration service advertises graph format 2 and Changes capture format 5',
+      body: { ...matchedStartup(), activity_capture_format: 5 } },
     { name: 'Legacy action-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 2 and Changes capture format 1',
       body: { ...matchedStartup(), activity_capture_format: 1 } },
     { name: 'Legacy label-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 2 and Changes capture format 2',
       body: { ...matchedStartup(), activity_capture_format: 2 } },
+    { name: 'Legacy lifecycle-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 2 and Changes capture format 3',
+      body: { ...matchedStartup(), activity_capture_format: 3 } },
     { name: 'An incompatible backend cannot be opened as an offline graph', given: 'startup reports HTTP 409 ACTIVITY_BACKEND_INCOMPATIBLE',
       body: { status: 'error', documentName: 'kb-music', errorCode: 'ACTIVITY_BACKEND_INCOMPATIBLE' },
       options: { status: 409, reason: 'ACTIVITY_BACKEND_INCOMPATIBLE' } },
@@ -187,11 +189,11 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
   }
 
   Scenario('Matching Changes capture permits normal ready editing', ({ Given, Then, And }) => {
-    Given('graph format 2 and Changes capture format 3 open the shared graph', () => openStartup(matchedStartup()));
-    Then('the ready connection sends activity capture format 3 independently of graph format 2', async () => {
+    Given('graph format 2 and Changes capture format 4 open the shared graph', () => openStartup(matchedStartup()));
+    Then('the ready connection sends activity capture format 4 independently of graph format 2', async () => {
       expect(scenario.value).toMatchObject({ readyForIdentity: true, isReady: true, editingState: 'enabled', error: null });
       const parameters = new URL(transport.instances[0].options.url).searchParams;
-      expect(parameters.get('activityCaptureFormat')).toBe('3');
+      expect(parameters.get('activityCaptureFormat')).toBe('4');
       expect(parameters.get('graphRecordFormat')).toBe('2');
       expect(parameters.get('roomGeneration')).toBe(generation);
       await expect.element(screen.getByRole('status')).toBeVisible();
@@ -227,8 +229,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
   }
 
   Scenario('Graph format mismatch keeps priority over capture mismatch', ({ Given, Then, And }) => {
-    Given('both graph format 1 and Changes capture format 4 are incompatible', () => openStartup({
-      room_generation: generation, loadState: 'loaded', graph_record_format: 1, activity_capture_format: 4,
+    Given('both graph format 1 and Changes capture format 5 are incompatible', () => openStartup({
+      room_generation: generation, loadState: 'loaded', graph_record_format: 1, activity_capture_format: 5,
     }, { kind: 'graph-format-mismatch', reason: 'GRAPH_FORMAT_MISMATCH' }));
     Then('the existing graph-version block takes priority over Changes capture', async () => {
       await permanentlyBlocked();

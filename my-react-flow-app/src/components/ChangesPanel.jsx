@@ -1,8 +1,10 @@
-import { memo, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { memo, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { authedJson } from '../utils/apiClient';
 import { getCurrentEntry, getStoredUserSession } from '../utils/authSession';
 import { YjsContext } from '../contexts/YjsContext';
+import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
+import { formatTypeName } from '../utils/labelUtils';
 
 const coordinates = (point) => `(${point.x}, ${point.y})`;
 const signed = (value) => value > 0 ? `+${value}` : String(value);
@@ -34,12 +36,73 @@ const graphValue = (value) => value === null || value === '' ? '(empty)'
   : Array.isArray(value) ? value.length === 0 ? '(empty)' : value.map(graphValue).join(', ')
     : typeof value === 'boolean' ? value ? 'Yes' : 'No' : String(value);
 
+function schemaFieldNames(schema) {
+  const names = { ...GRAPH_FIELD_NAMES };
+  for (const attribute of schema?.base_attributes ?? []) {
+    if (attribute.label) names[attribute.name] = attribute.label;
+  }
+  for (const type of [...(schema?.concept_types ?? []), ...(schema?.arrow_types ?? [])]) {
+    for (const attribute of type.attributes) {
+      if (attribute.label) names[attribute.name] = attribute.label;
+    }
+  }
+  return names;
+}
+
+const propertyName = (field, names) => names[field] ?? graphFieldName(field);
+const propertyValue = (field, value) => field === 'type_name' ? formatTypeName(value)
+  : field === 'position' ? coordinates(value) : graphValue(value);
+
+function propertyRows(change) {
+  if (change.property !== 'typed') return [{ field: change.property, before: change.before, after: change.after }];
+  return [...new Set([...Object.keys(change.before), ...Object.keys(change.after)])].map((field) => ({
+    field,
+    before: Object.hasOwn(change.before, field) ? change.before[field] : undefined,
+    after: Object.hasOwn(change.after, field) ? change.after[field] : undefined,
+  }));
+}
+
+function PropertySummary({ entry, names }) {
+  const changes = entry.details.changes;
+  const typed = changes.find((change) => change.property === 'typed');
+  if (typed) return <p>{formatTypeName(typed.before.type_name)} <span className="sr-only">to</span><span aria-hidden="true">→</span> {formatTypeName(typed.after.type_name)}{changes.length > 1 && ` · ${changes.length - 1} other changed properties`}</p>;
+  if (changes.length > 1) return <p>{changes.length} properties changed</p>;
+  const [change] = changes;
+  const before = propertyValue(change.property, change.before);
+  const after = propertyValue(change.property, change.after);
+  return <p className="break-words">
+    <span className="font-medium">{propertyName(change.property, names)}: </span>
+    {before.length + after.length > INLINE_RENAME_LIMIT || Array.isArray(change.before) || Array.isArray(change.after)
+      ? 'Changed value'
+      : <>{before} <span className="sr-only">to</span><span aria-hidden="true">→</span> {after}</>}
+  </p>;
+}
+
+function PropertyDetails({ entry, names }) {
+  return entry.details.changes.map((change) => (
+    <section key={`${change.object_kind}:${change.object_id}:${change.property}`} className="space-y-3">
+      <p className="flex flex-wrap items-baseline gap-x-2 break-words font-medium"><span>{change.label}</span><TargetAvailability entry={entry} target={change} /></p>
+      {propertyRows(change).map(({ field, before, after }) => (
+        <div key={field} className="space-y-1">
+          <p className="break-words font-medium">{propertyName(field, names)}</p>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+            <dt className="text-gray-400">Before</dt>
+            <dd className="break-words whitespace-pre-wrap">{before === undefined ? '(not set)' : propertyValue(field, before)}</dd>
+            <dt className="text-gray-400">After</dt>
+            <dd className="break-words whitespace-pre-wrap">{after === undefined ? '(not set)' : propertyValue(field, after)}</dd>
+          </dl>
+        </div>
+      ))}
+    </section>
+  ));
+}
+
 function TargetAvailability({ entry, target }) {
   const availability = entry.target_availability?.find((item) => item.object_kind === target.object_kind && item.object_id === target.object_id);
   return availability?.available === false ? <span className="text-xs font-normal text-gray-400">Unavailable</span> : null;
 }
 
-function LifecycleDetails({ entry }) {
+function LifecycleDetails({ entry, names }) {
   const changes = new Map(entry.details.changes.map((change) => [`${change.object_kind}:${change.object_id}`, change]));
   return entry.targets.map((target) => {
     const change = changes.get(`${target.object_kind}:${target.object_id}`);
@@ -55,8 +118,8 @@ function LifecycleDetails({ entry }) {
           <dd className="break-all font-mono text-xs">{target.object_id}</dd>
           {record && Object.entries(record).filter(([field]) => field !== 'concept_uuid' && field !== 'arrow_uuid').map(([field, value]) => (
             <div key={field} className="contents">
-              <dt className="break-words text-gray-400">{graphFieldName(field)}</dt>
-              <dd className="break-words whitespace-pre-wrap">{graphValue(value)}</dd>
+              <dt className="break-words text-gray-400">{propertyName(field, names)}</dt>
+              <dd className="break-words whitespace-pre-wrap">{propertyValue(field, value)}</dd>
             </div>
           ))}
         </dl>
@@ -73,13 +136,14 @@ function lifecycleCounts(targets) {
   }).join(' · ');
 }
 
-const GraphEntry = memo(function GraphEntry({ entry }) {
+const GraphEntry = memo(function GraphEntry({ entry, names }) {
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const isRename = entry.category === 'rename';
   const isLifecycle = entry.category === 'creation' || entry.category === 'deletion';
+  const isProperty = entry.category === 'property' || entry.category === 'type-change' || entry.category === 'direction';
   const longLabels = isRename && entry.details.changes.some((change) => change.before.length + change.after.length > INLINE_RENAME_LIMIT);
-  const summary = isRename && (longLabels || entry.details.changes[0].object_kind === 'arrow')
+  const summary = isRename && entry.details.changes.length === 1 && (longLabels || entry.details.changes[0].object_kind === 'arrow')
     ? RENAME_SUMMARIES[entry.details.changes[0].property]
     : entry.summary;
   return (
@@ -114,9 +178,9 @@ const GraphEntry = memo(function GraphEntry({ entry }) {
         {expanded ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronRight aria-hidden="true" className="size-4 shrink-0" />}
       </button>
       <div className="space-y-1 px-4 pb-3 text-xs text-gray-300">
-        {isLifecycle ? <p>{lifecycleCounts(entry.targets)}</p> : entry.details.changes.map((change) => (
+        {isLifecycle ? <p>{lifecycleCounts(entry.targets)}</p> : isProperty ? <PropertySummary entry={entry} names={names} /> : entry.details.changes.map((change) => (
           <p key={`${change.object_kind}:${change.object_id}:${change.property}`} className="break-words">
-            {!isRename && entry.details.changes.length > 1 && <span className="font-medium">{change.label}: </span>}
+            {entry.details.changes.length > 1 && <span className="font-medium">{isRename ? propertyName(change.property, names) : change.label}: </span>}
             {isRename
               ? longLabels ? 'Long label change' : <>{displayLabelValue(change.before)} <span className="sr-only">to</span><span aria-hidden="true">→</span> {displayLabelValue(change.after)}</>
               : directionalDisplacement(change.displacement)}
@@ -125,9 +189,10 @@ const GraphEntry = memo(function GraphEntry({ entry }) {
       </div>
       {expanded && (
         <div id={detailsId} className="space-y-4 px-4 pb-4 text-sm text-gray-200">
-          {isLifecycle ? <LifecycleDetails entry={entry} /> : entry.details.changes.map((change) => (
+          {isLifecycle ? <LifecycleDetails entry={entry} names={names} /> : isProperty ? <PropertyDetails entry={entry} names={names} /> : entry.details.changes.map((change) => (
             <div key={`${change.object_kind}:${change.object_id}:${change.property}`}>
               <p className="mb-2 flex flex-wrap items-baseline gap-x-2 break-words font-medium"><span>{change.label}</span><TargetAvailability entry={entry} target={change} /></p>
+              {isRename && entry.details.changes.length > 1 && <p className="mb-1 font-medium">{propertyName(change.property, names)}</p>}
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
                 <dt className="text-gray-400">Before</dt>
                 <dd className="break-words whitespace-pre-wrap font-mono tabular-nums">{isRename ? displayLabelValue(change.before) : coordinates(change.before)}</dd>
@@ -182,6 +247,8 @@ function assertFeedScope(page, kbId) {
 
 /** Each mounted reader belongs to an authoritative entry and one account. */
 export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
+  const { schema } = useSchemaDiscovery();
+  const fieldNames = useMemo(() => schemaFieldNames(schema), [schema]);
   const identity = JSON.stringify([kbId, accountId]);
   const owner = JSON.stringify([kbId, accountId, kbSlug, token]);
   const collaboration = useContext(YjsContext);
@@ -356,7 +423,7 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
   return (
     <>
       {current.items.length > 0 ? (
-        <ol aria-label="Retained changes">{current.items.map((entry) => <GraphEntry key={entry.group_id} entry={entry} />)}</ol>
+        <ol aria-label="Retained changes">{current.items.map((entry) => <GraphEntry key={entry.group_id} entry={entry} names={fieldNames} />)}</ol>
       ) : current.nextCursor === null && !current.refreshError ? <p className="p-4 text-sm text-gray-300">No changes in the last 90 days.</p> : null}
       {current.refreshError && (
         <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">

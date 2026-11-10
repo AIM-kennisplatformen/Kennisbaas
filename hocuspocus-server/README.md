@@ -181,9 +181,9 @@ See [ADR-0003](../docs/adr/0003-field-grained-graph-collaboration.md) for confli
 
 ### Retained Changes transport
 
-Activity capture capability `3` is separate from live graph format `2`. Startup
-advertises `activity_capture_format: 3`; browsers send `activityCaptureFormat=3`.
-Hocuspocus requests backend startup with `activity_capture_format=3` and requires
+Activity capture capability `4` is separate from live graph format `2`. Startup
+advertises `activity_capture_format: 4`; browsers send `activityCaptureFormat=4`.
+Hocuspocus requests backend startup with `activity_capture_format=4` and requires
 that exact response capability plus durable semantic format `3` support. The
 backend rejects missing or mismatched request capabilities with HTTP 409 and
 `ACTIVITY_BACKEND_INCOMPATIBLE`; Hocuspocus keeps that a permanent mismatch, not
@@ -214,11 +214,25 @@ one pending prefix. Only wiki identities enter the deletion summary, not text or
 fingerprints. Feed reads batch current target availability for the returned IDs
 in their authorized KB transaction; availability does not rewrite content clocks.
 
-A mixed wiki-binding transaction can carry graph lifecycle effects under the
-raw `wiki-edit` command kind. Projection derives creation/deletion from actual
-graph record boundaries without rewriting that kind or its action/command IDs.
-Retained lifecycle details contain only graph snapshots; current wiki writing
-still saves normally and its content fingerprints do not enter the feed.
+A mixed wiki-binding transaction can carry graph lifecycle or property effects
+under the raw `wiki-edit` command kind. Projection derives the displayed graph
+category from actual effects without rewriting that kind or its action/command
+IDs. Retained details contain only graph changes; current wiki writing still
+saves normally and its content fingerprints do not enter the feed.
+
+Property, type-change and direction categories are completed per command, not
+merged through a new time window. One multi-field set-field input has one row;
+typed replacements take precedence over direction, then ordinary properties.
+Pure labels and positions keep their existing categories. Typed replacements
+retain supported before/after values, including arrow typed groups from the
+existing guarded binding API. Sparse tombstones and persistence reconstruction
+are not new user clears or lifecycle events. Routine property capture reads only
+changed ownerships; no full-record hydration or unchanged endpoint read is added.
+The frontend uses existing schema/display metadata for property/type labels.
+Capability 4 prevents older renderers from receiving these new categories and
+older backends from silently dropping them. Semantic format 3 and SQLite schema
+2 remain unchanged; accepted legacy payloads still replay with their original
+bytes and hashes. This adds no new editing, undo or appearance controls.
 
 Live label inputs add a field-bound `label_input_id` to ordinary guarded commands.
 Authenticated `changes-label-input` frames start or commit that lifetime, or

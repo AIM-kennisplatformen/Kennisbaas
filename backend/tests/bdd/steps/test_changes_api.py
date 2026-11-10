@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pytest_bdd import given, parsers, scenarios, then, when
 
+from app.routers.graph_v2 import ACTIVITY_CAPTURE_FORMAT
 from app.services import changes, graph_service
 
 
@@ -2941,13 +2942,15 @@ def verify_existing_graph_operation(
         else:
             assert set(concepts) == {"2d6c7c1d-3fd4-4d65-87ec-c3cf11021270", "8e7b41f6-20e6-4053-8655-f9fe96b21270"}
     items = read_changes(real_api_client, real_backend_state, changes_state)["items"]
-    if operation in {"create John Coltrane", "delete Nina Simone"}:
-        lifecycle, retained = items
-        assert lifecycle["category"] == ("creation" if operation == "create John Coltrane" else "deletion")
-        assert lifecycle["details"]["command_id"] == changes_state["graph_boundary_action"]["command_id"]
-        assert lifecycle["details"]["action_id"] == changes_state["graph_boundary_action"]["action_id"]
-    else:
-        retained, = items
+    saved, retained = items
+    expected_category = {
+        "create John Coltrane": "creation", "delete Nina Simone": "deletion",
+        "birth year 1970 to 1971": "property", "arrow direction false to true": "direction",
+        "musician to band formed in 2000": "type-change",
+    }[operation]
+    assert saved["category"] == expected_category
+    assert saved["details"]["command_id"] == changes_state["graph_boundary_action"]["command_id"]
+    assert saved["details"]["action_id"] == changes_state["graph_boundary_action"]["action_id"]
     assert retained["group_id"] == changes_state["first_movement"]["group_id"]
     assert_horizontal_movement(retained, real_backend_state, changes_state, before_x=12, after_x=22, dx=10)
 
@@ -3642,7 +3645,7 @@ def inspect_backend_projection_formats(
 ) -> None:
     changes_state["semantic_startup_response"] = real_api_client.get(
         f"/internal/knowledgebases/{real_backend_state.music.slug}/startup-status",
-        params={"activity_capture_format": "3"},
+        params={"activity_capture_format": ACTIVITY_CAPTURE_FORMAT},
         headers=service_headers(real_backend_state),
     )
 
@@ -3656,7 +3659,7 @@ def supported_backend_semantic_formats(changes_state: dict[str, Any]) -> None:
     assert status["has_graph_database"] is True
     assert status["has_graph_data"] is True
     assert status["supported_semantic_formats"] == [1, 2, 3]
-    assert status["activity_capture_format"] == 3
+    assert status["activity_capture_format"] == ACTIVITY_CAPTURE_FORMAT
 
 
 @when("Alice saves one wiki-edit command with a birth-year correction in the same transaction")
@@ -3725,7 +3728,15 @@ def read_atomic_mixed_wiki_graph_effects(
     )
     assert current_wiki.status_code == 200, current_wiki.text
     assert current_wiki.json() == {"wiki_content": "A jazz trumpeter and composer."}
-    retained, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    property_entry, retained = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert property_entry["category"] == "property"
+    assert property_entry["command_kind"] == "wiki-edit"
+    assert property_entry["details"]["changes"] == [{
+        "object_id": "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270", "object_kind": "concept", "label": "Miles Davis",
+        "property": "birth_year", "before": 1970, "after": 1971,
+    }]
+    assert "sha256" not in json.dumps(property_entry)
+    assert "A jazz trumpeter and composer." not in json.dumps(property_entry)
     assert retained["group_id"] == changes_state["first_movement"]["group_id"]
     assert retained["content_sequence"] == retained["contributors"][0]["last_content_sequence"] == 1
     assert retained["latest_content_at"] == changes_state["first_movement"]["latest_content_at"]
@@ -4233,7 +4244,7 @@ def read_lifecycle_startup_capability(changes_state: dict[str, Any], result: str
     else:
         assert result == "admits"
         assert response.status_code == 200, response.text
-        assert response.json()["activity_capture_format"] == 3
+        assert response.json()["activity_capture_format"] == ACTIVITY_CAPTURE_FORMAT
         assert response.json()["supported_semantic_formats"] == [1, 2, 3]
 
 
@@ -4318,3 +4329,269 @@ def read_one_mixed_lifecycle_summary(
     assert entry["command_kind"] == "wiki-edit"
     assert "sha256" not in json.dumps(entry)
     assert changes_state["mixed_lifecycle_writing"] not in json.dumps(entry)
+
+
+PROPERTY_CONCEPT_ID = "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+PROPERTY_ARROW_ID = "80e452c0-c85d-4df8-b71c-468d56021270"
+
+
+def submit_property_command(
+    state: SimpleNamespace, client: TestClient, scenario: dict[str, Any], clock: ChangesClock,
+    *, concepts: list[dict[str, Any]], arrows: list[dict[str, Any]], captured: list[dict[str, Any]],
+) -> None:
+    payload = batch(scenario["checkpoint"], f"changes-properties-{uuid4()}")
+    ordinal = scenario.get("action_ordinal", 0) + 1
+    actor = scenario["alice"]
+    action = {
+        "kind": "action", "capture_id": "ba52d81e-a3b8-4636-b066-edaa25f3d37b",
+        "capture_ordinal": ordinal, "action_id": str(uuid4()), "command_id": str(uuid4()),
+        "command_kind": "set-field", "target_ids": list(dict.fromkeys(change["object_id"] for change in captured)),
+        "actor": {"user_id": actor.user_id, "name": actor.name, "avatar": {"initials": "Al", "color": "#14B8A6"}},
+        "occurred_at": clock.now().isoformat(), "changes": captured,
+    }
+    payload.update(format_version=3, concepts=concepts, arrows=arrows, inputs=[action])
+    response = client.post(
+        f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    scenario.update(
+        property_action=action, property_payload=payload, projection=response,
+        checkpoint=response.json()["checkpoint"], action_ordinal=ordinal,
+    )
+
+
+def property_change(field: str, before: Any, after: Any, *, arrow: bool = False) -> dict[str, Any]:
+    return {
+        "object_id": PROPERTY_ARROW_ID if arrow else PROPERTY_CONCEPT_ID,
+        "object_kind": "arrow" if arrow else "concept", "label": "performs with" if arrow else "Miles Davis",
+        "property": field, "before": before, "after": after,
+    }
+
+
+@when(parsers.parse('Alice saves the supported property command "{operation}"'))
+def save_supported_property_command(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient,
+    changes_state: dict[str, Any], changes_clock: ChangesClock, operation: str,
+) -> None:
+    commands = {
+        "birth year correction": ([{"concept_uuid": PROPERTY_CONCEPT_ID, "birth_year": 1971}], [],
+                                  [property_change("birth_year", 1970, 1971)]),
+        "optional birth year clear": ([{"concept_uuid": PROPERTY_CONCEPT_ID, "birth_year": None}], [],
+                                     [property_change("birth_year", 1970, None)]),
+        "concept description": ([{"concept_uuid": PROPERTY_CONCEPT_ID, "description": "Trumpeter and composer."}], [],
+                                [property_change("description", "Trumpeter.", "Trumpeter and composer.")]),
+        "arrow description empty": ([], [{"arrow_uuid": PROPERTY_ARROW_ID, "description": ""}],
+                                    [property_change("description", "Shared performance.", "", arrow=True)]),
+        "arrow direction flip": ([], [{"arrow_uuid": PROPERTY_ARROW_ID, "flipped_direction": True}],
+                                 [property_change("flipped_direction", False, True, arrow=True)]),
+        "saved unplaced appearance": ([{"concept_uuid": PROPERTY_CONCEPT_ID, "is_unplaced": True}], [],
+                                      [property_change("is_unplaced", False, True)]),
+        "multiple concept properties": ([{"concept_uuid": PROPERTY_CONCEPT_ID, "birth_year": 1971, "description": "Trumpeter and composer."}], [],
+                                        [property_change("birth_year", 1970, 1971),
+                                         property_change("description", "Trumpeter.", "Trumpeter and composer.")]),
+        "musician to band": ([{"concept_uuid": PROPERTY_CONCEPT_ID, "type_name": "band", "birth_year": None, "formed_year": 2000}], [],
+                             [property_change("typed", {"type_name": "musician", "birth_year": 1970},
+                                              {"type_name": "band", "formed_year": 2000})]),
+    }
+    concepts, arrows, captured = commands[operation]
+    changes_state["property_before"] = read_projection_snapshot(real_api_client, real_backend_state)
+    submit_property_command(real_backend_state, real_api_client, changes_state, changes_clock,
+                            concepts=concepts, arrows=arrows, captured=captured)
+
+
+@then("its exact saved values are checkpointed without changing omitted graph or wiki fields")
+def read_saved_property_values(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    assert graph["checkpoint"] == changes_state["checkpoint"]
+    before = changes_state["property_before"]
+    assert len(graph["concepts"]) == len(before["concepts"]) == 2
+    assert len(graph["arrows"]) == len(before["arrows"]) == 1
+    artist = next(record for record in graph["concepts"] if record["concept_uuid"] == PROPERTY_CONCEPT_ID)
+    original = next(record for record in before["concepts"] if record["concept_uuid"] == PROPERTY_CONCEPT_ID)
+    for field in ("concept_uuid", "label", "position_x", "position_y", "wiki_content", "created_at"):
+        assert artist[field] == original[field]
+    assert next(record for record in graph["concepts"] if record["concept_uuid"] != PROPERTY_CONCEPT_ID) == next(
+        record for record in before["concepts"] if record["concept_uuid"] != PROPERTY_CONCEPT_ID)
+    arrow, = graph["arrows"]
+    original_arrow, = before["arrows"]
+    for field in ("arrow_uuid", "type_name", "source_concept_uuid", "target_concept_uuid", "label_forward", "label_backward", "created_at"):
+        assert arrow[field] == original_arrow[field]
+    changes_by_field = {change["property"]: change for change in changes_state["property_action"]["changes"]}
+    for change in changes_by_field.values():
+        saved = arrow if change["object_kind"] == "arrow" else artist
+        if change["property"] == "typed":
+            assert saved["type_name"] == "band"
+            assert saved["formed_year"] == 2000
+            assert "birth_year" not in saved
+        else:
+            assert saved.get(change["property"]) == change["after"]
+    if "description" not in changes_by_field:
+        assert artist["description"] == "Trumpeter."
+        assert arrow["description"] == "Shared performance."
+    if "birth_year" not in changes_by_field and "typed" not in changes_by_field:
+        assert artist["birth_year"] == 1970
+    if "flipped_direction" not in changes_by_field:
+        assert arrow["flipped_direction"] is False
+
+
+def assert_saved_property_entry(entry: dict[str, Any], scenario: dict[str, Any], category: str) -> None:
+    action = scenario["property_action"]
+    assert entry["category"] == category
+    assert entry["command_kind"] == "set-field"
+    assert entry["status"] == "completed"
+    assert entry["details"]["action_id"] == action["action_id"]
+    assert entry["details"]["command_id"] == action["command_id"]
+    assert entry["details"]["target_ids"] == action["target_ids"]
+    assert entry["details"]["changes"] == action["changes"]
+    assert entry["targets"] == list({(change["object_kind"], change["object_id"]): {
+        "object_id": change["object_id"], "object_kind": change["object_kind"], "label": change["label"],
+    } for change in action["changes"]}.values())
+    contributor, = entry["contributors"]
+    assert contributor["user_id"] == scenario["alice"].user_id
+    assert contributor["name"] == "Alice Vermeer"
+    assert contributor["avatar"] == action["actor"]["avatar"]
+    assert entry["latest_content_at"] == action["occurred_at"].replace("+00:00", "Z")
+    assert "has_wiki" not in json.dumps(entry["details"])
+
+
+@then(parsers.parse('the reader sees one completed "{category}" action with the original command and exact logical changes'))
+def read_one_saved_property_action(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], category: str,
+) -> None:
+    entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert_saved_property_entry(entry, changes_state, category)
+
+
+@when("the reader records that saved property action")
+def remember_saved_property_action(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert_saved_property_entry(entry, changes_state, "type-change")
+    changes_state["retained_property"] = entry
+
+
+@when("the service replays the property input and repeats already-absent source-type tombstones")
+def repeat_property_transport(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    payload = deepcopy(changes_state["property_payload"])
+    url = f"/internal/knowledgebases/{real_backend_state.music.slug}/delta"
+    replay = real_api_client.post(url, headers=service_headers(real_backend_state), json=payload)
+    assert replay.status_code == 200, replay.text
+    payload.update(sequence=changes_state["checkpoint"]["applied_sequence"] + 1, batch_id=f"changes-property-prefix-{uuid4()}")
+    response = real_api_client.post(url, headers=service_headers(real_backend_state), json=payload)
+    assert response.status_code == 200, response.text
+    changes_state["checkpoint"] = response.json()["checkpoint"]
+
+
+@then("only the original type-change action remains with its musician values and band values")
+def read_repeated_type_property(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert entry == changes_state["retained_property"]
+    assert_saved_property_entry(entry, changes_state, "type-change")
+
+
+@when("Alice saves a sparse property transport with equal values and no description update")
+def save_equal_property_transport(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient,
+    changes_state: dict[str, Any], changes_clock: ChangesClock,
+) -> None:
+    submit_property_command(real_backend_state, real_api_client, changes_state, changes_clock,
+                            concepts=[{"concept_uuid": PROPERTY_CONCEPT_ID, "birth_year": 1970}], arrows=[],
+                            captured=[property_change("birth_year", 1970, 1970)])
+
+
+@then("only one movement remains from (12, 34) to (37, 34) with the original saved properties")
+def read_unchanged_property_movement(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert_horizontal_movement(entry, real_backend_state, changes_state, before_x=12, after_x=37, dx=25)
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    artist = next(record for record in graph["concepts"] if record["concept_uuid"] == PROPERTY_CONCEPT_ID)
+    assert artist["birth_year"] == 1970
+    assert artist["description"] == "Trumpeter."
+    assert artist["wiki_content"] == "A jazz trumpeter."
+
+
+@given(parsers.parse('an authorized DEMAND problem has code "{code}" and domains "{first}" and "{second}"'))
+def seed_property_collection(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+    code: str, first: str, second: str,
+) -> None:
+    kb = real_backend_state.knowledgebases.create_kb("Property collections", "demand")
+    real_backend_state.knowledgebases.assign_team(kb.kb_id, real_backend_state.team_a.team_id)
+    state = SimpleNamespace(**{**vars(real_backend_state), "music": kb})
+    graph = real_api_client.get(f"/internal/knowledgebases/{kb.slug}/graph", headers=service_headers(state))
+    assert graph.status_code == 200, graph.text
+    payload = batch(graph.json()["checkpoint"], f"changes-collection-seed-{uuid4()}")
+    payload["concepts"] = [{"concept_uuid": PROPERTY_CONCEPT_ID, "type_name": "problem", "label": "Miles Davis",
+                            "code": code, "domain": [first, second], "description": "Preserved problem.",
+                            "position_x": 12, "position_y": 34}]
+    response = real_api_client.post(f"/internal/knowledgebases/{kb.slug}/delta", headers=service_headers(state), json=payload)
+    assert response.status_code == 200, response.text
+    changes_state.update(property_state=state, checkpoint=response.json()["checkpoint"])
+
+
+@when(parsers.parse('Alice changes only the problem code to "{code}"'))
+def save_collection_omission(
+    real_api_client: TestClient, changes_state: dict[str, Any], changes_clock: ChangesClock, code: str,
+) -> None:
+    submit_property_command(changes_state["property_state"], real_api_client, changes_state, changes_clock,
+                            concepts=[{"concept_uuid": PROPERTY_CONCEPT_ID, "code": code}], arrows=[],
+                            captured=[property_change("code", "P1", code)])
+
+
+@then("the saved domains remain unchanged and only the code change is retained")
+def read_preserved_collection(real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    state = changes_state["property_state"]
+    graph = read_projection_snapshot(real_api_client, state)
+    problem, = graph["concepts"]
+    assert problem["code"] == "P2"
+    assert sorted(problem["domain"]) == ["Data Governance", "DataOps"]
+    entry, = read_changes(real_api_client, state, changes_state)["items"]
+    assert_saved_property_entry(entry, changes_state, "property")
+
+
+@when("Alice clears the problem code and domain collection in one command")
+def save_collection_clear(
+    real_api_client: TestClient, changes_state: dict[str, Any], changes_clock: ChangesClock,
+) -> None:
+    submit_property_command(changes_state["property_state"], real_api_client, changes_state, changes_clock,
+                            concepts=[{"concept_uuid": PROPERTY_CONCEPT_ID, "code": None, "domain": []}], arrows=[],
+                            captured=[property_change("code", "P2", None),
+                                      property_change("domain", ["DataOps", "Data Governance"], [])])
+
+
+@then("the saved code is null and domains are empty in one completed action with both actual clears")
+def read_cleared_collection(real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    state = changes_state["property_state"]
+    graph = read_projection_snapshot(real_api_client, state)
+    problem, = graph["concepts"]
+    assert graph["checkpoint"] == changes_state["checkpoint"]
+    assert problem["code"] is None
+    assert problem["domain"] == []
+    assert problem["description"] == "Preserved problem."
+    assert (problem["position_x"], problem["position_y"]) == (12, 34)
+    latest, earlier = read_changes(real_api_client, state, changes_state)["items"]
+    assert_saved_property_entry(latest, changes_state, "property")
+    assert earlier["details"]["changes"] == [property_change("code", "P1", "P2")]
+    assert latest["group_id"] != earlier["group_id"]
+
+
+@then(parsers.parse('startup "{result}" the property-aware collaboration contract'))
+def read_property_startup_capability(changes_state: dict[str, Any], result: str) -> None:
+    response = changes_state["capability_response"]
+    if result == "rejects":
+        assert response.status_code == 409, response.text
+        assert response.json() == {"detail": {"errorCode": "ACTIVITY_BACKEND_INCOMPATIBLE"}}
+    else:
+        assert result == "admits"
+        assert response.status_code == 200, response.text
+        assert response.json()["activity_capture_format"] == 4
+        assert response.json()["supported_semantic_formats"] == [1, 2, 3]

@@ -45,7 +45,9 @@ type Lifecycle = RetainedEntry<LifecycleRecord> & {
   details: { action_id: string; command_id: string; target_ids: string[]; changes: LifecycleRecord[] };
   target_availability: Array<{ object_id: string; object_kind: string; available: boolean }>;
 };
-type FeedEntry = Movement | Rename | Lifecycle;
+type PropertyRecord = { object_id: string; object_kind: 'concept' | 'arrow'; label: string; property: string; before: unknown; after: unknown };
+type SavedProperty = RetainedEntry<PropertyRecord> & { category: 'property' | 'type-change' | 'direction' };
+type FeedEntry = Movement | Rename | Lifecycle | SavedProperty;
 type Feed = { kb_id: string; revision: number; items: FeedEntry[]; next_cursor: string | null };
 type ObservedResponse = { response: Response } | { error: unknown };
 type ChangesState = {
@@ -72,6 +74,9 @@ type ChangesState = {
   graphAfterCreation?: StructuredGraphPayload;
   creation?: Lifecycle;
   deletion?: Lifecycle;
+  correctedBirthYear?: number;
+  directionArrow?: Record<string, unknown>;
+  savedProperties?: Partial<Record<SavedProperty['category'], SavedProperty>>;
 };
 const states = new WeakMap<object, ChangesState>();
 function stateFor(key: object): ChangesState {
@@ -704,4 +709,133 @@ Then('the same creation and deletion identities and surviving graph remain reada
     await expect(lifecycleRow(state, entries[0])).toHaveCount(1);
   }
   await assertLifecycleSurvivors(state);
+});
+
+function savedPropertyEntries(feed: Feed, category: SavedProperty['category']): SavedProperty[] {
+  return feed.items.filter((entry): entry is SavedProperty => entry.category === category);
+}
+function observeSavedProperty(state: ChangesState, category: SavedProperty['category']): void {
+  state.liveResponse = state.bob.page.waitForResponse(async (response) => {
+    if (new URL(response.url()).pathname !== `/knowledgebases/${state.bob.kbSlug}/changes` || response.status() !== 200) return false;
+    const feed: Feed = await response.json();
+    return feed.kb_id === state.bob.kbId && savedPropertyEntries(feed, category).length === 1;
+  }, { timeout: 30_000 }).then((response) => ({ response }), (error: unknown) => ({ error }));
+}
+async function observedSavedProperty(state: ChangesState, category: SavedProperty['category']): Promise<SavedProperty> {
+  if (!state.liveResponse) throw new Error('No saved property response was armed before editing');
+  const observed = await state.liveResponse;
+  if ('error' in observed) throw observed.error;
+  const entries = savedPropertyEntries(await observed.response.json(), category);
+  expect(entries).toHaveLength(1);
+  expect(entries[0].contributors).toHaveLength(1);
+  expect(entries[0].contributors[0]).toMatchObject({ user_id: state.actorId, name: state.actorName });
+  state.savedProperties = { ...state.savedProperties, [category]: entries[0] };
+  const row = state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem')
+    .filter({ has: state.bob.page.getByRole('button', { name: entries[0].summary, exact: true }) });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText(state.actorName, { exact: true })).toBeVisible();
+  return entries[0];
+}
+async function assertSavedPropertyGraph(state: ChangesState): Promise<void> {
+  if (!state.receipt || state.correctedBirthYear === undefined || !state.directionArrow) throw new Error('No accepted property/direction/type state');
+  const response = await getInternalKnowledgebaseGraph(BACKEND_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+  expect(response.status).toBe(200);
+  expect(response.json.checkpoint?.applied_sequence).toBeGreaterThanOrEqual(state.receipt.accepted_sequence);
+  const original = state.graphBefore.concepts.find((record) => record.concept_uuid === state.before.concept_uuid);
+  const current = response.json.concepts.find((record) => record.concept_uuid === state.before.concept_uuid);
+  if (!original || !current) throw new Error('The changed concept disappeared');
+  expect(current.type_name).toBe('band');
+  expect(current).not.toHaveProperty('birth_year');
+  for (const field of ['concept_uuid', 'label', 'description', 'position_x', 'position_y', 'wiki_content']) expect(current[field]).toEqual(original[field]);
+  expect(response.json.concepts.filter((record) => record.concept_uuid !== state.before.concept_uuid))
+    .toEqual(state.graphBefore.concepts.filter((record) => record.concept_uuid !== state.before.concept_uuid));
+  const expectedArrows = state.graphBefore.arrows.map((record) => record.arrow_uuid === state.directionArrow!.arrow_uuid
+    ? { ...record, flipped_direction: !record.flipped_direction,
+      updated_at: response.json.arrows.find((current) => current.arrow_uuid === record.arrow_uuid)?.updated_at } : record);
+  expect(response.json.arrows).toEqual(expectedArrows);
+  for (const session of [state.alice, state.bob]) {
+    await expect.poll(async () => (await getYjsEntity(session.page, state.before.concept_uuid))?.type_name).toBe('band');
+    expect(await getYjsEntity(session.page, state.before.concept_uuid)).not.toHaveProperty('birth_year');
+  }
+}
+
+When('Alice increments the original musician birth year through its property input', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  const previous = state.graphBefore.concepts.find((record) => record.concept_uuid === state.before.concept_uuid)?.birth_year;
+  if (typeof previous !== 'number') throw new Error('The representative musician has no saved birth year');
+  state.correctedBirthYear = previous + 1;
+  await state.alice.graphPage.clickNodeByLabel(state.before.label);
+  const input = state.alice.page.getByLabel(/^Birth Year:/);
+  await expect(input).toHaveValue(String(previous));
+  observeSavedProperty(state, 'property');
+  await input.press('ArrowUp');
+  await expect(input).toHaveValue(String(state.correctedBirthYear));
+  state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
+});
+Then('Bob sees the actual saved birth-year correction live', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  const entry = await observedSavedProperty(state, 'property');
+  expect(entry.details.changes).toEqual([{
+    object_id: state.before.concept_uuid, object_kind: 'concept', label: state.before.label, property: 'birth_year',
+    before: state.correctedBirthYear! - 1, after: state.correctedBirthYear,
+  }]);
+});
+When('Alice flips an existing arrow through its real direction command', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  state.directionArrow = state.graphBefore.arrows.find((record) => record.source_concept_uuid === state.before.concept_uuid
+    && typeof record.label_backward === 'string' && record.label_backward.trim() !== '');
+  if (!state.directionArrow) throw new Error('The seed has no supported arrow with both directional labels');
+  await state.alice.page.getByRole('button', { name: 'Close panel', exact: true }).click();
+  await state.alice.page.getByRole('button', { name: 'Fit Map', exact: true }).click();
+  await state.alice.graphPage.waitForViewportStable();
+  observeSavedProperty(state, 'direction');
+  await state.alice.graphPage.contextClickEdgeById(String(state.directionArrow.arrow_uuid));
+  await state.alice.page.getByRole('button', { name: 'Flip Direction', exact: true }).click();
+  state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
+});
+Then('Bob sees the saved direction without changed endpoints or labels', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.directionArrow) throw new Error('No direction command was performed');
+  const entry = await observedSavedProperty(state, 'direction');
+  expect(entry.details.changes).toEqual([{
+    object_id: state.directionArrow.arrow_uuid, object_kind: 'arrow', label: state.directionArrow.label_forward,
+    property: 'flipped_direction', before: state.directionArrow.flipped_direction, after: !state.directionArrow.flipped_direction,
+  }]);
+  const saved = await getInternalKnowledgebaseGraph(BACKEND_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+  const current = saved.json.arrows.find((record) => record.arrow_uuid === state.directionArrow!.arrow_uuid);
+  expect(current).toEqual({ ...state.directionArrow, flipped_direction: !state.directionArrow.flipped_direction, updated_at: current?.updated_at });
+});
+When('Alice changes the original musician to a band through the type selector', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  observeSavedProperty(state, 'type-change');
+  await state.alice.graphPage.getNodeById(state.before.concept_uuid).click({ button: 'right' });
+  await state.alice.page.getByRole('button', { name: 'Change Type', exact: true }).click();
+  await expect(state.alice.page.getByTestId('type-selector-menu')).toBeVisible();
+  await state.alice.page.getByTestId('tsm-type-band').click();
+  await expect.poll(async () => (await getYjsEntity(state.alice.page, state.before.concept_uuid))?.type_name).toBe('band');
+  state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
+});
+Then('Bob sees one atomic type replacement with the old subtype values', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  const entry = await observedSavedProperty(state, 'type-change');
+  expect(entry.details.changes).toHaveLength(1);
+  expect(entry.details.changes[0]).toMatchObject({
+    object_id: state.before.concept_uuid, object_kind: 'concept', property: 'typed',
+    before: { type_name: state.before.type_name, birth_year: state.correctedBirthYear }, after: { type_name: 'band' },
+  });
+  expect(entry.details.changes[0].after).not.toHaveProperty('birth_year');
+  await assertSavedPropertyGraph(state);
+});
+Then('the same property direction and type records and current graph survive reload', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.savedProperties) throw new Error('No observed property records');
+  const feed = await history(state.bob);
+  for (const category of ['property', 'direction', 'type-change'] as const) {
+    const expected = state.savedProperties[category];
+    if (!expected) throw new Error(`The ${category} entry was not observed live`);
+    const entries = savedPropertyEntries(feed, category);
+    expect(entries).toHaveLength(1);
+    expect(retainedContent(entries[0])).toEqual(retainedContent(expected));
+  }
+  await assertSavedPropertyGraph(state);
 });

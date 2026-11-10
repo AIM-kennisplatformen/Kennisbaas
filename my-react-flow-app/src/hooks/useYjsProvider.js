@@ -24,7 +24,7 @@ const BACKGROUND_ACCEPTANCE_DELAY_MS = 1_100;
 const ACCEPTANCE_TIMEOUT_MS = 10_000;
 const OFFLINE_EDIT_GRACE_MS = Number(import.meta.env.VITE_OFFLINE_EDIT_GRACE_MS || 120_000);
 export const GRAPH_RECORD_FORMAT = 2;
-export const ACTIVITY_CAPTURE_FORMAT = 3;
+export const ACTIVITY_CAPTURE_FORMAT = 4;
 
 export const ConnectionState = Object.freeze({
   DISCONNECTED: 'disconnected',

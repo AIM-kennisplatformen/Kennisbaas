@@ -63,7 +63,7 @@ class GraphFieldChange(ActivityValue):
 
 class TypedGroupChange(ActivityValue):
     object_id: str = Field(min_length=1)
-    object_kind: Literal["concept"]
+    object_kind: Literal["concept", "arrow"]
     label: str
     property: Literal["typed"]
     before: dict[str, GraphFieldValue]
@@ -78,6 +78,7 @@ class TypedGroupChange(ActivityValue):
             if set(value) & {
                 "concept_uuid", "arrow_uuid", "label", "description", "position_x", "position_y",
                 "is_unplaced", "wiki_content", "has_wiki", "created_at", "updated_at",
+                "source_concept_uuid", "target_concept_uuid", "label_forward", "label_backward", "flipped_direction",
             }:
                 raise ValueError("Typed-group snapshots contain only type and subtype fields")
         return self

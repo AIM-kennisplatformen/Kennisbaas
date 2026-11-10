@@ -27,12 +27,13 @@ Todo and Changes use one drawer with stacked left-edge handles. Switching tabs
 replaces its contents; the active handle or backdrop closes it. Changes remains
 available when Todo is empty.
 
-Changes retains concept and arrow creation/deletion, concept movements and label
-renames, including your own edits. It records each contributor's historical
-name/avatar, target labels and actual edit times. Consecutive qualifying moves
-merge within 30 seconds; label edits on the same field group within two minutes.
-Zero-net groups disappear. Compact movement amounts use locale-aware precision;
-expanded details keep full saved coordinates in canvas units.
+Changes retains concept and arrow creation/deletion, concept movements, label
+renames, saved properties, type replacements and direction flips, including your
+own edits. It records each contributor's historical name/avatar, target labels
+and actual edit times. Consecutive qualifying moves merge within 30 seconds;
+label edits on the same field group within two minutes. Zero-net groups disappear.
+Compact movement amounts use locale-aware precision; expanded details keep full
+saved coordinates in canvas units.
 
 Each intentional creation/deletion command has one completed summary. A concept
 deletion includes connected arrows and any owned wiki in that summary. Inline
@@ -42,8 +43,20 @@ historical content revisions, so an older entry becomes unavailable when its
 object is deleted, even if another object still has the same label. Navigation
 and restoration controls are not part of this feature.
 
-The editor now requires activity capability 3 from the collaboration service.
-That service also negotiates capability 3 with the backend in both request and
+Property, type-change and direction commands create completed entries without a
+new grouping window. A command changing several properties stays one entry;
+typed replacement includes its original and resulting subtype values. Short
+values appear inline; long or multiple changes expand beneath their summary
+using existing schema property labels and type-display conventions. Null and
+empty collections show saved clears; omitted fields do not invent clears.
+Flip Direction changes only the saved `flipped_direction` flag. Persisted
+`is_unplaced` is included, but derived colors, unfinished styling, selection and
+other personal viewing state are not property edits. There are no new appearance
+controls or arrow-type selector. Existing typed-scope guards still reject stale
+inputs after type replacement, including A-to-B-to-A.
+
+The editor now requires activity capability 4 from the collaboration service.
+That service also negotiates capability 4 with the backend in both request and
 response. Older combinations fail closed before editing. Releases must still
 fence and drain active writers and use matched images. Semantic journal format
 3, live graph format 2 and SQLite schema 2 are unchanged.

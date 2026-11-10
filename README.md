@@ -13,11 +13,13 @@ The primary application is located in the [`my-react-flow-app`](my-react-flow-ap
 
 ### Changes
 
-Open **Changes** in the shared Todo/Changes drawer to catch up on concept and arrow creation/deletion, concept movements and concept or directional arrow label renames. Entries show recorded contributors and supported graph values. Long labels and lifecycle details expand inline. Ordinary renames by the same contributor on the same field group while successive edits are less than two minutes apart. Movement uses a thirty-second window.
+Open **Changes** in the shared Todo/Changes drawer to catch up on concept and arrow creation/deletion, concept movements, label renames, saved properties, type replacements and arrow-direction flips. Entries show recorded contributors and actual supported graph values. Short values appear in the row; long values, multiple properties and lifecycle details expand inline. Ordinary renames by the same contributor on the same field group while successive edits are less than two minutes apart. Movement uses a thirty-second window.
 
 Labels still update live as you type. Enter, Tab or click-away keeps an input; Escape restores its starting value and retracts only that input's provisional rename activity, preserving earlier committed changes and other contributors' work. A restoration that overwrites somebody else's saved value remains a newly attributed edit.
 
 An intentional creation or deletion has one completed summary. Concept deletion includes its incident arrows and any owned wiki content, without separate housekeeping entries. Expanded details retain historical labels, stable identities and supported graph values after deletion. Unavailable targets are marked explicitly; Changes does not retain deleted wiki text or offer restoration.
+
+One saved property or type command has one completed entry, including its changed fields and removed subtype values. An omitted field is not a clear; permitted scalar nulls and empty collections show actual clearing. Flip Direction records the saved direction flag, not a fictional endpoint swap. Persisted unplaced state is included; schema-derived colors, unfinished styling and personal selection/highlights are not separate appearance edits. This feature adds no property controls, undo or restoration commands.
 
 Entries expire ninety days after their latest retained content edit. Changes is a catch-up feed, not an immutable audit log, revision archive or undo stack. Read access always follows current knowledgebase authorization.
 

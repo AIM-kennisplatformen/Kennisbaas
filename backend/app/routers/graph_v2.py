@@ -22,7 +22,7 @@ from app.utils.deps import get_current_user, require_hocuspocus_service
 
 
 router = APIRouter()
-ACTIVITY_CAPTURE_FORMAT = 3
+ACTIVITY_CAPTURE_FORMAT = 4
 
 
 @dataclass

@@ -15,6 +15,7 @@ import { createTypeDBSyncExtension, captureDocumentChanges } from '../src/extens
 import { readGraphRecord, setGraphField, setGraphPosition, replaceGraphType } from '../src/graph-records.js';
 import { graphSchema } from './graph-fixtures.js';
 import { markdownToYDoc, yDocToMarkdown } from '../src/lexical/wiki-serializer.js';
+import { ACTIVITY_CAPTURE_FORMAT } from '../src/room-registry.js';
 
 const checkpoint = { kb_id: 'kb-id', data_epoch: 'epoch-1', applied_sequence: 0, applied_batch_id: null };
 const coordinate = { concepts: [{ concept_uuid: 'a', position_x: 42 }], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [] };
@@ -464,7 +465,7 @@ test('captured action inputs survive real SQLite restart and reach the semantic 
   const backendClient = {
     async fetchConceptTemplates() { return graphSchema; },
     async inspectStartup() {
-      return { status: 'ok', has_graph_database: true, has_graph_data: true, supported_semantic_formats: [1, 2, 3], activity_capture_format: 3 };
+      return { status: 'ok', has_graph_database: true, has_graph_data: true, supported_semantic_formats: [1, 2, 3], activity_capture_format: ACTIVITY_CAPTURE_FORMAT };
     },
     async fetchGraph() { return structuredClone(stored); },
     async applyDelta(_slug, batch) {
@@ -742,7 +743,7 @@ test('retention barrier accepts a fully seeded warm room whose initial graph was
   let graphFetches = 0;
   const projected = [];
   const backendClient = {
-    async inspectStartup() { return { has_graph_database: true, has_graph_data: false, supported_semantic_formats: [1, 2, 3], activity_capture_format: 3 }; },
+    async inspectStartup() { return { has_graph_database: true, has_graph_data: false, supported_semantic_formats: [1, 2, 3], activity_capture_format: ACTIVITY_CAPTURE_FORMAT }; },
     async fetchConceptTemplates() { return { ...graphSchema, schema_name: 'music' }; },
     async fetchGraph() { graphFetches += 1; return { concepts: [], arrows: [], wikis: [], checkpoint }; },
     async applyDelta(_slug, batch) {

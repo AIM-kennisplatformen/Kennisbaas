@@ -120,3 +120,37 @@ Feature: One shared Todo and Changes drawer
       | creation |
       | movement |
       | rename   |
+
+  Scenario: Read a short saved concept property without expansion
+    Given Bob has Alice's retained birth-year correction
+    When I open Changes
+    Then the property row identifies Miles Davis and shows Birth Year from 1970 to 1971
+
+  Scenario: Inspect several long saved properties inline
+    Given Bob has one retained command changing two long concept properties
+    When I open Changes
+    Then one compact property summary does not expose the long values
+    When I expand the retained property command
+    Then both schema-labelled properties show their complete old and new values inline
+    And expanding history does not select an object or offer restoration
+
+  Scenario: Distinguish scalar and collection clearing from omitted properties
+    Given Bob has one retained command clearing an optional scalar and a collection
+    When I open Changes
+    And I expand the retained property command
+    Then the scalar and collection clears are explicit without invented unchanged fields
+
+  Scenario: Inspect the actual saved arrow direction without invented endpoint changes
+    Given Bob has Alice's retained arrow direction flip
+    When I open Changes
+    Then the compact direction row identifies the arrow and its saved direction change
+    When I expand the retained direction command
+    Then its actual false-to-true values are readable without an endpoint swap
+
+  Scenario: Inspect one type replacement with its removed and added subtype properties
+    Given Bob has Alice's retained musician-to-band replacement
+    When I open Changes
+    Then one compact type-change summary identifies Miles Davis and both types
+    When I expand the retained type-change command
+    Then Birth Year is removed and Formed Year is added with both exact saved values
+    And expanding history does not select an object or offer restoration

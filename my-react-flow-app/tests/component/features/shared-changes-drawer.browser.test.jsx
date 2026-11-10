@@ -80,6 +80,26 @@ function arrowRenameFeed(property, before, after) {
   }] };
 }
 
+const LONG_OLD_PROPERTY = `Alton, Illinois. ${'Recorded birthplace details before correction. '.repeat(8).trim()}`;
+const LONG_NEW_PROPERTY = `Alton, Madison County, Illinois. ${'Verified birthplace details after correction. '.repeat(8).trim()}`;
+const LONG_OLD_SECOND_PROPERTY = `Miles. ${'Previous full legal name details. '.repeat(8).trim()}`;
+const LONG_NEW_SECOND_PROPERTY = `Miles Dewey Davis III. ${'Corrected full legal name details. '.repeat(8).trim()}`;
+
+function propertyFeed(category, changes, arrow = false) {
+  const object_id = arrow ? ARROW_ID : MILES_ID;
+  const object_kind = arrow ? 'arrow' : 'concept';
+  const label = arrow ? 'performs with' : 'Miles Davis';
+  return { ...retainedFeed, items: [{
+    ...retainedFeed.items[0], category, command_kind: 'set-field',
+    targets: [{ object_id, object_kind, label }],
+    summary: `${category === 'type-change' ? 'Changed type of' : category === 'direction' ? 'Changed direction of' : 'Updated'} ${label}`,
+    details: {
+      action_id: '749e3811-83ad-4fe5-8394-c44f60d71300', command_id: 'e66d45ee-ef6f-49ad-895f-1e0a702a1300', target_ids: [object_id],
+      changes: changes.map((change) => ({ object_id, object_kind, label, ...change })),
+    },
+  }] };
+}
+
 const CREATED_ID = '4e85aac7-87c8-4431-9ce4-5ed5e8021290';
 const CREATED_ARROW_ID = '80e452c0-c85d-4df8-b71c-468d56021290';
 const HISTORICAL_CONCEPT = {
@@ -564,5 +584,114 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.element(lifecycleRow().getByRole('link')).not.toBeInTheDocument();
       expect(onSelectNode).not.toHaveBeenCalled();
     });
+  });
+  Scenario('Read a short saved concept property without expansion', ({ Given, When, Then }) => {
+    Given("Bob has Alice's retained birth-year correction", () => openWorkspace(false,
+      propertyFeed('property', [{ property: 'birth_year', before: 1970, after: 1971 }])));
+    When('I open Changes', () => changesHandle().click());
+    Then('the property row identifies Miles Davis and shows Birth Year from 1970 to 1971', async () => {
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toBeVisible();
+      await expect.element(lifecycleRow()).toHaveTextContent('Miles Davis');
+      await expect.element(lifecycleRow()).toHaveTextContent('Birth Year');
+      await expect.element(lifecycleRow()).toHaveTextContent(/\b1970\b/);
+      await expect.element(lifecycleRow()).toHaveTextContent(/\b1971\b/);
+      await expect.element(lifecycleRow()).not.toHaveTextContent('birth_year');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('canvas units');
+    });
+  });
+
+  Scenario('Inspect several long saved properties inline', ({ Given, When, Then, And }) => {
+    Given('Bob has one retained command changing two long concept properties', () => openWorkspace(false,
+      propertyFeed('property', [
+        { property: 'birth_place', before: LONG_OLD_PROPERTY, after: LONG_NEW_PROPERTY },
+        { property: 'real_name', before: LONG_OLD_SECOND_PROPERTY, after: LONG_NEW_SECOND_PROPERTY },
+      ])));
+    When('I open Changes', () => changesHandle().click());
+    Then('one compact property summary does not expose the long values', async () => {
+      await expect.poll(() => lifecycleRow().elements()).toHaveLength(1);
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toBeVisible();
+      await expect.element(lifecycleRow()).toHaveTextContent('Miles Davis');
+      await expect.element(lifecycleRow()).not.toHaveTextContent(LONG_OLD_PROPERTY);
+      await expect.element(lifecycleRow()).not.toHaveTextContent(LONG_NEW_PROPERTY);
+      await expect.element(lifecycleRow()).not.toHaveTextContent(LONG_OLD_SECOND_PROPERTY);
+    });
+    When('I expand the retained property command', () => lifecycleRow().getByRole('button', { expanded: false }).click());
+    Then('both schema-labelled properties show their complete old and new values inline', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent('Birth Place');
+      await expect.element(lifecycleRow()).toHaveTextContent('Real Name');
+      await expect.element(lifecycleRow()).toHaveTextContent(LONG_OLD_PROPERTY);
+      await expect.element(lifecycleRow()).toHaveTextContent(LONG_NEW_PROPERTY);
+      await expect.element(lifecycleRow()).toHaveTextContent(LONG_OLD_SECOND_PROPERTY);
+      await expect.element(lifecycleRow()).toHaveTextContent(LONG_NEW_SECOND_PROPERTY);
+      await expect.element(lifecycleRow()).not.toHaveTextContent('"birth_place":');
+    });
+    And('expanding history does not select an object or offer restoration', noRestorationOrSelection);
+  });
+
+  Scenario('Distinguish scalar and collection clearing from omitted properties', ({ Given, When, Then, And }) => {
+    Given('Bob has one retained command clearing an optional scalar and a collection', () => openWorkspace(false,
+      propertyFeed('property', [
+        { property: 'birth_year', before: 1970, after: null },
+        { property: 'domain', before: ['DataOps', 'Data Governance'], after: [] },
+      ])));
+    When('I open Changes', () => changesHandle().click());
+    And('I expand the retained property command', () => lifecycleRow().getByRole('button', { expanded: false }).click());
+    Then('the scalar and collection clears are explicit without invented unchanged fields', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent('Birth Year');
+      await expect.element(lifecycleRow()).toHaveTextContent('1970');
+      await expect.element(lifecycleRow()).toHaveTextContent('Domain');
+      await expect.element(lifecycleRow()).toHaveTextContent('DataOps');
+      await expect.element(lifecycleRow()).toHaveTextContent('Data Governance');
+      await expect.element(lifecycleRow()).toHaveTextContent(/cleared|empty/i);
+      await expect.element(lifecycleRow()).not.toHaveTextContent('Description');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('Position');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('has_wiki');
+    });
+  });
+
+  Scenario('Inspect the actual saved arrow direction without invented endpoint changes', ({ Given, When, Then }) => {
+    Given("Bob has Alice's retained arrow direction flip", () => openWorkspace(false,
+      propertyFeed('direction', [{ property: 'flipped_direction', before: false, after: true }], true)));
+    When('I open Changes', () => changesHandle().click());
+    Then('the compact direction row identifies the arrow and its saved direction change', async () => {
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toBeVisible();
+      await expect.element(lifecycleRow()).toHaveTextContent('performs with');
+      await expect.element(lifecycleRow()).toHaveTextContent(/direction/i);
+      await expect.element(lifecycleRow()).not.toHaveTextContent('canvas units');
+    });
+    When('I expand the retained direction command', () => lifecycleRow().getByRole('button', { expanded: false }).click());
+    Then('its actual false-to-true values are readable without an endpoint swap', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent(/No\s*(?:to|→)\s*Yes|Before\s*No\s*After\s*Yes/);
+      await expect.element(lifecycleRow()).not.toHaveTextContent('Source concept ID');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('Target concept ID');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('flipped_direction');
+    });
+  });
+
+  Scenario('Inspect one type replacement with its removed and added subtype properties', ({ Given, When, Then, And }) => {
+    Given("Bob has Alice's retained musician-to-band replacement", () => openWorkspace(false,
+      propertyFeed('type-change', [{ property: 'typed', before: { type_name: 'musician', birth_year: 1970 },
+        after: { type_name: 'band', formed_year: 2000 } }])));
+    When('I open Changes', () => changesHandle().click());
+    Then('one compact type-change summary identifies Miles Davis and both types', async () => {
+      await expect.poll(() => lifecycleRow().elements()).toHaveLength(1);
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toBeVisible();
+      await expect.element(lifecycleRow()).toHaveTextContent('Miles Davis');
+      await expect.poll(() => lifecycleRow().element().innerText).toMatch(/\bmusician\b/i);
+      await expect.poll(() => lifecycleRow().element().innerText).toMatch(/\bband\b/i);
+      await expect.element(lifecycleRow()).not.toHaveTextContent('1970');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('2000');
+    });
+    When('I expand the retained type-change command', () => lifecycleRow().getByRole('button', { expanded: false }).click());
+    Then('Birth Year is removed and Formed Year is added with both exact saved values', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent('Birth Year');
+      await expect.element(lifecycleRow()).toHaveTextContent('1970');
+      await expect.element(lifecycleRow()).toHaveTextContent('Formed Year');
+      await expect.element(lifecycleRow()).toHaveTextContent('2000');
+      await expect.element(lifecycleRow()).toHaveTextContent(/removed|not set|empty/i);
+      await expect.element(lifecycleRow()).not.toHaveTextContent('"type_name":');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('canvas units');
+    });
+    And('expanding history does not select an object or offer restoration', noRestorationOrSelection);
   });
 });

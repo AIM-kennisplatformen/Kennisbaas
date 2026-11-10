@@ -713,7 +713,7 @@ Feature: Retained knowledgebase Changes
       | capability | result |
       | missing    | rejects |
       | 2          | rejects |
-      | 3          | admits  |
+      | 4          | admits  |
 
   Scenario Outline: Retain graph lifecycle effects carried by a real mixed wiki command
     Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
@@ -727,3 +727,64 @@ Feature: Retained knowledgebase Changes
       | lifecycle |
       | creation  |
       | deletion  |
+
+  Scenario Outline: Read the actual saved result of one graph property command
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves the supported property command "<operation>"
+    Then its exact saved values are checkpointed without changing omitted graph or wiki fields
+    And the reader sees one completed "<category>" action with the original command and exact logical changes
+
+    Examples:
+      | operation                     | category    |
+      | birth year correction         | property    |
+      | optional birth year clear     | property    |
+      | concept description           | property    |
+      | arrow description empty       | property    |
+      | arrow direction flip          | direction   |
+      | saved unplaced appearance     | property    |
+      | multiple concept properties   | property    |
+      | musician to band              | type-change |
+
+  Scenario: Repeated sparse type transport does not invent lifecycle actions or historical clears
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves the supported property command "musician to band"
+    And the reader records that saved property action
+    And the service replays the property input and repeats already-absent source-type tombstones
+    Then its exact saved values are checkpointed without changing omitted graph or wiki fields
+    And only the original type-change action remains with its musician values and band values
+
+  Scenario: Equal property writes and omitted fields do not create an action or interrupt a movement
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice Vermeer's completed movement to (22, 34)
+    And Alice saves a sparse property transport with equal values and no description update
+    And the Changes clock advances by 1 seconds
+    And the trusted collaboration service projects Alice Vermeer's completed movement to (37, 34)
+    Then only one movement remains from (12, 34) to (37, 34) with the original saved properties
+
+  Scenario: A collection omission preserves its values while an explicit empty collection clears them
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And an authorized DEMAND problem has code "P1" and domains "DataOps" and "Data Governance"
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice changes only the problem code to "P2"
+    Then the saved domains remain unchanged and only the code change is retained
+    When the Changes clock advances by 1 seconds
+    And Alice clears the problem code and domain collection in one command
+    Then the saved code is null and domains are empty in one completed action with both actual clears
+
+  Scenario Outline: Negotiate saved property presentation before opening collaboration
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    When the collaboration service requests startup with activity capture capability "<capability>"
+    Then startup "<result>" the property-aware collaboration contract
+
+    Examples:
+      | capability | result  |
+      | missing    | rejects |
+      | 3          | rejects |
+      | 4          | admits  |
+      | 5          | rejects |

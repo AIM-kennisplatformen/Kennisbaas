@@ -1184,6 +1184,26 @@ export class GraphPage {
     return this.page.locator('.react-flow__edge').count();
   }
 
+  async contextClickEdgeById(id: string): Promise<void> {
+    await this.waitForViewportStable();
+    const point = await this.page.getByTestId(`rf__edge-${id}`).evaluate((edge) => {
+      const path = edge.querySelector<SVGPathElement>('.react-flow__edge-interaction');
+      const matrix = path?.getScreenCTM();
+      if (!path || !matrix) return null;
+      for (const fraction of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+        const position = path.getPointAtLength(path.getTotalLength() * fraction);
+        const screen = new DOMPoint(position.x, position.y).matrixTransform(matrix);
+        if (screen.x < 0 || screen.y < 0 || screen.x >= innerWidth || screen.y >= innerHeight) continue;
+        if (document.elementFromPoint(screen.x, screen.y)?.closest('.react-flow__edge') === edge) {
+          return { x: screen.x, y: screen.y };
+        }
+      }
+      return null;
+    });
+    if (!point) throw new Error(`No exposed path point for arrow ${id}`);
+    await this.page.mouse.click(point.x, point.y, { button: 'right' });
+  }
+
   /**
    * Check if an edge connection preview line is visible.
    * React Flow renders a `.react-flow__connection` element during handle drag.
