@@ -522,8 +522,12 @@ test('wrapped graph command preserves original selection and command identity wi
   assert.deepEqual(action.target_ids, [state.conceptId, state.unchangedId].sort());
   assert.equal(action.actor.user_id, '1f50f919-6ef8-4673-b20e-21b92e311271');
   assert.equal(action.actor.name, 'alice');
-  assert.deepEqual(action.changes, [{ object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'position',
-    before: { x: 12, y: 34 }, after: { x: 22, y: 34 } }]);
+  assert.deepEqual(action.changes, [
+    { object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'position',
+      before: { x: 12, y: 34 }, after: { x: 22, y: 34 } },
+    { object_id: state.unchangedId, object_kind: 'concept', label: 'Nina Simone', property: 'position',
+      before: { x: 100, y: 134 }, after: { x: 100, y: 134 } },
+  ]);
   assert.deepEqual(state.journal.batches, []);
 
   assert.deepEqual(await state.send(command), expectedResponse);
@@ -532,6 +536,83 @@ test('wrapped graph command preserves original selection and command identity wi
   assert.deepEqual(replayed.changes.inputs, first.changes.inputs);
   assert.deepEqual(replayed.changes.concepts, first.changes.concepts);
   assert.deepEqual(state.journal.batches, []);
+});
+
+test('wrapped final layout preserves atomic selected positions and independent captured executions', { timeout: 5_000 }, async (t) => {
+  const state = await wrappedGraphCommandFixture(t);
+  const originalOther = readGraphRecord(state.document.getMap('entities').get(state.unchangedId));
+  let vector = Y.encodeStateVector(state.client);
+  state.client.transact(() => {
+    setGraphPosition(state.client.getMap('entities').get(state.conceptId), { x: 42, y: 24 });
+  });
+  const layout = {
+    type: 'changes-command', request_id: 'final-layout', room_generation: state.generation,
+    command_id: '329fd5b4-deb8-471f-b68f-308b05a13101', command_kind: 'layout',
+    target_ids: [state.unchangedId, state.conceptId],
+    update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64'),
+  };
+  assert.equal((await state.send(layout)).status, 'ok');
+  const first = captureDocumentChanges(state.document);
+  assert.equal(first.changes.inputs.length, 1);
+  const [laidOut] = first.changes.inputs;
+  assert.equal(laidOut.command_kind, 'layout');
+  assert.equal(laidOut.command_id, layout.command_id);
+  assert.deepEqual(laidOut.target_ids, [state.conceptId, state.unchangedId].sort());
+  assert.deepEqual(laidOut.changes, [
+    { object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'position',
+      before: { x: 12, y: 34 }, after: { x: 42, y: 24 } },
+    { object_id: state.unchangedId, object_kind: 'concept', label: 'Nina Simone', property: 'position',
+      before: { x: 100, y: 134 }, after: { x: 100, y: 134 } },
+  ]);
+  assert.deepEqual(first.changes.concepts, [{ concept_uuid: state.conceptId, position_x: 42, position_y: 24 }]);
+  assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.unchangedId)), originalOther);
+  vector = Y.encodeStateVector(state.client);
+  state.client.transact(() => {
+    setGraphPosition(state.client.getMap('entities').get(state.conceptId), { x: 47, y: 19 });
+    setGraphPosition(state.client.getMap('entities').get(state.unchangedId), { x: 105, y: 129 });
+  });
+  const moved = { ...layout, request_id: 'selected-drag-after-layout',
+    command_id: '329fd5b4-deb8-471f-b68f-308b05a13102', command_kind: 'move',
+    update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64') };
+  assert.equal((await state.send(moved)).status, 'ok');
+  const accepted = captureDocumentChanges(state.document).changes.inputs;
+  assert.equal(accepted.length, 2);
+  assert.deepEqual(accepted[0], laidOut);
+  assert.deepEqual(accepted.map((action) => action.command_kind), ['layout', 'move']);
+  assert.deepEqual(accepted.map((action) => action.command_id), [layout.command_id, moved.command_id]);
+  assert.notEqual(accepted[0].action_id, accepted[1].action_id);
+  assert.deepEqual(accepted[1].changes.map(({ object_id, before, after }) => ({ object_id, before, after })), [
+    { object_id: state.conceptId, before: { x: 42, y: 24 }, after: { x: 47, y: 19 } },
+    { object_id: state.unchangedId, before: { x: 100, y: 134 }, after: { x: 105, y: 129 } },
+  ]);
+  assert.deepEqual(state.journal.batches, []);
+});
+
+test('a layout hint cannot relabel mixed or non-position effects as saved layout', { timeout: 5_000 }, async (t) => {
+  const state = await wrappedGraphCommandFixture(t);
+  const before = readGraphRecord(state.document.getMap('entities').get(state.conceptId));
+  const vector = Y.encodeStateVector(state.client);
+  state.client.transact(() => {
+    setGraphPosition(state.client.getMap('entities').get(state.conceptId), { x: 22, y: 24 });
+    setGraphField(state.client.getMap('entities').get(state.conceptId), 'label', 'Actual renamed concept', schema);
+  });
+  const command = {
+    type: 'changes-command', request_id: 'mixed-layout-hint', room_generation: state.generation,
+    command_id: '329fd5b4-deb8-471f-b68f-308b05a13103', command_kind: 'layout',
+    target_ids: [state.conceptId, state.unchangedId],
+    update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64'),
+  };
+  assert.equal((await state.send(command)).status, 'ok');
+  const captured = captureDocumentChanges(state.document).changes.inputs;
+  assert.deepEqual(captured.map((action) => action.command_kind), ['move', 'set-field']);
+  assert.deepEqual(captured.map((action) => action.command_id), [command.command_id, command.command_id]);
+  assert.notEqual(captured[0].action_id, captured[1].action_id);
+  const rename = captured[1].changes;
+  assert.deepEqual(rename, [{ object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'label',
+    before: 'Miles Davis', after: 'Actual renamed concept' }]);
+  assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.conceptId)), {
+    ...before, label: 'Actual renamed concept', position_x: 22, position_y: 24,
+  });
 });
 
 
@@ -717,7 +798,10 @@ test('wrapped graph descriptor coherence canonicalizes label intent before later
   }, {
     ...actions[1], command_kind: 'move', target_ids: [state.conceptId, state.unchangedId].sort(),
     actor: { user_id: 'b737b10e-cb07-43ef-9a32-a644f1cb1272', name: 'Bob Jansen', avatar: { initials: 'Bo', color: '#14B8A6' } },
-    changes: [{ object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis after Alice', property: 'position', before: { x: 12, y: 34 }, after: { x: 37, y: 25 } }],
+    changes: [
+      { object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis after Alice', property: 'position', before: { x: 12, y: 34 }, after: { x: 37, y: 25 } },
+      { object_id: state.unchangedId, object_kind: 'concept', label: 'Nina Simone', property: 'position', before: { x: 100, y: 134 }, after: { x: 100, y: 134 } },
+    ],
   }]);
   assert.equal(final.label, 'Miles Davis after Alice');
 });
@@ -734,7 +818,10 @@ test('wrapped graph descriptor coherence repairs omitted actual targets before l
   }, {
     ...actions[1], command_kind: 'move', target_ids: [state.conceptId, state.unchangedId].sort(),
     actor: { user_id: 'b737b10e-cb07-43ef-9a32-a644f1cb1272', name: 'Bob Jansen', avatar: { initials: 'Bo', color: '#14B8A6' } },
-    changes: [{ object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'position', before: { x: 22, y: 34 }, after: { x: 37, y: 25 } }],
+    changes: [
+      { object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'position', before: { x: 22, y: 34 }, after: { x: 37, y: 25 } },
+      { object_id: state.unchangedId, object_kind: 'concept', label: 'Nina Simone', property: 'position', before: { x: 100, y: 134 }, after: { x: 100, y: 134 } },
+    ],
   }]);
   assert.equal(final.label, 'Miles Davis');
 });
@@ -762,7 +849,10 @@ test('wrapped graph descriptor compound preserves atomic position and label effe
   }, {
     ...actions[actions.length - 1], capture_ordinal: 3, command_kind: 'move', target_ids: [state.conceptId, state.unchangedId].sort(),
     actor: { user_id: 'b737b10e-cb07-43ef-9a32-a644f1cb1272', name: 'Bob Jansen', avatar: { initials: 'Bo', color: '#14B8A6' } },
-    changes: [{ object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis after Alice', property: 'position', before: { x: 22, y: 34 }, after: { x: 37, y: 25 } }],
+    changes: [
+      { object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis after Alice', property: 'position', before: { x: 22, y: 34 }, after: { x: 37, y: 25 } },
+      { object_id: state.unchangedId, object_kind: 'concept', label: 'Nina Simone', property: 'position', before: { x: 100, y: 134 }, after: { x: 100, y: 134 } },
+    ],
   }]);
   assert.equal(final.label, 'Miles Davis after Alice');
 });

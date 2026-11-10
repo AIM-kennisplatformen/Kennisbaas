@@ -181,9 +181,9 @@ See [ADR-0003](../docs/adr/0003-field-grained-graph-collaboration.md) for confli
 
 ### Retained Changes transport
 
-Activity capture capability `4` is separate from live graph format `2`. Startup
-advertises `activity_capture_format: 4`; browsers send `activityCaptureFormat=4`.
-Hocuspocus requests backend startup with `activity_capture_format=4` and requires
+Activity capture capability `5` is separate from live graph format `2`. Startup
+advertises `activity_capture_format: 5`; browsers send `activityCaptureFormat=5`.
+Hocuspocus requests backend startup with `activity_capture_format=5` and requires
 that exact response capability plus durable semantic format `3` support. The
 backend rejects missing or mismatched request capabilities with HTTP 409 and
 `ACTIVITY_BACKEND_INCOMPATIBLE`; Hocuspocus keeps that a permanent mismatch, not
@@ -201,6 +201,22 @@ action kinds and target coverage; compatible original selections and the command
 UUID are preserved. Compound graph effects can produce several action inputs
 sharing that execution UUID. A processed response is not durable acceptance.
 Raw wiki updates retain their Lexical binding origins.
+
+Final position batches use `move` or `layout` intent. The server preserves
+`layout` only when its observed effects are exclusively positions and the
+original target set is valid and compatible. Before applying the command it
+captures each selected concept's atomic position and label, including stationary
+members, proportional to the selection rather than the graph. These trusted
+baselines survive pending-field coalescing. Pure position effects without valid
+layout intent remain manual movement; unrelated effect claims are repaired from
+observed fields.
+
+Manual bulk grouping compares the original target set, independent of order and
+public zero-net suppression. Private aggregate details keep member baselines and
+historical labels; public targets/count/details contain only meaningful net
+changes. A final layout is completed per command, not merged into manual drags
+or another layout. No per-command history array, undo stack, new semantic
+envelope, TypeDB/SQLite schema migration or epoch reset is introduced.
 
 Creation/deletion uses these existing action inputs and semantic format 3.
 Historical graph snapshots are captured before nested parent removal; pending

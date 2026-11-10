@@ -21,6 +21,8 @@ An intentional creation or deletion has one completed summary. Concept deletion 
 
 One saved property or type command has one completed entry, including its changed fields and removed subtype values. An omitted field is not a clear; permitted scalar nulls and empty collections show actual clearing. Flip Direction records the saved direction flag, not a fictional endpoint swap. Persisted unplaced state is included; schema-derived colors, unfinished styling and personal selection/highlights are not separate appearance edits. This feature adds no property controls, undo or restoration commands.
 
+Completed selected-node drags use one atomic position batch and one expandable summary. Consecutive drags merge only for the same contributor and identical original concept set, strictly within thirty seconds. Expanded details show each meaningful net before/after movement; zero-net members do not inflate the count. Final saved layout operations have their own completed summaries and never merge with manual drags. Calculation/animation frames and hydration are not additional activity. Command identities remain separate from display groups; this adds no undo history or new layout controls.
+
 Entries expire ninety days after their latest retained content edit. Changes is a catch-up feed, not an immutable audit log, revision archive or undo stack. Read access always follows current knowledgebase authorization.
 
 ### Getting Started

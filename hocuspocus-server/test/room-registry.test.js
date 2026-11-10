@@ -566,12 +566,12 @@ test('activity capture protocol fences registry admission and later sync indepen
   const { registry } = createRegistry();
   t.after(() => registry.shutdown());
   const room = await registry.openForStartup('kb-music', {});
-  for (const format of [undefined, '0', '1', '2', '3', '5', '04', '4.0']) {
+  for (const format of [undefined, '0', '1', '2', '3', '4', '6', '05', '5.0']) {
     assert.throws(() => registry.authenticate(room.documentName, room.generation, 'bad-activity', '2', format),
       (error) => error.code === 'ACTIVITY_FORMAT_MISMATCH' && error.reason === 'ACTIVITY_FORMAT_MISMATCH');
   }
   assert.equal(registry.authenticate(room.documentName, room.generation, 'matched-activity', '2', String(ACTIVITY_CAPTURE_FORMAT)).document, room.document);
-  for (const format of [undefined, 0, 1, 2, 3, 5, '4']) {
+  for (const format of [undefined, 0, 1, 2, 3, 4, 6, '5']) {
     assert.throws(() => registry.beforeSync({
       context: { roomGeneration: room.generation, graphRecordFormat: 2, activityCaptureFormat: format },
       document: room.document, documentName: room.documentName,
@@ -581,10 +581,10 @@ test('activity capture protocol fences registry admission and later sync indepen
     context: { roomGeneration: room.generation, graphRecordFormat: 2, activityCaptureFormat: ACTIVITY_CAPTURE_FORMAT },
     document: room.document, documentName: room.documentName,
   }));
-  assert.throws(() => registry.authenticate(room.documentName, room.generation, 'both-mismatched', '1', '5'),
+  assert.throws(() => registry.authenticate(room.documentName, room.generation, 'both-mismatched', '1', '6'),
     (error) => error.reason === 'GRAPH_FORMAT_MISMATCH');
   assert.throws(() => registry.beforeSync({
-    context: { roomGeneration: room.generation, graphRecordFormat: 1, activityCaptureFormat: 5 },
+    context: { roomGeneration: room.generation, graphRecordFormat: 1, activityCaptureFormat: 6 },
     document: room.document, documentName: room.documentName,
   }), (error) => error.reason === 'GRAPH_FORMAT_MISMATCH');
 });

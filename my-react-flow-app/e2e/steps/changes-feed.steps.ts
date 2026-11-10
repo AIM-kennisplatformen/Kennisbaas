@@ -77,6 +77,9 @@ type ChangesState = {
   correctedBirthYear?: number;
   directionArrow?: Record<string, unknown>;
   savedProperties?: Partial<Record<SavedProperty['category'], SavedProperty>>;
+  selectedBefore?: YjsEntity[];
+  selectedAfter?: Point[];
+  bulkMovement?: Movement;
 };
 const states = new WeakMap<object, ChangesState>();
 function stateFor(key: object): ChangesState {
@@ -838,4 +841,126 @@ Then('the same property direction and type records and current graph survive rel
     expect(retainedContent(entries[0])).toEqual(retainedContent(expected));
   }
   await assertSavedPropertyGraph(state);
+});
+
+function expectBulkMovement(entry: Movement, state: ChangesState): void {
+  if (!state.selectedBefore || !state.selectedAfter) throw new Error('The selected drag has not completed');
+  expect(entry.command_kind).toBe('move');
+  expect(entry.kb_id).toBe(state.alice.kbId);
+  expect(entry.contributors).toHaveLength(1);
+  expect(entry.contributors[0]).toMatchObject({ user_id: state.actorId, name: state.actorName });
+  const expected = state.selectedBefore.map((before, index) => {
+    const after = state.selectedAfter![index];
+    return { object_id: before.concept_uuid, object_kind: 'concept', label: before.label, property: 'position',
+      before: { x: before.position_x, y: before.position_y }, after,
+      displacement: { x: after.x - before.position_x, y: after.y - before.position_y } };
+  }).sort((a, b) => a.object_id.localeCompare(b.object_id));
+  expect([...entry.details.changes].sort((a, b) => a.object_id.localeCompare(b.object_id))).toEqual(expected);
+  expect([...entry.targets].sort((a, b) => a.object_id.localeCompare(b.object_id))).toEqual(
+    expected.map(({ object_id, object_kind, label }) => ({ object_id, object_kind, label })),
+  );
+}
+
+async function assertBulkGraph(state: ChangesState): Promise<void> {
+  if (!state.selectedBefore || !state.selectedAfter || !state.receipt) throw new Error('Missing accepted selected positions');
+  const saved = await getInternalKnowledgebaseGraph(BACKEND_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+  expect(saved.status).toBe(200);
+  expect(saved.json.checkpoint).toMatchObject({ kb_id: state.receipt.kb_id, data_epoch: state.receipt.data_epoch });
+  expect(saved.json.checkpoint?.applied_sequence).toBeGreaterThanOrEqual(state.receipt.accepted_sequence);
+  const expected = structuredClone(state.graphBefore);
+  for (const [index, before] of state.selectedBefore.entries()) {
+    const target = expected.concepts.find((concept) => concept.concept_uuid === before.concept_uuid);
+    if (!target) throw new Error('An original selected concept is absent');
+    target.position_x = state.selectedAfter[index].x;
+    target.position_y = state.selectedAfter[index].y;
+    for (const session of [state.alice, state.bob]) {
+      await expect.poll(async () => {
+        const concept = await getYjsEntity(session.page, before.concept_uuid);
+        return concept && { x: concept.position_x, y: concept.position_y };
+      }).toEqual(state.selectedAfter[index]);
+    }
+  }
+  const withoutUpdateTime = (concept: Record<string, unknown>) => Object.fromEntries(
+    Object.entries(concept).filter(([key]) => key !== 'updated_at'),
+  );
+  expect(saved.json.concepts.map(withoutUpdateTime)).toEqual(expected.concepts.map(withoutUpdateTime));
+  expect(saved.json.arrows).toEqual(expected.arrows);
+}
+
+async function assertBulkDrawer(state: ChangesState, entry: Movement): Promise<void> {
+  const row = state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem')
+    .filter({ has: state.bob.page.getByRole('button', { name: entry.summary, exact: true }) });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText(state.actorName, { exact: true })).toBeVisible();
+  const button = row.getByRole('button', { name: entry.summary, exact: true });
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await button.click();
+  for (const change of entry.details.changes) {
+    await expect(row.getByText(change.label, { exact: true })).toBeVisible();
+    await expect(row.getByText(change.object_id, { exact: true })).toBeVisible();
+    await expect(row.getByText(`(${change.before.x}, ${change.before.y})`, { exact: true })).toBeVisible();
+    await expect(row.getByText(`(${change.after.x}, ${change.after.y})`, { exact: true })).toBeVisible();
+  }
+}
+
+When('Alice completes a real two-concept selected drag and durably accepts it', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  const nearest = state.graphBefore.concepts.filter((concept) => concept.concept_uuid !== state.before.concept_uuid)
+    .sort((a, b) => Math.hypot(Number(a.position_x) - state.before.position_x, Number(a.position_y) - state.before.position_y)
+      - Math.hypot(Number(b.position_x) - state.before.position_x, Number(b.position_y) - state.before.position_y))[0];
+  if (!nearest) throw new Error('The Music graph has no second concept');
+  const second = await getYjsEntity(state.alice.page, String(nearest.concept_uuid));
+  if (!second) throw new Error('The second selected concept is unavailable');
+  state.selectedBefore = [state.before, second];
+  await state.alice.page.getByRole('button', { name: 'Fit Map', exact: true }).click();
+  await state.alice.graphPage.waitForViewportStable();
+  for (const before of state.selectedBefore) {
+    await state.alice.graphPage.getNodeById(before.concept_uuid).getByTestId('node-drag-handle').click({ modifiers: ['Shift'] });
+  }
+  await expect(state.alice.page.locator('.react-flow__node.selected')).toHaveCount(2);
+  state.liveResponse = state.bob.page.waitForResponse(async (response) => {
+    if (new URL(response.url()).pathname !== `/knowledgebases/${state.bob.kbSlug}/changes` || response.status() !== 200) return false;
+    const feed: Feed = await response.json();
+    return feed.kb_id === state.bob.kbId && feed.items.some((entry) => entry.category === 'movement' && entry.targets.length === 2);
+  }, { timeout: 30_000 }).then((response) => ({ response }), (error: unknown) => ({ error }));
+  await state.alice.graphPage.dragNode(state.alice.graphPage.getNodeById(state.before.concept_uuid), 65, 40);
+  await expect.poll(async () => Promise.all(state.selectedBefore!.map(async (before) => {
+    const concept = await getYjsEntity(state.alice.page, before.concept_uuid);
+    return concept !== null && concept.position_x !== before.position_x && concept.position_y !== before.position_y;
+  }))).toEqual([true, true]);
+  state.selectedAfter = await Promise.all(state.selectedBefore.map(async (before) => {
+    const concept = await getYjsEntity(state.alice.page, before.concept_uuid);
+    if (!concept) throw new Error('A selected concept disappeared during the drag');
+    return { x: concept.position_x, y: concept.position_y };
+  }));
+  state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
+});
+
+Then('Bob sees one attributed bulk movement with both saved position pairs live', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.liveResponse) throw new Error('The live reader was not armed before the selected drag');
+  const observed = await state.liveResponse;
+  if ('error' in observed) throw observed.error;
+  const feed: Feed = await observed.response.json();
+  expect(feed.items).toHaveLength(1);
+  const [entry] = feed.items;
+  expect(entry.category).toBe('movement');
+  if (entry.category !== 'movement') throw new Error('The selected drag was not retained as movement');
+  expectBulkMovement(entry, state);
+  state.bulkMovement = entry;
+  await assertBulkDrawer(state, entry);
+  await assertBulkGraph(state);
+});
+
+Then('the same bulk movement identity and both saved positions remain readable', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.bulkMovement) throw new Error('No live bulk movement identity was recorded');
+  const feed = await history(state.bob);
+  expect(feed.items).toHaveLength(1);
+  const [entry] = feed.items;
+  if (entry.category !== 'movement') throw new Error('The retained bulk movement disappeared');
+  expectBulkMovement(entry, state);
+  expect(retainedContent(entry)).toEqual(retainedContent(state.bulkMovement));
+  await assertBulkDrawer(state, entry);
+  await assertBulkGraph(state);
 });

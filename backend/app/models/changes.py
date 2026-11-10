@@ -122,7 +122,7 @@ class WikiContentChange(ActivityValue):
 class GraphAction(ActivityValue):
     action_id: UUID
     command_id: UUID
-    command_kind: Literal["move", "set-field", "wiki-edit", "create", "delete"]
+    command_kind: Literal["move", "layout", "set-field", "wiki-edit", "create", "delete"]
     target_ids: list[str] = Field(min_length=1)
     actor: ActivityActor
     occurred_at: AwareDatetime
@@ -155,8 +155,8 @@ class GraphAction(ActivityValue):
         if self.command_kind == "wiki-edit" and not any(isinstance(change, WikiContentChange) for change in self.changes):
             raise ValueError("Wiki actions require compact content fingerprints")
         for change in self.changes:
-            if self.command_kind == "move" and not isinstance(change, PositionChange):
-                raise ValueError("Movement actions require atomic position changes")
+            if self.command_kind in {"move", "layout"} and not isinstance(change, PositionChange):
+                raise ValueError("Movement and layout actions require atomic position changes")
             if self.command_kind == "set-field" and not isinstance(change, (GraphFieldChange, TypedGroupChange)):
                 raise ValueError("Set-field actions require graph field or atomic typed-group changes")
             if self.command_kind == "wiki-edit" and isinstance(change, GraphRecordChange) and (

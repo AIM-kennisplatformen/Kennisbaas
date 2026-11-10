@@ -60,7 +60,7 @@ async function fixture(t) {
   await page.route('**/startup-status/**', (route) => route.fulfill({
     contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Authorization', 'access-control-allow-methods': 'GET, OPTIONS' },
-    body: JSON.stringify({ room_generation: generation, loadState: 'loaded', graph_record_format: 2, activity_capture_format: 4 }),
+    body: JSON.stringify({ room_generation: generation, loadState: 'loaded', graph_record_format: 2, activity_capture_format: 5 }),
   }));
   await page.goto(`http://127.0.0.1:${http.address().port}/__command-wire-test.html`);
   await Promise.race([
@@ -591,5 +591,60 @@ test('label input ownership refuses wrong fields and cannot mutate or upload its
   assert.equal(current.first.label, 'Miles Davis');
   assert.deepEqual(commandFrames(current), []);
   assert.deepEqual(current.frames.filter((entry) => entry.socket === current.socket && entry.kind === 'label-input'), []);
+  assert.deepEqual(pageErrors, []);
+});
+
+test('guarded bulk commands publish atomic selected pairs and retain movement versus layout execution identity', { timeout: 30_000 }, async (t) => {
+  const { page, pageErrors } = await fixture(t);
+  const initial = await page.evaluate(() => window.commandWire.snapshot());
+  const refused = await page.evaluate(({ firstId, secondId }) => ({
+    missing: window.commandWire.bulk([
+      { id: firstId, position: { x: 22, y: 24 } }, { id: 'missing-concept', position: { x: 110, y: 124 } },
+    ]),
+    nonfinite: window.commandWire.bulk([
+      { id: firstId, position: { x: 22, y: 24 } }, { id: secondId, position: { x: NaN, y: 124 } },
+    ], 'layout'),
+  }), { firstId, secondId });
+  assert.deepEqual(refused, { missing: false, nonfinite: false });
+  const rejected = await page.evaluate(() => window.commandWire.snapshot());
+  assert.deepEqual(commandFrames(rejected), []);
+  assert.deepEqual(rejected.local, initial.local);
+  assert.deepEqual(rejected.first, initial.first);
+  assert.deepEqual(rejected.second, initial.second);
+  assert.equal(await page.evaluate(({ firstId, secondId }) => window.commandWire.bulk([
+    { id: secondId, position: { x: 110, y: 124 } }, { id: firstId, position: { x: 22, y: 24 } },
+  ]), { firstId, secondId }), true);
+  assert.equal(await page.evaluate(({ firstId, secondId }) => window.commandWire.bulk([
+    { id: firstId, position: { x: 47, y: 19 } }, { id: secondId, position: { x: 135, y: 119 } },
+  ], 'layout'), { firstId, secondId }), true);
+  await page.waitForFunction(() => window.commandWire.snapshot().frames.filter((entry) => entry.kind === 'command').length === 2);
+  const completed = await page.evaluate(() => window.commandWire.snapshot());
+  const commands = commandFrames(completed).map((entry) => entry.payload);
+  assert.equal(commands.length, 2);
+  commands.forEach(assertCommandShape);
+  assert.deepEqual(commands.map((command) => command.command_kind), ['move', 'layout']);
+  assert.deepEqual(commands.map((command) => command.target_ids), [[firstId, secondId].sort(), [firstId, secondId].sort()]);
+  assert.notEqual(commands[0].command_id, commands[1].command_id);
+  const peer = peerFromBaseline(initial.baseline);
+  t.after(() => peer.destroy());
+  const positionStates = [];
+  peer.getMap('entities').observeDeep(() => {
+    positionStates.push([firstId, secondId].map((id) => {
+      const record = readGraphRecord(peer.getMap('entities').get(id));
+      return { x: record.position_x, y: record.position_y };
+    }));
+  });
+  for (const command of commands) Y.applyUpdate(peer, Buffer.from(command.update, 'base64'));
+  assert.deepEqual(positionStates, [
+    [{ x: 22, y: 24 }, { x: 110, y: 124 }],
+    [{ x: 47, y: 19 }, { x: 135, y: 119 }],
+  ]);
+  assert.deepEqual(completed.first, { ...initial.first, position_x: 47, position_y: 19 });
+  assert.deepEqual(completed.second, { ...initial.second, position_x: 135, position_y: 119 });
+  assert.equal(await page.evaluate(({ firstId, secondId }) => window.commandWire.bulk([
+    { id: firstId, position: { x: 47, y: 19 } }, { id: secondId, position: { x: 135, y: 119 } },
+  ], 'layout'), { firstId, secondId }), true);
+  assert.equal(commandFrames(await page.evaluate(() => window.commandWire.snapshot())).length, 2);
+  assert.deepEqual(completed.errors, []);
   assert.deepEqual(pageErrors, []);
 });

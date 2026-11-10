@@ -77,7 +77,7 @@
  * @property {(id: string, field: string, value: *, options?: {expectedTypedScope?: import('yjs').Map}) => boolean} updateEntityField
  * @property {(id: string, field: string, value: *, options?: {expectedTypedScope?: import('yjs').Map}) => boolean} updateEdgeField
  * @property {(id: string, pos: {x: number, y: number}) => boolean} updateEntityPosition
- * @property {(positions: Array<{id: string, position: {x: number, y: number}}>) => boolean} syncAllPositions
+ * @property {(positions: Array<{id: string, position: {x: number, y: number}}>, options?: {kind?: 'move' | 'layout'}) => boolean} syncAllPositions
  * @property {import('yjs').Map | null} edgesMap
  * @property {import('yjs').Map | null} entitiesMap
  */

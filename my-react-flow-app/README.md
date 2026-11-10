@@ -35,6 +35,20 @@ label edits on the same field group within two minutes. Zero-net groups disappea
 Compact movement amounts use locale-aware precision; expanded details keep full
 saved coordinates in canvas units.
 
+Selected drags retain their original concept set through one validated atomic
+position batch. Repeated drags merge only for an identical set, regardless of
+selection order; overlapping but different selections stay separate. Bulk rows
+show a compact count, with historical identities and individual net positions
+inline. Zero-net members are omitted from the visible count/details without
+discarding the original grouping set or their historical baselines.
+
+Final saved layout commits use a distinct completed layout entry. Local
+calculation/animation frames and hydration do not create entries. Origin-only
+legacy-seed normalization records its one newly saved final layout, not its
+intermediate calculation. This adds no layout controls or algorithms; the
+existing hidden cleanup control remains hidden. Separate commands keep their
+own execution IDs even when manual drags share a display group.
+
 Each intentional creation/deletion command has one completed summary. A concept
 deletion includes connected arrows and any owned wiki in that summary. Inline
 details show recorded graph values and exact identities, not serialized records
@@ -55,8 +69,8 @@ other personal viewing state are not property edits. There are no new appearance
 controls or arrow-type selector. Existing typed-scope guards still reject stale
 inputs after type replacement, including A-to-B-to-A.
 
-The editor now requires activity capability 4 from the collaboration service.
-That service also negotiates capability 4 with the backend in both request and
+The editor now requires activity capability 5 from the collaboration service.
+That service also negotiates capability 5 with the backend in both request and
 response. Older combinations fail closed before editing. Releases must still
 fence and drain active writers and use matched images. Semantic journal format
 3, live graph format 2 and SQLite schema 2 are unchanged.

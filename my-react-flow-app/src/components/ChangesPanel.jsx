@@ -142,6 +142,7 @@ const GraphEntry = memo(function GraphEntry({ entry, names }) {
   const isRename = entry.category === 'rename';
   const isLifecycle = entry.category === 'creation' || entry.category === 'deletion';
   const isProperty = entry.category === 'property' || entry.category === 'type-change' || entry.category === 'direction';
+  const isPosition = entry.category === 'movement' || entry.category === 'layout';
   const longLabels = isRename && entry.details.changes.some((change) => change.before.length + change.after.length > INLINE_RENAME_LIMIT);
   const summary = isRename && entry.details.changes.length === 1 && (longLabels || entry.details.changes[0].object_kind === 'arrow')
     ? RENAME_SUMMARIES[entry.details.changes[0].property]
@@ -178,7 +179,7 @@ const GraphEntry = memo(function GraphEntry({ entry, names }) {
         {expanded ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronRight aria-hidden="true" className="size-4 shrink-0" />}
       </button>
       <div className="space-y-1 px-4 pb-3 text-xs text-gray-300">
-        {isLifecycle ? <p>{lifecycleCounts(entry.targets)}</p> : isProperty ? <PropertySummary entry={entry} names={names} /> : entry.details.changes.map((change) => (
+        {isLifecycle ? <p>{lifecycleCounts(entry.targets)}</p> : isProperty ? <PropertySummary entry={entry} names={names} /> : isPosition && entry.details.changes.length > 1 ? null : entry.details.changes.map((change) => (
           <p key={`${change.object_kind}:${change.object_id}:${change.property}`} className="break-words">
             {entry.details.changes.length > 1 && <span className="font-medium">{isRename ? propertyName(change.property, names) : change.label}: </span>}
             {isRename
@@ -194,6 +195,10 @@ const GraphEntry = memo(function GraphEntry({ entry, names }) {
               <p className="mb-2 flex flex-wrap items-baseline gap-x-2 break-words font-medium"><span>{change.label}</span><TargetAvailability entry={entry} target={change} /></p>
               {isRename && entry.details.changes.length > 1 && <p className="mb-1 font-medium">{propertyName(change.property, names)}</p>}
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+                {isPosition && <>
+                  <dt className="text-gray-400">Concept ID</dt>
+                  <dd className="break-all font-mono text-xs">{change.object_id}</dd>
+                </>}
                 <dt className="text-gray-400">Before</dt>
                 <dd className="break-words whitespace-pre-wrap font-mono tabular-nums">{isRename ? displayLabelValue(change.before) : coordinates(change.before)}</dd>
                 <dt className="text-gray-400">After</dt>

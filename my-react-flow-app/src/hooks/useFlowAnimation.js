@@ -177,7 +177,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
           id: node.id,
           position: targetPositions[index]
         }));
-        syncAllPositions(finalPositions);
+        syncAllPositions(finalPositions, { kind: 'layout' });
       }
     };
     
@@ -267,7 +267,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
           id: node.id,
           position: targetPositions[index]
         }));
-        syncAllPositions(finalPositions);
+        syncAllPositions(finalPositions, { kind: 'layout' });
       }
     };
     
@@ -362,7 +362,7 @@ export function useFlowAnimation(nodes, edges, setNodes) {
           id: node.id,
           position: targetPositions[index]
         }));
-        syncAllPositions(finalPositions);
+        syncAllPositions(finalPositions, { kind: 'layout' });
       }
     };
     

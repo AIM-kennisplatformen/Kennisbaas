@@ -46,6 +46,12 @@ def timestamp(value: datetime) -> str:
     return utc(value).isoformat().replace("+00:00", "Z")
 
 
+def position_summary(category: str, targets: Sequence[Mapping[str, Any]]) -> str:
+    verb = "Laid out" if category == "layout" else "Moved"
+    subject = targets[0]["label"] if len(targets) == 1 else f"{len(targets)} concepts"
+    return f"{verb} {subject}"
+
+
 class FeedCursor(ActivityValue):
     kb_id: str
     latest_content_at: AwareDatetime
@@ -435,8 +441,10 @@ class ChangesService:
             category = "type-change"
         elif any(change.object_kind == "arrow" and change.property == "flipped_direction" for change in effective):
             category = "direction"
+        elif movement:
+            category = "layout" if action.command_kind == "layout" else "movement"
         else:
-            category = "movement" if movement else "rename" if rename else "property"
+            category = "rename" if rename else "property"
         groupable = category in {"movement", "rename"}
         group = self._continuing_graph_group(tx, action, category) if groupable else None
         support = None
@@ -449,15 +457,18 @@ class ChangesService:
         else:
             self._end_contributor_group(tx, action, revision)
             group_id = str(uuid4())
+            # Keep zero-position members privately: later movement must retain
+            # their original baseline/label, not rehydrate current graph values.
+            retained = [change for change in action.changes if isinstance(change, PositionChange)] if movement else effective
             targets = [{
                 "object_id": change.object_id, "object_kind": change.object_kind, "label": change.label,
-            } for change in effective]
+            } for change in retained]
             if lifecycle_kind == "delete":
                 targets.extend({"object_id": change.object_id, "object_kind": "wiki", "label": change.label}
                                for change in effective if change.object_kind == "concept" and change.object_id in (wiki_owners or ()))
             targets = list({(target["object_kind"], target["object_id"]): target for target in targets}.values())
             changes = []
-            for change in effective:
+            for change in retained:
                 values = change.model_dump(mode="json")
                 if movement:
                     values["displacement"] = {
@@ -475,6 +486,8 @@ class ChangesService:
                 verb = "Created" if lifecycle_kind == "create" else "Deleted"
                 subject = primary["label"] if concepts == 1 or (concepts == 0 and arrows == 1) else f"{concepts} concepts" if concepts else f"{arrows} arrows"
                 summary = f"{verb} {subject}" + (" and connected content" if len(targets) > 1 else "")
+            elif movement:
+                summary = position_summary(category, targets)
             else:
                 verb = {"movement": "Moved", "rename": "Renamed", "property": "Updated",
                         "type-change": "Changed type of", "direction": "Changed direction of"}[category]
@@ -926,12 +939,22 @@ class ChangesService:
             and now >= utc(group.activity_latest_content_at.value) + window
         ):
             status = "completed"
+        details = json.loads(group.activity_details_json.value)
+        targets = json.loads(group.activity_targets_json.value)
+        summary = group.activity_summary.value
+        if category in {"movement", "layout"}:
+            # Public counts/details describe meaningful net effects only. The
+            # stored target IDs and zero-member baselines remain unchanged.
+            details["changes"] = [change for change in details["changes"] if change["before"] != change["after"]]
+            targets = [{"object_id": change["object_id"], "object_kind": change["object_kind"], "label": change["label"]}
+                       for change in details["changes"]]
+            summary = position_summary(category, targets)
         return {
             "group_id": group_id,
             "kb_id": group.activity_kb_id.value,
             "category": group.activity_category.value,
             "command_kind": group.activity_command_kind.value,
-            "targets": json.loads(group.activity_targets_json.value),
+            "targets": targets,
             "contributors": [{
                 "user_id": contributor.activity_user_id.value,
                 "name": contributor.activity_name.value,
@@ -943,8 +966,8 @@ class ChangesService:
                 "latest_content_at": timestamp(contributor.activity_latest_content_at.value),
                 "last_content_sequence": contributor.activity_content_sequence.value,
             } for contributor in contributors],
-            "summary": group.activity_summary.value,
-            "details": json.loads(group.activity_details_json.value),
+            "summary": summary,
+            "details": details,
             "first_content_at": timestamp(group.activity_first_content_at.value),
             "latest_content_at": timestamp(group.activity_latest_content_at.value),
             "content_sequence": group.activity_content_sequence.value,

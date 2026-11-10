@@ -154,3 +154,25 @@ Feature: One shared Todo and Changes drawer
     When I expand the retained type-change command
     Then Birth Year is removed and Formed Year is added with both exact saved values
     And expanding history does not select an object or offer restoration
+
+  Scenario Outline: Inspect a compact selected movement or final layout inline
+    Given Bob has Alice's retained "<action>" of two concepts with individual net positions
+    When I open Changes
+    Then one collapsed "<action>" row shows the affected count without flooding individual movement details
+    When I expand the retained two-concept position action
+    Then both historical concept identities and their exact before after and net positions appear inline
+    And expanding history does not select an object or offer restoration
+    When I collapse the retained two-concept position action
+    Then the individual position details are hidden again
+
+    Examples:
+      | action   |
+      | movement |
+      | layout   |
+
+  Scenario: A partially canceled selection shows only its meaningful resulting member
+    Given Bob has a retained selected movement with only Nina's net displacement remaining
+    When I open Changes
+    Then the compact row identifies Nina rather than counting the original two-concept selection
+    When I expand Nina's retained movement
+    Then only Nina's exact net positions appear without a zero-distance Miles detail

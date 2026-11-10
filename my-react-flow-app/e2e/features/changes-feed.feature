@@ -54,3 +54,12 @@ Feature: Retained graph change transport
     Then Bob sees one atomic type replacement with the old subtype values
     When Bob reloads and reopens Changes from application-owned entry state
     Then the same property direction and type records and current graph survive reload
+
+  Scenario: Live selected movement retains both saved positions
+    Given Alice and Bob share the accepted Music seed graph for Changes
+    And Bob opens latest Changes before Alice edits
+    When Alice completes a real two-concept selected drag and durably accepts it
+    Then Bob sees one attributed bulk movement with both saved position pairs live
+    When Bob reloads and reopens Changes from application-owned entry state
+    Then the same bulk movement identity and both saved positions remain readable
+

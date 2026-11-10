@@ -280,6 +280,7 @@ function keyTargetKind(e) {
 function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout }) {
   const [nodes, setNodes] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
+  const dragTargetsRef = useRef(null);
   const [selectedNode, setSelectedNode] = useState(null);
   const [detailPanelWidth, setDetailPanelWidth] = useState(null);
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
@@ -1425,32 +1426,30 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     stopAnimation('drag-start');
     contextMenuOpenRef.current = false;
     setContextMenu(null);
+    const liveNodes = getNodes();
+    const dragged = liveNodes.find((current) => current.id === node.id) ?? node;
+    const targets = dragged.selected ? liveNodes.filter((current) => current.selected) : [dragged];
+    dragTargetsRef.current = { document: ydoc, ids: targets.map((current) => String(current.id)) };
     setDraggingNodeId(node.id);
-  }, [stopAnimation]);
+  }, [getNodes, stopAnimation, ydoc]);
 
 
   // Track when dragging stops - sync position to Y.js
   const onNodeDragStop = useCallback((_event, node) => {
     setDraggingNodeId(null);
 
-    // Batch move (#17 AC-9/15): when the dragged node is part of a multi-
-    // selection, React Flow moves every selected node together. Persist the
-    // final position of ALL moved nodes to Y.js, not just the one under the
-    // cursor. Read fresh positions from the store so we never write stale
-    // closure state. A solo drag (no selection) falls back to the dragged node.
+    const drag = dragTargetsRef.current;
+    dragTargetsRef.current = null;
+    if (drag && drag.document !== ydoc) return;
+    // Persist the original dragged selection as one validated atomic batch,
+    // even if selection/presentation changed while the pointer was down.
     const liveNodes = getNodes();
-    const draggedLive = liveNodes.find((n) => n.id === node.id);
-    // React Flow only moves the whole selection when the dragged node is itself
-    // part of it; dragging an unselected node moves only that node. Persist
-    // accordingly so we never write stationary (selected-but-not-moved) nodes.
-    const draggedIsSelected = !!draggedLive?.selected;
-    const movedNodes = draggedIsSelected
-      ? liveNodes.filter((n) => n.selected)
-      : [draggedLive ?? node];
-    const nodesToPersist = movedNodes.length > 0 ? movedNodes : [draggedLive ?? node];
-
-    const positions = nodesToPersist.filter((n) => n?.position)
-      .map(({ id, position }) => ({ id, position }));
+    const byId = new Map(liveNodes.map((current) => [String(current.id), current]));
+    const draggedLive = byId.get(String(node.id));
+    const ids = drag?.ids ?? (draggedLive?.selected
+      ? liveNodes.filter((current) => current.selected).map((current) => String(current.id))
+      : [String(node.id)]);
+    const positions = ids.map((id) => ({ id, position: (byId.get(id) ?? (id === String(node.id) ? node : null))?.position }));
     if (syncAllPositions(positions) === false) {
       const rejectedIds = new Set(positions.map(({ id }) => String(id)));
       setNodes((current) => layoutContextRef.current.ydoc === ydoc

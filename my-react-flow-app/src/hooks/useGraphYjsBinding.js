@@ -172,11 +172,12 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
       return accepted;
     }, undefined, { kind: 'move', targets: [String(id)], isEffective: () => effective });
   }, [entitiesMap, mutate]);
-  const syncAllPositions = useCallback((positions) => {
+  const syncAllPositions = useCallback((positions, { kind = 'move' } = {}) => {
     let effective = false;
     return mutate(() => {
-      if (!positions.every(({ id, position }) => entitiesMap.has(String(id))
-        && Number.isFinite(position?.x) && Number.isFinite(position?.y))) return false;
+      if (!['move', 'layout'].includes(kind) || new Set(positions.map(({ id }) => String(id))).size !== positions.length
+        || !positions.every(({ id, position }) => entitiesMap.has(String(id))
+          && Number.isFinite(position?.x) && Number.isFinite(position?.y))) return false;
       ydoc.transact(() => {
         for (const { id, position } of positions) {
           const record = entitiesMap.get(String(id));
@@ -186,7 +187,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
         }
       });
       return true;
-    }, undefined, { kind: 'move', targets: positions.map(({ id }) => String(id)), isEffective: () => effective });
+    }, undefined, { kind, targets: positions.map(({ id }) => String(id)), isEffective: () => effective });
   }, [ydoc, entitiesMap, mutate]);
 
   const createEntity = useCallback((data) => mutate(() => {

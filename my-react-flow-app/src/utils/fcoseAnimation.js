@@ -184,7 +184,7 @@ export function createFcoseAnimation({
     // Ignore our own final transaction, but not changes received before it.
     detach();
     const finalPositions = Array.from(records, ([id, record]) => ({ id: record.id, position: targetPositions.get(id) }));
-    const written = syncAllPositions(finalPositions);
+    const written = syncAllPositions(finalPositions, { kind: 'layout' });
     const sharedMatches = !entitiesMap || finalPositions.every(({ id, position }) => {
       const entity = readGraphRecord(entitiesMap.get(String(id)));
       return entity?.position_x === position.x && entity?.position_y === position.y;

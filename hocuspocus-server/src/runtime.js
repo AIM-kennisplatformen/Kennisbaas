@@ -18,7 +18,7 @@ import { createGraphCapacityGuard, MAX_GRAPH_RECORDS } from './graph-capacity.js
 const CONTROL_FRAME_BYTES = 16_384;
 const GRAPH_COMMAND_FRAME_BYTES = 64 * 1024 * 1024;
 const COMMAND_FIELDS = new Set(['type', 'request_id', 'room_generation', 'command_id', 'command_kind', 'target_ids', 'update', 'label_input_id']);
-const GRAPH_COMMAND_KINDS = new Set(['move', 'set-field', 'create', 'delete']);
+const GRAPH_COMMAND_KINDS = new Set(['move', 'layout', 'set-field', 'create', 'delete']);
 const COMMAND_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LABEL_INPUT_FIELDS = new Set(['type', 'operation', 'request_id', 'room_generation', 'label_input_id', 'object_kind', 'object_id', 'property', 'command_id', 'update']);
 

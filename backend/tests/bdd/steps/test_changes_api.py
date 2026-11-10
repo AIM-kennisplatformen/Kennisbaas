@@ -4593,5 +4593,283 @@ def read_property_startup_capability(changes_state: dict[str, Any], result: str)
     else:
         assert result == "admits"
         assert response.status_code == 200, response.text
-        assert response.json()["activity_capture_format"] == 4
+        assert response.json()["activity_capture_format"] == ACTIVITY_CAPTURE_FORMAT
+        assert response.json()["supported_semantic_formats"] == [1, 2, 3]
+
+
+BULK_MILES_ID = "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+BULK_NINA_ID = "8e7b41f6-20e6-4053-8655-f9fe96b21270"
+BULK_SELECTIONS = {
+    "Miles and Nina": [BULK_MILES_ID, BULK_NINA_ID],
+    "Nina and Miles": [BULK_NINA_ID, BULK_MILES_ID],
+    "Nina only": [BULK_NINA_ID],
+}
+
+
+@when(parsers.parse('Alice saves a "{kind}" position command for "{selection}" ending at ({mx:g}, {my:g}) and ({nx:g}, {ny:g})'))
+def save_selected_position_command(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient,
+    changes_state: dict[str, Any], changes_clock: ChangesClock,
+    kind: str, selection: str, mx: float, my: float, nx: float, ny: float,
+) -> None:
+    state, client, scenario = real_backend_state, real_api_client, changes_state
+    scenario.setdefault("position_graph_before", read_projection_snapshot(client, state))
+    positions = {BULK_MILES_ID: {"x": mx, "y": my}, BULK_NINA_ID: {"x": nx, "y": ny}}
+    targets = BULK_SELECTIONS[selection]
+    ordinal = scenario.get("action_ordinal", 0) + 1
+    action = {
+        "kind": "action", "capture_id": "ba52d81e-a3b8-4636-b066-edaa25f3d37b",
+        "capture_ordinal": ordinal, "action_id": str(uuid4()), "command_id": str(uuid4()),
+        "command_kind": kind, "target_ids": targets,
+        "actor": {"user_id": scenario["alice"].user_id, "name": "Alice Vermeer",
+                  "avatar": {"initials": "Al", "color": "#14B8A6"}},
+        "occurred_at": changes_clock.now().isoformat(),
+        "changes": [{
+            "object_id": identity, "object_kind": "concept", "label": scenario["concepts"][identity]["label"],
+            "property": "position", "before": dict(scenario["concepts"][identity]["position"]),
+            "after": positions[identity],
+        } for identity in targets],
+    }
+    payload = batch(scenario["checkpoint"], f"changes-selected-position-{uuid4()}")
+    payload.update(format_version=3, inputs=[action], concepts=[{
+        "concept_uuid": identity, "position_x": positions[identity]["x"], "position_y": positions[identity]["y"],
+    } for identity in targets])
+    response = client.post(
+        f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    scenario.update(checkpoint=response.json()["checkpoint"], projection=response, action_ordinal=ordinal,
+                    position_payload=payload)
+    scenario.setdefault("position_actions", []).append(action)
+    for identity in targets:
+        scenario["concepts"][identity]["position"] = positions[identity]
+
+
+def assert_selected_positions(
+    entry: dict[str, Any], actor_id: str, expected: list[tuple[str, str, float, float, float, float]],
+    *, kind: str = "move",
+) -> None:
+    assert entry["command_kind"] == kind
+    assert entry["category"] == ("layout" if kind == "layout" else "movement")
+    contributor, = entry["contributors"]
+    assert contributor["user_id"] == actor_id
+    assert contributor["name"] == "Alice Vermeer"
+    assert sorted(entry["targets"], key=lambda target: target["object_id"]) == sorted(
+        [{"object_id": identity, "object_kind": "concept", "label": label} for identity, label, *_ in expected],
+        key=lambda target: target["object_id"],
+    )
+    expected_changes = [{
+        "object_id": identity, "object_kind": "concept", "label": label, "property": "position",
+        "before": {"x": bx, "y": by}, "after": {"x": ax, "y": ay},
+        "displacement": {"x": ax - bx, "y": ay - by},
+    } for identity, label, bx, by, ax, ay in expected]
+    assert sorted(entry["details"]["changes"], key=lambda change: change["object_id"]) == sorted(
+        expected_changes, key=lambda change: change["object_id"],
+    )
+
+
+@when("the reader remembers the selected movement group")
+def remember_selected_movement(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    changes_state["first_bulk"] = entry
+
+
+@then(parsers.parse('the reader sees "{result}" with exact selected movement results'))
+def read_selected_movement_grouping(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], result: str,
+) -> None:
+    entries = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    actor_id = changes_state["alice"].user_id
+    if result == "one original group":
+        entry, = entries
+        assert entry["group_id"] == changes_state["first_bulk"]["group_id"]
+        assert_selected_positions(entry, actor_id, [
+            (BULK_MILES_ID, "Miles Davis", 12, 34, 37, 25), (BULK_NINA_ID, "Nina Simone", 100, 34, 125, 25),
+        ])
+        assert entry["summary"].startswith("Moved 2 ")
+    else:
+        latest, first = entries
+        assert first["group_id"] == changes_state["first_bulk"]["group_id"]
+        assert latest["group_id"] != first["group_id"]
+        assert_selected_positions(first, actor_id, [
+            (BULK_MILES_ID, "Miles Davis", 12, 34, 22, 30), (BULK_NINA_ID, "Nina Simone", 100, 34, 110, 30),
+        ])
+        if result == "separate bulk":
+            assert_selected_positions(latest, actor_id, [
+                (BULK_MILES_ID, "Miles Davis", 22, 30, 37, 25), (BULK_NINA_ID, "Nina Simone", 110, 30, 125, 25),
+            ])
+        else:
+            assert result == "separate subset"
+            assert_selected_positions(latest, actor_id, [(BULK_NINA_ID, "Nina Simone", 110, 30, 125, 25)])
+
+
+@then("all saved position pairs preserve unrelated graph and wiki values")
+def selected_positions_preserve_unrelated_content(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    assert graph["checkpoint"] == changes_state["checkpoint"]
+    before = {item["concept_uuid"]: item for item in changes_state["position_graph_before"]["concepts"]}
+    for item in graph["concepts"]:
+        assert {key: value for key, value in item.items() if key not in {"position_x", "position_y", "updated_at"}} == {
+            key: value for key, value in before[item["concept_uuid"]].items()
+            if key not in {"position_x", "position_y", "updated_at"}
+        }
+        assert {"x": item["position_x"], "y": item["position_y"]} == changes_state["concepts"][item["concept_uuid"]]["position"]
+    assert graph["arrows"] == changes_state["position_graph_before"]["arrows"]
+
+
+@then("the original bulk row shows only Nina's meaningful net movement")
+def read_partial_zero_selected_movement(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert entry["group_id"] == changes_state["first_bulk"]["group_id"]
+    assert entry["summary"] == "Moved Nina Simone"
+    assert_selected_positions(entry, changes_state["alice"].user_id, [(BULK_NINA_ID, "Nina Simone", 100, 34, 125, 25)])
+
+
+@then("Nina's new single-target drag does not continue the original bulk selection")
+def read_subset_after_partial_zero(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    latest, first = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert latest["group_id"] != first["group_id"] == changes_state["first_bulk"]["group_id"]
+    assert_selected_positions(latest, changes_state["alice"].user_id, [(BULK_NINA_ID, "Nina Simone", 125, 25, 130, 20)])
+    assert_selected_positions(first, changes_state["alice"].user_id, [(BULK_NINA_ID, "Nina Simone", 100, 34, 125, 25)])
+
+
+@then("the original bulk group is absent from the feed and known-ID refresh")
+def read_hidden_zero_bulk(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    assert read_changes(real_api_client, real_backend_state, changes_state)["items"] == []
+    identity = changes_state["first_bulk"]["group_id"]
+    response = real_api_client.get(f"/knowledgebases/{real_backend_state.music.slug}/changes/entries",
+                                   headers=changes_state["reader_headers"], params=[("group_ids", identity)])
+    assert response.status_code == 200, response.text
+    assert response.json()["items"] == []
+    assert response.json()["missing_ids"] == [identity]
+
+
+@when("Bob saves an intervening concept label while Alice's selected movement remains eligible")
+def bob_renames_selected_member(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient,
+    changes_state: dict[str, Any], changes_clock: ChangesClock,
+) -> None:
+    project_saved_non_movement_edit(real_backend_state, real_api_client, changes_state, changes_clock,
+                                   edit="concept label", actor="bob")
+
+
+@then("the original bulk group revives with both historical labels and net movement (5, -3)")
+def read_revived_selected_movement(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, rename = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert entry["group_id"] == changes_state["first_bulk"]["group_id"]
+    assert entry["summary"].startswith("Moved 2 ")
+    assert_selected_positions(entry, changes_state["alice"].user_id, [
+        (BULK_MILES_ID, "Miles Davis", 12, 34, 17, 31), (BULK_NINA_ID, "Nina Simone", 100, 34, 105, 31),
+    ])
+    assert rename["contributors"][0]["user_id"] == changes_state["bob"].user_id
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    miles, = [item for item in graph["concepts"] if item["concept_uuid"] == BULK_MILES_ID]
+    assert miles["label"] == "Miles Dewey Davis"
+
+
+@when(parsers.parse('"{actor}" saves an intervening selected-target "{property}"'))
+def intervene_in_selected_movement(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient,
+    changes_state: dict[str, Any], changes_clock: ChangesClock, actor: str, property: str,
+) -> None:
+    if property == "label":
+        project_saved_non_movement_edit(real_backend_state, real_api_client, changes_state, changes_clock,
+                                       edit="concept label", actor=actor.lower())
+    else:
+        assert property == "position"
+        project_movement(real_backend_state, real_api_client, changes_state, changes_clock,
+                         actor=changes_state[actor.lower()], concept_id=BULK_MILES_ID, x=27, y=30)
+
+
+@then(parsers.parse('the selected movement has "{boundary}" around that saved action'))
+def read_selected_interruption(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], boundary: str,
+) -> None:
+    entries = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    if boundary == "one original group":
+        latest, middle = entries
+        assert latest["group_id"] == changes_state["first_bulk"]["group_id"]
+        assert_selected_positions(latest, changes_state["alice"].user_id, [
+            (BULK_MILES_ID, "Miles Davis", 12, 34, 37, 25), (BULK_NINA_ID, "Nina Simone", 100, 34, 125, 25),
+        ])
+        assert middle["category"] == "rename"
+    else:
+        assert boundary == "separate groups"
+        latest, middle, first = entries
+        assert latest["group_id"] != first["group_id"] == changes_state["first_bulk"]["group_id"]
+        action = changes_state["position_actions"][-1]
+        expected = [(change["object_id"], change["label"], change["before"]["x"], change["before"]["y"],
+                     change["after"]["x"], change["after"]["y"]) for change in reversed(action["changes"])]
+        assert_selected_positions(latest, changes_state["alice"].user_id, expected)
+        assert_selected_positions(first, changes_state["alice"].user_id, [
+            (BULK_MILES_ID, "Miles Davis", 12, 34, 22, 30), (BULK_NINA_ID, "Nina Simone", 100, 34, 110, 30),
+        ])
+
+
+@then("the reader sees two completed final layout summaries separate from the manual movement")
+def read_distinct_final_layouts(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    latest, first_layout, manual = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert len({latest["group_id"], first_layout["group_id"], manual["group_id"]}) == 3
+    assert manual["group_id"] == changes_state["first_bulk"]["group_id"]
+    assert_selected_positions(first_layout, changes_state["alice"].user_id, [
+        (BULK_NINA_ID, "Nina Simone", 110, 30, 125, 25), (BULK_MILES_ID, "Miles Davis", 22, 30, 37, 25),
+    ], kind="layout")
+    assert_selected_positions(latest, changes_state["alice"].user_id, [
+        (BULK_MILES_ID, "Miles Davis", 37, 25, 50, 20), (BULK_NINA_ID, "Nina Simone", 125, 25, 140, 20),
+    ], kind="layout")
+    for entry, action in [(latest, changes_state["position_actions"][2]), (first_layout, changes_state["position_actions"][1])]:
+        assert entry["status"] == "completed"
+        assert entry["summary"] == "Laid out 2 concepts"
+        assert entry["details"]["action_id"] == action["action_id"]
+        assert entry["details"]["command_id"] == action["command_id"]
+        assert entry["details"]["target_ids"] == action["target_ids"]
+
+
+@when("the service retries the selected command batch and repeats its sparse positions and accepted input")
+def replay_selected_position_command(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    changes_state["bulk_before_replay"] = read_changes(real_api_client, real_backend_state, changes_state)
+    payload = deepcopy(changes_state["position_payload"])
+    response = real_api_client.post(f"/internal/knowledgebases/{real_backend_state.music.slug}/delta",
+                                   headers=service_headers(real_backend_state), json=payload)
+    assert response.status_code == 200, response.text
+    payload.update(sequence=changes_state["checkpoint"]["applied_sequence"] + 1, batch_id=f"repeat-selected-{uuid4()}")
+    response = real_api_client.post(f"/internal/knowledgebases/{real_backend_state.music.slug}/delta",
+                                   headers=service_headers(real_backend_state), json=payload)
+    assert response.status_code == 200, response.text
+    changes_state["checkpoint"] = response.json()["checkpoint"]
+
+
+@then("replay preserves the bulk feed's content markers and expiry")
+def replay_keeps_bulk_markers(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    assert read_changes(real_api_client, real_backend_state, changes_state) == changes_state["bulk_before_replay"]
+
+
+@then(parsers.parse('startup "{result}" the layout-aware collaboration contract'))
+def read_layout_startup_capability(changes_state: dict[str, Any], result: str) -> None:
+    response = changes_state["capability_response"]
+    if result == "rejects":
+        assert response.status_code == 409, response.text
+        assert response.json() == {"detail": {"errorCode": "ACTIVITY_BACKEND_INCOMPATIBLE"}}
+    else:
+        assert result == "admits"
+        assert response.status_code == 200, response.text
+        assert response.json()["activity_capture_format"] == 5
         assert response.json()["supported_semantic_formats"] == [1, 2, 3]

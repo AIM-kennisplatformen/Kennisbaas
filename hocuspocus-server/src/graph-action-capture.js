@@ -84,6 +84,22 @@ function commandTargets(command, groups, changes) {
   return [...new Set(changes.map((change) => change.object_id))].sort();
 }
 
+function commandPositions(document, command) {
+  if (!['move', 'layout'].includes(command.command_kind)) return null;
+  const entities = document.getMap('entities');
+  const positions = new Map();
+  for (const id of command.target_ids) {
+    const record = entities.get(id);
+    const position = record?.get?.('position');
+    if (!(record instanceof Y.Map) || !Number.isFinite(position?.x) || !Number.isFinite(position?.y)) return null;
+    positions.set(id, {
+      object_id: id, object_kind: 'concept', label: String(record.get('label') ?? ''), property: 'position',
+      before: { x: position.x, y: position.y }, after: { x: position.x, y: position.y },
+    });
+  }
+  return positions;
+}
+
 function fieldKey(kind, id, property) {
   return `${kind}:${id}:${property}`;
 }
@@ -365,9 +381,12 @@ export function createGraphActionCapture(document) {
             target_ids: descriptor.target_ids };
         }
       }
+      // Freeze the full valid selection before applying/coalescing its update.
+      // Equal selected positions still supply the group's historical baseline.
+      const positions = commandPositions(document, descriptor);
       const origin = { source: 'connection', connection };
       document.transact((transaction) => {
-        commands.set(transaction, descriptor);
+        commands.set(transaction, positions ? { ...descriptor, positions } : descriptor);
         applyUpdate(origin);
       }, origin);
     },
@@ -469,6 +488,12 @@ export function createGraphActionCapture(document) {
       }
       const groups = actionGroups(captured.changes);
       const targets = commandTargets(command, groups, captured.changes);
+      if (groups.length === 1 && groups[0].kind === 'move' && command?.positions && targets === command.target_ids) {
+        const group = groups[0];
+        const changed = new Map(group.changes.map((change) => [change.object_id, change]));
+        group.changes = targets.map((id) => changed.get(id) ?? command.positions.get(id));
+        if (command.command_kind === 'layout') group.kind = 'layout';
+      }
       const commandId = command?.command_id ?? randomUUID();
       let restoration;
       for (const group of groups) {

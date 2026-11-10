@@ -59,6 +59,21 @@ function groupedMovement(values) {
   }] };
 }
 
+function selectedMovementFeed(action, partial = false) {
+  const changes = [
+    { object_id: MILES_ID, object_kind: 'concept', label: 'Miles Davis', property: 'position',
+      before: { x: 12, y: 34 }, after: { x: 37, y: 25 }, displacement: { x: 25, y: -9 } },
+    { object_id: NINA_ID, object_kind: 'concept', label: 'Nina Simone', property: 'position',
+      before: { x: 100, y: 34 }, after: { x: 125, y: 40 }, displacement: { x: 25, y: 6 } },
+  ].slice(partial ? 1 : 0);
+  return { ...retainedFeed, items: [{
+    ...retainedFeed.items[0], category: action, command_kind: action === 'layout' ? 'layout' : 'move',
+    summary: partial ? 'Moved Nina Simone' : `${action === 'layout' ? 'Laid out' : 'Moved'} 2 concepts`,
+    targets: changes.map(({ object_id, object_kind, label }) => ({ object_id, object_kind, label })),
+    details: { changes },
+  }] };
+}
+
 function conceptRenameFeed(before, after) {
   return { ...retainedFeed, items: [{
     ...retainedFeed.items[0], category: 'rename', command_kind: 'set-field',
@@ -693,5 +708,59 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.element(lifecycleRow()).not.toHaveTextContent('canvas units');
     });
     And('expanding history does not select an object or offer restoration', noRestorationOrSelection);
+  });
+  ScenarioOutline('Inspect a compact selected movement or final layout inline', ({ Given, When, Then, And }, { action }) => {
+    Given("Bob has Alice's retained \"<action>\" of two concepts with individual net positions", () => openWorkspace(false, selectedMovementFeed(action)));
+    When('I open Changes', () => changesHandle().click());
+    Then('one collapsed "<action>" row shows the affected count without flooding individual movement details', async () => {
+      await expect.poll(() => lifecycleRow().elements()).toHaveLength(1);
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toHaveTextContent(action === 'layout' ? 'Laid out 2 concepts' : 'Moved 2 concepts');
+      await expect.element(lifecycleRow()).toHaveTextContent('Alice Vermeer');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('Miles Davis');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('Nina Simone');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('canvas units');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('(12, 34)');
+    });
+    When('I expand the retained two-concept position action', () => lifecycleRow().getByRole('button', { expanded: false }).click());
+    Then('both historical concept identities and their exact before after and net positions appear inline', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent('Miles Davis');
+      await expect.element(lifecycleRow()).toHaveTextContent('Nina Simone');
+      await expect.element(lifecycleRow()).toHaveTextContent(MILES_ID);
+      await expect.element(lifecycleRow()).toHaveTextContent(NINA_ID);
+      await expect.element(lifecycleRow()).toHaveTextContent('(12, 34)');
+      await expect.element(lifecycleRow()).toHaveTextContent('(37, 25)');
+      await expect.element(lifecycleRow()).toHaveTextContent('(100, 34)');
+      await expect.element(lifecycleRow()).toHaveTextContent('(125, 40)');
+      await expect.element(lifecycleRow()).toHaveTextContent(/\(\+?25, -9\)/);
+      await expect.element(lifecycleRow()).toHaveTextContent(/\(\+?25, \+?6\)/);
+      await expect.element(lifecycleRow()).not.toHaveTextContent('Miles Davis — current title');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('cumulative');
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+    });
+    And('expanding history does not select an object or offer restoration', noRestorationOrSelection);
+    When('I collapse the retained two-concept position action', () => lifecycleRow().getByRole('button', { expanded: true }).click());
+    Then('the individual position details are hidden again', async () => {
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toBeVisible();
+      await expect.element(lifecycleRow()).not.toHaveTextContent('(12, 34)');
+      await expect.element(lifecycleRow()).not.toHaveTextContent(NINA_ID);
+    });
+  });
+
+  Scenario('A partially canceled selection shows only its meaningful resulting member', ({ Given, When, Then }) => {
+    Given("Bob has a retained selected movement with only Nina's net displacement remaining", () => openWorkspace(false, selectedMovementFeed('movement', true)));
+    When('I open Changes', () => changesHandle().click());
+    Then('the compact row identifies Nina rather than counting the original two-concept selection', async () => {
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toHaveTextContent('Moved Nina Simone');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('2 concepts');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('Miles Davis');
+    });
+    When("I expand Nina's retained movement", () => lifecycleRow().getByRole('button', { expanded: false }).click());
+    Then("only Nina's exact net positions appear without a zero-distance Miles detail", async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent('(100, 34)');
+      await expect.element(lifecycleRow()).toHaveTextContent('(125, 40)');
+      await expect.element(lifecycleRow()).toHaveTextContent(/\(\+?25, \+?6\)/);
+      await expect.element(lifecycleRow()).not.toHaveTextContent('Miles Davis');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('No net movement');
+    });
   });
 });

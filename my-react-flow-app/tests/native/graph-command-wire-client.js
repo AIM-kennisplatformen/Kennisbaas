@@ -306,6 +306,13 @@ window.commandWire = {
     }, bindingOrigin);
     return accepted;
   },
+  bulk(positions, kind = 'move') {
+    let accepted;
+    latest.ydoc.transact(() => {
+      accepted = binding.syncAllPositions(positions, { kind });
+    }, bindingOrigin);
+    return accepted;
+  },
   snapshot() {
     return {
       baseline: wire.baseline, frames: structuredClone(wire.frames), transitions: structuredClone(wire.transitions),

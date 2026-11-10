@@ -713,7 +713,7 @@ Feature: Retained knowledgebase Changes
       | capability | result |
       | missing    | rejects |
       | 2          | rejects |
-      | 4          | admits  |
+      | 5          | admits  |
 
   Scenario Outline: Retain graph lifecycle effects carried by a real mixed wiki command
     Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
@@ -786,5 +786,118 @@ Feature: Retained knowledgebase Changes
       | capability | result  |
       | missing    | rejects |
       | 3          | rejects |
-      | 4          | admits  |
-      | 5          | rejects |
+      | 4          | rejects |
+      | 5          | admits  |
+
+  Scenario Outline: Continue bulk drags only for the original identical selection before the deadline
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves a "move" position command for "Miles and Nina" ending at (22, 30) and (110, 30)
+    And the reader remembers the selected movement group
+    And the Changes clock advances by <seconds> seconds
+    And Alice saves a "move" position command for "<selection>" ending at (37, 25) and (125, 25)
+    Then the reader sees "<result>" with exact selected movement results
+    And all saved position pairs preserve unrelated graph and wiki values
+
+    Examples:
+      | seconds | selection      | result             |
+      | 29.999  | Nina and Miles | one original group |
+      | 30      | Miles and Nina | separate bulk      |
+      | 1       | Nina only      | separate subset    |
+
+  Scenario: Suppress zero-net members without changing a bulk group's original selection
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves a "move" position command for "Miles and Nina" ending at (22, 30) and (110, 30)
+    And the reader remembers the selected movement group
+    And the Changes clock advances by 1 seconds
+    And Alice saves a "move" position command for "Nina and Miles" ending at (12, 34) and (125, 25)
+    Then the original bulk row shows only Nina's meaningful net movement
+    When the Changes clock advances by 1 seconds
+    And Alice saves a "move" position command for "Nina only" ending at (12, 34) and (130, 20)
+    Then Nina's new single-target drag does not continue the original bulk selection
+
+  Scenario: Revive zero-net bulk members with their original positions and historical labels
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And Bob is a different authorized account also named "Alice Vermeer"
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves a "move" position command for "Miles and Nina" ending at (22, 30) and (110, 30)
+    And the reader remembers the selected movement group
+    And the Changes clock advances by 1 seconds
+    And Alice saves a "move" position command for "Miles and Nina" ending at (12, 34) and (100, 34)
+    Then the original bulk group is absent from the feed and known-ID refresh
+    When Bob saves an intervening concept label while Alice's selected movement remains eligible
+    And the Changes clock advances by 1 seconds
+    And Alice saves a "move" position command for "Nina and Miles" ending at (17, 31) and (105, 31)
+    Then the original bulk group revives with both historical labels and net movement (5, -3)
+
+  Scenario: Preserve the baseline of an initially stationary selected member
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And Bob is a different authorized account also named "Alice Vermeer"
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves a "move" position command for "Miles and Nina" ending at (12, 34) and (110, 30)
+    And the reader remembers the selected movement group
+    And Bob saves an intervening concept label while Alice's selected movement remains eligible
+    And the Changes clock advances by 1 seconds
+    And Alice saves a "move" position command for "Nina and Miles" ending at (17, 31) and (105, 31)
+    Then the original bulk group revives with both historical labels and net movement (5, -3)
+
+  Scenario Outline: Fence selected movement only for the actual intervening contributor or position property
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And Bob is a different authorized account also named "Alice Vermeer"
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves a "move" position command for "Miles and Nina" ending at (22, 30) and (110, 30)
+    And the reader remembers the selected movement group
+    And the Changes clock advances by 1 seconds
+    And "<actor>" saves an intervening selected-target "<property>"
+    And the Changes clock advances by 1 seconds
+    And Alice saves a "move" position command for "Nina and Miles" ending at (37, 25) and (125, 25)
+    Then the selected movement has "<boundary>" around that saved action
+
+    Examples:
+      | actor | property | boundary           |
+      | Alice | label    | separate groups    |
+      | Bob   | position | separate groups    |
+      | Bob   | label    | one original group |
+
+  Scenario: A supported final layout remains distinct from manual dragging and another layout
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves a "move" position command for "Miles and Nina" ending at (22, 30) and (110, 30)
+    And the reader remembers the selected movement group
+    And the Changes clock advances by 1 seconds
+    And Alice saves a "layout" position command for "Nina and Miles" ending at (37, 25) and (125, 25)
+    And the Changes clock advances by 1 seconds
+    And Alice saves a "layout" position command for "Miles and Nina" ending at (50, 20) and (140, 20)
+    Then the reader sees two completed final layout summaries separate from the manual movement
+    And all saved position pairs preserve unrelated graph and wiki values
+
+  Scenario: Replay selected position commands and repeated sparse captures without duplicate activity
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves a "move" position command for "Miles and Nina" ending at (22, 30) and (110, 30)
+    And the reader remembers the selected movement group
+    And the Changes clock advances by 1 seconds
+    And Alice saves a "move" position command for "Nina and Miles" ending at (37, 25) and (125, 25)
+    And the service retries the selected command batch and repeats its sparse positions and accepted input
+    Then the reader sees "one original group" with exact selected movement results
+    And replay preserves the bulk feed's content markers and expiry
+
+  Scenario Outline: Negotiate final layout support before opening collaboration
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    When the collaboration service requests startup with activity capture capability "<capability>"
+    Then startup "<result>" the layout-aware collaboration contract
+
+    Examples:
+      | capability | result  |
+      | missing    | rejects |
+      | 4          | rejects |
+      | 5          | admits  |
+      | 6          | rejects |
