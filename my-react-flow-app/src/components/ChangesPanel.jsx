@@ -23,11 +23,61 @@ const RENAME_SUMMARIES = {
   label_backward: 'Renamed backward arrow label',
 };
 const displayLabelValue = (value) => value === '' ? '(empty)' : value;
+const OBJECT_NAMES = { concept: 'Concept', arrow: 'Arrow', wiki: 'Wiki' };
+const GRAPH_FIELD_NAMES = {
+  type_name: 'Type', label: 'Label', label_forward: 'Forward label', label_backward: 'Backward label',
+  source_concept_uuid: 'Source concept ID', target_concept_uuid: 'Target concept ID',
+  position_x: 'Canvas X', position_y: 'Canvas Y', is_unplaced: 'Unplaced', flipped_direction: 'Flipped direction',
+};
+const graphFieldName = (name) => GRAPH_FIELD_NAMES[name] ?? name.replaceAll('_', ' ').replace(/^./, (first) => first.toUpperCase());
+const graphValue = (value) => value === null || value === '' ? '(empty)'
+  : Array.isArray(value) ? value.length === 0 ? '(empty)' : value.map(graphValue).join(', ')
+    : typeof value === 'boolean' ? value ? 'Yes' : 'No' : String(value);
+
+function TargetAvailability({ entry, target }) {
+  const availability = entry.target_availability?.find((item) => item.object_kind === target.object_kind && item.object_id === target.object_id);
+  return availability?.available === false ? <span className="text-xs font-normal text-gray-400">Unavailable</span> : null;
+}
+
+function LifecycleDetails({ entry }) {
+  const changes = new Map(entry.details.changes.map((change) => [`${change.object_kind}:${change.object_id}`, change]));
+  return entry.targets.map((target) => {
+    const change = changes.get(`${target.object_kind}:${target.object_id}`);
+    const record = change ? change.after ?? change.before : null;
+    return (
+      <section key={`${target.object_kind}:${target.object_id}`} className="space-y-2">
+        <p className="flex flex-wrap items-baseline gap-x-2 break-words font-medium">
+          <span>{OBJECT_NAMES[target.object_kind]}: {target.label}</span>
+          <TargetAvailability entry={entry} target={target} />
+        </p>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+          <dt className="text-gray-400">{OBJECT_NAMES[target.object_kind]} ID</dt>
+          <dd className="break-all font-mono text-xs">{target.object_id}</dd>
+          {record && Object.entries(record).filter(([field]) => field !== 'concept_uuid' && field !== 'arrow_uuid').map(([field, value]) => (
+            <div key={field} className="contents">
+              <dt className="break-words text-gray-400">{graphFieldName(field)}</dt>
+              <dd className="break-words whitespace-pre-wrap">{graphValue(value)}</dd>
+            </div>
+          ))}
+        </dl>
+        {target.object_kind === 'wiki' && <p className="text-xs text-gray-400">Dependent wiki removed with its concept. Wiki text is not retained.</p>}
+      </section>
+    );
+  });
+}
+
+function lifecycleCounts(targets) {
+  return Object.entries(OBJECT_NAMES).flatMap(([kind, name]) => {
+    const count = targets.filter((target) => target.object_kind === kind).length;
+    return count ? [`${count} ${name.toLowerCase()}${count === 1 ? '' : 's'}`] : [];
+  }).join(' · ');
+}
 
 const GraphEntry = memo(function GraphEntry({ entry }) {
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const isRename = entry.category === 'rename';
+  const isLifecycle = entry.category === 'creation' || entry.category === 'deletion';
   const longLabels = isRename && entry.details.changes.some((change) => change.before.length + change.after.length > INLINE_RENAME_LIMIT);
   const summary = isRename && (longLabels || entry.details.changes[0].object_kind === 'arrow')
     ? RENAME_SUMMARIES[entry.details.changes[0].property]
@@ -64,8 +114,8 @@ const GraphEntry = memo(function GraphEntry({ entry }) {
         {expanded ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronRight aria-hidden="true" className="size-4 shrink-0" />}
       </button>
       <div className="space-y-1 px-4 pb-3 text-xs text-gray-300">
-        {entry.details.changes.map((change) => (
-          <p key={change.object_id} className="break-words">
+        {isLifecycle ? <p>{lifecycleCounts(entry.targets)}</p> : entry.details.changes.map((change) => (
+          <p key={`${change.object_kind}:${change.object_id}:${change.property}`} className="break-words">
             {!isRename && entry.details.changes.length > 1 && <span className="font-medium">{change.label}: </span>}
             {isRename
               ? longLabels ? 'Long label change' : <>{displayLabelValue(change.before)} <span className="sr-only">to</span><span aria-hidden="true">→</span> {displayLabelValue(change.after)}</>
@@ -75,9 +125,9 @@ const GraphEntry = memo(function GraphEntry({ entry }) {
       </div>
       {expanded && (
         <div id={detailsId} className="space-y-4 px-4 pb-4 text-sm text-gray-200">
-          {entry.details.changes.map((change) => (
-            <div key={change.object_id}>
-              <p className="mb-2 break-words font-medium">{change.label}</p>
+          {isLifecycle ? <LifecycleDetails entry={entry} /> : entry.details.changes.map((change) => (
+            <div key={`${change.object_kind}:${change.object_id}:${change.property}`}>
+              <p className="mb-2 flex flex-wrap items-baseline gap-x-2 break-words font-medium"><span>{change.label}</span><TargetAvailability entry={entry} target={change} /></p>
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
                 <dt className="text-gray-400">Before</dt>
                 <dd className="break-words whitespace-pre-wrap font-mono tabular-nums">{isRename ? displayLabelValue(change.before) : coordinates(change.before)}</dd>
@@ -114,9 +164,10 @@ function mergeEntries(existing, incoming, missing = [], oldest = null) {
     const previous = byId.get(entry.group_id);
     if (oldest && !previous && compareEntries(entry, oldest) > 0) continue;
     if (!previous || entry.revision > previous.revision) byId.set(entry.group_id, entry);
-    else if (entry.revision === previous.revision && entry.status !== previous.status) {
-      // Clock-derived completion changes presentation, not content or contributor markers.
-      byId.set(entry.group_id, { ...previous, status: entry.status });
+    else if (entry.revision === previous.revision) {
+      // Availability is current read metadata, not a historical content edit.
+      byId.set(entry.group_id, { ...previous, status: entry.status,
+        target_availability: entry.target_availability ?? previous.target_availability });
     }
   }
   for (const id of missing) byId.delete(id);

@@ -27,13 +27,26 @@ Todo and Changes use one drawer with stacked left-edge handles. Switching tabs
 replaces its contents; the active handle or backdrop closes it. Changes remains
 available when Todo is empty.
 
-Changes currently retains completed concept movements, including your own edits.
-It records the authenticated contributor's historical name/avatar, target label,
-stored before/after coordinates and actual edit times. Consecutive qualifying
-moves merge within 30 seconds; zero-net groups disappear. Compact directional
-amounts use locale-aware precision, while expanded details keep the full saved
-coordinates. Movement is measured in canvas units, not screen pixels or distance
-travelled.
+Changes retains concept and arrow creation/deletion, concept movements and label
+renames, including your own edits. It records each contributor's historical
+name/avatar, target labels and actual edit times. Consecutive qualifying moves
+merge within 30 seconds; label edits on the same field group within two minutes.
+Zero-net groups disappear. Compact movement amounts use locale-aware precision;
+expanded details keep full saved coordinates in canvas units.
+
+Each intentional creation/deletion command has one completed summary. A concept
+deletion includes connected arrows and any owned wiki in that summary. Inline
+details show recorded graph values and exact identities, not serialized records
+or deleted wiki text. Current target availability refreshes independently of
+historical content revisions, so an older entry becomes unavailable when its
+object is deleted, even if another object still has the same label. Navigation
+and restoration controls are not part of this feature.
+
+The editor now requires activity capability 3 from the collaboration service.
+That service also negotiates capability 3 with the backend in both request and
+response. Older combinations fail closed before editing. Releases must still
+fence and drain active writers and use matched images. Semantic journal format
+3, live graph format 2 and SQLite schema 2 are unchanged.
 
 The feed loads all retained pages and distinguishes an unavailable read from
 empty history. Current account access and immutable knowledgebase identity scope

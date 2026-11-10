@@ -39,7 +39,14 @@ type RetainedEntry<Change> = {
 };
 type Movement = RetainedEntry<{ object_id: string; object_kind: string; label: string; property: string; before: Point; after: Point; displacement: Point }> & { category: 'movement' };
 type Rename = RetainedEntry<{ object_id: string; object_kind: string; label: string; property: string; before: string; after: string }> & { category: 'rename' };
-type Feed = { kb_id: string; revision: number; items: Array<Movement | Rename>; next_cursor: string | null };
+type LifecycleRecord = { object_id: string; object_kind: 'concept' | 'arrow'; label: string; property: 'record'; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
+type Lifecycle = RetainedEntry<LifecycleRecord> & {
+  category: 'creation' | 'deletion';
+  details: { action_id: string; command_id: string; target_ids: string[]; changes: LifecycleRecord[] };
+  target_availability: Array<{ object_id: string; object_kind: string; available: boolean }>;
+};
+type FeedEntry = Movement | Rename | Lifecycle;
+type Feed = { kb_id: string; revision: number; items: FeedEntry[]; next_cursor: string | null };
 type ObservedResponse = { response: Response } | { error: unknown };
 type ChangesState = {
   alice: UserSession;
@@ -60,6 +67,11 @@ type ChangesState = {
   typedbStopped: boolean;
   hocuspocusNeedsStart: boolean;
   journalVolume?: string;
+  createdConcept?: YjsEntity;
+  createdArrow?: Record<string, unknown>;
+  graphAfterCreation?: StructuredGraphPayload;
+  creation?: Lifecycle;
+  deletion?: Lifecycle;
 };
 const states = new WeakMap<object, ChangesState>();
 function stateFor(key: object): ChangesState {
@@ -110,7 +122,7 @@ async function history(session: UserSession): Promise<Feed> {
   expect(Array.isArray(feed.items)).toBe(true);
   return feed;
 }
-function matchesTarget(entry: Movement | Rename, state: ChangesState): entry is Movement {
+function matchesTarget(entry: FeedEntry, state: ChangesState): entry is Movement {
   return entry.category === 'movement' && entry.targets.some((target) => target.object_id === state.before.concept_uuid);
 }
 function expectMovement(entry: Movement, state: ChangesState): void {
@@ -129,7 +141,7 @@ function expectMovement(entry: Movement, state: ChangesState): void {
   }]);
   expect(Date.parse(entry.first_content_at)).toBeLessThanOrEqual(Date.parse(entry.latest_content_at));
 }
-function retainedContent(entry: Movement | Rename) {
+function retainedContent(entry: FeedEntry) {
   // Inactivity may complete a row between reads; that does not change its content identity or markers.
   return {
     group_id: entry.group_id, kb_id: entry.kb_id, category: entry.category, command_kind: entry.command_kind,
@@ -146,7 +158,7 @@ async function readExactMovement(state: ChangesState): Promise<Movement> {
   expectMovement(entries[0], state);
   return entries[0];
 }
-function matchesConceptRename(entry: Movement | Rename, state: ChangesState): entry is Rename {
+function matchesConceptRename(entry: FeedEntry, state: ChangesState): entry is Rename {
   return entry.category === 'rename' && entry.details.changes.some((change) => change.object_kind === 'concept'
     && change.object_id === state.before.concept_uuid && change.property === 'label');
 }
@@ -510,4 +522,186 @@ Then('the same committed concept rename and unchanged wiki survive reload', asyn
   expect(retainedContent(entries[0])).toEqual(retainedContent(state.rename));
   await assertRenameDrawer(state, state.committedLabel);
   await assertRenamedGraph(state);
+});
+
+function lifecycleEntries(feed: Feed, category: Lifecycle['category']): Lifecycle[] {
+  return feed.items.filter((entry): entry is Lifecycle => entry.category === category);
+}
+function observeLiveLifecycle(state: ChangesState, category: Lifecycle['category']): void {
+  state.liveResponse = state.bob.page.waitForResponse(async (response) => {
+    if (new URL(response.url()).pathname !== `/knowledgebases/${state.bob.kbSlug}/changes` || response.status() !== 200) return false;
+    const feed: Feed = await response.json();
+    return feed.kb_id === state.bob.kbId && lifecycleEntries(feed, category).length === 1;
+  }, { timeout: 30_000 }).then((response) => ({ response }), (error: unknown) => ({ error }));
+}
+async function observedLifecycle(state: ChangesState, category: Lifecycle['category']): Promise<Lifecycle> {
+  if (!state.liveResponse) throw new Error('No live lifecycle response was armed before the action');
+  const observed = await state.liveResponse;
+  if ('error' in observed) throw observed.error;
+  const entries = lifecycleEntries(await observed.response.json(), category);
+  expect(entries).toHaveLength(1);
+  const entry = entries[0];
+  expect(entry.kb_id).toBe(state.alice.kbId);
+  expect(entry.contributors).toHaveLength(1);
+  expect(entry.contributors[0]).toMatchObject({ user_id: state.actorId, name: state.actorName });
+  expect(entry.contributors[0].user_id).not.toBe(state.readerId);
+  return entry;
+}
+function lifecycleRow(state: ChangesState, entry: Lifecycle) {
+  return state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem')
+    .filter({ has: state.bob.page.getByRole('button', { name: entry.summary, exact: true }) });
+}
+function expectedHistoricalRecord(kind: LifecycleRecord['object_kind'], record: Record<string, unknown>) {
+  const fields = kind === 'concept'
+    ? ['concept_uuid', 'type_name', 'label', 'position_x', 'position_y', 'description']
+    : ['arrow_uuid', 'type_name', 'source_concept_uuid', 'target_concept_uuid', 'label_forward', 'label_backward', 'flipped_direction', 'description'];
+  return Object.fromEntries(fields.filter((field) => field in record).map((field) => [field, record[field]]));
+}
+async function assertLifecycleSurvivors(state: ChangesState): Promise<void> {
+  if (!state.graphAfterCreation || !state.createdConcept || !state.createdArrow || !state.receipt) throw new Error('No accepted compound creation/cascade state');
+  const response = await getInternalKnowledgebaseGraph(BACKEND_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+  expect(response.status).toBe(200);
+  expect(response.json.checkpoint?.applied_sequence).toBeGreaterThanOrEqual(state.receipt.accepted_sequence);
+  const expected = structuredClone(state.graphAfterCreation);
+  expected.concepts = expected.concepts.filter((record) => record.concept_uuid !== state.before.concept_uuid);
+  expected.arrows = expected.arrows.filter((record) => record.source_concept_uuid !== state.before.concept_uuid && record.target_concept_uuid !== state.before.concept_uuid);
+  expected.checkpoint = response.json.checkpoint;
+  expect(response.json).toEqual(expected);
+  for (const session of [state.alice, state.bob]) {
+    await expect.poll(() => getYjsEntity(session.page, state.before.concept_uuid)).toBeNull();
+    await expect.poll(() => getYjsEntity(session.page, state.createdConcept!.concept_uuid)).toEqual(state.createdConcept);
+  }
+}
+
+When('Alice creates a concept and arrow together from the original concept handle', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  const previous = { concepts: state.graphBefore.concepts.map((record) => String(record.concept_uuid)),
+    arrows: state.graphBefore.arrows.map((record) => String(record.arrow_uuid)) };
+  const newIds = () => state.alice.page.evaluate((before) => ({
+    concepts: [...(window.ydoc?.getMap('entities').keys() ?? [])].filter((id) => !before.concepts.includes(id)),
+    arrows: [...(window.ydoc?.getMap('edges').keys() ?? [])].filter((id) => !before.arrows.includes(id)),
+  }), previous);
+  observeLiveLifecycle(state, 'creation');
+  await state.alice.graphPage.dragHandleToEmpty(state.alice.graphPage.getNodeById(state.before.concept_uuid), 'right');
+  await expect.poll(async () => { const ids = await newIds(); return { concepts: ids.concepts.length, arrows: ids.arrows.length }; }).toEqual({ concepts: 1, arrows: 1 });
+  const ids = await newIds();
+  await expect(state.alice.page.getByTestId('type-selector-menu')).toBeVisible();
+  await state.alice.page.getByTestId('tsm-type-unidentified_flying_concept').click();
+  const input = state.alice.page.getByLabel('Edit edge label', { exact: true });
+  await expect(input).toBeVisible();
+  await input.press('Enter');
+  await expect(input).not.toBeVisible();
+  const created = await getYjsEntity(state.alice.page, ids.concepts[0]);
+  if (!created) throw new Error('The actual compound-created concept is unavailable');
+  state.createdConcept = created;
+  state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
+  await flushKnowledgebaseDocument(state.alice.page, CONTROL_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+  const saved = await getInternalKnowledgebaseGraph(BACKEND_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+  expect(saved.status).toBe(200);
+  state.graphAfterCreation = saved.json;
+  state.createdArrow = saved.json.arrows.find((record) => record.arrow_uuid === ids.arrows[0]);
+  if (!state.createdArrow) throw new Error('The actual compound-created arrow was not checkpointed');
+  expect(state.createdArrow).toMatchObject({ source_concept_uuid: state.before.concept_uuid, target_concept_uuid: created.concept_uuid });
+  expect(saved.json.concepts.find((record) => record.concept_uuid === created.concept_uuid)).toMatchObject({
+    label: created.label, type_name: created.type_name, position_x: created.position_x, position_y: created.position_y,
+  });
+});
+
+Then('Bob sees one attributed creation containing both new objects live', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.createdConcept || !state.createdArrow || !state.graphAfterCreation) throw new Error('No actual compound creation was captured');
+  const entry = await observedLifecycle(state, 'creation');
+  state.creation = entry;
+  const nodeId = state.createdConcept.concept_uuid;
+  const arrowId = String(state.createdArrow.arrow_uuid);
+  expect(entry.command_kind).toBe('create');
+  expect([...entry.details.target_ids].sort()).toEqual([nodeId, arrowId].sort());
+  expect(entry.targets.map((target) => `${target.object_kind}:${target.object_id}`).sort()).toEqual([`concept:${nodeId}`, `arrow:${arrowId}`].sort());
+  expect(entry.details.changes).toHaveLength(2);
+  for (const [kind, id, record] of [
+    ['concept', nodeId, state.graphAfterCreation.concepts.find((record) => record.concept_uuid === nodeId)],
+    ['arrow', arrowId, state.createdArrow],
+  ] as const) {
+    if (!record) throw new Error('A created graph record is missing');
+    const change = entry.details.changes.find((item) => item.object_kind === kind && item.object_id === id);
+    expect(change).toMatchObject({ property: 'record', before: null, after: expectedHistoricalRecord(kind, record) });
+    expect(entry.target_availability).toContainEqual({ object_id: id, object_kind: kind, available: true });
+  }
+  await expect.poll(() => getYjsEntity(state.bob.page, nodeId)).toEqual(state.createdConcept);
+  const row = lifecycleRow(state, entry);
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText(state.actorName, { exact: true })).toBeVisible();
+  await row.getByRole('button', { name: entry.summary, exact: true }).click();
+  await expect(row).toContainText(nodeId);
+  await expect(row).toContainText(arrowId);
+});
+
+When('Alice confirms deletion of the original concept and its connected content', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.graphAfterCreation || !state.createdArrow) throw new Error('No checkpointed compound creation');
+  const parent = state.graphAfterCreation.concepts.find((record) => record.concept_uuid === state.before.concept_uuid);
+  expect(parent?.wiki_content).toContain(state.before.label);
+  observeLiveLifecycle(state, 'deletion');
+  await state.alice.graphPage.clickNodeByLabel(state.before.label);
+  await expect(state.alice.graphPage.getNodeById(state.before.concept_uuid)).toHaveClass(/selected/);
+  await state.alice.graphPage.waitForViewportStable();
+  await state.alice.page.keyboard.press('Backspace');
+  const dialog = state.alice.page.getByTestId('delete-confirm-dialog');
+  await expect(dialog).toBeVisible();
+  await state.alice.page.getByTestId('delete-confirm-button').click();
+  await expect(dialog).not.toBeVisible();
+  await expect.poll(() => getYjsEntity(state.alice.page, state.before.concept_uuid)).toBeNull();
+  state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
+  await flushKnowledgebaseDocument(state.alice.page, CONTROL_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+});
+
+Then('Bob sees one historical cascade while the newly created concept survives', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.createdConcept || !state.createdArrow || !state.graphAfterCreation || !state.creation) throw new Error('No actual pre-cascade graph');
+  const entry = await observedLifecycle(state, 'deletion');
+  state.deletion = entry;
+  const arrows = state.graphAfterCreation.arrows.filter((record) => record.source_concept_uuid === state.before.concept_uuid || record.target_concept_uuid === state.before.concept_uuid);
+  expect(arrows.some((record) => record.arrow_uuid === state.createdArrow!.arrow_uuid)).toBe(true);
+  const affected = [`concept:${state.before.concept_uuid}`, `wiki:${state.before.concept_uuid}`, ...arrows.map((record) => `arrow:${record.arrow_uuid}`)].sort();
+  expect(entry.command_kind).toBe('delete');
+  expect(entry.details.target_ids).toEqual([state.before.concept_uuid]);
+  expect(entry.targets.map((target) => `${target.object_kind}:${target.object_id}`).sort()).toEqual(affected);
+  expect(entry.details.changes.map((change) => `${change.object_kind}:${change.object_id}`).sort()).toEqual(affected.filter((id) => !id.startsWith('wiki:')));
+  for (const change of entry.details.changes) {
+    const record = change.object_kind === 'concept'
+      ? state.graphAfterCreation.concepts.find((record) => record.concept_uuid === change.object_id)
+      : arrows.find((record) => record.arrow_uuid === change.object_id);
+    if (!record) throw new Error('The before-delete historical graph record is missing');
+    expect(change.after).toBeNull();
+    expect(change.before).toMatchObject(expectedHistoricalRecord(change.object_kind, record));
+  }
+  expect(entry.target_availability.map((target) => `${target.object_kind}:${target.object_id}`).sort()).toEqual(affected);
+  expect(entry.target_availability.every((target) => target.available === false)).toBe(true);
+  const feed = await history(state.bob);
+  const creation = lifecycleEntries(feed, 'creation');
+  expect(creation).toHaveLength(1);
+  expect(retainedContent(creation[0])).toEqual(retainedContent(state.creation));
+  expect(creation[0].target_availability).toEqual(expect.arrayContaining([
+    { object_id: state.createdConcept.concept_uuid, object_kind: 'concept', available: true },
+    { object_id: String(state.createdArrow.arrow_uuid), object_kind: 'arrow', available: false },
+  ]));
+  await assertLifecycleSurvivors(state);
+  const row = lifecycleRow(state, entry);
+  await expect(row).toHaveCount(1);
+  await row.getByRole('button', { name: entry.summary, exact: true }).click();
+  await expect(row.getByText(state.before.label, { exact: true }).first()).toBeVisible();
+  for (const target of entry.targets) await expect(row).toContainText(target.object_id);
+});
+
+Then('the same creation and deletion identities and surviving graph remain readable', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.creation || !state.deletion) throw new Error('No observed lifecycle history');
+  const feed = await history(state.bob);
+  for (const expected of [state.creation, state.deletion]) {
+    const entries = lifecycleEntries(feed, expected.category);
+    expect(entries).toHaveLength(1);
+    expect(retainedContent(entries[0])).toEqual(retainedContent(expected));
+    await expect(lifecycleRow(state, entries[0])).toHaveCount(1);
+  }
+  await assertLifecycleSurvivors(state);
 });

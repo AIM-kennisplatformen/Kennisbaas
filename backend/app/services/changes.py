@@ -14,8 +14,8 @@ from type_bridge.crud.formatting import format_value
 
 from app.models.changes import (
     ActivityActor, ActivityInput, ActivityValue, CapturedAction, ContentInput, GraphAction,
-    GraphFieldChange, LabelContribution, LabelGroupSupport, LabelInputCancel,
-    LabelInputFact, LabelInputStart, LabelInputState, validate_activity_inputs,
+    GraphFieldChange, GraphRecordChange, LabelContribution, LabelGroupSupport, LabelInputCancel,
+    LabelInputFact, LabelInputStart, LabelInputState, WikiContentChange, validate_activity_inputs,
 )
 from app.models.schemas import require_graph_schema
 from app.services.stream_maintenance import StreamMaintenanceError, retention_barrier
@@ -259,19 +259,21 @@ class ChangesService:
         stream = self.schema.package.ActivityStream.manager(tx).filter(activity_kb_id=self.kb_id).first()
         return stream.activity_revision.value if stream is not None else 0
 
-    def project(self, tx: Any, actions: Sequence[CapturedAction]) -> int:
+    def project(self, tx: Any, actions: Sequence[CapturedAction], *, deleted_wiki_ids: set[str] | None = None) -> int:
         """Read legacy actions in memory without changing accepted payload bytes."""
         inputs = [ContentInput(
             **action.model_dump(exclude={"action_ordinal"}),
             kind="action", capture_ordinal=action.action_ordinal,
         ) for action in actions]
-        return self._project_ordered_inputs(tx, inputs)
+        return self._project_ordered_inputs(tx, inputs, deleted_wiki_ids=deleted_wiki_ids)
 
-    def project_inputs(self, tx: Any, inputs: Sequence[ActivityInput]) -> int:
+    def project_inputs(self, tx: Any, inputs: Sequence[ActivityInput], *, deleted_wiki_ids: set[str] | None = None) -> int:
         """Project format 3 in the caller's content/checkpoint transaction."""
-        return self._project_ordered_inputs(tx, validate_activity_inputs(list(inputs)))
+        return self._project_ordered_inputs(tx, validate_activity_inputs(list(inputs)), deleted_wiki_ids=deleted_wiki_ids)
 
-    def _project_ordered_inputs(self, tx: Any, inputs: Sequence[ActivityInput]) -> int:
+    def _project_ordered_inputs(
+        self, tx: Any, inputs: Sequence[ActivityInput], *, deleted_wiki_ids: set[str] | None = None,
+    ) -> int:
         if not inputs:
             return self.revision(tx)
         package = self.schema.package
@@ -289,6 +291,7 @@ class ChangesService:
         ordinal = stream.activity_capture_ordinal.value
         sequence = stream.activity_content_sequence.value
         revision = stream.activity_revision.value
+        wiki_owners = set(deleted_wiki_ids or ())
         index = 0
         while index < len(inputs):
             item = inputs[index]
@@ -304,6 +307,10 @@ class ChangesService:
                 raise ValueError("Activity capture ordinals must be continuous")
             ordinal = item.capture_ordinal
             if isinstance(item, ContentInput):
+                # A pending prefix can write a wiki and then delete its concept,
+                # leaving no final wiki value in the sparse persistence arrays.
+                # Keep only ephemeral ownership evidence, never historical text.
+                wiki_owners.update(change.object_id for change in item.changes if isinstance(change, WikiContentChange))
                 following = inputs[index + 1] if index + 1 < len(inputs) else None
                 if isinstance(following, LabelInputCancel) and following.restoration.result == "applied":
                     record = self._find_label_input(tx, str(following.label_input_id), item.occurred_at)
@@ -335,7 +342,11 @@ class ChangesService:
                         })
                     sequence += 1
                     revision += 1
-                    self._apply_action(tx, item, sequence, revision, label_input_id=label_input_id)
+                    self._apply_action(tx, item, sequence, revision, label_input_id=label_input_id, wiki_owners=wiki_owners)
+                    wiki_owners.difference_update(
+                        change.object_id for change in item.changes
+                        if isinstance(change, GraphRecordChange) and change.object_kind == "concept" and change.after is None
+                    )
             elif isinstance(item, LabelInputStart):
                 following = inputs[index + 1]
                 if not isinstance(following, ContentInput):
@@ -384,7 +395,7 @@ class ChangesService:
 
     def _apply_action(
         self, tx: Any, action: GraphAction, sequence: int, revision: int,
-        *, label_input_id: str | None = None,
+        *, label_input_id: str | None = None, wiki_owners: set[str] | None = None,
     ) -> Any | None:
         effective = [change for change in action.changes if change.before != change.after]
         self._mark_input_interference(tx, action, label_input_id)
@@ -395,13 +406,24 @@ class ChangesService:
             or (change.object_kind == "arrow" and change.property in {"label_forward", "label_backward"})
             for change in effective
         )
-        if not movement and not rename:
+        records = [change for change in effective if isinstance(change, GraphRecordChange)]
+        lifecycle_kind = None
+        if records and all(change.before is None and change.after is not None for change in records):
+            lifecycle_kind = "create"
+        elif records and all(change.before is not None and change.after is None for change in records):
+            lifecycle_kind = "delete"
+        lifecycle = lifecycle_kind is not None
+        if lifecycle:
+            # A real wiki-binding transaction retains its raw wiki-edit kind
+            # and execution identity. Only its graph snapshots enter this row.
+            effective = records
+        if not movement and not rename and not lifecycle:
             self._end_contributor_group(tx, action, revision)
             return None
         if movement:
             self._end_other_position_groups(tx, action, revision)
-        category = "movement" if movement else "rename"
-        group = self._continuing_graph_group(tx, action, category)
+        category = ("creation" if lifecycle_kind == "create" else "deletion") if lifecycle else ("movement" if movement else "rename")
+        group = None if lifecycle else self._continuing_graph_group(tx, action, category)
         support = None
         if group is not None:
             if group.activity_label_support_json is not None:
@@ -414,7 +436,11 @@ class ChangesService:
             group_id = str(uuid4())
             targets = [{
                 "object_id": change.object_id, "object_kind": change.object_kind, "label": change.label,
-            } for change in action.changes]
+            } for change in (effective if lifecycle else action.changes)]
+            if lifecycle_kind == "delete":
+                targets.extend({"object_id": change.object_id, "object_kind": "wiki", "label": change.label}
+                               for change in effective if change.object_kind == "concept" and change.object_id in (wiki_owners or ()))
+            targets = list({(target["object_kind"], target["object_id"]): target for target in targets}.values())
             changes = []
             for change in effective:
                 values = change.model_dump(mode="json")
@@ -424,6 +450,18 @@ class ChangesService:
                         "y": change.after.y - change.before.y,
                     }
                 changes.append(values)
+            details = {"changes": changes}
+            if lifecycle:
+                details.update(action_id=str(action.action_id), command_id=str(action.command_id), target_ids=action.target_ids)
+                concepts = sum(target["object_kind"] == "concept" for target in targets)
+                arrows = sum(target["object_kind"] == "arrow" for target in targets)
+                primary = next((target for target in targets if target["object_kind"] == "concept"), targets[0])
+                verb = "Created" if lifecycle_kind == "create" else "Deleted"
+                subject = primary["label"] if concepts == 1 or (concepts == 0 and arrows == 1) else f"{concepts} concepts" if concepts else f"{arrows} arrows"
+                summary = f"{verb} {subject}" + (" and connected content" if len(targets) > 1 else "")
+            else:
+                verb = "Moved" if movement else "Renamed"
+                summary = f"{verb} {targets[0]['label']}" if len(targets) == 1 else f"{verb} {len(targets)} concepts"
             group = self._record(self.schema.package.ActivityGroup, {
                 "activity_group_id": group_id,
                 "activity_kb_id": self.kb_id,
@@ -431,17 +469,13 @@ class ChangesService:
                 "activity_command_kind": action.command_kind,
                 "activity_target_id": action.target_ids,
                 "activity_targets_json": json.dumps(targets, separators=(",", ":")),
-                "activity_details_json": json.dumps({"changes": changes}, separators=(",", ":")),
-                "activity_summary": (
-                    f"Moved {targets[0]['label']}" if len(targets) == 1 else f"Moved {len(targets)} concepts"
-                ) if movement else (
-                    f"Renamed {targets[0]['label']}" if len(targets) == 1 else f"Renamed {len(targets)} concepts"
-                ),
+                "activity_details_json": json.dumps(details, separators=(",", ":")),
+                "activity_summary": summary,
                 "activity_first_content_at": action.occurred_at,
                 "activity_latest_content_at": action.occurred_at,
                 "activity_content_sequence": sequence,
                 "activity_revision": revision,
-                "activity_status": "active",
+                "activity_status": "completed" if lifecycle else "active",
                 "activity_visible": True,
                 "activity_expires_at": action.occurred_at + RETENTION,
             })
@@ -759,6 +793,36 @@ class ChangesService:
                 streams.update(stream)
         return removed_groups, removed_contributors
 
+    def existing_target_ids(self, tx: Any, object_kind: str, identities: set[str]) -> set[str]:
+        """Read identity/ownership only, in bounded queries on the caller's KB transaction."""
+        root, key = ("arrow", "arrow_uuid") if object_kind == "arrow" else ("concept", "concept_uuid")
+        owned_wiki = "has wiki_content $content, " if object_kind == "wiki" else ""
+        ordered = sorted(identities)
+        found = set()
+        for offset in range(0, len(ordered), 100):
+            requested = " or ".join(
+                f"{{ $identity == {format_value(identity)}; }}" for identity in ordered[offset:offset + 100]
+            )
+            rows = tx.execute(
+                f"match $record isa {root}, {owned_wiki}has {key} $identity; {requested}; "
+                'fetch {"object_id": $identity};'
+            )
+            found.update(row["object_id"] for row in rows)
+        return found
+
+    def _add_target_availability(self, tx: Any, items: list[dict[str, Any]]) -> None:
+        requested: dict[str, set[str]] = {}
+        for entry in items:
+            for target in entry["targets"]:
+                requested.setdefault(target["object_kind"], set()).add(target["object_id"])
+        available = {kind: self.existing_target_ids(tx, kind, identities) for kind, identities in requested.items()}
+        for entry in items:
+            entry["target_availability"] = [
+                {"object_id": target["object_id"], "object_kind": target["object_kind"],
+                 "available": target["object_id"] in available[target["object_kind"]]}
+                for target in entry["targets"]
+            ]
+
     def read(self, *, limit: int = 50, cursor: str | None = None) -> dict[str, Any]:
         if not 1 <= limit <= 100:
             raise ValueError("Changes page size must be between 1 and 100")
@@ -791,6 +855,7 @@ class ChangesService:
             for row in rows[:limit]:
                 group = groups.filter(activity_group_id=row["group_id"]).first()
                 items.append(self._entry(tx, group, now))
+            self._add_target_availability(tx, items)
             next_cursor = None
             if len(rows) > limit:
                 last = items[-1]
@@ -825,6 +890,7 @@ class ChangesService:
                 self._entry(tx, groups.filter(activity_group_id=identity).first(), now)
                 for identity in identities if identity in found
             ]
+            self._add_target_availability(tx, items)
             return {
                 "kb_id": self.kb_id, "revision": revision, "items": items,
                 "missing_ids": [identity for identity in identities if identity not in found],

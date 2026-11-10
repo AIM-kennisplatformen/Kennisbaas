@@ -1,3 +1,5 @@
+import { ACTIVITY_CAPTURE_FORMAT } from './room-registry.js';
+
 const MAX_ERROR_BODY_LENGTH = 500;
 
 function sanitizeResponseBody(body) {
@@ -54,7 +56,15 @@ export function createBackendClient({ backendUrl, serviceToken, fetchImpl = fetc
     if (!response.ok) {
       const responseBody = sanitizeResponseBody(await response.text().catch(() => ''));
       const suffix = responseBody ? `: ${responseBody}` : '';
-      throw new Error(`Backend request failed (${method} ${path}): HTTP ${response.status}${suffix}`);
+      const error = new Error(`Backend request failed (${method} ${path}): HTTP ${response.status}${suffix}`);
+      if (response.status === 409) {
+        try {
+          if (JSON.parse(responseBody)?.detail?.errorCode === 'ACTIVITY_BACKEND_INCOMPATIBLE') {
+            error.code = 'ACTIVITY_BACKEND_INCOMPATIBLE';
+          }
+        } catch { /* Non-contract error bodies keep their normal unavailable result. */ }
+      }
+      throw error;
     }
 
     if (response.status === 204) {
@@ -76,7 +86,7 @@ export function createBackendClient({ backendUrl, serviceToken, fetchImpl = fetc
     },
 
     inspectStartup(kbSlug) {
-      return request(`/internal/knowledgebases/${encodeURIComponent(kbSlug)}/startup-status`);
+      return request(`/internal/knowledgebases/${encodeURIComponent(kbSlug)}/startup-status?activity_capture_format=${ACTIVITY_CAPTURE_FORMAT}`);
     },
 
     applyDelta(kbSlug, batch) {

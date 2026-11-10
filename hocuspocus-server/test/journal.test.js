@@ -464,7 +464,7 @@ test('captured action inputs survive real SQLite restart and reach the semantic 
   const backendClient = {
     async fetchConceptTemplates() { return graphSchema; },
     async inspectStartup() {
-      return { status: 'ok', has_graph_database: true, has_graph_data: true, supported_semantic_formats: [1, 2, 3] };
+      return { status: 'ok', has_graph_database: true, has_graph_data: true, supported_semantic_formats: [1, 2, 3], activity_capture_format: 3 };
     },
     async fetchGraph() { return structuredClone(stored); },
     async applyDelta(_slug, batch) {
@@ -742,7 +742,7 @@ test('retention barrier accepts a fully seeded warm room whose initial graph was
   let graphFetches = 0;
   const projected = [];
   const backendClient = {
-    async inspectStartup() { return { has_graph_database: true, has_graph_data: false, supported_semantic_formats: [1, 2, 3] }; },
+    async inspectStartup() { return { has_graph_database: true, has_graph_data: false, supported_semantic_formats: [1, 2, 3], activity_capture_format: 3 }; },
     async fetchConceptTemplates() { return { ...graphSchema, schema_name: 'music' }; },
     async fetchGraph() { graphFetches += 1; return { concepts: [], arrows: [], wikis: [], checkpoint }; },
     async applyDelta(_slug, batch) {

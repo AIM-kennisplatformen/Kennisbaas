@@ -133,7 +133,7 @@ for (const { name, verifierError, expectedCode } of [
     try {
       await assert.rejects(fakes.captured.options.onAuthenticate({
         token: 'kb-token', documentName: 'kb-music', connectionConfig,
-        requestParameters: new URLSearchParams({ roomGeneration: 'A'.repeat(32), graphRecordFormat: '2', activityCaptureFormat: '2' }),
+        requestParameters: new URLSearchParams({ roomGeneration: 'A'.repeat(32), graphRecordFormat: '2', activityCaptureFormat: '3' }),
         socketId: 'socket-1',
       }), (error) => {
         assert.equal(error.code, expectedCode);
@@ -157,7 +157,7 @@ test('authentication service unavailability denies queued binary updates until v
     backendClient: {
       async fetchConceptTemplates() { return schema; },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
-      async inspectStartup() { return { has_graph_data: false, supported_semantic_formats: [1, 2, 3] }; },
+      async inspectStartup() { return { has_graph_data: false, supported_semantic_formats: [1, 2, 3], activity_capture_format: 3 }; },
     },
     verifyToken: async () => {
       if (unavailable) throw Object.assign(new Error('verifier unavailable'), { code: 'AUTHENTICATION_SERVICE_UNAVAILABLE' });
@@ -187,7 +187,7 @@ test('authentication service unavailability denies queued binary updates until v
         close() { this.readyState = 3; },
       };
       const client = runtime.server.hocuspocus.handleConnection(socket,
-        new Request(`http://localhost/?roomGeneration=${startup.body.room_generation}&graphRecordFormat=2&activityCaptureFormat=2`));
+        new Request(`http://localhost/?roomGeneration=${startup.body.room_generation}&graphRecordFormat=2&activityCaptureFormat=3`));
       clients.push(client);
       client.handleMessage(update);
       client.handleMessage(authenticationMessage('kb-music', 'kb-token'));
@@ -224,7 +224,7 @@ test('graph format gate rejects incompatible queued binary updates before docume
     backendClient: {
       async fetchConceptTemplates() { return schema; },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
-      async inspectStartup() { return { has_graph_data: false, supported_semantic_formats: [1, 2, 3] }; },
+      async inspectStartup() { return { has_graph_data: false, supported_semantic_formats: [1, 2, 3], activity_capture_format: 3 }; },
     },
     verifyToken: async () => ({ ...verifiedAlice }),
     httpServerFactory: fakes.httpServerFactory,
@@ -238,7 +238,7 @@ test('graph format gate rejects incompatible queued binary updates before docume
     });
     const document = runtime.server.hocuspocus.documents.get('kb-music');
     for (const format of [undefined, '1', '2']) {
-      const parameters = new URLSearchParams({ roomGeneration: startup.body.room_generation, activityCaptureFormat: '2' });
+      const parameters = new URLSearchParams({ roomGeneration: startup.body.room_generation, activityCaptureFormat: '3' });
       if (format !== undefined) parameters.set('graphRecordFormat', format);
       const clientDocument = new Y.Doc();
       const marker = `format-${format ?? 'missing'}`;
@@ -278,7 +278,7 @@ test('startup pins one room generation and authentication rejects unsafe sync ge
     backendClient: {
       async fetchConceptTemplates() { return schema; },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
-      async inspectStartup() { return { has_graph_data: false, supported_semantic_formats: [1, 2, 3] }; },
+      async inspectStartup() { return { has_graph_data: false, supported_semantic_formats: [1, 2, 3], activity_capture_format: 3 }; },
     },
     verifyToken: async (token, documentName) => {
       if (token !== 'kb-token' || documentName !== 'kb-music') throw new Error('invalid token');
@@ -307,8 +307,8 @@ test('startup pins one room generation and authentication rejects unsafe sync ge
       documentName: 'kb-music',
       connectionConfig: { readOnly: true },
       requestParameters: new URLSearchParams(
-        roomGeneration === undefined ? { graphRecordFormat: '2', activityCaptureFormat: '2' }
-          : { roomGeneration, graphRecordFormat: '2', activityCaptureFormat: '2' },
+        roomGeneration === undefined ? { graphRecordFormat: '2', activityCaptureFormat: '3' }
+          : { roomGeneration, graphRecordFormat: '2', activityCaptureFormat: '3' },
       ),
       socketId,
     });
@@ -356,7 +356,7 @@ test('concurrent startup requests reuse one loaded document and generation', asy
         await graphReady;
         return { concepts: [], arrows: [] };
       },
-      async inspectStartup() { return { has_graph_data: false, supported_semantic_formats: [1, 2, 3] }; },
+      async inspectStartup() { return { has_graph_data: false, supported_semantic_formats: [1, 2, 3], activity_capture_format: 3 }; },
     },
     verifyToken: async () => ({ ...verifiedAlice }),
     httpServerFactory: fakes.httpServerFactory,
@@ -397,7 +397,7 @@ test('Hocuspocus 4.6 validates generation before draining a queued pre-auth sync
     backendClient: {
       async fetchConceptTemplates() { return schema; },
       async fetchGraph() { return { concepts: [], arrows: [] }; },
-      async inspectStartup() { return { has_graph_data: false, supported_semantic_formats: [1, 2, 3] }; },
+      async inspectStartup() { return { has_graph_data: false, supported_semantic_formats: [1, 2, 3], activity_capture_format: 3 }; },
     },
     verifyToken: async () => ({ ...verifiedAlice }),
     httpServerFactory: fakes.httpServerFactory,
@@ -425,7 +425,7 @@ test('Hocuspocus 4.6 validates generation before draining a queued pre-auth sync
   };
   const validClient = runtime.server.hocuspocus.handleConnection(
     validSocket,
-    new Request(`http://localhost/?roomGeneration=${roomGeneration}&graphRecordFormat=2&activityCaptureFormat=2`),
+    new Request(`http://localhost/?roomGeneration=${roomGeneration}&graphRecordFormat=2&activityCaptureFormat=3`),
   );
   validClient.handleMessage(
     new OutgoingMessage('kb-music')
@@ -448,7 +448,7 @@ test('Hocuspocus 4.6 validates generation before draining a queued pre-auth sync
   };
   const staleClient = runtime.server.hocuspocus.handleConnection(
     staleSocket,
-    new Request(`http://localhost/?roomGeneration=${'A'.repeat(32)}&graphRecordFormat=2&activityCaptureFormat=2`),
+    new Request(`http://localhost/?roomGeneration=${'A'.repeat(32)}&graphRecordFormat=2&activityCaptureFormat=3`),
   );
   staleClient.handleMessage(
     new OutgoingMessage('kb-music')
@@ -905,6 +905,7 @@ function activityProtocolRuntime(t, initialFormats, verifyToken) {
   const fakes = createFakes();
   const clients = [];
   let formats = initialFormats;
+  let backendActivityFormat = 3;
   const backendClient = {
     async fetchConceptTemplates() { return schema; },
     async fetchGraph() { return { concepts: [], arrows: [], checkpoint: {
@@ -912,7 +913,8 @@ function activityProtocolRuntime(t, initialFormats, verifyToken) {
     } }; },
     async inspectStartup() {
       return { status: 'ok', has_graph_database: true, has_graph_data: false,
-        ...(formats === undefined ? {} : { supported_semantic_formats: formats }) };
+        ...(formats === undefined ? {} : { supported_semantic_formats: formats }),
+        ...(backendActivityFormat === undefined ? {} : { activity_capture_format: backendActivityFormat }) };
     },
   };
   const runtime = createRuntime({
@@ -933,6 +935,7 @@ function activityProtocolRuntime(t, initialFormats, verifyToken) {
     runtime, clients,
     startup: () => invokeHandler(fakes.captured.handler, '/startup-status/kb-music', 'GET', { authorization: 'Bearer kb-token' }),
     setBackendFormats(value) { formats = value; },
+    setBackendActivityFormat(value) { backendActivityFormat = value; },
   };
 }
 
@@ -977,9 +980,10 @@ async function queueActivityProtocolWrite(state, generation, { graph, activity, 
 for (const row of [
   { label: 'rejects missing capture format', graph: '2', activity: undefined, error: 'ACTIVITY_FORMAT_MISMATCH' },
   { label: 'rejects legacy action-only capture format', graph: '2', activity: '1', error: 'ACTIVITY_FORMAT_MISMATCH' },
-  { label: 'rejects mismatched capture format', graph: '2', activity: '3', error: 'ACTIVITY_FORMAT_MISMATCH' },
-  { label: 'accepts matched capture format', graph: '2', activity: '2', error: null },
-  { label: 'preserves graph mismatch priority', graph: '1', activity: '3', error: 'GRAPH_FORMAT_MISMATCH' },
+  { label: 'rejects legacy label-only capture format', graph: '2', activity: '2', error: 'ACTIVITY_FORMAT_MISMATCH' },
+  { label: 'rejects mismatched capture format', graph: '2', activity: '4', error: 'ACTIVITY_FORMAT_MISMATCH' },
+  { label: 'accepts matched capture format', graph: '2', activity: '3', error: null },
+  { label: 'preserves graph mismatch priority', graph: '1', activity: '4', error: 'GRAPH_FORMAT_MISMATCH' },
 ]) {
   test(`activity capture protocol queued pre-auth sync ${row.label}`, { timeout: 5_000 }, async (t) => {
     const state = activityProtocolRuntime(t, [1, 2, 3]);
@@ -1020,7 +1024,7 @@ for (const row of [
       assert.equal(response.status, 200);
       assert.equal(response.body.status, 'ok');
       assert.equal(response.body.graph_record_format, 2);
-      assert.equal(response.body.activity_capture_format, 2);
+      assert.equal(response.body.activity_capture_format, 3);
       assert.match(response.body.room_generation, /^[A-Za-z0-9_-]{32}$/);
       assert.equal(state.runtime.server.hocuspocus.documents.has('kb-music'), true);
       // A warm room must not hide a later incompatible backend advertisement.
@@ -1051,10 +1055,24 @@ for (const field of ['user_id', 'kb_id', 'foreign-kb']) {
     assert.equal(startup.status, 200);
     const marker = `invalid-verified-${field}`;
     const result = await queueActivityProtocolWrite(state, startup.body.room_generation, {
-      graph: '2', activity: '2', token: 'incomplete-token', marker,
+      graph: '2', activity: '3', token: 'incomplete-token', marker,
     });
     assert.equal(result.verdict, 'AUTHENTICATION_FAILED');
     assert.equal(result.document.getMap('entities').has(marker), false);
     assert.deepEqual(captureDocumentChanges(result.document).changes.inputs, []);
+  });
+}
+
+for (const row of [
+  { label: 'missing lifecycle projection capability', activity: undefined },
+  { label: 'legacy label-only projection capability', activity: 2 },
+]) {
+  test(`lifecycle startup rejects ${row.label} despite semantic-three support`, { timeout: 5_000 }, async (t) => {
+    const state = activityProtocolRuntime(t, [1, 2, 3]);
+    state.setBackendActivityFormat(row.activity);
+    const response = await state.startup();
+    assert.equal(response.status, 409);
+    assert.equal(response.body.errorCode, 'ACTIVITY_BACKEND_INCOMPATIBLE');
+    assert.equal(state.runtime.server.hocuspocus.documents.has('kb-music'), false);
   });
 }

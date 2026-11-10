@@ -400,7 +400,7 @@ Feature: Retained knowledgebase Changes
     Then the movement and its activity are accepted at the next checkpoint
     And the authorized reader sees the saved movement by "😀 Alice" with recorded initials "😀"
 
-  Scenario Outline: Existing saved graph operations interrupt movement without premature feed rows
+  Scenario Outline: Existing saved graph operations interrupt movement with their supported activity
     Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
     And a musician pair with saved wikis and an arrow is ready for graph boundary edits
     And the Changes clock reads "2026-11-08T12:00:00Z"
@@ -408,7 +408,7 @@ Feature: Retained knowledgebase Changes
     And the authorized reader records the latest movement as "first"
     And the Changes clock advances by 1 seconds
     And Alice saves the existing graph operation "<operation>"
-    And the authorized reader verifies "<operation>" without an extra activity row
+    And the authorized reader verifies "<operation>" with its supported activity
     And the Changes clock advances by 1 seconds
     And the trusted collaboration service projects Alice Vermeer's completed movement to (37, 34)
     Then the authorized reader sees distinct movements around the saved edit with latest historical label "Miles Davis"
@@ -610,3 +610,120 @@ Feature: Retained knowledgebase Changes
     And the trusted collaboration service projects Alice's Escape restoration and correlated input cancellation
     Then the renamed concept "Miles Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
     And the journal-delayed input leaves no retained provisional concept rename
+
+  Scenario Outline: Read one intentional graph creation with its exact supported values
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves one intentional "<creation>" lifecycle command
+    Then the lifecycle content is checkpointed without changing unrelated graph or wiki content
+    And the reader sees one completed creation with the exact command identities and historical graph values
+
+    Examples:
+      | creation               |
+      | concept creation       |
+      | arrow creation         |
+      | related concept creation |
+
+  Scenario Outline: Read one deletion with its complete historical cascade
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves one intentional "<deletion>" lifecycle command
+    Then the lifecycle content is checkpointed without changing unrelated graph or wiki content
+    And the reader sees one completed deletion with the exact command identities and historical cascade
+
+    Examples:
+      | deletion         |
+      | concept deletion |
+      | arrow deletion   |
+
+  Scenario: Repeated lifecycle transport does not invent more intentional commands
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves one intentional "related concept creation" lifecycle command
+    Then the reader sees one completed creation with the exact command identities and historical graph values
+    When the service repeats the accepted lifecycle batch and cumulative input prefix
+    Then lifecycle content and retained command identities remain unchanged
+    When the Changes clock advances by 1 seconds
+    And Alice saves one intentional "created concept deletion" lifecycle command
+    Then the lifecycle content is checkpointed without changing unrelated graph or wiki content
+    And the reader sees separate creation and deletion commands for the same affected identities
+
+  Scenario: Historical target availability follows exact identities rather than matching labels
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves one intentional "concept creation" lifecycle command
+    Then the reader sees one completed creation with the exact command identities and historical graph values
+    When the Changes clock advances by 1 seconds
+    And Alice saves one intentional "created concept deletion" lifecycle command
+    Then the creation keeps its recorded label and values but marks only its own missing target unavailable
+
+  Scenario: A no-effect deletion checkpoint is not successful deletion activity
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the service checkpoints a no-effect deletion without a captured content action
+    Then no deletion activity exists and both concepts their arrow and their wikis survive
+
+  Scenario: Deletion history follows current access and physically expires on its content clock
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves one intentional "concept deletion" lifecycle command
+    Then the reader sees one completed deletion with the exact command identities and historical cascade
+    And current access grants and revocations govern that exact retained deletion
+    When the Changes clock reads "2027-02-06T11:59:59.999999Z"
+    Then the exact deletion remains readable without extending its expiry
+    When the Changes clock reads "2027-02-06T12:00:00Z"
+    And the backend retention sweep runs without an open collaboration room
+    Then the deletion group and its contributors are physically removed while surviving content remains
+
+  Scenario Outline: Delete only genuinely owned dependent wiki content
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And a concept with "<ownership>" wiki ownership is ready for deletion
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves one intentional "created concept deletion" lifecycle command
+    Then the lifecycle content is checkpointed without changing unrelated graph or wiki content
+    And the reader sees one completed deletion with the exact command identities and historical cascade
+
+    Examples:
+      | ownership |
+      | absent    |
+      | empty     |
+
+  Scenario: Preserve wiki ownership written and deleted inside one accepted prefix
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And a concept with "absent" wiki ownership is ready for deletion
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the service projects pending wiki writing and concept deletion together
+    Then the lifecycle content is checkpointed without changing unrelated graph or wiki content
+    And the reader sees one completed deletion with the exact command identities and historical cascade
+
+  Scenario Outline: Negotiate lifecycle capture support before opening collaboration
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    When the collaboration service requests startup with activity capture capability "<capability>"
+    Then startup "<result>" the lifecycle-aware collaboration contract
+
+    Examples:
+      | capability | result |
+      | missing    | rejects |
+      | 2          | rejects |
+      | 3          | admits  |
+
+  Scenario Outline: Retain graph lifecycle effects carried by a real mixed wiki command
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves wiki writing and graph "<lifecycle>" in one mixed command
+    Then the mixed command checkpoints its exact graph effects and preserves the surviving wiki writing
+    And the reader sees the mixed command's one completed "<lifecycle>" summary without retaining wiki fingerprints
+
+    Examples:
+      | lifecycle |
+      | creation  |
+      | deletion  |

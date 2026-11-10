@@ -6,6 +6,7 @@ import { beforeEach, expect, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { SharedDrawer } from '@/components/SharedDrawer';
+import { YjsContext } from '@/contexts/YjsContext';
 import { initializeEntitiesAtom, unfinishedCountAtom } from '@/store/knowledgeGraphAtoms';
 import { activeKnowledgebaseContextAtom, schemaReadinessAtom } from '@/store/schemaAtom';
 import { clearStoredUserToken, CURRENT_ENTRY_STORAGE_KEY, getStoredUserToken, setCurrentEntry } from '@/utils/authSession';
@@ -79,6 +80,55 @@ function arrowRenameFeed(property, before, after) {
   }] };
 }
 
+const CREATED_ID = '4e85aac7-87c8-4431-9ce4-5ed5e8021290';
+const CREATED_ARROW_ID = '80e452c0-c85d-4df8-b71c-468d56021290';
+const HISTORICAL_CONCEPT = {
+  concept_uuid: CREATED_ID, type_name: 'musician', label: 'Nina Simone',
+  description: 'A different artist with the same label.', birth_year: 1926,
+  position_x: 200, position_y: -34, is_unplaced: true,
+};
+const HISTORICAL_ARROW = {
+  arrow_uuid: CREATED_ARROW_ID, type_name: 'generic_arrow',
+  source_concept_uuid: MILES_ID, target_concept_uuid: CREATED_ID,
+  label_forward: 'records with', label_backward: 'recorded alongside',
+  description: 'One intentional related-concept creation.', flipped_direction: false,
+};
+
+function lifecycleFeed(deleted = false, unavailable = deleted) {
+  const targets = [
+    { object_id: CREATED_ID, object_kind: 'concept', label: 'Nina Simone' },
+    { object_id: CREATED_ARROW_ID, object_kind: 'arrow', label: 'records with' },
+    ...(deleted ? [{ object_id: CREATED_ID, object_kind: 'wiki', label: 'Nina Simone' }] : []),
+  ];
+  return { ...retainedFeed, items: [{
+    ...retainedFeed.items[0], category: deleted ? 'deletion' : 'creation', command_kind: deleted ? 'delete' : 'create',
+    summary: deleted ? 'Deleted Nina Simone and connected content' : 'Created Nina Simone and an arrow',
+    targets, target_availability: targets.map(({ object_id, object_kind }) => ({ object_id, object_kind, available: !unavailable })),
+    details: {
+      action_id: '22b56b56-71d5-4daf-974e-df624b671290', command_id: 'a73caa9a-ce2a-4601-a518-f7f389ab1290',
+      target_ids: deleted ? [CREATED_ID] : [CREATED_ID, CREATED_ARROW_ID],
+      changes: [
+        { object_id: CREATED_ID, object_kind: 'concept', label: 'Nina Simone', property: 'record',
+          before: deleted ? HISTORICAL_CONCEPT : null, after: deleted ? null : HISTORICAL_CONCEPT },
+        { object_id: CREATED_ARROW_ID, object_kind: 'arrow', label: 'records with', property: 'record',
+          before: deleted ? HISTORICAL_ARROW : null, after: deleted ? null : HISTORICAL_ARROW },
+      ],
+    },
+  }] };
+}
+
+const lifecycleRow = () => screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
+
+async function expandLifecycle(verb) {
+  await lifecycleRow().getByRole('button', { name: new RegExp(`^${verb} `), expanded: false }).click();
+}
+
+async function noRestorationOrSelection() {
+  expect(onSelectNode).not.toHaveBeenCalled();
+  await expect.element(screen.getByRole('button', { name: /undo|redo|restore/i })).not.toBeInTheDocument();
+  await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+}
+
 async function readableArrowRename(direction) {
   const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
   await expect.element(row.getByRole('button', { expanded: false })).toHaveAttribute('aria-expanded', 'false');
@@ -90,6 +140,9 @@ let screen;
 let onSelectNode;
 let fixtureToken = null;
 let fixtureFeed = retainedFeed;
+let fixtureProvider;
+let fixtureKnownReads = 0;
+let availabilityOriginal;
 
 function installMemberHandlers() {
   const token = fixtureToken;
@@ -112,6 +165,13 @@ function installMemberHandlers() {
       if (request.headers.get('Authorization') !== `Bearer ${token}`) return new HttpResponse(null, { status: 401 });
       return HttpResponse.json(feed);
     }),
+    http.get('*/knowledgebases/music/changes/entries', ({ request }) => {
+      if (request.headers.get('Authorization') !== `Bearer ${token}`) return new HttpResponse(null, { status: 401 });
+      fixtureKnownReads += 1;
+      const ids = new URL(request.url).searchParams.getAll('group_ids');
+      return HttpResponse.json({ kb_id: KB_ID, revision: fixtureFeed.revision,
+        items: fixtureFeed.items.filter((entry) => ids.includes(entry.group_id)), missing_ids: [] });
+    }),
   );
 }
 
@@ -124,6 +184,13 @@ async function openWorkspace(includeUnfinished, feed = retainedFeed) {
   installComponentSession({ userId: BOB_ID, email: 'bob@example.com', name: 'Bob Jansen', isAdmin: false });
   fixtureToken = getStoredUserToken();
   fixtureFeed = feed;
+  const listeners = new Map();
+  fixtureProvider = {
+    on(event, callback) { if (!listeners.has(event)) listeners.set(event, new Set()); listeners.get(event).add(callback); },
+    off(event, callback) { listeners.get(event)?.delete(callback); },
+    emit(event, message) { for (const callback of listeners.get(event) ?? []) callback(message); },
+  };
+  fixtureKnownReads = 0;
   setCurrentEntry({ kbId: KB_ID, accountId: BOB_ID, kbSlug: 'music', kbName: 'Music', teamId: TEAM_ID, teamName: 'Curators' });
   installMemberHandlers();
   const store = createStore();
@@ -142,7 +209,7 @@ async function openWorkspace(includeUnfinished, feed = retainedFeed) {
   onSelectNode = vi.fn();
   screen = await render(
     <MemoryRouter initialEntries={[`/kb/music?team_id=${TEAM_ID}`]}>
-      <Provider store={store}><SharedDrawer onSelectNode={onSelectNode} /></Provider>
+      <Provider store={store}><YjsContext.Provider value={{ provider: fixtureProvider, roomGeneration: 'lifecycle-component-generation' }}><SharedDrawer onSelectNode={onSelectNode} /></YjsContext.Provider></Provider>
     </MemoryRouter>,
   );
   await expect.poll(() => store.get(schemaReadinessAtom).ready).toBe(true);
@@ -182,7 +249,7 @@ async function conciseMovement(x, y, precision) {
   expect(down.length).toBeLessThanOrEqual(12);
 }
 
-describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
+describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   AfterEachScenario(async () => {
     await cleanup();
     clearStoredUserToken();
@@ -389,6 +456,113 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       await clearOfHandles();
       await expect.element(screen.getByText('has member', { exact: true }).elements()[0]).toBeVisible();
       await expect.element(screen.getByText('Hosts performer · backward smoke', { exact: true })).toBeVisible();
+    });
+  });
+  Scenario('Inspect one related concept and arrow creation without a record dump', ({ Given, When, Then, And }) => {
+    Given("Bob has Alice's retained wiki-assisted concept and arrow creation", () => openWorkspace(false, lifecycleFeed()));
+    When('I open Changes', () => changesHandle().click());
+    Then('one compact creation identifies both affected object kinds', async () => {
+      await expect.poll(() => screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem').elements()).toHaveLength(1);
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toHaveTextContent(/created/i);
+      await expect.element(lifecycleRow()).toHaveTextContent('Nina Simone');
+      await expect.element(lifecycleRow()).toHaveTextContent(/arrow/i);
+      await expect.element(lifecycleRow()).not.toHaveTextContent('A different artist with the same label.');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('recorded alongside');
+    });
+    When('I expand the retained creation', () => expandLifecycle('Created'));
+    Then('the recorded concept and arrow values are readable inline with their exact identities', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent(CREATED_ID);
+      await expect.element(lifecycleRow()).toHaveTextContent(CREATED_ARROW_ID);
+      await expect.element(lifecycleRow()).toHaveTextContent('musician');
+      await expect.element(lifecycleRow()).toHaveTextContent('1926');
+      await expect.element(lifecycleRow()).toHaveTextContent('A different artist with the same label.');
+      await expect.element(lifecycleRow()).toHaveTextContent('200');
+      await expect.element(lifecycleRow()).toHaveTextContent('-34');
+      await expect.element(lifecycleRow()).toHaveTextContent('records with');
+      await expect.element(lifecycleRow()).toHaveTextContent('recorded alongside');
+      await expect.element(lifecycleRow()).toHaveTextContent(MILES_ID);
+      await expect.element(lifecycleRow()).not.toHaveTextContent('"concept_uuid":');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('canvas units');
+    });
+    And('expanding history does not select an object or offer restoration', noRestorationOrSelection);
+  });
+
+  Scenario('Inspect deleted concept arrow and wiki content as one historical cascade', ({ Given, When, Then, And }) => {
+    Given("Bob has Alice's retained concept deletion with its arrow and dependent wiki", () => openWorkspace(false, lifecycleFeed(true)));
+    When('I open Changes', () => changesHandle().click());
+    Then('one compact deletion summarizes its cascade without showing full graph details', async () => {
+      await expect.poll(() => screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem').elements()).toHaveLength(1);
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toHaveTextContent(/deleted/i);
+      await expect.element(lifecycleRow()).toHaveTextContent('Nina Simone');
+      await expect.element(lifecycleRow()).toHaveTextContent(/arrow/i);
+      await expect.element(lifecycleRow()).toHaveTextContent(/wiki/i);
+      await expect.element(lifecycleRow()).not.toHaveTextContent('A different artist with the same label.');
+    });
+    When('I expand the retained deletion', () => expandLifecycle('Deleted'));
+    Then('its historical concept arrow and wiki identities remain readable and unavailable', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent(CREATED_ID);
+      await expect.element(lifecycleRow()).toHaveTextContent(CREATED_ARROW_ID);
+      await expect.element(lifecycleRow()).toHaveTextContent('A different artist with the same label.');
+      await expect.element(lifecycleRow()).toHaveTextContent('recorded alongside');
+      await expect.element(lifecycleRow()).toHaveTextContent(/wiki/i);
+      await expect.element(lifecycleRow()).toHaveTextContent(/unavailable|deleted/i);
+      expect(onSelectNode).not.toHaveBeenCalled();
+    });
+    And('no deleted wiki text comparison or broken object link is offered', async () => {
+      await expect.element(lifecycleRow().getByRole('link')).not.toBeInTheDocument();
+      await expect.element(lifecycleRow().getByRole('button', { name: /go to|open object|compare|restore|undo/i })).not.toBeInTheDocument();
+      await expect.element(lifecycleRow()).not.toHaveTextContent('wiki_content');
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  Scenario('A removed creation does not navigate to a surviving namesake', ({ Given, When, Then, And }) => {
+    Given('Bob has a removed creation named Nina Simone and a different live namesake', () => openWorkspace(true, lifecycleFeed(false, true)));
+    When('I open Changes', () => changesHandle().click());
+    And('I expand the retained creation', () => expandLifecycle('Created'));
+    Then('the historical identity is unavailable despite the surviving matching label', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent('Nina Simone');
+      await expect.element(lifecycleRow()).toHaveTextContent(CREATED_ID);
+      await expect.element(lifecycleRow()).toHaveTextContent(/unavailable/i);
+      await expect.element(lifecycleRow()).not.toHaveTextContent(NINA_ID);
+      await expect.element(lifecycleRow().getByRole('link')).not.toBeInTheDocument();
+      await expect.element(lifecycleRow().getByRole('button', { name: /go to|open object/i })).not.toBeInTheDocument();
+    });
+    And('expanding history does not select an object or offer restoration', noRestorationOrSelection);
+  });
+  ScenarioOutline('Refresh target availability without rewriting an older history entry', ({ Given, When, Then, And }, variables) => {
+    Given('Bob has a loaded "<category>" entry for an available concept', async () => {
+      const feed = variables.category === 'creation' ? lifecycleFeed()
+        : variables.category === 'rename' ? conceptRenameFeed('Miles Davis', 'Miles Dewey Davis') : structuredClone(retainedFeed);
+      const entry = feed.items[0];
+      entry.target_availability = entry.targets.map(({ object_id, object_kind }) => ({ object_id, object_kind, available: true }));
+      availabilityOriginal = structuredClone(entry);
+      await openWorkspace(false, feed);
+    });
+    When('I open Changes', () => changesHandle().click());
+    And('I expand the available history entry', () => lifecycleRow().getByRole('button', { expanded: false }).click());
+    Then('its recorded target is not presented as unavailable', async () => {
+      await expect.element(lifecycleRow()).not.toHaveTextContent(/unavailable/i);
+      await expect.element(lifecycleRow().getByRole('button', { expanded: true })).toBeVisible();
+    });
+    When('a deletion invalidation refreshes the same group without changing its content revision', async () => {
+      fixtureFeed = { ...fixtureFeed, revision: fixtureFeed.revision + 1, items: [{
+        ...availabilityOriginal, target_availability: availabilityOriginal.target_availability.map((target) => ({ ...target, available: false })),
+      }] };
+      installMemberHandlers();
+      fixtureProvider.emit('stateless', { payload: JSON.stringify({
+        type: 'changes-invalidated', kb_id: KB_ID, room_generation: 'lifecycle-component-generation', revision: fixtureFeed.revision,
+      }) });
+      await expect.poll(() => fixtureKnownReads).toBe(1);
+    });
+    Then('the expanded historical target becomes unavailable without losing its recorded values or edit time', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent(/unavailable/i);
+      await expect.element(lifecycleRow().getByRole('button', { expanded: true })).toBeVisible();
+      await expect.element(lifecycleRow()).toHaveTextContent(availabilityOriginal.targets[0].label);
+      const times = lifecycleRow().element().querySelectorAll('time');
+      expect([...times].every((time) => time.dateTime === CONTENT_AT)).toBe(true);
+      await expect.element(lifecycleRow().getByRole('link')).not.toBeInTheDocument();
+      expect(onSelectNode).not.toHaveBeenCalled();
     });
   });
 });

@@ -16,7 +16,7 @@ The user selected a TypeDB retained feed over dedicated activity tables in the e
 
 Capture authenticated semantic actions before field coalescing. Keep action, command-execution, display-group and persistence-batch identities separate. Preserve binding-specific origins. Neither awareness identity nor a client-supplied name authenticates the contributor.
 
-New semantic batches use format 2 and carry the sparse content changes plus ordered action inputs. A SQLite commit accepts both together. Preserve legacy format-1 bytes, hashes and replay without inventing older activity. Activity capture capability 1 is separate from live graph format 2 and must be negotiated before editing.
+The #127 contract introduced semantic format 2 and activity capture capability 1. ADR-0005 introduced semantic format 3 with ordered inputs for label cancellation. The current #129 capability is 3 for matched lifecycle capture, projection and presentation; the semantic envelope remains 3. SQLite accepts sparse content and attributed inputs together. Preserve accepted format-1/2/3 bytes, hashes and replay without inventing older activity. Live graph format remains 2.
 
 Project content, grouped activity, capture-prefix deduplication and the applied checkpoint in one TypeDB write transaction. A failure rolls back the transaction. Retire the journal payload only after that checkpoint commits, subject to existing recovery pins. This does not require an atomic transaction spanning SQLite and TypeDB.
 
@@ -28,9 +28,15 @@ An effective label edit by another contributor completes only active rename grou
 
 A saved movement on another target completes the contributor's previous graph group. A definitive interruption removes a suppressed zero-net group's temporary details and contributor snapshots in the same projection transaction. Read-clock inactivity alone remains presentation metadata, not an irreversible grouping fence: an earlier captured qualifying action may still arrive late.
 
+Creation and deletion have completed command-boundary groups, with no time-based merging across commands. Retain the captured action ID, command execution ID and original valid selection separately from the display group and complete affected targets. Historical graph snapshots are captured before nested parent deletion. Concept deletion adds incident arrows and only genuinely owned dependent wikis to that summary. A scoped ownership read before cascade and earlier ordered wiki inputs supply this evidence; retained details contain no deleted wiki text or fingerprints.
+
 Authorize each feed read against current account access and immutable knowledgebase identity. Live socket messages invalidate the feed without broadcasting retained rows; readers refetch through the authorized interface. Use bounded keyset pages without a total-result cutoff.
 
+Feed reads batch current target availability for only their returned page or known-ID target set, in the same authorized KB transaction. This metadata can change while a group's content revision stays unchanged. Readers must refresh it without changing historical labels, attribution, content markers or expiry. Missing identities cannot be replaced by objects with equal labels.
+
 Expire retained activity and supported details 90 days after the latest actual content edit. Backend maintenance covers inactive knowledgebases too. Grouping and net-zero suppression do not create an audit trail, undo stack or revision archive. Current full wiki content keeps its existing save and recovery path.
+
+Capability 3 is a bidirectional startup contract. Hocuspocus requests backend startup status with `activity_capture_format=3`; the backend rejects missing or mismatched values with HTTP 409 and `ACTIVITY_BACKEND_INCOMPATIBLE`, and replies with `activity_capture_format: 3` on success. Hocuspocus requires that exact response and semantic-format-3 support before opening a room. Frontend and socket admission also require capability 3. This blocks old collaboration services against the new backend as well as old frontends against the new service. It does not replace fencing and draining already-admitted writers during a matched-image release. No new semantic envelope or database migration is needed for #129.
 
 ## Consequences and rollout
 

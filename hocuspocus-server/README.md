@@ -181,13 +181,17 @@ See [ADR-0003](../docs/adr/0003-field-grained-graph-collaboration.md) for confli
 
 ### Retained Changes transport
 
-Activity capture capability `2` is separate from live graph format `2`. Startup
-advertises `activity_capture_format: 2`; browsers send `activityCaptureFormat=2`.
-Admission also requires backend support for durable semantic format `3`.
-Missing or incompatible support blocks editing before synchronization. New
-semantic batches carry sparse graph/wiki content plus ordered attributed
-`inputs` with one monotonic `capture_ordinal`. Retained format-1/2 payload bytes,
-hashes and replay remain unchanged. The SQLite journal schema remains version 2.
+Activity capture capability `3` is separate from live graph format `2`. Startup
+advertises `activity_capture_format: 3`; browsers send `activityCaptureFormat=3`.
+Hocuspocus requests backend startup with `activity_capture_format=3` and requires
+that exact response capability plus durable semantic format `3` support. The
+backend rejects missing or mismatched request capabilities with HTTP 409 and
+`ACTIVITY_BACKEND_INCOMPATIBLE`; Hocuspocus keeps that a permanent mismatch, not
+a temporary unavailable retry. Missing or incompatible support blocks editing
+before synchronization. Semantic batches carry sparse graph/wiki content plus
+ordered attributed `inputs` with one monotonic `capture_ordinal`. Accepted
+format-1/2/3 payload bytes, hashes and replay remain unchanged. The SQLite journal
+schema remains version 2.
 
 Guarded graph commands use one authenticated `changes-command` socket frame with
 `request_id`, `room_generation`, `command_id`, `command_kind`, `target_ids` and a
@@ -197,6 +201,24 @@ action kinds and target coverage; compatible original selections and the command
 UUID are preserved. Compound graph effects can produce several action inputs
 sharing that execution UUID. A processed response is not durable acceptance.
 Raw wiki updates retain their Lexical binding origins.
+
+Creation/deletion uses these existing action inputs and semantic format 3.
+Historical graph snapshots are captured before nested parent removal; pending
+full-record recaptures and type-conversion persistence rebuilds are not new
+lifecycle commands. The retained completed group keeps its captured action ID,
+command UUID and original requested selection separately from its group ID and
+complete displayed cascade. Before durable concept deletion, the backend reads
+only captured targets' current wiki ownership in the same write transaction.
+Earlier ordered wiki inputs also establish ownership written and deleted within
+one pending prefix. Only wiki identities enter the deletion summary, not text or
+fingerprints. Feed reads batch current target availability for the returned IDs
+in their authorized KB transaction; availability does not rewrite content clocks.
+
+A mixed wiki-binding transaction can carry graph lifecycle effects under the
+raw `wiki-edit` command kind. Projection derives creation/deletion from actual
+graph record boundaries without rewriting that kind or its action/command IDs.
+Retained lifecycle details contain only graph snapshots; current wiki writing
+still saves normally and its content fingerprints do not enter the feed.
 
 Live label inputs add a field-bound `label_input_id` to ordinary guarded commands.
 Authenticated `changes-label-input` frames start or commit that lifetime, or
@@ -216,6 +238,12 @@ covered predecessors; successful durable acceptance acknowledges only its
 captured prefix, leaving newer input pending. Changing account or generation does
 not upload the outgoing document's queue as another account's work. This does
 not promise recovery of unaccepted offline history after generation replacement.
+
+Fence and drain already-admitted writers before deploying matched frontend,
+collaboration-server and backend images. Startup capability checks block new
+mixed-version admission; they do not replace this release procedure. This
+capability upgrade does not change the semantic input shape or require a schema
+migration or epoch reset.
 
 The service-only `POST /retention-barrier/kb-{slug}` drains a fixed accepted
 journal prefix and returns its identity, sequence and fixed cleanup cutoff.

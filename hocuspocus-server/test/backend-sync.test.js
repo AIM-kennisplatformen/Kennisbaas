@@ -249,3 +249,22 @@ test('wiki projection updates derived metadata in place without clobbering user 
     assert.equal(document.__contentRevision, revision);
   } finally { document.destroy(); }
 });
+
+for (const status of [409, 503]) {
+  test(`backend startup negotiates lifecycle capture and classifies HTTP ${status}`, async () => {
+    const client = createBackendClient({ backendUrl: 'http://backend.test', serviceToken: 'startup-secret',
+      fetchImpl: async (url, options) => {
+        const requested = new URL(url);
+        assert.equal(requested.pathname, '/internal/knowledgebases/music%2Flive/startup-status');
+        assert.equal(requested.searchParams.get('activity_capture_format'), '3');
+        assert.equal(options.headers.Authorization, 'Bearer startup-secret');
+        return new Response(JSON.stringify({ detail: { errorCode: 'ACTIVITY_BACKEND_INCOMPATIBLE' }, token: 'startup-secret' }), { status });
+      },
+    });
+    await assert.rejects(client.inspectStartup('music/live'), (error) => {
+      assert.equal(error.code, status === 409 ? 'ACTIVITY_BACKEND_INCOMPATIBLE' : undefined);
+      assert.doesNotMatch(error.message, /startup-secret/);
+      return true;
+    });
+  });
+}

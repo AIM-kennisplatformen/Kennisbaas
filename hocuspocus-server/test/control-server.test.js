@@ -10,7 +10,7 @@ async function mountControl(t, overrides = {}) {
   const state = { ready: overrides.ready ?? true };
   const handler = createControlRequestHandler({
     documents: overrides.documents ?? new Map(), isReady: () => state.ready, serviceToken: 'service-token',
-    backendClient: { async inspectStartup() { return { has_graph_data: true, supported_semantic_formats: [1, 2, 3] }; } },
+    backendClient: { async inspectStartup() { return { has_graph_data: true, supported_semantic_formats: [1, 2, 3], activity_capture_format: 3 }; } },
     verifyToken: async (token) => {
       if (token !== 'kb-token') throw new Error('invalid');
       return { user_id: '1f50f919-6ef8-4673-b20e-21b92e311271', kb_id: 'kb-id', username: 'alice',
@@ -176,3 +176,17 @@ test('maintenance recovery inventory is restricted to service authentication', a
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { leases: [lease] });
 });
+
+for (const row of [
+  { code: 'ACTIVITY_BACKEND_INCOMPATIBLE', status: 409, expected: 'ACTIVITY_BACKEND_INCOMPATIBLE' },
+  { code: undefined, status: 503, expected: 'STARTUP_STATUS_UNAVAILABLE' },
+]) {
+  test(`backend startup ${row.code ?? 'unavailability'} keeps its correct retry boundary`, async (t) => {
+    const control = await mountControl(t, { backendClient: {
+      async inspectStartup() { throw Object.assign(new Error('Backend startup refused'), { code: row.code }); },
+    } });
+    const response = await control.request('/startup-status/kb-music', { headers: { Authorization: 'Bearer kb-token' } });
+    assert.equal(response.status, row.status);
+    assert.equal((await response.json()).errorCode, row.expected);
+  });
+}

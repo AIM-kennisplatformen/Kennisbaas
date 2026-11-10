@@ -115,7 +115,8 @@ export function createControlRequestHandler({
       }
       try {
         const status = typeof backendClient.inspectStartup === 'function' ? await backendClient.inspectStartup(kbSlug) : null;
-        if (!Array.isArray(status?.supported_semantic_formats) || !status.supported_semantic_formats.includes(3)) {
+        if (status?.activity_capture_format !== ACTIVITY_CAPTURE_FORMAT
+          || !Array.isArray(status?.supported_semantic_formats) || !status.supported_semantic_formats.includes(3)) {
           writeJson(response, 409, { status: 'error', documentName, errorCode: RoomFailureReason.ACTIVITY_BACKEND_INCOMPATIBLE });
           return;
         }
@@ -128,6 +129,10 @@ export function createControlRequestHandler({
             graph_record_format: GRAPH_RECORD_FORMAT, activity_capture_format: ACTIVITY_CAPTURE_FORMAT });
         }
       } catch (error) {
+        if (error?.code === RoomFailureReason.ACTIVITY_BACKEND_INCOMPATIBLE) {
+          writeJson(response, 409, { status: 'error', documentName, errorCode: RoomFailureReason.ACTIVITY_BACKEND_INCOMPATIBLE });
+          return;
+        }
         writeJson(response, 503, { status: 'error', documentName,
           errorCode: error?.code === 'GRAPH_LOAD_FAILED' ? 'GRAPH_LOAD_FAILED' : 'STARTUP_STATUS_UNAVAILABLE' });
       }

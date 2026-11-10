@@ -32,3 +32,13 @@ Feature: Retained graph change transport
     Then Bob sees the original committed rename markers restored without a draft entry
     When Bob reloads and reopens Changes from application-owned entry state
     Then the same committed concept rename and unchanged wiki survive reload
+
+  Scenario: Live compound creation and historical cascade deletion
+    Given Alice and Bob share the accepted Music seed graph for Changes
+    And Bob opens latest Changes before Alice edits
+    When Alice creates a concept and arrow together from the original concept handle
+    Then Bob sees one attributed creation containing both new objects live
+    When Alice confirms deletion of the original concept and its connected content
+    Then Bob sees one historical cascade while the newly created concept survives
+    When Bob reloads and reopens Changes from application-owned entry state
+    Then the same creation and deletion identities and surviving graph remain readable

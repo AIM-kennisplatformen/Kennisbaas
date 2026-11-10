@@ -2882,10 +2882,10 @@ def save_existing_graph_operation(
         headers=service_headers(real_backend_state), json=payload,
     )
     assert response.status_code == 200, response.text
-    changes_state.update(checkpoint=response.json()["checkpoint"], action_ordinal=ordinal)
+    changes_state.update(checkpoint=response.json()["checkpoint"], action_ordinal=ordinal, graph_boundary_action=payload["actions"][0])
 
 
-@when(parsers.parse('the authorized reader verifies "{operation}" without an extra activity row'))
+@when(parsers.parse('the authorized reader verifies "{operation}" with its supported activity'))
 def verify_existing_graph_operation(
     real_backend_state: SimpleNamespace,
     real_api_client: TestClient,
@@ -2940,7 +2940,14 @@ def verify_existing_graph_operation(
             assert (created["position_x"], created["position_y"]) == (200, 34)
         else:
             assert set(concepts) == {"2d6c7c1d-3fd4-4d65-87ec-c3cf11021270", "8e7b41f6-20e6-4053-8655-f9fe96b21270"}
-    retained, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    items = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    if operation in {"create John Coltrane", "delete Nina Simone"}:
+        lifecycle, retained = items
+        assert lifecycle["category"] == ("creation" if operation == "create John Coltrane" else "deletion")
+        assert lifecycle["details"]["command_id"] == changes_state["graph_boundary_action"]["command_id"]
+        assert lifecycle["details"]["action_id"] == changes_state["graph_boundary_action"]["action_id"]
+    else:
+        retained, = items
     assert retained["group_id"] == changes_state["first_movement"]["group_id"]
     assert_horizontal_movement(retained, real_backend_state, changes_state, before_x=12, after_x=22, dx=10)
 
@@ -3635,6 +3642,7 @@ def inspect_backend_projection_formats(
 ) -> None:
     changes_state["semantic_startup_response"] = real_api_client.get(
         f"/internal/knowledgebases/{real_backend_state.music.slug}/startup-status",
+        params={"activity_capture_format": "3"},
         headers=service_headers(real_backend_state),
     )
 
@@ -3648,6 +3656,7 @@ def supported_backend_semantic_formats(changes_state: dict[str, Any]) -> None:
     assert status["has_graph_database"] is True
     assert status["has_graph_data"] is True
     assert status["supported_semantic_formats"] == [1, 2, 3]
+    assert status["activity_capture_format"] == 3
 
 
 @when("Alice saves one wiki-edit command with a birth-year correction in the same transaction")
@@ -3853,3 +3862,459 @@ def finish_accepted_input_renewal(
         projection=response, last_payload=payload, label_capture_ordinal=payload["inputs"][-1]["capture_ordinal"],
         label_current_value=payload["concepts"][0]["label"],
     )
+
+
+LIFECYCLE_CONCEPT_ID = "4e85aac7-87c8-4431-9ce4-5ed5e8021290"
+LIFECYCLE_ARROW_ID = "80e452c0-c85d-4df8-b71c-468d56021290"
+LIFECYCLE_CONCEPT = {
+    "concept_uuid": LIFECYCLE_CONCEPT_ID, "type_name": "musician", "label": "Nina Simone",
+    "description": "A different artist with the same label.", "birth_year": 1926,
+    "position_x": 200, "position_y": -34, "is_unplaced": True,
+}
+LIFECYCLE_ARROW = {
+    "arrow_uuid": LIFECYCLE_ARROW_ID, "type_name": "generic_arrow",
+    "source_concept_uuid": "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270",
+    "target_concept_uuid": LIFECYCLE_CONCEPT_ID,
+    "label_forward": "records with", "label_backward": "recorded alongside",
+    "description": "One intentional related-concept creation.", "flipped_direction": False,
+}
+
+
+def lifecycle_record_change(kind: str, record: dict[str, Any], *, deleted: bool) -> dict[str, Any]:
+    return {
+        "object_id": record["concept_uuid" if kind == "concept" else "arrow_uuid"],
+        "object_kind": kind, "label": record["label" if kind == "concept" else "label_forward"],
+        "property": "record", "before": record if deleted else None, "after": None if deleted else record,
+    }
+
+
+@when(parsers.parse('Alice saves one intentional "{operation}" lifecycle command'))
+def project_intentional_lifecycle(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient,
+    changes_state: dict[str, Any], changes_clock: ChangesClock, operation: str,
+) -> None:
+    state, client, scenario = real_backend_state, real_api_client, changes_state
+    before = read_projection_snapshot(client, state)
+    payload = batch(scenario["checkpoint"], f"changes-lifecycle-{uuid4()}")
+    deletion = operation in {"concept deletion", "arrow deletion", "created concept deletion"}
+    if operation == "concept deletion":
+        concept = scenario["boundary_other"]
+        arrow = scenario["boundary_arrow"]
+        captured = [lifecycle_record_change("concept", concept, deleted=True), lifecycle_record_change("arrow", arrow, deleted=True)]
+        targets = [concept["concept_uuid"]]
+        # Persistence can derive incident arrows: the intentional target set
+        # must not depend on a redundant deleted_arrows transport array.
+        payload["deleted_concepts"] = targets
+    elif operation == "arrow deletion":
+        arrow = scenario["boundary_arrow"]
+        captured = [lifecycle_record_change("arrow", arrow, deleted=True)]
+        targets = [arrow["arrow_uuid"]]
+        payload["deleted_arrows"] = targets
+    elif operation == "created concept deletion":
+        captured = [lifecycle_record_change("concept", LIFECYCLE_CONCEPT, deleted=True)]
+        arrows = {item["arrow_uuid"] for item in before["arrows"]}
+        if LIFECYCLE_ARROW_ID in arrows:
+            captured.append(lifecycle_record_change("arrow", LIFECYCLE_ARROW, deleted=True))
+        targets = [LIFECYCLE_CONCEPT_ID]
+        payload["deleted_concepts"] = targets
+    else:
+        assert operation in {"concept creation", "arrow creation", "related concept creation"}
+        captured = []
+        if operation != "arrow creation":
+            payload["concepts"] = [deepcopy(LIFECYCLE_CONCEPT)]
+            captured.append(lifecycle_record_change("concept", deepcopy(LIFECYCLE_CONCEPT), deleted=False))
+        if operation != "concept creation":
+            arrow = deepcopy(LIFECYCLE_ARROW)
+            if operation == "arrow creation":
+                arrow["target_concept_uuid"] = scenario["boundary_other"]["concept_uuid"]
+            payload["arrows"] = [arrow]
+            captured.append(lifecycle_record_change("arrow", arrow, deleted=False))
+        targets = [change["object_id"] for change in captured]
+    ordinal = scenario.get("lifecycle_ordinal", 0) + 1
+    actor = scenario["alice"]
+    action = {
+        "kind": "action", "capture_id": "ba52d81e-a3b8-4636-b066-edaa25f31290",
+        "capture_ordinal": ordinal, "action_id": str(uuid4()), "command_id": str(uuid4()),
+        "command_kind": "delete" if deletion else "create", "target_ids": targets,
+        "actor": {"user_id": actor.user_id, "name": actor.name, "avatar": {"initials": "Al", "color": "#14B8A6"}},
+        "occurred_at": changes_clock.now().isoformat(), "changes": captured,
+    }
+    payload.update(format_version=3, inputs=[action])
+    response = client.post(
+        f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    scenario.update(
+        lifecycle_before=before, lifecycle_action=action, lifecycle_ordinal=ordinal,
+        lifecycle_operation=operation, lifecycle_payload=deepcopy(payload),
+        checkpoint=response.json()["checkpoint"], projection=response,
+    )
+
+
+@then("the lifecycle content is checkpointed without changing unrelated graph or wiki content")
+def checkpointed_lifecycle_preserves_survivors(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    previous = changes_state["lifecycle_before"]
+    action = changes_state["lifecycle_action"]
+    assert graph["checkpoint"] == changes_state["checkpoint"]
+    assert graph["checkpoint"]["applied_sequence"] == previous["checkpoint"]["applied_sequence"] + 1
+    concepts = {item["concept_uuid"]: item for item in graph["concepts"]}
+    arrows = {item["arrow_uuid"]: item for item in graph["arrows"]}
+    removed = {change["object_id"] for change in action["changes"] if change["after"] is None}
+    added_concepts = {change["object_id"] for change in action["changes"] if change["object_kind"] == "concept" and change["before"] is None}
+    added_arrows = {change["object_id"] for change in action["changes"] if change["object_kind"] == "arrow" and change["before"] is None}
+    assert set(concepts) == ({item["concept_uuid"] for item in previous["concepts"]} - removed) | added_concepts
+    assert set(arrows) == ({item["arrow_uuid"] for item in previous["arrows"]} - removed) | added_arrows
+    for item in previous["concepts"]:
+        if item["concept_uuid"] not in removed:
+            assert concepts[item["concept_uuid"]] == item
+    for item in previous["arrows"]:
+        if item["arrow_uuid"] not in removed:
+            assert arrows[item["arrow_uuid"]] == item
+    for change in action["changes"]:
+        identity = change["object_id"]
+        if change["after"] is not None:
+            saved = concepts[identity] if change["object_kind"] == "concept" else arrows[identity]
+            assert {key: saved[key] for key in change["after"]} == change["after"]
+        elif change["object_kind"] == "concept":
+            wiki = real_api_client.get(
+                f"/knowledgebases/{real_backend_state.music.slug}/concepts/{identity}/wiki",
+                headers=changes_state["reader_headers"],
+            )
+            assert wiki.status_code == 404, wiki.text
+
+
+def assert_lifecycle_entry(entry: dict[str, Any], scenario: dict[str, Any], kb_id: str) -> None:
+    action = scenario["lifecycle_action"]
+    deletion = action["command_kind"] == "delete" or scenario.get("mixed_lifecycle_category") == "deletion"
+    graph_changes = [change for change in action["changes"] if change["property"] == "record"]
+    assert entry["kb_id"] == kb_id
+    assert entry["category"] == ("deletion" if deletion else "creation")
+    assert entry["command_kind"] == action["command_kind"]
+    assert entry["status"] == "completed"
+    assert entry["details"] == {
+        "action_id": action["action_id"], "command_id": action["command_id"],
+        "target_ids": action["target_ids"], "changes": graph_changes,
+    }
+    expected_targets = [{key: change[key] for key in ("object_id", "object_kind", "label")} for change in graph_changes]
+    if deletion:
+        expected_targets += [
+            {"object_id": change["object_id"], "object_kind": "wiki", "label": change["label"]}
+            for change in action["changes"] if change["object_kind"] == "concept" and (
+                change["object_id"] == "8e7b41f6-20e6-4053-8655-f9fe96b21270" or scenario.get("created_wiki_owned", False)
+            )
+        ]
+    target_key = lambda target: (target["object_kind"], target["object_id"])
+    assert sorted(entry["targets"], key=target_key) == sorted(expected_targets, key=target_key)
+    assert sorted(entry["target_availability"], key=target_key) == sorted([
+        {"object_id": target["object_id"], "object_kind": target["object_kind"], "available": not deletion}
+        for target in expected_targets
+    ], key=target_key)
+    contributor, = entry["contributors"]
+    assert contributor["user_id"] == scenario["alice"].user_id
+    assert contributor["name"] == "Alice Vermeer"
+    assert contributor["avatar"] == {"initials": "Al", "color": "#14B8A6"}
+    assert entry["first_content_at"] == entry["latest_content_at"] == "2026-11-08T12:00:00Z"
+    assert entry["expires_at"] == "2027-02-06T12:00:00Z"
+    assert "wiki_content" not in json.dumps(entry)
+    assert "A jazz pianist and singer." not in json.dumps(entry)
+    assert "A jazz trumpeter." not in json.dumps(entry)
+
+
+@then("the reader sees one completed creation with the exact command identities and historical graph values")
+@then("the reader sees one completed deletion with the exact command identities and historical cascade")
+def read_one_complete_lifecycle(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert_lifecycle_entry(entry, changes_state, real_backend_state.music.kb_id)
+    changes_state["retained_lifecycle"] = deepcopy(entry)
+
+
+@when("the service repeats the accepted lifecycle batch and cumulative input prefix")
+def repeat_lifecycle_transport(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    state, client, scenario = real_backend_state, real_api_client, changes_state
+    before_graph = read_projection_snapshot(client, state)
+    before_feed = read_changes(client, state, scenario)
+    payload = deepcopy(scenario["lifecycle_payload"])
+    retry = client.post(f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload)
+    assert retry.status_code == 200, retry.text
+    assert read_projection_snapshot(client, state) == before_graph
+    assert read_changes(client, state, scenario) == before_feed
+    payload.update(sequence=before_graph["checkpoint"]["applied_sequence"] + 1, batch_id=f"lifecycle-recapture-{uuid4()}")
+    repeated = client.post(f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload)
+    assert repeated.status_code == 200, repeated.text
+    scenario.update(checkpoint=repeated.json()["checkpoint"], lifecycle_replay_graph=before_graph, lifecycle_replay_feed=before_feed)
+
+
+@then("lifecycle content and retained command identities remain unchanged")
+def read_unchanged_lifecycle_transport(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    assert graph["checkpoint"] == changes_state["checkpoint"]
+    assert {key: value for key, value in graph.items() if key != "checkpoint"} == {
+        key: value for key, value in changes_state["lifecycle_replay_graph"].items() if key != "checkpoint"
+    }
+    assert read_changes(real_api_client, real_backend_state, changes_state) == changes_state["lifecycle_replay_feed"]
+
+
+@then("the reader sees separate creation and deletion commands for the same affected identities")
+@then("the creation keeps its recorded label and values but marks only its own missing target unavailable")
+def read_lifecycle_after_same_label_target_removed(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    deletion, creation = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    original = changes_state["retained_lifecycle"]
+    assert deletion["category"] == "deletion"
+    assert creation["category"] == "creation"
+    assert creation["group_id"] == original["group_id"] != deletion["group_id"]
+    assert creation["details"] == original["details"]
+    assert creation["targets"] == original["targets"]
+    assert creation["contributors"] == original["contributors"]
+    assert creation["latest_content_at"] == original["latest_content_at"]
+    assert creation["expires_at"] == original["expires_at"]
+    assert creation["details"]["command_id"] != deletion["details"]["command_id"]
+    assert {target["object_id"] for target in creation["targets"]} == {
+        target["object_id"] for target in deletion["targets"] if target["object_kind"] != "wiki"
+    }
+    assert all(target["available"] is False for target in creation["target_availability"])
+    assert all(target["available"] is False for target in deletion["target_availability"])
+    assert all(target["object_kind"] != "wiki" for target in deletion["targets"])
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    nina, = [concept for concept in graph["concepts"] if concept["label"] == "Nina Simone"]
+    assert nina["concept_uuid"] == "8e7b41f6-20e6-4053-8655-f9fe96b21270"
+    assert nina["wiki_content"] == "A jazz pianist and singer."
+    assert {arrow["arrow_uuid"] for arrow in graph["arrows"]} == {"80e452c0-c85d-4df8-b71c-468d56021270"}
+
+
+@when("the service checkpoints a no-effect deletion without a captured content action")
+def checkpoint_no_effect_deletion(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    changes_state["no_effect_before"] = read_projection_snapshot(real_api_client, real_backend_state)
+    payload = batch(changes_state["checkpoint"], f"lifecycle-no-effect-{uuid4()}")
+    payload.update(format_version=3, inputs=[], deleted_concepts=[LIFECYCLE_CONCEPT_ID])
+    response = real_api_client.post(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/delta", headers=service_headers(real_backend_state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    changes_state["checkpoint"] = response.json()["checkpoint"]
+
+
+@then("no deletion activity exists and both concepts their arrow and their wikis survive")
+def read_no_effect_deletion(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    assert graph["checkpoint"] == changes_state["checkpoint"]
+    assert graph["concepts"] == changes_state["no_effect_before"]["concepts"]
+    assert graph["arrows"] == changes_state["no_effect_before"]["arrows"]
+    assert read_changes(real_api_client, real_backend_state, changes_state)["items"] == []
+
+
+@then("current access grants and revocations govern that exact retained deletion")
+def lifecycle_access_uses_current_membership(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    state, client = real_backend_state, real_api_client
+    outsider = changes_account_headers(client, state.outsider.email, state.outsider_password)
+    path = f"/knowledgebases/{state.music.slug}/changes"
+    assert client.get(path, headers=outsider).status_code == 403
+    state.knowledgebases.assign_team(state.music.kb_id, state.team_b.team_id)
+    granted = client.get(path, headers=outsider)
+    assert granted.status_code == 200, granted.text
+    assert granted.json()["items"] == [changes_state["retained_lifecycle"]]
+    admin = changes_account_headers(client, state.admin_email, state.admin_password)
+    revoked = client.delete(f"/registry/knowledgebases/{state.music.kb_id}/teams/{state.team_b.team_id}", headers=admin)
+    assert revoked.status_code == 204, revoked.text
+    assert client.get(path, headers=outsider).status_code == 403
+    assert read_changes(client, state, changes_state)["items"] == [changes_state["retained_lifecycle"]]
+
+
+@then("the exact deletion remains readable without extending its expiry")
+def read_deletion_at_retention_boundary(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    assert read_changes(real_api_client, real_backend_state, changes_state)["items"] == [changes_state["retained_lifecycle"]]
+
+
+@then("the deletion group and its contributors are physically removed while surviving content remains")
+def read_physically_expired_deletion(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    state = real_backend_state
+    assert read_changes(real_api_client, state, changes_state)["items"] == []
+    identity = changes_state["retained_lifecycle"]["group_id"]
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            groups = tx.execute(f'match $group isa activity_group, has activity_group_id "{identity}"; fetch {{"id": $group.activity_group_id}};')
+            contributors = tx.execute(f'match $actor isa activity_contributor, has activity_group_id "{identity}"; fetch {{"id": $actor.activity_group_id}};')
+    assert groups == []
+    assert contributors == []
+    graph = read_projection_snapshot(real_api_client, state)
+    survivor, = graph["concepts"]
+    assert survivor["concept_uuid"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+    assert survivor["wiki_content"] == "A jazz trumpeter."
+    assert graph["arrows"] == []
+
+
+@given(parsers.parse('a concept with "{ownership}" wiki ownership is ready for deletion'))
+def seed_lifecycle_wiki_ownership(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], ownership: str,
+) -> None:
+    assert ownership in {"absent", "empty"}
+    payload = batch(changes_state["checkpoint"], f"lifecycle-wiki-ownership-{uuid4()}")
+    payload["concepts"] = [deepcopy(LIFECYCLE_CONCEPT)]
+    if ownership == "empty":
+        payload["wikis"] = [{"concept_uuid": LIFECYCLE_CONCEPT_ID, "wiki_content": ""}]
+    response = real_api_client.post(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/delta", headers=service_headers(real_backend_state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    changes_state.update(checkpoint=response.json()["checkpoint"], created_wiki_owned=ownership == "empty")
+
+
+@when("the service projects pending wiki writing and concept deletion together")
+def project_wiki_written_then_deleted_in_same_prefix(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient,
+    changes_state: dict[str, Any], changes_clock: ChangesClock,
+) -> None:
+    state, client, scenario = real_backend_state, real_api_client, changes_state
+    before = read_projection_snapshot(client, state)
+    actor = scenario["alice"]
+    common = {
+        "kind": "action", "capture_id": "ba52d81e-a3b8-4636-b066-edaa25f31290",
+        "actor": {"user_id": actor.user_id, "name": actor.name, "avatar": {"initials": "Al", "color": "#14B8A6"}},
+        "occurred_at": changes_clock.now().isoformat(), "target_ids": [LIFECYCLE_CONCEPT_ID],
+    }
+    writing = {
+        **common, "capture_ordinal": 1, "action_id": str(uuid4()), "command_id": str(uuid4()), "command_kind": "wiki-edit",
+        "changes": [{"object_id": LIFECYCLE_CONCEPT_ID, "object_kind": "wiki", "label": "Nina Simone", "property": "content",
+                     "before": {"sha256": sha256(b"").hexdigest()}, "after": {"sha256": sha256(b"Never retain this deleted wiki text.").hexdigest()}}],
+    }
+    deletion = {
+        **common, "capture_ordinal": 2, "action_id": str(uuid4()), "command_id": str(uuid4()), "command_kind": "delete",
+        "changes": [lifecycle_record_change("concept", deepcopy(LIFECYCLE_CONCEPT), deleted=True)],
+    }
+    payload = batch(scenario["checkpoint"], f"lifecycle-wiki-prefix-{uuid4()}")
+    # The live concept is gone at capture, so no current wiki value survives in
+    # the sparse delta. Earlier trusted input evidence still establishes scope.
+    payload.update(format_version=3, inputs=[writing, deletion], deleted_concepts=[LIFECYCLE_CONCEPT_ID])
+    response = client.post(f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload)
+    assert response.status_code == 200, response.text
+    scenario.update(
+        checkpoint=response.json()["checkpoint"], lifecycle_before=before, lifecycle_action=deletion,
+        lifecycle_ordinal=2, lifecycle_payload=payload, created_wiki_owned=True,
+    )
+
+
+@when(parsers.parse('the collaboration service requests startup with activity capture capability "{capability}"'))
+def request_lifecycle_startup_capability(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], capability: str,
+) -> None:
+    changes_state["capability_response"] = real_api_client.get(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/startup-status",
+        headers=service_headers(real_backend_state),
+        params={} if capability == "missing" else {"activity_capture_format": capability},
+    )
+
+
+@then(parsers.parse('startup "{result}" the lifecycle-aware collaboration contract'))
+def read_lifecycle_startup_capability(changes_state: dict[str, Any], result: str) -> None:
+    response = changes_state["capability_response"]
+    if result == "rejects":
+        assert response.status_code == 409, response.text
+        assert response.json() == {"detail": {"errorCode": "ACTIVITY_BACKEND_INCOMPATIBLE"}}
+    else:
+        assert result == "admits"
+        assert response.status_code == 200, response.text
+        assert response.json()["activity_capture_format"] == 3
+        assert response.json()["supported_semantic_formats"] == [1, 2, 3]
+
+
+@when(parsers.parse('Alice saves wiki writing and graph "{lifecycle}" in one mixed command'))
+def project_mixed_wiki_lifecycle(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient,
+    changes_state: dict[str, Any], changes_clock: ChangesClock, lifecycle: str,
+) -> None:
+    assert lifecycle in {"creation", "deletion"}
+    state, client, scenario = real_backend_state, real_api_client, changes_state
+    before = read_projection_snapshot(client, state)
+    payload = batch(scenario["checkpoint"], f"changes-mixed-lifecycle-{uuid4()}")
+    if lifecycle == "creation":
+        captured = [lifecycle_record_change("concept", deepcopy(LIFECYCLE_CONCEPT), deleted=False),
+                    lifecycle_record_change("arrow", deepcopy(LIFECYCLE_ARROW), deleted=False)]
+        payload.update(concepts=[deepcopy(LIFECYCLE_CONCEPT)], arrows=[deepcopy(LIFECYCLE_ARROW)])
+    else:
+        captured = [lifecycle_record_change("concept", scenario["boundary_other"], deleted=True),
+                    lifecycle_record_change("arrow", scenario["boundary_arrow"], deleted=True)]
+        payload["deleted_concepts"] = ["8e7b41f6-20e6-4053-8655-f9fe96b21270"]
+    wiki_id = "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+    writing = "A jazz trumpeter whose wiki survives the mixed command."
+    captured.append({
+        "object_id": wiki_id, "object_kind": "wiki", "label": "Miles Davis", "property": "content",
+        "before": {"sha256": sha256(b"A jazz trumpeter.").hexdigest()},
+        "after": {"sha256": sha256(writing.encode()).hexdigest()},
+    })
+    actor = scenario["alice"]
+    action = {
+        "kind": "action", "capture_id": "ba52d81e-a3b8-4636-b066-edaa25f31290", "capture_ordinal": 1,
+        "action_id": str(uuid4()), "command_id": str(uuid4()), "command_kind": "wiki-edit",
+        "target_ids": sorted({change["object_id"] for change in captured}),
+        "actor": {"user_id": actor.user_id, "name": actor.name, "avatar": {"initials": "Al", "color": "#14B8A6"}},
+        "occurred_at": changes_clock.now().isoformat(), "changes": captured,
+    }
+    payload.update(format_version=3, inputs=[action], wikis=[{"concept_uuid": wiki_id, "wiki_content": writing}])
+    response = client.post(f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload)
+    assert response.status_code == 200, response.text
+    scenario.update(
+        checkpoint=response.json()["checkpoint"], lifecycle_before=before, lifecycle_action=action,
+        mixed_lifecycle_category=lifecycle, mixed_lifecycle_writing=writing,
+    )
+
+
+@then("the mixed command checkpoints its exact graph effects and preserves the surviving wiki writing")
+def read_mixed_lifecycle_content(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    assert graph["checkpoint"] == changes_state["checkpoint"]
+    assert graph["checkpoint"]["applied_sequence"] == changes_state["lifecycle_before"]["checkpoint"]["applied_sequence"] + 1
+    concepts = {concept["concept_uuid"]: concept for concept in graph["concepts"]}
+    arrows = {arrow["arrow_uuid"]: arrow for arrow in graph["arrows"]}
+    miles_id = "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+    assert concepts[miles_id]["wiki_content"] == changes_state["mixed_lifecycle_writing"]
+    original = next(concept for concept in changes_state["lifecycle_before"]["concepts"] if concept["concept_uuid"] == miles_id)
+    assert {key: value for key, value in concepts[miles_id].items() if key not in {"wiki_content", "updated_at"}} == {
+        key: value for key, value in original.items() if key not in {"wiki_content", "updated_at"}
+    }
+    if changes_state["mixed_lifecycle_category"] == "creation":
+        assert set(concepts) == {miles_id, "8e7b41f6-20e6-4053-8655-f9fe96b21270", LIFECYCLE_CONCEPT_ID}
+        assert set(arrows) == {"80e452c0-c85d-4df8-b71c-468d56021270", LIFECYCLE_ARROW_ID}
+        assert {key: concepts[LIFECYCLE_CONCEPT_ID][key] for key in LIFECYCLE_CONCEPT} == LIFECYCLE_CONCEPT
+        assert {key: arrows[LIFECYCLE_ARROW_ID][key] for key in LIFECYCLE_ARROW} == LIFECYCLE_ARROW
+    else:
+        assert set(concepts) == {miles_id}
+        assert arrows == {}
+        wiki = real_api_client.get(
+            f"/knowledgebases/{real_backend_state.music.slug}/concepts/8e7b41f6-20e6-4053-8655-f9fe96b21270/wiki",
+            headers=changes_state["reader_headers"],
+        )
+        assert wiki.status_code == 404, wiki.text
+
+
+@then(parsers.parse('the reader sees the mixed command\'s one completed "{lifecycle}" summary without retaining wiki fingerprints'))
+def read_one_mixed_lifecycle_summary(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], lifecycle: str,
+) -> None:
+    assert lifecycle == changes_state["mixed_lifecycle_category"]
+    entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert_lifecycle_entry(entry, changes_state, real_backend_state.music.kb_id)
+    assert entry["command_kind"] == "wiki-edit"
+    assert "sha256" not in json.dumps(entry)
+    assert changes_state["mixed_lifecycle_writing"] not in json.dumps(entry)

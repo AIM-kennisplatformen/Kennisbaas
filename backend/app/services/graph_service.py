@@ -14,7 +14,7 @@ from type_bridge.crud.formatting import format_value
 from type_bridge.session import TransactionContext
 from typedb.driver import TransactionType
 
-from app.models.changes import CapturedAction, parse_activity_inputs
+from app.models.changes import CapturedAction, GraphAction, GraphRecordChange, parse_activity_inputs
 from app.services.changes import ChangesService
 from app.models.schemas import (
     FieldSpec,
@@ -341,6 +341,15 @@ class GraphService:
                                 raise LookupError(f"Wiki concept '{identity}' was not found")
                             concept = self._read_delta_record(concept_cls, "concept_uuid", identity, {"wiki_content": wiki_content})
                         self._replace_attributes(concept, {"wiki_content": wiki_content}, touch=True)
+                    # Capture only actual lifecycle wiki ownership while the
+                    # concept still exists, after this batch's current wiki writes.
+                    # Technical rebuild/deletion arrays cannot invent an action.
+                    deleted_wiki_ids = activity.existing_target_ids(tx, "wiki", {
+                        change.object_id for action in [*actions, *inputs] if isinstance(action, GraphAction)
+                        for change in action.changes
+                        if isinstance(change, GraphRecordChange) and change.object_kind == "concept"
+                        and change.before is not None and change.after is None
+                    }) if activity is not None else set()
                     for concept_uuid in batch.get("deleted_concepts", []):
                         self.delete_concept(concept_uuid)
                     if new_concepts or new_arrows:
@@ -351,9 +360,9 @@ class GraphService:
                             raise GraphCapacityExceeded()
                     if activity is not None:
                         if batch["format_version"] == 3:
-                            activity_revision = activity.project_inputs(tx, inputs)
+                            activity_revision = activity.project_inputs(tx, inputs, deleted_wiki_ids=deleted_wiki_ids)
                         elif actions:
-                            activity_revision = activity.project(tx, actions)
+                            activity_revision = activity.project(tx, actions, deleted_wiki_ids=deleted_wiki_ids)
                     self._replace_attributes(stream, {"applied_sequence": sequence, "applied_batch_id": batch["batch_id"]})
                     self._manager(applied_cls).insert(applied_cls(**self._wrap_values(applied_cls, {
                         "applied_batch_id": batch["batch_id"],

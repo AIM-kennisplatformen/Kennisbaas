@@ -22,6 +22,7 @@ from app.utils.deps import get_current_user, require_hocuspocus_service
 
 
 router = APIRouter()
+ACTIVITY_CAPTURE_FORMAT = 3
 
 
 @dataclass
@@ -280,6 +281,7 @@ async def get_internal_kb_full_graph(
 @router.get("/internal/knowledgebases/{kb_slug}/startup-status")
 async def get_internal_kb_startup_status(
     kb_slug: str,
+    activity_capture_format: str | None = Query(default=None),
     _service: None = Depends(require_hocuspocus_service),
 ):
     """Confirm that the KB registry and backing database are reachable, and
@@ -293,6 +295,12 @@ async def get_internal_kb_startup_status(
     regardless of graph size, and cheap even when the database does not exist
     yet (no database → treated as "no data" without opening one).
     """
+    if activity_capture_format != str(ACTIVITY_CAPTURE_FORMAT):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"errorCode": "ACTIVITY_BACKEND_INCOMPATIBLE"},
+        )
+
 
     kb = await run_in_threadpool(knowledgebase_service.get_kb_by_slug, kb_slug)
     if kb is None:
@@ -322,6 +330,7 @@ async def get_internal_kb_startup_status(
         "has_graph_database": exists,
         "has_graph_data": has_data,
         "supported_semantic_formats": [1, 2, 3],
+        "activity_capture_format": ACTIVITY_CAPTURE_FORMAT,
     }
 
 

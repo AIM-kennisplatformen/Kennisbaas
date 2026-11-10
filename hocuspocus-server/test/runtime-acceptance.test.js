@@ -28,7 +28,7 @@ async function setup(options = {}) {
     async fetchConceptTemplates() { return schema; },
     async fetchGraph() { return options.graph ?? { concepts: [], arrows: [] }; },
     async inspectStartup() {
-      return { status: 'ok', has_graph_database: true, has_graph_data: Boolean(options.graph?.concepts?.length), supported_semantic_formats: [1, 2, 3] };
+      return { status: 'ok', has_graph_database: true, has_graph_data: Boolean(options.graph?.concepts?.length), supported_semantic_formats: [1, 2, 3], activity_capture_format: 3 };
     },
   };
   const journal = createJournalFake(backendClient, options);

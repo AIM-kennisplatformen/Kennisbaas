@@ -83,3 +83,40 @@ Feature: One shared Todo and Changes drawer
     Then the compact rename stays outside both drawer handles
     When I expand the directional rename
     Then its full saved values stay outside both drawer handles
+
+  Scenario: Inspect one related concept and arrow creation without a record dump
+    Given Bob has Alice's retained wiki-assisted concept and arrow creation
+    When I open Changes
+    Then one compact creation identifies both affected object kinds
+    When I expand the retained creation
+    Then the recorded concept and arrow values are readable inline with their exact identities
+    And expanding history does not select an object or offer restoration
+
+  Scenario: Inspect deleted concept arrow and wiki content as one historical cascade
+    Given Bob has Alice's retained concept deletion with its arrow and dependent wiki
+    When I open Changes
+    Then one compact deletion summarizes its cascade without showing full graph details
+    When I expand the retained deletion
+    Then its historical concept arrow and wiki identities remain readable and unavailable
+    And no deleted wiki text comparison or broken object link is offered
+
+  Scenario: A removed creation does not navigate to a surviving namesake
+    Given Bob has a removed creation named Nina Simone and a different live namesake
+    When I open Changes
+    And I expand the retained creation
+    Then the historical identity is unavailable despite the surviving matching label
+    And expanding history does not select an object or offer restoration
+
+  Scenario Outline: Refresh target availability without rewriting an older history entry
+    Given Bob has a loaded "<category>" entry for an available concept
+    When I open Changes
+    And I expand the available history entry
+    Then its recorded target is not presented as unavailable
+    When a deletion invalidation refreshes the same group without changing its content revision
+    Then the expanded historical target becomes unavailable without losing its recorded values or edit time
+
+    Examples:
+      | category |
+      | creation |
+      | movement |
+      | rename   |
